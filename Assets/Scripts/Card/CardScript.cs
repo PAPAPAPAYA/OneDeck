@@ -506,6 +506,12 @@ public class CardScript : MonoBehaviour
 	private Dictionary<string, HPAlterEffect> _hpAlterByKey;
 	[System.NonSerialized]
 	private HPAlterEffect _defaultHpAlterEffect;
+	// One-shot scan gate: HPAlterEffect components are prefab-baked (there is no runtime
+	// AddComponent<HPAlterEffect> path), so an empty scan result must not trigger a
+	// GetComponentsInChildren rescan on every call — per-frame display callers used to pay
+	// that native traversal (plus its log line) for every effect-less card, every frame.
+	[System.NonSerialized]
+	private bool _hpAlterCacheScanned;
 
 	/// <summary>
 	/// Capture a snapshot of current myStatusEffects for display purposes.
@@ -633,8 +639,9 @@ public class CardScript : MonoBehaviour
 	/// </summary>
 	private void CacheHpAlterEffects()
 	{
-		// Rescan if cache is missing or was previously populated empty.
-		if (_cachedHpAlterEffects != null && _cachedHpAlterEffects.Count > 0) return;
+		// Scan once per instance: components are baked into the prefab before the first call.
+		if (_hpAlterCacheScanned && _cachedHpAlterEffects != null) return;
+		_hpAlterCacheScanned = true;
 		HPAlterEffect[] found = GetComponentsInChildren<HPAlterEffect>(true);
 		_cachedHpAlterEffects = new List<HPAlterEffect>(found != null ? found : new HPAlterEffect[0]);
 		_hpAlterByKey = new Dictionary<string, HPAlterEffect>();
@@ -746,6 +753,65 @@ public class CardScript : MonoBehaviour
 			: ComputeDynamicCardDesc();
 		// Per-frame placeholder warning removed; use LogDynamicDamageDiagnostics() on demand (e.g. shop card enlarge).
 		return result;
+	}
+
+	/// <summary>
+	/// Cheap change-detection key for <see cref="GetCardDescForDisplay"/>: folds every input the
+	/// rendered description can depend on — description string identity, display snapshot,
+	/// status-effect list, the dynamic-damage suffix deck counters and every HPAlterEffect's
+	/// base/extra damage. An equal key means the next GetCardDescForDisplay() renders the same
+	/// text, so per-frame callers can skip the (allocating) computation; CardPhysObjScript
+	/// .UpdateCardDescription gates on exactly that.
+	/// </summary>
+	public int GetCardDescDisplayKey()
+	{
+		unchecked
+		{
+			int key = 17;
+			key = key * 31 + IdentityHash(cardDesc);
+			key = key * 31 + (_hasDisplaySnapshot ? 1 : 0);
+			key = key * 31 + IdentityHash(_displayCardDesc);
+
+			var displayList = _hasDisplaySnapshot ? displayMyStatusEffects : myStatusEffects;
+			if (displayList != null)
+			{
+				key = key * 31 + displayList.Count;
+				for (int i = 0; i < displayList.Count; i++)
+					key = key * 31 + (int)displayList[i];
+			}
+
+			// Dynamic damage suffix inputs (AppendDynamicDamageSuffix): live deck counters...
+			var tracker = ValueTrackerManager.me;
+			if (tracker != null)
+			{
+				key = key * 31 + (tracker.totalPowerCountInDeckRef != null ? tracker.totalPowerCountInDeckRef.value : 0);
+				key = key * 31 + (tracker.ownerCardCountInDeckRef != null ? tracker.ownerCardCountInDeckRef.value : 0);
+				key = key * 31 + (tracker.enemyCardCountInDeckRef != null ? tracker.enemyCardCountInDeckRef.value : 0);
+				key = key * 31 + (tracker.ownerCardsBuriedCountRef != null ? tracker.ownerCardsBuriedCountRef.value : 0);
+				key = key * 31 + (tracker.enemyCardsBuriedCountRef != null ? tracker.enemyCardsBuriedCountRef.value : 0);
+			}
+
+			// ...and every placeholder's live damage number.
+			CacheHpAlterEffects();
+			if (_cachedHpAlterEffects != null)
+			{
+				for (int i = 0; i < _cachedHpAlterEffects.Count; i++)
+				{
+					var hpAlter = _cachedHpAlterEffects[i];
+					if (hpAlter == null) continue;
+					key = key * 31 + (hpAlter.baseDmg != null ? hpAlter.baseDmg.value : 0);
+					key = key * 31 + hpAlter.extraDmg;
+				}
+			}
+			return key;
+		}
+	}
+
+	/// <summary>Identity hash (allocation-free) for change detection on string instances.</summary>
+	private static int IdentityHash(string value)
+	{
+		if (value == null) return 0;
+		return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value) * 31 + value.Length;
 	}
 
 	/// <summary>

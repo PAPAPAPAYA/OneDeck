@@ -220,6 +220,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 	public float popUpHoldDuration = 0.25f;
 	[Tooltip("Easing for Pop Up movement")]
 	public Ease popUpEase = Ease.OutQuad;
+	[Range(1f, 3f)]
+	[Tooltip("Bounce overshoot of the reveal pop / new-card fly-in (Ease.OutBack amplitude; 1.7 = DOTween default, >2 makes the rebound visible on large travels; ignored by non-Back eases)")]
+	public float popUpOvershoot = 2.2f;
 	[Tooltip("Time to return to deck position in Slot In")]
 	public float slotInDuration = 0.35f;
 	[Tooltip("Easing for Slot In movement")]
@@ -4382,8 +4385,8 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		float scaledPopUpDuration = CombatAnimationSpeed.ScaleDuration(popUpDuration);
 		float scaledPopUpHoldDuration = CombatAnimationSpeed.ScaleDuration(popUpHoldDuration);
 		Sequence seq = DOTween.Sequence();
-		seq.Append(physicalCard.transform.DOMove(peakPos, scaledPopUpDuration).SetEase(popUpEase));
-		seq.Join(physicalCard.transform.DOScale(peakScale, scaledPopUpDuration).SetEase(popUpEase));
+		seq.Append(physicalCard.transform.DOMove(peakPos, scaledPopUpDuration).SetEase(popUpEase, popUpOvershoot));
+		seq.Join(physicalCard.transform.DOScale(peakScale, scaledPopUpDuration).SetEase(popUpEase, popUpOvershoot));
 		seq.AppendInterval(scaledPopUpHoldDuration);
 		seq.OnComplete(() =>
 		{
@@ -4631,8 +4634,8 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 		// Straight line move to peak position, scaling to peak scale
 		Sequence seq = DOTween.Sequence();
-		seq.Append(physicalCard.transform.DOMove(peakPos, scaledFlyInDuration).SetEase(popUpEase));
-		seq.Join(physicalCard.transform.DOScale(peakScale, scaledFlyInDuration).SetEase(popUpEase));
+		seq.Append(physicalCard.transform.DOMove(peakPos, scaledFlyInDuration).SetEase(popUpEase, popUpOvershoot));
+		seq.Join(physicalCard.transform.DOScale(peakScale, scaledFlyInDuration).SetEase(popUpEase, popUpOvershoot));
 		seq.AppendInterval(scaledPopUpHoldDuration);
 		seq.OnComplete(() =>
 		{

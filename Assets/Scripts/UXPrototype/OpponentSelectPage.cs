@@ -33,6 +33,23 @@ public class OpponentSelectPage : MonoBehaviour
 	/// <summary>Per panel: the instantiated key-card faces (null where a slot stayed empty) — S3 takeoff origins.</summary>
 	public readonly List<GameObject[]> KeyCardFaces = new List<GameObject[]>();
 
+	private readonly List<FaceRestPose> _faceRestPoses = new List<FaceRestPose>();
+	private bool _holdsCombatBlock;
+
+	private struct FaceRestPose
+	{
+		public ShopCardView View;
+		public Vector3 Position;
+		public Vector3 Scale;
+
+		public FaceRestPose(ShopCardView view, Vector3 position, Vector3 scale)
+		{
+			View = view;
+			Position = position;
+			Scale = scale;
+		}
+	}
+
 	/// <summary>The picked panel's enemy plate root — the S3 leg2 flight object.</summary>
 	public Transform PickedPlate { get; private set; }
 	/// <summary>The picked panel's key-card faces — the S3 spawn-at-takeoff origins.</summary>
@@ -117,13 +134,65 @@ public class OpponentSelectPage : MonoBehaviour
 	public void Show()
 	{
 		gameObject.SetActive(true);
-		if (CombatManager.Me != null) CombatManager.Me.BlockInput(this);
+		if (CombatManager.Me != null)
+		{
+			CombatManager.Me.BlockInput(this);
+			_holdsCombatBlock = true;
+		}
 	}
 
 	public void Hide()
 	{
-		if (CombatManager.Me != null) CombatManager.Me.UnblockInput(this);
+		ReleaseDwellInputHold();
 		gameObject.SetActive(false);
+	}
+
+	/// <summary>
+	/// Dwell release (plan §4.4, 2026-11-26): the page held a CombatManager input block for
+	/// its whole lifetime, which kept IsHoverBlockedByCombatState true — hover could never
+	/// BEGIN on the selection page (the tooltip never appeared). The block only matters
+	/// during the two camera flights (leg2 blocks via the driver's own requester); release
+	/// it when the dwell starts and let the flag keep the Block/Unblock pair honest — the
+	/// counter does not track requesters, EnterCombat's ResetInputBlock already cleared it,
+	/// and Hide must not subtract again.
+	/// VISUAL-FIX(2026-11-26): hover tooltip never appeared on the selection page.
+	///   Cause:    Show() held CombatManager.BlockInput for the page's whole lifetime —
+	///             IsHoverBlockedByCombatState stayed true through the dwell, so
+	///             OnMouseEnter armed only a pending hover that never resumed.
+	///   Affects:  OpponentSelectPage dwell input hold; PhaseTransitionDriver.
+	///             ShopToSelectionRoutine calls this at the leg1 landing.
+	///   Regress:  Selection dwell: hover tooltip shows after its delay; lift/enlarge run
+	///             (ShopCardView gates on FlightInProgress/ShopInputGate); leg2 re-blocks
+	///             via the driver's own requester; Teardown with a released hold subtracts
+	///             nothing; combat InputBlockCount unpolluted (test-pinned).
+	///   Related:  plans/plan-opponent-select-page-2026-10-06.md §4.4, docs/RegressionChecklist.md row 161
+	/// </summary>
+	public void ReleaseDwellInputHold()
+	{
+		if (!_holdsCombatBlock) return;
+		_holdsCombatBlock = false;
+		if (CombatManager.Me != null) CombatManager.Me.UnblockInput(this);
+	}
+
+	/// <summary>
+	/// Force every face back to its rest pose (snap, not tween): the leg2 entrance captures
+	/// the takeoff origin from the live transform at least a frame later, so a mid-flight
+	/// restore tween would be captured mid-pose. Enlarged faces release their gate via
+	/// RestoreCard; lifted faces end the lift state via NotifyTargetTaken; the recorded rest
+	/// pose is then snapped directly (SetPositionImmediate kills the in-flight tween).
+	/// </summary>
+	public void EnsureFacesRestored()
+	{
+		foreach (FaceRestPose face in _faceRestPoses)
+		{
+			if (face.View == null) continue;
+			face.View.NotifyTargetTaken();
+			if (face.View.IsEnlarged) face.View.RestoreCard();
+			CardPhysObjScript phys = face.View.GetComponent<CardPhysObjScript>();
+			if (phys == null) continue;
+			phys.SetPositionImmediate(face.Position);
+			phys.SetScaleImmediate(face.Scale);
+		}
 	}
 
 	private void Build(List<OpponentDeckEntry> candidates, PhaseTransitionConfigSO cfg)
@@ -185,6 +254,42 @@ public class OpponentSelectPage : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Selection key-card logical instance (2026-11-26 B2 ruling, plan §4.3): the face must
+	/// preview the card AS COMBAT RENDERS IT, so ownership comes from the same injection
+	/// combat uses — CardFactory.CreateLogicalCard with the (enemy, owner) status refs —
+	/// not from the prefab asset's serialized myStatusRef (null across the whole pool),
+	/// which ApplyColor resolves through its owner branch to the OWNER version.
+	/// LOAD-BEARING INVARIANT: the instance is born under an inactive root (Bootstrap
+	/// deactivates the page before Build) and is deactivated immediately — the OnEnable
+	/// side effects reachable from card prefabs (GameEventListener registration,
+	/// CardScript's cardID claim, EffectScript/AttackResolverSource caches) must NEVER run
+	/// for these preview instances; never activate them and never parent them under an
+	/// active transform. Fallback: any missing dependency returns the prefab asset
+	/// untouched (today's owner-version behavior) with a warning — the leg1 coroutine
+	/// holds the transition latch with no fallback path, so this seam must never throw.
+	/// </summary>
+	public static CardScript CreateKeyCardLogical(CardScript prefabCard, Transform parent)
+	{
+		if (prefabCard == null) return null;
+		CombatManager combat = CombatManager.Me;
+		if (combat == null || combat.enemyPlayerStatusRef == null || combat.ownerPlayerStatusRef == null || CardFactory.me == null)
+		{
+			TestManager.LogWarning("[OpponentSelectPage] combat/factory missing — key card preview falls back to the prefab asset (owner version)");
+			return prefabCard;
+		}
+		GameObject instance = CardFactory.me.CreateLogicalCard(prefabCard.gameObject,
+			combat.enemyPlayerStatusRef, combat.ownerPlayerStatusRef, parent,
+			"KeyCardLogic_" + prefabCard.GetDisplayName());
+		if (instance == null)
+		{
+			TestManager.LogWarning("[OpponentSelectPage] logical instance failed — key card preview falls back to the prefab asset (owner version)");
+			return prefabCard;
+		}
+		instance.SetActive(false);
+		return instance.GetComponent<CardScript>();
+	}
+
+	/// <summary>
 	/// One display face from the ghost's real card: PhysicalCardParent instance riding the
 	/// authored placeholder transform (it carries the slot centering), prints pushed the
 	/// same way CombatUXManager's spawn does, shown face-up immediately.
@@ -198,6 +303,21 @@ public class OpponentSelectPage : MonoBehaviour
 			TestManager.LogWarning("[OpponentSelectPage] physicalCardPrefab missing — key card slot left empty");
 			return null;
 		}
+		// VISUAL-FIX(2026-11-26): selection key-card faces showed the OWNER version of the
+		//   card (owner palette + owner face sprite) instead of the enemy version.
+		//   Cause:    cardImRepresenting was the PREFAB ASSET's CardScript — every card
+		//             prefab serializes myStatusRef as null and ApplyColor resolves null
+		//             through its owner branch; combat injects myStatusRef = enemy status
+		//             inside CreateLogicalCard, a step the page's display-only build skipped.
+		//   Affects:  OpponentSelectPage key-card faces only. The logical instances are born
+		//             under the inactive page root and immediately deactivated (see
+		//             CreateKeyCardLogical) — combat rendering untouched.
+		//   Regress:  Selection page: every key-card face renders the enemy version
+		//             (opponent sprite + OpponentCardColor); hover tooltip unchanged (field
+		//             reads); leg2 face-claiming by cardTypeID still matches; <3 resolvable
+		//             cards still hide their slots; null-guard fallback keeps working.
+		//   Related:  plans/plan-opponent-select-page-2026-10-06.md §4.3, docs/RegressionChecklist.md row 160
+		CardScript logical = CreateKeyCardLogical(cardScript, transform);
 		GameObject face = UnityEngine.Object.Instantiate(prefab, slot);
 		face.name = "KeyCardFace_" + cardScript.GetDisplayName();
 		if (placeholder != null)
@@ -211,11 +331,23 @@ public class OpponentSelectPage : MonoBehaviour
 		CardPhysObjScript phys = face.GetComponent<CardPhysObjScript>();
 		if (phys != null)
 		{
-			phys.cardImRepresenting = cardScript;
-			if (phys.cardNamePrint != null) phys.cardNamePrint.text = cardScript.GetDisplayName();
-			if (phys.cardDescPrint != null) phys.cardDescPrint.text = cardScript.GetCardDescForDisplay();
+			phys.cardImRepresenting = logical;
+			if (phys.cardNamePrint != null) phys.cardNamePrint.text = logical.GetDisplayName();
+			if (phys.cardDescPrint != null) phys.cardDescPrint.text = logical.GetCardDescForDisplay();
 			phys.RefreshAttackDisplay();
 			phys.SetFaceUp(true, false);
+			// Shop-parity interactions (2026-11-26 ruling): the face rides the SAME
+			// ShopCardView hover-lift + click-enlarge systems as the shelf — identical feel
+			// by construction. Price display suppressed (selection faces never transact).
+			// The phys rest pose is seeded IMMEDIATELY (SetTarget* would run a 0.4s tween in
+			// the inactive hierarchy and block lift arming via IsPositionTweenPlaying):
+			// lift/enlarge capture their rest pose from TargetPosition/TargetScale, which a
+			// directly-placed face never sets otherwise.
+			phys.SetPositionImmediate(face.transform.position);
+			phys.SetScaleImmediate(face.transform.localScale);
+			ShopCardView view = face.AddComponent<ShopCardView>();
+			view.suppressPriceDisplay = true;
+			_faceRestPoses.Add(new FaceRestPose(view, face.transform.position, face.transform.localScale));
 		}
 		return face;
 	}

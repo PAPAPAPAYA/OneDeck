@@ -360,7 +360,25 @@ public class ShopCardView : MonoBehaviour
 	{
 		if (!_isEnlarged) return;
 
-		if (Input.GetMouseButtonDown(0) && !PhaseTransitionDriver.IsTransitioning)
+		// VISUAL-FIX(2026-11-26): the four transition gates in this file read the transition
+		//   LATCH, which now stays TRUE through the selection-page dwell (the latch gates
+		//   scroll/phase snaps there) — enlarging a selection face could never be dismissed
+		//   (this gate swallowed the dismiss click) and the dwell hover-lift armed then
+		//   dropped the same frame. All four gates switch to FlightInProgress: the latch
+		//   MINUS the dwell, true only while a camera flight is actually flying.
+		//   Cause:    plan-shop-card-hover-lift wrote these gates as "transition flight in
+		//             progress"; the selection legs turned the latch into a dwell-long state.
+		//   Affects:  HandleClickToRestore, TryArmHoverLift, UpdateHoverLift, UpdateLiftPins
+		//             (the only behavioral window that changes is the selection dwell — every
+		//             shop/combat/result moment keeps its previous verdict, flight == latch
+		//             outside the dwell).
+		//   Regress:  Shop: hover lift + enlarge + dismiss + restore unchanged during flights
+		//             and settled shop; selection dwell: lift arms and survives, click
+		//             enlarges, click again dismisses (gate open), select button works after
+		//             dismiss; leg1/leg2 flights still suppress everything.
+		//   Related:  plans/plan-shop-card-hover-lift-2026-10-01.md (gate semantics note),
+		//             plans/plan-opponent-select-page-2026-10-06.md §4.4, docs/RegressionChecklist.md row 162
+		if (Input.GetMouseButtonDown(0) && !PhaseTransitionDriver.FlightInProgress)
 		{
 			RestoreCard();
 			_enlargeCooldown = ENLARGE_COOLDOWN_TIME;
@@ -412,7 +430,7 @@ public class ShopCardView : MonoBehaviour
 		if (_isHoverLifted || _isEnlarged) return;
 		if (ShopUXManager.Instance == null || !ShopUXManager.Instance.hoverLiftEnabled) return;
 		if (_enlargeCooldown > 0f) return;
-		if (ShopInputGate.Blocked || PhaseTransitionDriver.IsTransitioning) return;
+		if (ShopInputGate.Blocked || PhaseTransitionDriver.FlightInProgress) return;
 		if (_cardPhysObj.IsPositionTweenPlaying) return;
 		if (!_cardPhysObj.isFaceUp || _cardPhysObj.isFlipPlaying) return;
 
@@ -483,7 +501,7 @@ public class ShopCardView : MonoBehaviour
 			return;
 		}
 
-		if (ShopInputGate.Blocked || PhaseTransitionDriver.IsTransitioning
+		if (ShopInputGate.Blocked || PhaseTransitionDriver.FlightInProgress
 			|| !_cardPhysObj.isFaceUp || _cardPhysObj.isFlipPlaying
 			|| !IsCursorInHoverRetention() || PriceButtonOwnsCursor())
 		{
@@ -527,7 +545,7 @@ public class ShopCardView : MonoBehaviour
 	/// </summary>
 	private void UpdateLiftPins()
 	{
-		if (PhaseTransitionDriver.IsTransitioning)
+		if (PhaseTransitionDriver.FlightInProgress)
 		{
 			// The transition driver owns the flight — reattach so the pinned elements ride it
 			// instead of fighting it for their transform.

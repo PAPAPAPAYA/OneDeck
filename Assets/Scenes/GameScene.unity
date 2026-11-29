@@ -5964,6 +5964,8 @@ MonoBehaviour:
   combatAnimationSpeedScale: 1
   roundNumRef: {fileID: 11400000, guid: ab0b41f3dddb85b4da0879597008d14f, type: 2}
   roundsLastCombat: 0
+  revealsLastCombat: 0
+  lastCombatSeed: 0
   overtimeRoundThreshold: 5
   cardToAddWhenOvertime: {fileID: 8718476725744197808, guid: 02a88e7c9e961d84db56f71fec8b0ede, type: 3}
   fatigueAmount: 1
@@ -7596,6 +7598,7 @@ MonoBehaviour:
   popUpDuration: 0.16
   popUpHoldDuration: 0.32
   popUpEase: 27
+  popUpOvershoot: 2.2
   slotInDuration: 0.35
   slotInEase: 29
   slotInCurve:

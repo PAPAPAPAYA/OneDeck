@@ -295,3 +295,4 @@ public void NotifySlotMoved(Vector3 newBasePosition)
 6. v4 的 tooltip 触发点闸（`!ShopInputGate.Blocked`）保持——放大态下 hover 系统不会再触发 ShowFor 与钉住竞争；闸开且仍悬停时正常 hover 行为（含 tooltip）恢复。
 
 **Play 验证点**：① 放大即显示标签/类型 tips，无需悬浮，整段预览常驻；② tips 跟随卡面（含滚轮跟随位移）；③ 无 tag/类型信息的卡（Token/Start Card）放大无 tips（无内容可显示）；④ 取消放大 tips 立即消失；⑤ 恢复后再正常 hover 该卡，tooltip 行为如常（0.2s 延迟显示）。
+**2026-11-26 门语义修订（VISUAL-FIX(2026-11-26) in ShopCardView）**：TryArmHoverLift / UpdateHoverLift / UpdateLiftPins / HandleClickToRestore 四处的「转场中」门从 `PhaseTransitionDriver.IsTransitioning` 换成 `PhaseTransitionDriver.FlightInProgress`（latch 减选敌驻留；`PhaseTransitionDriver.cs` 新信号）。原因：选敌页（plan-opponent-select-page-2026-10-06）使 latch 在驻留期恒真——原门使弹起起跳当帧被撤、放大后无法取消（P0 死锁）。商店/战斗/Result 各时刻判定不变（非驻留时 flight==latch）；滚轮门（ShopUXManager :876）继续读 latch。回归行：docs/RegressionChecklist.md 161/162。

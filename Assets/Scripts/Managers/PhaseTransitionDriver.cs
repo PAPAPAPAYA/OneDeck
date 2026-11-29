@@ -28,6 +28,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 	public static PhaseTransitionDriver Me { get; private set; }
 
 	private bool _transitioning;
+	private bool _flightInProgress;
 	private bool _ownsDeckCards;
 	private bool _suppressCombatCanvasUI;
 	private TransitionTravel _travel;
@@ -40,6 +41,14 @@ public class PhaseTransitionDriver : MonoBehaviour
 
 	/// <summary>True while any transition coroutine runs. Gates shop scroll, phase-change snaps, chrome show.</summary>
 	public static bool IsTransitioning => Me != null && Me._transitioning;
+	/// <summary>True only while a camera flight is actually flying — the transition latch
+	/// MINUS the selection dwell (the dwell keeps the latch on to gate scroll and phase
+	/// snaps, but the rig is parked and hover interactions must run: ShopCardView's
+	/// lift/enlarge/dismiss gates read this instead of IsTransitioning; plan
+	/// plan-opponent-select-page-2026-10-06 §4.4, 2026-11-26). Set/cleared alongside the
+	/// latch, EXCEPT it clears at the leg1 landing (dwell starts) and re-arms at the leg2
+	/// takeoff (leg2 never sets the latch itself).</summary>
+	public static bool FlightInProgress => Me != null && Me._flightInProgress;
 	/// <summary>True while the driver has claimed the shop's spawned cards (they must survive ClearSpawnedCards).</summary>
 	public static bool OwnsDeckCards => Me != null && Me._ownsDeckCards;
 	/// <summary>True while combat canvas UI (HP compare bar) must stay hidden until the camera lands.</summary>
@@ -288,6 +297,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 	{
 		var cfg = PhaseTransitionConfigSO.Me;
 		_transitioning = true;
+		_flightInProgress = true;
 		_travel = TransitionTravel.ToSelection;
 		_landingPageY = _selectionPageY;
 		if (ShopUXManager.Instance != null) ShopUXManager.Instance.RestoreAllEnlargedCards();
@@ -305,12 +315,17 @@ public class PhaseTransitionDriver : MonoBehaviour
 		Track(ApplyCfgEase(cfg, _rig.DOMoveY(_selectionPageY, dur).SetUpdate(UpdateType.Normal, true)));
 		yield return new WaitForSecondsRealtime(dur + 0.05f);
 
-		// Dwell: the page takes input back (select PhysButtons), the transition latch stays on.
+		// Dwell: the page takes input back (select PhysButtons), the transition latch stays on
+		// (it gates scroll and phase snaps) but the camera flight is over — hover interactions
+		// run again, and the page's own CombatManager input hold releases so OnMouseEnter can
+		// fire at all (the tooltip/lift/enlarge path was unreachable before 2026-11-26).
 		ShopInputGate.Unblock();
+		_flightInProgress = false;
 		OpponentSelectPage page = OpponentSelectPage.Instance;
 		if (page != null)
 		{
 			page.onPicked = index => Me.StartCoroutine(Me.SelectionToCombatRoutine(pm, page, index));
+			page.ReleaseDwellInputHold();
 		}
 		TestManager.Log(string.Format(
 			"[PhaseTransition] leg1 landed: rigY={0:F2} selectionPageY={1:F2} combatPageY={2:F2} onPicked={3}",
@@ -330,6 +345,12 @@ public class PhaseTransitionDriver : MonoBehaviour
 		var cfg = PhaseTransitionConfigSO.Me;
 		_travel = TransitionTravel.ToCombat;
 		_landingPageY = _combatPageY;
+		// leg2 rides leg1's transition latch (never sets _transitioning itself) — re-arm the
+		// flight signal explicitly, the dwell cleared it at landing.
+		_flightInProgress = true;
+		// Enlarged/lifted faces must sit at their rest pose before the entrance capture
+		// (the spawn origin is read from the live transform at least a frame later).
+		page.EnsureFacesRestored();
 
 		// Pick → inject (reservation branch fills the deck; the guard keeps repeats honest).
 		int session = page.Candidates[pickedIndex].sessionNum;
@@ -445,6 +466,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		if (enemyDisplay != null) enemyDisplay.PlaceAtCombatHomeInstant();
 		_travel = TransitionTravel.None;
 		_transitioning = false;
+		_flightInProgress = false;
 		ShopInputGate.Unblock();
 	}
 
@@ -634,6 +656,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 	{
 		var cfg = PhaseTransitionConfigSO.Me;
 		_transitioning = true;
+		_flightInProgress = true;
 		_travel = TransitionTravel.ToCombat;
 		_landingPageY = _combatPageY;
 		_ownsDeckCards = true;
@@ -740,6 +763,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		_ownsDeckCards = false;
 		_travel = TransitionTravel.None;
 		_transitioning = false;
+		_flightInProgress = false;
 		ShopInputGate.Unblock();
 	}
 
@@ -747,6 +771,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 	{
 		var cfg = PhaseTransitionConfigSO.Me;
 		_transitioning = true;
+		_flightInProgress = true;
 		_travel = TransitionTravel.ToShop;
 		ShopInputGate.Block();
 		if (CombatManager.Me != null) CombatManager.Me.BlockInput(this);
@@ -767,6 +792,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		if (CombatManager.Me != null) CombatManager.Me.UnblockInput(this);
 		_travel = TransitionTravel.None;
 		_transitioning = false;
+		_flightInProgress = false;
 		ShopInputGate.Unblock();
 		// Landing swap: the flying canvas HUD handed back to the phase rules (and hides in a
 		// settled shop), so the world Avatar/HpPill mirrors return (fixes 4/7).

@@ -69,6 +69,31 @@ public class CardPhysObjScript : MonoBehaviour
 	private float _currentTintIntensity = 0f; // Currently displayed tint intensity (used for smooth transition)
 	private string _lastLoggedStatusEffectText;
 
+	// ========== Per-frame display write caching ==========
+	// Update runs on every physical card every frame. The display writers used to rebuild and
+	// reassign unconditionally — TMP text concatenation, a forced TMP mesh regeneration and
+	// SpriteRenderer writes — for every face-up card, every frame, even when nothing changed.
+	// Each writer now early-outs on an unchanged key and only touches its renderer on an actual
+	// change. Every key folds all inputs that can alter the rendered result, so this is change
+	// detection, not staleness: any external write (spawn-time prefills in CombatUXManager /
+	// ShopUXManager, display-snapshot commits) breaks the cached "written" reference and the
+	// writer repaints on the next frame exactly as before.
+	private int _statusDisplayKey = int.MinValue;
+	private string _lastStatusEffectText;
+	private string _nameTextSource;
+	private string _nameTextWritten;
+	private string _nameFitText;
+	private float _nameFitBoxWidth = -1f;
+	private int _descDisplayKey = int.MinValue;
+	private string _descTextWritten;
+	private int _rarityDisplayKey = int.MinValue;
+	private int _attackDisplayKey = int.MinValue;
+	private Color _faceColorWritten;
+	private Color _textColorWritten;
+	private Color _backColorWritten;
+	private ShopCardView _shopCardView;
+	private bool _shopCardViewChecked;
+
 	public enum TintState { None, Infected, Power }
 
 	// ========== Animation target position ==========
@@ -387,7 +412,7 @@ public class CardPhysObjScript : MonoBehaviour
 	private void UpdateCostDisplay()
 	{
 		// Hide cost display
-		if (cardCostPrint != null)
+		if (cardCostPrint != null && cardCostPrint.gameObject.activeSelf)
 			cardCostPrint.gameObject.SetActive(false);
 	}
 
@@ -446,15 +471,24 @@ public class CardPhysObjScript : MonoBehaviour
 	{
 		if (cardAttackPrint == null || cardImRepresenting == null) return;
 
-		if (!cardImRepresenting.HasAttackDisplay)
+		bool hasAttackDisplay = cardImRepresenting.HasAttackDisplay;
+		int times = hasAttackDisplay ? cardImRepresenting.GetAttackTimesForDisplay() : 0;
+		int attack = hasAttackDisplay ? cardImRepresenting.GetAttackForDisplay() : 0;
+
+		// Skip the string build + TMP write when the printed value already matches.
+		// int.MaxValue is the "hidden" key: it must differ from the int.MinValue initializer so
+		// the first frame still applies the hide (real attack keys never reach MaxValue).
+		int key = hasAttackDisplay ? (attack * 397) ^ times : int.MaxValue;
+		if (key == _attackDisplayKey) return;
+		_attackDisplayKey = key;
+
+		if (!hasAttackDisplay)
 		{
-			cardAttackPrint.gameObject.SetActive(false);
+			if (cardAttackPrint.gameObject.activeSelf) cardAttackPrint.gameObject.SetActive(false);
 			return;
 		}
 
-		cardAttackPrint.gameObject.SetActive(true);
-		int times = cardImRepresenting.GetAttackTimesForDisplay();
-		int attack = cardImRepresenting.GetAttackForDisplay();
+		if (!cardAttackPrint.gameObject.activeSelf) cardAttackPrint.gameObject.SetActive(true);
 		cardAttackPrint.text = times > 1
 			? attack + "×" + times
 			: attack.ToString();
@@ -486,6 +520,9 @@ public class CardPhysObjScript : MonoBehaviour
 
 		// Card template v1.1 (2026-09-05): four-pointed stars; glyph provided by the
 		// NotoSansSymbols2 fallback font asset wired on the RobotoCondensed SDFs.
+		// Rebuild only when the star count changes — this used to allocate a new string per frame.
+		if (starCount == _rarityDisplayKey) return;
+		_rarityDisplayKey = starCount;
 		cardRarityPrint.text = new string('✦', starCount);
 	}
 
@@ -500,16 +537,47 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 
 		var statusEffectsForDisplay = cardImRepresenting.GetStatusEffectsForDisplay();
-		var statusEffectText = CombatInfoDisplayer.me?.ProcessStatusEffectInfo(statusEffectsForDisplay);
 
-		// R1: life display — remaining reveals this round (combat), or lifeMax on shop cards
-		int lifeToShow = cardImRepresenting.currentLife;
-		if (lifeToShow <= 0 && GetComponent<ShopCardView>() != null)
-			lifeToShow = cardImRepresenting.lifeMax;
-		if (lifeToShow > 0)
+		// Resolve the shop marker once. Every shop spawn site adds ShopCardView synchronously
+		// right after Instantiate (ShopUXManager), i.e. before this card's first Update, so a
+		// single lookup replaces the previous GetComponent call on every frame.
+		if (!_shopCardViewChecked)
 		{
-			string lifeText = "<color=" + GameColorPalette.Me.damage.Hex + ">❤</color> " + lifeToShow;
-			statusEffectText = string.IsNullOrEmpty(statusEffectText) ? lifeText : statusEffectText + "\n" + lifeText;
+			_shopCardView = GetComponent<ShopCardView>();
+			_shopCardViewChecked = true;
+		}
+
+		// Status/life text is rebuilt only when its inputs change: ProcessStatusEffectInfo
+		// allocates a List + Join and the life line builds a rich-text string, so running it
+		// every frame for every face-up card was pure churn (the print itself is hidden since
+		// card template v1.1). The key folds the snapshot list, currentLife and lifeMax.
+		int statusKey = ComputeStatusDisplayKey(statusEffectsForDisplay);
+		if (statusKey != _statusDisplayKey)
+		{
+			_statusDisplayKey = statusKey;
+			string statusEffectText = CombatInfoDisplayer.me?.ProcessStatusEffectInfo(statusEffectsForDisplay);
+
+			// R1: life display — remaining reveals this round (combat), or lifeMax on shop cards
+			int lifeToShow = cardImRepresenting.currentLife;
+			if (lifeToShow <= 0 && _shopCardView != null)
+				lifeToShow = cardImRepresenting.lifeMax;
+			if (lifeToShow > 0)
+			{
+				string lifeText = "<color=" + GameColorPalette.Me.damage.Hex + ">❤</color> " + lifeToShow;
+				statusEffectText = string.IsNullOrEmpty(statusEffectText) ? lifeText : statusEffectText + "\n" + lifeText;
+			}
+			_lastStatusEffectText = statusEffectText;
+
+			// Log only when status effect text actually changes to avoid Update() spam.
+			if (statusEffectText != _lastLoggedStatusEffectText)
+			{
+				TestManager.Log("[StatusEffectDisplay] UpdateStatusEffectDisplay card=" + cardImRepresenting.GetDisplayName() +
+					" hasSnapshot=" + cardImRepresenting.HasDisplaySnapshot +
+					" count=" + (statusEffectsForDisplay != null ? statusEffectsForDisplay.Count : 0) +
+					" old=[" + (_lastLoggedStatusEffectText ?? "null") + "]" +
+					" new=[" + (statusEffectText ?? "null") + "]");
+				_lastLoggedStatusEffectText = statusEffectText;
+			}
 		}
 
 		// Card template v1.1 (2026-09-05): status/life print is not displayed for now (no zone
@@ -521,34 +589,55 @@ public class CardPhysObjScript : MonoBehaviour
 
 		if (cardNamePrint == null) return;
 
+		string displayName = cardImRepresenting.GetDisplayName();
 		if (cardStatusEffectPrint != null)
 		{
-			cardNamePrint.text = "<b>" + cardImRepresenting.GetDisplayName() + "</b>";
+			// Rebuild only when the source name changed, or an external writer replaced the
+			// print's text (spawn-time prefill paths write the plain name before Update wins;
+			// the reference check restores the bold format on the next frame exactly as before).
+			if (!string.Equals(displayName, _nameTextSource, StringComparison.Ordinal)
+				|| !ReferenceEquals(cardNamePrint.text, _nameTextWritten))
+			{
+				_nameTextSource = displayName;
+				_nameTextWritten = "<b>" + displayName + "</b>";
+				cardNamePrint.text = _nameTextWritten;
+			}
 		}
 		else
 		{
-			// Fallback for prefabs without cardStatusEffectPrint
-			if (!string.IsNullOrEmpty(statusEffectText))
+			// Fallback for prefabs without cardStatusEffectPrint (rare path — value compare;
+			// the status text itself is already cached above).
+			string nameText = string.IsNullOrEmpty(_lastStatusEffectText)
+				? displayName
+				: "<size=12>" + _lastStatusEffectText + "\n</size><b>" + displayName + "</b>";
+			if (!string.Equals(nameText, _nameTextWritten, StringComparison.Ordinal)
+				|| !ReferenceEquals(cardNamePrint.text, _nameTextWritten))
 			{
-				cardNamePrint.text = "<size=12>" + statusEffectText + "\n</size><b>" + cardImRepresenting.GetDisplayName() + "</b>";
-			}
-			else
-			{
-				cardNamePrint.text = cardImRepresenting.GetDisplayName();
+				_nameTextWritten = nameText;
+				cardNamePrint.text = nameText;
 			}
 		}
 
 		FitCardNamePrint();
+	}
 
-		// Log only when status effect text actually changes to avoid Update() spam.
-		if (statusEffectText != _lastLoggedStatusEffectText)
+	/// <summary>
+	/// Cheap key over everything the hidden status/life text depends on, so the allocating
+	/// ProcessStatusEffectInfo + life-text build only runs when the result can change.
+	/// </summary>
+	private int ComputeStatusDisplayKey(List<EnumStorage.StatusEffect> statusEffects)
+	{
+		unchecked
 		{
-			TestManager.Log("[StatusEffectDisplay] UpdateStatusEffectDisplay card=" + cardImRepresenting.GetDisplayName() +
-				" hasSnapshot=" + cardImRepresenting.HasDisplaySnapshot +
-				" count=" + (statusEffectsForDisplay != null ? statusEffectsForDisplay.Count : 0) +
-				" old=[" + (_lastLoggedStatusEffectText ?? "null") + "]" +
-				" new=[" + (statusEffectText ?? "null") + "]");
-			_lastLoggedStatusEffectText = statusEffectText;
+			int key = 17;
+			if (statusEffects != null)
+			{
+				key = key * 31 + statusEffects.Count;
+				for (int i = 0; i < statusEffects.Count; i++) key = key * 31 + (int)statusEffects[i];
+			}
+			key = key * 31 + cardImRepresenting.currentLife;
+			key = key * 31 + cardImRepresenting.lifeMax;
+			return key;
 		}
 	}
 
@@ -561,9 +650,22 @@ public class CardPhysObjScript : MonoBehaviour
 	private void FitCardNamePrint()
 	{
 		if (cardNamePrint == null) return;
+		string currentText = cardNamePrint.text;
+		float boxWidth = cardNamePrint.rectTransform.rect.width;
+		// ForceMeshUpdate() is a synchronous full TMP regeneration and used to run every frame
+		// per face-up card. The squash depends only on (text, box width) — both static at
+		// runtime (animation scales the transform, not the rect) — so cache the pair and skip.
+		// A not-yet-valid rect width is deliberately not cached, so the fit retries.
+		if (boxWidth > 0f
+			&& string.Equals(currentText, _nameFitText, StringComparison.Ordinal)
+			&& Mathf.Approximately(boxWidth, _nameFitBoxWidth))
+		{
+			return;
+		}
+		_nameFitText = currentText;
+		_nameFitBoxWidth = boxWidth;
 		cardNamePrint.characterHorizontalScale = 1f;
 		cardNamePrint.ForceMeshUpdate();
-		float boxWidth = cardNamePrint.rectTransform.rect.width;
 		float textWidth = cardNamePrint.preferredWidth;
 		if (boxWidth <= 0f || textWidth <= boxWidth) return;
 		cardNamePrint.characterHorizontalScale = boxWidth / textWidth;
@@ -577,16 +679,29 @@ public class CardPhysObjScript : MonoBehaviour
 	{
 		if (cardDescPrint == null || cardImRepresenting == null) return;
 
+		// GetCardDescForDisplay() allocates whenever the description carries <dmg> or the
+		// dynamic suffix — running it every frame was the largest allocator in this Update.
+		// The revision key folds every input the rendered text depends on; the reference check
+		// catches an external writer (spawn-time prefill in CombatUXManager / ShopUXManager)
+		// so this writer still wins on the next frame, exactly as before.
+		int descKey = cardImRepresenting.GetCardDescDisplayKey();
+		if (descKey == _descDisplayKey && ReferenceEquals(cardDescPrint.text, _descTextWritten)) return;
+		_descDisplayKey = descKey;
+
 		string displayDesc = cardImRepresenting.GetCardDescForDisplay();
 		// Card template v1.1 (2026-09-05): auto "> " prefix; cards with no effect hide the
 		// row entirely so no dangling ">" remains (UIKitDemo section 03).
 		if (string.IsNullOrEmpty(displayDesc))
 		{
 			if (cardDescPrint.gameObject.activeSelf) cardDescPrint.gameObject.SetActive(false);
+			// Retain the hidden print's text in the cache so the fast path above keeps holding
+			// while the row stays hidden.
+			_descTextWritten = cardDescPrint.text;
 			return;
 		}
 		if (!cardDescPrint.gameObject.activeSelf) cardDescPrint.gameObject.SetActive(true);
-		cardDescPrint.text = "> " + displayDesc;
+		_descTextWritten = "> " + displayDesc;
+		cardDescPrint.text = _descTextWritten;
 
 		if (CardScript.ContainsAnyDamagePlaceholder(displayDesc) && cardImRepresenting.HasDisplaySnapshot)
 		{
@@ -1300,18 +1415,27 @@ public class CardPhysObjScript : MonoBehaviour
 			//             entrance or landing swap; the per-frame ApplyBackColor is unchanged.
 			//   Related:  plan-transition-entrance-and-shadow-audit-2026-10-04 Part D verification,
 			//             RegressionChecklist row 152
-			if (!isFaceUp) _cardBackRenderer.color = ResolveBackTintColor();
+			if (!isFaceUp)
+			{
+				Color backTint = ResolveBackTintColor();
+				_backColorWritten = backTint;
+				_cardBackRenderer.color = backTint;
+			}
 		}
 	}
 
 	/// <summary>
 	/// Tint the card back by ownership (mirrors the ownership check in ApplyColor).
-	/// Called every frame while face-down so ownership changes (HeartChanged) show up on the back.
+	/// Called every frame while face-down so ownership changes (HeartChanged) show up on the back;
+	/// the write itself is skipped while the resolved tint is unchanged.
 	/// </summary>
 	private void ApplyBackColor()
 	{
 		if (_cardBackRenderer == null) return;
-		_cardBackRenderer.color = ResolveBackTintColor();
+		Color backTint = ResolveBackTintColor();
+		if (backTint == _backColorWritten) return;
+		_backColorWritten = backTint;
+		_cardBackRenderer.color = backTint;
 	}
 
 	/// <summary>
@@ -1483,7 +1607,7 @@ public class CardPhysObjScript : MonoBehaviour
 				targetSprite = isOwner ? cardImRepresenting.ownerCardFaceSprite : cardImRepresenting.opponentCardFaceSprite;
 			if (targetSprite == null)
 				targetSprite = isOwner ? ownerCardFaceSprite : opponentCardFaceSprite;
-			if (targetSprite != null)
+			if (targetSprite != null && !ReferenceEquals(cardImg.sprite, targetSprite))
 			{
 				cardImg.sprite = targetSprite;
 			}
@@ -1492,8 +1616,12 @@ public class CardPhysObjScript : MonoBehaviour
 		// Calculate target tint intensity
 		float targetIntensity = (_currentTintState != TintState.None) ? 1f : 0f;
 
-		// Smoothly transition to target intensity
+		// Smoothly transition to target intensity, then snap to the endpoint once close: an
+		// asymptotic Mathf.Lerp never reaches the target, so the applied color kept changing by
+		// tiny amounts on every frame for the whole tint duration — each change re-dirtied all
+		// eight TMP texts (SetVerticesDirty). Snapping restores an exact steady state.
 		_currentTintIntensity = Mathf.Lerp(_currentTintIntensity, targetIntensity, Time.deltaTime * tintTransitionSpeed);
+		if (Mathf.Abs(_currentTintIntensity - targetIntensity) < 0.01f) _currentTintIntensity = targetIntensity;
 
 		// Apply Tint
 		Color finalFaceColor = baseFaceColor;
@@ -1526,21 +1654,30 @@ public class CardPhysObjScript : MonoBehaviour
 		// UI kit §04: unaffordable shop cards render the disabled face token (dim, shadowless).
 		if (_faceDimmed) finalFaceColor = GameColorPalette.CardFaceDimColor;
 
-		cardFace.color = finalFaceColor;
+		if (finalFaceColor != _faceColorWritten)
+		{
+			_faceColorWritten = finalFaceColor;
+			cardFace.color = finalFaceColor;
+		}
 
-		// Apply text color based on ownership
+		// Apply text color based on ownership. One cached write for the whole text block: every
+		// print shares the same color, so skipping it also skips eight TMP property sets.
 		Color textColor = isPhysicalStartCard ? GameColorPalette.StartCardTextColor
 			: isOwner ? GameColorPalette.OwnerTextColor : GameColorPalette.OpponentTextColor;
 		if (_faceDimmed) textColor = GameColorPalette.CardTextSoftColor;
-		if (cardNamePrint != null) cardNamePrint.color = textColor;
-		if (cardDescPrint != null) cardDescPrint.color = textColor;
-		if (cardCostPrint != null) cardCostPrint.color = textColor;
-		if (cardTagPrint != null) cardTagPrint.color = textColor;
-		if (cardRarityPrint != null) cardRarityPrint.color = textColor;
-		if (cardStatusEffectPrint != null) cardStatusEffectPrint.color = textColor;
-		if (cardAttackPrint != null) cardAttackPrint.color = textColor;
-		// Divider follows the text color at 65% opacity (card template v1.1, demo .card-divider)
-		if (cardDivider != null) { Color dc = textColor; dc.a = 0.65f; cardDivider.color = dc; }
+		if (textColor != _textColorWritten)
+		{
+			_textColorWritten = textColor;
+			if (cardNamePrint != null) cardNamePrint.color = textColor;
+			if (cardDescPrint != null) cardDescPrint.color = textColor;
+			if (cardCostPrint != null) cardCostPrint.color = textColor;
+			if (cardTagPrint != null) cardTagPrint.color = textColor;
+			if (cardRarityPrint != null) cardRarityPrint.color = textColor;
+			if (cardStatusEffectPrint != null) cardStatusEffectPrint.color = textColor;
+			if (cardAttackPrint != null) cardAttackPrint.color = textColor;
+			// Divider follows the text color at 65% opacity (card template v1.1, demo .card-divider)
+			if (cardDivider != null) { Color dc = textColor; dc.a = 0.65f; cardDivider.color = dc; }
+		}
 	}
 
 	/// <summary>

@@ -60,8 +60,8 @@
 ### 4.3 选敌页内容（2026-10-10 修订：v2 prefab 基准）
 
 - **面板 prefab = `Assets/Prefabs/ShopHud/OpponentSelectPanel v2.prefab`**（用户手摆固化，view refs 已接；内部布局与页面摆位实测值见 `plans/plan-opponent-select-page-layout-2026-10-10.md`，N=2 并排）。页面构建器新文件（如 `Assets/Scripts/UXPrototype/OpponentSelectPage.cs`，不进 god 文件）：按布局计划 §2 实测值实例化 N 个 v2、按 §4.3 关键卡规则 + 候选数据 Fill（契约见 OpponentSelectPanel.cs 头注）。无 canvas uGUI 输入，交互全走 PhysButton（world-only 裁定）。生命周期：离店点击 Peek 通过后建页填数据，leg2 落地后 teardown。
-- **关键卡选卡规则（2026-10-10 拍板）**：ghost 卡组按 cardTypeID 去重、排除 utility 被动后，按稀有度从高到低**逐层随机取、补满 3 为止**（层内随机；上层取完进下层）；层内随机用 `UnityEngine.Random`（TakeCandidate 匹配类口径，同 §4.1 注明）；去重后总数不足 3 张 → 空槽隐藏（SetActive false），不补假卡。展示顺序：稀有度降序、同层按卡组顺序左→右。Fill 时面板占位卡（PhysicalCardParent 显示体）隐藏，按真实卡 prefab 重建卡脸并推 name/desc/atk。
-- 交互：点【选择】= ConsumeCandidate + 注入 + leg2（O2 单击即选）。关键卡 hover 弹起 + 点击放大（PopUpCard 同款，走 ShopInputGate 门）排入 **S3 打磨步，可独立砍**。
+- **关键卡选卡规则（2026-10-10 拍板）**：ghost 卡组按 cardTypeID 去重、排除 utility 被动后，按稀有度从高到低**逐层随机取、补满 3 为止**（层内随机；上层取完进下层）；层内随机用 `UnityEngine.Random`（TakeCandidate 匹配类口径，同 §4.1 注明）；去重后总数不足 3 张 → 空槽隐藏（SetActive false），不补假卡。展示顺序：稀有度降序、同层按卡组顺序左→右。Fill 时面板占位卡（PhysicalCardParent 显示体）隐藏，按真实卡 prefab 的**敌方归属逻辑实例**重建卡脸（2026-11-26 B2：`CreateKeyCardLogical` 经 `CardFactory.CreateLogicalCard(enemy, owner)` 注入归属后在非激活根下立即停用——卡 prefab 的 OnEnable 副作用永不运行，资产零污染；CombatManager/CardFactory 缺失时回退资产+警告，seam 永不抛）并推 name/desc/atk。
+- 交互：点【选择】= ConsumeCandidate + 注入 + leg2（O2 单击即选）。关键卡 hover 弹起 + 点击放大（PopUpCard 同款，走 ShopInputGate 门）排入 **S3 打磨步，可独立砍**。**2026-11-26 已实施（商店同源，推翻"可砍"）**：脸挂 `ShopCardView`（`suppressPriceDisplay`）复用货架弹起/放大全链——弹起=同一 lift 门（`FlightInProgress`），点击放大=同一 modal（ShopInputGate 持有+CardTagTooltip.PinFor+RestoreCard/OnDestroy 门平衡）；tooltip 经驻留放行恢复（Checklist 161）。放大世界尺寸 1.65 vs 商店 1.5（slot 1.1 链）——接受并记录。
 - 【选择 +$N】纯展示占位（P3）：运行时数值来自 `PhaseTransitionConfigSO.bountyPlaceholder`（默认 0，v2 prefab authored 文本为「选择 +$4」），赏金语义拍板后替换真实来源。
 - 无返回商店按钮（D4）。缓存 0 候选不进本页（时序见 §4.5 尾注）；1 候选 → 单面板 x=0 居中（布局计划 O-L2）。
 - 位置/尺寸基准 = 布局计划实测值（不再零散挂 config；面板级调参直接在 v2 prefab 上做）。
@@ -75,7 +75,7 @@
 - **leg2（选敌→战斗，落地编排）**：相机再上一页至 +2；**敌人名牌**面板位→战斗位（+8.64, +5.27）平移——对象恒常同玩家名牌处理，尺寸衔接 O-L1（面板 em 1.0 vs 战斗位渲染尺寸）落地前实测，纯平移或补 scale 到时定；**关键卡**面板槽位「起飞即生成」physical 实例（复用 PartD 机制，面板显示体同刻隐藏）飞入牌堆——同 cardTypeID 多副本时面板张对应其中一实例，其余副本走上方组；**剩余敌卡 + start card** 屏幕外上方移入；**玩家卡**屏幕外下方移入。三组来源参数进 `PhaseTransitionConfigSO`。**本条取代原「entrance 编排不动」**——`ScheduleCombatEntranceFlights` 的来源分组要改。
 - **敌方名牌衔接（2026-11-26 方案A拍板+实施）**：选敌名牌=唯一主体——真敌方 HUD 在两条 leg 全程隐藏（可见性 poll 的 travel 项 + OnTravelEdge ToCombat 敌方支双加选敌门），名牌按**纯平移**飞落真 HUD 的 `HudHomeAtPage` 家位（面板 prefab 本就把名牌烘在战斗牌尺寸——OpponentSelectPanel.cs 头注契约；中途试过的宽比 tween 实测 ratio=2.5e6 量纲垃圾已弃），落地 teardown 后同帧换主体（`PlaceAtCombatHomeInstant`）。**O-L1 关案**：旧 ratio 跨量纲不可用（249.94 canvas-px 口径 ÷ 零尺寸锚点钳位 0.0001 = 日志里的 2.5e6）；swap 尺寸 2026-11-26 Play 目检吻合，宽度探针已撤。
 - ShopHudBinder 离店绑定改为按 config 分流：选敌页启用 → `RequestShopToSelection`，否则现状 `RequestShopToCombat`。PhaseManager.cs:144 legacy 路径同步分流。
-- 选敌页停留期间输入门：`BlockInput`/`UnblockInput` 配对（页面自持 requester），leg1/leg2 期间沿用转场既有屏蔽。
+- 选敌页停留期间输入门：`BlockInput`/`UnblockInput` 配对（页面自持 requester），leg1/leg2 期间沿用转场既有屏蔽。**2026-11-26 职责收窄**：页面 block 仅覆盖两段相机飞行——leg1 落地即放行（`_holdsCombatBlock` 守卫标记，`ReleaseDwellInputHold`），leg2 用 driver 自己的 requester 重新屏蔽；驻留期交互走 ShopInputGate + 新 `PhaseTransitionDriver.FlightInProgress`（latch 减驻留），`ShopCardView` 四处门从 IsTransitioning 换 FlightInProgress（商店/战斗/Result 判定不变：非驻留时 flight==latch）。
 
 ### 4.5 Bypass 矩阵（跳过选敌页 = 现状行为）
 
