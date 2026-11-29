@@ -158,6 +158,11 @@ def norm_desc(s, tagmap):
 	return re.sub(r"\s+", "", s)
 
 
+def strip_b(s):
+	"""Markup-free display value for the report's per-side cells."""
+	return re.sub(r"</?b>", "", s or "")
+
+
 def parse_tags_json(raw):
 	try:
 		return json.loads(raw) if raw else []
@@ -219,10 +224,18 @@ def main():
 	catalog, versions = load_catalog()
 	git_dates = git_prefab_dates()
 
-	issues = []  # {card, sev, field, detail}  sev: ERROR / WARN / INFO
+	issues = []  # {card, sev, field, detail, sides, fault, vals}  sev: ERROR / WARN / INFO
+	# sides: which report columns (engine/notion/catalog) show the issue's chips.
+	# fault: which of those sides the severity highlight marks as needing action —
+	# defaults to sides; narrowed where one side is merely the reference value
+	# (e.g. catalog.* drifts: engine is trusted, only catalog must be re-uploaded).
+	# vals: per-side display values for two-sided diffs, keyed by the same names;
+	# single-sided issues carry everything in detail instead.
 
-	def add(card, sev, field, detail):
-		issues.append({"card": card, "sev": sev, "field": field, "detail": detail})
+	def add(card, sev, field, detail, sides=(), vals=None, fault=None):
+		issues.append({"card": card, "sev": sev, "field": field, "detail": detail,
+			"sides": tuple(sides), "fault": tuple(sides if fault is None else fault),
+			"vals": vals or {}})
 
 	# --- Coverage -----------------------------------------------------------------
 	unity_ids, notion_ids, catalog_ids = set(unity), set(notion), set(catalog)
@@ -231,20 +244,21 @@ def main():
 	                if notion[cid].get("Unity 配置状态") and notion[cid]["Unity 配置状态"] != "已配置"}
 
 	for cid in sorted(unity_ids - notion_ids):
-		add(cid, "ERROR", "coverage", "prefab 无 Notion 行")
+		add(cid, "ERROR", "coverage", "prefab 无 Notion 行", ("notion",))
 	for cid in sorted(unity_ids - catalog_ids):
-		add(cid, "ERROR", "coverage", "prefab 未上传到服务器 catalog")
+		add(cid, "ERROR", "coverage", "prefab 未上传到服务器 catalog", ("catalog",))
 	for cid in sorted(catalog_ids - unity_ids):
-		add(cid, "ERROR", "coverage", "catalog 僵尸行(无对应 prefab, 疑似 3.0 残留)")
+		add(cid, "ERROR", "coverage", "catalog 僵尸行(无对应 prefab, 疑似 3.0 残留)", ("catalog",))
 	for cid in sorted(notion_ids - unity_ids):
 		if notion[cid].get("状态"):
 			continue  # 备用/已删 rows are intentionally un-built
 		sev = "INFO" if cid in unconfigured else "WARN"
 		add(cid, sev, "coverage", "Notion 行无 prefab(%s%s)" % (
 			notion[cid].get("状态") or "启用",
-			", " + notion[cid]["Unity 配置状态"] if notion[cid].get("Unity 配置状态") != "已配置" else ""))
+			", " + notion[cid]["Unity 配置状态"] if notion[cid].get("Unity 配置状态") != "已配置" else ""),
+			("notion",))
 	for cid, f1, f2 in dupes:
-		add(cid, "WARN", "duplicate", "重复 cardTypeID: %s / %s" % (f1, f2))
+		add(cid, "WARN", "duplicate", "重复 cardTypeID: %s / %s" % (f1, f2), ("engine",))
 
 	# --- Field drift (engine vs notion vs catalog) --------------------------------
 	for cid in sorted(unity_ids):
@@ -254,11 +268,13 @@ def main():
 		if not n:
 			continue
 		if u["displayName"] != (n.get("中文名") or ""):
-			add(cid, floor, "中文名", "engine=%r notion=%r" % (u["displayName"], n.get("中文名")))
+			add(cid, floor, "中文名", "engine=%r notion=%r" % (u["displayName"], n.get("中文名")),
+				("engine", "notion"), {"engine": u["displayName"], "notion": n.get("中文名") or "(空)"})
 		u_rar = RARITY_CANON.get(u["rarityName"], u["rarityName"])
 		n_rar = RARITY_CANON.get((n.get("rarity") or "").lower(), (n.get("rarity") or "").lower())
 		if u_rar != n_rar:
-			add(cid, floor, "rarity", "engine=%s notion=%s" % (u_rar, n_rar))
+			add(cid, floor, "rarity", "engine=%s notion=%s" % (u_rar, n_rar),
+				("engine", "notion"), {"engine": u_rar, "notion": n_rar or "(空)"})
 		# tags: two per-side conventions, each mirroring that side's real source —
 		# Notion tag column tracks myTags only; CardCatalogUploader uploads
 		# myTags + reservedTag, so the catalog side must compare against the union.
@@ -268,41 +284,58 @@ def main():
 		n_tags = sorted(parse_tags_json(n.get("tag") or "[]"))
 		unmapped = [t for t in u["myTags"] + reserved if t not in tagmap]
 		if unmapped:
-			add(cid, "WARN", "tags", "未映射 tag 枚举: %s" % unmapped)
+			add(cid, "WARN", "tags", "未映射 tag 枚举: %s" % unmapped, ("engine",))
 		elif u_tags_notion != n_tags:
-			add(cid, floor, "tags", "engine(myTags)=%s notion=%s" % (u_tags_notion, n_tags))
+			add(cid, floor, "tags", "engine(myTags)=%s notion=%s" % (u_tags_notion, n_tags),
+				("engine", "notion"),
+				{"engine": ", ".join(u_tags_notion) or "(无)", "notion": ", ".join(n_tags) or "(无)"})
 		# ATK: catalog has no ATK column, two-way only.
 		if to_int(u["printedAttack"]) != to_int(n.get("ATK")):
-			add(cid, floor, "ATK", "engine=%s notion=%s" % (to_int(u["printedAttack"]), to_int(n.get("ATK"))))
+			add(cid, floor, "ATK", "engine=%s notion=%s" % (to_int(u["printedAttack"]), to_int(n.get("ATK"))),
+				("engine", "notion"),
+				{"engine": to_int(u["printedAttack"]), "notion": to_int(n.get("ATK"))})
 		if to_int(u["extraAttackTimes"]) != to_int(n.get("ExtraATKTimes")):
 			add(cid, floor, "extraAttackTimes", "engine=%s notion=%s" % (
-				to_int(u["extraAttackTimes"]), to_int(n.get("ExtraATKTimes"))))
+				to_int(u["extraAttackTimes"]), to_int(n.get("ExtraATKTimes"))),
+				("engine", "notion"),
+				{"engine": to_int(u["extraAttackTimes"]), "notion": to_int(n.get("ExtraATKTimes"))})
 		# desc: normalized (b-strip, tag placeholder -> Chinese phrase, fullwidth -> half).
 		if norm_desc(u["cardDesc"], tagmap) != norm_desc(n.get("card desc"), tagmap):
-			add(cid, floor, "desc", "engine=%r notion=%r" % (u["cardDesc"], n.get("card desc")))
+			add(cid, floor, "desc", "engine=%r notion=%r" % (u["cardDesc"], n.get("card desc")),
+				("engine", "notion"),
+				{"engine": strip_b(u["cardDesc"]), "notion": n.get("card desc") or "(空)"})
 		# creature predicate
 		if n.get("生物") and NOTION_CREATURE_VALUE.get(u["cardType"]) != n["生物"]:
-			add(cid, floor, "实体/现象", "engine=%s(%s) notion=%s" % (u["cardType"], NOTION_CREATURE_VALUE.get(u["cardType"]), n["生物"]))
+			add(cid, floor, "实体/现象", "engine=%s(%s) notion=%s" % (u["cardType"], NOTION_CREATURE_VALUE.get(u["cardType"]), n["生物"]),
+				("engine", "notion"),
+				{"engine": NOTION_CREATURE_VALUE.get(u["cardType"]) or "(空)", "notion": n["生物"]})
 		# --- engine vs catalog (name/rarity/tags only; no desc/ATK columns server-side)
 		if c:
 			if u["displayName"] != c["name"]:
-				add(cid, "ERROR", "catalog.name", "engine=%r catalog=%r (catalog 疑似过期)" % (u["displayName"], c["name"]))
+				add(cid, "ERROR", "catalog.name", "engine=%r catalog=%r (catalog 疑似过期)" % (u["displayName"], c["name"]),
+					("engine", "catalog"), {"engine": u["displayName"], "catalog": c["name"]}, fault=("catalog",))
 			c_rar = RARITY_CANON.get(c["rarity"].lower(), c["rarity"].lower())
 			if u_rar != c_rar:
-				add(cid, "ERROR", "catalog.rarity", "engine=%s catalog=%s" % (u_rar, c_rar))
+				add(cid, "ERROR", "catalog.rarity", "engine=%s catalog=%s" % (u_rar, c_rar),
+					("engine", "catalog"), {"engine": u_rar, "catalog": c_rar}, fault=("catalog",))
 			c_tags = sorted(tagmap.get(t, t) for t in parse_tags_json(c["tags"]))
 			if u_tags_catalog != c_tags:
-				add(cid, "ERROR", "catalog.tags", "engine(myTags+reserved)=%s catalog=%s" % (u_tags_catalog, c_tags))
+				add(cid, "ERROR", "catalog.tags", "engine(myTags+reserved)=%s catalog=%s" % (u_tags_catalog, c_tags),
+					("engine", "catalog"),
+					{"engine": ", ".join(u_tags_catalog) or "(无)", "catalog": ", ".join(c_tags) or "(无)"},
+					fault=("catalog",))
 			# cost baseline: rarity price refs; deck-slot meter card is dynamic, skip.
 			if not cid.startswith(DECK_SLOT_METER_PREFIX) and u_rar in prices:
 				if to_int(c["cost"]) != prices[u_rar]:
-					add(cid, "WARN", "catalog.cost", "catalog=%s 基线(%s)=%s" % (c["cost"], u_rar, prices[u_rar]))
+					add(cid, "WARN", "catalog.cost", "catalog=%s 基线(%s)=%s" % (c["cost"], u_rar, prices[u_rar]),
+						("catalog",))
 			# staleness: prefab committed after the last catalog upload of this row.
 			up_at = (c["updated_at"] or "")[:10]
 			prefab_key = os.path.join(PREFAB_ROOT, u["folder"], u["file"] + ".prefab").replace("\\", "/")
 			commit = git_dates.get(prefab_key)
 			if commit and commit > up_at:
-				add(cid, "WARN", "catalog.stale", "prefab 改于 %s, catalog 上传于 %s (改卡后未重传)" % (commit, up_at))
+				add(cid, "WARN", "catalog.stale", "prefab 改于 %s, catalog 上传于 %s (改卡后未重传)" % (commit, up_at),
+					("catalog",))
 
 	# --- Report -------------------------------------------------------------------
 	err = [i for i in issues if i["sev"] == "ERROR"]
@@ -329,6 +362,41 @@ def esc(s):
 	return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
 
 
+# Report columns, in fixed display order. Issues carry `sides` naming these.
+REPORT_SIDES = (("engine", "引擎 prefab"), ("notion", "Notion 设计"), ("catalog", "服务器 catalog"))
+SIDE_COLORS = {"engine": "#2563a8", "notion": "#7a3fa0", "catalog": "#2e7d32"}
+
+
+def side_cell(rows, side):
+	"""One report cell: severity highlight + per-issue chips for this side only.
+
+	Chips render in every involved side (`sides`); the red/yellow highlight and
+	chip accent render only in faulted sides (`fault`) — an involved-but-trusted
+	side (e.g. engine as the reference value of a catalog.* drift) shows its
+	value as a neutral gray chip. Two-sided diffs show each side's own value
+	(`vals`) so the drift reads as a side-by-side comparison; single-sided
+	issues fall back to the detail text.
+	"""
+	faulted = {i["sev"] for i in rows if side in i["fault"]}
+	involved = [i for i in rows if side in i["sides"]]
+	if not involved:
+		return '<td class="cell-ok">✓</td>'
+	if not faulted:
+		cls = "cell-ref"
+	elif "ERROR" in faulted:
+		cls = "cell-err"
+	else:
+		cls = "cell-warn"
+	chips = []
+	for i in involved:
+		val = i["vals"].get(side)
+		label = '<b>%s</b> ' % esc(i["field"])
+		body = label + (esc(val) if val is not None else esc(i["detail"]))
+		kind = i["sev"].lower() if side in i["fault"] else "ref"
+		chips.append('<div class="chip chip-%s">%s</div>' % (kind, body))
+	return '<td class="%s">%s</td>' % (cls, "".join(chips))
+
+
 def write_report(issues, unity, notion, catalog, versions, prices, tagmap, dupes, notion_no_id,
 		notion_backup, out_path=None):
 	by_card = {}
@@ -337,36 +405,76 @@ def write_report(issues, unity, notion, catalog, versions, prices, tagmap, dupes
 	now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 	path = out_path or os.path.join(OUT, "consistency_report_%s.html" % datetime.date.today().isoformat())
 	os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+	err_n = sum(1 for i in issues if i["sev"] == "ERROR")
+	warn_n = sum(1 for i in issues if i["sev"] == "WARN")
+	info_n = sum(1 for i in issues if i["sev"] == "INFO")
+	side_cards = {s: sorted({i["card"] for i in issues if s in i["fault"]}) for s, _ in REPORT_SIDES}
 	h = ['<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>OneDeck 三侧一致性检查</title><style>',
-	     "body{font-family:'Segoe UI',sans-serif;margin:24px;color:#222;max-width:1200px}",
+	     "body{font-family:'Segoe UI',sans-serif;margin:24px;color:#222;max-width:1280px}",
 	     "h2{border-bottom:2px solid #888;padding-bottom:4px;margin-top:36px}",
 	     "table{border-collapse:collapse;font-size:13px;width:100%}",
 	     "th,td{border:1px solid #bbb;padding:4px 8px;text-align:left;vertical-align:top}",
 	     "th{background:#eee}.b{color:#fff;border-radius:4px;padding:1px 6px;font-size:11px}",
-	     ".muted{color:#777}.num{font-size:26px;font-weight:bold;margin-right:18px}",
-	     "code{background:#f4f4f4;padding:0 3px}</style></head><body>",
+	     ".muted{color:#777}",
+	     "code{background:#f4f4f4;padding:0 3px}",
+	     ".sidecount{display:inline-block;border-radius:4px;color:#fff;padding:2px 10px;margin-right:10px;font-size:13px}",
+	     ".cell-ok{text-align:center;color:#aaa;background:#fafafa}",
+	     ".cell-err{background:#fdf0ef;border-left:3px solid #c0392b}",
+	     ".cell-warn{background:#fdf9ec;border-left:3px solid #b8860b}",
+	     ".cell-ref{border-left:3px solid #ccc}",
+	     ".chip{margin:3px 0;padding:2px 6px;background:#fff;border:1px solid #ddd;border-radius:4px;line-height:1.45}",
+	     ".chip b{margin-right:6px}",
+	     ".chip-error{border-left:3px solid #c0392b}",
+	     ".chip-warn{border-left:3px solid #b8860b}",
+	     ".chip-info{border-left:3px solid #566}",
+	     ".chip-ref{border-left:3px solid #bbb;color:#666}",
+	     "summary{cursor:pointer;margin:14px 0 6px;font-size:15px;font-weight:bold}",
+	     "td.cardcell code{font-size:12px}",
+	     "</style></head><body>",
 	     "<h1>OneDeck 三侧一致性检查</h1><p class=muted>generated %s (UTC+8) | unity=%d notion=%d catalog=%d | "
 	     "ERROR=%d WARN=%d INFO=%d | 价格基线=%s</p>" % (
-		     esc(now), len(unity), len(notion), len(catalog),
-		     sum(1 for i in issues if i["sev"] == "ERROR"),
-		     sum(1 for i in issues if i["sev"] == "WARN"),
-		     sum(1 for i in issues if i["sev"] == "INFO"), esc(prices)),
+		     esc(now), len(unity), len(notion), len(catalog), err_n, warn_n, info_n, esc(prices)),
 	     ]
-	# Issue table grouped by card.
-	h.append("<h2>问题明细（按卡分组）</h2>")
-	h.append("<table><tr><th>卡</th><th>级别</th><th>字段</th><th>详情</th></tr>")
-	for cid in sorted(by_card):
-		rows = by_card[cid]
-		h.append("<tr><td rowspan=%d><code>%s</code><br>%s</td>" % (
-			len(rows), esc(cid), esc(unity.get(cid, {}).get("displayName") or notion.get(cid, {}).get("中文名") or "")))
-		for k, i in enumerate(rows):
-			if k:
-				h.append("<tr>")
-			h.append("<td>%s</td><td>%s</td><td>%s</td></tr>" % (
-				badge(i["sev"]), esc(i["field"]), esc(i["detail"])))
-	h.append("</table>")
+	# Per-side impact strip: at a glance, which side of the pipeline needs action.
+	h.append("<p>需处理卡数（按责任侧）：")
+	for s, label in REPORT_SIDES:
+		h.append('<span class="sidecount" style="background:%s">%s %d</span>'
+			% (SIDE_COLORS[s], esc(label), len(side_cards[s])))
+	h.append("</p>")
+	h.append('<p class=muted>红/黄列 = 该侧需处理；灰 chip = 参照值（该侧无责）；双侧漂移在两列并排显示各自的值。</p>')
 	if not by_card:
 		h.append("<p>无问题 ✓</p>")
+
+	def issue_table(cards):
+		out = ["<table><tr><th style=width:190px>卡</th>"]
+		for _, label in REPORT_SIDES:
+			out.append("<th>%s</th>" % esc(label))
+		out.append("</tr>")
+		for cid in cards:
+			rows = by_card[cid]
+			worst = "ERROR" if any(i["sev"] == "ERROR" for i in rows) else (
+				"WARN" if any(i["sev"] == "WARN" for i in rows) else "INFO")
+			name = unity.get(cid, {}).get("displayName") or notion.get(cid, {}).get("中文名") or ""
+			rar = unity.get(cid, {}).get("rarityName") or ""
+			out.append('<tr><td class="cardcell"><code>%s</code><br>%s%s %s</td>' % (
+				esc(cid), esc(name),
+				' <span class=muted>(%s)</span>' % esc(rar) if rar else "",
+				badge(worst)))
+			for s, _ in REPORT_SIDES:
+				out.append(side_cell(rows, s))
+			out.append("</tr>")
+		out.append("</table>")
+		return "".join(out)
+
+	err_cards = sorted(cid for cid, rows in by_card.items()
+		if any(i["sev"] == "ERROR" for i in rows))
+	warn_cards = sorted(cid for cid in by_card if cid not in err_cards)
+	if err_cards:
+		h.append("<details open><summary>%s ERROR 卡（%d）</summary>%s</details>"
+			% (badge("ERROR"), len(err_cards), issue_table(err_cards)))
+	if warn_cards:
+		h.append("<details><summary>%s/%s 卡（%d，折叠）</summary>%s</details>"
+			% (badge("WARN"), badge("INFO"), len(warn_cards), issue_table(warn_cards)))
 	# Version health.
 	h.append("<h2>catalog game_version 健康</h2><table><tr><th>game_version</th><th>行数</th></tr>")
 	for v, n in versions:
