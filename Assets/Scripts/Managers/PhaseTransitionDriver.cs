@@ -516,6 +516,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		float enemySlide = PhaseFlightPlanner.PxToWorld(cfg != null ? cfg.enemyCardSlideDemoPx : 400f, pageH);
 		float startSlide = PhaseFlightPlanner.PxToWorld(cfg != null ? cfg.startCardSlideDemoPx : 400f, pageH);
 		float playerSlide = PhaseFlightPlanner.PxToWorld(cfg != null ? cfg.playerCardSlideDemoPx : 400f, pageH);
+		float marginWorld = PhaseFlightPlanner.PxToWorld(cfg != null ? cfg.spawnViewportMarginDemoPx : 200f, pageH);
 
 		int playerCount = ResolvePlayerSectionCount();
 		int keyCount = 0;
@@ -523,17 +524,26 @@ public class PhaseTransitionDriver : MonoBehaviour
 		var plans = new List<ClonePlan>();
 
 		// Player section: below-viewport spawns (deck order → zone indices [0, playerCount)).
+		// GatherDecks layout: [player cards, enemy cards, Start Card on the deck top (^1)] —
+		// the player section IS the player cards. Face-up spawn + mid-arc flip (legacy dummy
+		// parity); a stray isStartCard prefab keeps its face and skips the flip.
 		for (int i = 0; i < playerCount && i < deckCount; i++)
 		{
 			var card = combat.combinedDeckZone[i];
 			if (card == null) continue;
+			var cardScript = card.GetComponent<CardScript>();
+			bool isStart = cardScript != null && cardScript.isStartCard;
 			claimed.Add(i);
 			plans.Add(new ClonePlan
 			{
 				Slot = i,
 				Card = card,
-				Prefab = SelectPhysicalPrefab(ux, card.GetComponent<CardScript>()),
-				SlideY = -playerSlide
+				Prefab = SelectPhysicalPrefab(ux, cardScript),
+				SlideY = -playerSlide,
+				SpawnFaceUp = true,
+				Flip = !isStart,
+				// Below-group spawn (§4.4): clamped under the CURRENT viewport bottom at spawn time.
+				SpawnAboveViewport = false
 			});
 		}
 
@@ -557,7 +567,13 @@ public class PhaseTransitionDriver : MonoBehaviour
 					Prefab = SelectPhysicalPrefab(ux, combat.combinedDeckZone[slot] != null ? combat.combinedDeckZone[slot].GetComponent<CardScript>() : null),
 					SlideY = 0f,
 					SpawnOverride = face.transform.position,
-					FaceToHide = face
+					FaceToHide = face,
+					// Takeoff on the display face: face-up + the face's lossyScale (F2 — the
+					// face rides the slot's 1.1 scale, so localScale alone would pop 9%) and
+					// the mid-arc flip covers it like the legacy dummies.
+					SpawnFaceUp = true,
+					Flip = !(faceScript != null && faceScript.isStartCard),
+					SpawnScaleOverride = face.transform.lossyScale
 				});
 			}
 		}
@@ -576,7 +592,9 @@ public class PhaseTransitionDriver : MonoBehaviour
 				Slot = i,
 				Card = card,
 				Prefab = SelectPhysicalPrefab(ux, cardScript),
-				SlideY = slideY
+				SlideY = slideY,
+				// Above-group spawn: clamped over the CURRENT viewport top at spawn time.
+				SpawnAboveViewport = true
 			});
 		}
 
@@ -587,7 +605,8 @@ public class PhaseTransitionDriver : MonoBehaviour
 			{
 				if (captured.FaceToHide != null) captured.FaceToHide.SetActive(false);
 				SpawnEntranceClone(captured.Card, captured.Slot, captured.Prefab, captured.SlideY,
-					deckCount, flightDummies, dur, cfg, geo, ux, captured.SpawnOverride);
+					deckCount, flightDummies, dur, cfg, geo, ux, captured.SpawnAboveViewport, marginWorld,
+					captured.SpawnFaceUp, captured.Flip, captured.SpawnScaleOverride, captured.SpawnOverride);
 			}, true));
 		}
 
@@ -606,10 +625,23 @@ public class PhaseTransitionDriver : MonoBehaviour
 		public float SlideY;
 		public Vector3? SpawnOverride;
 		public GameObject FaceToHide;
+		/// <summary>Spawn-side direction for the 2026-11-29 viewport clamp: true = above group, false = below group; SpawnOverride plans skip the clamp.</summary>
+		public bool SpawnAboveViewport;
+		/// <summary>2026-11-29 fix2: spawn the clone face-up (with the RefreshFaceNow prefill) instead of the face-down hidden-info default; Start Cards stay face-up regardless.</summary>
+		public bool SpawnFaceUp;
+		/// <summary>2026-11-29 fix2: schedule the mid-arc squash flip to the back (legacy dummy treatment); never set for Start Cards (their face never covers).</summary>
+		public bool Flip;
+		/// <summary>2026-11-29 fix2 (F2): spawn scale override — the display face's lossyScale, so the clone is continuous with the face it replaces and the flight DOScale carries it to the deck scale.</summary>
+		public Vector3? SpawnScaleOverride;
 	}
 
-	/// <summary>Prefab selection shared with the legacy entrance loop (start card → minion → default).</summary>
-	private static GameObject SelectPhysicalPrefab(CombatUXManager ux, CardScript cardScript)
+	/// <summary>
+	/// Prefab selection shared with the legacy entrance loop (start card → minion → default).
+	/// 2026-11-29 fix2 (F5): also shared with OpponentSelectPage.CreateKeyCardFace, so a
+	/// minion key-card face and its leg2 combat clone instantiate the SAME prefab and the
+	/// takeoff swap is seamless.
+	/// </summary>
+	public static GameObject SelectPhysicalPrefab(CombatUXManager ux, CardScript cardScript)
 	{
 		GameObject prefab = ux.physicalCardPrefab;
 		if (cardScript != null)
@@ -849,9 +881,11 @@ public class PhaseTransitionDriver : MonoBehaviour
 	/// Part C enemy/Start-Card clones). `target` and `finalScale` are computed by the caller —
 	/// real-layout path: CombatUXManager's future-count seam (GetLayoutSlotBasePosition +
 	/// GetDeckScaleAtIndex with the full combinedDeckZone count); degenerate fallback: the
-	/// legacy linear bake. flip=false skips the mid-arc cover: enemy clones spawn ALREADY
-	/// face-down (hidden info — their faces must never show) and the Start Card clone stays
-	/// face-up per its spawn rule.
+	/// legacy linear bake. flip=false skips the mid-arc cover: the enemy tail clones spawn
+	/// ALREADY face-down (hidden info — their faces must never show) and the Start Card clone
+	/// stays face-up per its spawn rule. 2026-11-29 fix2: the face-up plans (player section +
+	/// key-card takeoffs) pass flip=true and cover mid-arc exactly like the legacy shop
+	/// dummies — the clone's spawn tick pre-filled its face via RefreshFaceNow.
 	/// </summary>
 	private void FlyDummyToSlot(GameObject dummy, int slotIndex, int fanCount, float dur, PhaseTransitionConfigSO cfg, FlightGeometry geo, bool flip, float delay, Vector3 target, Vector3 finalScale)
 	{
@@ -998,6 +1032,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		float pageH = PhaseFlightPlanner.PageHeightWorld(Camera.main != null ? Camera.main.orthographicSize : 6f);
 		float enemySlide = PhaseFlightPlanner.PxToWorld(cfg != null ? cfg.enemyCardSlideDemoPx : 400f, pageH);
 		float startSlide = PhaseFlightPlanner.PxToWorld(cfg != null ? cfg.startCardSlideDemoPx : 400f, pageH);
+		float marginWorld = PhaseFlightPlanner.PxToWorld(cfg != null ? cfg.spawnViewportMarginDemoPx : 200f, pageH);
 
 		// Entrance diagnostics (plan 10-04 Part D verification round 1): the user reported the
 		// enemy/Start-Card fly-in as invisible ("appear too low") — these probes log each card's
@@ -1053,7 +1088,9 @@ public class PhaseTransitionDriver : MonoBehaviour
 			int index = i;
 			Track(DOVirtual.DelayedCall(PhaseFlightPlanner.FlightDelay(i, stagger), () =>
 			{
-				SpawnEntranceClone(card, index, prefab, slideY, deckCount, dummies, dur, cfg, geo, ux);
+				SpawnEntranceClone(card, index, prefab, slideY, deckCount, dummies, dur, cfg, geo, ux,
+					spawnAboveViewport: true, marginWorld: marginWorld, spawnFaceUp: false, flip: false,
+					spawnScaleOverride: null, spawnPosOverride: null);
 			}, true));
 		}
 
@@ -1061,16 +1098,76 @@ public class PhaseTransitionDriver : MonoBehaviour
 	}
 
 	/// <summary>
-	/// One entrance clone (delayed-spawn body): instantiates at spawn height above the slot's
-	/// real layout position, wires cardImRepresenting (enemy orange back + opponent art come
-	/// free per frame), applies the face rules (enemy face-down already, Start Card keeps its
-	/// face) and flies onto the shared schedule with zero extra delay.
+	/// One entrance clone (delayed-spawn body): instantiates at spawn height beyond the
+	/// CURRENT viewport edge in its entry direction (above group: enemy tail + Start Card;
+	/// below group: selection player section; spawnPosOverride plans — key-card takeoffs —
+	/// skip the clamp and take the live panel-face pose), wires cardImRepresenting (enemy
+	/// orange back + opponent art come free per frame), applies the face rules (face-up
+	/// plans prefill via RefreshFaceNow and may flip mid-arc; enemy tail stays face-down;
+	/// Start Card keeps its face) and flies onto the shared schedule with zero extra delay.
 	/// </summary>
-	private void SpawnEntranceClone(GameObject card, int slotIndex, GameObject prefab, float slideY, int deckCount, List<GameObject> dummies, float dur, PhaseTransitionConfigSO cfg, FlightGeometry geo, CombatUXManager ux, Vector3? spawnPosOverride = null)
+	private void SpawnEntranceClone(GameObject card, int slotIndex, GameObject prefab, float slideY, int deckCount, List<GameObject> dummies, float dur, PhaseTransitionConfigSO cfg, FlightGeometry geo, CombatUXManager ux, bool spawnAboveViewport, float marginWorld, bool spawnFaceUp, bool flip, Vector3? spawnScaleOverride, Vector3? spawnPosOverride = null)
 	{
 		Vector3 target = ux.GetLayoutSlotBasePosition(slotIndex, deckCount);
 		Vector3 finalScale = ux.GetDeckScaleAtIndex(slotIndex, deckCount);
-		Vector3 spawnPos = spawnPosOverride ?? target + new Vector3(0f, slideY, 0f);
+		// VISUAL-FIX(2026-11-29): entrance clones popped INSIDE the viewport instead of
+		//   entering from beyond its edge.
+		//   Cause:    the spawn Y was a fixed slide off the landing slot (target ± slideY);
+		//             with FloatStack slots centered on the deck anchor, mid/low slots
+		//             (enemy tail bottom, selection player section at slide 400px ≈ 6.55 wu)
+		//             spawned several units INSIDE the landing viewport — and the staggered
+		//             spawns fire while the rig is still mid-flight, so the viewport moves
+		//             under them. The shipped 1200px enemy/start slides masked the above
+		//             group; the 400px player slide and any retuned small slide pop.
+		//   Affects:  PhaseTransitionDriver.SpawnEntranceClone (spawn Y only; face rules,
+		//             scale and the flight tween untouched). spawnPosOverride plans
+		//             (key-card takeoffs) skip the clamp — their origin is the live panel
+		//             face pose, not a viewport edge.
+		//   Regress:  Selection leg2 + legacy Shop->Combat: every computed spawn sits beyond
+		//             the CURRENT rig viewport edge in its entry direction plus the config
+		//             margin (PhaseFlightPlanner.ClampSpawnYAbove/Below, never reversing the
+		//             flight direction), so no card is visible on its spawn frame; flights
+		//             still arc onto the exact layout slots; the spawn-moment probe below
+		//             still logs spawnVisible per card.
+		//   Related:  plan-opponent-select-page-2026-10-06.md §4.4, docs/RegressionChecklist.md row 164
+		float clampOrtho = _cam != null ? _cam.orthographicSize : 6f;
+		// VISUAL-FIX(2026-11-29): leg2 entrance clones never played the flip — the panel
+		//   display faces (face-up) were hidden the same tick a FACE-DOWN clone appeared in
+		//   their pose (face→back hard cut), and the selection player section lost the legacy
+		//   mid-arc squash flip entirely.
+		//   Cause:    SpawnEntranceClone hardcoded the enemy tail's hidden-info face rules for
+		//             every clone (SetFaceUp(false,false) + flip:false); the plan carried no
+		//             face/flip/scale state. A naive face-up spawn would additionally render
+		//             the prefab's baked SAMPLE face for 1+ frames — the ownership/desc
+		//             writers run only in Update (same class as the 2026-10-05 owner-white
+		//             back flash) — and the key-card takeoff pops scale (face lossyScale
+		//             0.731×1.1 = 0.804 vs the deck-scale SetScaleImmediate).
+		//   Affects:  PhaseTransitionDriver.SpawnEntranceClone + ClonePlan (SpawnFaceUp /
+		//             Flip / SpawnScaleOverride), CardPhysObjScript.RefreshFaceNow (new
+		//             spawn-time prefill running the Update writer group), and
+		//             OpponentSelectPage.CreateKeyCardFace (F5 — shared SelectPhysicalPrefab
+		//             so a minion key face and its combat clone use the same prefab).
+		//   Regress:  Selection leg2: key-card clones appear face-up, content- and
+		//             scale-continuous with the hidden display face, and squash-flip to the
+		//             back at the arc apex; player-section clones enter face-up from below
+		//             the bottom edge and flip mid-arc (legacy dummy parity); enemy tail
+		//             clones stay face-down without flip (hidden info preserved) and the
+		//             Start Card stays face-up without flip. Legacy Shop->Combat dummies
+		//             unchanged (flip:true from the shop deck).
+		//   Related:  plan-opponent-select-page-2026-10-06.md §4.4, docs/RegressionChecklist.md row 165
+		Vector3 spawnPos;
+		if (spawnPosOverride.HasValue)
+		{
+			spawnPos = spawnPosOverride.Value;
+		}
+		else
+		{
+			Vector3 basePos = target + new Vector3(0f, slideY, 0f);
+			float clampedY = spawnAboveViewport
+				? PhaseFlightPlanner.ClampSpawnYAbove(basePos.y, _rig.position.y, clampOrtho, marginWorld)
+				: PhaseFlightPlanner.ClampSpawnYBelow(basePos.y, _rig.position.y, clampOrtho, marginWorld);
+			spawnPos = new Vector3(basePos.x, clampedY, basePos.z);
+		}
 		// Spawn-moment probe (see the entrance diagnostics note in ScheduleCombatEntranceFlights).
 		float camY = Camera.main != null ? Camera.main.transform.position.y : 0f;
 		float ortho = Camera.main != null ? Camera.main.orthographicSize : 0f;
@@ -1089,10 +1186,26 @@ public class PhaseTransitionDriver : MonoBehaviour
 		}
 		var cardScript = card.GetComponent<CardScript>();
 		phys.cardImRepresenting = cardScript; // drives ApplyBackColor (enemy orange) / ApplyColor per frame
-		phys.SetScaleImmediate(finalScale);
-		if (cardScript == null || !cardScript.isStartCard) phys.SetFaceUp(false, false);
+		// F2 (2026-11-29): the scale override (key-card takeoffs) starts the clone at the
+		// display face's lossyScale — SetScaleImmediate keeps TargetScale consistent — and
+		// the flight's DOScale(finalScale) below carries it onto the deck scale.
+		phys.SetScaleImmediate(spawnScaleOverride ?? finalScale);
+		if (spawnFaceUp)
+		{
+			// Face-up entrance (player section + key-card takeoffs): prefill the face content
+			// (F1 — the prefab bakes sample content and the ownership writers run only in
+			// Update) and let the flip schedule inside FlyDummyToSlot cover it mid-arc.
+			phys.SetFaceUp(true, false);
+			if (phys.cardNamePrint != null) phys.cardNamePrint.text = cardScript != null ? cardScript.GetDisplayName() : card.name;
+			if (phys.cardDescPrint != null) phys.cardDescPrint.text = cardScript != null ? cardScript.GetCardDescForDisplay() : string.Empty;
+			phys.RefreshFaceNow();
+		}
+		else if (cardScript == null || !cardScript.isStartCard)
+		{
+			phys.SetFaceUp(false, false);
+		}
 		dummies.Add(clone);
-		FlyDummyToSlot(clone, slotIndex, deckCount, dur, cfg, geo, flip: false,
+		FlyDummyToSlot(clone, slotIndex, deckCount, dur, cfg, geo, flip: flip,
 			delay: 0f, target: target, finalScale: finalScale);
 	}
 

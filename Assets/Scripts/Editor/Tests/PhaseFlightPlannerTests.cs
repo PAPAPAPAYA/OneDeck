@@ -130,4 +130,52 @@ public class PhaseFlightPlannerTests
 		var identity = PhaseFlightPlanner.HudHomeAtPage(new Vector3(5f, 6f, 7f), 12.12f, 12.12f);
 		Assert.AreEqual(6f, identity.y, Tol);
 	}
+
+	[Test]
+	public void ClampSpawnYAbove_KeepsSpawnBeyondCurrentViewportTop()
+	{
+		// 2026-11-29 entrance spawn clamp (above group: enemy tail + Start Card). The bound
+		// is evaluated per spawn against the CURRENT rig Y — staggered spawns fire mid-flight.
+		float margin = PhaseFlightPlanner.PxToWorld(200f, PageH); // default spawnViewportMarginDemoPx
+		// Factory slides (1200 px ≈ 19.65 wu) already clear the landing viewport top
+		// (24.24 + 6.06): the clamp is a no-op and must not move the spawn.
+		float deep = 19.49f + PhaseFlightPlanner.PxToWorld(1200f, PageH); // lowest enemy tail slot + factory slide
+		Assert.AreEqual(deep, PhaseFlightPlanner.ClampSpawnYAbove(deep, 24.24f, Ortho, margin), 1e-3f);
+		// Small-slide config (400 px ≈ 6.55 wu): the low-tail spawn (26.04) sits INSIDE the
+		// landing viewport top (33.58 with margin) -> clamped to rigTop + margin.
+		float small = 19.49f + PhaseFlightPlanner.PxToWorld(400f, PageH);
+		Assert.AreEqual(24.24f + Ortho + margin, PhaseFlightPlanner.ClampSpawnYAbove(small, 24.24f, Ortho, margin), 1e-3f);
+		// Mid-flight spawn (rig still at the selection page 12.12): a mid-slot small-slide
+		// spawn (20.0) sits below the early viewport top (18.18 < 20 < 21.46 floor) -> floor.
+		Assert.AreEqual(12.12f + Ortho + margin, PhaseFlightPlanner.ClampSpawnYAbove(20f, 12.12f, Ortho, margin), 1e-3f);
+		// Never reverses: the result never dips below the desired spawn (>= target + slide).
+		Assert.GreaterOrEqual(PhaseFlightPlanner.ClampSpawnYAbove(small, 24.24f, Ortho, margin), small);
+	}
+
+	[Test]
+	public void ClampSpawnYBelow_KeepsSpawnBeyondCurrentViewportBottom()
+	{
+		// Below group (selection leg2 player section, §4.4): mirrored against the bottom edge.
+		float margin = PhaseFlightPlanner.PxToWorld(200f, PageH);
+		// At the leg2 takeoff (rig at the selection page 12.12) a 400px slide below a high
+		// deck slot (26.99) = 20.44 — the early viewport bottom is 6.06, so the spawn is
+		// clamped DOWN to rigBottom - margin (2.78) and enters through the bottom edge.
+		float desired = 26.99f - PhaseFlightPlanner.PxToWorld(400f, PageH);
+		Assert.AreEqual(12.12f - Ortho - margin, PhaseFlightPlanner.ClampSpawnYBelow(desired, 12.12f, Ortho, margin), 1e-3f);
+		// After landing (rig at the combat page 24.24): a deep slide below a low slot (12.94)
+		// is already beyond rigBottom - margin (14.90) — unchanged.
+		float deep = 24.24f - 4.75f - PhaseFlightPlanner.PxToWorld(400f, PageH);
+		Assert.AreEqual(deep, PhaseFlightPlanner.ClampSpawnYBelow(deep, 24.24f, Ortho, margin), Tol);
+		// Never reverses: the result never rises above the desired spawn (<= target - slide).
+		Assert.LessOrEqual(PhaseFlightPlanner.ClampSpawnYBelow(desired, 24.24f, Ortho, margin), desired);
+	}
+
+	[Test]
+	public void ClampSpawn_MarginZeroPutsCardCenterOnEdge()
+	{
+		// margin 0 is the documented degenerate: card center exactly on the edge (half the
+		// card still peeks in) — the shipped default 200px exists to cover the half height.
+		Assert.AreEqual(30.3f, PhaseFlightPlanner.ClampSpawnYAbove(20f, 24.24f, Ortho, 0f), Tol);
+		Assert.AreEqual(18.18f, PhaseFlightPlanner.ClampSpawnYBelow(20f, 24.24f, Ortho, 0f), Tol);
+	}
 }

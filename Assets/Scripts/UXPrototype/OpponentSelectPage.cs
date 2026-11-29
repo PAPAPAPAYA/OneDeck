@@ -35,6 +35,8 @@ public class OpponentSelectPage : MonoBehaviour
 
 	private readonly List<FaceRestPose> _faceRestPoses = new List<FaceRestPose>();
 	private bool _holdsCombatBlock;
+	/// <summary>F9 (2026-11-29): one-shot guard — Picked must never launch leg2 twice.</summary>
+	private bool _pickConsumed;
 
 	private struct FaceRestPose
 	{
@@ -56,23 +58,39 @@ public class OpponentSelectPage : MonoBehaviour
 	public GameObject[] PickedFaces { get; private set; }
 
 	/// <summary>
-	/// Leg2 preparation (driver, at pick): hide everything that does not fly — the
-	/// unpicked panels vanish and the picked panel keeps only its enemy plate and key-card
-	/// faces (they translate to the combat homes while the camera travels).
+	/// Leg2 preparation (driver, at pick): records the flight objects (the picked panel's
+	/// enemy plate + key-card faces) and disables every select button. 2026-11-29 fix1:
+	/// the panels are NO LONGER hidden — the page stays mounted as fixed world content and
+	/// the leg2 camera travel (one full page up) carries it out through the viewport's
+	/// bottom edge naturally; only the plate flies and the claimed faces hide at their
+	/// clone takeoff ticks (FaceToHide in the driver's delayed calls). The page teardown
+	/// happens after landing, when the whole page is already off-viewport.
 	/// </summary>
+	// VISUAL-FIX(2026-11-29): the selection page vanished in a hard cut at the pick.
+	//   Cause:    PrepareLeg2Flights SetActive(false)'d the unpicked panels and the picked
+	//             panel's panelBg/selectButton — everything not flying was removed in a
+	//             single frame while the camera was still parked on the selection page.
+	//   Affects:  OpponentSelectPage.PrepareLeg2Flights only. The plate flight, the face
+	//             claim/hide-at-takeoff, the dwell gates (FlightInProgress / ShopInputGate)
+	//             and the landing teardown are untouched.
+	//   Regress:  Selection leg2: the whole page (unpicked panels included) scrolls out
+	//             through the screen's bottom edge with the camera (the travel is exactly
+	//             one page = 2*ortho, so the page is fully off-viewport by landing and the
+	//             teardown is invisible); select buttons are disabled at pick (F9 — no
+	//             second leg2 coroutine can ever launch); hover stays gated by
+	//             FlightInProgress during the travel.
+	//   Related:  plan-opponent-select-page-2026-10-06.md §4.4, docs/RegressionChecklist.md row 166
 	public void PrepareLeg2Flights(int pickedIndex)
 	{
 		for (int i = 0; i < PanelViews.Count; i++)
 		{
-			if (i != pickedIndex)
-			{
-				if (PanelViews[i] != null) PanelViews[i].gameObject.SetActive(false);
-				continue;
-			}
 			OpponentSelectPanel view = PanelViews[i];
 			if (view == null) continue;
-			if (view.panelBg != null) view.panelBg.gameObject.SetActive(false);
-			if (view.selectButton != null) view.selectButton.gameObject.SetActive(false);
+			// F9 (2026-11-29): the buttons scroll out alive — dim them so no second pick
+			// can launch a second leg2 coroutine (the gate already blocks input during
+			// the flight; this makes the one-shot visible, not just enforced).
+			if (view.selectButton != null) view.selectButton.SetDisabled(true);
+			if (i != pickedIndex) continue;
 			PickedPlate = view.plateNameBinding != null ? view.plateNameBinding.transform : null;
 			PickedFaces = i < KeyCardFaces.Count ? KeyCardFaces[i] : null;
 		}
@@ -297,7 +315,15 @@ public class OpponentSelectPage : MonoBehaviour
 	private GameObject CreateKeyCardFace(CardScript cardScript, Transform slot, GameObject placeholder)
 	{
 		CombatUXManager ux = CombatUXManager.me;
-		GameObject prefab = ux != null ? ux.physicalCardPrefab : null;
+		if (ux == null)
+		{
+			TestManager.LogWarning("[OpponentSelectPage] CombatUXManager missing — key card slot left empty");
+			return null;
+		}
+		// 2026-11-29 fix2 (F5): same prefab selection as the leg2 combat clone
+		// (PhaseTransitionDriver.SelectPhysicalPrefab) — a minion key card's face and its
+		// combat clone share minionPhysicalPrefab, so the takeoff swap stays seamless.
+		GameObject prefab = PhaseTransitionDriver.SelectPhysicalPrefab(ux, cardScript);
 		if (prefab == null)
 		{
 			TestManager.LogWarning("[OpponentSelectPage] physicalCardPrefab missing — key card slot left empty");
@@ -371,6 +397,12 @@ public class OpponentSelectPage : MonoBehaviour
 
 	private void Picked(int index)
 	{
+		// F9 (2026-11-29): one-shot — a second leg2 coroutine must never launch (repeat
+		// ConsumeCandidate / EnteringCombatPhase). The gate + SetDisabled in
+		// PrepareLeg2Flights make the same-frame and UI paths inert; this flag closes the
+		// residual double-invoke window.
+		if (_pickConsumed) return;
+		_pickConsumed = true;
 		// Repro probe (2026-11-26 leg2 hard-cut diagnosis): confirms the select PhysButton
 		// actually reached the page before the driver's leg2 runs.
 		TestManager.Log(string.Format("[PhaseTransition] pick fired: index={0} deckId={1} session={2}",

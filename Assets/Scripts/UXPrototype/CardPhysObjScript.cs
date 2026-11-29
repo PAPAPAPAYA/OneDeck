@@ -372,6 +372,41 @@ public class CardPhysObjScript : MonoBehaviour
 		UpdateHover();
 	}
 
+	/// <summary>
+	/// Spawn-time face prefill (2026-11-29 leg2 entrance; VISUAL-FIX(2026-11-29) block in
+	/// PhaseTransitionDriver.SpawnEntranceClone): runs the SAME face-content writer group
+	/// the per-frame Update face-up branch uses, so a face-up entrance clone renders its
+	/// real face on the spawn frame instead of the prefab's baked sample content for 1+
+	/// frames (the writer group normally first runs on the next Update — same class as the
+	/// 2026-10-05 owner-white back flash). Call right after wiring cardImRepresenting;
+	/// face-down clones must NOT call this — their writers are gated on isFaceUp and the
+	/// back only tracks ownership color. TMP rebuilds the mesh before render on its own,
+	/// so no ForceMeshUpdate is paid here.
+	/// </summary>
+	// VISUAL-FIX(2026-11-29): face-up entrance clones showed the prefab's baked sample face
+	//   for 1+ frames at spawn.
+	//   Cause:    SpawnEntranceClone only wired cardImRepresenting; ApplyColor /
+	//             UpdateCardDescription / the other face writers are private and run solely
+	//             in Update's isFaceUp branch, so the first rendered frame carried the
+	//             prefab sample content (name "4", desc "你受到 2 伤害").
+	//   Affects:  CardPhysObjScript.RefreshFaceNow (new public prefill; no other method
+	//             changed). Called only from the leg2/legacy entrance clone spawn path.
+	//   Regress:  Face-up entrance clones render the real card face on the spawn frame
+	//             (ownership tint + opponent art included); face-down spawns unchanged
+	//             (they never call this); the per-frame Update writers still run after.
+	//   Related:  docs/RegressionChecklist.md rows 152 (2026-10-05 back-flash precedent), 165
+	public void RefreshFaceNow()
+	{
+		if (!isFaceUp) return;
+		ApplyColor();
+		UpdateStatusEffectDisplay();
+		UpdateCardDescription();
+		UpdateCostDisplay();
+		UpdateRarityDisplay();
+		UpdateTagDisplay();
+		RefreshAttackDisplay();
+	}
+
 	// VISUAL-FIX(2026-09-18): concurrent pop-up holds landed on the SAME peak
 	//   Cause:    PopUpCard anchored the peak once, at pop time, from the card's deck-slot
 	//             index (CombatUXManager). Mid-cascade buries reorder physicalCardsInDeck

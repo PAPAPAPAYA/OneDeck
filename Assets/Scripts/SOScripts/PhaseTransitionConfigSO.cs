@@ -36,7 +36,7 @@ public class PhaseTransitionConfigSO : ScriptableObject
 	[Tooltip("Enemy HUD counter-direction slide-in distance, demo px (demo: 140)")]
 	public float enemySlideDemoPx = 140f;
 	[Header("Entrance slides (Part C full-dummy coverage; demo px on the 740px page)")]
-	[Tooltip("Enemy-card flight clones spawn this far ABOVE their final stack slot before arcing in, demo px. Default 400 ≈ half a page: the spawn sits at the top edge of the landing viewport, so the clone visibly descends the whole upper half of the screen (60 = a ~1-unit micro-drop at the deck that read as a pop-in). Enemy clones enter face-down regardless — hidden info.")]
+	[Tooltip("Enemy-card flight clones spawn this far ABOVE their final stack slot before arcing in, demo px. Shipped asset value 1200 ≈ 19.6 wu — far beyond the viewport top, so the clone visibly descends the whole upper half of the screen (the code-side 400 default is a null-cfg fallback only). Since 2026-11-29 the spawn Y is additionally clamped beyond the CURRENT viewport edge (spawnViewportMarginDemoPx). Enemy TAIL clones enter face-down regardless — hidden info; the player-section and key-card takeoff plans spawn face-up and flip mid-arc (fix2, RegressionChecklist row 165).")]
 	public float enemyCardSlideDemoPx = 400f;
 	[Tooltip("Start-card flight clone spawn height above its slot, demo px (default 400 ≈ half a page — see enemyCardSlideDemoPx). The Start Card clone stays face-up per its spawn rule.")]
 	public float startCardSlideDemoPx = 400f;
@@ -45,6 +45,10 @@ public class PhaseTransitionConfigSO : ScriptableObject
 
 	[Tooltip("Player-card flight clone spawn height BELOW its final stack slot, demo px (selection leg2 only — the player section enters from off-screen bottom, plan §4.4 2026-10-10).")]
 	public float playerCardSlideDemoPx = 400f;
+
+	[Header("Entrance spawn clamp (2026-11-29: entrance clones must spawn beyond the CURRENT viewport edge)")]
+	[Tooltip("Spawn-clamp margin beyond the current viewport edge, demo px. The clamp guarantees no part of a clone is visible on its spawn frame; 200 px ≈ 3.28 wu covers the card's half height at deck scale. 0 = card center exactly on the edge (half the card still peeks in).")]
+	public float spawnViewportMarginDemoPx = 200f;
 
 	[Header("Opponent select page (plan-opponent-select-page-2026-10-06 §4.3/§4.6, 2026-10-10)")]
 	[Tooltip("Select-page master switch (independent of the transition master above). Off = 离开商店 goes straight to combat, today's behavior.")]

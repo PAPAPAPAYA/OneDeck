@@ -87,6 +87,28 @@ public static class PhaseFlightPlanner
 	}
 
 	/// <summary>
+	/// Entrance-clone spawn clamp, ABOVE group (2026-11-29 leg2 fix; enemy tail + Start
+	/// Card): the spawn Y must sit beyond the CURRENT camera viewport top plus a margin
+	/// covering the card's half height. The rig is mid-flight when the staggered
+	/// delayed-spawn calls fire, so the bound is evaluated per spawn against rigY — not
+	/// against the landing page. Returns max(desiredY, rigY + ortho + marginWorld); the
+	/// result is always >= desiredY >= target, so the flight never reverses direction.
+	/// </summary>
+	public static float ClampSpawnYAbove(float desiredY, float rigY, float ortho, float marginWorld)
+	{
+		return Mathf.Max(desiredY, rigY + ortho + marginWorld);
+	}
+
+	/// <summary>
+	/// BELOW group mirror (player section, selection leg2 §4.4): min(desiredY, rigY -
+	/// ortho - marginWorld); the result is always &lt;= desiredY &lt;= target.
+	/// </summary>
+	public static float ClampSpawnYBelow(float desiredY, float rigY, float ortho, float marginWorld)
+	{
+		return Mathf.Min(desiredY, rigY - ortho - marginWorld);
+	}
+
+	/// <summary>
 	/// World home of a canvas HUD element at a page's camera height (2026-10-02 re-audit
 	/// fixes 2/3/7): the Screen Space Camera canvas plane rides the camera, so a rect's
 	/// world position when the plane sits at pageY is its current world position shifted
