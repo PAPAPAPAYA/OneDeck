@@ -1,0 +1,176 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>OneDeck 三侧一致性检查</title><style>
+body{font-family:'Segoe UI',sans-serif;margin:24px;color:#222;max-width:1200px}
+h2{border-bottom:2px solid #888;padding-bottom:4px;margin-top:36px}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th,td{border:1px solid #bbb;padding:4px 8px;text-align:left;vertical-align:top}
+th{background:#eee}.b{color:#fff;border-radius:4px;padding:1px 6px;font-size:11px}
+.muted{color:#777}.num{font-size:26px;font-weight:bold;margin-right:18px}
+code{background:#f4f4f4;padding:0 3px}</style></head><body>
+<h1>OneDeck 三侧一致性检查</h1><p class=muted>generated 2026-11-29 20:19 (UTC+8) | unity=114 notion=120 catalog=115 | ERROR=18 WARN=60 INFO=0 | 价格基线={'common': 4, 'uncommon': 6, 'rare': 12}</p>
+<h2>问题明细（按卡分组）</h2>
+<table><tr><th>卡</th><th>级别</th><th>字段</th><th>详情</th></tr>
+<tr><td rowspan=2><code>AVENGER_4.0</code><br>厉鬼</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.tags</td><td>engine(myTags+reserved)=['多次攻击', '强化', '遗言'] catalog=['强化', '遗言']</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-08, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>BATTLE_HORN</code><br>股骨号角</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=2><code>BEAST_REVIVER</code><br>马戏团的熊</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.name</td><td>engine='马戏团的熊' catalog='马戏团的地下室' (catalog 疑似过期)</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-12, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>CURSE_SUMMONER</code><br>走阴人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>CURSE_THIRST_BEAST_4.0</code><br>噬咒兽</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>DEATHBED_PORTER</code><br>抬棺人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=2><code>DECIMATION</code><br>监斩官</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.name</td><td>engine='监斩官' catalog='什一抽杀' (catalog 疑似过期)</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-12, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>DOOM_HERALD</code><br>报丧人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>DUO_REVIVER</code><br>阴婚</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-20, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>ELITE_REVIVER</code><br>镀金圣髑</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-20, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>EULOGIST</code><br>司悼人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>GRAVE_DREDGER</code><br>掘墓人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=2><code>GRAVE_FIST</code><br>血祭司</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.name</td><td>engine='血祭司' catalog='血祭' (catalog 疑似过期)</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-12, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>GRAVE_HEXER</code><br>降头师</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-20, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=2><code>GRAVE_PUNCH_4.0</code><br>剜心祭司</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.name</td><td>engine='剜心祭司' catalog='剜心祭' (catalog 疑似过期)</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-12, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>GRAVE_PUPPETEER</code><br>操尸人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>GRAVE_ROBBER</code><br>食尸鬼</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=2><code>GRAVE_TOGETHER_4.0</code><br>殉葬人</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.name</td><td>engine='殉葬人' catalog='同葬' (catalog 疑似过期)</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-12, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>HEXER</code><br>蛊婆</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>KINGSLAYER</code><br>火刑柱</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-20, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>LAST_GIFT</code><br>遗赠</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>LAST_RITES</code><br>安魂弥撒</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>MASS_REVIVER</code><br>空墓园</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-20, catalog 上传于 2026-09-18 (改卡后未重传)</td></tr>
+<tr><td rowspan=2><code>MILLBLADE</code><br>千刀手</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.name</td><td>engine='千刀手' catalog='凌迟' (catalog 疑似过期)</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-12, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>MIMIC_BLADE</code><br>模仿犯</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=3><code>NECROMANCER</code><br>招魂执事</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.rarity</td><td>engine=rare catalog=uncommon</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.cost</td><td>catalog=6 基线(rare)=12</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-20, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=2><code>QUAD_STRIKER</code><br>百臂巨人</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.tags</td><td>engine(myTags+reserved)=['多次攻击'] catalog=[]</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=2><code>REANIMATOR</code><br>百鬼将</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.name</td><td>engine='百鬼将' catalog='百鬼夜行' (catalog 疑似过期)</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-12, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_ATTACK_HEX</code><br>饲咒</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_BLOOD_PACT</code><br>血契</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_CHAIN_BURIAL</code><br>连坐</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_CURSE_GRAVE</code><br>勾魂簿</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_CURSE_HASTE</code><br>提前发作</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_CURSE_REVIVAL</code><br>耳语唤尸</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_DEATH_KNELL</code><br>丧钟</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_GRAVE_LORD</code><br>白骨王座</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_RIFT_OVERRIDE</code><br>伪经</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_TALLY</code><br>血账</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RELIC_WHITE_BANNER</code><br>引魂幡</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>REVIVE_SUMMONER</code><br>复活见证人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-20, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>REVIVING_STRIKER</code><br>无头武生</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-17, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RIFT_GUIDE</code><br></td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>coverage</td><td>catalog 僵尸行(无对应 prefab, 疑似 3.0 残留)</td></tr>
+<tr><td rowspan=1><code>RIFT_GUIDE_4.0</code><br>献祭司事</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>coverage</td><td>prefab 未上传到服务器 catalog</td></tr>
+<tr><td rowspan=3><code>RIFT_REVIVER</code><br>以人易物</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>tags</td><td>engine(myTags)=['复活', '放逐'] notion=['信徒', '复活', '放逐']</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>desc</td><td>engine='放逐 &lt;b&gt;1&lt;/b&gt; 友方信徒: 每回合两次,复活 &lt;b&gt;2&lt;/b&gt; 友方现象' notion='每回合2次：放逐1友方信徒：复活2友方现象'</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-21, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>RIFT_SHEPHERD</code><br>牧羊人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>SACRIFICE_WEAKEST</code><br>替罪羔羊</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>SLIME_4.0</code><br>管道里的活物</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>SOUL_TRADER</code><br>以命换命</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>SPIRIT_CALLER</code><br>降灵会</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>SYSTEM_INCREASE_DECK_SIZE</code><br></td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>coverage</td><td>catalog 僵尸行(无对应 prefab, 疑似 3.0 残留)</td></tr>
+<tr><td rowspan=1><code>SYSTEM_INCREASE_DECK_SIZE_PRO</code><br></td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>coverage</td><td>catalog 僵尸行(无对应 prefab, 疑似 3.0 残留)</td></tr>
+<tr><td rowspan=1><code>SYSTEM_INCREASE_UPGRADE_CAP</code><br>添龛</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>coverage</td><td>prefab 未上传到服务器 catalog</td></tr>
+<tr><td rowspan=1><code>TWIN_STRIKER</code><br>连体人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>UNFINISHED_ROBOT_4.0</code><br>缝合人</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>UTILITY_ODDS_2</code><br>窥魇镜</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>UTILITY_SLOT_R</code><br>深魇</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>UTILITY_SPELLS_1</code><br>死寂的梦</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>UTILITY_WEIGHT_R</code><br>梦魇缠身</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>WEAKENING_FIELD</code><br>瘴气</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>WEAPON_SPIRIT</code><br></td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>coverage</td><td>catalog 僵尸行(无对应 prefab, 疑似 3.0 残留)</td></tr>
+<tr><td rowspan=1><code>WEAPON_SPIRIT_4.0</code><br>妖刀</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>coverage</td><td>prefab 未上传到服务器 catalog</td></tr>
+<tr><td rowspan=2><code>WOKEN_BLADE</code><br>起尸鬼</td>
+<td><span class="b" style="background:#c0392b">ERROR</span></td><td>catalog.name</td><td>engine='起尸鬼' catalog='尸变' (catalog 疑似过期)</td></tr>
+<tr>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-12, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>WOKEN_HEX</code><br>咒茧</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-10-09, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+<tr><td rowspan=1><code>ZOMBIE</code><br>行尸走肉</td>
+<td><span class="b" style="background:#b8860b">WARN</span></td><td>catalog.stale</td><td>prefab 改于 2026-09-18, catalog 上传于 2026-09-15 (改卡后未重传)</td></tr>
+</table>
+<h2>catalog game_version 健康</h2><table><tr><th>game_version</th><th>行数</th></tr>
+<tr><td>0.2.0</td><td>115</td></tr>
+</table><p class=muted>admin 取名口径 = 行数最多的版本（server.js loadCatalogMap）。</p>
+<h2>Notion 侧附加信息</h2><ul>
+<li>备用/已删行（不要求 prefab）: DELAYER, RELIC_TAINT, CURSE_ECHO, SOUL_SWAPPER, JU_ON, RIFT</li>
+<li>无 CARD_TYPE_ID 或重复行: 无</li>
+<li>重复 cardTypeID prefab: 0 组</li>
+</ul></body></html>
