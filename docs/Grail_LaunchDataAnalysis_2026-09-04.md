@@ -388,6 +388,23 @@ Correlations:
 - **Flagship hand-over**: the Thornleaf negative is **gone** — absent from the full hub list, and its profile URL now redirects to the author's review list (account intact) — deleted sometime after Oct 14. Its successor tops the helpful sort: **Oct 25 · 24.2 h · 26 helpful votes + 5 awards in 4 weeks** (≈0.9 votes/day — slightly behind its predecessor's 34 votes in 3.5 weeks), #3 of all 527 reviews by raw votes behind two launch-week positives (31, 31). Full text and checklist below. The axis is new: not the card pool's synergy web but **the opponent pool** — "sweaty builds", "you've let the new characters run amok" — plus five concrete asks.
 - **For OneDeck**: (1) in async PvP the difficulty curve *is* the ghost pool, and it hardens on its own as casual players churn — "I never see those type of decks fighing me anymore" is the pool homogenizing in week 8. Difficulty-banded ghost selection and a standing set of curated reference decks belong in the launch scope, not after the first "sweaty builds" review. (2) A non-rated track (story / achievements with no ladder consequence) is the new flagship's most concrete ask — cheap insurance for the PvE-minded half of the audience. (3) A deleted flagship does not retire an axis: it resurfaced five weeks later under a new author with a sharper diagnosis. Count axes, not reviews. (4) At ~1 review/day one negative moves the trailing tier by ~3 points — do not read tier at this sample size.
 
+**2026-11-26 (02:20 UTC, day 87 — post-discount review wave):** basis note: `appreviews` still 302s; this session used `appdetails.recommendations.total` ([score], 505), `appreviewhistogram` (13 rollups + 30 daily `recent` entries, via proxy), hub page 1 (`browsefilter=mostrecent`, 10 cards), ISteamNews, and CCU — all through the system proxy.
+
+| Metric | Value | vs 2026-11-23 |
+|--------|-------|---------------|
+| Total reviews — [score] | **505** (`appdetails.recommendations.total`; histogram rollup-sum 512 = 436 up / 76 down, the same +7 offset as Nov 23) | 492 → **+13 in 3 days** (vs ~1/day in early Nov) |
+| Trailing 30 days — [score] | **44 = 41 up / 3 down, 93.2%, "Very Positive"** (histogram `recent`, Oct 27 → Nov 25) | 35 = 31 / 4, 88.6% → **tier strengthened further** |
+| Daily [score], post-discount | Nov 23: 2/0 · Nov 24: **7/0** · Nov 25: **4/0** | **13 up, 0 down in 3 days** |
+| Price | **$9.99, 0% discount** — the −20% Special Promotion ended on schedule (Nov 23 18:00 UTC) | discount live on Nov 23 |
+| CCU | **71** @ 02:20 UTC (anchor-comparable block) | 138 @ d44 01:12 → 71 (−49% over 43 days ≈ −1.6%/day, slowest bleed phase yet) |
+| News | none since v1.3.0 (Oct 31) — 26 days, the longest gap ever; Fay = the December drop per the v1.3.0 announcement | on cadence, nothing due until ~Nov 30 |
+
+- **The post-discount review wave is real and clean**: hub page 1 (most-recent) shows 10 cards posted Nov 24–25, **all Recommended** — hours 4.1 / 4.1 / 5.1 / 8.4 / 10.0 / 25.9 / 32.3 / 36.3 / 54.5 / 78.6 / 118.1: a mix of short-session deal buyers and 25–118 h returning veterans. Trailing-30d negatives collapsed to 3 (93.2%); zero negatives in the last 6 days of the window. **A −20% weekend discount buys not just units but a positive-review annuity** — the discount cohort reviewed 1–3 days after purchase, post-sale-end.
+- **Basis discipline held**: [score] 505 (tooltip/appdetails) vs [all] ≈540–542 (hub first page proves 10–11 new all-positive cards Nov 24–25; full [all] re-crawl deferred — the +13 [score] delta is the safe headline).
+- Rollup-sum vs tooltip offset still exactly 7 (512 vs 505) — same residual as Nov 23, composition still unknown.
+- CCU like-for-like (01–03 UTC block): 138 (d44) → 71 (d87) — the decay keeps decelerating (−8%/day d10–13 → −3.3% d13–17 → −1.6% d18–87). The retained core is now ~70 concurrent players.
+- For OneDeck: the discount→review-annuity effect (19 up / 0 down across the sale weekend + 3 days) is the strongest lever observed all launch — a discount does double duty as a unit driver and a review-score repair tool. Time discounts to trailing-window dips, not just revenue windows.
+
 ### The flagship negative, full text (Thornleaf, 2026-09-19)
 
 Author Thornleaf · English · 35.6 h at review · helpful votes **8 (Sep 21) → 34 (Oct 14)** — a 4× surge in 3.5 weeks, now very likely the most-upvoted review on the store page, ahead of every positive. *Status 2026-11-23: gone from the public list — absent from the full hub crawl, profile URL redirecting to the author's review list (account intact); deleted sometime after Oct 14. Successor below.* Full translation (original ≈330 words):
