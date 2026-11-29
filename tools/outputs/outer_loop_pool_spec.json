@@ -1,0 +1,42 @@
+{
+ "default": {
+  "mech_common": 7,
+  "util_common_db": 7,
+  "increase_system_C": 3
+ },
+ "lanes": {
+  "ReviveAwaken": {
+   "C": 9,
+   "U": 18,
+   "R": 5
+  },
+  "BelieverExile": {
+   "U": 5,
+   "C": 1,
+   "R": 5
+  },
+  "Curse": {
+   "U": 8,
+   "R": 3,
+   "C": 2
+  },
+  "Grave": {
+   "C": 3,
+   "R": 3,
+   "U": 7
+  }
+ },
+ "rest": {
+  "R": 9,
+  "U": 18
+ },
+ "hybrids": {
+  "ReviveAwaken|BelieverExile": 6,
+  "ReviveAwaken|Curse": 8,
+  "BelieverExile|Curse": 1,
+  "Curse|Grave": 3,
+  "ReviveAwaken|Grave": 3,
+  "BelieverExile|Grave": 3
+ },
+ "note": "lanes = targetable via directed packs; Rest = mixed-slot-only (non-common utilities + untagged glue); hybrids counted under primary axis"
+}
