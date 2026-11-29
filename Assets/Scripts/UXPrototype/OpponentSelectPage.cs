@@ -59,12 +59,15 @@ public class OpponentSelectPage : MonoBehaviour
 
 	/// <summary>
 	/// Leg2 preparation (driver, at pick): records the flight objects (the picked panel's
-	/// enemy plate + key-card faces) and disables every select button. 2026-11-29 fix1:
-	/// the panels are NO LONGER hidden — the page stays mounted as fixed world content and
-	/// the leg2 camera travel (one full page up) carries it out through the viewport's
-	/// bottom edge naturally; only the plate flies and the claimed faces hide at their
-	/// clone takeoff ticks (FaceToHide in the driver's delayed calls). The page teardown
-	/// happens after landing, when the whole page is already off-viewport.
+	/// enemy plate + key-card faces). 2026-11-29 fix1: the panels are NO LONGER hidden —
+	/// the page stays mounted as fixed world content and the leg2 camera travel (one full
+	/// page up) carries it out through the viewport's bottom edge naturally; only the plate
+	/// flies and the claimed faces hide at their clone takeoff ticks (FaceToHide in the
+	/// driver's delayed calls). The page teardown happens after landing, when the whole
+	/// page is already off-viewport. 2026-11-30 revision B (user Play finding): NO button
+	/// is dimmed here either — the pick-time both-button disabled dim read as a pressed-
+	/// state cross-panel reaction; the one-shot pick is enforced by the synchronous
+	/// in-stack ShopInputGate.Block (leg2 launch) + the _pickConsumed flag alone.
 	/// </summary>
 	// VISUAL-FIX(2026-11-29): the selection page vanished in a hard cut at the pick.
 	//   Cause:    PrepareLeg2Flights SetActive(false)'d the unpicked panels and the picked
@@ -76,24 +79,17 @@ public class OpponentSelectPage : MonoBehaviour
 	//   Regress:  Selection leg2: the whole page (unpicked panels included) scrolls out
 	//             through the screen's bottom edge with the camera (the travel is exactly
 	//             one page = 2*ortho, so the page is fully off-viewport by landing and the
-	//             teardown is invisible); select buttons are disabled at pick (F9 — no
-	//             second leg2 coroutine can ever launch); hover stays gated by
+	//             teardown is invisible); buttons keep their authored look while the page
+	//             exits (revision B — no pick-time dim); hover stays gated by
 	//             FlightInProgress during the travel.
-	//   Related:  plan-opponent-select-page-2026-10-06.md §4.4, docs/RegressionChecklist.md row 166
+	//   Related:  plan-opponent-select-page-2026-10-06.md §4.4, docs/RegressionChecklist.md rows 166/167
 	public void PrepareLeg2Flights(int pickedIndex)
 	{
-		for (int i = 0; i < PanelViews.Count; i++)
-		{
-			OpponentSelectPanel view = PanelViews[i];
-			if (view == null) continue;
-			// F9 (2026-11-29): the buttons scroll out alive — dim them so no second pick
-			// can launch a second leg2 coroutine (the gate already blocks input during
-			// the flight; this makes the one-shot visible, not just enforced).
-			if (view.selectButton != null) view.selectButton.SetDisabled(true);
-			if (i != pickedIndex) continue;
-			PickedPlate = view.plateNameBinding != null ? view.plateNameBinding.transform : null;
-			PickedFaces = i < KeyCardFaces.Count ? KeyCardFaces[i] : null;
-		}
+		if (pickedIndex < 0 || pickedIndex >= PanelViews.Count) return;
+		OpponentSelectPanel view = PanelViews[pickedIndex];
+		if (view == null) return;
+		PickedPlate = view.plateNameBinding != null ? view.plateNameBinding.transform : null;
+		PickedFaces = pickedIndex < KeyCardFaces.Count ? KeyCardFaces[pickedIndex] : null;
 	}
 
 	/// <summary>
@@ -397,10 +393,10 @@ public class OpponentSelectPage : MonoBehaviour
 
 	private void Picked(int index)
 	{
-		// F9 (2026-11-29): one-shot — a second leg2 coroutine must never launch (repeat
-		// ConsumeCandidate / EnteringCombatPhase). The gate + SetDisabled in
-		// PrepareLeg2Flights make the same-frame and UI paths inert; this flag closes the
-		// residual double-invoke window.
+		// F9 (2026-11-29, revision B 2026-11-30): one-shot — a second leg2 coroutine must
+		// never launch (repeat ConsumeCandidate / EnteringCombatPhase). The gate closes
+		// synchronously inside the leg2 launch (same call stack) and this flag closes the
+		// residual double-invoke window; the pick-time button dim was removed (Play finding).
 		if (_pickConsumed) return;
 		_pickConsumed = true;
 		// Repro probe (2026-11-26 leg2 hard-cut diagnosis): confirms the select PhysButton

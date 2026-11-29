@@ -52,12 +52,14 @@ public class OpponentSelectPageDwellTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void PrepareLeg2Flights_KeepsPanelsAlive_DisablesButtons_RecordsPickedFlightObjects()
+	public void PrepareLeg2Flights_KeepsPanelsAlive_LeavesButtonsUntouched_RecordsPickedFlightObjects()
 	{
-		// 2026-11-29 fix1 (row 166): the page is fixed world content that the leg2 camera
-		// travel carries out through the bottom edge — no panel is deactivated at the pick,
-		// the flight objects (plate + faces) are recorded from the picked panel, and the
-		// select buttons are dimmed (F9) so no second leg2 coroutine can launch.
+		// 2026-11-29 fix1 (row 166) + 2026-11-30 revision B (row 167): the page is fixed
+		// world content that the leg2 camera travel carries out through the bottom edge —
+		// no panel is deactivated at the pick and NO button is dimmed (the both-button dim
+		// read as a pressed-state cross-panel reaction in Play); the flight objects (plate
+		// + faces) are recorded from the picked panel and the one-shot pick rides the gate
+		// + _pickConsumed flag alone.
 		var pageGo = CreateGameObject("test-select-page-leg2");
 		var page = pageGo.AddComponent<OpponentSelectPage>();
 
@@ -90,8 +92,8 @@ public class OpponentSelectPageDwellTests : HeadlessCombatTestFixture
 
 		Assert.IsTrue(panels[0].gameObject.activeSelf, "picked panel stays alive (scrolls out with the camera)");
 		Assert.IsTrue(panels[1].gameObject.activeSelf, "unpicked panel stays alive (scrolls out with the camera)");
-		Assert.IsTrue(buttons[0].IsDisabled, "picked select button dimmed (F9)");
-		Assert.IsTrue(buttons[1].IsDisabled, "unpicked select button dimmed (F9)");
+		Assert.IsFalse(buttons[0].IsDisabled, "buttons are not dimmed at pick (revision B)");
+		Assert.IsFalse(buttons[1].IsDisabled, "buttons are not dimmed at pick (revision B)");
 		Assert.AreEqual(plateBindings[0].transform, page.PickedPlate, "plate flight object comes from the picked panel");
 		Assert.AreEqual(faceA, page.PickedFaces[0], "face flight objects come from the picked panel");
 	}
