@@ -87,7 +87,7 @@
 <div class="wrap">
 	<h1>OneDeck 注释必要性审计</h1>
 	<div class="meta">建立于 2026-12-05 · 基线提交 <code class="i">aec45524</code>(行号以此为准)· 范围:<code class="i">Assets/Scripts</code> + <code class="i">Assets/DevLog.cs</code> 共 276 个第一方脚本(DOTween / MilkShake / TutorialInfo 不在内)</div>
-	<div class="meta">只读审计,不改任何 <code class="i">.cs</code>;要落地删除 / 改写 / 改名,需要你明确说「修改代码」。</div>
+	<div class="meta">审计只读;第一批(SOScripts + Card,基线 aec45524 口径)已按 12-05 裁决落地并过 EditMode 857=856/0/1,后续批次仍只读。</div>
 
 	<details class="advice" open>
 		<summary>裁决记录(2026-12-05,四条已拍板,口径按此执行)</summary>
@@ -160,7 +160,7 @@
 {
 	"Assets/Scripts/SOScripts/GameEvent.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "四个 Raise 入口各挂一行复读方法名的噪音注释;RaiseOwner / RaiseOpponent 的说明含糊,两处示例还写成了同一个事件。真正承载语义的倒序遍历反而没有注释。",
 		"c": {
 			"k": 0,
@@ -218,7 +218,7 @@
 	},
 	"Assets/Scripts/SOScripts/GameColorPalette.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "两极分化:解释「为什么是单一数据源 / 为什么兜底是白色」的 why 注释质量高;而字段后的尾注释(色值、复述字段名、带日期的解耦历史)是资产数据的复制品,调色后就会失真。",
 		"c": {
 			"k": 14,
@@ -328,7 +328,7 @@
 	},
 	"Assets/Scripts/SOScripts/TagTooltipDatabaseSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "类摘要保留两条方法体看不出的事实(所有用户可见 tag 文本经 GetTagDisplayName 的单一数据源约定、reset=false 资产陷阱);四个方法文档全是方法体可见的兜底 / 转发,按加严口径删除。",
 		"c": {
 			"k": 0,
@@ -381,7 +381,7 @@
 	},
 	"Assets/Scripts/SOScripts/CardTypeTooltipDatabaseSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "类摘要记录了「Token 故意不配条目」这种代码表达不了的设计决定(条目的缺席在代码里是看不见的),必要。只有懒加载样板注释多余。",
 		"c": {
 			"k": 2,
@@ -419,7 +419,7 @@
 	},
 	"Assets/Scripts/SOScripts/ColorSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "小而干净:why 注释到位。两条属性文档里的示例值与实际输出不符。",
 		"c": {
 			"k": 3,
@@ -457,7 +457,7 @@
 	},
 	"Assets/Scripts/SOScripts/CostCheckResult.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "典型的「XML 文档注释复读签名」:6 条里 4 条只是把字段名 / 方法名扩写成句子。",
 		"c": {
 			"k": 2,
@@ -513,7 +513,7 @@
 	},
 	"Assets/Scripts/SOScripts/DeckSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "唯一的注释是把类名扩写成句子。",
 		"c": {
 			"k": 0,
@@ -534,7 +534,7 @@
 	},
 	"Assets/Scripts/SOScripts/IntSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "唯一的注释是把类名扩写成句子。",
 		"c": {
 			"k": 0,
@@ -555,7 +555,7 @@
 	},
 	"Assets/Scripts/SOScripts/PhaseTransitionConfigSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "类摘要解释了「资产缺失是合法的」(所以无头 / 测试环境不会硬失败)和 DemoPx 单位约定,必要。一条方法文档复述方法体。",
 		"c": {
 			"k": 1,
@@ -592,7 +592,7 @@
 	},
 	"Assets/Scripts/SOScripts/PlayerStatusSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "唯一的注释是把类名扩写成句子。",
 		"c": {
 			"k": 0,
@@ -613,7 +613,7 @@
 	},
 	"Assets/Scripts/SOScripts/ShopRarityWeightSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "两条文档写的都是方法体末行可见的兜底(未配置按 1;全零返回 0/0/0),按加严口径删除。",
 		"c": {
 			"k": 0,
@@ -644,7 +644,7 @@
 	},
 	"Assets/Scripts/SOScripts/CardTooltipDatabaseSO.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "类摘要里有一句已经失效的事实,并用 5 行描述了别的类的行为。",
 		"c": {
 			"k": 0,
@@ -744,7 +744,7 @@
 	},
 	"Assets/Scripts/Card/CardEventTrigger.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "5 条注释全是把类名 / 方法名扩写成句子。更重要的是:这个组件在 prefab / scene / 代码里都找不到引用。",
 		"c": {
 			"k": 0,
@@ -786,7 +786,7 @@
 	},
 	"Assets/Scripts/Card/CardScript.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "核心脚本,注释密度高但质量分化:30 条 why / 契约文档(快照机制、掩码卡、重入保护、缓存闸门)是必要且写得好的;25 条是把表达式或字段 [Tooltip] 扩写成句子的复述;另查实 2 条已失效、1 条自相矛盾。 2026-12-05 加严复核:再删 10 块方法体可见的「契约」(sentinel、find max/min、负增量拒绝、默认源挑选等),保留集中到跨文件契约与决策理由。",
 		"c": {
 			"k": 20,
@@ -1189,7 +1189,7 @@
 	},
 	"Assets/Scripts/Card/CostNEffectContainer.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "目前最极端的一个:68 个注释块里 55 个是「// cost met」「// if check failed, process」这类逐步旁白或复述签名的文档。保留的 7 块是真正的 why(批次粒度、循环守卫、统计口径、void 包装存在的原因)。另查实 2 条与代码不符。",
 		"c": {
 			"k": 7,
