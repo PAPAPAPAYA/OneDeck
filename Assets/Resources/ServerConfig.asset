@@ -25,4 +25,4 @@ MonoBehaviour:
   uploadLoopReports: 1
   fetchOpponentDecks: 1
   opponentsIncludeSelf: 0
-  markAsTest: 0
+  markAsTest: 1

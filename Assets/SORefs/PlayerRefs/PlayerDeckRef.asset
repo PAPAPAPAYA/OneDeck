@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b6efbe0d49340fc4b911481940925fb9, type: 3}
   m_Name: PlayerDeckRef
   m_EditorClassIdentifier: 
-  deck: []
-  defaultDeck: {fileID: 11400000, guid: a43766e926cfe7a459ddd4d528a5e530, type: 2}
-  resetOnStart: 1
+  deck:
+  - {fileID: 7025170819787247921, guid: c64ec61dcc5031b4ca90ee01c3bec40b, type: 3}
+  defaultDeck: {fileID: 11400000, guid: 6b82382b79ee9474da64b2f8b960a38a, type: 2}
+  resetOnStart: 0
   description: player's deck, data only no instances
