@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pack Offer Demo (settle / pack-unlock page)</title>
+<!-- Tuning surface for the outer-loop settle/pack page (plan
+     plans/plan-outer-loop-uiux-2026-12-04.md S1). Tune here, then port the
+     numbers into SettlePackPanel.prefab + SettlePage.cs constants per the
+     UIUX_Guidelines demo-first doctrine.
+     Page flow context: shop (Y0) -> combat (+1H) -> THIS page (+2H, run end
+     only); every return is a natural downward push (no seam).
+     Economy model embedded from tools/outputs/outer_loop_pool_spec.json +
+     docs/OuterLoop_MetaProgression_Design_2026-11-28.md (pack rule S4, tier
+     S5, ladder S6). Colors are demo stand-ins; production colors come from
+     GameColorPalette / ColorSO assets. -->
+<style>
+	:root {
+		/* Global physics params (UIUX_Guidelines 2.1 - demo stand-ins, engine
+		   values come from the shared PhysButton/tween constants). */
+		--rs: 4px;            /* rest shadow offset (down-right, R0) */
+		--hl: 4px;            /* hover lift toward top-left */
+		--hover-dur: 120ms;   /* hover / release duration */
+		--press-dur: 60ms;    /* press duration (< hoverDur, always) */
+		--ease: cubic-bezier(0.34, 1.7, 0.64, 1); /* overshoot ~ OutBack 1.7 */
+		--shade: rgba(26, 48, 55, 0.7);           /* cardShadow "Navy Alpha" */
+		/* Pack face geometry (port targets for SettlePackPanel.prefab). */
+		--pack-w: 176px;
+		--pack-h: 236px;
+		--pack-radius: 10px;
+		--pack-art-h: 46%;    /* art zone share (card-template v1.1 ratio) */
+		--star-size: 15px;    /* rarity star font size on the tier row */
+		--lane-strip-h: 26px; /* lane tint strip under the art zone */
+	}
+
+	body {
+		margin: 0;
+		padding: 40px 24px 64px;
+		background: #ececf0;
+		color: #1a1a1a;
+		font-family: "Segoe UI", Arial, "Microsoft YaHei", sans-serif;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 36px;
+	}
+
+	h1 { font-size: 18px; font-weight: 600; margin: 0; }
+	h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; color: #555; text-transform: uppercase; letter-spacing: 0.06em; }
+	section { width: 1060px; box-sizing: border-box; }
+	.note { font-size: 12px; color: #777; margin: 6px 0 0; }
+
+	/* ------------------------------------------------------------ stage */
+
+	/* The settle page as one composed screen: header band (run-end banner +
+	   milestone banner + progress chips), offer row, ritual overlay, tray. */
+	.stage {
+		position: relative;
+		box-sizing: border-box;
+		width: 1060px;
+		min-height: 620px;
+		background: #f7f7f5;
+		border: 1px solid #d9d9d4;
+		border-radius: 14px;
+		padding: 22px 26px 26px;
+		overflow: hidden;
+	}
+
+	.stage-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+	.banner {
+		font-size: 22px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+	}
+	.banner.lost { color: #801424; }
+	.banner.win { color: #1a3037; }
+	.banner.grad { color: #af7e04; }
+	.milestone {
+		font-size: 13px;
+		padding: 5px 12px;
+		border-radius: 6px;
+		background: #fff6b6;
+		border: 1px solid #e3cf5e;
+		display: none;
+	}
+	.chip {
+		font-size: 12px;
+		color: #555;
+		background: #ffffff;
+		border: 1px solid #d9d9d4;
+		border-radius: 6px;
+		padding: 5px 10px;
+		/* read-only flat (R2 converse): no shadow, no lift */
+	}
+	.chip b { color: #1a1a1a; }
+
+	.next-unlock { font-size: 12px; color: #888; margin: 8px 0 0; }
+
+	/* Offer row */
+	.row-label { font-size: 12px; color: #888; margin: 18px 0 8px; letter-spacing: 0.05em; }
+	.offer-row { display: flex; gap: 26px; align-items: flex-start; min-height: 300px; }
+
+	/* Standing-lane picker (the standing directed pack's lane commitment). */
+	.standing-pick { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #555; flex-wrap: wrap; }
+	.lane-chip {
+		font-size: 12px;
+		padding: 4px 10px;
+		border-radius: 14px;
+		border: 1px solid #c9c9c2;
+		background: #ffffff;
+		cursor: pointer;
+		user-select: none;
+	}
+	.lane-chip.on { background: #1a3037; color: #f2f1ec; border-color: #1a3037; }
+
+	/* ------------------------------------------------------- pack face */
+
+	/* One card-pack face. Interactive per the .phys state machine: lit face +
+	   hard shadow (R2), hover lifts toward the top-left while the shadow stays
+	   ground-anchored and grows by the same offset (R4), press lands the face
+	   on the shadow with the shadow collapsed (R5), activation on release
+	   (R7). Price/doctrine: the select button hangs OUTSIDE the face below it
+	   (3.2), hover-swaps its label, never inside the pack art. */
+	.pack-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: var(--pack-w); }
+	.pack {
+		position: relative;
+		box-sizing: border-box;
+		width: var(--pack-w);
+		height: var(--pack-h);
+		background: #ffffff;
+		border: 1px solid #c9c9c2;
+		border-radius: var(--pack-radius);
+		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		transform: translate(0, 0);
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+		cursor: pointer;
+		user-select: none;
+		overflow: hidden;
+	}
+	.pack:hover { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--shade); }
+	.pack:active { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.pack.disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
+	.pack.disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
+	@keyframes deny {
+		0% { transform: translateX(-6px); }
+		14% { transform: translateX(2.4px); }
+		36% { transform: translateX(-1px); }
+		58% { transform: translateX(0.4px); }
+		78% { transform: translateX(-6px); }
+		100% { transform: translateX(0); }
+	}
+
+	.pack .art {
+		height: var(--pack-art-h);
+		background: #1a3037;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #6d8791;
+		font-size: 34px;
+		letter-spacing: 2px;
+	}
+	.pack .tier-strip {
+		height: var(--lane-strip-h);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		font-size: var(--star-size);
+		line-height: 1;
+	}
+	.pack .tier-strip .star { color: #1a1a1a; }
+	/* Optional tier tint (comparison toggle only; card-face convention is
+	   star-count WITHOUT color - production default is tint OFF). */
+	.pack.tint-gold .tier-strip { background: #ffdc4a; }
+	.pack.tint-blue .tier-strip { background: #c6dcff; }
+	.pack .lane-name {
+		padding: 10px 12px 0;
+		font-size: 16px;
+		font-weight: 700;
+		text-align: center;
+	}
+	.pack .remain {
+		padding: 6px 12px 0;
+		font-size: 12px;
+		color: #777;
+		text-align: center;
+	}
+	.pack .pack-tag {
+		position: absolute;
+		bottom: 8px;
+		left: 0;
+		right: 0;
+		text-align: center;
+		font-size: 11px;
+		color: #999;
+	}
+
+	/* Select button: the price-button doctrine (3.3) - a real button under the
+	   face, hover swaps its label (instant, no fade), fires on release. */
+	.pick-btn {
+		font-size: 13px;
+		padding: 7px 22px;
+		border-radius: 8px;
+		border: 1px solid #c9c9c2;
+		background: #ffffff;
+		box-shadow: 3px 3px 0 var(--shade);
+		cursor: pointer;
+		user-select: none;
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+	}
+	.pick-btn .swap::after { content: attr(data-rest); }
+	.pick-btn:hover .swap::after { content: attr(data-hover); }
+	.pick-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--shade); }
+	.pick-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.pick-btn:disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
+	.pick-btn:disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
+
+	/* Meta pack entries shown instead of the art zone card fan. */
+	.pack .meta-list { padding: 8px 12px; font-size: 12px; color: #444; line-height: 1.7; }
+
+	/* --------------------------------------------------- ritual overlay */
+
+	.ritual {
+		position: absolute;
+		inset: 0;
+		background: rgba(20, 28, 32, 0.55);
+		display: none;
+		align-items: center;
+		justify-content: center;
+		z-index: 20;
+	}
+	.ritual.show { display: flex; }
+	.ritual-box { position: relative; width: 100%; height: 100%; }
+	.ritual-pack {
+		position: absolute;
+		left: 50%;
+		top: 44%;
+		width: calc(var(--pack-w) * 1.25);
+		height: calc(var(--pack-h) * 1.25);
+		margin-left: calc(var(--pack-w) * -0.625);
+		margin-top: calc(var(--pack-h) * -0.625);
+		background: #ffffff;
+		border-radius: var(--pack-radius);
+		box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.45);
+		transform-origin: 50% 50%;
+	}
+	/* Squash flip open: scaleX pinches to the back, then the pack fades. */
+	.ritual-pack.open { animation: squash var(--flip-dur, 260ms) var(--ease) forwards; }
+	@keyframes squash {
+		0% { transform: scaleX(1); }
+		45% { transform: scaleX(0.06); }
+		60% { transform: scaleX(0.06); background: #26363c; }
+		100% { transform: scaleX(1); background: #26363c; opacity: 0; }
+	}
+	.fly-card {
+		position: absolute;
+		width: 84px;
+		height: 116px;
+		border-radius: 8px;
+		background: #26363c;
+		box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4);
+		transform-origin: 50% 50%;
+		transition: transform var(--fly-dur, 420ms) var(--ease), opacity 200ms linear;
+	}
+	.fly-card .fc-face {
+		position: absolute;
+		inset: 6px;
+		border-radius: 5px;
+		background: #f2f1ec;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		padding: 6px;
+		font-size: 10px;
+		color: #333;
+		opacity: 0;
+	}
+	.fly-card.revealed .fc-face { opacity: 1; }
+	.fly-card .fc-strip { height: 12px; border-radius: 3px; }
+	.fly-card .fc-stars { font-size: 11px; }
+
+	/* Unlocked tray row at the bottom of the page. */
+	.tray-label { font-size: 12px; color: #888; margin: 16px 0 8px; }
+	.tray { display: flex; gap: 10px; min-height: 84px; flex-wrap: wrap; }
+	.tray-card {
+		width: 64px;
+		height: 88px;
+		border-radius: 7px;
+		background: #ffffff;
+		border: 1px solid #c9c9c2;
+		box-shadow: 3px 3px 0 var(--shade);
+		padding: 6px;
+		box-sizing: border-box;
+		font-size: 10px;
+		color: #444;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+	}
+
+	/* Start-next-run button (lights only when all picks are claimed). */
+	.stage-foot { display: flex; justify-content: center; margin-top: 20px; }
+	.start-btn {
+		font-size: 15px;
+		font-weight: 700;
+		padding: 10px 34px;
+		border-radius: 8px;
+		border: 1px solid #c9c9c2;
+		background: #ffffff;
+		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		cursor: pointer;
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+	}
+	.start-btn:hover:not(:disabled) { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--shade); }
+	.start-btn:active:not(:disabled) { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.start-btn:disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
+	.start-btn:disabled:hover { animation: deny 0.68s var(--ease); }
+
+	/* --------------------------------------------------------- controls */
+
+	.controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 26px; font-size: 13px; }
+	.controls label { display: flex; flex-direction: column; gap: 4px; }
+	.controls .val { color: #067429; font-weight: 600; }
+	.controls input[type="range"] { width: 100%; }
+	.btn-row { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+	.ctl-btn {
+		font-size: 13px;
+		padding: 7px 18px;
+		border-radius: 8px;
+		border: 1px solid #c9c9c2;
+		background: #ffffff;
+		box-shadow: 3px 3px 0 var(--shade);
+		cursor: pointer;
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+	}
+	.ctl-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--shade); }
+	.ctl-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	#specOut {
+		width: 100%;
+		height: 120px;
+		box-sizing: border-box;
+		font-family: Consolas, monospace;
+		font-size: 12px;
+		white-space: pre;
+	}
+</style>
+</head>
+<body>
+<h1>Pack Offer Demo - 结算/卡包解锁页 (run-end page, push-up +2H)</h1>
+
+<section>
+	<h2>Stage - the settle page</h2>
+	<p class="note">Interaction: hover lift (R4) / press lands on the shadow (R5) / fires on release (R7) / denied packs head-shake once per enter (2.2). The select button hangs OUTSIDE the pack face and hover-swaps to its action label (3.2/3.3 doctrine). Tier = star COUNT only (gold ✦✦✦ / blue ✦, ink-colored) per the 2026-11-29 ruling; the tint strip is a comparison toggle, default off.</p>
+	<div class="stage">
+		<div class="stage-head">
+			<div class="banner win" id="banner">CONGRATS</div>
+			<div class="milestone" id="milestone"></div>
+			<div class="chip">总局 <b id="chipGames">G1</b></div>
+			<div class="chip">里程碑进度 <b id="chipProg">1/27</b></div>
+			<div class="chip">卡池 <b id="chipPool">17/113</b></div>
+		</div>
+		<div class="next-unlock" id="nextUnlock"></div>
+		<div class="row-label">OFFER ROW (K 随机 + 1 常驻定向)</div>
+		<div class="offer-row" id="offerRow"></div>
+		<div class="standing-pick">
+			常驻定向 lane:
+			<span class="lane-chip on" data-lane="RA">复活苏醒</span>
+			<span class="lane-chip" data-lane="BE">信徒放逐</span>
+			<span class="lane-chip" data-lane="CU">诅咒</span>
+			<span class="lane-chip" data-lane="GR">埋葬</span>
+		</div>
+		<div class="tray-label">本次解锁</div>
+		<div class="tray" id="tray"></div>
+		<div class="stage-foot">
+			<button class="start-btn" id="startBtn" disabled>开始下一局</button>
+		</div>
+		<div class="ritual" id="ritual"><div class="ritual-box" id="ritualBox"></div></div>
+	</div>
+</section>
+
+<section>
+	<h2>Controls</h2>
+	<div class="controls">
+		<label>g 金档概率 <span class="val" id="vG"></span><input type="range" id="pG" min="0" max="100" value="33"></label>
+		<label>p_gold 金档定向 Rare 概率 <span class="val" id="vPg"></span><input type="range" id="pPg" min="0" max="100" value="75"></label>
+		<label>K 随机行宽 <span class="val" id="vK"></span><input type="range" id="pK" min="2" max="4" value="3"></label>
+		<label>ritualDur 开包时长 ms <span class="val" id="vDur"></span><input type="range" id="pDur" min="120" max="800" value="260"></label>
+		<label>stagger 逐卡间隔 ms <span class="val" id="vStg"></span><input type="range" id="pStg" min="30" max="200" value="70"></label>
+		<label>flyDur 逐卡飞行 ms <span class="val" id="vFly"></span><input type="range" id="pFly" min="200" max="900" value="420"></label>
+		<label>metaChance 行内升级包概率 % <span class="val" id="vMeta"></span><input type="range" id="pMeta" min="0" max="100" value="25"></label>
+		<label>tier tint 对比 <span class="val" id="vTint"></span><input type="range" id="pTint" min="0" max="1" value="0"></label>
+		<label>G 局数预览 <span class="val" id="vGset"></span><input type="range" id="pGset" min="1" max="30" value="1"></label>
+	</div>
+	<div class="btn-row">
+		<button class="ctl-btn" id="rerollBtn">重掷本行</button>
+		<button class="ctl-btn" id="resetBtn">重置账号(回 G1 / 默认开17)</button>
+		<button class="ctl-btn" id="specBtn">导出 spec</button>
+	</div>
+	<p class="note">Ladder (fixed, economy doc §6): G2 定向解锁 / G6 包容3 / G20 双选 / ~G27 毕业. Meta-pack frequency is a TBD knob (economy doc §8) - exposed here as metaChance. Enemy-deck packs are out of demo scope (need saved decks).</p>
+	<textarea id="specOut" readonly></textarea>
+</section>
+
+<script>
+	// ---------------------------------------------------------- pool model
+	// From tools/outputs/outer_loop_pool_spec.json (Notion-derived, 2026-11-29).
+	// Pull pool = 96: lanes (family) + rest (mixed-only). Default-open 17 is
+	// outside the pull pool.
+	var LANES = {
+		RA: { name: "复活苏醒", C: 9, U: 18, R: 5 },
+		BE: { name: "信徒放逐", C: 1, U: 5, R: 5 },
+		CU: { name: "诅咒", C: 2, U: 8, R: 3 },
+		GR: { name: "埋葬", C: 3, U: 7, R: 3 }
+	};
+	var REST = { U: 18, R: 9 };
+	var DEFAULT_OPEN = 17;
+	var GRAD_G = 27;
+	var LADDER = {
+		2: "定向解锁:卡包+敌卡组包+档位上线",
+		4: "第3卡组卡位 + 卡组上限11",
+		6: "包容3 + 卡组上限12",
+		8: "第4卡组卡位",
+		10: "卡组上限13",
+		15: "统计面板解锁",
+		20: "双选(每局两包) + 卡组上限14"
+	};
+	var META_ENTRIES = ["重掷本行刷新", "起始HP上限+", "起始资金+", "offer行宽 K+1"];
+
+	// --------------------------------------------------------------- state
+	// Created BEFORE the controls section initializes: the G-preview slider's
+	// apply callback writes state.g at init time.
+	var state = freshState();
+	function freshState() {
+		return {
+			g: 1,
+			standingLane: "RA",
+			owned: { RA: { C: 0, U: 0, R: 0 }, BE: { C: 0, U: 0, R: 0 }, CU: { C: 0, U: 0, R: 0 }, GR: { C: 0, U: 0, R: 0 } },
+			ownedRest: { U: 0, R: 0 },
+			row: [],
+			picksLeft: 0,
+			claimsDone: 0
+		};
+	}
+
+	// ------------------------------------------------------------- helpers
+	function laneOwned(lane) { var o = state.owned[lane]; return o.C + o.U + o.R; }
+	function laneTotal(lane) { var l = LANES[lane]; return l.C + l.U + l.R; }
+	function laneUnowned(lane) { return laneTotal(lane) - laneOwned(lane); }
+	function laneUnownedByRarity(lane) {
+		var l = LANES[lane], o = state.owned[lane];
+		return { C: l.C - o.C, U: l.U - o.U, R: l.R - o.R };
+	}
+	function restUnownedByRarity() { return { C: 0, U: REST.U - state.ownedRest.U, R: REST.R - state.ownedRest.R }; }
+	function pullUnownedCount() {
+		var n = 0;
+		for (var lane in LANES) n += laneUnowned(lane);
+		var r = restUnownedByRarity();
+		return n + r.U + r.R;
+	}
+	function pullUnownedByRarity() {
+		var acc = { C: 0, U: 0, R: 0 };
+		for (var lane in LANES) {
+			var u = laneUnownedByRarity(lane);
+			acc.C += u.C; acc.U += u.U; acc.R += u.R;
+		}
+		var r = restUnownedByRarity();
+		acc.U += r.U; acc.R += r.R;
+		return acc;
+	}
+	function ownedTotal() {
+		var n = DEFAULT_OPEN;
+		for (var lane in LANES) n += laneOwned(lane);
+		return n + state.ownedRest.U + state.ownedRest.R;
+	}
+	function rnd() { return Math.random(); }
+	function pickUniform(list) { return list[Math.floor(rnd() * list.length)]; }
+	function pickRarityWeighted(byRarity) {
+		// Natural distribution: uniform over unowned CARDS = rarity weighted by
+		// each rarity's unowned count.
+		var total = byRarity.C + byRarity.U + byRarity.R;
+		if (total <= 0) return null;
+		var roll = rnd() * total;
+		if ((roll -= byRarity.R) < 0) return "R";
+		if ((roll -= byRarity.U) < 0) return "U";
+		return "C";
+	}
+
+	// ------------------------------------------------------------ roll row
+	function ladderFor(g) { return { size: g >= 6 ? 3 : 2, directed: g >= 2, doublePick: g >= 20 }; }
+
+	function rollCardPack(lane, cfg) {
+		// Unified pack rule (economy doc §4): 1 directed slot from the lane
+		// pool + (size-1) global mixed slots, uniform, in-pack no-repeat.
+		var directed = laneUnownedByRarity(lane);
+		var rarity;
+		var gold = false;
+		if (directed.R > 0 && rnd() < params.g) {
+			// Gold: only offered while the directed pool holds unowned Rares.
+			gold = true;
+			rarity = rnd() < params.pGold ? "R" : pickRarityWeighted(directed);
+		} else {
+			rarity = pickRarityWeighted(directed);
+		}
+		if (rarity == null) return null; // lane fully owned -> pack type leaves the row
+		var cards = [{ lane: lane, rarity: rarity, gold: gold }];
+		var pool = pullUnownedByRarity();
+		var taken = {};
+		taken[lane + rarity] = (taken[lane + rarity] || 0) + 1;
+		while (cards.length < cfg.size) {
+			var mixed = pickRarityWeighted(pool);
+			if (mixed == null) break;
+			cards.push({ lane: null, rarity: mixed, gold: false, mixed: true });
+			pool[mixed]--;
+		}
+		return cards;
+	}
+
+	function rollOfferRow() {
+		var cfg = ladderFor(state.g);
+		var row = [];
+		if (pullUnownedCount() <= 0) { state.row = row; return; } // graduation
+		if (cfg.directed) {
+			var lanes = Object.keys(LANES).filter(function (l) { return laneUnowned(l) > 0; });
+			var usedLanes = {};
+			for (var i = 0; i < params.K; i++) {
+				if (lanes.length === 0) break;
+				if (params.metaChance > 0 && rnd() * 100 < params.metaChance) {
+					row.push({ type: "meta", entries: META_ENTRIES.slice() });
+					continue;
+				}
+				// Distinct lane per row slot: duplicate directed-pool packs in one
+				// row read as a bug; draw without replacement.
+				var avail = lanes.filter(function (l) { return !usedLanes[l]; });
+				if (avail.length === 0) avail = lanes;
+				var lane = pickUniform(avail);
+				usedLanes[lane] = true;
+				var cards = rollCardPack(lane, cfg);
+				if (cards) row.push({ type: "cards", lane: lane, cards: cards });
+			}
+			// Standing directed pack (lane commitment anchor, economy doc §4.6).
+			if (laneUnowned(state.standingLane) > 0) {
+				var cards = rollCardPack(state.standingLane, cfg);
+				if (cards) row.push({ type: "cards", lane: state.standingLane, cards: cards, standing: true });
+			}
+		} else {
+			// Before G2: pure-mixed packs only (the degenerate f=0 pack).
+			for (var j = 0; j < params.K; j++) {
+				var cards2 = [];
+				var pool2 = pullUnownedByRarity();
+				for (var s = 0; s < cfg.size && pullUnownedCount() > 0; s++) {
+					var mx = pickRarityWeighted(pool2);
+					if (mx == null) break;
+					cards2.push({ lane: null, rarity: mx, gold: false, mixed: true });
+					pool2[mx]--;
+				}
+				if (cards2.length > 0) row.push({ type: "cards", lane: null, cards: cards2, pureMixed: true });
+			}
+		}
+		state.row = row;
+		state.picksLeft = cfg.doublePick ? 2 : 1;
+		state.claimsDone = 0;
+	}
+
+	function claimPack(pack) {
+		var gained = [];
+		if (pack.type === "meta") {
+			gained = null; // meta entries stamp, no cards
+		} else {
+			for (var i = 0; i < pack.cards.length; i++) {
+				var c = pack.cards[i];
+				if (c.mixed) { state.ownedRest[c.rarity]++; }
+				else { state.owned[c.lane][c.rarity]++; }
+				gained.push(c);
+			}
+		}
+		state.claimsDone++;
+		return gained;
+	}
+
+	// -------------------------------------------------------------- render
+	var elRow = document.getElementById("offerRow");
+	var elTray = document.getElementById("tray");
+	var elRitual = document.getElementById("ritual");
+	var elRitualBox = document.getElementById("ritualBox");
+
+	function stars(n) { var s = ""; for (var i = 0; i < n; i++) s += "✦"; return s; }
+	function stripColor(lane) {
+		// Demo stand-in tints; production values come from GameColorPalette.
+		return { RA: "#c6dcff", BE: "#ffd9c7", CU: "#dedaff", GR: "#cfe8d4" }[lane] || "#e7e7e7";
+	}
+
+	function renderHeader() {
+		var el = document.getElementById("banner");
+		el.className = "banner";
+		var unowned = pullUnownedCount();
+		if (unowned <= 0) { el.textContent = "毕业 · 全收集纪念"; el.classList.add("grad"); }
+		else if (state.lastLost) { el.textContent = "GAME OVER"; el.classList.add("lost"); }
+		else { el.textContent = "CONGRATS"; el.classList.add("win"); }
+		var m = document.getElementById("milestone");
+		if (LADDER[state.g]) { m.style.display = "inline-block"; m.textContent = "里程碑解锁:第" + state.g + "局 - " + LADDER[state.g]; }
+		else { m.style.display = "none"; }
+		var next = null;
+		for (var g in LADDER) { if (Number(g) > state.g && (next === null || Number(g) < next)) next = Number(g); }
+		document.getElementById("nextUnlock").textContent =
+			next === null ? "" : "下一里程碑 G" + next + ": " + LADDER[next];
+		document.getElementById("chipGames").textContent = "G" + state.g;
+		document.getElementById("chipProg").textContent = Math.min(state.g, GRAD_G) + "/" + GRAD_G;
+		document.getElementById("chipPool").textContent = ownedTotal() + "/113";
+	}
+
+	function packFace(pack, idx) {
+		var wrap = document.createElement("div");
+		wrap.className = "pack-wrap";
+		var cfg = ladderFor(state.g);
+		var face = document.createElement("div");
+		if (pack.type === "meta") {
+			face.className = "pack";
+			var list = "<div class='art'>升</div><div class='meta-list'>";
+			for (var i = 0; i < pack.entries.length; i++) list += "· " + pack.entries[i] + "<br>";
+			face.innerHTML = list + "</div><div class='pack-tag'>升级包 · 纯升级</div>";
+		} else {
+			var top = pack.cards[0];
+			face.className = "pack" + (top.gold ? (params.tint ? " tint-gold" : "") : (params.tint ? " tint-blue" : ""));
+			var starCount = top.gold ? 3 : 1;
+			var laneLabel = pack.pureMixed ? "混合" : (pack.lane ? LANES[pack.lane].name : "混合");
+			var remain = pack.lane ? (laneUnowned(pack.lane) + " / " + laneTotal(pack.lane)) : ("混合余 " + pullUnownedCount());
+			face.innerHTML =
+				"<div class='art'>✦</div>" +
+				"<div class='tier-strip'><span class='star'>" + stars(starCount) + "</span></div>" +
+				"<div class='lane-name'>" + laneLabel + "卡包</div>" +
+				"<div class='remain'>定向池余量 " + remain + "</div>" +
+				"<div class='pack-tag'>" + (pack.standing ? "常驻定向" : "随机行") + " · 容量" + cfg.size + "</div>";
+			if (top.gold && params.tint) face.classList.add("tint-gold");
+			else if (params.tint) face.classList.add("tint-blue");
+		}
+		var btn = document.createElement("button");
+		btn.className = "pick-btn";
+		btn.innerHTML = "<span class='swap' data-rest='领取' data-hover='选择'></span>";
+		btn.addEventListener("click", function () { onPick(pack, wrap); });
+		wrap.appendChild(face);
+		wrap.appendChild(btn);
+		return wrap;
+	}
+
+	function renderRow() {
+		elRow.innerHTML = "";
+		if (pullUnownedCount() <= 0) {
+			elRow.innerHTML = "<div class='note'>毕业:所有卡包退场,等待内容版本注入新池。</div>";
+			document.getElementById("startBtn").disabled = false;
+			return;
+		}
+		for (var i = 0; i < state.row.length; i++) elRow.appendChild(packFace(state.row[i], i));
+		if (state.row.length === 0) elRow.innerHTML = "<div class='note'>定向池全部耗尽:卡包类型已离开 offer 行。</div>";
+		document.getElementById("startBtn").disabled = state.claimsDone < 1;
+		// Pick limit reached: dim every remaining claim. Single source of the
+		// dim state - it survives renderRow re-renders (tray append path).
+		if (state.claimsDone >= state.picksLeft) {
+			elRow.querySelectorAll(".pick-btn").forEach(function (b) { b.disabled = true; });
+			elRow.querySelectorAll(".pack").forEach(function (p) { p.classList.add("disabled"); });
+		}
+	}
+
+	// -------------------------------------------------------------- ritual
+	function onPick(pack, wrap) {
+		if (state.claimsDone >= state.picksLeft) return;
+		var gained = claimPack(pack);
+		wrap.querySelector(".pick-btn").disabled = true;
+		wrap.querySelector(".pack").classList.add("disabled");
+		playRitual(pack, gained, function () {
+			renderHeader();
+			renderRow();
+		});
+	}
+
+	function playRitual(pack, gained, done) {
+		elRitual.classList.add("show");
+		elRitualBox.innerHTML = "";
+		elRitual.style.setProperty("--flip-dur", params.dur + "ms");
+		elRitual.style.setProperty("--fly-dur", params.fly + "ms");
+		var rp = document.createElement("div");
+		rp.className = "ritual-pack";
+		elRitualBox.appendChild(rp);
+		var cards = (pack.type === "meta") ? null : pack.cards;
+		var total = (cards ? cards.length : pack.entries.length);
+		var elapsed = 0;
+		// Phase 1: enlarge + squash flip open.
+		rp.classList.add("open");
+		elapsed += params.dur;
+		setTimeout(function () { rp.remove(); }, params.dur);
+		// Phase 2: cards / entries fly out on the shared stagger.
+		for (var i = 0; i < total; i++) {
+			(function (i) {
+				setTimeout(function () { spawnFlyer(pack, cards ? cards[i] : null, i, total); }, elapsed + i * params.stagger);
+			})(i);
+		}
+		var flyTotal = elapsed + (total - 1) * params.stagger + params.fly;
+		setTimeout(function () {
+			elRitual.classList.remove("show");
+			if (gained) appendTray(gained);
+			done();
+		}, flyTotal + 60);
+	}
+
+	function spawnFlyer(pack, card, i, total) {
+		var box = elRitualBox.getBoundingClientRect();
+		var el = document.createElement("div");
+		el.className = "fly-card";
+		var strip = document.createElement("div");
+		strip.className = "fc-strip";
+		var st = document.createElement("div");
+		st.className = "fc-stars";
+		var laneName;
+		if (card == null) {
+			// Meta entry: stamp text card.
+			strip.style.background = "#ffdc4a";
+			st.textContent = pack.entries[i];
+		} else {
+			laneName = card.mixed ? "混合" : LANES[card.lane].name;
+			strip.style.background = card.mixed ? "#e7e7e7" : stripColor(card.lane);
+			st.textContent = stars(card.rarity === "R" ? 3 : card.rarity === "U" ? 2 : 1) + " " + laneName;
+		}
+		var face = document.createElement("div");
+		face.className = "fc-face";
+		face.appendChild(strip);
+		face.appendChild(st);
+		el.appendChild(face);
+		elRitualBox.appendChild(el);
+		var cx = box.width / 2 - 42, cy = box.height * 0.44 - 58;
+		var tx = cx + (i - (total - 1) / 2) * 96;
+		var ty = box.height * 0.78;
+		el.style.left = cx + "px";
+		el.style.top = cy + "px";
+		// Fly outward: translate + a small fan rotation; reveal face mid-arc.
+		requestAnimationFrame(function () {
+			el.style.transform = "translate(" + (tx - cx) + "px," + (ty - cy) + "px) rotate(" + ((i - (total - 1) / 2) * 5) + "deg)";
+			setTimeout(function () { el.classList.add("revealed"); }, params.fly * 0.45);
+		});
+	}
+
+	function appendTray(cards) {
+		for (var i = 0; i < cards.length; i++) {
+			var c = cards[i];
+			var el = document.createElement("div");
+			el.className = "tray-card";
+			el.innerHTML =
+				"<div style='height:12px;border-radius:3px;background:" + (c.mixed ? "#e7e7e7" : stripColor(c.lane)) + "'></div>" +
+				"<div>" + stars(c.rarity === "R" ? 3 : c.rarity === "U" ? 2 : 1) + "<br>" + (c.mixed ? "混合" : LANES[c.lane].name) + "</div>";
+			elTray.appendChild(el);
+		}
+	}
+
+	// ------------------------------------------------------------ controls
+	var params = { g: 0.33, pGold: 0.75, K: 3, dur: 260, stagger: 70, fly: 420, metaChance: 25, tint: 0 };
+
+	var sliders = [
+		["pG", "vG", function (v) { params.g = v / 100; return params.g.toFixed(2); }],
+		["pPg", "vPg", function (v) { params.pGold = v / 100; return params.pGold.toFixed(2); }],
+		["pK", "vK", function (v) { params.K = v; return "K=" + v; }],
+		["pDur", "vDur", function (v) { params.dur = v; return v + "ms"; }],
+		["pStg", "vStg", function (v) { params.stagger = v; return v + "ms"; }],
+		["pFly", "vFly", function (v) { params.fly = v; return v + "ms"; }],
+		["pMeta", "vMeta", function (v) { params.metaChance = v; return v + "%"; }],
+		["pTint", "vTint", function (v) { params.tint = v; return v === 1 ? "on" : "off"; }],
+		["pGset", "vGset", function (v) { state.g = v; return "G" + v; }]
+	];
+	sliders.forEach(function (s) {
+		var input = document.getElementById(s[0]), out = document.getElementById(s[1]);
+		var apply = function () { out.textContent = s[2](Number(input.value)); };
+		input.addEventListener("input", function () {
+			apply();
+			// Row composition is ladder-dependent (size/directed/double pick):
+			// re-roll so the row preview stays honest at the previewed G.
+			rollOfferRow();
+			renderHeader();
+			renderRow();
+		});
+		apply();
+	});
+
+	document.querySelectorAll(".lane-chip").forEach(function (chip) {
+		chip.addEventListener("click", function () {
+			document.querySelectorAll(".lane-chip").forEach(function (c) { c.classList.remove("on"); });
+			chip.classList.add("on");
+			state.standingLane = chip.getAttribute("data-lane");
+			rollOfferRow();
+			renderRow();
+		});
+	});
+
+	document.getElementById("rerollBtn").addEventListener("click", function () { rollOfferRow(); renderRow(); });
+	document.getElementById("resetBtn").addEventListener("click", function () {
+		state = freshState();
+		document.getElementById("pGset").value = 1;
+		document.getElementById("vGset").textContent = "G1";
+		elTray.innerHTML = "";
+		rollOfferRow();
+		renderHeader();
+		renderRow();
+	});
+	document.getElementById("startBtn").addEventListener("click", function () {
+		// The loop: run end -> this page -> claims -> start next run (push down
+		// 2 pages; ResetRun fires at travel start in the engine).
+		state.g++;
+		document.getElementById("pGset").value = Math.min(state.g, 30);
+		sliders[8][2](Number(document.getElementById("pGset").value));
+		document.getElementById("vGset").textContent = "G" + Math.min(state.g, 30);
+		elTray.innerHTML = "";
+		state.lastLost = rnd() < 0.3; // demo flavor: banner loss/win variant
+		rollOfferRow();
+		renderHeader();
+		renderRow();
+	});
+	document.getElementById("specBtn").addEventListener("click", function () {
+		var cfg = ladderFor(state.g);
+		document.getElementById("specOut").textContent =
+			"PackOfferDemo spec (port targets)\n" +
+			"pack: w=--pack-w h=--pack-h radius=--pack-radius art=--pack-art-h star=--star-size\n" +
+			"phys: rs=4 hl=4 hoverDur=120ms pressDur=60ms ease=OutBack(1.7)\n" +
+			"ritual: flipDur=" + params.dur + " stagger=" + params.stagger + " flyDur=" + params.fly + "\n" +
+			"economy: g=" + params.g + " p_gold=" + params.pGold + " K=" + params.K +
+			" metaChance=" + params.metaChance + "% tint=" + (params.tint ? "on" : "off") + "\n" +
+			"ladder@" + ("G" + state.g) + ": size=" + cfg.size + " directed=" + cfg.directed + " doublePick=" + cfg.doublePick + "\n" +
+			"owned: " + ownedTotal() + "/113  pull-unowned: " + pullUnownedCount() + "/96";
+	});
+
+	// ---------------------------------------------------------------- boot
+	// state already created above (before controls); just roll + render.
+	rollOfferRow();
+	renderHeader();
+	renderRow();
+</script>
+</body>
+</html>

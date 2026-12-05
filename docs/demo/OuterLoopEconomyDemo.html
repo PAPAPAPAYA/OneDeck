@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外循环解锁经济 — 固定解锁路线 × 卡包投放曲线(参数可调)</title>
+<style>
+:root{
+	color-scheme:light dark;
+	--bg:#f6f7f9; --fg:#1b1f24; --card:#ffffff; --pop:#ffffff; --pop-fg:#111318;
+	--muted:#eef0f3; --muted-fg:#5c6670; --border:#d9dde2; --accent:#e9eef4;
+	--s1:#3d74b8; --s2:#e0731f; --s3:#5f9e52;
+	--blue:#3d74b8; --gold:#c9970a; --danger:#c23b2e;
+}
+@media (prefers-color-scheme: dark){
+	:root{
+		--bg:#17191c; --fg:#e8eaed; --card:#1e2125; --pop:#2a2e33; --pop-fg:#e8eaed;
+		--muted:#24272b; --muted-fg:#9aa3ad; --border:#33383e; --accent:#262b31;
+		--s1:#6aa2e0; --s2:#ef9250; --s3:#7cb86e;
+		--blue:#6aa2e0; --gold:#d9b13d; --danger:#e0705f;
+	}
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.55;}
+.wrap{max-width:1060px;margin:0 auto;padding:22px 18px 46px;}
+h1{font-size:22px;margin:4px 0 6px;}
+h2{font-size:17px;margin:30px 0 8px;}
+.meta{color:var(--muted-fg);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 16px;}
+.badge{display:inline-block;background:var(--accent);border-radius:999px;padding:1px 10px;font-size:11px;color:var(--fg);}
+.badge.warn{background:transparent;color:var(--danger);border:1px solid var(--danger);}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;}
+.card .k{color:var(--muted-fg);font-size:12px;}
+.card .v{font-size:21px;font-weight:500;font-variant-numeric:tabular-nums;margin:2px 0;}
+.card .s{color:var(--muted-fg);font-size:12px;}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 20px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 16px;}
+.ctl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted-fg);}
+.ctl .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.ctl output{color:var(--fg);font-variant-numeric:tabular-nums;font-weight:500;}
+.ctl select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 6px;width:100%;}
+input[type=range]{width:100%;accent-color:var(--s1);}
+input[type=range]:disabled{opacity:.45;}
+.chk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--fg);padding-top:18px;}
+.note{font-size:12px;color:var(--muted-fg);margin:6px 0 0;}
+.warn-text{font-size:12px;color:var(--danger);margin:8px 0 0;}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px;}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);vertical-align:top;}
+th{color:var(--muted-fg);font-weight:400;font-size:12px;}
+ul.rules{font-size:13px;line-height:1.8;padding-left:20px;margin:6px 0;}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:var(--muted-fg);margin:6px 0 2px;}
+.legend .sw{margin-right:5px;}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;}
+.chart{margin:8px 0 0;}
+.tile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px;}
+.tile{background:var(--muted);border-radius:10px;padding:8px 10px;}
+.tile .n{font-size:12px;font-weight:500;}
+.tile .c{font-size:12px;}
+.tile .sub{font-size:11px;color:var(--muted-fg);}
+.bar{display:flex;gap:2px;height:8px;margin:5px 0 3px;}
+.bar span{display:block;border-radius:2px;}
+.raband{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 4px;max-width:560px;}
+.raband span{display:block;}
+footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
+.axline{stroke:var(--border);fill:none;}
+.axtext{fill:var(--muted-fg);font-size:11px;}
+.svglbl{fill:var(--fg);font-size:11px;}
+.svglbl.b{font-weight:500;font-size:12px;}
+#tooltip{position:fixed;pointer-events:none;opacity:0;transition:opacity .12s;background:var(--pop);color:var(--pop-fg);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:12px;max-width:300px;z-index:9;line-height:1.45;}
+</style>
+</head>
+<body>
+<div class="wrap">
+	<h1>外循环解锁经济 — 固定解锁路线 × 卡包投放曲线</h1>
+	<div class="meta">
+		<span>源 docs/OuterLoop_MetaProgression_Design_2026-11-28.md(12-05 二轮终版,未提交)§3–§6 §14 §15.2 §16</span>
+		<span class="badge warn">XP 参数 = 建议值,待确认(16.9)</span>
+		<span class="badge">本页自带模拟器 · 图表原生 SVG · 零外部依赖</span>
+	</div>
+
+	<div class="grid" style="margin-top:16px">
+		<div class="card"><div class="k">可抽卡池</div><div class="v">81 卡</div><div class="s">56 ✦ + 25 ✦✦✦;32 张 Common 全默认开,包不出 Common</div></div>
+		<div class="card"><div class="k">定向包种</div><div class="v">10 种</div><div class="s">4 家族 lane + 5 机制 tag + utility;另有敌卡组包 / 纯混包 / meta 卡</div></div>
+		<div class="card"><div class="k">G2 定向解锁</div><div class="v">p = 0.75</div><div class="s">meta 全局升级 +0.125/次,两次买满封顶 1.0</div></div>
+		<div class="card"><div class="k">毕业</div><div class="v">状态</div><div class="s">全部包型退场;池增长(+15–20 卡/套)是唯一后续</div></div>
+	</div>
+
+	<h2>① 固定解锁路线 — 局数阶梯 <span class="badge">已拍板 12-05</span></h2>
+	<div class="legend">
+		<span><span class="sw" style="background:var(--s1)"></span>卡组上限</span>
+		<span><span class="sw" style="background:var(--s2)"></span>已授予卡位</span>
+		<span>强度 floor = 局数的确定函数,与战绩无关;领取走经验条(②)</span>
+	</div>
+	<div id="chart-ladder" class="chart"></div>
+	<table>
+		<thead><tr><th>局</th><th>解锁内容</th><th>轴</th></tr></thead>
+		<tbody>
+			<tr><td>G2</td><td>定向解锁:10 种定向包 + 敌卡组包 + 金/蓝档位上线;出现概率 p 基础 <b>0.75</b>(此前纯混包)</td><td>投放</td></tr>
+			<tr><td>G4</td><td>卡位 2→3;卡组上限 10→11</td><td>强度</td></tr>
+			<tr><td>G6</td><td>卡组上限 →12</td><td>强度</td></tr>
+			<tr><td>G8</td><td>卡位 3→4</td><td>强度</td></tr>
+			<tr><td>G10</td><td>卡组上限 →13</td><td>强度</td></tr>
+			<tr><td>G15</td><td>战后统计面板</td><td>功能</td></tr>
+			<tr><td>G20</td><td>卡组上限 →14(双选已删,领取改经验条)</td><td>强度</td></tr>
+			<tr><td>~G28</td><td>毕业:全部包型退场(状态而非解锁;总案表值 60% 中位 28)</td><td>终点</td></tr>
+			<tr><td>G12</td><td><s>稀有保底</s> 已废 — 档位系统自 G2 起接管</td><td>已废</td></tr>
+		</tbody>
+	</table>
+	<p class="note">色带 = 本页模拟的毕业窗口(60% 停,随下方参数联动);表值为总案原文。前置实现:起始卡组 3→2 张(PlayerDefaultDeckRef)、deckSizeGrowthPerStep 归零 — 否则 2 卡位装 3 张起始卡,首商店死锁。</p>
+
+	<h2>② 投放曲线 — 领取 = 经验条 <span class="badge">方向已拍板</span> <span class="badge warn">参数可调 · 建议值(16.9)</span></h2>
+	<div class="controls">
+		<div class="ctl"><div class="row"><label for="in-win">胜场经验</label><output id="out-win">1</output></div><input type="range" id="in-win" min="0.5" max="2" step="0.25" value="1"></div>
+		<div class="ctl"><div class="row"><label for="in-loss">败场经验</label><output id="out-loss">0.25</output></div><input type="range" id="in-loss" min="0" max="1" step="0.05" value="0.25"></div>
+		<div class="ctl"><div class="row"><label for="in-slope">阈值斜率 slope</label><output id="out-slope">0.25</output></div><input type="range" id="in-slope" min="0" max="0.5" step="0.05" value="0.25"></div>
+		<div class="ctl"><div class="row"><label for="in-cap">单局领取上限(溢出结转)</label><output id="out-cap">3</output></div><input type="range" id="in-cap" min="1" max="5" step="1" value="3"></div>
+		<div class="ctl"><div class="row"><label for="in-emult">无尽胜场经验倍率</label><output id="out-emult">1.50</output></div><input type="range" id="in-emult" min="1" max="2" step="0.25" value="1.5"></div>
+		<div class="ctl"><div class="row"><label for="in-packmode">领取容量</label></div>
+			<select id="in-packmode">
+				<option value="A" selected>前 5 次 ×2 卡,之后 ×3 卡(建议)</option>
+				<option value="B">全程 ×3 卡</option>
+				<option value="C">全程 ×2 卡</option>
+			</select>
+		</div>
+		<div class="ctl"><div class="row"><label for="in-runshape">局制口径(模拟器)</label></div>
+			<select id="in-runshape">
+				<option value="early" selected>6 胜 / 3 心早停(现行规则)</option>
+				<option value="fixed6">固定 6 战(疑似 15.2 口径)</option>
+			</select>
+		</div>
+		<label class="chk"><input type="checkbox" id="in-endless"> 无尽模式行(6 胜后[继续],胜率每场 −6 点,下限 20%)</label>
+	</div>
+	<div class="grid" style="margin-top:10px">
+		<div class="card"><div class="k">总领取</div><div class="v" id="chip-n">29</div><div class="s" id="chip-cards">前5×2 + 24×3 = 82 ≥ 81</div></div>
+		<div class="card"><div class="k">总经验</div><div class="v" id="chip-xp">120 XP</div><div class="s" id="chip-formula">need(n)=1+⌊0.25(n−1)⌋</div></div>
+		<div class="card"><div class="k">毕业中位(60% 停)</div><div class="v" id="chip-grad">28 局</div><div class="s" id="chip-grad-r">p10 25 – p90 31</div></div>
+		<div class="card"><div class="k">无包局占比(60% 停)</div><div class="v" id="chip-nopack">25%</div><div class="s">结算页须显示经验条(plan S1)</div></div>
+		<div class="card"><div class="k">首局领取(60% 停)</div><div class="v" id="chip-first">2.5</div><div class="s">开局阈值低,一局连跨数档</div></div>
+	</div>
+	<div class="legend">
+		<span><span class="sw" style="background:var(--s1)"></span>累计经验阈值(领取 n 所需)</span>
+		<span><span class="sw" style="background:var(--s2);opacity:.55"></span>本档增量 need(n)(右轴)</span>
+		<span>悬停查任一领取档</span>
+	</div>
+	<div id="chart-xp" class="chart"></div>
+	<p class="warn-text">⚠ 总案 §6.2 行内示例阈值「1,2,3,4,5,7,9,11」与公式 need(n)=1+⌊0.25(n−1)⌋ 不符 — 公式给「1,2,3,4,6,8,10,12,15,…」,且总 120 XP 只在斜率 0.25 下成立。修文档时更正;本页始终按公式计算。</p>
+
+	<h2>③ 每局领取节奏(60% 停 · 模拟均值)</h2>
+	<div id="chart-pacing" class="chart"></div>
+	<p class="note">柱 = 本页模拟该局平均领取数(随参数联动);虚线 = 单局上限;竖线 = 毕业中位。</p>
+
+	<h2>④ 毕业局数分布 与 无包局占比 <span style="font-size:12px;color:var(--muted-fg)">条 = p10–p90,点 = 中位</span></h2>
+	<div id="chart-grad" class="chart"></div>
+	<p class="note">模拟口径:1200 试/场景,固定种子;按 §6.2/§6.3 文字规则(胜场经验 + 败场经验,6 胜 / 3 心结束,无尽 6 胜后胜率每场 −6 点、下限 20%、胜场 ×倍率)。与 §15.2 表值可能不一致:该脚本未入库(16.17)。默认参数下「早停」口径毕业明显快于表值 28 — 切「固定 6 战」口径即≈29 局吻合,定参数前先对齐局制口径。</p>
+
+	<h2>⑤ 定向包 10 种 · 池构成 <span class="badge">已拍板 12-05</span></h2>
+	<div class="tile-grid" id="kinds-grid"></div>
+	<div class="legend" style="margin-top:8px">
+		<span><span class="sw" style="background:var(--blue)"></span>✦ Uncommon</span>
+		<span><span class="sw" style="background:var(--gold)"></span>✦✦✦ Rare</span>
+		<span>无 tag 纯混池 3 张(2U/1R):COMBO_GRANTER · GRAVE_GIANT · BATTLE_HORN;萦绕/法力在 4.0 池无卡</span>
+	</div>
+	<div style="max-width:560px;margin-top:16px">
+		<div style="font-size:12px">大家族的定向槽只是加速器:复活∪苏醒 23 卡的来源拆分(60% · §15.2)</div>
+		<div class="raband">
+			<span style="width:30.9%;background:var(--s1)" data-tip="自家定向包 7.1 卡(31%)"></span>
+			<span style="width:13.9%;background:var(--s3)" data-tip="其他定向包 3.2 卡(14%)"></span>
+			<span style="width:55.2%;background:var(--muted-fg);opacity:.4" data-tip="全局混合槽 12.7 卡(55%)"></span>
+		</div>
+		<div class="legend">
+			<span><span class="sw" style="background:var(--s1)"></span>自家包 7.1(31%)</span>
+			<span><span class="sw" style="background:var(--s3)"></span>他定向包 3.2(14%)</span>
+			<span><span class="sw" style="background:var(--muted-fg);opacity:.4"></span>混合槽 12.7(55%)</span>
+		</div>
+		<div class="note">Rare 在手(60% 停):第 12 局 16.4 / 25 · 第 20 局 21.4 / 25 · 毕业 25/25。每次领取该包完成早于毕业 2–6 局 — 15.1 的「lane 完成贴着毕业」代价已不存在。</div>
+	</div>
+
+	<h2>⑥ 一次领取的投放规则</h2>
+	<ul class="rules">
+		<li><b>一排 K=3</b>:每次领取新 roll 一排 3 个 offer;每个 offer 以 p 判定向包,否则纯混包(✦,无档位)。定向种类在仍有卡的 10 种中均匀 roll,一排同种 ≤1 — 行永不空,种类耗尽即退场。</li>
+		<li><b>p 全局</b>:G2 前 = 0;G2 后基础 <b>0.75</b>;meta 全局升级 +0.125/次,两次买满封顶 1.0(按 lane / 随机指定包的升级已被否)。</li>
+		<li><b>档位</b>:定向包 roll 金(g≈1/3,定向槽 Rare 优先 p_gold≈0.75)/ 蓝(自然分布);金包只在池里还有未持有 Rare 时出现;G2 前无金包。稀有度权重不出局外 — 混合槽永远均匀无权重。</li>
+		<li><b>发放</b>:局终按跨过的阈值发领取,单局上限可调(建议 3)、溢出结转;弃局 0 经验 0 包;无重复规则 — 包内、同局终各领取之间永不重复出卡。</li>
+	</ul>
+
+	<h2>⑦ 待拍板 / 观察项</h2>
+	<ul class="rules">
+		<li>经验参数未拍板(16.9):本页滑杆即建议值(胜 1 / 败 0.25 / 斜率 0.25 / 上限 3 / 无尽 ×1.5 / 前5×2后×3);定值后回写总案 §6.2 并同步 PackOfferDemo。</li>
+		<li><b>15.2 局制口径疑点(本页发现)</b>:「6胜/3心早停」口径默认毕业中位明显低于表值 28,「固定 6 战」口径≈29 吻合 — 15.2 脚本未入库(16.17),定参前先对齐局制口径。</li>
+		<li>§6.2 行内示例阈值与公式不符(见②下方警示)— 修文档时更正。</li>
+		<li>无包局占比随参数 12–36%:结算页必须有经验条与有意义的无包状态(plan S1)。</li>
+		<li>meta 购买占 1 次领取:后期一次 ≈+1~3 局(15.2);是否改为不占领取待定(16.12)。本页未建模 meta 购买与 XP 升级卡。</li>
+		<li>包标签(种类名+✦ vs 仅 ✦)、里程碑「解锁牌」呈现、无尽分期均未确认。</li>
+		<li>小型 Rare 密集包(遗言 4/7 ✦✦✦、被动 8/17)是廉价 Rare 冲刺通道 — Play 观察项(16.16)。</li>
+		<li>匹配 target_winrate 与经验条耦合:毕业速度受匹配目标胜率牵动,须连动调参(16.15)。</li>
+	</ul>
+
+	<footer>
+		<p class="note">总案 docs/OuterLoop_MetaProgression_Design_2026-11-28.md(12-05 二轮终版,未提交)· plan plans/plan-outer-loop-uiux-2026-12-04.md · 池 spec tools/outputs/outer_loop_pool_spec.json · 15.1/15.2 暂存脚本未入库(16.17)。本页为设计盘面 / 调参工具,非实现代码;图表为原生 SVG,无网络依赖。</p>
+	</footer>
+</div>
+<div id="tooltip" role="tooltip"></div>
+<script>
+'use strict';
+const NS='http://www.w3.org/2000/svg';
+const POOL=81;
+const P={winXp:1, lossXp:0.25, slope:0.25, cap:3, endlessMult:1.5, packMode:'A', runShape:'early', endless:false};
+let TH=[], NEED=[], SIZES=[], N=29;
+
+/* ---------- svg helpers ---------- */
+function mk(tag,attrs,parent){
+	const e=document.createElementNS(NS,tag);
+	if(attrs) for(const k in attrs) e.setAttribute(k,attrs[k]);
+	if(parent) parent.appendChild(e);
+	return e;
+}
+function txt(e,s){ e.textContent=s; return e; }
+function lin(d0,d1,r0,r1){
+	const k=(r1-r0)/(d1-d0);
+	return { f:v=>r0+(v-d0)*k, inv:px=>d0+(px-r0)/k };
+}
+function chartBox(id,h){
+	const c=document.getElementById(id);
+	const w=Math.max(300,c.clientWidth||c.getBoundingClientRect().width);
+	c.innerHTML='';
+	const svg=mk('svg',{viewBox:'0 0 '+w+' '+h,width:w,height:h,role:'img'},c);
+	return {svg,w,h};
+}
+function frame(svg,m,w,h){ mk('rect',{x:m.l,y:m.t,width:w-m.l-m.r,height:h-m.t-m.b,fill:'none','class':'axline'},svg); }
+function dline(svg,x,y1,y2,color,op){ mk('line',{x1:x,x2:x,y1:y1,y2:y2,stroke:color,'stroke-dasharray':'3 3','stroke-opacity':op==null?0.6:op},svg); }
+function polyPath(pts){ return pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(''); }
+function stepPts(data,x,y){
+	const pts=[];
+	for(let i=0;i<data.length-1;i++){
+		pts.push([x.f(data[i][0]),y.f(data[i][1])]);
+		pts.push([x.f(data[i+1][0]),y.f(data[i][1])]);
+	}
+	const L=data[data.length-1];
+	pts.push([x.f(L[0]),y.f(L[1])]);
+	return pts;
+}
+function axBottom(svg,x,ticks,y0){
+	mk('line',{x1:x.f(ticks[0]),x2:x.f(ticks[ticks.length-1]),y1:y0,y2:y0,'class':'axline'},svg);
+	ticks.forEach(t=>{
+		const px=x.f(t);
+		mk('line',{x1:px,x2:px,y1:y0,y2:y0+5,'class':'axline'},svg);
+		txt(mk('text',{x:px,y:y0+17,'text-anchor':'middle','class':'axtext'},svg),String(t));
+	});
+}
+function axLeft(svg,y,ticks,x0){
+	mk('line',{x1:x0,x2:x0,y1:y.f(ticks[0]),y2:y.f(ticks[ticks.length-1]),'class':'axline'},svg);
+	ticks.forEach(t=>{
+		const py=y.f(t);
+		mk('line',{x1:x0-5,x2:x0,y1:py,y2:py,'class':'axline'},svg);
+		txt(mk('text',{x:x0-8,y:py+4,'text-anchor':'end','class':'axtext'},svg),String(t));
+	});
+}
+function axTitle(svg,x,y,s,anchor){ txt(mk('text',{x:x,y:y,'text-anchor':anchor||'start','class':'axtext'},svg),s); }
+function pickTicks(n){
+	const step=n>32?10:5, t=[1];
+	for(let v=step;v<n;v+=step) t.push(v);
+	if(n-t[t.length-1]<2) t.pop();
+	t.push(n);
+	return t.filter((v,i,a)=>a.indexOf(v)===i);
+}
+
+/* ---------- tooltip ---------- */
+const tip=document.getElementById('tooltip');
+function showTip(html,cx,cy){
+	tip.innerHTML=html;
+	tip.style.opacity='1';
+	const tw=tip.offsetWidth, th=tip.offsetHeight;
+	let x=cx+14, y=cy-12;
+	if(x+tw>window.innerWidth-8) x=cx-tw-14;
+	if(y+th>window.innerHeight-8) y=window.innerHeight-th-8;
+	if(y<4) y=4;
+	tip.style.left=x+'px'; tip.style.top=y+'px';
+}
+function hideTip(){ tip.style.opacity='0'; }
+function bindTips(scope){
+	(scope||document).querySelectorAll('[data-tip]').forEach(el=>{
+		el.addEventListener('pointerenter',e=>showTip(el.getAttribute('data-tip'),e.clientX,e.clientY));
+		el.addEventListener('pointerleave',hideTip);
+	});
+}
+
+/* ---------- economy model ---------- */
+function rebuildEconomy(){
+	N = P.packMode==='A' ? 29 : (P.packMode==='B' ? 27 : 41);
+	SIZES=[];
+	for(let n=1;n<=N;n++) SIZES.push(P.packMode==='A' ? (n<=5?2:3) : (P.packMode==='B'?3:2));
+	TH=[]; NEED=[]; let t=0;
+	for(let n=1;n<=N;n++){
+		const need=1+Math.floor(P.slope*(n-1));
+		t+=need; TH.push(t); NEED.push(need);
+	}
+}
+function mulberry32(a){
+	return function(){
+		a|=0; a=a+0x6D2B79F5|0;
+		let t=Math.imul(a^(a>>>15),1|a);
+		t=(t+Math.imul(t^(t>>>7),61|t))^t;
+		return ((t^(t>>>14))>>>0)/4294967296;
+	};
+}
+function simulate(){
+	const TRIALS=1200, MAXRUNS=100;
+	const scen=[{p:0.5,label:'50% 停'},{p:0.6,label:'60% 停'},{p:0.7,label:'70% 停'}];
+	if(P.endless) scen.push({p:0.6,label:'60% 无尽',endless:true},{p:0.7,label:'70% 无尽',endless:true});
+	const fixed6 = P.runShape==='fixed6';
+	const rows = scen.map(s=>{
+		const rnd=mulberry32(20261205);
+		const grads=[]; const runSum={}, runCnt={};
+		let ends=0, noPack=0, firstSum=0;
+		for(let t=0;t<TRIALS;t++){
+			let bank=0, next=1, carry=0, cards=0, run=0;
+			while(run<MAXRUNS && cards<POOL){
+				run++;
+				let wins=0, losses=0, xp=0;
+				if(fixed6 && !s.endless){
+					for(let c=0;c<6;c++){ if(rnd()<s.p){wins++;xp+=P.winXp;} else {losses++;xp+=P.lossXp;} }
+				}else{
+					while(wins<6 && losses<3){ if(rnd()<s.p){wins++;xp+=P.winXp;} else {losses++;xp+=P.lossXp;} }
+					if(s.endless && wins>=6){
+						let cur=s.p;
+						while(losses<3){
+							if(rnd()<cur){wins++;xp+=P.winXp*P.endlessMult;}
+							else {losses++;xp+=P.lossXp;}
+							cur=Math.max(0.2,cur-0.06);
+						}
+					}
+				}
+				bank+=xp;
+				let cross=0;
+				while(next<=N && bank>=TH[next-1]){ cross++; next++; }
+				const pending=cross+carry, granted=Math.min(P.cap,pending);
+				carry=pending-granted;
+				for(let k=next-granted;k<next;k++) cards=Math.min(POOL,cards+SIZES[k-1]);
+				ends++; if(granted===0) noPack++;
+				runSum[run]=(runSum[run]||0)+granted;
+				runCnt[run]=(runCnt[run]||0)+1;
+				if(run===1) firstSum+=granted;
+			}
+			grads.push(run);
+		}
+		grads.sort((a,b)=>a-b);
+		const q=qv=>grads[Math.min(grads.length-1,Math.floor(qv*(grads.length-1)))];
+		const means=[];
+		for(let r=1;r<=32;r++){ if(runCnt[r]) means.push(runSum[r]/runCnt[r]); else break; }
+		return {
+			label:s.label+(fixed6&&!s.endless?' ·固定6战':''),
+			p10:q(0.1), med:q(0.5), p90:q(0.9),
+			nopack:Math.round(noPack/ends*100),
+			means, firstRun:firstSum/TRIALS
+		};
+	});
+	return {rows, stop60:rows[1]};
+}
+
+/* ---------- chart 1: G ladder ---------- */
+const SLOT=[[0,2],[4,3],[8,4],[32,4]];
+const CEIL=[[0,10],[4,11],[6,12],[10,13],[20,14],[32,14]];
+const MILE=[
+	{g:2, text:'定向解锁 — 10 种定向包 + 敌卡组包 + 金/蓝档位上线;p 基础 0.75(此前纯混包)'},
+	{g:4, text:'卡位 2→3;卡组上限 10→11'},
+	{g:6, text:'卡组上限 →12'},
+	{g:8, text:'卡位 3→4'},
+	{g:10, text:'卡组上限 →13'},
+	{g:15, text:'战后统计面板'},
+	{g:20, text:'卡组上限 →14(G20 双选已删,领取走经验条)'}
+];
+function drawLadder(grad){
+	const B=chartBox('chart-ladder',240);
+	const m={t:34,r:14,b:32,l:36};
+	const x=lin(0,32,m.l,B.w-m.r), y=lin(0,15.5,B.h-m.b,m.t);
+	if(grad){
+		mk('rect',{x:x.f(grad.p10),y:m.t,width:x.f(grad.p90)-x.f(grad.p10),height:B.h-m.t-m.b,fill:'var(--s1)','fill-opacity':0.09},B.svg);
+		txt(mk('text',{x:x.f(Math.min(Math.max((grad.p10+grad.p90)/2,21),31)),y:B.h-m.b-6,'text-anchor':'middle','class':'axtext'},B.svg),'毕业窗口(本页模拟) '+grad.p10+'–'+grad.p90);
+	}
+	frame(B.svg,m,B.w,B.h);
+	const seg=(a,b,val,v,above)=>{
+		txt(mk('text',{x:x.f((a+b)/2),y:above?y.f(v)-6:y.f(v)+14,'text-anchor':'middle','class':'svglbl'},B.svg),String(val));
+	};
+	seg(0,4,2,2,false); seg(4,8,3,3,false); seg(8,14,4,4,false);
+	seg(0,4,10,10,true); seg(4,6,11,11,true); seg(6,10,12,12,true); seg(10,20,13,13,true); seg(20,32,14,14,true);
+	mk('path',{d:polyPath(stepPts(CEIL,x,y)),fill:'none',stroke:'var(--s1)','stroke-width':2},B.svg);
+	mk('path',{d:polyPath(stepPts(SLOT,x,y)),fill:'none',stroke:'var(--s2)','stroke-width':2},B.svg);
+	dline(B.svg,x.f(2),m.t,B.h-m.b,'var(--s1)',0.45);
+	if(grad) dline(B.svg,x.f(grad.med),m.t,B.h-m.b,'var(--muted-fg)',0.55);
+	txt(mk('text',{x:x.f(12),y:m.t+12,'text-anchor':'middle','class':'axtext'},B.svg),'✕ G12 已废');
+	MILE.forEach(d=>{
+		mk('line',{x1:x.f(d.g),x2:x.f(d.g),y1:B.h-m.b,y2:B.h-m.b+4,'class':'axline'},B.svg);
+		txt(mk('text',{x:x.f(d.g),y:B.h-m.b+16,'text-anchor':'middle','class':'axtext'},B.svg),'G'+d.g);
+	});
+	axBottom(B.svg,x,[0,4,8,12,16,20,24,28,32],B.h-m.b);
+	axLeft(B.svg,y,[0,5,10,15],m.l);
+	axTitle(B.svg,m.l,m.t-8,'卡位 / 卡组上限');
+	axTitle(B.svg,B.w-m.r,B.h-2,'局','end');
+	const hit=mk('g',null,B.svg);
+	MILE.forEach(d=>{
+		const r=mk('rect',{x:x.f(d.g)-7,y:m.t,width:14,height:B.h-m.t-m.b,fill:'transparent'},hit);
+		r.addEventListener('pointermove',e=>showTip('<b>G'+d.g+'</b> '+d.text,e.clientX,e.clientY));
+		r.addEventListener('pointerleave',hideTip);
+	});
+	if(grad){
+		const r=mk('rect',{x:x.f(grad.p10),y:m.t,width:x.f(grad.p90)-x.f(grad.p10),height:B.h-m.t-m.b,fill:'transparent'},hit);
+		r.addEventListener('pointermove',e=>showTip('<b>毕业窗口(本页模拟)</b><br>60% 停 · p10 '+grad.p10+' / 中位 '+grad.med+' / p90 '+grad.p90+' 局<br>毕业 = 状态非解锁,全部包型退场',e.clientX,e.clientY));
+		r.addEventListener('pointerleave',hideTip);
+	}
+}
+
+/* ---------- chart 2: XP thresholds ---------- */
+function drawXP(){
+	const B=chartBox('chart-xp',250);
+	const m={t:30,r:44,b:36,l:40};
+	const total=TH[N-1], maxNeed=NEED[N-1];
+	const x=lin(0.5,N+0.5,m.l,B.w-m.r);
+	const yl=lin(0,Math.ceil(total*1.08),B.h-m.b,m.t);
+	const yr=lin(0,Math.max(2,maxNeed+1),B.h-m.b,m.t);
+	const bw=Math.min(12,(x.f(2)-x.f(1))*0.55);
+	for(let i=0;i<N;i++){
+		mk('rect',{x:x.f(i+1)-bw/2,y:yr.f(NEED[i]),width:bw,height:yr.f(0)-yr.f(NEED[i]),fill:'var(--s2)','fill-opacity':0.45},B.svg);
+	}
+	frame(B.svg,m,B.w,B.h);
+	let d='M'+x.f(1).toFixed(1)+' '+yl.f(TH[0]).toFixed(1);
+	for(let i=1;i<N;i++) d+='H'+x.f(i+1).toFixed(1)+'V'+yl.f(TH[i]).toFixed(1);
+	mk('path',{d:d,fill:'none',stroke:'var(--s1)','stroke-width':2},B.svg);
+	if(P.packMode==='A'){
+		dline(B.svg,x.f(5.5),m.t,B.h-m.b,'var(--muted-fg)',0.5);
+		txt(mk('text',{x:x.f(5.5),y:m.t-6,'text-anchor':'middle','class':'axtext'},B.svg),'容量 2→3');
+	}
+	txt(mk('text',{x:x.f(1)+4,y:yl.f(TH[0])-8,'class':'svglbl'},B.svg),String(TH[0]));
+	const endLbl=txt(mk('text',{'text-anchor':'end','class':'svglbl b'},B.svg),String(total));
+	endLbl.setAttribute('x',Math.min(x.f(N)+5,B.w-m.r));
+	endLbl.setAttribute('y',yl.f(total)-8);
+	endLbl.setAttribute('text-anchor',x.f(N)+30>B.w-m.r?'end':'start');
+	const yStep=total>150?50:(total>60?40:20);
+	const yTicks=[]; for(let v=0;v<=total;v+=yStep) yTicks.push(v);
+	axBottom(B.svg,x,pickTicks(N),B.h-m.b);
+	axLeft(B.svg,yl,yTicks,m.l);
+	const nTicks=maxNeed>=4?[0,Math.ceil(maxNeed/2),maxNeed]:[0,maxNeed];
+	axLeft(B.svg,yr,nTicks,B.w-m.r);
+	axTitle(B.svg,m.l,m.t-8,'累计经验 XP');
+	axTitle(B.svg,B.w-m.r+6,m.t-8,'本档');
+	axTitle(B.svg,B.w-m.r,B.h-2,'领取序号 n(容量 '+(P.packMode==='A'?'1–5 ×2 卡,之后 ×3 卡':P.packMode==='B'?'全程 ×3 卡':'全程 ×2 卡')+')','end');
+	const guide=mk('line',{y1:m.t,y2:B.h-m.b,stroke:'var(--muted-fg)','stroke-dasharray':'2 2','stroke-opacity':0},B.svg);
+	const dot=mk('circle',{r:4,fill:'var(--s1)','fill-opacity':0},B.svg);
+	const ov=mk('rect',{x:m.l,y:m.t,width:B.w-m.l-m.r,height:B.h-m.t-m.b,fill:'transparent'},B.svg);
+	ov.addEventListener('pointermove',e=>{
+		const r=ov.getBoundingClientRect();
+		const p=Math.max(1,Math.min(N,Math.round(x.inv(e.clientX-r.left))));
+		guide.setAttribute('x1',x.f(p)); guide.setAttribute('x2',x.f(p));
+		guide.style.strokeOpacity=0.5;
+		dot.setAttribute('cx',x.f(p)); dot.setAttribute('cy',yl.f(TH[p-1]));
+		dot.style.fillOpacity=1;
+		showTip('<b>第 '+p+' 次领取</b> · 容量 '+SIZES[p-1]+' 卡<br>本档 +'+NEED[p-1]+' XP · 累计 '+TH[p-1]+' / '+total,e.clientX,e.clientY);
+	});
+	ov.addEventListener('pointerleave',()=>{
+		guide.style.strokeOpacity=0; dot.style.fillOpacity=0; hideTip();
+	});
+}
+
+/* ---------- chart 3: picks per run ---------- */
+function drawPacing(pd){
+	const B=chartBox('chart-pacing',235);
+	const m={t:26,r:16,b:36,l:36};
+	const means=pd.means.slice(0,32);
+	const R=means.length;
+	const maxMean=Math.max.apply(null,means);
+	const ymax=Math.max(P.cap,maxMean)+0.5;
+	const x=lin(0.5,R+0.5,m.l,B.w-m.r), y=lin(0,ymax,B.h-m.b,m.t);
+	frame(B.svg,m,B.w,B.h);
+	const bw=Math.min(24,(x.f(2)-x.f(1))*0.6);
+	for(let r=1;r<=R;r++){
+		const v=means[r-1];
+		mk('rect',{x:x.f(r)-bw/2,y:y.f(v),width:bw,height:y.f(0)-y.f(v),fill:'var(--s1)'},B.svg);
+		if(r<=6) txt(mk('text',{x:x.f(r),y:y.f(v)-6,'text-anchor':'middle','class':'svglbl'},B.svg),v.toFixed(1));
+	}
+	mk('line',{x1:m.l,x2:B.w-m.r,y1:y.f(P.cap),y2:y.f(P.cap),stroke:'var(--muted-fg)','stroke-dasharray':'3 3','stroke-opacity':0.6},B.svg);
+	txt(mk('text',{x:m.l+6,y:y.f(P.cap)-6,'class':'axtext'},B.svg),'单局领取上限 '+P.cap+'(溢出结转)');
+	if(pd.med<=R){
+		dline(B.svg,x.f(pd.med),m.t,B.h-m.b,'var(--muted-fg)',0.55);
+		txt(mk('text',{x:x.f(pd.med),y:m.t+10,'text-anchor':'middle','class':'axtext'},B.svg),'毕业中位 '+pd.med);
+	}
+	axBottom(B.svg,x,pickTicks(R),B.h-m.b);
+	const yTicks=[]; for(let v=0;v<=Math.floor(ymax);v++) yTicks.push(v);
+	axLeft(B.svg,y,yTicks,m.l);
+	axTitle(B.svg,m.l,m.t-8,'领取 / 局');
+	axTitle(B.svg,B.w-m.r,B.h-2,'局','end');
+	const ov=mk('rect',{x:m.l,y:m.t,width:B.w-m.l-m.r,height:B.h-m.t-m.b,fill:'transparent'},B.svg);
+	ov.addEventListener('pointermove',e=>{
+		const r=ov.getBoundingClientRect();
+		const p=Math.max(1,Math.min(R,Math.round(x.inv(e.clientX-r.left))));
+		showTip('<b>第 '+p+' 局</b> · 平均 '+means[p-1].toFixed(2)+' 次领取/局',e.clientX,e.clientY);
+	});
+	ov.addEventListener('pointerleave',hideTip);
+}
+
+/* ---------- chart 4: graduation ranges ---------- */
+function drawGrad(rows){
+	const c=document.getElementById('chart-grad');
+	const w=Math.max(300,c.clientWidth||c.getBoundingClientRect().width);
+	c.innerHTML='';
+	const rowH=28, rowsN=rows.length;
+	const labelW=Math.max(96,Math.min(160,w*0.24));
+	const col2W=92;
+	const m={t:14,r:8,b:36,l:labelW};
+	const h=rowsN*rowH+m.t+m.b;
+	const svg=mk('svg',{viewBox:'0 0 '+w+' '+h,width:w,height:h,role:'img','aria-label':'毕业局数分布与无包局占比'},c);
+	const maxP90=Math.max.apply(null,rows.map(r=>r.p90));
+	const maxNp=Math.max.apply(null,rows.map(r=>r.nopack));
+	const d1=Math.max(46,maxP90+4), d2=Math.max(40,maxNp+10);
+	const x1=lin(10,d1,m.l,w-m.r-col2W-18), x2=lin(0,d2,w-m.r-col2W,w-m.r);
+	mk('line',{x1:x2.f(0)-10,x2:x2.f(0)-10,y1:m.t,y2:h-m.b,'class':'axline'},svg);
+	rows.forEach((row,i)=>{
+		const cy=m.t+i*rowH+rowH/2;
+		txt(mk('text',{x:m.l-8,y:cy+4,'text-anchor':'end','class':'svglbl'},svg),row.label);
+		mk('rect',{x:x1.f(row.p10),y:cy-6,width:x1.f(row.p90)-x1.f(row.p10),height:12,rx:6,fill:'var(--s1)','fill-opacity':0.22},svg);
+		mk('circle',{cx:x1.f(row.med),cy:cy,r:4,fill:'var(--s1)'},svg);
+		txt(mk('text',{x:x1.f(row.p90)+8,y:cy+4,'class':'svglbl b'},svg),String(row.med));
+		mk('rect',{x:x2.f(0),y:cy-5,width:x2.f(row.nopack)-x2.f(0),height:10,fill:'var(--s3)','fill-opacity':0.5},svg);
+		txt(mk('text',{x:x2.f(row.nopack)+5,y:cy+4,'class':'axtext'},svg),row.nopack+'%');
+		const hit=mk('rect',{x:0,y:cy-rowH/2,width:w-m.r,height:rowH,fill:'transparent'},svg);
+		hit.addEventListener('pointermove',e=>showTip('<b>'+row.label+'</b><br>毕业 p10 '+row.p10+' · 中位 '+row.med+' · p90 '+row.p90+' 局<br>无包局 '+row.nopack+'%(结算页须显示经验条)',e.clientX,e.clientY));
+		hit.addEventListener('pointerleave',hideTip);
+	});
+	const t1=[10,20,30,40]; if(d1>=50) t1.push(50);
+	axBottom(svg,x1,t1,h-m.b);
+	const t2=[0,20,40]; if(d2>55) t2.push(60);
+	axBottom(svg,x2,t2,h-m.b);
+	axTitle(svg,m.l,h-2,'毕业局数(点=中位)');
+	axTitle(svg,x2.f(0),h-2,'无包局占比');
+}
+
+/* ---------- tiles ---------- */
+const KINDS=[
+	{n:'复活∪苏醒',u:18,r:5},{n:'信徒∪放逐',u:8,r:6},{n:'诅咒',u:14,r:5},{n:'埋葬',u:14,r:4},
+	{n:'遗言',u:3,r:4},{n:'强化',u:5,r:3},{n:'强化反应',u:3,r:1},{n:'多次攻击',u:3,r:2},
+	{n:'被动',u:9,r:8},{n:'utility',total:11}
+];
+function buildKinds(){
+	const grid=document.getElementById('kinds-grid');
+	grid.innerHTML='';
+	KINDS.forEach(k=>{
+		const tile=document.createElement('div');
+		tile.className='tile';
+		let inner;
+		if(k.total){
+			inner='<div class="n">'+k.n+'</div><div class="c">'+k.total+' 卡</div>'+
+				'<div class="bar"><span style="width:100%;background:var(--muted-fg);opacity:.35"></span></div>'+
+				'<div class="sub">11 卡 · U/R 未拆</div>';
+		}else{
+			const total=k.u+k.r, rp=Math.round(k.r/total*100);
+			inner='<div class="n">'+k.n+'</div><div class="c">'+total+' 卡</div>'+
+				'<div class="bar">'+
+				'<span style="width:'+(k.u/total*100).toFixed(1)+'%;background:var(--blue)"></span>'+
+				'<span style="width:'+(k.r/total*100).toFixed(1)+'%;background:var(--gold)"></span></div>'+
+				'<div class="sub">'+k.u+'✦ · '+k.r+'✦✦✦ · Rare '+rp+'%</div>';
+		}
+		tile.innerHTML=inner;
+		grid.appendChild(tile);
+	});
+}
+
+/* ---------- render pipeline ---------- */
+const $=id=>document.getElementById(id);
+function readAll(){
+	P.winXp=parseFloat($('in-win').value);
+	P.lossXp=parseFloat($('in-loss').value);
+	P.slope=parseFloat($('in-slope').value);
+	P.cap=parseInt($('in-cap').value,10);
+	P.endlessMult=parseFloat($('in-emult').value);
+	P.packMode=$('in-packmode').value;
+	P.runShape=$('in-runshape').value;
+	P.endless=$('in-endless').checked;
+	$('out-win').textContent=P.winXp;
+	$('out-loss').textContent=P.lossXp.toFixed(2);
+	$('out-slope').textContent=P.slope.toFixed(2);
+	$('out-cap').textContent=P.cap;
+	$('out-emult').textContent=P.endlessMult.toFixed(2);
+	$('in-emult').disabled=!P.endless;
+}
+function cardsText(){
+	if(P.packMode==='A') return '前5×2 + '+(N-5)+'×3 = '+(10+(N-5)*3)+' ≥ 81';
+	if(P.packMode==='B') return N+'×3 = '+(N*3)+' = 全池';
+	return N+'×2 = '+(N*2)+' ≥ 81';
+}
+let lastSim=null;
+function renderAll(){
+	rebuildEconomy();
+	lastSim=simulate();
+	const s60=lastSim.stop60;
+	$('chip-n').textContent=N;
+	$('chip-cards').textContent=cardsText();
+	$('chip-xp').textContent=TH[N-1]+' XP';
+	$('chip-formula').textContent='need(n)=1+⌊'+P.slope.toFixed(2)+'(n−1)⌋';
+	$('chip-grad').textContent=s60.med+' 局';
+	$('chip-grad-r').textContent='p10 '+s60.p10+' – p90 '+s60.p90+'(60% 停)';
+	$('chip-nopack').textContent=s60.nopack+'%';
+	$('chip-first').textContent=s60.firstRun.toFixed(1)+' 次';
+	drawLadder({p10:s60.p10,med:s60.med,p90:s60.p90});
+	drawXP();
+	drawPacing(s60);
+	drawGrad(lastSim.rows);
+}
+let rafPend=false;
+function scheduleRender(){
+	if(rafPend) return;
+	rafPend=true;
+	requestAnimationFrame(()=>{ rafPend=false; readAll(); renderAll(); });
+}
+function bindControls(){
+	['in-win','in-loss','in-slope','in-cap','in-emult','in-packmode','in-runshape','in-endless']
+		.forEach(id=>$(id).addEventListener('input',scheduleRender));
+}
+let resizePend=false;
+window.addEventListener('resize',()=>{
+	if(resizePend) return;
+	resizePend=true;
+	requestAnimationFrame(()=>{ resizePend=false; renderAll(); });
+});
+buildKinds();
+bindTips();
+bindControls();
+readAll();
+renderAll();
+</script>
+</body>
+</html>

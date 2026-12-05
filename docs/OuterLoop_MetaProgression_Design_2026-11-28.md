@@ -1,6 +1,13 @@
 # Outer Loop & Meta Progression - Design of Record
 
-> Status: design finalized, not implemented. Supersedes the 2026-11-28 Chinese draft (same file).
+> Status: design of record, not implemented. Supersedes the 2026-11-28 Chinese draft (same file).
+> Revision 2026-12-05 (user rulings; the second pass supersedes the first): every Common is default-open
+> again (pull pool 81); 10 directed pack kinds appear through a FIXED unlock at G2 (base probability
+> 0.75); meta upgrades are GLOBAL (+0.125 per purchase); the meta card is one face-up card; pack picks
+> are granted by an XP bar instead of "1 per run + double pick at G20"; endless mode is the declared
+> direction. Values marked "proposed" are assistant defaults the user has not confirmed (16.9).
+> Sections 1-6, 8, 9, 12-17 were updated; 15.2 carries the first-pass numbers of this scheme.
+> `tools/outer_loop_sim.py` still models the retired grammar.
 > Sources: Miro "outer loop" frame reasoning chain; 2026-11-27/29 design iterations with Monte Carlo validation
 > (script now in-repo: `tools/outer_loop_sim.py`, pool spec `tools/outputs/outer_loop_pool_spec.json`).
 > Adversarial review 2026-11-29 (glm-reviewer): 4x P1 / 10x P2 / 3x P3 findings - all addressed in this revision.
@@ -9,23 +16,27 @@
 
 ## 1. Goals
 
-- Increment-like outer loop: every concluded run grants a new choice; the feeling of growth pulls the next run.
+- Increment-like outer loop: every concluded run feeds the XP bar and most run-ends grant a new pack
+  choice (6.2); the feeling of growth pulls the next run.
 - Root problem being solved: pure randomness produces "a bit of everything, nothing complete". Every random
   step is structured (pack rule / rarity tiers / milestones) so the player always has a foreseeable build direction.
-- Graduation in ~27-33 runs (deterministic floor, see 3), tunable via pack capacity and pool growth.
+- Graduation around 27-30 runs for the median player. Since 2026-12-05 the pace is set by the XP curve
+  (6.2), not by a fixed runway, so it varies with results: first-pass median 35 / 28 / 24 runs at a
+  50 / 60 / 70% combat win rate (15.2).
 
 ## 2. Definitions & Run Accounting
 
 - **Run ("局")** = one `PhaseManager` run, concluded by `victory` (winCon reached) or `defeat` (hearts exhausted).
+  Endless mode (6.3) would let a run continue past the 6th win - open.
   A run spans multiple combats; `session` = combat index inside the run (existing depth axis, unchanged).
 - **Milestone counter** = concluded runs only.
   - `games_played` += 1 **only** via `/api/runs` with `result in {victory, defeat}` (never `abandoned`).
   - `attack_wins` and MMR update **only** via `/api/matches/report` (per combat, as fights complete).
-- **Abandoned runs** (player quit or disconnect, `result = abandoned`): no milestone credit, **no pack**,
+- **Abandoned runs** (player quit or disconnect, `result = abandoned`): no milestone credit, **no XP and therefore no pack** (6.2),
   combats already fought keep their match reports (MMR already counted - quitting cannot retract fought losses).
 - **Quit-to-protect-rating**: bounded and self-disciplining by design. Per-combat MMR means a quitter avoids only
-  the remaining ~1 likely loss of a 3-heart run, while forfeiting the run's pack - the pack is the sole
-  progression currency, so systematic quitting is strictly slower progression. MMR is hidden, so there is no
+  the remaining ~1 likely loss of a 3-heart run, while forfeiting the run's XP - XP buys every pack
+  (6.2), so systematic quitting is strictly slower progression. MMR is hidden, so there is no
   social incentive to protect it. Monitoring: track per-player abandon rate server-side; optional future lever
   (abandoned run reports one MMR loss) deliberately NOT in v1 because it punishes disconnects.
 
@@ -33,53 +44,68 @@
 
 - Playable pool = **113 cards** (`ShopPoolRef` -> `Assets/Prefabs/Cards/4.0`, excluding `-1_Test` and
   `_Default cards`): 32 Common / 56 Uncommon / 25 Rare.
-- **Default-open (17)** = 7 mechanic-tagged combat Commons (`遗言/多次攻击/强化` only: SPIKE_SKELETON_4.0,
-  TWIN_STRIKER, SOLDIER_SKELETON_4.0, AVENGER_4.0, WAR_TRAINER, BLACKSMITH_4.0, LAST_GIFT)
-  + 10 utility Commons (7 DB `utility` + 3 `Increase*` system cards).
-- **Pull pool (96)** = 15 family Commons + 56 U + 25 R. Family Commons belong to their lane packs
-  (see 14 for the lane split); non-Common utilities ride in mixed slots only.
-- **No-repeat rule**: owned cards never reappear. Consequence: total runway =
-  pull pool / mean pack capacity - a **deterministic** value. Capacity sequence: size 2 (G1-5, 10 cards)
-  -> size 3 (G6-19, 42) -> double pick from G20 (6/game) -> **graduation at G27** (p10-p90 = 27-27).
-- Each meta-pack purchase displaces a full pack (~+1 game): greedy buyers graduate ~32-33.
+- **Default-open = every Common (32)**: 22 combat Commons (7 mechanic-tagged + 15 family) + 8 utility
+  Commons + 2 system meter Commons. Ruling 2026-12-05 (second pass); it reverses the 2026-11-29
+  "Commons not fully default-open" rule. Reason: with only 7 combat Commons the first shop showed none
+  of the four families. Consequence: **packs never contain a Common** - every unlocked card is an
+  Uncommon or a Rare.
+- **Pull pool (81)** = 56 U + 25 R.
+- **No-repeat rule**: owned cards never reappear. Capacity (proposed, 6.2): picks 1-5 open packs of 2
+  cards, every later pick a pack of 3 - 29 picks cover the pool (10 + 24 x 3 = 82).
+- **Picks are earned, not scheduled**: a run-end grants one pick per XP threshold the run's results cross
+  (6.2), so graduation is a distribution. First-pass model (15.2): median 28 runs at a 60% combat win
+  rate (p10-p90 = 25-31), 35 at 50%, 24 at 70%.
+- A meta purchase costs a pick (8): about +1 run early, +1 to +3 runs at end-game pace (15.2).
 - After graduation all packs retire; pool growth via content versions is the only continuation
-  (+15-20 cards per set keeps graduation near ~30 for returning players).
+  (+15-20 cards per set; re-tune the XP curve with each set).
 
 ## 4. Unified Pack Rule
 
 **Every pack = 1 directed slot (from the pack's directed pool P) + (size-1) global mixed slots.
-The directed pool P is the only thing that distinguishes pack types.**
+The directed pool P is the only thing that distinguishes pack kinds. Packs contain no Commons (3).**
 
-| Pack type | Directed pool P | Notes |
-|---|---|---|
-| Tag pack | one lane's card pool | player picks the lane |
-| Enemy-deck pack | saved deck's cardTypeIDs (see 9) | unlocked at G2 with tag packs |
-| Pure-mixed pack (degenerate) | none (f=0) | exists only BEFORE the G2 directed unlock |
-| Meta pack | - (no cards) | pure upgrade, see 8 |
+| Pack kind | Directed pool P | Cards (U/R) | Notes |
+|---|---|---|---|
+| Family pack, 4 kinds | every non-Common card carrying the lane's family tag(s) | ReviveAwaken 23 (18/5), BelieverExile 14 (8/6), Curse 19 (14/5), Grave 18 (14/4) | lanes are unions: 复活∪苏醒, 信徒∪放逐, 诅咒, 埋葬 (14) |
+| Mechanic pack, 5 kinds | every non-Common COMBAT card carrying the tag | 遗言 7 (3/4), 强化 8 (5/3), 强化反应 4 (3/1), 多次攻击 5 (3/2), 被动 17 (9/8) | utility cards are never members of the 被动 pack |
+| Utility pack, 1 kind | the 11 non-Common utility cards | 11 | supersedes "utilities ride mixed slots only" |
+| Enemy-deck pack | saved deck's cardTypeIDs (see 9) | - | from the fixed unlock, once a deck is saved |
+| Pure-mixed pack | none | - | the baseline offer |
+| Meta card | - (no cards) | - | one face-up card, see 8 |
 
 Rules and corollaries:
 
 1. **Mixed slots draw uniformly, unweighted** (no-repeat makes this "every unowned card equally likely").
    Rarity enters the outer loop ONLY through the directed-slot tier (5). Rarity weights stay in the in-run
    shop (`WeightOf` pipeline), never out-of-run.
-2. A pure-mixed pack is strictly dominated by any directed pack of the same size - it must leave the offer
-   row once the directed unlock happens (G2).
-3. **Exhausted directed pool -> pack type leaves the offer row** (otherwise it degrades into the dominated
-   pure-mixed pack). Full graduation retires all packs until a content version injects new pools.
-4. **In-pack no-repeat**: directed slot and mixed slots never produce the same card within one pack
-   (the existing `RollWeighted` is with-replacement - the pack builder must dedupe against its own draft).
+2. **Pure-mixed packs never leave the row.** They are the baseline offer before and after the fixed
+   unlock: any offer that is not directed, and every offer while no directed kind can be filled.
+   **The row is never empty while the pool holds cards.**
+3. **Exhausted kind -> that kind is never rolled.** A directed slot that cannot be filled becomes a
+   pure-mixed pack. Full graduation retires all packs until a content version injects new pools.
+4. **No-repeat inside a pack and across one run-end**: directed slot and mixed slots never produce the
+   same card within one pack (the existing `RollWeighted` is with-replacement - the pack builder must
+   dedupe against its own draft), and the picks of one run-end never share a card: each pack is
+   materialized at claim time against the then-current unowned set.
 5. Adding a future pack type = defining one new P (e.g. expansion-set pool). Nothing else changes.
-6. **Grammar (hybrid)**: offer row = K=3 random packs (tier-rolled) + one **standing directed pack**
-   (also tier-rolled) appended - the standing option protects lane commitment (anchor completion @21 focus
-   vs @25 without it, see 15); the random row keeps the chase-rarity-vs-focus tension real
-   (rares@G12: chase 11.5 vs focus 8.7).
+6. **Grammar (2026-12-05, second pass)**: every pick rolls a fresh row of K=3 offers (proposed). Each
+   offer is a directed pack with probability p and a pure-mixed pack otherwise; a directed offer rolls
+   its kind uniformly among the 10 kinds that still hold unowned cards, at most one pack of a kind per
+   row. **p = 0 before the fixed unlock (G2) and 0.75 after it.** There is no standing pack. The pack
+   shows its kind; the player picks a lane by picking the pack - the settle page offers no lane switching.
+7. **p is GLOBAL**: the meta upgrade (8) raises it by +0.125 per purchase, capped at 1.0 (two purchases
+   from the base). Per-pack and random-target upgrades were considered and dropped in favor of it.
+8. Measured consequence (15.2): with 10 kinds a big lane's own pack supplies only ~31% of its cards
+   (mixed slots ~55%, other directed packs ~14%). The directed slot accelerates; the mixed slots feed.
 
 ## 5. Rarity: Pack-Tier System (replaces the hard guarantee)
 
-Mechanism (decided): every card pack rolls a tier - **gold** (prob g ~= 1/3, only while its directed pool
-still holds unowned Rares) draws its directed slot Rare-first with p_gold ~= 0.75; **blue** draws the pool's
-natural distribution. Presentation (NOT decided): "glow" is only an example - frame / border / a rarity
-star glyph / material / animation are all open for the UI pass. Implementation constraints when that pass
+Mechanism (decided): every DIRECTED pack rolls a tier - **gold** (prob g ~= 1/3, only while its directed
+pool still holds unowned Rares) draws its directed slot Rare-first with p_gold ~= 0.75; **blue** draws the
+pool's natural Uncommon/Rare distribution. The tier acts on the directed slot only: pure-mixed packs have
+no tier and display ✦, and before the fixed unlock (G2) the row shows no gold pack at all.
+Presentation: star COUNT (gold = ✦✦✦, blue = ✦; ruling 2026-11-29, see §3 of
+`plans/plan-outer-loop-uiux-2026-12-04.md`). Implementation constraints when the UI pass
 happens: colors must come from `GameColorPalette` (ColorSO single source, no hardcoded hex); the rarity
 symbol may reuse the card-face star (NotoSansSymbols2 SDF, the only font in the project containing it).
 
@@ -87,33 +113,66 @@ symbol may reuse the card-face star (NotoSansSymbols2 SDF, the only font in the 
   gold packs keep appearing exactly where Rares are still missing; once collected, gold offers vanish.
   Note precisely: g is constant - what self-heals is the blue packs' Rare share and (via depletion) how
   long gold packs remain possible, not the gold frequency itself.
-- Calibration knobs: g, p_gold. Current defaults inflate the global Rare flow ~1.5x vs the natural 25/96
-  (~26%). A global-mean-neutral setting is gold 65% / blue 15% (mean ~= 26%); this redistributes Rares
-  across lanes (per-lane Rare shares differ widely, e.g. BelieverExile 5/11 ~= 45% vs global 26%), so
-  per-lane g/p_gold knobs are deferred to calibration. Blue-packs-feel-poor is intended: it is what makes
+- Calibration knobs: g, p_gold. Current defaults inflate the global Rare flow vs the natural 25/81 (~31%).
+  Per-pack Rare shares differ widely (遗言 4/7 = 57%, BelieverExile 6/14 = 43%, ReviveAwaken 5/23 = 22%), so
+  per-pack g/p_gold knobs are deferred to calibration. Blue-packs-feel-poor is intended: it is what makes
   gold meaningful.
 - Player strategies are all viable and none is punished (see 15): chase = collector (more Rares, slower
   lane completion), focus = builder (fastest lane completion), smart = both.
 
-## 6. Milestone Ladder (games-driven, not purchasable)
+## 6. Progression: Fixed Unlocks + XP Bar
 
-Key meta functions are fixed unlocks by concluded-run count (fairness: player strength is a deterministic
-function of games played; strong early beats; makes the matching axis in 13 sound).
+### 6.1 Milestone ladder (games-driven, not purchasable)
+
+Strength floors stay fixed unlocks by concluded-run count: every player gets them at the same game
+count whatever their results. Pack-related growth moved to the XP bar (6.2).
 
 | Games | Unlock |
 |---|---|
-| G2 | Directed unlock: tag packs + enemy-deck packs + tier system go live (before this: pure-mixed packs only) |
+| G2 | **Fixed directed unlock**: the 10 directed pack kinds, enemy-deck packs (once a deck is saved) and the tier system go live at p = 0.75 - before this: pure-mixed packs only |
 | G4 | 3rd deck slot granted + deck-size ceiling 11 |
-| G6 | Pack size 3 + ceiling 12 |
+| G6 | Deck-size ceiling 12 (pack size 3 moved to the XP bar, 6.2) |
 | G8 | 4th deck slot granted |
 | G10 | Ceiling 13 |
 | G15 | Stats panel (player-side post-run data) |
-| G20 | Double pick (two packs per run-end from here on) + ceiling 14 |
-| ~G27 | Graduation (state, not an unlock) |
+| G20 | Ceiling 14 (the double pick was removed 2026-12-05 - picks are XP-driven) |
+| ~G28 | Graduation (state, not an unlock; median of 15.2) |
 
 - The former "G12 rare guarantee" beat is retired - replaced by the tier system, live from G2.
-- Numbers are knobs. Pool growth (+15-20/set) and this ladder are re-tuned together to keep graduation ~30
-  for the expanding game.
+- Numbers are knobs. Pool growth (+15-20/set), this ladder and the XP curve are re-tuned together.
+
+### 6.2 Pack picks = XP bar (user direction 2026-12-05; parameters PROPOSED, 16.9)
+
+- **XP per run**, granted at run end (abandoned runs grant nothing): 1 XP per win, `loss_xp` per loss
+  (proposed 0.25 - without it the 60% player needs 33 runs instead of 28). Wins past the 6th (endless
+  mode, 6.3) are worth more (proposed x1.5).
+- **Thresholds**: pick n needs `need(n)` XP more than pick n-1, with `need(n) = 1 + floor(slope x (n-1))`
+  (proposed slope 0.25 -> 120 XP for all 29 picks; thresholds at 1, 2, 3, 4, 5, 7, 9, 11, ...). Early
+  runs cross several thresholds, late runs one every other run - the "RPG level" pacing the user asked
+  for.
+- **Grant rule**: a run-end grants one pick per threshold its XP crosses. Proposed cap of 3 picks per
+  run-end, surplus carried to the next run-end (the cap binds about once per career at slope 0.25).
+- **Pack size by pick index** (proposed): picks 1-5 open 2 cards, later picks 3 - keyed to the bar, not
+  to the games counter.
+- **Rows**: one fresh row of 3 offers per pick (proposed; early run-ends carry 2-3 picks).
+- **Meta**: an XP-gain upgrade exists (8).
+- **First-pass numbers** (15.2; p = combat win rate, run stops at 6 wins): graduation median
+  35 / 28 / 24 runs at p = 50 / 60 / 70%. Picks per run at p = 0.6: 2.5, 2.7, 2.4, 1.7, 1.4, 1.3 in the
+  first six runs, ~0.8 mid, 0.4-0.6 late. 12-36% of run-ends grant no pack - the settle page must show
+  the bar (plan S1).
+- **Fairness note**: progression speed is now governed by the matching win-rate target (13) as much as
+  by the curve. "Strength is a deterministic function of games played" holds for the ladder only.
+
+### 6.3 Endless mode (declared direction 2026-12-05; phasing open, 16.11)
+
+- After the 6th win the settle page offers [继续] next to settling: the run continues against stronger
+  opponents until the hearts are gone, so strong players earn more wins (and XP) per run.
+- It needs a voluntary stop after every combat past the 6th win ([结束并开包]) - otherwise [继续] is a
+  trap that can only end in defeat.
+- Open: the opponent strength ladder, XP per win past the 6th, run-end / reset timing, stats and uploads
+  for runs longer than 6 combats, the long-run shop economy (deck capped at 12-14).
+- First-pass effect (15.2): continuing to 3 losses moves the median from 28 to 24 runs at p = 0.6 and
+  from 24 to 17 at p = 0.7. The XP bar works without it.
 
 ## 7. Deck-Size Curve (in-run)
 
@@ -133,14 +192,20 @@ function of games played; strong early beats; makes the matching axis in 13 soun
   fall back to the local default pool - accepted for launch); Infinity L0 budget guard is reveal-count
   based, smaller decks are strictly safer.
 
-## 8. Meta Pack (functional side-grades, one of the per-run choices)
+## 8. Meta Cards (functional side-grades)
 
-- Pure upgrade, contains no cards - the opportunity cost ("upgrade vs cards") is the whole point.
-  Each purchase displaces ~1 game of progress; expected 5-6 purchases across a 27-game progression.
-- v1 contents: offer-row refresh; starting/max HP+ (base `hpMaxOg` 25, +2/session in-run growth, +8 per
-  SYSTEM_INCREASE_HP_MAX - tier values TBD against 25, keep linear and capped, e.g. 2 tiers);
-  starting funds+; starting-card option (blocked on starter-pool content, see 16); offer row K 3->4;
-  battle replay theater (10); extra saved-deck slots (9).
+- A meta card is **ONE face-up card** in the offer row. It shows what it does; the player takes it or
+  leaves it (ruling 2026-12-05). Taking it costs the pick (no cards) and runs the same open flow as a
+  pack, without the flip animation.
+- Each purchase costs a card pick: about +1 run early, +1 to +3 runs at end-game pace (15.2).
+- v1 entries:
+  - **Global directed upgrade**: +0.125 to every offer's directed probability, capped at 1.0 (two
+    purchases from the base 0.75, 4.7). Always useful - there is no pack-specific target to decline.
+  - **XP gain** (tiered, values TBD): raises the XP a run grants (6.2).
+  - Offer-row refresh; starting/max HP+ (base `hpMaxOg` 25, +2/session in-run growth, +8 per
+    SYSTEM_INCREASE_HP_MAX - tier values TBD against 25, keep linear and capped, e.g. 2 tiers);
+    starting funds+; starting-card option (blocked on starter-pool content, see 16); offer row K 3->4;
+    battle replay theater (10); extra saved-deck slots (9).
 - Naming rule: account-level stats vs in-run same-effect utilities must not share names (account =
   "starting HP max", in-run card = "this run's HP max" - `IncreaseHpMax` already exists as a card).
 - **Implementation hook (corrected after review)**: account upgrades must be additive inputs into
@@ -149,14 +214,14 @@ function of games played; strong early beats; makes the matching axis in 13 soun
   `GetUtilityBoardChancePercent()` is private and dormant in mixed-pool mode - removed from the hook list.
 - Do-NOT list: deck slots as free gifts (grants/ceiling only, per 7), account-level upgrade-cap value
   (in-run system, would stack), rarity weights (owned by 5), out-of-run versions of UTILITY_TAG_*
-  (owned by directed packs + tiers), cross-run money (per-run economy independence), death-cheats.
+  (owned by the utility pack + tiers), cross-run money (per-run economy independence), death-cheats.
 - Deferred (art-heavy): card backs, art variants (pipeline exists), titles, ghost plate decorations.
 
 ## 9. Saved Enemy Decks -> Enemy-Deck Packs
 
 - Save: after any combat, the player may save the enemy deck (available from G1); 1 slot free, meta packs
   add slots (+1/+2).
-- Enemy-deck pack (live at G2 with directed unlock): directed pool P = saved deck's `decks.card_type_ids`
+- Enemy-deck pack (live from the fixed unlock, 6.1, once a deck is saved): directed pool P = saved deck's `decks.card_type_ids`
   intersected with **unlocked pool AND unowned** (a session-0 ghost is 3x ZOMBIE - entirely outside the
   pool; the intersection is mandatory, not optional). It occupies one of the K=3 row slots as a regular
   offerable pack type once at least one deck is saved. Tier rules identical.
@@ -195,7 +260,7 @@ function of games played; strong early beats; makes the matching axis in 13 soun
 ## 12. State & Interfaces
 
 - Tables (server): `player_unlocks(player_id, card_type_id, source, granted_at)`;
-  `player_meta(player_id, key, tier)`; `pack_opens(player_id, open_id, payload, created_at)` - `open_id`
+  `player_meta(player_id, key, tier)`; `player_xp(player_id, xp, picks_granted)`; `pack_opens(player_id, open_id, payload, created_at)` - `open_id`
   for idempotent commits.
 - Authority (v1): client rolls pack contents, commits via the existing outbox pattern (offline-friendly);
   server validates against the catalog + no-repeat + milestone gates. Threat model is honest: server
@@ -205,7 +270,8 @@ function of games played; strong early beats; makes the matching axis in 13 soun
   after the run's Setup flow).
 - Offline: unlocks cached locally, committed on reconnect, reconciled against `player_unlocks`.
 - **Legacy migration**: accounts with at least one uploaded run/deck receive a one-time full unlock of the
-  current 113 (they played under the free regime); brand-new accounts walk the progression from 17.
+  current 113 (they played under the free regime); brand-new accounts start with the 32 default-open
+  Commons (3).
   Requires the version bump from 7.
 
 ## 13. PvP Matching
@@ -238,34 +304,45 @@ selection.
 - Server work: `ensureColumn` players `games_played / attack_wins / mmr / mmr_games`, decks
   `uploader_games`; accumulate in `/api/runs` and `/api/matches/report`; band+stratify in the opponents
   endpoint (same overfetch-then-filter pattern as the combo check).
-- Implicit win: milestone progression makes unlock state a deterministic function of games played, so
+- Implicit win (ladder only since 2026-12-05): the milestone ladder makes deck strength a function of
+  games played, so
   banding by (games, session depth) approximates unlock parity - the old "ghost unlock asymmetry"
   question is absorbed, no viewer-side filtering needed. Residual: a >2x-games veteran's ghost may still
   show unseen cards - accepted as future-content preview, and the hard exclusion at 2x keeps it rare.
+- **Coupling with the XP bar (2026-12-05)**: picks are granted by XP from wins (6.2), so `target_winrate`
+  is now a direct governor of progression speed (first pass: 50 / 60 / 70% combat win rate -> median
+  graduation 35 / 28 / 24 runs, 15.2). Tune the XP curve and the matching target together; inside a
+  games band, strong players now own more cards than weak ones.
 
-## 14. Lane Data (Notion-derived, replaces estimates)
+## 14. Pack Pool Data (prefab-derived)
 
-Source: `tools/outputs/notion_40db_rows.json` (enabled rows) intersected with the prefab pool; spec
-snapshot in `tools/outputs/outer_loop_pool_spec.json`.
+Source: `myTags` and rarity of the 113 card prefabs under `Assets/Prefabs/Cards/4.0` (parsed 2026-12-05;
+tags and rarities are stable, display names were renamed the same day - cite IDs). Earlier Notion
+snapshot: `tools/outputs/notion_40db_rows.json`; spec: `tools/outputs/outer_loop_pool_spec.json`.
 
-- Mechanic tags (`被动/遗言/多次攻击/强化/强化反应`) are cross-cutting, not lanes. `强化` is generic
-  (curse overlap = 1 card), which is why mechanic-tagged Commons are default-open.
-- Family lanes (targetable): **ReviveAwaken** (`复活∪苏醒`) 32 cards (9C/18U/5R) - **BelieverExile**
-  (`信徒∪放逐`) 11 (1C/5U/5R) - **Curse** 13 (2C/8U/3R) - **Grave** (`埋葬`) 13 (3C/7U/3R). Primary-axis
-  assignment; 24 hybrid cards carry two family tags (largest edges ReviveAwaken|Curse 8,
-  ReviveAwaken|BelieverExile 6) and complete both lanes.
-- Mixed-only (Rest): 27 cards (18U/9R) = 11 non-Common utilities + 16 untagged glue. Non-Common utilities
-  are NOT lane-targetable (ruling: utilities stay pack-fed via mixed slots).
-- Default-open 17 = 7 mechanic Commons + 10 utility Commons (7 DB + 3 `Increase*` system cards).
-- Known drift for `tools/check_consistency`: DB enabled (113) vs prefab pool (113) intersect only 110 -
-  3 `Increase*` cards exist in prefabs only, 3 DB-enabled cards are not in the prefab folder.
+- **All 32 Commons are default-open** (ruling 2026-12-05, second pass): 7 mechanic + 15 family combat
+  Commons, 8 utility Commons, 2 system meter Commons (SYSTEM_INCREASE_DECK_SIZE_LITE,
+  SYSTEM_INCREASE_UPGRADE_CAP). The 2026-11-29 split (15 family Commons in lane packs) is reversed.
+- Family lanes are unions of family tags; every non-Common card carrying the tag is a member:
+  **ReviveAwaken** (`复活∪苏醒`) 23 cards (18U/5R) - **BelieverExile** (`信徒∪放逐`) 14 (8U/6R) -
+  **Curse** 19 (14U/5R) - **Grave** (`埋葬`) 18 (14U/4R). Hybrid cards carry two family tags (largest
+  edges ReviveAwaken|Curse, ReviveAwaken|BelieverExile) and complete both lanes.
+- Mechanic packs (combat cards only): 遗言 7 (3U/4R) - 强化 8 (5U/3R) - 强化反应 4 (3U/1R) -
+  多次攻击 5 (3U/2R) - 被动 17 (9U/8R). 萦绕 and 法力 have no card in the 4.0 pool. Mechanic tags were
+  "cross-cutting, not lanes" until 2026-12-05; they are pack kinds now.
+- Utility pack: the 11 non-Common utility cards (all tagged 被动; never members of the 被动 pack).
+- Mixed-only: 3 cards (2U/1R) carry no tag - COMBO_GRANTER, GRAVE_GIANT, BATTLE_HORN.
+- Known drift at the 2026-11-29 snapshot (`tools/check_consistency`): DB enabled (113) vs prefab pool
+  (113) intersected only at 110 - re-run the tool for the current state.
 
 ## 15. Simulation & Validation
 
 Script: `python tools/outer_loop_sim.py [--trials 300 --g 0.3333 --p-gold 0.75 --ladder ... --policies ...]`.
 Pool spec auto-loads from `tools/outputs/outer_loop_pool_spec.json`. Deterministic seeds; pure stdlib.
+15.1 and 15.2 come from scratch models that are not in the repo (16.17).
 
-Headline results (300 trials, ladder G2/G6/G20, g=1/3, p_gold=0.75):
+Headline results for the RETIRED grammar - 100% directed from G2 + standing pack (300 trials, ladder
+G2/G6/G20, g=1/3, p_gold=0.75; kept as the baseline for 15.1):
 
 | Policy | Graduation | Anchor lane complete | Anchor Rares in hand | Total Rares @G12 / @G20 (of 25) |
 |---|---|---|---|---|
@@ -283,10 +360,69 @@ Headline results (300 trials, ladder G2/G6/G20, g=1/3, p_gold=0.75):
   pack-type exit), tier gate (gold only while unowned rares exist), milestone pure functions, shop-binding
   filter (unlocked intersect), `UtilityShopBonus` additive account inputs.
 
+### 15.1 Retired first pass (2026-12-05): probability-gated directed packs
+
+Superseded by the second pass the same day (15.2); kept for the record.
+
+Scratch re-implementation, 2000 trials per row, on the real 4.0 catalog with the primary-axis lane split of
+14 (lane sizes exactly 32/11/13/13). It reproduces the in-repo baseline above: focus 27 / anchor @22 /
+rares 8.5/14.2 vs 27 / @21 / 8.7/14.5. Anchor lane = ReviveAwaken; p = per-slot directed probability
+after the unlock; "lane hunter" takes an anchor-lane pack when offered, else any directed pack, else a
+pure-mixed pack. The unlock is placed at G2 in every row purely for comparability. Rows that roll lanes apply
+4.6's no-duplicate-lane rule (at most one pack per lane per row); without it the p = 1.00 rows read one
+game earlier on the anchor lane (adopted G26, committed-lane reference G22), because the G20 double pick can
+then take the same lane twice.
+
+| Row grammar | Graduation | Anchor lane complete | All 4 lanes complete | Rares @12 / @20 |
+|---|---|---|---|---|
+| Retired: 100% directed + standing pack, focus (standing first) | 27 | G22 | G26 | 8.5 / 14.2 |
+| Retired, chase gold | 27 | G26 | G26 | 12.0 / 19.0 |
+| **Adopted: lane rolled at random and shown, lane hunter, p = 0.25** | 27 | G27 | G27 | 8.9 / 16.1 |
+| **Adopted, p = 0.50** | 27 | G26 | G27 | 9.4 / 16.5 |
+| **Adopted, p = 1.00** | 27 | G25 | G26 | 9.1 / 15.9 |
+| Reference only, not adopted: lane hidden + random, p = 0.50 | 27 | G27 | G27 | 8.8 / 16.1 |
+| Reference only, not adopted: every directed pack targets one committed lane, p = 1.00 | 27 | G23 | G26 | 8.6 / 14.6 |
+
+- Graduation is 27 under every grammar: the runway is pack size x picks, independent of the split.
+- Cost of the first-pass grammar: the anchor lane completed around graduation instead of 3-5 games
+  earlier. Moot since the second pass (15.2: every pack completes 2-6 runs before graduation).
+- Rare flow does not suffer - slightly more rares by G20 than the focus baseline, because the hunter
+  takes fewer lane-locked packs. Gold packs still cannot appear before the unlock.
+- Not modeled here: the extra meta purchases (unlock + upgrades), each worth ~+1 game.
+- `tools/outer_loop_sim.py` still implements the retired grammar; add the p-grammar and the meta
+  displacement before quoting numbers for calibration (16).
+
+### 15.2 First pass 2026-12-05 (current scheme): fixed unlock, global upgrades, XP bar
+
+Scratch model, 2000 trials per row, real catalog with every Common default-open (pull pool 81), 10 pack
+kinds (union membership), base p = 0.75, one row of 3 offers per pick, pack size 2 for picks 1-5 then 3,
+XP 1 per win / 0.25 per loss (proposed), need(n) = 1 + floor(0.25 x (n-1)), cap 3 picks per run-end with
+carry, no meta purchases. "Stop" ends the run at 6 wins; "continue" plays endless (win rate -6 points per
+endless combat, floor 20%, endless wins x1.5 XP). The player hunts the ReviveAwaken pack.
+
+| Player | Graduation in runs (p10 / median / p90) | Run-ends with no pack | ReviveAwaken / 遗言 complete | Picks per run: first 3 | late |
+|---|---|---|---|---|---|
+| 50%, stop | 31 / 35 / 39 | 36% | run 32 / 27 | 2.1, 2.5, 2.1 | 0.3-0.5 |
+| 60%, stop | 25 / 28 / 31 | 25% | run 26 / 22 | 2.5, 2.7, 2.4 | 0.4-0.6 |
+| 70%, stop | 22 / 24 / 26 | 15% | run 22 / 18 | 2.8, 2.9, 2.7 | 0.4-0.8 |
+| 60%, continue (endless) | 20 / 24 / 28 | 23% | run 22 / 18 | 2.5, 2.7, 2.6 | 0.4-0.7 |
+| 70%, continue (endless) | 15 / 17 / 20 | 12% | run 15 / 13 | 2.8, 2.9, 2.9 | 0.6-1.2 |
+| 60%, stop, no loss XP | 29 / 33 / 37 | 33% | run 30 / 25 | 2.5, 2.5, 2.1 | 0.3-0.5 |
+| 60%, stop, 2 global meta purchases offered | 28 / 31 / 34 | 31% | run 28 / 24 | 2.5, 2.7, 2.4 | 0.3-0.6 |
+
+- At p = 0.6 every pack completes 2-6 runs before graduation (ReviveAwaken run 26, 遗言 run 22): the
+  lane-completion trade-off of 15.1 no longer exists.
+- ReviveAwaken's 23 cards arrive 7.1 from its own pack (31%), 3.2 from other directed packs, 12.7 from
+  mixed slots. Rares in hand at run 12 / 20 (p = 0.6): 16.4 / 21.4 of 25.
+- Loss XP matters: without it the 60% player needs 33 runs instead of 28.
+- A meta purchase is cheap early and expensive late: 1.4 purchases (2 offered) cost +3 runs, because a
+  late run yields only 0.4-0.6 picks.
+- Not modeled: the XP-gain meta upgrade, per-pack tier knobs, the enemy-deck pack.
+
 ## 16. Open Items & Watchpoints
 
-1. Playtest: first 2 games draw from a 17-card default pool (7 combat + 10 utility) - shelf sameness at a
-   3-slot shop is expected; if it feels dead, pull the directed unlock from G2 to G1.
+1. Playtest: the first runs draw from the 32-Common default pool (22 combat + 10 utility/system) - the
+   "thin first shop" watch item is resolved on paper; confirm shelf variety in Play.
 2. Playtest: quit-rate monitoring once matching ships (see 2); abandon-rate per player dashboards before
    considering any MMR penalty lever.
 3. Shop economy + fatigue/overtime rescale after the deck-size curve lands (7).
@@ -298,10 +434,28 @@ Headline results (300 trials, ladder G2/G6/G20, g=1/3, p_gold=0.75):
    content is blocked on designing that pool (8).
 8. Deferred: art-heavy meta content (backs/variants/titles/ghost plates); Chinese HTML companion of this
    doc (translation pass, on demand).
+9. XP parameters are PROPOSED, not confirmed (6.2): loss XP 0.25, slope 0.25, cap 3 with carry, pack size
+   by pick index, one row per pick, endless wins x1.5. Re-run the model before fixing them.
+10. Run-ends with no pack (12-36% of runs): the settle page needs the XP bar ("X XP to the next pack")
+    and a meaningful no-pack state (plan S1).
+11. Endless mode: phasing, the voluntary stop, the opponent strength ladder, XP past the 6th win,
+    run-end / reset timing, stats and uploads for runs longer than 6 combats, long-run shop economy.
+12. Meta purchases cost a pick: +1 run early, +1 to +3 runs late (15.2). Accept, or let meta cards not
+    consume a card pick.
+13. Pack label: kind name + ✦ tier on directed packs is the assumed reading; the 12-05 answers also
+    selected tier-only ("只显示 ✦ 档位").
+14. Milestone unlock display: proposed "unlock tile" that rides the reveal of the run's first pack
+    (plan S1); not yet confirmed.
+15. Matching x XP coupling: `target_winrate` now governs progression speed; tune it with the curve.
+16. Small Rare-dense packs (遗言 4/7, 强化反应 1/4, BelieverExile 6/14 Rares) are a cheap Rare rush for
+    players who hunt them; watch in Play.
+17. Tools: `tools/outer_loop_sim.py` still models the retired grammar; the 15.1 / 15.2 scratch models are
+    not in the repo.
 
 ## 17. Decision Log (2026-11-29 rulings)
 
 1. Double pick = G20 milestone, not a graduation reward (meaningless post-completion) - graduation 27.
+   REVERSED 2026-12-05 (second pass): the double pick is removed, picks are XP-driven (6.2).
 2. Deck curve option B: 2-slot start, faster slot unlocks (G4/G8), ceiling 10->14 via ladder,
    per-session free growth zeroed, starter deck shrinks to 2.
 3. Docs in English; markdown nested lists may use spaces (tab would render as code blocks); Chinese HTML
@@ -310,4 +464,37 @@ Headline results (300 trials, ladder G2/G6/G20, g=1/3, p_gold=0.75):
    analyzed and accepted (2).
 5. Utilities stay in the pack-fed economy (Common utilities default-open, non-Common ride mixed slots).
 6. Commons not fully default-open: mechanic Commons (7) + utility Commons (10) default; 15 family Commons
-   join their lane packs (default pool 17, pull pool 96).
+   join their lane packs (default pool 17, pull pool 96). REVERSED 2026-12-05 (second pass): every
+   Common is default-open.
+
+### 2026-12-05 rulings (first pass - superseded where the second pass differs)
+
+1. Directed packs are meta-pack content: a one-time unlock plus tiered probability upgrades, both bought
+   (8). The G2 "directed unlock" milestone is removed.
+2. A directed pack's lane is rolled at random when it appears, and the pack shows its lane (the label says
+   what the pack is). Pack contents are unchanged: 1 directed slot + (size-1) mixed.
+3. The standing directed pack is retired; pure-mixed packs stay in the row permanently (4.2). The row is
+   never empty.
+4. The settle page offers no lane switching. Players pick a lane by picking the pack.
+5. Confirm = next run: every pick is opened and confirmed before the page can be left (there is no
+   "start next run" button), so the deterministic runway cannot be stretched by skipping a pick.
+6. Trade-off carried by rulings 1-4: lanes completed around graduation (15.1). Moot since the second
+   pass (15.2).
+7. Docs first: the design docs are updated before any implementation, the HTML demo included.
+
+### 2026-12-05 rulings (second pass - current)
+
+1. All 15 family Commons return to the default-open pool: packs contain no Commons (pull pool 81).
+2. Family lanes are not split per tag. 10 directed kinds exist: 4 family lanes + 5 mechanic tags +
+   the utility pack.
+3. Directed packs appear through a FIXED unlock (the G2 rung returns); the base probability is 0.75.
+4. Meta upgrades are GLOBAL (+0.125 per purchase, cap 1.0); per-pack and random-target upgrades
+   were dropped.
+5. A meta card is one FACE-UP card - no flip; taking it runs the pack flow without the flip
+   animation.
+6. The G20 double pick is removed. Picks are granted by an XP bar: wins give XP (different before /
+   after the 6th win), each threshold crossed grants a pick at that run end, thresholds grow, and
+   a meta card raises XP gain.
+7. Endless mode is the declared direction: [继续] on the settle page after 6 wins, stronger
+   opponents.
+8. Docs first still holds: nothing is implemented until the user says go.
