@@ -266,7 +266,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: CURSE_SUMMONER
-  displayName: "\u8D70\u9634\u4EBA"
+  displayName: "\u7A92\u606F"
   cardDesc: "\u590D\u6D3B <b>1</b> \u654C\u65B9\u8BC5\u5492;\u6BCF\u56DE\u5408\u4E00\u6B21,\u590D\u6D3B
     <b>1</b> \u53CB\u65B9"
   rarity: 1

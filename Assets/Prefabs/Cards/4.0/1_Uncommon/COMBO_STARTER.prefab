@@ -233,7 +233,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: COMBO_STARTER
-  displayName: "\u6E34\u8840\u8005"
+  displayName: "\u4EBA\u9762\u7532\u866B"
   cardDesc: "\u653B\u51FB;\u5F3A\u5316\u53CD\u5E94:\u653B\u51FB\u6B21\u6570 <b>+1</b>"
   rarity: 1
   shopRollWeightMultiplier: 1

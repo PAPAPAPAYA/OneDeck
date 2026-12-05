@@ -12,7 +12,7 @@ using UnityEngine;
 /// Baseline growth formulas (step growth: a step lands at session N, 2N, ...;
 /// sessionsPerStep = 1 degenerates to the legacy every-session slope):
 /// payday = payCheck + incomeGrowthPerStep * (session / sessionsPerIncomeStep);
-/// hpMax = hpMaxOg + hpMaxGrowthPerStep * (session / sessionsPerHpMaxStep) + sum(HP cards);
+/// hpMax = hpMaxOg + hpMaxGrowthPerStep * (session / sessionsPerHpMaxStep) + sum(deck HP passives) + HP-meter purchase bonus;
 /// deckSize = deckSizeOg + deckSizeGrowthPerStep * (session / sessionsPerDeckSizeStep) + slotPurchases, clamped [1, ceiling].
 /// </summary>
 public static class UtilityShopBonus
@@ -238,9 +238,10 @@ public static class UtilityShopBonus
 		return payCheckBase + StepGrowth(sessionNum, incomeGrowthPerStep, sessionsPerIncomeStep) + (bonus != null ? bonus.paydayBonus : 0);
 	}
 
-	public static int ComputeHpMax(int hpMaxOg, int sessionNum, int hpMaxGrowthPerStep, int sessionsPerHpMaxStep, Bonus bonus)
+	/// <param name="purchaseBonus">Accumulated max-HP bonus from self-exile meter purchases (HpMaxIncreaseEffect); survives the deck recompute by design.</param>
+	public static int ComputeHpMax(int hpMaxOg, int sessionNum, int hpMaxGrowthPerStep, int sessionsPerHpMaxStep, Bonus bonus, int purchaseBonus = 0)
 	{
-		return hpMaxOg + StepGrowth(sessionNum, hpMaxGrowthPerStep, sessionsPerHpMaxStep) + (bonus != null ? bonus.hpMaxBonus : 0);
+		return hpMaxOg + StepGrowth(sessionNum, hpMaxGrowthPerStep, sessionsPerHpMaxStep) + (bonus != null ? bonus.hpMaxBonus : 0) + Mathf.Max(0, purchaseBonus);
 	}
 
 	public static int ComputeDeckSize(int deckSizeOg, int sessionNum, int deckSizeGrowthPerStep, int sessionsPerDeckSizeStep, int slotPurchases, int ceiling)

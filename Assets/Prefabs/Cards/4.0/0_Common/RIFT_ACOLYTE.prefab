@@ -302,7 +302,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: RIFT_ACOLYTE
-  displayName: "\u4F8D\u50E7"
+  displayName: "\u4FE1\u4EF0\u589E\u6B96"
   cardDesc: "\u751F\u6210 <b>1</b> \u4FE1\u5F92;\u82CF\u9192:\u751F\u6210 <b>1</b>
     \u4FE1\u5F92"
   rarity: 0

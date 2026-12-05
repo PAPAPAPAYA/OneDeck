@@ -156,7 +156,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: SPIRIT_CALLER
-  displayName: "\u964D\u7075\u4F1A"
+  displayName: "\u6D3B\u52A8\u8863\u6A71"
   cardDesc: "\u6BCF\u56DE\u5408\u4E24\u6B21,\u590D\u6D3B <b>1</b> \u53CB\u65B9\u73B0\u8C61"
   rarity: 0
   shopRollWeightMultiplier: 1

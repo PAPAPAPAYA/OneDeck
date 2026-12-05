@@ -250,7 +250,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: SACRIFICE_WEAKEST
-  displayName: "\u66FF\u7F6A\u7F94\u7F8A"
+  displayName: "\u8715\u76AE"
   cardDesc: "\u57CB\u846C <b>1</b> \u653B\u51FB\u529B\u6700\u4F4E\u53CB\u65B9\u5B9E\u4F53;\u5F3A\u5316
     <b>1</b> \u8BE5\u5361"
   rarity: 1

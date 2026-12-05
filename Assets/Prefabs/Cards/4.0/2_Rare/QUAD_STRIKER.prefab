@@ -139,7 +139,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cardID: 0
   cardTypeID: QUAD_STRIKER
-  displayName: "\u767E\u81C2\u5DE8\u4EBA"
+  displayName: "\u72C2\u4EBA"
   cardDesc: "\u653B\u51FB"
   rarity: 2
   shopRollWeightMultiplier: 1

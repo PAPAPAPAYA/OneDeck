@@ -46,7 +46,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cardID: 0
   cardTypeID: UTILITY_HALFPRICE_1
-  displayName: "\u9B47\u5E02\u534A\u4EF7"
+  displayName: "\u7CBE\u660E"
   cardDesc: "\u88AB\u52A8: \u4E0D\u5360\u7528\u5361\u4F4D, \u5FC5\u51FA <b>1</b>
     \u4EF6\u534A\u4EF7\u5546\u54C1 "
   rarity: 1

@@ -110,6 +110,9 @@ public class ShopManager : MonoBehaviour
 	public int upgradeSlotPriceStep = 2;
 	[Tooltip("Run-persistent upgrade slot purchase counter (meter price + upgradeCap formula). Reset at run start.")]
 	public IntSO upgradeSlotPurchasesRef;
+	[Header("HP Max Meter (2026-12-05)")]
+	[Tooltip("Run-persistent accumulated max-HP bonus from 增强 purchases (shop-entry formula + live value). Reset at run start.")]
+	public IntSO hpMaxPurchaseBonusRef;
 	[Header("Utility Board Split (plan v2)")]
 	[Tooltip("True = legacy board-type split (combat vs utility board roll). False (default, 2026-09-11) = mixed pool: utility and combat cards share one pool, no board-type roll (utilityBoardSlotCount and sessionUtilityBoardChances dormant).")]
 	public bool splitUtilityCombatBoards = false;
@@ -344,6 +347,10 @@ public class ShopManager : MonoBehaviour
 			return;
 		}
 
+		// HP-max meter card (2026-12-05): repeatable purchase, no ceiling - each copy adds its
+		// amount to the run-persistent HP purchase bonus and the live max, then self-exiles.
+		bool isHpMaxCard = cardToBuyScript.GetComponentInChildren<HpMaxIncreaseEffect>(true) != null;
+
 		// Upgrade-slot cap: independent limit that only applies to utility passives (each copy
 		// counts 1). Reads the dynamic upgradeCap, not the static ceiling — buying the upgrade
 		// meter card raises the cap and reopens upgrade purchases.
@@ -372,8 +379,9 @@ public class ShopManager : MonoBehaviour
 		// Deck-slot meter card never enters the deck (self-exile): its onMeBought effect bumps the
 		// run purchase counter + deckSize; the shop-entry formula reproduces the same deck size.
 		// The upgrade-slot meter card self-exiles the same way (its onMeBought effect bumps the
-		// upgrade-slot purchase counter + upgradeCap).
-		if (!isDeckSlotCard && !isUpgradeCapCard)
+		// upgrade-slot purchase counter + upgradeCap). The HP-max meter card follows the same
+		// pattern via hpMaxPurchaseBonusRef + the live hpMax.
+		if (!isDeckSlotCard && !isUpgradeCapCard && !isHpMaxCard)
 		{
 			// Add the card to player deck regardless of whether it takes up space
 			playerDeckRef.deck.Add(cardToBuy);
@@ -657,15 +665,16 @@ public class ShopManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// hpMax = hpMaxOg + per-session baseline + sum(HP utility cards). Shop invariant:
-	/// the player is always at full HP during the shop phase, so hp is set to the new
-	/// max on every recompute (shop entry / buy / sell). Never lethal: hpMaxOg >= 1, bonuses >= 0.
+	/// hpMax = hpMaxOg + per-session baseline + deck HP passives + accumulated HP-meter purchases.
+	/// Shop invariant: the player is always at full HP during the shop phase, so hp is set to the
+	/// new max on every recompute (shop entry / buy / sell). Never lethal: hpMaxOg >= 1, bonuses >= 0.
 	/// </summary>
 	private void ApplyHpMaxFromDeck()
 	{
 		var status = CombatManager.Me != null ? CombatManager.Me.ownerPlayerStatusRef : null;
 		if (status == null) return;
-		status.hpMax = UtilityShopBonus.ComputeHpMax(status.hpMaxOg, GetSessionNum(), hpMaxGrowthPerStep, sessionsPerHpMaxStep, _utilityBonus);
+		int purchaseBonus = hpMaxPurchaseBonusRef != null ? hpMaxPurchaseBonusRef.value : 0;
+		status.hpMax = UtilityShopBonus.ComputeHpMax(status.hpMaxOg, GetSessionNum(), hpMaxGrowthPerStep, sessionsPerHpMaxStep, _utilityBonus, purchaseBonus);
 		status.hp = status.hpMax;
 	}
 

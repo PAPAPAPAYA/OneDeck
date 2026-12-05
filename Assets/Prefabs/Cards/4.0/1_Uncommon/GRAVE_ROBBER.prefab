@@ -207,7 +207,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: GRAVE_ROBBER
-  displayName: "\u98DF\u5C38\u9B3C"
+  displayName: "\u9080\u8BF7\u7684\u5C0F\u4E11"
   cardDesc: "\u590D\u6D3B <b>1</b> \u653B\u51FB\u529B\u6700\u9AD8\u654C\u65B9;\u653B\u51FB\u529B\u53D8\u4E3A\u8BE5\u5361\u653B\u51FB\u529B;\u653B\u51FB"
   rarity: 1
   shopRollWeightMultiplier: 1

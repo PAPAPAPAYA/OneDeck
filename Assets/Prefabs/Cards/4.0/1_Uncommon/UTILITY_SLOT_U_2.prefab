@@ -46,7 +46,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cardID: 0
   cardTypeID: UTILITY_SLOT_U_2
-  displayName: "\u8FDE\u9B47"
+  displayName: "\u5347\u7EA7"
   cardDesc: "\u88AB\u52A8: \u4E0D\u5360\u7528\u5361\u4F4D, \u6BCF\u6B21\u751F\u6210\u8D27\u67B6\u5FC5\u51FA
     <b>1</b> \u5F20\u2726\u2726\u5361 "
   rarity: 1

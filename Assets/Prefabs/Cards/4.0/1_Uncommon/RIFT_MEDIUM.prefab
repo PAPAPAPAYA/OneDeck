@@ -50,7 +50,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: RIFT_MEDIUM
-  displayName: "\u6276\u4E69"
+  displayName: "\u4FE1\u5F92\u7684\u53D8\u5F62"
   cardDesc: "\u751F\u6210 <b>2</b> \u4FE1\u5F92;\u82CF\u9192:\u590D\u6D3B <b>1</b>
     \u53CB\u65B9"
   rarity: 1

@@ -238,7 +238,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cardID: 0
   cardTypeID: SNOWBALL
-  displayName: "\u86CA\u738B"
+  displayName: "\u6076\u9B54"
   cardDesc: "\u653B\u51FB;\u5F3A\u5316\u53CD\u5E94:\u5F3A\u5316\u81EA\u8EAB <b>1</b>"
   rarity: 1
   shopRollWeightMultiplier: 1

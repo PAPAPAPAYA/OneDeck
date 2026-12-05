@@ -144,7 +144,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: BATTLE_HORN
-  displayName: "\u80A1\u9AA8\u53F7\u89D2"
+  displayName: "\u5347\u534E"
   cardDesc: "\u672C\u56DE\u5408\u53CB\u65B9\u5B9E\u4F53\u653B\u51FB\u6B21\u6570 <b>+1</b>"
   rarity: 2
   shopRollWeightMultiplier: 1

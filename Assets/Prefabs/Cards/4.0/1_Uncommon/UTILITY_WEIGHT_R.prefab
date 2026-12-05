@@ -46,7 +46,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cardID: 0
   cardTypeID: UTILITY_WEIGHT_R
-  displayName: "\u68A6\u9B47\u7F20\u8EAB"
+  displayName: "\u8FED\u4EE3"
   cardDesc: "\u88AB\u52A8: \u4E0D\u5360\u7528\u5361\u4F4D, \u2726\u2726\u2726\u5361\u7684\u51FA\u8D27\u6743\u91CD
     <b>\xD72</b> "
   rarity: 1

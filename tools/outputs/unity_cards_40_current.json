@@ -21,7 +21,7 @@
  {
   "file": "BEAST_REVIVER",
   "cardTypeID": "BEAST_REVIVER",
-  "displayName": "马戏团的熊",
+  "displayName": "安全检测员",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;每回合一次,复活 <b>1</b> 友方实体",
@@ -38,7 +38,7 @@
  {
   "file": "BLACKSMITH_4.0",
   "cardTypeID": "BLACKSMITH_4.0",
-  "displayName": "骨匠",
+  "displayName": "锦鲤人",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;强化 <b>1</b> 友方实体",
@@ -55,7 +55,7 @@
  {
   "file": "CURSE_REVIVER",
   "cardTypeID": "CURSE_REVIVER",
-  "displayName": "收蛊人",
+  "displayName": "门的邀请",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;复活 <b>1</b> 敌方诅咒",
@@ -73,7 +73,7 @@
  {
   "file": "ELITE_REVIVER",
   "cardTypeID": "ELITE_REVIVER",
-  "displayName": "镀金圣髑",
+  "displayName": "带角面具",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;每回合一次,复活 <b>1</b> 被强化过的友方实体",
@@ -90,7 +90,7 @@
  {
   "file": "GRAVE_DREDGER",
   "cardTypeID": "GRAVE_DREDGER",
-  "displayName": "掘墓人",
+  "displayName": "苍蝇人",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;埋葬卡组顶 <b>3</b> 卡",
@@ -107,7 +107,7 @@
  {
   "file": "GRAVE_FIST",
   "cardTypeID": "GRAVE_FIST",
-  "displayName": "血祭司",
+  "displayName": "吊饰",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "埋葬 <b>1</b> 友方;攻击",
@@ -124,7 +124,7 @@
  {
   "file": "GRAVE_HEXER",
   "cardTypeID": "GRAVE_HEXER",
-  "displayName": "降头师",
+  "displayName": "一盒手指",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "强化 <b>1</b> 敌方诅咒;每回合一次,复活 <b>1</b> 友方",
@@ -142,7 +142,7 @@
  {
   "file": "GRAVE_PUNCH_4.0",
   "cardTypeID": "GRAVE_PUNCH_4.0",
-  "displayName": "剜心祭司",
+  "displayName": "胶带",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "埋葬 <b>1</b> 友方;攻击",
@@ -160,7 +160,7 @@
  {
   "file": "HEXER",
   "cardTypeID": "HEXER",
-  "displayName": "蛊婆",
+  "displayName": "天鹅",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;强化 <b>2</b> 敌方诅咒",
@@ -177,7 +177,7 @@
  {
   "file": "IncreaseDeckSizeLite",
   "cardTypeID": "SYSTEM_INCREASE_DECK_SIZE_LITE",
-  "displayName": "长夜",
+  "displayName": "扩容",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "购买: 卡位 <b>+1</b>, 放逐自身",
@@ -192,7 +192,7 @@
  {
   "file": "IncreaseHpMax",
   "cardTypeID": "SYSTEM_INCREASE_HP_MAX",
-  "displayName": "沉魇",
+  "displayName": "增强",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "购买: 生命值上限 <b>+8</b>, 放逐自身",
@@ -240,7 +240,7 @@
  {
   "file": "RIFT_ACOLYTE",
   "cardTypeID": "RIFT_ACOLYTE",
-  "displayName": "侍僧",
+  "displayName": "信仰增殖",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "生成 <b>1</b> 信徒;苏醒:生成 <b>1</b>信徒",
@@ -293,7 +293,7 @@
  {
   "file": "SACRIFICIAL_SPIRIT",
   "cardTypeID": "SACRIFICIAL_SPIRIT",
-  "displayName": "活殉",
+  "displayName": "电话机",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "埋葬 <b>1</b> 友方;强化 <b>4</b> 敌方诅咒",
@@ -311,7 +311,7 @@
  {
   "file": "SOLDIER_SKELETON_4.0",
   "cardTypeID": "SOLDIER_SKELETON_4.0",
-  "displayName": "骸骨哨兵",
+  "displayName": "蘑菇小手",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;遗言:复活自身",
@@ -328,7 +328,7 @@
  {
   "file": "SPIKE_SKELETON_4.0",
   "cardTypeID": "SPIKE_SKELETON_4.0",
-  "displayName": "带刺的标本",
+  "displayName": "金针菇人",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;遗言:攻击x2",
@@ -346,7 +346,7 @@
  {
   "file": "SPIRIT_CALLER",
   "cardTypeID": "SPIRIT_CALLER",
-  "displayName": "降灵会",
+  "displayName": "活动衣橱",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "每回合两次,复活 <b>1</b> 友方现象",
@@ -363,7 +363,7 @@
  {
   "file": "TWIN_STRIKER",
   "cardTypeID": "TWIN_STRIKER",
-  "displayName": "连体人",
+  "displayName": "刺人",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击",
@@ -380,7 +380,7 @@
  {
   "file": "UTILITY_DISCOUNT_1",
   "cardTypeID": "UTILITY_DISCOUNT_1",
-  "displayName": "魇市赊账",
+  "displayName": "碎片整理",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:<b>1</b> 件随机商品半价",
@@ -397,7 +397,7 @@
  {
   "file": "UTILITY_INCOME_1",
   "cardTypeID": "UTILITY_INCOME_1",
-  "displayName": "冥币",
+  "displayName": "增值",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "被动: 收入 <b>+4</b>, 不占用卡位",
@@ -414,7 +414,7 @@
  {
   "file": "UTILITY_ODDS_1",
   "cardTypeID": "UTILITY_ODDS_1",
-  "displayName": "魇市深处",
+  "displayName": "探索",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "被动: 首个货架必含 <b>1</b> 件商店被动卡, 不占用卡位",
@@ -431,7 +431,7 @@
  {
   "file": "UTILITY_OPTION_P_1",
   "cardTypeID": "UTILITY_OPTION_P_1",
-  "displayName": "魇市游摊",
+  "displayName": "过载",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:货架<b>+1</b>",
@@ -448,7 +448,7 @@
  {
   "file": "UTILITY_REROLL_1",
   "cardTypeID": "UTILITY_REROLL_1",
-  "displayName": "噩梦重播",
+  "displayName": "重播",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "被动: 免费重掷次数 <b>+1</b>, 不占用卡位",
@@ -465,7 +465,7 @@
  {
   "file": "UTILITY_SLOT_U_1",
   "cardTypeID": "UTILITY_SLOT_U_1",
-  "displayName": "初魇",
+  "displayName": "裂变",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:多出<b>1</b> 张✦✦卡 ",
@@ -482,7 +482,7 @@
  {
   "file": "UTILITY_WEIGHT_U",
   "cardTypeID": "UTILITY_WEIGHT_U",
-  "displayName": "魇影幢幢",
+  "displayName": "深入",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "被动: 不占用卡位, ✦✦卡的出货权重<b>×2</b> ",
@@ -499,7 +499,7 @@
  {
   "file": "WAKING_FIGHTER",
   "cardTypeID": "WAKING_FIGHTER",
-  "displayName": "回魂尸",
+  "displayName": "虫",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;苏醒:强化自身 <b>1</b>",
@@ -517,7 +517,7 @@
  {
   "file": "WAR_TRAINER",
   "cardTypeID": "WAR_TRAINER",
-  "displayName": "开刃",
+  "displayName": "灯人",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "强化 <b>2</b> 友方实体",
@@ -534,7 +534,7 @@
  {
   "file": "WOKEN_BLADE",
   "cardTypeID": "WOKEN_BLADE",
-  "displayName": "起尸鬼",
+  "displayName": "鸡人",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "攻击;苏醒:攻击x2",
@@ -552,7 +552,7 @@
  {
   "file": "AWAKENED_REAPER",
   "cardTypeID": "AWAKENED_REAPER",
-  "displayName": "勾魂人",
+  "displayName": "洗衣机众",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;苏醒:埋葬 <b>1</b> 敌方",
@@ -570,7 +570,7 @@
  {
   "file": "COMBO_GRANTER",
   "cardTypeID": "COMBO_GRANTER",
-  "displayName": "执鞭人",
+  "displayName": "多面头",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;本回合 <b>1</b> 友方实体攻击次数<b>+1</b>",
@@ -585,7 +585,7 @@
  {
   "file": "COMBO_STARTER",
   "cardTypeID": "COMBO_STARTER",
-  "displayName": "渴血者",
+  "displayName": "人面甲虫",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;强化反应:攻击次数 <b>+1</b>",
@@ -602,7 +602,7 @@
  {
   "file": "CURSE_EATER",
   "cardTypeID": "CURSE_EATER",
-  "displayName": "吞蛊人",
+  "displayName": "人头人",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;攻击力=敌方诅咒攻击力",
@@ -619,7 +619,7 @@
  {
   "file": "CURSE_GARDENER",
   "cardTypeID": "CURSE_GARDENER",
-  "displayName": "养蛊人",
+  "displayName": "强行开启的门",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "强化 <b>1</b> 敌方诅咒;复活 <b>1</b>敌方诅咒",
@@ -637,7 +637,7 @@
  {
   "file": "CURSE_SUMMONER",
   "cardTypeID": "CURSE_SUMMONER",
-  "displayName": "走阴人",
+  "displayName": "窒息",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "复活 <b>1</b> 敌方诅咒;每回合一次,复活<b>1</b> 友方",
@@ -673,7 +673,7 @@
  {
   "file": "CURSE_THIRST_SHAMAN_4.0",
   "cardTypeID": "CURSE_THIRST_SHAMAN_4.0",
-  "displayName": "噬咒萨满",
+  "displayName": "落寞小丑",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "敌方诅咒每有 <b>1</b> 攻击力:强化<b>1</b> 友方实体",
@@ -691,7 +691,7 @@
  {
   "file": "DEATHBED_GRANT",
   "cardTypeID": "DEATHBED_GRANT",
-  "displayName": "垂死反扑",
+  "displayName": "挣扎",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:友方实体被埋葬时:该友方实体攻击",
@@ -709,7 +709,7 @@
  {
   "file": "DEATHBED_PORTER",
   "cardTypeID": "DEATHBED_PORTER",
-  "displayName": "抬棺人",
+  "displayName": "伞菇人",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;遗言:攻击;复活 <b>1</b> 友方现象",
@@ -726,7 +726,7 @@
  {
   "file": "DETERIORATION_4.0",
   "cardTypeID": "DETERIORATION_4.0",
-  "displayName": "蛊噬",
+  "displayName": "诅咒加深",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "强化 <b>2</b> 敌方诅咒;敌方诅咒每有<b>3</b> 攻击力:再强化 <b>1</b>",
@@ -743,7 +743,7 @@
  {
   "file": "DOOM_HERALD",
   "cardTypeID": "DOOM_HERALD",
-  "displayName": "报丧人",
+  "displayName": "内心的黑暗",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;复活 <b>1</b> 攻击力最高敌方;强化<b>3</b> 敌方诅咒",
@@ -761,7 +761,7 @@
  {
   "file": "EULOGIST",
   "cardTypeID": "EULOGIST",
-  "displayName": "司悼人",
+  "displayName": "转角的邀请",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "埋葬 <b>1</b> 张tag为[<tag:DeathRattle>]的友方卡;攻击",
@@ -778,7 +778,7 @@
  {
   "file": "EXILE_BERSERKER",
   "cardTypeID": "EXILE_BERSERKER",
-  "displayName": "狂信徒",
+  "displayName": "火人",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;本回合每放逐过 <b>3</b> 友方,本回合攻击次数<b>+1</b>",
@@ -795,7 +795,7 @@
  {
   "file": "FINAL_ESCORT",
   "cardTypeID": "FINAL_ESCORT",
-  "displayName": "扶灵人",
+  "displayName": "蘑菇人",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;遗言:回合结束前:复活<b>1</b> 墓地最高攻击力友方实体",
@@ -813,7 +813,7 @@
  {
   "file": "FLURRY_REVIVER",
   "cardTypeID": "FLURRY_REVIVER",
-  "displayName": "死不瞑目",
+  "displayName": "狂乱复活",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "复活 <b>1</b> 攻击次数最多友方实体",
@@ -830,7 +830,7 @@
  {
   "file": "FUNERAL_WILL",
   "cardTypeID": "FUNERAL_WILL",
-  "displayName": "冥约",
+  "displayName": "散发香气的电梯",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "埋葬卡组顶 <b>2</b> 卡;遗言:复活<b>1</b> 友方到末尾",
@@ -848,7 +848,7 @@
  {
   "file": "GRAVE_GIANT",
   "cardTypeID": "GRAVE_GIANT",
-  "displayName": "骸骨巨人",
+  "displayName": "招魂者",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击力=墓地友方数量;攻击",
@@ -863,7 +863,7 @@
  {
   "file": "GRAVE_PUPPETEER",
   "cardTypeID": "GRAVE_PUPPETEER",
-  "displayName": "操尸人",
+  "displayName": "无法安眠的夜晚",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "墓地 <b>1</b> 友方实体攻击;墓地无则埋葬<b>1</b> [<tag:DeathRattle>]友方卡",
@@ -880,7 +880,7 @@
  {
   "file": "GRAVE_ROBBER",
   "cardTypeID": "GRAVE_ROBBER",
-  "displayName": "食尸鬼",
+  "displayName": "邀请的小丑",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "复活 <b>1</b> 攻击力最高敌方;攻击力变为该卡攻击力;攻击",
@@ -897,7 +897,7 @@
  {
   "file": "GRAVE_TOGETHER_4.0",
   "cardTypeID": "GRAVE_TOGETHER_4.0",
-  "displayName": "殉葬人",
+  "displayName": "阁楼怪物",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;埋葬 <b>1</b> 友方;埋葬 <b>2</b>敌方",
@@ -914,7 +914,7 @@
  {
   "file": "HEXBLADE",
   "cardTypeID": "HEXBLADE",
-  "displayName": "咒刃",
+  "displayName": "香烟",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;每有 <b>1</b> 攻击力,强化 <b>1</b>敌方诅咒",
@@ -931,7 +931,7 @@
  {
   "file": "KINGSLAYER",
   "cardTypeID": "KINGSLAYER",
-  "displayName": "火刑柱",
+  "displayName": "地下室怪物",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活 <b>1</b> 友方",
@@ -949,7 +949,7 @@
  {
   "file": "MIMIC_BLADE",
   "cardTypeID": "MIMIC_BLADE",
-  "displayName": "模仿犯",
+  "displayName": "模仿者",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击力=友方最高攻击力;攻击",
@@ -966,7 +966,7 @@
  {
   "file": "REANIMATOR",
   "cardTypeID": "REANIMATOR",
-  "displayName": "百鬼将",
+  "displayName": "爬行人",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;攻击力=本回合复活友方数",
@@ -983,7 +983,7 @@
  {
   "file": "RELIC_ATTACK_BURIAL",
   "cardTypeID": "RELIC_ATTACK_BURIAL",
-  "displayName": "埋骨地",
+  "displayName": "连带伤害",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:友方每次攻击时,埋葬卡组顶<b>1</b> 卡",
@@ -1001,7 +1001,7 @@
  {
   "file": "RELIC_CHAIN_BURIAL",
   "cardTypeID": "RELIC_CHAIN_BURIAL",
-  "displayName": "连坐",
+  "displayName": "死亡通知",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:每次友方被埋葬时,埋葬卡组顶<b>1</b> 卡",
@@ -1019,7 +1019,7 @@
  {
   "file": "RELIC_CURSE_GRAVE",
   "cardTypeID": "RELIC_CURSE_GRAVE",
-  "displayName": "勾魂簿",
+  "displayName": "沉没",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:敌方诅咒揭晓时,埋葬<b>1</b> 敌方",
@@ -1038,7 +1038,7 @@
  {
   "file": "RELIC_CURSE_REVIVAL",
   "cardTypeID": "RELIC_CURSE_REVIVAL",
-  "displayName": "耳语唤尸",
+  "displayName": "响应复活",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:敌方诅咒揭晓时,每回合三次,复活<b>1</b> 友方",
@@ -1057,7 +1057,7 @@
  {
   "file": "RELIC_GRAVE_CURSE",
   "cardTypeID": "RELIC_GRAVE_CURSE",
-  "displayName": "积尸气",
+  "displayName": "骷髅诅咒",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:敌方诅咒攻击力=墓地友方卡数量",
@@ -1075,7 +1075,7 @@
  {
   "file": "RELIC_TALLY",
   "cardTypeID": "RELIC_TALLY",
-  "displayName": "血账",
+  "displayName": "水下的异动",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:回合结束前:本回合每埋葬<b>1</b> 友方,强化 <b>1</b> 敌方诅咒",
@@ -1094,7 +1094,7 @@
  {
   "file": "RELIC_TRAINER",
   "cardTypeID": "RELIC_TRAINER",
-  "displayName": "邪印",
+  "displayName": "禁药",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:回合开始:强化 <b>1</b> 攻击力最低友方实体",
@@ -1112,7 +1112,7 @@
  {
   "file": "RELIC_WHITE_BANNER",
   "cardTypeID": "RELIC_WHITE_BANNER",
-  "displayName": "引魂幡",
+  "displayName": "计划者",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:回合开始:置顶 <b>1</b> 友方攻击力最高实体",
@@ -1129,7 +1129,7 @@
  {
   "file": "REVIVE_SUMMONER",
   "cardTypeID": "REVIVE_SUMMONER",
-  "displayName": "复活见证人",
+  "displayName": "见证人",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "生成 <b>1</b> 信徒;每回合一次,复活 <b>1</b> 友方",
@@ -1147,7 +1147,7 @@
  {
   "file": "RIFT_GUIDE_4.0",
   "cardTypeID": "RIFT_GUIDE_4.0",
-  "displayName": "献祭司事",
+  "displayName": "手术",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "放逐 <b>1</b> 友方信徒: 埋葬 <b>2</b>敌方现象",
@@ -1183,7 +1183,7 @@
  {
   "file": "RIFT_MEDIUM",
   "cardTypeID": "RIFT_MEDIUM",
-  "displayName": "扶乩",
+  "displayName": "信徒的变形",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "生成 <b>2</b> 信徒;苏醒:复活 <b>1</b>友方",
@@ -1220,7 +1220,7 @@
  {
   "file": "RIFT_REVIVER",
   "cardTypeID": "RIFT_REVIVER",
-  "displayName": "以人易物",
+  "displayName": "监视者",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "放逐 <b>1</b> 友方信徒: 每回合两次,复活 <b>2</b> 友方现象",
@@ -1239,7 +1239,7 @@
  {
   "file": "RIFT_STRIKER",
   "cardTypeID": "RIFT_STRIKER",
-  "displayName": "鞭笞者",
+  "displayName": "监督者",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;生成 <b>1</b> 信徒",
@@ -1257,7 +1257,7 @@
  {
   "file": "SACRIFICE_WEAKEST",
   "cardTypeID": "SACRIFICE_WEAKEST",
-  "displayName": "替罪羔羊",
+  "displayName": "蜕皮",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "埋葬 <b>1</b> 攻击力最低友方实体;强化<b>1</b> 该卡",
@@ -1275,7 +1275,7 @@
  {
   "file": "SNOWBALL",
   "cardTypeID": "SNOWBALL",
-  "displayName": "蛊王",
+  "displayName": "恶魔",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;强化反应:强化自身 <b>1</b>",
@@ -1294,7 +1294,7 @@
  {
   "file": "SOUL_TRADER",
   "cardTypeID": "SOUL_TRADER",
-  "displayName": "以命换命",
+  "displayName": "小型复活",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "埋葬 <b>1</b> 友方;每回合一次,复活<b>2</b> 友方",
@@ -1312,7 +1312,7 @@
  {
   "file": "UNDYING_WARRIOR",
   "cardTypeID": "UNDYING_WARRIOR",
-  "displayName": "钉不死的人",
+  "displayName": "雪糕筒人",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "攻击;强化反应:复活自身",
@@ -1330,10 +1330,10 @@
  {
   "file": "UTILITY_CREATURES_1",
   "cardTypeID": "UTILITY_CREATURES_1",
-  "displayName": "百怪入梦",
+  "displayName": "实体化",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, <b>20%</b> 概率只掷出实体卡 ",
+  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率只掷出实体卡 ",
   "printedAttack": "0",
   "utilityKind": "11",
   "myTags": [
@@ -1347,7 +1347,7 @@
  {
   "file": "UTILITY_HALFPRICE_1",
   "cardTypeID": "UTILITY_HALFPRICE_1",
-  "displayName": "魇市半价",
+  "displayName": "精明",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动: 不占用卡位, 必出 <b>1</b>件半价商品 ",
@@ -1364,7 +1364,7 @@
  {
   "file": "UTILITY_ODDS_2",
   "cardTypeID": "UTILITY_ODDS_2",
-  "displayName": "窥魇镜",
+  "displayName": "自审",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率多出<b>1</b> 商店被动卡 ",
@@ -1381,7 +1381,7 @@
  {
   "file": "UTILITY_OPTION_1",
   "cardTypeID": "UTILITY_OPTION_1",
-  "displayName": "魇市新摊",
+  "displayName": "明晰",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动: 不占用卡位, 商店货架<b>+1</b> ",
@@ -1398,7 +1398,7 @@
  {
   "file": "UTILITY_SLOT_U_2",
   "cardTypeID": "UTILITY_SLOT_U_2",
-  "displayName": "连魇",
+  "displayName": "升级",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动: 不占用卡位, 每次生成货架必出<b>1</b> 张✦✦卡 ",
@@ -1415,10 +1415,10 @@
  {
   "file": "UTILITY_SPELLS_1",
   "cardTypeID": "UTILITY_SPELLS_1",
-  "displayName": "死寂的梦",
+  "displayName": "窥探",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位,  <b>20%</b> 概率:只掷出现象卡",
+  "cardDesc": "被动: 不占用卡位,  <b>25%</b> 概率:只掷出现象卡",
   "printedAttack": "0",
   "utilityKind": "12",
   "myTags": [
@@ -1432,7 +1432,7 @@
  {
   "file": "UTILITY_TAG_AWAKEN",
   "cardTypeID": "UTILITY_TAG_AWAKEN",
-  "displayName": "惊醒",
+  "displayName": "清醒",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:多出<b>1</b> 张[苏醒]卡",
@@ -1449,7 +1449,7 @@
  {
   "file": "UTILITY_TAG_CURSE",
   "cardTypeID": "UTILITY_TAG_CURSE",
-  "displayName": "噩梦",
+  "displayName": "增生",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:多出<b>1</b> 张[诅咒]卡 ",
@@ -1466,7 +1466,7 @@
  {
   "file": "UTILITY_TAG_REVIVE",
   "cardTypeID": "UTILITY_TAG_REVIVE",
-  "displayName": "亡者入梦",
+  "displayName": "感染",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:多出<b>1</b> 张[复活]卡 ",
@@ -1483,7 +1483,7 @@
  {
   "file": "UTILITY_WEIGHT_R",
   "cardTypeID": "UTILITY_WEIGHT_R",
-  "displayName": "梦魇缠身",
+  "displayName": "迭代",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动: 不占用卡位, ✦✦✦卡的出货权重<b>×2</b> ",
@@ -1500,7 +1500,7 @@
  {
   "file": "WEAKENING_FIELD",
   "cardTypeID": "WEAKENING_FIELD",
-  "displayName": "瘴气",
+  "displayName": "噩梦",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "所有实体本回合攻击力 <b>-1</b>",
@@ -1517,7 +1517,7 @@
  {
   "file": "WOKEN_HEX",
   "cardTypeID": "WOKEN_HEX",
-  "displayName": "咒茧",
+  "displayName": "螳螂人",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "强化 <b>1</b> 敌方诅咒;苏醒:强化<b>2</b> 敌方诅咒",
@@ -1535,7 +1535,7 @@
  {
   "file": "BATTLE_HORN",
   "cardTypeID": "BATTLE_HORN",
-  "displayName": "股骨号角",
+  "displayName": "升华",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "本回合友方实体攻击次数 <b>+1</b>",
@@ -1550,7 +1550,7 @@
  {
   "file": "DECIMATION",
   "cardTypeID": "DECIMATION",
-  "displayName": "监斩官",
+  "displayName": "继承者",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "埋葬 <b>4</b> 友方,本回合每埋葬过<b>1</b> 友方,埋葬数 <b>-1</b>;攻击",
@@ -1568,7 +1568,7 @@
  {
   "file": "DUO_REVIVER",
   "cardTypeID": "DUO_REVIVER",
-  "displayName": "阴婚",
+  "displayName": "高等复活",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "每回合一次,复活 <b>2</b> 友方✦✦卡",
@@ -1585,7 +1585,7 @@
  {
   "file": "GRAVE_MILLER",
   "cardTypeID": "GRAVE_MILLER",
-  "displayName": "血肉磨坊",
+  "displayName": "堆积的死亡通知",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "攻击;埋葬 <b>2</b> 友方;埋葬卡组顶<b>5</b> 卡",
@@ -1602,7 +1602,7 @@
  {
   "file": "LAST_RITES",
   "cardTypeID": "LAST_RITES",
-  "displayName": "安魂弥撒",
+  "displayName": "真菌城市",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "遗言:触发所有在墓地友方的遗言",
@@ -1619,7 +1619,7 @@
  {
   "file": "MASS_REVIVER",
   "cardTypeID": "MASS_REVIVER",
-  "displayName": "空墓园",
+  "displayName": "大量复活",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "每回合一次,复活 <b>3</b> 友方✦卡",
@@ -1636,7 +1636,7 @@
  {
   "file": "MASS_SACRIFICE",
   "cardTypeID": "MASS_SACRIFICE",
-  "displayName": "集体自焚",
+  "displayName": "转化者",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "埋葬所有友方;每埋葬 <b>1</b> 友方,生成<b>1</b> 信徒",
@@ -1654,7 +1654,7 @@
  {
   "file": "MILLBLADE",
   "cardTypeID": "MILLBLADE",
-  "displayName": "千刀手",
+  "displayName": "切割的小丑",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "攻击;每有 <b>1</b> 攻击力,埋葬卡组顶<b>1</b> 卡",
@@ -1671,7 +1671,7 @@
  {
   "file": "NECROMANCER",
   "cardTypeID": "NECROMANCER",
-  "displayName": "招魂执事",
+  "displayName": "多重复活",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "苏醒:复活 <b>1</b> 友方;每回合一次,复活 <b>1</b> 友方",
@@ -1689,7 +1689,7 @@
  {
   "file": "QUAD_STRIKER",
   "cardTypeID": "QUAD_STRIKER",
-  "displayName": "百臂巨人",
+  "displayName": "狂人",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "攻击",
@@ -1724,7 +1724,7 @@
  {
   "file": "RELIC_BLOOD_PACT",
   "cardTypeID": "RELIC_BLOOD_PACT",
-  "displayName": "血契",
+  "displayName": "契约",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "被动:友方攻击不再造成伤害,而是强化等量敌方诅咒",
@@ -1742,7 +1742,7 @@
  {
   "file": "RELIC_CURSE_HASTE",
   "cardTypeID": "RELIC_CURSE_HASTE",
-  "displayName": "提前发作",
+  "displayName": "恶化",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "被动:敌方诅咒攻击次数 <b>+1</b>",
@@ -1760,7 +1760,7 @@
  {
   "file": "RELIC_DEATH_KNELL",
   "cardTypeID": "RELIC_DEATH_KNELL",
-  "displayName": "丧钟",
+  "displayName": "真菌爆发",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "被动:友方苏醒时:触发其遗言",
@@ -1779,7 +1779,7 @@
  {
   "file": "RELIC_GRAVE_LORD",
   "cardTypeID": "RELIC_GRAVE_LORD",
-  "displayName": "白骨王座",
+  "displayName": "骨孩",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "被动:墓地中的友方实体攻击力<b>+1</b>",
@@ -1814,7 +1814,7 @@
  {
   "file": "RELIC_RIFT_OVERRIDE",
   "cardTypeID": "RELIC_RIFT_OVERRIDE",
-  "displayName": "伪经",
+  "displayName": "伪信徒",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "被动:友方信徒效果变为:复活<b>1</b> 敌方诅咒;放逐自身",
@@ -1835,7 +1835,7 @@
  {
   "file": "REVIVING_STRIKER",
   "cardTypeID": "REVIVING_STRIKER",
-  "displayName": "无头武生",
+  "displayName": "蘑菇狂人",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "攻击;遗言:攻击次数 <b>+1</b>,复活自身",
@@ -1852,7 +1852,7 @@
  {
   "file": "RIFT_REAPER",
   "cardTypeID": "RIFT_REAPER",
-  "displayName": "血飨",
+  "displayName": "圣骸",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "放逐所有信徒,每放逐 <b>1</b>,强化<b>1</b> 友方实体",
@@ -1870,7 +1870,7 @@
  {
   "file": "SLIME_4.0",
   "cardTypeID": "SLIME_4.0",
-  "displayName": "管道里的活物",
+  "displayName": "分裂人",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "攻击;遗言:复制自身",
@@ -1887,7 +1887,7 @@
  {
   "file": "SWARM_CURSER",
   "cardTypeID": "SWARM_CURSER",
-  "displayName": "诅咒唱诗班",
+  "displayName": "唱诗班",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "生成 <b>1</b> 信徒;每有 <b>1</b> 友方信徒,强化<b>1</b> 敌方诅咒",
@@ -1905,7 +1905,7 @@
  {
   "file": "SWARM_QUEEN",
   "cardTypeID": "SWARM_QUEEN",
-  "displayName": "黑圣母",
+  "displayName": "传教徒",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "攻击;每有 <b>1</b> 攻击力,生成 <b>1</b>信徒",
@@ -1922,7 +1922,7 @@
  {
   "file": "UNFINISHED_ROBOT_4.0",
   "cardTypeID": "UNFINISHED_ROBOT_4.0",
-  "displayName": "缝合人",
+  "displayName": "电锯人",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "攻击;攻击力翻倍",
@@ -1939,7 +1939,7 @@
  {
   "file": "UTILITY_SLOT_R",
   "cardTypeID": "UTILITY_SLOT_R",
-  "displayName": "深魇",
+  "displayName": "癫狂",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "被动: 不占用卡位,  <b>25%</b> 概率:多出<b>1</b> ✦✦✦卡 ",
@@ -1956,7 +1956,7 @@
  {
   "file": "WEAPON_SPIRIT_4.0",
   "cardTypeID": "WEAPON_SPIRIT_4.0",
-  "displayName": "妖刀",
+  "displayName": "再整合",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "被动:友方被强化时:强化 <b>1</b>该友方",

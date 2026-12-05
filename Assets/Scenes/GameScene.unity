@@ -980,6 +980,7 @@ MonoBehaviour:
   upgradeSlotBasePrice: 4
   upgradeSlotPriceStep: 2
   upgradeSlotPurchasesRef: {fileID: 11400000, guid: d3ad47751e37abe479ef3f945e78b2fc, type: 2}
+  hpMaxPurchaseBonusRef: {fileID: 11400000, guid: 4ee8dd2ffc5c71a43828af5376b31123, type: 2}
   splitUtilityCombatBoards: 0
   sessionUtilityBoardChances:
   - startSession: 0
@@ -10792,6 +10793,7 @@ MonoBehaviour:
   deckSlotPurchasesRef: {fileID: 11400000, guid: f7108533cd29ce143a91c62f18e07716, type: 2}
   playerUpgradeCapRef: {fileID: 11400000, guid: 84f777c56e3727341926a925abf7a6a2, type: 2}
   upgradeSlotPurchasesRef: {fileID: 11400000, guid: d3ad47751e37abe479ef3f945e78b2fc, type: 2}
+  hpMaxPurchaseBonusRef: {fileID: 11400000, guid: 4ee8dd2ffc5c71a43828af5376b31123, type: 2}
   onEnterCombatPhase:
     m_PersistentCalls:
       m_Calls:

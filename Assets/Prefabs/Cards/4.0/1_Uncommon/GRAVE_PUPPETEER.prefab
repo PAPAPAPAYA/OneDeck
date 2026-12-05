@@ -167,7 +167,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: GRAVE_PUPPETEER
-  displayName: "\u64CD\u5C38\u4EBA"
+  displayName: "\u65E0\u6CD5\u5B89\u7720\u7684\u591C\u665A"
   cardDesc: "\u5893\u5730 <b>1</b> \u53CB\u65B9\u5B9E\u4F53\u653B\u51FB;\u5893\u5730\u65E0\u5219\u57CB\u846C
     <b>1</b> [<tag:DeathRattle>]\u53CB\u65B9\u5361"
   rarity: 1

@@ -262,7 +262,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: SOUL_TRADER
-  displayName: "\u4EE5\u547D\u6362\u547D"
+  displayName: "\u5C0F\u578B\u590D\u6D3B"
   cardDesc: "\u57CB\u846C <b>1</b> \u53CB\u65B9;\u6BCF\u56DE\u5408\u4E00\u6B21,\u590D\u6D3B
     <b>2</b> \u53CB\u65B9"
   rarity: 1

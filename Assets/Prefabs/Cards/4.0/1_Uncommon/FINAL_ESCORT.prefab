@@ -52,7 +52,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: FINAL_ESCORT
-  displayName: "\u6276\u7075\u4EBA"
+  displayName: "\u8611\u83C7\u4EBA"
   cardDesc: "\u653B\u51FB;\u9057\u8A00:\u56DE\u5408\u7ED3\u675F\u524D:\u590D\u6D3B
     <b>1</b> \u5893\u5730\u6700\u9AD8\u653B\u51FB\u529B\u53CB\u65B9\u5B9E\u4F53"
   rarity: 1

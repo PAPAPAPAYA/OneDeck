@@ -139,7 +139,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: AWAKENED_REAPER
-  displayName: "\u52FE\u9B42\u4EBA"
+  displayName: "\u6D17\u8863\u673A\u4F17"
   cardDesc: "\u653B\u51FB;\u82CF\u9192:\u57CB\u846C <b>1</b> \u654C\u65B9"
   rarity: 1
   shopRollWeightMultiplier: 1

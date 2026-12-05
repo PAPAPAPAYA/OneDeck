@@ -50,7 +50,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cardID: 0
   cardTypeID: REVIVING_STRIKER
-  displayName: "\u65E0\u5934\u6B66\u751F"
+  displayName: "\u8611\u83C7\u72C2\u4EBA"
   cardDesc: "\u653B\u51FB;\u9057\u8A00:\u653B\u51FB\u6B21\u6570 <b>+1</b>,\u590D\u6D3B\u81EA\u8EAB"
   rarity: 2
   shopRollWeightMultiplier: 1

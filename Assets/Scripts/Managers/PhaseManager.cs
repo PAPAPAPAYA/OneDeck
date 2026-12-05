@@ -31,6 +31,8 @@ public class PhaseManager : MonoBehaviour
 	public IntSO playerUpgradeCapRef;
 	[Tooltip("v2 meter: run-persistent upgrade-slot purchase counter (meter card escalation + upgradeCap formula input).")]
 	public IntSO upgradeSlotPurchasesRef;
+	[Tooltip("2026-12-05 meter: run-persistent accumulated max-HP bonus from 增强 purchases (hpMax formula input).")]
+	public IntSO hpMaxPurchaseBonusRef;
 
 	// Run-ending state
 	private bool _isRunEnded;
@@ -358,6 +360,7 @@ public class PhaseManager : MonoBehaviour
 		deckSlotPurchasesRef?.ResetToDefault();
 		playerUpgradeCapRef?.ResetToDefault();
 		upgradeSlotPurchasesRef?.ResetToDefault();
+		hpMaxPurchaseBonusRef?.ResetToDefault();
 		combatFinished?.ResetToDefault();
 
 		// Reset player deck back to its default deck

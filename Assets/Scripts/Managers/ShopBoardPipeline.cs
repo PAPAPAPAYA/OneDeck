@@ -141,7 +141,7 @@ public static class ShopBoardPipeline
 		foreach (var card in combatPool)
 		{
 			var script = card.GetComponent<CardScript>();
-			if (script != null && ((script.utilityKind != EnumStorage.UtilityKind.None && script.utilityKind != EnumStorage.UtilityKind.OddsUtility) || card.GetComponentInChildren<DeckSizeIncreaseEffect>(true) != null || card.GetComponentInChildren<UpgradeCapIncreaseEffect>(true) != null))
+			if (script != null && ((script.utilityKind != EnumStorage.UtilityKind.None && script.utilityKind != EnumStorage.UtilityKind.OddsUtility) || card.GetComponentInChildren<DeckSizeIncreaseEffect>(true) != null || card.GetComponentInChildren<UpgradeCapIncreaseEffect>(true) != null || card.GetComponentInChildren<HpMaxIncreaseEffect>(true) != null))
 			{
 				combatAnomalies += script.cardTypeID + " ";
 			}
@@ -169,11 +169,11 @@ public static class ShopBoardPipeline
 	}
 
 	/// <summary>
-	/// Board-split classification: utility kinds (except OddsUtility), deck-size cards and
-	/// upgrade-slot meter cards are utility-board-only; OddsUtility is exempt and may appear
-	/// on both boards; everything else is combat-pool. Owned utility type ids are removed
-	/// before classification, so they leave both pools. Each meter card family is ceiling-
-	/// excluded by its own ceiling flag.
+	/// Board-split classification: utility kinds (except OddsUtility), deck-size cards,
+	/// upgrade-slot meter cards and HP-max meter cards are utility-board-only; OddsUtility is
+	/// exempt and may appear on both boards; everything else is combat-pool. Owned utility type
+	/// ids are removed before classification, so they leave both pools. Each meter card family
+	/// is ceiling-excluded by its own ceiling flag (the HP-max meter has no ceiling).
 	/// </summary>
 	private static void ClassifyPools(IEnumerable<GameObject> fullPool, UtilityShopBonus.Bonus bonus, bool deckSizeAtCeiling, bool upgradeCapAtCeiling, List<GameObject> combatPool, List<GameObject> utilityPool)
 	{
@@ -187,11 +187,12 @@ public static class ShopBoardPipeline
 			// a root-only GetComponent misses it and misclassifies the card into the combat pool.
 			bool isDeckSlotCard = script.GetComponentInChildren<DeckSizeIncreaseEffect>(true) != null;
 			bool isUpgradeCapCard = script.GetComponentInChildren<UpgradeCapIncreaseEffect>(true) != null;
+			bool isHpMaxCard = script.GetComponentInChildren<HpMaxIncreaseEffect>(true) != null;
 			if (deckSizeAtCeiling && isDeckSlotCard) continue;
 			if (upgradeCapAtCeiling && isUpgradeCapCard) continue;
 			if (bonus != null && bonus.ownedUtilityTypeIds != null && bonus.ownedUtilityTypeIds.Contains(script.cardTypeID)) continue;
 
-			bool utilityOnly = (script.utilityKind != EnumStorage.UtilityKind.None && script.utilityKind != EnumStorage.UtilityKind.OddsUtility) || isDeckSlotCard || isUpgradeCapCard;
+			bool utilityOnly = (script.utilityKind != EnumStorage.UtilityKind.None && script.utilityKind != EnumStorage.UtilityKind.OddsUtility) || isDeckSlotCard || isUpgradeCapCard || isHpMaxCard;
 			if (utilityOnly)
 			{
 				utilityPool.Add(card);
