@@ -189,7 +189,7 @@ Some cards carry a `life` stat (`CardScript.lifeMax`): how many times the card m
 - **R3 (Life 0)**: A card with `currentLife == 0` (or `lifeMax == 0`) is placed into the grave normally. Current behavior is unchanged.
 - **R4 (Reset)**: At round start (Start Card shuffle completes), every card in `combinedDeckZone` has `currentLife = lifeMax`. The Start Card is fixed at `lifeMax = 0`.
 - **R5 (Rest)**: Rest skips the card's trigger but **not** the life consumption or the bounce.
-- **R6 (Curses and tokens)**: Curse cards (`[curse]`, e.g. JU_ON) and rift tokens (`[次元裂缝]`) are hard-fixed to `lifeMax = 0` unless an explicit exception is approved.
+- **R6 (Curses and tokens)**: Curse cards (`[curse]`, e.g. JU_ON) and rift tokens (`[RIFT]`) are hard-fixed to `lifeMax = 0` unless an explicit exception is approved.
 - **R7 (Symmetric)**: The rules apply identically to both sides (async PVP target; recorded enemy decks are test/fallback only).
 - **R8 (Neutral)**: The Start Card never consumes life and never bounces.
 - **R9 (Stage)**: Staging a card from the grave gives it one extra reveal but does **not** restore life. The normal rule applies when the staged card returns.
@@ -311,32 +311,32 @@ The shop runs a full board-generation pipeline every time a board is produced (i
 - Combat victory pays `payday` = payCheck (12) + 2 × session number + Σ Income utility cards.
 - Reroll costs $2; each shop visit grants free rerolls = Σ FreeReroll utility cards (free rerolls still generate a board and take part in every per-board roll below).
 - Sell price = half the card's rarity price (C/U/R = 4/8/12).
-- Discount utility (碎片整理 25% / 精明 100%): every generated board (initial board + every reroll) rolls each discount spec's chance once, independently. On a hit, ONE random card on that board is discounted by the spec's percent-off (半价 = 50): the paid price rounds UP (`Ceil(price * (100 - percent) / 100)`), base price struck through. Sibling specs stack, clamped at 100 (= free, rare combo). Never accumulates across boards.
+- Discount utility (UTILITY_DISCOUNT_1 25% / UTILITY_HALFPRICE_1 100%): every generated board (initial board + every reroll) rolls each discount spec's chance once, independently. On a hit, ONE random card on that board is discounted by the spec's percent-off (半价 = 50): the paid price rounds UP (`Ceil(price * (100 - percent) / 100)`), base price struck through. Sibling specs stack, clamped at 100 (= free, rare combo). Never accumulates across boards.
 
 ### Board Composition (mixed pool by default)
 
 - `ShopManager.splitUtilityCombatBoards` (bool, default false = MIXED): the board-type roll is skipped entirely — utility and combat cards share ONE merged pool for the generic slots (`utilityBoardSlotCount` and the session utility-board-chance table are dormant; the "奇物架" UX marker never shows). Wave filters apply to the merged pool.
 - Split mode (true = legacy): every generated board rolls its type: utility ("奇物架") chance from the session table (10% session 1, 15% session 3, 20% session 5). Combat boards offer only combat cards; utility boards only utility cards (board purity). If the classified utility pool runs dry (every utility passive owned + deck-size cards ceiling-blocked), the roll falls through to combat (never a blank utility board). OddsUtility cards sit in BOTH pools (the merge in mixed mode reference-dedups them so their weight does not double).
-- ODDS cards no longer touch the board-type roll in either mode (2026-09-11): 深处 (ODDS_1) = the visit's FIRST board is guaranteed to CONTAIN 1 utility card (appended reserved slot, `firstBoardOnly`); 自审 (ODDS_2) = 25% per generated board to append 1 extra utility card. Both go through the reserved-slot pipeline below.
-- Chance extra slots (2026-09-14): 过载 (OPTION_P_1) = 25% per generated board (independent roll, unconfigured ≤0 falls back to 25) to grow the generic slot count by 1 — applies in both modes and to both board types; rerolls re-roll the chance. Unconditional sibling: 明晰 (OPTION_1, Uncommon since 2026-09-14) always +1. Both stack with each other (own-once keeps each at one copy).
+- ODDS cards no longer touch the board-type roll in either mode (2026-09-11): UTILITY_ODDS_1 = the visit's FIRST board is guaranteed to CONTAIN 1 utility card (appended reserved slot, `firstBoardOnly`); UTILITY_ODDS_2 = 25% per generated board to append 1 extra utility card. Both go through the reserved-slot pipeline below.
+- Chance extra slots (2026-09-14): UTILITY_OPTION_P_1 = 25% per generated board (independent roll, unconfigured ≤0 falls back to 25) to grow the generic slot count by 1 — applies in both modes and to both board types; rerolls re-roll the chance. Unconditional sibling: UTILITY_OPTION_1 (Uncommon since 2026-09-14) always +1. Both stack with each other (own-once keeps each at one copy).
 
 ### Guaranteed Slots (概率保底)
 
 - Probability model (2026-09-11 rework; no cadence, no pity): every generated board rolls each reserved spec's chance once, independently. Unconfigured chance (≤0) falls back to the default 25%; 100 = every board.
-- Current values: 裂变 (SLOT_U_1) 25% → 1 Uncommon; 癫狂 (SLOT_R) 25% → 1 Rare; 升级 (SLOT_U_2) 100% → 1 Uncommon; tag slots (清醒 / 增生 / 感染) 25% → 1 card carrying the given tag.
+- Current values: UTILITY_SLOT_U_1 25% → 1 Uncommon; UTILITY_SLOT_R 25% → 1 Rare; UTILITY_SLOT_U_2 100% → 1 Uncommon; tag slots (UTILITY_TAG_AWAKEN / UTILITY_TAG_CURSE / UTILITY_TAG_REVIVE) 25% → 1 card carrying the given tag.
 - Reserved slots append on top and never displace generic slots; they bypass rarity weights.
 - Candidates: mixed mode draws from the merged pool; split mode keeps board purity (rarity/tag specs from the classified board pool; utility-card promises always from the utility pool). Utility-board drought → any-rarity weighted fallback (still utility-only); combat/mixed drought → the slot is skipped (no compensation).
 
 ### Utility Passives (被动 utility 卡)
 
 - A utility passive occupies NO deck slot while held (`occupiesDeckSlot` = false, 2026-09-14): it skips the buy-capacity check entirely. It stays a physical deck card (`physicalDeckCard`): shown in the shop deck band, sellable, and still instantiated into the combat deck, where it reveals as an inert card (this corrects the older "never reveals in combat" claim, which never matched the code — `GatherDecks` only filters `physicalDeckCard`). Its shop effect applies the whole time it is in the deck; selling removes the effect. Owning a copy removes it from utility-board offers (one copy per kind).
-- Baseline growth (independent of utility cards): deckSize = 3 + 1 × session + slot purchases (ceiling 16); hpMax = base + 2 × session + Σ deck HP passives + 增强 purchases; payday see above.
+- Baseline growth (independent of utility cards): deckSize = 3 + 1 × session + slot purchases (ceiling 16); hpMax = base + 2 × session + Σ deck HP passives + SYSTEM_INCREASE_HP_MAX purchases; payday see above.
 - Deck-slot meter card (卡位扩张): +1 deck size per purchase, consumed on purchase, price escalates (4 + 2 × purchases this run), stops being offered at the ceiling.
-- HP-max meter card (增强): +8 max HP per purchase, repeatable (no ceiling), consumed on purchase; the run-persistent purchase bonus is added by the shop-entry hpMax formula (same self-exile path as the deck-slot meter).
+- HP-max meter card (SYSTEM_INCREASE_HP_MAX): +8 max HP per purchase, repeatable (no ceiling), consumed on purchase; the run-persistent purchase bonus is added by the shop-entry hpMax formula (same self-exile path as the deck-slot meter).
 
 ### Waves (潮汐)
 
-- Creature/Spell wave utilities (实体化 / 窥探): each board generation rolls 25% that the generic offers become all-creatures / all-non-creatures — merged pool in mixed mode, combat board's generic slots only in split mode (creature judged first and wins on a hit). Guaranteed slots are unaffected; an empty filtered pool falls back to the unfiltered pool (a wave never blanks the shop).
+- Creature/Spell wave utilities (UTILITY_CREATURES_1 / UTILITY_SPELLS_1): each board generation rolls 25% that the generic offers become all-creatures / all-non-creatures — merged pool in mixed mode, combat board's generic slots only in split mode (creature judged first and wins on a hit). Guaranteed slots are unaffected; an empty filtered pool falls back to the unfiltered pool (a wave never blanks the shop).
 
 ---
 
@@ -363,18 +363,18 @@ The 3.0 card pool is divided into four thematic categories. Each category has di
 
 ### 2. Conjure (次元 / 召唤)
 
-**Core Theme**: Creating and consuming "Rift" (`次元裂缝`) tokens as a resource.
+**Core Theme**: Creating and consuming "Rift" (`RIFT`) tokens as a resource.
 
 **Key Mechanics**:
 
-- **Rift Tokens**: Temporary cards (`次元裂缝`) that are Minions and can be exiled as a cost.
-- **Minion Cost**: Many Conjure cards require exiling a `[次元裂缝]` as a prerequisite.
+- **Rift Tokens**: Temporary cards (`RIFT`) that are Minions and can be exiled as a cost.
+- **Minion Cost**: Many Conjure cards require exiling a `[RIFT]` as a prerequisite.
 - **Exile Synergy**: Some cards have Linger effects that trigger when friendly cards are exiled.
 
 **Example Behaviors**:
 
-- Generate `[次元裂缝]` tokens.
-- Consume `[次元裂缝]` to deal damage, stage friendly cards, or bury enemies.
+- Generate `[RIFT]` tokens.
+- Consume `[RIFT]` to deal damage, stage friendly cards, or bury enemies.
 - Linger effects that trigger on friendly exile.
 
 ### 3. Curse (诅咒)
