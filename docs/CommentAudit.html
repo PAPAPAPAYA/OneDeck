@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneDeck 注释必要性审计</title>
+<style>
+	:root {
+		--bg: #101014; --card: #1a1a21; --card2: #20202a; --line: #2c2c38;
+		--tx: #e8e8ee; --tx2: #9a9aa8; --tx3: #6c6c7a;
+		--keep: #51cf66; --del: #ff6b6b; --rewrite: #ffa94d; --code: #4dabf7; --ask: #e599f7;
+		--warn: #ffd43b;
+	}
+	* { box-sizing: border-box; }
+	body { margin: 0; background: var(--bg); color: var(--tx); font: 14px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+	.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+	h1 { font-size: 22px; margin: 0 0 4px; }
+	h2 { font-size: 15px; margin: 26px 0 10px; display: flex; align-items: center; gap: 8px; }
+	h2 .cnt { color: var(--tx3); font-weight: 400; font-size: 13px; }
+	h2 .bar { flex: 1; height: 1px; background: var(--line); }
+	.meta { color: var(--tx2); font-size: 12.5px; margin-bottom: 6px; }
+	details.advice { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; margin-bottom: 10px; }
+	details.advice summary { cursor: pointer; font-weight: 600; }
+	details.advice ol, details.advice ul { margin: 8px 0 4px; padding-left: 22px; color: var(--tx2); }
+	details.advice li { margin: 5px 0; }
+	details.advice b { color: var(--tx); }
+	.stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+	.stat { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 14px; font-size: 13px; color: var(--tx2); }
+	.stat b { color: var(--tx); font-size: 14px; }
+	.stat.v-d b { color: var(--del); } .stat.v-r b { color: var(--rewrite); } .stat.v-x b { color: var(--code); } .stat.v-a b { color: var(--ask); } .stat.v-k b { color: var(--keep); }
+	.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+	.chip { cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 14px; font-size: 13px; user-select: none; }
+	.chip:hover { border-color: var(--tx2); }
+	.chip .n { opacity: .75; font-size: 12px; margin-left: 4px; }
+	.chip.off { opacity: .35; }
+	.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 6px; }
+	select, input { background: var(--card); color: var(--tx); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font-size: 13px; outline: none; }
+	input { flex: 1; min-width: 220px; }
+	.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
+	.r1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+	.t { font-weight: 700; font-size: 14.5px; color: var(--tx); text-decoration: none; }
+	.t:hover { text-decoration: underline; }
+	.cnt { color: var(--tx3); font-size: 12px; }
+	.badge { border-radius: 4px; padding: 1px 8px; font-size: 11.5px; font-weight: 700; color: #101014; white-space: nowrap; }
+	.st-audited { background: var(--rewrite); } .st-clean { background: var(--keep); } .st-applied { background: var(--code); } .st-pending { background: #868e96; } .st-skipped { background: var(--ask); }
+	.vc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+	.b { display: inline-block; border-radius: 4px; padding: 1px 8px; font-size: 11.5px; font-weight: 700; color: #101014; white-space: nowrap; }
+	.b.k { background: var(--keep); } .b.d { background: var(--del); } .b.r { background: var(--rewrite); } .b.x { background: var(--code); } .b.a { background: var(--ask); }
+	.b.z { opacity: .3; }
+	.note { color: var(--tx2); font-size: 13px; margin: 4px 0 8px; }
+	.note2 { color: var(--tx3); font-size: 13px; margin: 4px 0; }
+	.fds { margin: 0; padding: 0; list-style: none; }
+	.fd { margin: 8px 0; padding: 8px 10px; background: var(--card2); border-radius: 8px; }
+	.fh { display: flex; align-items: center; gap: 8px; }
+	.ln { font-family: Consolas, monospace; color: var(--tx3); font-size: 12px; white-space: nowrap; }
+	.q { display: block; font-family: Consolas, "Microsoft YaHei", monospace; color: var(--tx2); font-size: 12px; margin: 5px 0; white-space: pre-wrap; word-break: break-all; }
+	.why { font-size: 13px; margin: 3px 0; }
+	.fix, .xx { font-size: 13px; color: var(--tx2); margin-top: 3px; }
+	.fix b, .xx b { color: var(--code); margin-right: 6px; }
+	.xx { margin-top: 10px; }
+	.xx ul { margin: 4px 0 0; padding-left: 18px; }
+	.xx li { margin: 3px 0; }
+	.keeps { margin-top: 10px; }
+	.keeps summary { cursor: pointer; font-size: 13px; color: var(--keep); }
+	.keeps ul { margin: 4px 0 0; padding-left: 8px; list-style: none; color: var(--tx2); font-size: 13px; }
+	.keeps li { margin: 3px 0; }
+	code.i { font-family: Consolas, monospace; background: #26262f; padding: 0 4px; border-radius: 3px; font-size: 12.5px; color: var(--tx); }
+	.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+	.tbl th, .tbl td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+	.tbl th { color: var(--tx3); font-weight: 600; position: sticky; top: 0; background: var(--bg); }
+	.tbl td.n, .tbl th.n { text-align: right; font-variant-numeric: tabular-nums; }
+	.tbl td.f { max-width: 430px; overflow: hidden; text-overflow: ellipsis; }
+	.tbl td.f .dir { color: var(--tx3); }
+	.tbl tr.done td { background: rgba(81, 207, 102, .05); }
+	.tbl .pend { color: var(--tx3); }
+	.tag { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 11px; color: var(--tx2); margin-right: 3px; }
+	.tag.w { color: var(--warn); border-color: var(--warn); }
+	.num-d { color: var(--del); font-weight: 700; } .num-r { color: var(--rewrite); font-weight: 700; } .num-x { color: var(--code); font-weight: 700; } .num-a { color: var(--ask); font-weight: 700; }
+	.empty { color: var(--tx3); text-align: center; padding: 40px 0; }
+	footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--tx2); font-size: 12.5px; }
+	footer ul { margin: 6px 0; padding-left: 20px; }
+	footer li { margin: 3px 0; }
+	a { color: var(--code); }
+</style>
+</head>
+<body>
+<div class="wrap">
+	<h1>OneDeck 注释必要性审计</h1>
+	<div class="meta">建立于 2026-12-05 · 基线提交 <code class="i">aec45524</code>(行号以此为准)· 范围:<code class="i">Assets/Scripts</code> + <code class="i">Assets/DevLog.cs</code> 共 276 个第一方脚本(DOTween / MilkShake / TutorialInfo 不在内)</div>
+	<div class="meta">只读审计,不改任何 <code class="i">.cs</code>;要落地删除 / 改写 / 改名,需要你明确说「修改代码」。</div>
+
+	<details class="advice" open>
+		<summary>裁决记录(2026-12-05,四条已拍板,口径按此执行)</summary>
+		<ol>
+			<li><b>注释门槛加严:「本方法看不出才留」。</b>原门槛「名字看不出」升级为:读遍整个方法体(名字+代码)能重建的信息一律不留——兜底、空值返回、单位、循环方向、分支语义都算看得出。仍算「看不出」的只有三类:①决策理由(取舍、否决案、来源指针);②外部语境(引擎 / Unity 行为、其它文件的行为、跨方法不变量、资产侧约束);③防误读护栏(看着多余 / 可疑但实际不可删——方法体本身不携带「这行不能动」的信息,人和 AI 做"好心简化"时全靠它拦)。AI 时代这条更成立:模型能秒读方法体重建 what,重建不了 why。已按新口径复核首批,20 块改判(保留 70→50)。</li>
+			<li><b>中文注释 = 全部英文化。</b>引用的规格术语用项目英文词(实体=creature、现象=phenomenon、被动=passive),裁决原话转述成英文。落地是代码修改,等「修改代码」令;在那之前「中文」标记只作提示。</li>
+			<li><b>VISUAL-FIX 块 = 搁置。</b>用户将单独统一过一遍,本审计不判其去留、不给修改建议(已列为保留的维持保留)。</li>
+			<li><b>日期 = 不写。</b>改动日期查提交历史即可,注释里的日期戳与变更史全删;唯一例外:plan / 文档<b>文件名里</b>携带的日期(如 plan-…-2026-09-21.md)是指针的一部分,保留。</li>
+		</ol>
+	</details>
+
+	<details class="advice">
+		<summary>判定口径(逐条注释怎么判)</summary>
+		<ul>
+			<li><b>保留</b> — <b>本方法体看不出</b>的信息(2026-12-05 加严,原为「名字看不出」):决策理由(取舍、否决案、踩过的坑);外部语境(引擎 / Unity 行为、其它文件的行为、跨方法不变量、<code class="i">reset = false</code> 这类资产侧约束);防误读护栏(看着多余 / 可疑但实际不可删);指向设计稿 / plan / 文档的来源指针。方法体里读得到的(兜底、空值返回、单位、循环方向、分支语义)一律不留。</li>
+			<li><b>删除</b> — 复述:把下一行代码、方法名、字段名扩写成句子;变更史:讲「以前怎样 / 何时改的」;日期戳:改动日期查提交历史即可(plan / 文档<b>文件名里</b>的日期是指针的一部分,保留);墓碑:描述已经被删掉的代码;噪音:分区横幅、没有信息的占位句;重复:同一件事在多处各写一遍;过期:与当前代码 / 资产不符(最危险的一类,不如没有——AI 会信注释,过期注释现在还会把自动改动带偏)。</li>
+			<li><b>改写</b> — 有价值但表达有问题:太长、混进了复述、措辞有歧义、示例不准、放错了位置。每条给出改写后的文本。</li>
+			<li><b>转为代码</b> — 注释之所以存在,是因为代码没说清:改名、提取命名方法、用特性代替说明。注释随之消失。</li>
+			<li><b>待裁决</b> — 去留需要你拍板。</li>
+			<li><b>顺带发现</b> — 不属于注释,但审读时顺着注释查实的东西(过期注释牵出的代码 / 资产问题、该有而没有的 why)。不计入五类计数。</li>
+		</ul>
+		<ul>
+			<li>计数单位是「注释块」:连续的 <code class="i">//</code> 行算一块,<code class="i">/* */</code> 算一块,跟在代码后面的尾注释各算一块。</li>
+			<li>标记列:中文 = 含 CJK 字符;日期 = 含 20YY-MM-DD;VF = VISUAL-FIX 块;疑码 = 疑似被注释掉的代码(启发式,未逐条核对)。</li>
+			<li>「保留」的块不逐条列出,每个脚本只列代表例,说明它为什么必要。</li>
+		</ul>
+	</details>
+
+	<div class="stats" id="stats"></div>
+	<div class="chips" id="folders"></div>
+	<div class="controls">
+		<select id="statusSel">
+			<option value="all">全部状态</option>
+			<option value="flagged">有待处理项</option>
+			<option value="audited">已检查</option>
+			<option value="clean">无需改动</option>
+			<option value="pending">未检查</option>
+		</select>
+		<select id="sortSel">
+			<option value="path">按路径</option>
+			<option value="blocks">按注释块数</option>
+			<option value="density">按注释密度</option>
+		</select>
+		<input id="search" type="search" placeholder="搜索路径 / 结论 / 原文…">
+	</div>
+
+	<h2>已审脚本 · 逐条发现 <span class="cnt" id="cntAudited"></span><span class="bar"></span></h2>
+	<div id="audited"></div>
+
+	<h2>全量清单 <span class="cnt" id="cntAll"></span><span class="bar"></span></h2>
+	<div id="list"></div>
+
+	<footer>
+		<b>维护方法</b>
+		<ul>
+			<li>继续审计:读完整脚本后,在页尾 <code class="i">&lt;script id="audit"&gt;</code> 的 JSON 里按同样结构追加一条(键 = 相对仓库根的路径)。未审的脚本不需要条目。</li>
+			<li>条目字段:<code class="i">st</code> 状态(audited 已检查 / clean 无需改动 / applied 已处理 / skipped 搁置);<code class="i">n</code> 一句话结论;<code class="i">c</code> 五类计数,合计必须等于该文件的注释块数;<code class="i">f</code> 逐条发现(<code class="i">v</code> 判定 / <code class="i">l</code> 起始行 / <code class="i">e</code> 结束行 / <code class="i">ls</code> 同型其它行 / <code class="i">q</code> 原文 / <code class="i">w</code> 理由 / <code class="i">f</code> 建议);<code class="i">k</code> 保留代表例;<code class="i">x</code> 顺带发现。</li>
+			<li>改完代码后刷新清单数字:<code class="i">python tools/scripts/comment_audit_stats.py --inject docs/CommentAudit.html</code>。</li>
+			<li>清单行格式:<code class="i">[路径, 行数, 纯注释行, 尾注行, 注释块, doc块, 块注释, 含中文块, 含日期块, TODO块, VISUAL-FIX块, 引用文档块, 疑似代码行, 横幅行, 空注释行]</code>。</li>
+			<li>行号对应基线提交。代码改动落地后旧行号会漂移,届时以处理状态为准。</li>
+		</ul>
+	</footer>
+</div>
+
+<script type="application/json" id="inventory">
+/*INVENTORY-BEGIN*/[["Assets/DevLog.cs",722,655,0,29,0,0,2,2,0,0,5,6,0,0],["Assets/Scripts/Card/CardEventTrigger.cs",30,1,4,5,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Card/CardScript.cs",1064,276,0,65,52,0,6,7,0,0,3,7,0,0],["Assets/Scripts/Card/CostNEffectContainer.cs",469,103,15,68,11,0,1,2,0,1,0,0,0,0],["Assets/Scripts/Editor/AddADividerToCostNEffectScript.cs",12,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/BuildConfigValidator.cs",409,24,0,5,5,0,0,0,0,0,0,1,0,1],["Assets/Scripts/Editor/BuildIsolatedDataDir.cs",62,9,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/CardTypeIDValidator.cs",57,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/DamageFloaterPresenterEditor.cs",146,20,0,4,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Headless/BudgetTripReport.cs",127,39,0,19,14,0,0,1,0,0,7,0,0,0],["Assets/Scripts/Editor/Headless/ComboMinimizer.cs",250,50,0,16,11,0,1,2,0,0,2,0,0,0],["Assets/Scripts/Editor/Headless/HeadlessCombatRig.cs",580,86,0,27,12,0,1,3,0,0,1,0,0,0],["Assets/Scripts/Editor/Headless/InfinityAttribution.cs",123,28,0,5,5,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Headless/InfinityAttributionProcessor.cs",126,32,0,9,6,0,0,2,0,0,5,1,0,0],["Assets/Scripts/Editor/Headless/InfinityBatchScan.cs",909,134,0,45,28,0,0,4,0,0,11,2,0,4],["Assets/Scripts/Editor/Headless/LoopReport.cs",247,70,0,20,18,0,0,2,0,0,7,1,0,0],["Assets/Scripts/Editor/Headless/RunBudgetSim.cs",329,77,0,21,11,0,2,2,0,0,5,0,0,0],["Assets/Scripts/Editor/Headless/TestManagerLogSilencer.cs",83,13,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/ParticleRenderQueueGuard.cs",79,13,0,4,2,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/RaiseGameEventButton.cs",19,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AddTempCardTests.cs",208,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AfterShuffleTimingTests.cs",216,22,0,14,1,0,0,1,0,0,0,1,0,0],["Assets/Scripts/Editor/Tests/ArrangementCycleDetectorTests.cs",597,105,2,23,6,0,1,4,0,0,8,2,0,0],["Assets/Scripts/Editor/Tests/AttackAttributeConsistencyTests.cs",169,13,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackBuffConsistencyTests.cs",204,16,0,7,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackDisplayMaskedCardTests.cs",158,22,5,14,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackDisplaySnapshotTests.cs",152,12,5,11,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackEffectTests.cs",358,10,5,9,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackResolverSourceTests.cs",300,9,12,16,1,0,2,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackTimesGiverEffectTests.cs",274,9,2,6,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/Batch3ResolverTermTests.cs",102,7,6,8,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/BuryStageSelectorTests.cs",513,25,11,25,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardDescDisplayKeyTests.cs",104,6,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardManipulationTests.cs",114,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardRefTooltipBlocksTests.cs",686,53,1,21,8,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardSelectorSolverTests.cs",480,24,5,23,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CardTriggerOrderTests.cs",123,11,0,5,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardWinRateDrawTests.cs",203,11,0,3,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatBudgetHardStopTests.cs",91,8,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatCompletionGateTests.cs",379,44,0,28,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatFlowTests.cs",128,4,0,2,0,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Editor/Tests/CombatInfoDisplayerDeltaCommitTests.cs",166,33,7,17,1,0,0,2,0,2,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatIntegrationTests.cs",191,23,0,20,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CombatOutcomeTests.cs",67,6,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatPerCardStatsTrackerTests.cs",495,20,7,17,3,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ConsumeStatusEffectTests.cs",276,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CostCheckTests.cs",145,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CostResultPresenterTests.cs",48,4,0,2,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CurseSummonerPrefabSmokeTests.cs",152,19,0,3,3,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DamageFloaterTimelineTests.cs",75,12,5,10,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeathAbortPlaybackTests.cs",269,41,0,14,1,0,0,1,0,1,0,0,0,1],["Assets/Scripts/Editor/Tests/DeckArcLoopLayoutTests.cs",211,20,1,10,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeckCascadeLayoutTests.cs",245,34,1,23,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeckFloatStackLayoutTests.cs",227,32,1,22,1,0,0,1,0,0,1,2,0,0],["Assets/Scripts/Editor/Tests/DeckSlotMeterTests.cs",65,6,1,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DuplicateSlotCountTests.cs",146,8,0,3,1,0,0,1,0,0,0,1,0,0],["Assets/Scripts/Editor/Tests/EffectChainTests.cs",205,8,0,6,0,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/EnemyDamagingTargetFilterTests.cs",140,8,1,3,1,0,1,2,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/EnemyPlateHandoffTests.cs",62,16,0,4,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ExileEffectSelectorTests.cs",241,12,3,8,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ExileEffectTests.cs",206,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/FatigueWildcardReviveTests.cs",97,7,4,5,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ForcedConclusionSettleTests.cs",149,28,0,11,3,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/GameColorPaletteWiringTests.cs",163,27,0,6,1,0,0,2,0,0,0,2,0,1],["Assets/Scripts/Editor/Tests/HPAlterEffectTests.cs",293,3,1,4,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HPNumericCounterTests.cs",82,12,0,5,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/HeadlessCombatRigParityTests.cs",134,15,0,5,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HeadlessCombatTestFixture.cs",541,62,0,31,12,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HpMaxMeterTests.cs",79,5,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/InfiniteDeckTerminationTests.cs",421,119,1,25,9,0,1,3,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/InfinityBatchScanTests.cs",334,23,0,14,1,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/InfinityPipelineTests.cs",330,49,0,17,5,0,0,4,0,0,7,0,0,0],["Assets/Scripts/Editor/Tests/InfinityRingReproducerTests.cs",97,17,0,3,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/InfinitySpecimenTests.cs",50,9,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/InfinityTripJournalTests.cs",146,12,0,4,2,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/IntSOBasedEffectFactionTests.cs",576,5,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/LingerAutomatonTests.cs",50,7,0,2,1,0,2,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/LoopReportUploaderTests.cs",172,15,0,5,1,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/NetClientBatchATests.cs",235,10,2,8,1,0,0,0,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/OpponentDeckCacheTests.cs",487,40,10,34,2,0,1,1,0,0,4,0,0,0],["Assets/Scripts/Editor/Tests/OpponentKeyCardSelectorTests.cs",170,13,2,6,1,0,1,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectPageDwellTests.cs",121,19,0,3,1,0,0,3,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectPageKeyCardTests.cs",99,8,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectReservationTests.cs",143,11,1,4,1,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/PassiveCardTests.cs",277,30,3,15,2,0,1,2,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/PhaseFlightPlannerTests.cs",181,51,3,29,1,0,0,6,0,1,2,0,0,0],["Assets/Scripts/Editor/Tests/PhaseManagerOutcomeTests.cs",186,13,1,5,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/PowerReactionEffectTests.cs",162,3,2,5,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ReactiveChainTests.cs",377,41,2,30,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/RecorderAnimationPlayerTests.cs",368,8,0,2,0,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Editor/Tests/ReviveEffectSelectorTests.cs",367,25,2,14,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ReviveEffectTests.cs",239,14,0,4,2,0,0,2,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ReviveOncePerRoundGateTests.cs",323,25,3,15,2,0,1,2,0,0,5,0,0,0],["Assets/Scripts/Editor/Tests/ReviveOncePerRoundPrefabTests.cs",174,13,0,3,1,0,1,3,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/RngDeterminismTests.cs",137,7,1,4,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/RoundEndAndBurialCountersTests.cs",226,15,1,4,1,0,0,2,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/RunBudgetSimTests.cs",158,36,0,8,2,0,0,3,0,0,4,1,0,0],["Assets/Scripts/Editor/Tests/RunRecorderTests.cs",332,18,0,13,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ShieldAlterTests.cs",55,2,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ShopBoardPipelineTests.cs",650,41,22,42,1,0,0,3,0,0,2,0,1,0],["Assets/Scripts/Editor/Tests/ShopRarityWeightSOTests.cs",64,4,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ShopSectionPanelsTests.cs",138,15,0,4,1,0,0,2,0,2,1,0,0,0],["Assets/Scripts/Editor/Tests/ShopStatsManagerTests.cs",107,7,0,2,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/StatsSnapshotUploaderTests.cs",154,14,0,7,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/StatusEffectTests.cs",320,3,0,3,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/Step5BatchBEngineTests.cs",702,26,14,32,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ThroneZoneTests.cs",120,4,12,13,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/TransferStatusEffectEffectTests.cs",273,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/UpgradeCapMeterTests.cs",82,5,1,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UpgradeSlotCountTests.cs",118,9,0,4,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UploadOutboxTests.cs",259,15,0,4,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/UsernameRegistrationPanelTests.cs",26,5,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UtilityShopBonusTests.cs",349,27,0,24,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ValueTrackerEffectTests.cs",221,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/VisualsCallTests.cs",91,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/AddTempCard.cs",188,22,8,22,3,0,1,0,0,0,0,2,0,0],["Assets/Scripts/Effects/AddTextEffect.cs",49,12,0,4,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/AttackEffect.cs",210,64,0,13,10,0,3,3,0,0,1,1,0,0],["Assets/Scripts/Effects/AttackResolverSource.cs",257,51,0,16,16,0,9,0,0,0,0,0,0,1],["Assets/Scripts/Effects/AttackTimesGiverEffect.cs",188,61,0,12,8,0,7,1,0,1,0,0,0,0],["Assets/Scripts/Effects/BuriedCreatureAttackEffect.cs",30,13,0,3,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/BuryEffect.cs",771,132,22,64,13,0,5,10,0,3,0,1,0,0],["Assets/Scripts/Effects/CardManipulationEffect.cs",298,40,0,18,10,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/CardSelector.cs",76,16,4,7,2,0,0,1,0,0,2,2,0,0],["Assets/Scripts/Effects/CardSelectorSolver.cs",241,48,4,9,4,0,0,2,0,0,1,0,0,2],["Assets/Scripts/Effects/ChangeCardTarget.cs",24,0,2,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/ChangeHpAlterAmountEffect.cs",21,2,1,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/CurseEffect.cs",591,129,0,61,15,0,3,3,0,2,0,9,0,0],["Assets/Scripts/Effects/DeathrattleTriggerEffect.cs",71,16,1,4,2,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/EffectScript.cs",658,147,0,42,10,0,1,7,0,5,1,2,0,0],["Assets/Scripts/Effects/ExileEffect.cs",474,64,5,33,6,0,1,1,0,1,1,2,0,0],["Assets/Scripts/Effects/GravePuppeteerEffect.cs",62,9,0,2,1,0,2,1,0,0,0,0,0,0],["Assets/Scripts/Effects/GraveRobberEffect.cs",31,10,1,3,1,0,1,2,0,0,0,0,0,0],["Assets/Scripts/Effects/HPAlterEffect.cs",735,183,24,76,30,0,0,4,0,2,0,1,0,0],["Assets/Scripts/Effects/MassSacrificeEffect.cs",29,8,0,1,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/PrintEffect.cs",12,1,0,1,0,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Effects/ReviveEffect.cs",450,93,9,36,16,0,3,3,0,0,3,0,0,0],["Assets/Scripts/Effects/RiftOverrideAwareReviveEffect.cs",43,13,0,3,2,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/ShieldAlterEffect.cs",50,4,6,7,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StageEffect.cs",656,97,18,56,11,0,1,4,0,2,1,1,0,0],["Assets/Scripts/Effects/StartCardShuffleEffect.cs",128,25,0,15,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/AttackGainReactionEffect.cs",60,17,0,3,3,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs",379,75,3,22,13,0,11,7,0,0,0,1,0,0],["Assets/Scripts/Effects/StatusEffect/ConsumeStatusEffect.cs",332,58,7,37,4,0,3,5,0,2,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/HeartChangeEffect.cs",10,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/InfectionEffect.cs",10,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/ManaAlterEffect.cs",31,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/PowerReactionEffect.cs",30,4,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/StatusEffectAmplifierEffect.cs",40,9,0,2,1,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/StatusEffectGiverEffect.cs",427,31,0,9,3,0,0,2,0,1,0,0,0,0],["Assets/Scripts/Effects/TransferStatusEffectEffect.cs",636,95,3,67,11,0,2,0,0,0,0,4,0,0],["Assets/Scripts/Effects/ValueSetterEffect.cs",23,6,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/shop/DeckSizeIncreaseEffect.cs",31,9,0,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Effects/shop/HpMaxIncreaseEffect.cs",32,8,1,3,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/shop/UpgradeCapIncreaseEffect.cs",30,9,0,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/AnimationRequest.cs",145,73,2,16,11,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Managers/AnimationStateTracker.cs",135,23,0,9,4,1,0,0,0,0,0,2,0,0],["Assets/Scripts/Managers/AttackAnimationManager.cs",651,132,4,66,19,0,0,5,0,4,0,1,0,0],["Assets/Scripts/Managers/CardFactory.cs",179,54,0,15,5,0,0,0,0,0,0,5,0,1],["Assets/Scripts/Managers/CardIDRetriever.cs",29,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CardTriggerOrderManager.cs",88,14,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatAnimationSpeed.cs",22,10,0,3,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatArrangementCycleDetector.cs",253,67,0,19,18,0,0,2,0,0,5,0,0,0],["Assets/Scripts/Managers/CombatBudgetGuard.cs",191,43,0,15,13,0,0,1,0,0,1,2,0,0],["Assets/Scripts/Managers/CombatFuncs.cs",77,3,0,3,0,0,0,0,0,0,0,2,0,0],["Assets/Scripts/Managers/CombatInfoDisplayer.cs",387,70,4,25,8,0,0,1,0,2,1,2,0,0],["Assets/Scripts/Managers/CombatLog.cs",52,13,0,4,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatManager.cs",1487,338,12,149,30,0,3,16,0,8,7,10,0,1],["Assets/Scripts/Managers/CombatOutcome.cs",52,23,0,6,6,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/CombatStartCardGiver.cs",108,23,0,16,3,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/CombatStatsLogger.cs",248,31,0,24,1,0,0,0,0,0,0,14,0,0],["Assets/Scripts/Managers/CostResultPresenter.cs",39,13,0,4,2,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Managers/DeckTester.cs",107,4,0,1,0,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/EffectChainManager.cs",378,69,10,31,5,0,0,6,0,0,2,0,0,0],["Assets/Scripts/Managers/EffectRecorder.cs",37,14,0,3,3,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Managers/EnumStorage.cs",126,13,2,6,0,0,1,4,0,0,2,0,0,0],["Assets/Scripts/Managers/GameEventListener.cs",34,1,0,1,0,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Managers/GameEventStorage.cs",75,2,30,32,0,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/ICombatVisuals.cs",267,132,0,32,32,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Managers/InfinityTripJournal.cs",108,29,0,9,9,0,0,2,0,0,4,0,0,0],["Assets/Scripts/Managers/NullCombatVisuals.cs",226,5,1,3,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/NullCombatVisualsBehaviour.cs",119,5,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/PhaseManager.cs",646,119,5,64,5,0,1,12,0,0,19,2,0,0],["Assets/Scripts/Managers/PhaseTransitionDriver.cs",1230,413,3,86,31,0,4,28,0,8,15,7,0,2],["Assets/Scripts/Managers/RecorderAnimationPlayer.cs",1671,353,3,82,17,0,0,18,0,18,0,7,0,0],["Assets/Scripts/Managers/RngService.cs",312,54,5,29,20,0,0,2,0,0,1,1,0,0],["Assets/Scripts/Managers/ShopBoardPipeline.cs",317,84,2,20,8,0,1,4,0,0,1,5,0,0],["Assets/Scripts/Managers/ShopManager.cs",729,165,22,75,17,1,0,7,0,0,7,46,0,1],["Assets/Scripts/Managers/ShopStatsManager.cs",592,115,6,55,23,0,0,1,0,0,5,16,0,1],["Assets/Scripts/Managers/ShuffleOrderOverride.cs",21,4,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/StartingCardManager.cs",99,24,0,13,4,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/TestManager.cs",494,51,0,16,5,0,0,3,0,0,3,1,0,0],["Assets/Scripts/Managers/TutorialManager.cs",132,21,0,5,5,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/UtilityFuncManagerScript.cs",152,38,1,11,5,0,0,1,0,0,1,4,0,1],["Assets/Scripts/Managers/UtilityShopBonus.cs",274,62,0,21,17,0,0,3,0,0,2,5,0,0],["Assets/Scripts/Managers/ValueTrackerManager.cs",389,44,4,27,8,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/WriteRead/CardWinRateData.cs",65,16,0,9,7,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Managers/WriteRead/CardWinRateTracker.cs",455,90,0,40,14,1,0,0,0,0,3,15,0,1],["Assets/Scripts/Managers/WriteRead/CombatPerCardStatsTracker.cs",360,93,3,34,30,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/WriteRead/DeckData.cs",36,10,0,7,7,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/WriteRead/DeckSaver.cs",592,142,10,73,21,0,0,1,0,0,12,11,0,0],["Assets/Scripts/Managers/WriteRead/EnemyDeckRecorder.cs",235,9,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Net/CardCatalogUploader.cs",180,26,0,7,5,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Net/CombatCompletionGate.cs",45,18,0,5,5,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Net/DeckNetworkClient.cs",127,10,0,5,5,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Net/LoopReportUploader.cs",44,18,0,3,3,0,0,1,0,0,1,0,0,1],["Assets/Scripts/Net/NetDtos.cs",305,49,0,26,26,0,0,0,0,0,6,0,0,0],["Assets/Scripts/Net/NetTime.cs",16,7,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Net/OpponentDeckCache.cs",500,91,0,35,25,0,0,1,0,0,9,0,0,0],["Assets/Scripts/Net/PlayerIdentity.cs",140,22,0,9,8,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Net/RunRecorder.cs",424,51,2,32,13,0,0,0,0,0,2,1,0,0],["Assets/Scripts/Net/ServerConfig.cs",117,20,0,6,5,0,0,1,0,0,4,0,0,0],["Assets/Scripts/Net/StatsSnapshotUploader.cs",125,16,0,6,5,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Net/UploadOutbox.cs",340,55,0,17,13,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Net/UsernameRegistrationPanel.cs",300,26,1,13,6,0,0,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/BoolSO.cs",22,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTooltipDatabaseSO.cs",67,14,0,2,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTriggerOrderConfig.cs",27,8,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTypeTooltipDatabaseSO.cs",84,18,0,4,4,0,1,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/ColorSO.cs",44,12,0,5,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CostCheckResult.cs",45,21,0,6,6,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/DeckSO.cs",33,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/GameColorPalette.cs",184,30,23,36,3,0,0,5,0,0,2,1,0,0],["Assets/Scripts/SOScripts/GameEvent.cs",123,7,1,8,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/GamePhaseSO.cs",18,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/IntSO.cs",23,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/PhaseTransitionConfigSO.cs",97,10,0,3,3,0,0,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/PlayerStatusSO.cs",32,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/ShopRarityWeightSO.cs",57,8,0,2,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/StatusEffectSO.cs",16,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/StringSO.cs",17,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/TagTooltipDatabaseSO.cs",92,21,0,5,5,0,0,0,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/BigShadowFollower.cs",130,47,12,20,3,0,0,3,0,1,2,3,0,0],["Assets/Scripts/UXPrototype/CardMoveConfig.cs",97,7,17,20,2,0,0,2,0,2,0,0,0,0],["Assets/Scripts/UXPrototype/CardPhysObjScript.cs",2358,777,11,191,70,0,1,56,0,46,10,19,0,0],["Assets/Scripts/UXPrototype/CardRefTooltipBlocks.cs",167,39,0,9,9,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/CardTagTooltip.cs",484,121,3,32,16,0,4,3,0,1,1,0,0,0],["Assets/Scripts/UXPrototype/CombatCardView.cs",74,39,0,2,1,0,0,2,0,2,0,0,0,0],["Assets/Scripts/UXPrototype/CombatHPBarPresenter.cs",689,104,2,29,3,0,1,7,0,5,2,4,0,0],["Assets/Scripts/UXPrototype/CombatUXManager.cs",4693,1216,13,396,99,0,0,57,0,54,5,34,0,0],["Assets/Scripts/UXPrototype/DamageFloaterPresenter.cs",487,91,1,22,1,0,0,3,0,3,1,1,0,0],["Assets/Scripts/UXPrototype/DamageFloaterTimeline.cs",61,23,0,10,8,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/DeckArcLoopLayout.cs",286,49,14,33,5,0,0,1,0,0,1,1,0,1],["Assets/Scripts/UXPrototype/DeckCascadeLayout.cs",191,48,14,29,5,0,0,0,0,0,1,1,0,1],["Assets/Scripts/UXPrototype/DeckFloatStackLayout.cs",116,47,13,20,7,0,0,1,0,0,1,0,0,1],["Assets/Scripts/UXPrototype/DeckLayoutOffsetProvider.cs",91,23,0,7,7,0,0,0,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/DeckPositionCalculator.cs",125,44,1,12,6,0,0,1,0,1,0,1,0,0],["Assets/Scripts/UXPrototype/HPNumericCounter.cs",43,15,0,3,3,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HPNumericDisplay.cs",1042,75,4,36,1,0,0,2,0,0,1,1,0,2],["Assets/Scripts/UXPrototype/HPNumericDisplayHorizontal.cs",1543,302,9,88,10,0,3,21,0,9,12,5,0,4],["Assets/Scripts/UXPrototype/HudActionBinding.cs",19,6,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HudChip.cs",51,13,0,4,2,0,0,2,0,1,2,2,0,0],["Assets/Scripts/UXPrototype/HudCountBinding.cs",83,12,0,4,2,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HudTextBinding.cs",48,10,0,3,2,0,0,0,0,0,2,2,0,0],["Assets/Scripts/UXPrototype/HudViewportPin.cs",185,73,1,9,0,0,1,4,0,1,1,0,0,1],["Assets/Scripts/UXPrototype/OpponentKeyCardSelector.cs",59,18,0,5,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/OpponentSelectPage.cs",408,139,2,28,15,0,0,11,0,3,8,0,0,0],["Assets/Scripts/UXPrototype/OpponentSelectPanel.cs",35,15,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/PaletteTint.cs",114,20,0,7,3,0,0,4,0,0,1,1,0,0],["Assets/Scripts/UXPrototype/PhaseFlightPlanner.cs",126,56,0,14,14,0,0,6,0,1,2,0,0,0],["Assets/Scripts/UXPrototype/PhaseHudFlight.cs",133,41,0,11,7,0,0,5,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/PhysButton.cs",418,92,3,25,11,0,0,3,0,2,3,3,0,3],["Assets/Scripts/UXPrototype/PixelationEffectController.cs",98,9,0,4,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/PriceStrikeLine.cs",187,20,0,4,3,0,0,2,0,0,0,1,0,0],["Assets/Scripts/UXPrototype/ResultStatsPanel.cs",484,131,4,30,9,0,0,9,0,9,1,1,0,2],["Assets/Scripts/UXPrototype/ShopCardView.cs",880,252,5,70,29,0,3,13,0,4,6,4,0,0],["Assets/Scripts/UXPrototype/ShopChrome.cs",220,78,4,18,7,0,0,7,0,1,3,1,0,1],["Assets/Scripts/UXPrototype/ShopHudBinder.cs",142,31,1,10,4,0,1,2,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopHudPage.cs",59,21,0,4,3,0,0,2,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopInputGate.cs",23,5,0,1,0,0,0,1,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/ShopMirrorScale.cs",14,7,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopSectionPanels.cs",547,133,2,36,9,0,0,15,0,3,5,2,0,0],["Assets/Scripts/UXPrototype/ShopTopBarLayout.cs",85,30,0,7,5,0,0,3,0,0,2,0,0,0],["Assets/Scripts/UXPrototype/ShopUXManager.cs",1479,425,3,162,41,0,1,28,0,9,3,23,0,0],["Assets/Scripts/UXPrototype/ShopWorldWidgets.cs",131,31,0,6,4,0,0,2,0,1,1,3,0,0],["Assets/Scripts/UXPrototype/WorldTopoBackground.cs",142,56,0,7,1,0,1,4,0,1,1,1,0,0]]/*INVENTORY-END*/
+</script>
+
+<script type="application/json" id="audit">
+{
+	"Assets/Scripts/SOScripts/GameEvent.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "四个 Raise 入口各挂一行复读方法名的噪音注释;RaiseOwner / RaiseOpponent 的说明含糊,两处示例还写成了同一个事件。真正承载语义的倒序遍历反而没有注释。",
+		"c": {
+			"k": 0,
+			"d": 6,
+			"r": 2,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 13,
+				"ls": [
+					26,
+					39,
+					52
+				],
+				"q": "// GameEvent Raise   // GameEvent RaiseOwner   // GameEvent RaiseOpponent   // GameEvent RaiseSpecific",
+				"w": "方法体内第一行复读方法名。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 62,
+				"q": "// --- Internal execution methods ---",
+				"w": "分区横幅,没有信息量;下面只有 4 个私有方法。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 23,
+				"q": "// used for events with specific player (owner) ex. OnMeTookDmg",
+				"w": "措辞含糊(没说清触发的是谁的监听者),示例事件 `OnMeTookDmg` 在 L36 的 opponent 版本里原样出现,起不到示例作用。方法语义(只触发属于己方卡牌的监听者)值得留一句,这是 AGENTS.md 规定 `Raise` / `RaiseOwner` / `RaiseOpponent` 分工的落点。",
+				"f": "改为 `/// Raises only the listeners whose card belongs to the owner side (CombatManager.Me.ownerPlayerStatusRef).`"
+			},
+			{
+				"v": "r",
+				"l": 36,
+				"q": "// used for events with specific player (opponent) ex. OnMeTookDmg",
+				"w": "同上,示例照抄了 owner 版本。",
+				"f": "改为 `/// Raises only the listeners whose card belongs to the opponent side (CombatManager.Me.enemyPlayerStatusRef).`"
+			},
+			{
+				"v": "d",
+				"l": 49,
+				"q": "// will also raise target's children's events",
+				"w": "加严后改判:子级传播就写在方法体里(GetComponentsInChildren<GameEventListener>),连「只触发已注册监听者」也是同一行的 Contains 检查。",
+				"f": "删除。"
+			}
+		],
+		"k": [],
+		"x": [
+			"L66 / L74 / L85 的 `for (i = _listeners.Count - 1; i >= 0; i--)` 是承载语义的:触发顺序 = 实例化顺序的逆序(有专门测试 `GameEvent_TriggersInReverseInstantiationOrder`,CardTriggerOrderManager 靠它重排)。但循环处零解释,这条语义写在 CardTriggerOrderConfig 的类摘要里。建议二选一:提取命名方法(如 `InvokeListenersNewestFirst`)让代码自解释,或在此处留一句 why。另请确认:倒序是有意设计,还是实现偶然后被固定下来的?仓库里查不到原因。"
+		]
+	},
+	"Assets/Scripts/SOScripts/GameColorPalette.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "两极分化:解释「为什么是单一数据源 / 为什么兜底是白色」的 why 注释质量高;而字段后的尾注释(色值、复述字段名、带日期的解耦历史)是资产数据的复制品,调色后就会失真。",
+		"c": {
+			"k": 14,
+			"d": 20,
+			"r": 2,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 13,
+				"q": "/// <summary>Lazy-loaded singleton. Loads \"GameColorPalette\" from Resources on first access.</summary>",
+				"w": "3 行 getter 已经把这句话写完了。同一句样板在 TagTooltipDatabaseSO / CardTypeTooltipDatabaseSO / CardTooltipDatabaseSO 各有一份。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 31,
+				"e": 36,
+				"q": "friendly; // #87CEEB   enemy; // orange   damage; // red   heal; // #90EE90   shield; // grey   highlight; // yellow (numbers, price)",
+				"w": "色值的第二份拷贝。真值在 ColorSO 资产里(本文件的类摘要自己就在讲单一数据源),改资产不改注释就会失真;`highlight` 的用途说明在 L120 已有一份带设计稿引用的版本。",
+				"f": "6 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 63,
+				"q": "iconNameLabel; // name label under player/enemy combat icons",
+				"w": "复述字段名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 80,
+				"e": 81,
+				"q": "chipBg; // chip panel background — decoupled from tooltipBg (2026-09-25)   chipText; // chip label text — decoupled from tooltipText (2026-09-25)",
+				"w": "前半句复述字段名,后半句是变更史。解耦的来龙去脉在 L142-144 已带着 plan 引用记录过一次。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 82,
+				"q": "buttonFace; // button face (top bar + reroll + price) — decoupled from ownerCardColor (2026-09-25)",
+				"w": "「用在哪些按钮上」有价值(字段名 buttonFace 看不出覆盖范围),但 `decoupled from … (日期)` 是变更史。",
+				"f": "改为 `// shared by the top-bar, reroll and price buttons`"
+			},
+			{
+				"v": "d",
+				"l": 85,
+				"e": 91,
+				"q": "hpPlateFacePlayer; // face fill, player plate   …   hpPlateShadow; // extended hard shadow slab + name band (both sides)",
+				"w": "7 条尾注释逐条复述字段名(`hpPlateFacePlayer` = face fill, player plate)。",
+				"f": "7 条全删。"
+			},
+			{
+				"v": "r",
+				"l": 104,
+				"e": 105,
+				"q": "// Damage floater colors (\"Damage Floater\" group) — same palette-authoritative pattern as the HP group; both sides share one asset by design.",
+				"w": "「both sides share one asset」指什么不明:floater 有 player / enemy 两个槽,实际共用的只有 `floaterShadow`。写的人知道,读的人要猜。",
+				"f": "改为 `// Damage floater colors (\"Damage Floater\" group). floaterShadow is shared by both sides by design — no per-side shadow slots.`"
+			},
+			{
+				"v": "d",
+				"l": 110,
+				"q": "// Icon name labels (\"HUD Icons\" group) — player/enemy name text under the combat icons.",
+				"w": "分组横幅 + 复述字段名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 113,
+				"q": "// Overlay panel colors (\"Overlay Panels\" group) — tag tooltip and result stats panel.",
+				"w": "分组横幅 + 复述字段名,且没覆盖同组的 `ShopPanelBgColor`。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 3,
+				"e": 7,
+				"q": "/// Central palette aggregating all named ColorSO assets. Access via the static lazy-loaded singleton: GameColorPalette.Me (asset must live at Assets/Resources/GameColorPalette.asset).",
+				"w": "加严后改判:「聚合全部命名颜色」是类名复述;资产路径在 getter 的 Resources.Load 参数里,缺失时 LogError 文案又印了一遍,类摘要只是第三份拷贝。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			{
+				"l": "70, 73-77",
+				"t": "指向设计稿 UIKitDemo 的 CSS token 名(`--card-art` / `--shadow-c` …),来源指针。"
+			},
+			{
+				"l": "93-95, 123-124",
+				"t": "why:这些静态属性是 HUD / 卡面组件的唯一色源(组件自己不序列化颜色);白色兜底是为了让接线错误肉眼可见。"
+			},
+			{
+				"l": "120, 134-135, 142-144, 149-151",
+				"t": "带 plan / 设计稿章节引用的分组说明。"
+			},
+			{
+				"l": "161-164, 177-178",
+				"t": "`Changed` 事件的触发时机与订阅方;try/catch 的原因(死订阅者不能打断其余订阅者)。"
+			}
+		],
+		"x": [
+			"L118 `ShopPanelBgColor` 的兜底是 `new Color(0f, 0f, 0f, 0.85f)`,其余 40 多个静态属性兜底都是 `Color.white`,而 L95 / L124 专门解释了「白色兜底是为了让接线错误可见」。这一个为什么例外没有交代,疑似加槽之前的旧默认值残留。"
+		]
+	},
+	"Assets/Scripts/SOScripts/TagTooltipDatabaseSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "类摘要保留两条方法体看不出的事实(所有用户可见 tag 文本经 GetTagDisplayName 的单一数据源约定、reset=false 资产陷阱);四个方法文档全是方法体可见的兜底 / 转发,按加严口径删除。",
+		"c": {
+			"k": 0,
+			"d": 4,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 22,
+				"q": "/// <summary>Lazy-loaded singleton. Loads \"TagTooltipDatabase\" from Resources on first access.</summary>",
+				"w": "3 行 getter 已经把这句话写完了。真正值得写的契约(资产缺失时返回 null,调用方要自己判空,见 L89-90)反而没写。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 6,
+				"e": 18,
+				"q": "/// …(类摘要)",
+				"w": "混合:单一数据源约定(决策理由)与 reset=false 陷阱(外部:StringSO.OnEnable 的行为)是方法体看不出的,保留;资产路径一句在 getter 参数和 LogError 文案里可见,删。",
+				"f": "精简为单一数据源 + reset=false 两点,去掉路径句。"
+			},
+			{
+				"v": "d",
+				"l": 49,
+				"q": "/// First matching entry's description, or null when the tag has none.",
+				"w": "方法体末行的 return null 就是这句话。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 63,
+				"e": 66,
+				"q": "/// Display name for the tag: the configured StringSO value when present and non-empty, otherwise the enum name.",
+				"w": "兜底可见:末行 return tag.ToString()。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 83,
+				"e": 86,
+				"q": "/// Static convenience accessor: display name via the lazy singleton, falling back to the enum name when the database asset is missing.",
+				"w": "两行转发 + 兜底,逐句可见;「资产缺失回枚举名」由 GetDisplayName 的可见逻辑推出。",
+				"f": "删除。"
+			}
+		],
+		"k": []
+	},
+	"Assets/Scripts/SOScripts/CardTypeTooltipDatabaseSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "类摘要记录了「Token 故意不配条目」这种代码表达不了的设计决定(条目的缺席在代码里是看不见的),必要。只有懒加载样板注释多余。",
+		"c": {
+			"k": 2,
+			"d": 2,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 22,
+				"q": "/// <summary>Lazy-loaded singleton. Loads \"CardTypeTooltipDatabase\" from Resources on first access.</summary>",
+				"w": "同 TagTooltipDatabaseSO:复述 getter。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 65,
+				"q": "/// <summary>First matching entry's description StringSO, or null when absent.</summary>",
+				"w": "一行转发 + return null,方法体可见。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			{
+				"l": "6-16",
+				"t": "哪些类型有条目、Token 为何没有、plan 引用、`reset = false` 陷阱。(含中文,见整体待裁决第 2 条)"
+			},
+			{
+				"l": "49-53",
+				"t": "无条目时返回 null(悬停提示就不显示类型块)— 与 Tag 版的「兜底枚举名」是刻意不同。"
+			}
+		]
+	},
+	"Assets/Scripts/SOScripts/ColorSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "小而干净:why 注释到位。两条属性文档里的示例值与实际输出不符。",
+		"c": {
+			"k": 3,
+			"d": 0,
+			"r": 2,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 14,
+				"q": "/// Rich-text hex with '#', e.g. \"#87CEEB\". Used for TMP <color=...> tags.",
+				"w": "`ColorUtility.ToHtmlStringRGBA` 恒为 8 位(RRGGBBAA),示例 `#87CEEB` 与实际输出(`#87CEEBFF`)不符,会误导拼接富文本的人。",
+				"f": "示例改为 `#87CEEBFF`。"
+			},
+			{
+				"v": "r",
+				"l": 17,
+				"q": "/// Opening rich-text tag, e.g. \"<color=#87CEEB>\". Pair with \"</color>\".",
+				"w": "同上,示例是 6 位。",
+				"f": "示例改为 `<color=#87CEEBFF>`。"
+			}
+		],
+		"k": [
+			{
+				"l": "3-6",
+				"t": "why:所有颜色引用 ColorSO 资产,只定义一次。"
+			},
+			{
+				"l": "21-24, 37-38",
+				"t": "`Changed` 事件的触发时机;try/catch 的原因。"
+			}
+		]
+	},
+	"Assets/Scripts/SOScripts/CostCheckResult.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "典型的「XML 文档注释复读签名」:6 条里 4 条只是把字段名 / 方法名扩写成句子。",
+		"c": {
+			"k": 2,
+			"d": 4,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 10,
+				"e": 12,
+				"q": "/// True if all costs were met, false if any cost check failed.",
+				"w": "把字段名 `success` 扩写成一句话。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 21,
+				"e": 23,
+				"q": "/// Convenience constructor.",
+				"w": "没有任何信息的占位句。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 30,
+				"e": 32,
+				"q": "/// Returns a successful result with no failure messages.",
+				"w": "复述方法名 `Success()` 和一行方法体。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 38,
+				"e": 40,
+				"q": "/// Returns a failed result with the given failure messages.",
+				"w": "复述方法名 `Failed(messages)`。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			{
+				"l": "3-7",
+				"t": "设计意图:把成本检查结果与 UI 文字解耦。"
+			},
+			{
+				"l": "15-18",
+				"t": "不变量:仅在 `success == false` 时才有内容。"
+			}
+		]
+	},
+	"Assets/Scripts/SOScripts/DeckSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "唯一的注释是把类名扩写成句子。",
+		"c": {
+			"k": 0,
+			"d": 1,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 6,
+				"q": "// used to store a bunch of cards",
+				"w": "把类名 `DeckSO` 扩写成一句话。",
+				"f": "删除。"
+			}
+		]
+	},
+	"Assets/Scripts/SOScripts/IntSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "唯一的注释是把类名扩写成句子。",
+		"c": {
+			"k": 0,
+			"d": 1,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 4,
+				"q": "// used to store an int",
+				"w": "把类名 `IntSO` 扩写成一句话。",
+				"f": "删除。"
+			}
+		]
+	},
+	"Assets/Scripts/SOScripts/PhaseTransitionConfigSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "类摘要解释了「资产缺失是合法的」(所以无头 / 测试环境不会硬失败)和 DemoPx 单位约定,必要。一条方法文档复述方法体。",
+		"c": {
+			"k": 1,
+			"d": 2,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 73,
+				"q": "/// <summary>Applies the configured ease to a tween; Overshoot mode also carries the strength.</summary>",
+				"w": "3 行方法体逐句复述;值得写的空值契约(传 null 返回 null)反而没写。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 84,
+				"q": "/// <summary>Lazy singleton. Null (no error) when the asset does not exist: transitions simply stay off.</summary>",
+				"w": "null 返回在方法体里;「缺失 = 转场关闭 = 无头不硬失败」的理由在类摘要 L4-11 已有一份。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			{
+				"l": "4-11",
+				"t": "why:资产缺失 = 转场关闭(无头环境不会硬失败);DemoPx → 世界的换算入口。"
+			}
+		],
+		"x": [
+			"L39 的 `[Tooltip]` 约 560 字符,混入了变更史(`Since 2026-11-29` / `fix2` / `RegressionChecklist row 165`)和「出厂值 1200 ≈ 19.6 wu」。它是 Inspector 文档而非注释,但同样该瘦身:悬停时是一堵字墙,来龙去脉应留在 plan 里。"
+		]
+	},
+	"Assets/Scripts/SOScripts/PlayerStatusSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "唯一的注释是把类名扩写成句子。",
+		"c": {
+			"k": 0,
+			"d": 1,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 4,
+				"q": "// used to store player status",
+				"w": "把类名 `PlayerStatusSO` 扩写成一句话。",
+				"f": "删除。"
+			}
+		]
+	},
+	"Assets/Scripts/SOScripts/ShopRarityWeightSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "两条文档写的都是方法体末行可见的兜底(未配置按 1;全零返回 0/0/0),按加严口径删除。",
+		"c": {
+			"k": 0,
+			"d": 2,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 21,
+				"e": 23,
+				"q": "/// Gets the base weight for a given rarity. Returns 1f if not found.",
+				"w": "return 1f 就在方法末行。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 36,
+				"e": 40,
+				"q": "/// Normalized roll odds per rarity tier (percent, 0-100) for HUD display. Tiers missing from the table count as weight 1 (matches GetWeight). An all-zero total yields 0/0/0.",
+				"w": "除以 total 再 ×100 在方法体里;全零分支可见;「给 HUD 用」的消费者信息撑不起整块。",
+				"f": "删除。"
+			}
+		],
+		"k": []
+	},
+	"Assets/Scripts/SOScripts/CardTooltipDatabaseSO.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "类摘要里有一句已经失效的事实,并用 5 行描述了别的类的行为。",
+		"c": {
+			"k": 0,
+			"d": 1,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 6,
+				"e": 18,
+				"q": "/// … Each entry is one card (today only the RIFT believer token) that other cards name in their cardDesc. A card whose raw cardDesc names an entry's card … gets a trailing card-reference block in CardTagTooltip: the referenced card's display name as a bare bold title and …",
+				"w": "①「today only the RIFT believer token」已失效:`CardTooltipDatabase.asset` 现有 2 个条目(信徒 + 诅咒)。② 用 5 行描述 CardTagTooltip 的渲染规则(标题加粗、正文取被引用卡的 cardDesc),那是别的类的行为,在数据类里重复一遍只会漂移。③ 真正必要的三点反而被淹没:这是纯数据类型、解析逻辑在 CardRefTooltipBlocks、`reset = false` 陷阱。",
+				"f": "精简为三点,删掉条目数量与渲染细节。例如:`/// Data-only type: cards that the hover tooltip explains by reference. Resolution lives in CardRefTooltipBlocks. Every StringSO assigned here must have reset = false (StringSO.OnEnable wipes the text otherwise).`"
+			},
+			{
+				"v": "d",
+				"l": 24,
+				"q": "/// <summary>Lazy-loaded singleton. Loads \"CardTooltipDatabase\" from Resources on first access.</summary>",
+				"w": "复述 getter。",
+				"f": "删除。"
+			}
+		]
+	},
+	"Assets/Scripts/SOScripts/CardTriggerOrderConfig.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "类摘要解释了这个配置为何存在(Raise 倒序遍历 → 触发顺序是实例化顺序的逆序),是全库少见的把非显然因果讲清楚的 why;字段语义交给 [Tooltip] 承担,分工正确。无需改动。",
+		"c": {
+			"k": 1,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			{
+				"l": "4-11",
+				"t": "倒序遍历的事实 + 消费路径 + per-side 语义。"
+			}
+		]
+	},
+	"Assets/Scripts/SOScripts/BoolSO.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "无注释,无需改动。",
+		"c": {
+			"k": 0,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": []
+	},
+	"Assets/Scripts/SOScripts/GamePhaseSO.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "无注释,无需改动。",
+		"c": {
+			"k": 0,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": []
+	},
+	"Assets/Scripts/SOScripts/StatusEffectSO.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "无注释,无需改动。",
+		"c": {
+			"k": 0,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": []
+	},
+	"Assets/Scripts/SOScripts/StringSO.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "无注释,无需改动。",
+		"c": {
+			"k": 0,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": []
+	},
+	"Assets/Scripts/Card/CardEventTrigger.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "5 条注释全是把类名 / 方法名扩写成句子。更重要的是:这个组件在 prefab / scene / 代码里都找不到引用。",
+		"c": {
+			"k": 0,
+			"d": 5,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 4,
+				"q": "// this script is used to assign CostNEffectContainers to various trigger timings and conditions",
+				"w": "把类名 Card Event Trigger 扩写成一句话,没有新增信息。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 12,
+				"ls": [
+					21,
+					26
+				],
+				"q": "// When player deals damage to enemy   // Activate   // Buy",
+				"w": "三条尾注释分别复述 `InvokeOwnerDealtDmgToEnemyEvent` / `InvokeActivateEvent` / `InvokeCardBoughtEvent`。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 16,
+				"q": "// After shuffle (effects like move self to top only activate after shuffle)",
+				"w": "前半句复述方法名;括号里的消费方例子(置顶类效果要等洗牌后)属于 StageEffect 的文档,写在这里会随消费方变化而过期。",
+				"f": "删除;若该约束没在 StageEffect 处说明,挪过去。"
+			}
+		],
+		"x": [
+			"按脚本 guid `984a88de1c934a54b0184dfc5e84c682` 检索:prefab / scene 引用 0 处,代码里除自身声明外 0 处(无 `AddComponent<CardEventTrigger>`)。疑似整个脚本已死 — 确认后直接删文件,不必逐条处理注释。"
+		]
+	},
+	"Assets/Scripts/Card/CardScript.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "核心脚本,注释密度高但质量分化:30 条 why / 契约文档(快照机制、掩码卡、重入保护、缓存闸门)是必要且写得好的;25 条是把表达式或字段 [Tooltip] 扩写成句子的复述;另查实 2 条已失效、1 条自相矛盾。 2026-12-05 加严复核:再删 10 块方法体可见的「契约」(sentinel、find max/min、负增量拒绝、默认源挑选等),保留集中到跨文件契约与决策理由。",
+		"c": {
+			"k": 20,
+			"d": 35,
+			"r": 10,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 28,
+				"e": 30,
+				"q": "/// Returns the display name for this card. Uses displayName if set, otherwise falls back to GameObject name.",
+				"w": "复述一元表达式;字段 `displayName` 的 [Tooltip](L14)写的是同一句兜底规则。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 48,
+				"e": 50,
+				"q": "/// Check if this card can be affected by effects (has owner and is not neutral)",
+				"w": "逐字复述表达式 `!IsNeutralCard && myStatusRef != null`。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 103,
+				"e": 107,
+				"q": "/// Passive marker (4.0 spec 被动, engine step 3): never revealed, immovable, excluded from movement-effect selection pools. Flag ships ahead of the passive engine — movement effects (ReviveEffect) check it now; the rest of the passive behavior lands in step 3.",
+				"w": "后两句是路线图状态语(「先于引擎上线,其余部分第 3 步落地」),属于 plan 文档;语义部分(不揭晓 / 不可移动 / 排除出移动效果选池)保留。",
+				"f": "改为 `/// Passive marker: never revealed, immovable, excluded from movement-effect selection pools.`"
+			},
+			{
+				"v": "d",
+				"l": 97,
+				"e": 100,
+				"q": "/// Creature-type check. Creature-only auras (BATTLE_HORN attack times, RELIC_GRAVE_LORD grave attack) and every creature predicate read this; there are no curse special-cases anywhere.",
+				"w": "复述 `cardType == Creature`;消费方清单会随代码演进过期;「无诅咒特例」不变量 AGENTS.md 已记载。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 121,
+				"e": 124,
+				"q": "/// Utility card classification (shop utility passives, plans/…). None = normal card, zero cost. Enum is append-only (EnumStorage.UtilityKind).",
+				"w": "复述字段名;「枚举 append-only」在 `EnumStorage.UtilityKind` 的定义处已写(那边还多一句后果说明)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 146,
+				"e": 147,
+				"q": "// Reentrancy guard for dynamic-attack graphs: set while this card's own resolver is on the stack; a second entry (cycle) resolves to the base attack instead of recursing.",
+				"w": "与 L200-203 讲的是同一个重入保护。留使用处那份(更完整,含「resolver 抛异常也会清标志」)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 173,
+				"e": 178,
+				"q": "/// Whether this card shows an attack value on its face. Creature cards always show it; Token cards only via alwaysShowAttack (e.g. the JU_ON curse token — 2026-09-02 ruling) or when they actually hold attack …",
+				"w": "把布尔表达式按卡牌类型展开复述;JU_ON 的 2026-09-02 裁决在 L170 的 [Tooltip] 里已有一份。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 181,
+				"e": 185,
+				"q": "/// Deck-resident shop utility passive (plan v2): occupies a deck slot but has no combat-time effect chain - excluded from result-screen per-card stats (they would only ever be all-zero rows). …",
+				"w": "「occupies a deck slot」已失效:09-14 起 utility 不占卡位(查实 18 个 utility prefab 的 `occupiesDeckSlot` 全为 0)。排除出逐卡统计的原因值得保留。",
+				"f": "改为 `/// Deck-resident shop utility passive: no combat-time effect chain, so excluded from result-screen per-card stats (they would only ever be all-zero rows). Deck-slot purchase cards never enter the deck, so they need no flag.`"
+			},
+			{
+				"v": "r",
+				"l": 188,
+				"e": 191,
+				"q": "/// Current attack value (single settlement entry point). Dynamic attack (attack = Y, resolved live) overrides base + growth + this-round modifier.",
+				"w": "「动态攻击覆盖基础值」只描述了 4 个优先级分支之一,其余靠方法内注释。「单一结算入口」是有价值的契约。",
+				"f": "改为 `/// Single settlement entry point. Precedence: attack snapshot > curse override > dynamic resolver > base + growth + this-round mod (+ grave aura).`"
+			},
+			{
+				"v": "r",
+				"l": 195,
+				"e": 197,
+				"q": "// RELIC_GRAVE_CURSE (覆盖式, 2026-08-30 ruling): while the side's override is armed, the side's ENEMY curse cards report the graveyard friendly count permanently — any attack granted to the curse is masked (强化不再生效).",
+				"w": "与 `GetCurseAttackOverride` 的文档(L210-214)讲同一件事;含中文。",
+				"f": "缩成一行指针:`// RELIC_GRAVE_CURSE override — see GetCurseAttackOverride.`"
+			},
+			{
+				"v": "d",
+				"l": 277,
+				"q": "// Grave membership: below the start card index.",
+				"w": "下一行的比较 `myIndex >= startCardIndex` 就是这句话。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 302,
+				"e": 311,
+				"q": "/// True when GetAttack() resolves through a branch that does NOT absorb attackGrowth / attackModThisRound (snapshot hold / dynamic resolver / curse override). One masked set shared by every layer (2026-11-26 full-chain consistency fix, …): display bypasses the snapshot machinery, the write gates below keep the ledger at 0, selectors pre-exclude …",
+				"w": "首句定义必要(属性名和表达式都看不出 masked 的含义)。后 7 行逐层罗列 11-26 那次修复改了哪些地方,是变更叙述,多加一层就过期一层。",
+				"f": "保留首句 + 一句不变量,例如:`…Every buff write path gates on this, so a masked card never gains, shows or loses a value it will not deal (plan-attack-buff-consistency-2026-11-26).`"
+			},
+			{
+				"v": "r",
+				"l": 342,
+				"e": 346,
+				"q": "/// Attack segment count for display. Returns the frozen snapshot while a display snapshot is active (logic phase / animation playback), otherwise the live GetAttackTimes() — so the xN badge never jumps at logic time …",
+				"w": "完整重复 `GetAttackForDisplay` 的论证。",
+				"f": "改为 `/// xN-badge counterpart of GetAttackForDisplay (same snapshot rule, same reason).`"
+			},
+			{
+				"v": "r",
+				"l": 352,
+				"e": 356,
+				"q": "/// Apply a signed attack-segment delta to the frozen display value (attackTimesChange counterpart of CommitAttackDisplayDelta). Commits happen as AttackChange requests play; …",
+				"w": "同上,重复 `CommitAttackDisplayDelta` 的说明。",
+				"f": "改为 `/// xN-badge counterpart of CommitAttackDisplayDelta.`"
+			},
+			{
+				"v": "d",
+				"l": 436,
+				"e": 439,
+				"q": "/// This-round attack change (e.g. -2 this round); cleared at each round start. Same masked-card gate as ModifyAttack: the ledger stays 0 during the whole masked window.",
+				"w": "复述方法名 + 「同 ModifyAttack」;两处方法体完全相同。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 475,
+				"e": 477,
+				"q": "/// Permanent attack segment change (attack +N times). Stackable; preserved through bury/stage.",
+				"w": "复述 `extraAttackTimes += delta`;「bury/stage 保留」在 L81 字段 [Tooltip] 已有。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 493,
+				"e": 495,
+				"q": "/// Clear this-round temporary attack modifiers. Called by CombatManager at each round start.",
+				"w": "复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 539,
+				"e": 542,
+				"q": "/// Commit the display state to match the current myStatusEffects. Called after StatusEffectChange animation completes.",
+				"w": "复述方法名;配对关系在 `SnapshotDisplayState` 的文档里已写。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 589,
+				"e": 592,
+				"q": "/// Apply a signed status effect delta to the display list. Positive delta adds layers; negative delta removes layers.",
+				"w": "与 L602-605 逐句相同。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 602,
+				"e": 605,
+				"q": "/// Helper that applies a signed status effect delta to any status effect list. Positive delta adds layers; negative delta removes layers.",
+				"w": "把 if / else 体扩写成两句。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 621,
+				"e": 625,
+				"q": "/// Returns the status effects list that should be used for visual display. If a display snapshot is active (during animation), returns the snapshot; otherwise returns the live myStatusEffects list.",
+				"w": "复述一元表达式。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 631,
+				"e": 633,
+				"q": "/// Whether a display snapshot is currently active.",
+				"w": "复述属性名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 642,
+				"q": "// Scan once per instance: components are baked into the prefab before the first call.",
+				"w": "L509-512 已完整解释过这个一次性扫描闸门。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 671,
+				"e": 674,
+				"q": "/// Returns the HPAlterEffect that should be used for a damage placeholder. Empty key returns the default source; named key returns the matching effect.",
+				"w": "「空 key = 默认源」在 L636-639 已写;真正该写的「查不到返回 null」反而没写。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 716,
+				"e": 719,
+				"q": "/// Logs a one-shot diagnostic dump for dynamic damage display issues. Safe to call from UI input handlers (e.g. shop card enlarge).",
+				"w": "复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 736,
+				"e": 738,
+				"q": "/// Returns true if the description contains any unresolved <dmg> or <dmg:key> placeholder.",
+				"w": "复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 744,
+				"e": 748,
+				"q": "/// Returns the card description that should be used for visual display. If a display snapshot is active (during animation), returns the snapshot; otherwise returns the live computed description …",
+				"w": "复述三元表达式。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 754,
+				"ls": [
+					972
+				],
+				"q": "// Per-frame placeholder warning removed; use LogDynamicDamageDiagnostics() on demand (e.g. shop card enlarge).",
+				"w": "墓碑注释:描述的是已经被删掉的代码。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 817,
+				"e": 819,
+				"q": "/// Computes the dynamic card description using the live myStatusEffects list.",
+				"w": "复述一行转发调用。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 825,
+				"e": 833,
+				"q": "/// Computes the dynamic card description by replacing placeholders: <dmg> with base damage plus Power status effect count, … <tag:EnumName> with the tag's bracketed display name. Also appends …",
+				"w": "流水线总览与三个子方法的文档重复;「tag's bracketed display name」与 `ReplaceTagPlaceholders` 的「No brackets are added」互相矛盾。只有最后一句(为何把 statusEffects 列表传进来)是这里独有的信息。",
+				"f": "只留 `/// statusEffects is passed in so display snapshots and baselines stay consistent.`"
+			},
+			{
+				"v": "d",
+				"l": 841,
+				"q": "// Replace <counter> with optional Counter suffix",
+				"w": "紧随其后的 `if (desc.Contains(\"<counter>\"))` 就是这句话。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 914,
+				"e": 917,
+				"q": "/// Replaces <dmg> and <dmg:key> placeholders with computed damage values. Empty key maps to the default HPAlterEffect; named keys map to matching effects.",
+				"w": "key 映射规则第三次出现(L636、L671 已各写一次)。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 981,
+				"e": 993,
+				"q": "L981-985(转发重载): Appends a parenthesized real-time damage estimate … Returns the original description if no source is configured or data is unavailable.   L991-993(实现重载): Appends a parenthesized real-time damage estimate using the provided status effect list.",
+				"w": "两个重载的文档装反了:只做转发的重载写了完整契约,真正实现的重载只有一句。",
+				"f": "对调两段文档。"
+			},
+			{
+				"v": "d",
+				"l": 43,
+				"e": 45,
+				"q": "/// Whether this is a neutral card (no owner, not affected by effects)",
+				"w": "表达式就是 isStartCard;「无主、不受效果影响」由 CanBeAffectedByEffects 与 ShouldSkipEffectProcessing 的实现可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 157,
+				"e": 162,
+				"q": "/// Fixed attack value snapshot (GRAVE_ROBBER: …). -1 = no snapshot. Higher precedence than resolver/base …",
+				"w": "-1 哨兵与优先级都在方法体里:字段初始化 = -1,GetAttack 的分支顺序就是优先级;GRAVE_ROBBER 的使用语境属于使用方文档。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 294,
+				"e": 296,
+				"q": "/// Set a dynamic attack resolver (attack = Y, resolved at settlement time). Pass null to restore base + growth.",
+				"w": "赋值语句本体;「传 null 恢复」就是 _attackResolver = null 的直接读法。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 362,
+				"e": 366,
+				"q": "/// Find the card with the highest current attack … Ties are broken randomly. Returns null when no candidate matches.",
+				"w": "最高、随机平局、无候选返回 null,全在 FindCardWithExtremeAttack 方法体里。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 372,
+				"e": 376,
+				"q": "/// Find the card with the lowest current attack …",
+				"w": "同上。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 483,
+				"e": 486,
+				"q": "/// This-round attack segment change (attack +N times this round). Cleared at each round start. Negative deltas are rejected — segment count never drops below 1.",
+				"w": "`if (delta <= 0) return;` 就是这句话。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 636,
+				"e": 639,
+				"q": "/// Caches all HPAlterEffect components … The first effect with an empty key (or the first effect overall) becomes the default <dmg> source.",
+				"w": "默认源的挑选规则在 CacheHpAlterEffects 循环里逐行可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 653,
+				"q": "// Tolerate designers entering 'dmg:foo' instead of 'foo' for <dmg:foo> placeholders.",
+				"w": "紧随其后的 StartsWith(\"dmg:\") 剥离就是这句话。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 783,
+				"q": "// Dynamic damage suffix inputs (AppendDynamicDamageSuffix): live deck counters...",
+				"w": "分组标签,下一行 tracker 读取即所见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 794,
+				"q": "// ...and every placeholder's live damage number.",
+				"w": "接上条的分组标签。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			{
+				"l": "87-94",
+				"t": "领域定义:Creature / Token 的含义、不变量、「显式字段,不从组件推断」。(含中文)"
+			},
+			{
+				"l": "110-117",
+				"t": "`wildcardTypeFilter` 的用途 + 作用范围(只被 `ReviveEffect.PassesPredicateFilters` 读取)。"
+			},
+			{
+				"l": "164-167",
+				"t": "HasAttackAttribute 与面板显示相互独立;混合不变量的执行在 CombatManager(跨文件)。"
+			},
+			{
+				"l": "200-203, 210-214, 223-224",
+				"t": "重入保护的原因与 finally 清标志;掩码的适用条件;方向判断(谁的标记武装谁的对侧)。"
+			},
+			{
+				"l": "231-237",
+				"t": "为何排除 utility passive + 与其它计数口径不一致的提醒。"
+			},
+			{
+				"l": "315-335, 423-429",
+				"t": "快照机制(面板不在逻辑阶段跳变)、掩码卡绕过快照 / 写入 no-op 的原因。"
+			},
+			{
+				"l": "446-450",
+				"t": "攻击次光环为何实时读取(同回合后生成的实体也要被覆盖)。"
+			},
+			{
+				"l": "509-512, 516-520, 555-563",
+				"t": "一次性扫描闸门的原因与前提(没有运行时 AddComponent 路径);快照协议(何时快照、何时提交、null 参数的含义)。"
+			},
+			{
+				"l": "686-689",
+				"t": "诊断串不触发缓存重建的原因(递归)。"
+			},
+			{
+				"l": "758-765, 810",
+				"t": "变更检测键必须折叠所有输入(维护契约 + 性能原因);为何用 identity hash。"
+			},
+			{
+				"l": "863-869",
+				"t": "tag 显示名单一数据源 + 方括号约定 + 解析失败的处理。(含中文)"
+			}
+		],
+		"x": [
+			"L236「occupies a slot = population」:utility 已不占卡位(09-14),这句口径是否仍成立?若人口轴仍计 passive,建议改措辞,免得读者按字面理解成占卡位。"
+		]
+	},
+	"Assets/Scripts/Card/CostNEffectContainer.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "目前最极端的一个:68 个注释块里 55 个是「// cost met」「// if check failed, process」这类逐步旁白或复述签名的文档。保留的 7 块是真正的 why(批次粒度、循环守卫、统计口径、void 包装存在的原因)。另查实 2 条与代码不符。",
+		"c": {
+			"k": 7,
+			"d": 55,
+			"r": 3,
+			"x": 3,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 9,
+				"e": 12,
+				"q": "// this script is used to package, or in other words, to associate effects with their corresponding costs // all cost functions need to implement here as they all aim to change variable [costCanBePayed] // this way, we can assign effects and their costs via UnityEvent, even as UnityEvents can't return values … // so this script is responsible for checking effect cost",
+				"w": "第 1、4 句复述类名;第 2 句引用了不存在的变量 `[costCanBePayed]`(实际是 `_costNotMetFlag`),已经在误导;第 3 句才是有价值的设计原因。",
+				"f": "只留 why:`// UnityEvents cannot return values, so a CheckCost_* cannot report success directly: it bumps the fail flag and InvokeEffectEvent reads it.`"
+			},
+			{
+				"v": "d",
+				"l": 68,
+				"e": 70,
+				"q": "/// Used externally to set cost check failure",
+				"w": "复述方法名 `SetCostNotMet`。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 88,
+				"ls": [
+					119,
+					122,
+					144
+				],
+				"q": "// check cost   // Refresh all tracked values before effect execution   // invoke effect   // invoke effects",
+				"w": "方法体里的步骤旁白,每行都在复述紧随其后的那条语句。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "x",
+				"l": 123,
+				"q": "var effectString = …; // this string will be used to record and compare to prevent looping",
+				"w": "注释在解释变量的用途,说明变量名没起好。",
+				"f": "`effectString` 改名为 `loopGuardKey`,注释删除。"
+			},
+			{
+				"v": "r",
+				"l": 133,
+				"q": "EffectChainManager.Me.CheckShouldIStartANewChain(…); // check to see if a new chain is warranted, if yes, current container parent will be cleared",
+				"w": "前半句复述方法名;后半句「新开链时当前容器的 parent 会被清空」是副作用信息,而 `CheckShouldIStartANewChain` 自身没有文档。",
+				"f": "把这半句挪到 `EffectChainManager.CheckShouldIStartANewChain` 的文档注释上,此处删除。"
+			},
+			{
+				"v": "d",
+				"l": 159,
+				"ls": [
+					162,
+					163,
+					165,
+					172,
+					176,
+					179
+				],
+				"q": "// will check and consume rest   // Check if the card has no rest status effect   // If no rest, check passed   // If has rest, remove one rest and prevent effect activation / Remove one Rest status effect   // Remove only one   // Refresh display   // Prevent effect activation",
+				"w": "`CheckCost_Rested` 的逐步旁白(7 块),其中 L165-166 两行说的是同一件事。",
+				"f": "7 块全删。"
+			},
+			{
+				"v": "d",
+				"l": 201,
+				"ls": [
+					202,
+					209,
+					210,
+					256,
+					257
+				],
+				"q": "if (…) return; // if check succeeded, do nothing   // if check failed, process",
+				"w": "同一对旁白在 `CheckCost_Mana` / `CheckCost_Power` / `CheckCost_Counter` 各出现一次。",
+				"f": "6 条全删。"
+			},
+			{
+				"v": "x",
+				"l": 217,
+				"q": "// [Deprecated] Graveyard mechanic removed, this method always returns success",
+				"w": "空方法全靠这条注释解释。按方法名检索,只剩 4 个 `_DEPRECATED/1.0 no cost/Linger/` 旧 prefab 的 UnityEvent 绑定在引用它,代码里无引用。",
+				"f": "根治:清掉这 4 个废弃 prefab 后删方法。过渡期用特性代替注释,让编译器 / IDE 接管提示:`[System.Obsolete(\"Graveyard removed; kept only for legacy prefab bindings\")]`"
+			},
+			{
+				"v": "d",
+				"l": 221,
+				"e": 225,
+				"q": "/// Check if there are at least [enemyCardCount] cards in combined deck zone that do NOT belong to the session owner … Cost is met if the combined deck contains at least the specified number of enemy cards.",
+				"w": "把方法名 + 参数名扩写成两句同义反复;「session owner」的叫法还与代码里的 `myStatusRef`(卡牌所有者)不一致。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 233,
+				"ls": [
+					328,
+					381,
+					438
+				],
+				"q": "// Skip neutral cards and Start Card",
+				"w": "`CombatManager.ShouldSkipEffectProcessing` 自己的文档已经写明跳过的是 Start Card 和其它中立卡。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 242,
+				"ls": [
+					244,
+					350,
+					354,
+					393,
+					397,
+					410,
+					413,
+					449,
+					451
+				],
+				"q": "if (…) return; // cost met - enough enemy cards found   // cost not met - not enough enemy cards in combined deck",
+				"w": "`// cost met` / `// cost not met` 家族:`return` 和 `_costNotMetFlag++` 已经把这两件事说清楚了。",
+				"f": "10 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 249,
+				"e": 253,
+				"q": "/// Check if the card has at least [counterRequired] Counter status effects. Used for effects that require a specific count to trigger.",
+				"w": "复述方法名 + 参数名;第二句是空话。",
+				"f": "删除。"
+			},
+			{
+				"v": "x",
+				"l": 262,
+				"e": 265,
+				"q": "/// Check if the card's index in combined deck is before (smaller than) the Start Card's index. Cost is met if this card is positioned before Start Card in the deck.",
+				"w": "「before」在本项目有歧义(AGENTS.md 专门用一段讲索引方向:索引小 = 靠底 = 后揭晓)。文档和 L299 的内联注释各解释了一遍,措辞还不一样。",
+				"f": "首选改名为无歧义的名字(如 `CheckCost_IndexBelowStartCard`),需同步改 prefab 上的 UnityEvent 绑定。不改名则只留一句方向说明:`/// Met when this card's index is lower than the Start Card's (closer to the deck bottom, revealed later).`"
+			},
+			{
+				"v": "d",
+				"l": 270,
+				"ls": [
+					279,
+					291,
+					299,
+					302
+				],
+				"q": "// Find this card's index   // Find Start Card's index   // If no Start Card found in deck, cost cannot be met   // Cost is met if this card's index is smaller than Start Card's index (closer to bottom)   // Cost not met",
+				"w": "`CheckCost_IndexBeforeStartCard` 的逐步旁白。L299 是全文件对「方向」说得最清楚的一句 — 若采用上一条的改名方案,它就多余了。",
+				"f": "5 条全删(L299 的方向信息并入上一条)。"
+			},
+			{
+				"v": "r",
+				"l": 307,
+				"e": 311,
+				"q": "/// Check if there is an enemy card matching the cursed card type id with more than X Power status effects in the deck. … <param name=\"powerCount\">Required Power status effect threshold (must be greater than this value)</param>",
+				"w": "文档说「more than / must be greater than」,代码是 `powerAmount >= powerCount`(至少)。文档与代码矛盾;两句摘要还是同义反复。",
+				"f": "改为 at least 并压成一句。"
+			},
+			{
+				"v": "d",
+				"l": 314,
+				"ls": [
+					331,
+					334,
+					337,
+					347,
+					367,
+					384,
+					387,
+					390
+				],
+				"q": "// Check if cursedCardTypeID is set   // Check if it's an enemy card   // Check if card type id matches the cursed card type id   // Count the number of Power status effects   // If Power count exceeds the parameter, cost is met   // If attack meets the threshold, cost is met",
+				"w": "两个 EnemyCursed… 方法循环体内的逐步旁白。",
+				"f": "9 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 359,
+				"e": 364,
+				"q": "/// Check if there is an enemy card matching the cursed card type id with attack >= requiredAttack (attack-attribute redesign; formerly CheckCost_EnemyCursedCardHasPower on Power layers). …",
+				"w": "复述方法名 + 变更史(「formerly … on Power layers」)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 402,
+				"e": 405,
+				"q": "/// Check if this card's own attack meets the threshold (DR_MANHATTAN \"消耗自身 2 攻击力\"). Attack-attribute redesign; formerly CheckCost_Power on own Power layers.",
+				"w": "复述方法名 + 一张使用它的卡 + 变更史;还含中文。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 418,
+				"e": 422,
+				"q": "/// Check if there are at least [requiredCount] friendly cards in combined deck zone matching targetCardTypeID. …",
+				"w": "把方法名 + 参数名扩写成两句同义反复。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 425,
+				"ls": [
+					440,
+					442
+				],
+				"q": "// Check if targetCardTypeID is set   // Must belong to self (same owner)   // Must match target card type ID",
+				"w": "`CheckCost_HasOwnCardOfType` 的逐步旁白。",
+				"f": "3 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 462,
+				"q": "if (gateSource == null) return; // no mirror configured -> always open",
+				"w": "代码就是这句话。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			{
+				"l": "15-23",
+				"t": "`BatchContextSource` 枚举:批次粒度的机制、为何同目标重复仍被挡、「append-only:序列化为 int」。"
+			},
+			{
+				"l": "77-80",
+				"t": "void 包装存在的原因(UnityEvent 绑定需要)。查实:277 个 prefab 绑的是 `InvokeEffectEventVoid`,没有一个绑定带返回值的 `InvokeEffectEvent`。"
+			},
+			{
+				"l": "97-99",
+				"t": "VISUAL-FIX 规约块,其中的 why(抖动必须进 recorder 才能与后续效果按序播放)必要。"
+			},
+			{
+				"l": "131",
+				"t": "不显然的早退(且返回 Success 而非 Failed)。"
+			},
+			{
+				"l": "140-141, 151",
+				"t": "统计调用为何必须在 `EffectCanBeInvoked` 分支内;Pop 的原因(栈纪律)。"
+			},
+			{
+				"l": "456-459",
+				"t": "闸门镜像检查的目的(整个容器保持 inert)。"
+			}
+		],
+		"x": [
+			"L97-99 的 VISUAL-FIX 块只有描述行和一句「Previously…」(变更史),缺规约要求的 Cause / Affects / Regress 字段。按规约它应保留;若要动它,先补全格式并按规约验证 Regress 场景。",
+			"L356 的失败提示文案写的是「拥有超过 N 层」(严格大于),而代码是 `>=`。这是界面串不是注释,但和 L307-311 的文档错在同一处,一并核对。",
+			"[Tooltip] L50 的示例 `(e.g., 'fly')` 是已不存在的旧卡类型;L58 `assign effect component's function` 过于简略。(Inspector 文档,非注释。)"
+		]
+	}
+}
+</script>
+
+<script>
+(function () {
+	"use strict";
+	var $ = function (id) { return document.getElementById(id); };
+	var esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
+	var md = function (s) { return esc(s).replace(/`([^`]+)`/g, "<code class=\"i\">$1</code>"); };
+	var between = function (id, a, b) { var t = $(id).textContent; return JSON.parse(t.slice(t.indexOf(a) + a.length, t.indexOf(b))); };
+	var INV = between("inventory", "/*INVENTORY-BEGIN*/", "/*INVENTORY-END*/");
+	var AUDIT = JSON.parse($("audit").textContent);
+	var FOLDERS = ["Assets/Scripts/Card", "Assets/Scripts/SOScripts", "Assets/Scripts/Effects", "Assets/Scripts/Managers", "Assets/Scripts/UXPrototype", "Assets/Scripts/Net", "Assets/Scripts/Editor", "Assets"];
+	var folderOf = function (p) { var s = p.split("/"); if (s.length > 3) return s.slice(0, 3).join("/"); return s.length === 2 ? s[0] : s.slice(0, -1).join("/"); };
+	var folderLabel = function (f) { return f === "Assets" ? "Assets (DevLog.cs)" : f.replace("Assets/Scripts/", ""); };
+	var pathLabel = function (p) { return p.replace("Assets/Scripts/", ""); };
+	var V = { k: ["保留", "k"], d: ["删除", "d"], r: ["改写", "r"], x: ["转为代码", "x"], a: ["待裁决", "a"] };
+	var ST = { pending: ["未检查", "pending"], audited: ["已检查", "audited"], clean: ["无需改动", "clean"], applied: ["已处理", "applied"], skipped: ["搁置", "skipped"] };
+	var flagged = function (a) { return a.c.d + a.c.r + a.c.x + a.c.a; };
+
+	var rows = INV.map(function (r) {
+		return { path: r[0], loc: r[1], com: r[2], trail: r[3], blocks: r[4], doc: r[5], cjk: r[7], date: r[8], vf: r[10], codelike: r[12], folder: folderOf(r[0]), a: AUDIT[r[0]] || null };
+	});
+	Object.keys(AUDIT).forEach(function (p) {
+		if (!rows.some(function (r) { return r.path === p; })) console.warn("audit entry without inventory row: " + p);
+	});
+
+	var totals = { files: rows.length, audited: 0, clean: 0, blocks: 0, blocksAudited: 0, k: 0, d: 0, r: 0, x: 0, a: 0 };
+	rows.forEach(function (r) {
+		totals.blocks += r.blocks;
+		if (!r.a) return;
+		totals.audited++;
+		totals.blocksAudited += r.blocks;
+		if (r.a.st === "clean") totals.clean++;
+		["k", "d", "r", "x", "a"].forEach(function (k) { totals[k] += r.a.c[k]; });
+	});
+
+	var sel = {}, status = "all", query = "", sort = "path";
+	var folderKeys = FOLDERS.filter(function (f) { return rows.some(function (r) { return r.folder === f; }); });
+	var folderRank = function (f) { var i = FOLDERS.indexOf(f); return i < 0 ? 99 : i; };
+
+	var visible = function (r) {
+		if (Object.keys(sel).length && !sel[r.folder]) return false;
+		if (status === "audited" && !r.a) return false;
+		if (status === "clean" && !(r.a && r.a.st === "clean")) return false;
+		if (status === "pending" && r.a) return false;
+		if (status === "flagged" && !(r.a && flagged(r.a) > 0)) return false;
+		if (query) {
+			var hay = (r.path + " " + (r.a ? r.a.n + " " + JSON.stringify(r.a.f || []) + " " + JSON.stringify(r.a.k || []) + " " + JSON.stringify(r.a.x || []) : "")).toLowerCase();
+			if (hay.indexOf(query) < 0) return false;
+		}
+		return true;
+	};
+	var byPath = function (a, b) { return a.path < b.path ? -1 : a.path > b.path ? 1 : 0; };
+	var byFolder = function (a, b) { return folderRank(a.folder) - folderRank(b.folder) || byPath(a, b); };
+	var sorters = {
+		path: byPath,
+		blocks: function (a, b) { return b.blocks - a.blocks || byPath(a, b); },
+		density: function (a, b) { return (b.com / (b.loc || 1)) - (a.com / (a.loc || 1)) || byPath(a, b); }
+	};
+
+	var lines = function (f) {
+		var s = "L" + [f.l].concat(f.ls || []).join(", ");
+		if (f.e && f.e !== f.l && !f.ls) s += "–" + f.e;
+		return s;
+	};
+	var finding = function (f) {
+		return "<li class=\"fd\"><div class=\"fh\"><span class=\"b " + f.v + "\">" + V[f.v][0] + "</span><span class=\"ln\">" + lines(f) + "</span></div>" +
+			(f.q ? "<code class=\"q\">" + esc(f.q) + "</code>" : "") +
+			"<div class=\"why\">" + md(f.w) + "</div>" +
+			(f.f ? "<div class=\"fix\"><b>建议</b>" + md(f.f) + "</div>" : "") + "</li>";
+	};
+	var card = function (r) {
+		var a = r.a, h = "<div class=\"card\">";
+		h += "<div class=\"r1\"><a class=\"t\" href=\"../" + esc(r.path) + "\">" + esc(pathLabel(r.path)) + "</a>";
+		h += "<span class=\"badge st-" + a.st + "\">" + ST[a.st][0] + "</span><span class=\"cnt\">" + r.blocks + " 块 / " + r.loc + " 行</span></div>";
+		h += "<div class=\"vc\">" + Object.keys(V).map(function (k) {
+			return "<span class=\"b " + k + (a.c[k] ? "" : " z") + "\">" + V[k][0] + " " + a.c[k] + "</span>";
+		}).join("") + "</div>";
+		h += "<div class=\"note\">" + md(a.n) + "</div>";
+		if (a.f && a.f.length) h += "<ul class=\"fds\">" + a.f.map(finding).join("") + "</ul>";
+		else h += "<div class=\"note2\">没有需要处理的注释。</div>";
+		if (a.k && a.k.length) {
+			h += "<details class=\"keeps\"><summary>保留的注释为什么必要(" + a.c.k + " 块,列代表例)</summary><ul>";
+			h += a.k.map(function (k) { return "<li><span class=\"ln\">L" + esc(k.l) + "</span> " + md(k.t) + "</li>"; }).join("") + "</ul></details>";
+		}
+		if (a.x && a.x.length) {
+			h += "<div class=\"xx\"><b>顺带发现</b><ul>" + a.x.map(function (x) { return "<li>" + md(x) + "</li>"; }).join("") + "</ul></div>";
+		}
+		return h + "</div>";
+	};
+
+	var renderStats = function () {
+		$("stats").innerHTML =
+			"<span class=\"stat\"><b>" + totals.files + "</b> 个脚本</span>" +
+			"<span class=\"stat\"><b>" + totals.audited + "</b> 已审(其中 " + totals.clean + " 个无需改动)</span>" +
+			"<span class=\"stat\"><b>" + (totals.files - totals.audited) + "</b> 待检查</span>" +
+			"<span class=\"stat\">注释块 <b>" + totals.blocks + "</b>(已审 " + totals.blocksAudited + ")</span>" +
+			Object.keys(V).map(function (k) { return "<span class=\"stat v-" + k + "\">" + V[k][0] + " <b>" + totals[k] + "</b></span>"; }).join("");
+	};
+	var renderFolders = function () {
+		$("folders").innerHTML = folderKeys.map(function (f) {
+			var fr = rows.filter(function (r) { return r.folder === f; });
+			var au = fr.filter(function (r) { return r.a; }).length;
+			var fl = fr.reduce(function (s, r) { return s + (r.a ? flagged(r.a) : 0); }, 0);
+			var on = !Object.keys(sel).length || sel[f];
+			return "<span class=\"chip" + (on ? "" : " off") + "\" data-f=\"" + esc(f) + "\">" + folderLabel(f) +
+				" <span class=\"n\">" + au + "/" + fr.length + (fl ? " · 待处理 " + fl : "") + "</span></span>";
+		}).join("");
+	};
+	var renderAudited = function () {
+		var list = rows.filter(function (r) { return r.a && visible(r); }).sort(byFolder);
+		$("cntAudited").textContent = list.length + " 个脚本";
+		$("audited").innerHTML = list.length ? list.map(card).join("") : "<div class=\"empty\">当前筛选下没有已审脚本。</div>";
+	};
+	var renderTable = function () {
+		var list = rows.filter(visible).sort(sorters[sort] || byPath);
+		$("cntAll").textContent = list.length + " 个脚本";
+		var h = "<table class=\"tbl\"><thead><tr><th>脚本</th><th class=\"n\">行数</th><th class=\"n\">注释行</th><th class=\"n\">尾注</th><th class=\"n\">注释块</th><th class=\"n\">doc</th><th>标记</th><th>状态</th><th class=\"n\">删</th><th class=\"n\">改</th><th class=\"n\">码</th><th class=\"n\">裁</th></tr></thead><tbody>";
+		list.forEach(function (r) {
+			var name = r.path.split("/").pop(), dir = pathLabel(r.path).slice(0, -name.length);
+			var a = r.a;
+			h += "<tr" + (a && a.st === "clean" ? " class=\"done\"" : "") + "><td class=\"f\"><a class=\"t\" href=\"../" + esc(r.path) + "\">" + esc(name) + "</a> <span class=\"dir\">" + esc(dir) + "</span></td>";
+			h += "<td class=\"n\">" + r.loc + "</td><td class=\"n\">" + r.com + "</td><td class=\"n\">" + r.trail + "</td><td class=\"n\">" + r.blocks + "</td><td class=\"n\">" + r.doc + "</td><td>";
+			if (r.cjk) h += "<span class=\"tag w\">中文 " + r.cjk + "</span>";
+			if (r.codelike) h += "<span class=\"tag w\">疑码 " + r.codelike + "</span>";
+			if (r.vf) h += "<span class=\"tag\">VF " + r.vf + "</span>";
+			if (r.date) h += "<span class=\"tag\">日期 " + r.date + "</span>";
+			h += "</td><td>" + (a ? "<span class=\"badge st-" + a.st + "\">" + ST[a.st][0] + "</span>" : "<span class=\"pend\">未检查</span>") + "</td>";
+			h += ["d", "r", "x", "a"].map(function (k) {
+				var n = a ? a.c[k] : 0;
+				return "<td class=\"n " + (n ? "num-" + k : "pend") + "\">" + (n || "") + "</td>";
+			}).join("") + "</tr>";
+		});
+		$("list").innerHTML = h + "</tbody></table>";
+	};
+	var renderAll = function () { renderAudited(); renderTable(); };
+
+	$("folders").addEventListener("click", function (e) {
+		var t = e.target.closest(".chip");
+		if (!t) return;
+		var f = t.getAttribute("data-f");
+		// Nothing chosen = everything shown: the first click isolates that folder.
+		var chosen = folderKeys.filter(function (k) { return sel[k]; });
+		if (!chosen.length) { sel = {}; sel[f] = true; }
+		else if (chosen.length === 1 && chosen[0] === f) sel = {};
+		else sel[f] = !sel[f];
+		renderFolders();
+		renderAll();
+	});
+	$("statusSel").addEventListener("change", function (e) { status = e.target.value; renderAll(); });
+	$("sortSel").addEventListener("change", function (e) { sort = e.target.value; renderTable(); });
+	$("search").addEventListener("input", function (e) { query = e.target.value.trim().toLowerCase(); renderAll(); });
+
+	renderStats();
+	renderFolders();
+	renderAll();
+})();
+</script>
+</body>
+</html>
