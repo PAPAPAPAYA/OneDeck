@@ -55,6 +55,11 @@ public class EffectChainManager : MonoBehaviour
 	// overwritten by synchronous reactive effects triggered during execution.
 	private List<GameObject> recorderStack = new List<GameObject>();
 	
+	/// <summary>
+	/// Opens a new chain generation when none is open, or when the same card invokes a
+	/// different effect object; opening closes the opened chains and clears
+	/// currentEffectRecorderParent.
+	/// </summary>
 	public void CheckShouldIStartANewChain(GameObject myCard, GameObject myEffectObj)
 	{
 		var shouldIMakeANewChain = false;

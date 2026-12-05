@@ -6,9 +6,10 @@ using UnityEngine;
 /// <summary>
 /// Maps each hover-visible CardType to its display name and explanation text
 /// (StringSO each). Only types with a configured entry show a type block in the
-/// card hover tooltip: Creature (实体 / 可攻击) and None (现象 / 不可攻击) — Token
-/// cards (信徒/诅咒衍生物) deliberately have no entry and show nothing, same as
-/// the Start Card (2026-09-14, plans/plan-cardtype-shiti-xianxiang-2026-09-14.md).
+/// card hover tooltip: Creature (attack-bearing) and None (phenomenon, not
+/// attack-bearing) — Token cards (believer/curse derivatives) deliberately have
+/// no entry and show nothing, same as the Start Card
+/// (plans/plan-cardtype-shiti-xianxiang-2026-09-14.md).
 /// Access via the static lazy-loaded singleton: CardTypeTooltipDatabaseSO.Me
 /// (asset must live at Assets/Resources/CardTypeTooltipDatabase.asset).
 /// Display-name and description StringSO assets must have reset = false,
@@ -19,7 +20,6 @@ public class CardTypeTooltipDatabaseSO : ScriptableObject
 {
 	private static CardTypeTooltipDatabaseSO _me;
 
-	/// <summary>Lazy-loaded singleton. Loads "CardTypeTooltipDatabase" from Resources on first access.</summary>
 	public static CardTypeTooltipDatabaseSO Me
 	{
 		get
@@ -62,7 +62,6 @@ public class CardTypeTooltipDatabaseSO : ScriptableObject
 		return cardType.ToString();
 	}
 
-	/// <summary>First matching entry's description StringSO, or null when absent.</summary>
 	public StringSO GetDescription(EnumStorage.CardType cardType)
 	{
 		Entry entry = GetEntry(cardType);

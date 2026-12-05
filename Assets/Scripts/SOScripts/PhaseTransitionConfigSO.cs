@@ -70,7 +70,6 @@ public class PhaseTransitionConfigSO : ScriptableObject
 		}
 	}
 
-	/// <summary>Applies the configured ease to a tween; Overshoot mode also carries the strength.</summary>
 	public Tween ApplyEase(Tween tween)
 	{
 		if (tween == null) return null;
@@ -81,7 +80,6 @@ public class PhaseTransitionConfigSO : ScriptableObject
 	private static PhaseTransitionConfigSO _me;
 	private static bool _loadAttempted;
 
-	/// <summary>Lazy singleton. Null (no error) when the asset does not exist: transitions simply stay off.</summary>
 	public static PhaseTransitionConfigSO Me
 	{
 		get

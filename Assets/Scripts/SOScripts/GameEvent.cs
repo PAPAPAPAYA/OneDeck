@@ -10,7 +10,6 @@ public class GameEvent : ScriptableObject
 
 	public void Raise()
 	{
-		// GameEvent Raise
 		var tracker = AnimationStateTracker.me;
 		if (tracker != null)
 		{
@@ -20,10 +19,9 @@ public class GameEvent : ScriptableObject
 		ExecuteRaise();
 	}
 
-	// used for events with specific player (owner) ex. OnMeTookDmg
+	/// <summary>Raises only the listeners whose card belongs to the owner side (CombatManager.Me.ownerPlayerStatusRef).</summary>
 	public void RaiseOwner()
 	{
-		// GameEvent RaiseOwner
 		var tracker = AnimationStateTracker.me;
 		if (tracker != null)
 		{
@@ -33,10 +31,9 @@ public class GameEvent : ScriptableObject
 		ExecuteRaiseOwner();
 	}
 
-	// used for events with specific player (opponent) ex. OnMeTookDmg
+	/// <summary>Raises only the listeners whose card belongs to the opponent side (CombatManager.Me.enemyPlayerStatusRef).</summary>
 	public void RaiseOpponent()
 	{
-		// GameEvent RaiseOpponent
 		var tracker = AnimationStateTracker.me;
 		if (tracker != null)
 		{
@@ -49,7 +46,6 @@ public class GameEvent : ScriptableObject
 	public void RaiseSpecific(GameObject target) // will also raise target's children's events
 	{
 		if (target == null) return;
-		// GameEvent RaiseSpecific
 		var tracker = AnimationStateTracker.me;
 		if (tracker != null)
 		{
@@ -58,8 +54,6 @@ public class GameEvent : ScriptableObject
 		}
 		ExecuteRaiseSpecific(target);
 	}
-
-	// --- Internal execution methods ---
 
 	private void ExecuteRaise()
 	{

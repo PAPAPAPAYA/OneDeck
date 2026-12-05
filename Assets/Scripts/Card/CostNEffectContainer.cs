@@ -6,10 +6,8 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Events;
 
-// this script is used to package, or in other words, to associate effects with their corresponding costs
-// all cost functions need to implement here as they all aim to change variable [costCanBePayed]
-// this way, we can assign effects and their costs via UnityEvent, even as UnityEvents can't return values in a straight forward way
-// so this script is responsible for checking effect cost
+// UnityEvents cannot return values, so a CheckCost_* cannot report success directly:
+// it bumps the fail flag and InvokeEffectEvent reads it.
 public class CostNEffectContainer : MonoBehaviour
 {
 	/// <summary>
@@ -65,9 +63,6 @@ public class CostNEffectContainer : MonoBehaviour
 	private int _costNotMetFlag = 0;
 	private readonly List<string> _costFailMessages = new();
 
-	/// <summary>
-	/// Used externally to set cost check failure
-	/// </summary>
 	public void SetCostNotMet(string failMessage)
 	{
 		_costNotMetFlag++;
@@ -85,7 +80,6 @@ public class CostNEffectContainer : MonoBehaviour
 
 	public CostCheckResult InvokeEffectEvent()
 	{
-		// check cost
 		_costNotMetFlag = 0;
 		_costFailMessages.Clear();
 		checkCostEvent?.Invoke();
@@ -116,11 +110,9 @@ public class CostNEffectContainer : MonoBehaviour
 			return result;
 		}
 
-		// Refresh all tracked values before effect execution
 		ValueTrackerManager.me?.UpdateAllTrackers();
 
-		// invoke effect
-		var effectString = "(" + _myCardScript.cardID + ") " + _myCardScript.gameObject.name + ": " + gameObject.name; // this string will be used to record and compare to prevent looping
+		var loopGuardKey = "(" + _myCardScript.cardID + ") " + _myCardScript.gameObject.name + ": " + gameObject.name;
 		int openedChains = EffectChainManager.Me != null ? EffectChainManager.Me.openedEffectRecorders.Count : -1;
 		int chainDepth = EffectChainManager.Me != null ? EffectChainManager.Me.chainDepth : -1;
 		string parentChainID = EffectChainManager.Me != null && EffectChainManager.Me.currentEffectRecorderParent != null ? EffectChainManager.Me.currentEffectRecorderParent.GetComponent<DefaultNamespace.EffectRecorder>().chainID.ToString() : "null";
@@ -130,10 +122,10 @@ public class CostNEffectContainer : MonoBehaviour
 
 			return CostCheckResult.Success(); // prevent effect invoking self
 		}
-		EffectChainManager.Me.CheckShouldIStartANewChain(_myCardScript.gameObject, gameObject); // check to see if a new chain is warranted, if yes, current container parent will be cleared
+		EffectChainManager.Me.CheckShouldIStartANewChain(_myCardScript.gameObject, gameObject);
 		EffectChainManager.Me.MakeANewEffectRecorder(_myCardScript.gameObject, gameObject);
 
-		if (EffectChainManager.Me.EffectCanBeInvoked(effectString))
+		if (EffectChainManager.Me.EffectCanBeInvoked(loopGuardKey))
 		{
 			EffectChainManager.Me.lastEffectObject = gameObject;
 
@@ -141,7 +133,7 @@ public class CostNEffectContainer : MonoBehaviour
 			// EffectCanBeInvoked branch only — loop-guard early return above must not count).
 			CombatPerCardStatsTracker.Me?.RecordTrigger(_myCardScript);
 
-			effectEvent?.Invoke(); // invoke effects
+			effectEvent?.Invoke();
 		}
 		else
 		{
@@ -156,27 +148,21 @@ public class CostNEffectContainer : MonoBehaviour
 
 	#region check cost funcs
 
-	// will check and consume rest
 	public void CheckCost_Rested()
 	{
-		// Check if the card has no rest status effect
-		if (!_myCardScript.myStatusEffects.Contains(EnumStorage.StatusEffect.Rest)) return; // If no rest, check passed
+		if (!_myCardScript.myStatusEffects.Contains(EnumStorage.StatusEffect.Rest)) return;
 		
-		// If has rest, remove one rest and prevent effect activation
-		// Remove one Rest status effect
 		for (var i = _myCardScript.myStatusEffects.Count - 1; i >= 0; i--)
 		{
 			if (_myCardScript.myStatusEffects[i] == EnumStorage.StatusEffect.Rest)
 			{
 				_myCardScript.myStatusEffects.RemoveAt(i);
-				break; // Remove only one
+				break;
 			}
 		}
 		
-		// Refresh display
 		CombatInfoDisplayer.me.RefreshDeckInfo();
 		
-		// Prevent effect activation
 		_costNotMetFlag++;
 		var cardOwnerInfo = CombatInfoDisplayer.me.ReturnCardOwnerInfo(_myCardScript.myStatusRef);
 		_costFailMessages.Add(
@@ -198,31 +184,24 @@ public class CostNEffectContainer : MonoBehaviour
 
 	public void CheckCost_Mana(int manaRequired)
 	{
-		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, manaRequired, EnumStorage.StatusEffect.Mana)) return; // if check succeeded, do nothing
-		// if check failed, process
+		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, manaRequired, EnumStorage.StatusEffect.Mana)) return;
 		_costNotMetFlag++;
 		_costFailMessages.Add("// [法力]不足,无法激活[" + _myCardScript.gameObject.name + "]\n");
 	}
 
 	public void CheckCost_Power(int powerRequired)
 	{
-		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, powerRequired, EnumStorage.StatusEffect.Power)) return; // if check succeeded, do nothing
-		// if check failed, process
+		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, powerRequired, EnumStorage.StatusEffect.Power)) return;
 		_costNotMetFlag++;
 		_costFailMessages.Add("// [力量]不足,无法激活[" + _myCardScript.gameObject.name + "]\n");
 	}
 
+	[System.Obsolete("Graveyard mechanic removed; kept only for legacy prefab bindings")]
 	public void CheckCost_InGrave()
 	{
-		// [Deprecated] Graveyard mechanic removed, this method always returns success
 		return;
 	}
 
-	/// <summary>
-	/// Check if there are at least [enemyCardCount] cards in combined deck zone that do NOT belong to the session owner (this card's owner).
-	/// Cost is met if the combined deck contains at least the specified number of enemy cards.
-	/// </summary>
-	/// <param name="enemyCardCount">Required number of enemy cards in combined deck</param>
 	public void CheckCost_HasEnemyCardInCombinedDeck(int enemyCardCount)
 	{
 		int enemyCardFound = 0;
@@ -230,7 +209,6 @@ public class CostNEffectContainer : MonoBehaviour
 		{
 			if (card == null) continue;
 			var cardScript = card.GetComponent<CardScript>();
-			// Skip neutral cards and Start Card
 			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) continue;
 			if (cardScript.myStatusRef != _myCardScript.myStatusRef)
 			{
@@ -239,35 +217,24 @@ public class CostNEffectContainer : MonoBehaviour
 			}
 		}
 
-		if (enemyCardFound >= enemyCardCount) return; // cost met - enough enemy cards found
+		if (enemyCardFound >= enemyCardCount) return;
 		
-		// cost not met - not enough enemy cards in combined deck
 		_costNotMetFlag++;
 		_costFailMessages.Add("// 牌库中敌方卡牌不足,无法激活[" + _myCardScript.gameObject.name + "](需要" + enemyCardCount + "张)\n");
 	}
 
-	/// <summary>
-	/// Check if the card has at least [counterRequired] Counter status effects.
-	/// Used for effects that require a specific count to trigger.
-	/// </summary>
-	/// <param name="counterRequired">Required number of Counter status effects</param>
 	public void CheckCost_Counter(int counterRequired)
 	{
-		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, counterRequired, EnumStorage.StatusEffect.Counter)) return; // if check succeeded, do nothing
-		// if check failed, process
+		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, counterRequired, EnumStorage.StatusEffect.Counter)) return;
 		_costNotMetFlag++;
 		_costFailMessages.Add("// [计数]不足,无法激活[" + _myCardScript.gameObject.name + "](需要" + counterRequired + "层)\n");
 	}
 
-	/// <summary>
-	/// Check if the card's index in combined deck is before (smaller than) the Start Card's index.
-	/// Cost is met if this card is positioned before Start Card in the deck.
-	/// </summary>
+	/// <summary>Met when this card's index is lower than the Start Card's (closer to the deck bottom, revealed later).</summary>
 	public void CheckCost_IndexBeforeStartCard()
 	{
 		var combinedDeck = CombatManager.Me.combinedDeckZone;
 		
-		// Find this card's index
 		int thisCardIndex = combinedDeck.IndexOf(_myCardScript.gameObject);
 		if (thisCardIndex == -1)
 		{
@@ -276,7 +243,6 @@ public class CostNEffectContainer : MonoBehaviour
 			return;
 		}
 		
-		// Find Start Card's index
 		int startCardIndex = -1;
 		for (int i = 0; i < combinedDeck.Count; i++)
 		{
@@ -288,7 +254,6 @@ public class CostNEffectContainer : MonoBehaviour
 			}
 		}
 		
-		// If no Start Card found in deck, cost cannot be met
 		if (startCardIndex == -1)
 		{
 			_costNotMetFlag++;
@@ -296,22 +261,16 @@ public class CostNEffectContainer : MonoBehaviour
 			return;
 		}
 		
-		// Cost is met if this card's index is smaller than Start Card's index (closer to bottom)
 		if (thisCardIndex < startCardIndex) return;
 		
-		// Cost not met
 		_costNotMetFlag++;
 		_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]不在起始牌之前\n");
 	}
 
-	/// <summary>
-	/// Check if there is an enemy card matching the cursed card type id with more than X Power status effects in the deck.
-	/// Cost is met if there is at least one enemy card matching cursedCardTypeID with more than powerCount Power status effects.
-	/// </summary>
-	/// <param name="powerCount">Required Power status effect threshold (must be greater than this value)</param>
+	/// <summary>Met when some enemy card matching cursedCardTypeID holds at least [powerCount] Power status effects.</summary>
+	/// <param name="powerCount">Required Power status effect count (minimum, inclusive)</param>
 	public void CheckCost_EnemyCursedCardHasPower(int powerCount)
 	{
-		// Check if cursedCardTypeID is set
 		if (cursedCardTypeID == null || string.IsNullOrEmpty(cursedCardTypeID.value))
 		{
 			_costNotMetFlag++;
@@ -325,16 +284,12 @@ public class CostNEffectContainer : MonoBehaviour
 			var cardScript = card.GetComponent<CardScript>();
 			if (cardScript == null) continue;
 			
-			// Skip neutral cards and Start Card
 			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) continue;
 			
-			// Check if it's an enemy card
 			if (cardScript.myStatusRef == _myCardScript.myStatusRef) continue;
 			
-			// Check if card type id matches the cursed card type id
 			if (cardScript.cardTypeID != cursedCardTypeID?.value) continue;
 			
-			// Count the number of Power status effects
 			int powerAmount = 0;
 			foreach (var effect in cardScript.myStatusEffects)
 			{
@@ -344,27 +299,18 @@ public class CostNEffectContainer : MonoBehaviour
 				}
 			}
 			
-			// If Power count exceeds the parameter, cost is met
 			if (powerAmount >= powerCount)
 			{
-				return; // cost met
+				return;
 			}
 		}
 		
-		// cost not met - no matching enemy card found with enough Power
 		_costNotMetFlag++;
 		_costFailMessages.Add("// 牌库中没有[" + cursedCardTypeID?.value + "]敌方卡牌拥有超过" + powerCount + "层[力量]\n");
 	}
 
-	/// <summary>
-	/// Check if there is an enemy card matching the cursed card type id with attack >= requiredAttack
-	/// (attack-attribute redesign; formerly CheckCost_EnemyCursedCardHasPower on Power layers).
-	/// Cost is met if there is at least one enemy card matching cursedCardTypeID with attack >= requiredAttack.
-	/// </summary>
-	/// <param name="requiredAttack">Required attack threshold</param>
 	public void CheckCost_EnemyCurseCardHasAttack(int requiredAttack)
 	{
-		// Check if cursedCardTypeID is set
 		if (cursedCardTypeID == null || string.IsNullOrEmpty(cursedCardTypeID.value))
 		{
 			_costNotMetFlag++;
@@ -378,51 +324,35 @@ public class CostNEffectContainer : MonoBehaviour
 			var cardScript = card.GetComponent<CardScript>();
 			if (cardScript == null) continue;
 
-			// Skip neutral cards and Start Card
 			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) continue;
 
-			// Check if it's an enemy card
 			if (cardScript.myStatusRef == _myCardScript.myStatusRef) continue;
 
-			// Check if card type id matches the cursed card type id
 			if (cardScript.cardTypeID != cursedCardTypeID?.value) continue;
 
-			// If attack meets the threshold, cost is met
 			if (cardScript.GetAttack() >= requiredAttack)
 			{
-				return; // cost met
+				return;
 			}
 		}
 
-		// cost not met - no matching enemy card found with enough attack
 		_costNotMetFlag++;
 		_costFailMessages.Add("// 牌库中没有[" + cursedCardTypeID?.value + "]敌方卡牌拥有超过" + requiredAttack + "点攻击力\n");
 	}
 
-	/// <summary>
-	/// Check if this card's own attack meets the threshold (DR_MANHATTAN "消耗自身 2 攻击力").
-	/// Attack-attribute redesign; formerly CheckCost_Power on own Power layers.
-	/// </summary>
 	public void CheckCost_OwnAttack(int requiredAttack)
 	{
 		if (_myCardScript.GetAttack() >= requiredAttack)
 		{
-			return; // cost met
+			return;
 		}
 
-		// cost not met
 		_costNotMetFlag++;
 		_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]攻击力不足" + requiredAttack + "\n");
 	}
 
-	/// <summary>
-	/// Check if there are at least [requiredCount] friendly cards in combined deck zone matching targetCardTypeID.
-	/// Cost is met if the combined deck contains at least the specified number of own cards with matching cardTypeID.
-	/// </summary>
-	/// <param name="requiredCount">Required number of matching friendly cards in combined deck</param>
 	public void CheckCost_HasOwnCardOfType(int requiredCount)
 	{
-		// Check if targetCardTypeID is set
 		if (targetCardTypeID == null || string.IsNullOrEmpty(targetCardTypeID.value))
 		{
 			_costNotMetFlag++;
@@ -435,20 +365,16 @@ public class CostNEffectContainer : MonoBehaviour
 		{
 			if (card == null) continue;
 			var cardScript = card.GetComponent<CardScript>();
-			// Skip neutral cards and Start Card
 			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) continue;
-			// Must belong to self (same owner)
 			if (cardScript.myStatusRef != _myCardScript.myStatusRef) continue;
-			// Must match target card type ID
 			if (cardScript.cardTypeID != targetCardTypeID.value) continue;
 
 			matchingCardFound++;
 			if (matchingCardFound >= requiredCount) break;
 		}
 
-		if (matchingCardFound >= requiredCount) return; // cost met
+		if (matchingCardFound >= requiredCount) return;
 
-		// cost not met
 		_costNotMetFlag++;
 		_costFailMessages.Add("// 牌库中[" + targetCardTypeID.value + "]友方卡牌不足,无法激活[" + _myCardScript.gameObject.name + "](需要" + requiredCount + "张)\n");
 	}
@@ -459,7 +385,7 @@ public class CostNEffectContainer : MonoBehaviour
 	/// </summary>
 	public void CheckCost_ReviveGateOpen()
 	{
-		if (gateSource == null) return; // no mirror configured -> always open
+		if (gateSource == null) return;
 		if (!gateSource.IsGateSpent()) return;
 		_costNotMetFlag++;
 		_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]本回合复活次数已用完\n");

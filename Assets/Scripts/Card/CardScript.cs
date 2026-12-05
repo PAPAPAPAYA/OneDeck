@@ -25,9 +25,6 @@ public class CardScript : MonoBehaviour
 	[Tooltip("Per-card face art shown when this card is owned by the opponent. Null falls back to the shared physical-card template sprite")]
 	public Sprite opponentCardFaceSprite;
 
-	/// <summary>
-	/// Returns the display name for this card. Uses displayName if set, otherwise falls back to GameObject name.
-	/// </summary>
 	public string GetDisplayName()
 	{
 		return string.IsNullOrEmpty(displayName) ? gameObject.name : displayName;
@@ -40,14 +37,8 @@ public class CardScript : MonoBehaviour
 	[Tooltip("Whether this is the round start marker card (Start Card)")]
 	public bool isStartCard = false;
 	
-	/// <summary>
-	/// Whether this is a neutral card (no owner, not affected by effects)
-	/// </summary>
 	public bool IsNeutralCard => isStartCard;
 	
-	/// <summary>
-	/// Check if this card can be affected by effects (has owner and is not neutral)
-	/// </summary>
 	public bool CanBeAffectedByEffects => !IsNeutralCard && myStatusRef != null;
 	
 	[HideInInspector]
@@ -85,25 +76,19 @@ public class CardScript : MonoBehaviour
 	public int attackTimesModThisRound;
 
 	/// <summary>
-	/// Card type (plans/plan-card-type-status-2026-09-02.md; 2026-09-14 Status -> Token rename,
+	/// Card type (plans/plan-card-type-status-2026-09-02.md; Status -> Token rename in
 	/// plans/plan-cardtype-shiti-xianxiang-2026-09-14.md): Creature = attack-bearing creature
-	/// (4.0 spec 实体, invariant 实体 ⟺ ATK column non-empty); Token = token derivatives
-	/// (信徒 RIFT + 诅咒 JU_ON) — NOT creatures, they drop out of every creature predicate
-	/// (埋葬N实体, BATTLE_HORN aura, ...).
+	/// (invariant: creature ⟺ ATK column non-empty); Token = token derivatives
+	/// (believer RIFT + curse JU_ON) — NOT creatures, they drop out of every creature
+	/// predicate (bury-N-creatures, BATTLE_HORN aura, ...).
 	/// Explicit field — never inferred from components.
 	/// </summary>
 	public EnumStorage.CardType cardType = EnumStorage.CardType.None;
 
-	/// <summary>
-	/// Creature-type check. Creature-only auras (BATTLE_HORN attack times, RELIC_GRAVE_LORD grave
-	/// attack) and every creature predicate read this; there are no curse special-cases anywhere.
-	/// </summary>
 	public bool IsCreature => cardType == EnumStorage.CardType.Creature;
 
 	/// <summary>
-	/// Passive marker (4.0 spec 被动, engine step 3): never revealed, immovable, excluded from
-	/// movement-effect selection pools. Flag ships ahead of the passive engine — movement effects
-	/// (ReviveEffect) check it now; the rest of the passive behavior lands in step 3.
+	/// Passive marker: never revealed, immovable, excluded from movement-effect selection pools.
 	/// </summary>
 	public bool isPassive = false;
 
@@ -118,10 +103,6 @@ public class CardScript : MonoBehaviour
 	[Tooltip("ReviveEffect pool wildcard: passes any CreatureFilter type line (revive gate only).")]
 	public bool wildcardTypeFilter = false;
 
-	/// <summary>
-	/// Utility card classification (shop utility passives, plans/plan-utility-passive-shop-pipeline-2026-08-31).
-	/// None = normal card, zero cost. Enum is append-only (EnumStorage.UtilityKind).
-	/// </summary>
 	[Header("Utility Passive")]
 	public EnumStorage.UtilityKind utilityKind = EnumStorage.UtilityKind.None;
 	[Tooltip("Generic param slot 1, meaning depends on utilityKind: Income = payday bonus, RerollDiscount = gold off, OddsUtility = board chance percent, ...")]
@@ -143,8 +124,6 @@ public class CardScript : MonoBehaviour
 	[System.NonSerialized]
 	private Func<int> _attackResolver;
 
-	// Reentrancy guard for dynamic-attack graphs: set while this card's own resolver is on
-	// the stack; a second entry (cycle) resolves to the base attack instead of recursing.
 	[System.NonSerialized]
 	private bool _resolvingAttack;
 
@@ -154,10 +133,6 @@ public class CardScript : MonoBehaviour
 	[System.NonSerialized]
 	private int? _displayAttackTimes;
 
-	/// <summary>
-	/// Fixed attack value snapshot (GRAVE_ROBBER: permanently becomes the revived enemy's attack).
-	/// -1 = no snapshot. Higher precedence than resolver/base so the card face reads the held value.
-	/// </summary>
 	[HideInInspector]
 	public int attackSnapshotValue = -1;
 
@@ -170,31 +145,23 @@ public class CardScript : MonoBehaviour
 	[Tooltip("Show the attack value on the face even at 0 (JU_ON curse token — 2026-09-02 ruling, carried by this flag since the 2026-09-14 Status -> Token rename).")]
 	public bool alwaysShowAttack = false;
 
-	/// <summary>
-	/// Whether this card shows an attack value on its face. Creature cards always show it;
-	/// Token cards only via alwaysShowAttack (e.g. the JU_ON curse token — 2026-09-02 ruling)
-	/// or when they actually hold attack (EnhanceCurse growth, RELIC_GRAVE_CURSE override,
-	/// dynamic resolver); None-type cards only when they actually hold attack.
-	/// </summary>
 	public bool HasAttackDisplay => cardType == EnumStorage.CardType.Creature || HasAttackAttribute || alwaysShowAttack;
 
 	/// <summary>
-	/// Deck-resident shop utility passive (plan v2): occupies a deck slot but has no combat-time
-	/// effect chain - excluded from result-screen per-card stats (they would only ever be
-	/// all-zero rows). Deck-slot purchase cards never enter the deck, so they need no flag.
+	/// Deck-resident shop utility passive: no combat-time effect chain, so excluded from
+	/// result-screen per-card stats (they would only ever be all-zero rows). Deck-slot
+	/// purchase cards never enter the deck, so they need no flag.
 	/// </summary>
 	public bool IsUtilityPassive => isPassive && utilityKind != EnumStorage.UtilityKind.None;
 
 	/// <summary>
-	/// Current attack value (single settlement entry point). Dynamic attack (attack = Y, resolved live)
-	/// overrides base + growth + this-round modifier.
+	/// Single settlement entry point. Precedence: attack snapshot > curse override >
+	/// dynamic resolver > base + growth + this-round mod (+ grave aura).
 	/// </summary>
 	public int GetAttack()
 	{
 		if (attackSnapshotValue >= 0) return attackSnapshotValue;
-		// RELIC_GRAVE_CURSE (覆盖式, 2026-08-30 ruling): while the side's override is armed,
-		// the side's ENEMY curse cards report the graveyard friendly count permanently — any
-		// attack granted to the curse is masked (强化不再生效).
+		// RELIC_GRAVE_CURSE override — see GetCurseAttackOverride.
 		if (GetCurseAttackOverride() >= 0) return GetCurseAttackOverride();
 		if (_attackResolver == null) return printedAttack + attackGrowth + attackModThisRound + GetGraveCreatureAttackAura();
 		// Cycle cut: a reentry while this card's own resolver is still on the stack (a resolver
@@ -274,7 +241,6 @@ public class CardScript : MonoBehaviour
 		var deck = cm.combinedDeckZone;
 		if (deck == null) return 0;
 
-		// Grave membership: below the start card index.
 		int myIndex = deck.IndexOf(gameObject);
 		if (myIndex < 0) return 0;
 		int startCardIndex = -1;
@@ -291,9 +257,6 @@ public class CardScript : MonoBehaviour
 		return aura != null ? aura.value : 0;
 	}
 
-	/// <summary>
-	/// Set a dynamic attack resolver (attack = Y, resolved at settlement time). Pass null to restore base + growth.
-	/// </summary>
 	public void SetAttackResolver(Func<int> resolver)
 	{
 		_attackResolver = resolver;
@@ -301,13 +264,9 @@ public class CardScript : MonoBehaviour
 
 	/// <summary>
 	/// True when GetAttack() resolves through a branch that does NOT absorb attackGrowth /
-	/// attackModThisRound (snapshot hold / dynamic resolver / curse override). One masked set
-	/// shared by every layer (2026-11-26 full-chain consistency fix, plan-attack-buff-
-	/// consistency-2026-11-26): display bypasses the snapshot machinery, the write gates
-	/// below keep the ledger at 0, selectors pre-exclude these cards from attack-gain /
-	/// drain pools, and ApplyAttackCore turns a grant into a logged immune no-op — e.g.
-	/// GRAVE_GIANT (attack = graveyard friendly count) never gains, shows, or loses a buffed
-	/// value it will never deal.
+	/// attackModThisRound (snapshot hold / dynamic resolver / curse override). Every buff
+	/// write path gates on this, so a masked card never gains, shows, or loses a value it
+	/// will never deal (plan-attack-buff-consistency-2026-11-26).
 	/// </summary>
 	public bool IgnoresAttackBuffs =>
 		attackSnapshotValue >= 0 || _attackResolver != null || GetCurseAttackOverride() >= 0;
@@ -339,41 +298,23 @@ public class CardScript : MonoBehaviour
 		_displayAttack = (_displayAttack ?? GetAttack()) + delta;
 	}
 
-	/// <summary>
-	/// Attack segment count for display. Returns the frozen snapshot while a display snapshot
-	/// is active (logic phase / animation playback), otherwise the live GetAttackTimes() — so
-	/// the xN badge never jumps at logic time (attack-times changes commit per animation request).
-	/// </summary>
+	/// <summary>xN-badge counterpart of GetAttackForDisplay (same snapshot rule, same reason).</summary>
 	public int GetAttackTimesForDisplay()
 	{
 		return _displayAttackTimes ?? GetAttackTimes();
 	}
 
-	/// <summary>
-	/// Apply a signed attack-segment delta to the frozen display value (attackTimesChange
-	/// counterpart of CommitAttackDisplayDelta). Commits happen as AttackChange requests play;
-	/// the display snapshot is cleared by CommitDisplayState so the badge falls back to live.
-	/// </summary>
+	/// <summary>xN-badge counterpart of CommitAttackDisplayDelta.</summary>
 	public void CommitAttackTimesDisplayDelta(int delta)
 	{
 		_displayAttackTimes = (_displayAttackTimes ?? GetAttackTimes()) + delta;
 	}
 
-	/// <summary>
-	/// Find the card with the highest current attack among the deck + reveal zone
-	/// candidates passing the filter (位置谓词 "(最高攻击力)"). Ties are broken randomly.
-	/// Returns null when no candidate matches.
-	/// </summary>
 	public static CardScript FindCardWithMaxAttack(List<GameObject> deck, GameObject revealZone, Predicate<CardScript> filter)
 	{
 		return FindCardWithExtremeAttack(deck, revealZone, filter, preferMax: true);
 	}
 
-	/// <summary>
-	/// Find the card with the lowest current attack among the deck + reveal zone
-	/// candidates passing the filter (位置谓词 "(最低攻击力)"). Ties are broken randomly.
-	/// Returns null when no candidate matches.
-	/// </summary>
 	public static CardScript FindCardWithMinAttack(List<GameObject> deck, GameObject revealZone, Predicate<CardScript> filter)
 	{
 		return FindCardWithExtremeAttack(deck, revealZone, filter, preferMax: false);
@@ -433,10 +374,6 @@ public class CardScript : MonoBehaviour
 		attackGrowth += delta;
 	}
 
-	/// <summary>
-	/// This-round attack change (e.g. -2 this round); cleared at each round start.
-	/// Same masked-card gate as ModifyAttack: the ledger stays 0 during the whole masked window.
-	/// </summary>
 	public void ModifyAttackThisRound(int delta)
 	{
 		if (IgnoresAttackBuffs) return;
@@ -472,27 +409,17 @@ public class CardScript : MonoBehaviour
 		return aura != null ? aura.value : 0;
 	}
 
-	/// <summary>
-	/// Permanent attack segment change (attack +N times). Stackable; preserved through bury/stage.
-	/// </summary>
 	public void ModifyAttackTimes(int delta)
 	{
 		extraAttackTimes += delta;
 	}
 
-	/// <summary>
-	/// This-round attack segment change (attack +N times this round). Cleared at each round start.
-	/// Negative deltas are rejected — segment count never drops below 1.
-	/// </summary>
 	public void ModifyAttackTimesThisRound(int delta)
 	{
 		if (delta <= 0) return;
 		attackTimesModThisRound += delta;
 	}
 
-	/// <summary>
-	/// Clear this-round temporary attack modifiers. Called by CombatManager at each round start.
-	/// </summary>
 	public void ResetRoundAttackModifiers()
 	{
 		attackModThisRound = 0;
@@ -536,10 +463,6 @@ public class CardScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Commit the display state to match the current myStatusEffects.
-	/// Called after StatusEffectChange animation completes.
-	/// </summary>
 	public void CommitDisplayState()
 	{
 		if (displayMyStatusEffects == null)
@@ -586,10 +509,6 @@ public class CardScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Apply a signed status effect delta to the display list.
-	/// Positive delta adds layers; negative delta removes layers.
-	/// </summary>
 	public void ApplyDisplayDelta(EnumStorage.StatusEffect effect, int delta)
 	{
 		ApplyStatusEffectDeltaToList(displayMyStatusEffects, effect, delta);
@@ -599,10 +518,6 @@ public class CardScript : MonoBehaviour
 			" displayCount=" + (displayMyStatusEffects != null ? displayMyStatusEffects.Count : 0));
 	}
 
-	/// <summary>
-	/// Helper that applies a signed status effect delta to any status effect list.
-	/// Positive delta adds layers; negative delta removes layers.
-	/// </summary>
 	public static void ApplyStatusEffectDeltaToList(List<EnumStorage.StatusEffect> list, EnumStorage.StatusEffect effect, int delta)
 	{
 		if (list == null) return;
@@ -618,28 +533,15 @@ public class CardScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Returns the status effects list that should be used for visual display.
-	/// If a display snapshot is active (during animation), returns the snapshot;
-	/// otherwise returns the live myStatusEffects list.
-	/// </summary>
 	public List<EnumStorage.StatusEffect> GetStatusEffectsForDisplay()
 	{
 		return _hasDisplaySnapshot ? displayMyStatusEffects : myStatusEffects;
 	}
 
-	/// <summary>
-	/// Whether a display snapshot is currently active.
-	/// </summary>
 	public bool HasDisplaySnapshot => _hasDisplaySnapshot;
 
-	/// <summary>
-	/// Caches all HPAlterEffect components on this card and indexes them by damageDisplayKey.
-	/// The first effect with an empty key (or the first effect overall) becomes the default &lt;dmg&gt; source.
-	/// </summary>
 	private void CacheHpAlterEffects()
 	{
-		// Scan once per instance: components are baked into the prefab before the first call.
 		if (_hpAlterCacheScanned && _cachedHpAlterEffects != null) return;
 		_hpAlterCacheScanned = true;
 		HPAlterEffect[] found = GetComponentsInChildren<HPAlterEffect>(true);
@@ -650,7 +552,6 @@ public class CardScript : MonoBehaviour
 		{
 			if (hpAlter == null) continue;
 			string key = hpAlter.damageDisplayKey ?? "";
-			// Tolerate designers entering 'dmg:foo' instead of 'foo' for <dmg:foo> placeholders.
 			if (!string.IsNullOrEmpty(key) && key.StartsWith("dmg:"))
 				key = key.Substring(4);
 			if (string.IsNullOrEmpty(key))
@@ -668,10 +569,6 @@ public class CardScript : MonoBehaviour
 		TestManager.Log("[DynamicDamageDisplay] CacheHpAlterEffects card=" + GetDisplayName() + " go='" + gameObject.name + "' instanceID=" + gameObject.GetInstanceID() + " childCount=" + transform.childCount + " rawFound=" + (found != null ? found.Length : -1) + " cached=" + _cachedHpAlterEffects.Count + " " + GetHpAlterDiagnosticString());
 	}
 
-	/// <summary>
-	/// Returns the HPAlterEffect that should be used for a damage placeholder.
-	/// Empty key returns the default source; named key returns the matching effect.
-	/// </summary>
 	private HPAlterEffect GetHpAlterEffectForPlaceholder(string key)
 	{
 		CacheHpAlterEffects();
@@ -713,10 +610,6 @@ public class CardScript : MonoBehaviour
 		return sb.ToString();
 	}
 
-	/// <summary>
-	/// Logs a one-shot diagnostic dump for dynamic damage display issues.
-	/// Safe to call from UI input handlers (e.g. shop card enlarge).
-	/// </summary>
 	public void LogDynamicDamageDiagnostics(string context)
 	{
 		CacheHpAlterEffects();
@@ -733,25 +626,16 @@ public class CardScript : MonoBehaviour
 			GetHpAlterDiagnosticString());
 	}
 
-	/// <summary>
-	/// Returns true if the description contains any unresolved &lt;dmg&gt; or &lt;dmg:key&gt; placeholder.
-	/// </summary>
 	public static bool ContainsAnyDamagePlaceholder(string desc)
 	{
 		return !string.IsNullOrEmpty(desc) && desc.IndexOf("<dmg") >= 0;
 	}
 
-	/// <summary>
-	/// Returns the card description that should be used for visual display.
-	/// If a display snapshot is active (during animation), returns the snapshot;
-	/// otherwise returns the live computed description with placeholders resolved.
-	/// </summary>
 	public string GetCardDescForDisplay()
 	{
 		string result = _hasDisplaySnapshot
 			? (_displayCardDesc ?? ComputeDynamicCardDesc(displayMyStatusEffects))
 			: ComputeDynamicCardDesc();
-		// Per-frame placeholder warning removed; use LogDynamicDamageDiagnostics() on demand (e.g. shop card enlarge).
 		return result;
 	}
 
@@ -780,7 +664,6 @@ public class CardScript : MonoBehaviour
 					key = key * 31 + (int)displayList[i];
 			}
 
-			// Dynamic damage suffix inputs (AppendDynamicDamageSuffix): live deck counters...
 			var tracker = ValueTrackerManager.me;
 			if (tracker != null)
 			{
@@ -791,7 +674,6 @@ public class CardScript : MonoBehaviour
 				key = key * 31 + (tracker.enemyCardsBuriedCountRef != null ? tracker.enemyCardsBuriedCountRef.value : 0);
 			}
 
-			// ...and every placeholder's live damage number.
 			CacheHpAlterEffects();
 			if (_cachedHpAlterEffects != null)
 			{
@@ -814,23 +696,12 @@ public class CardScript : MonoBehaviour
 		return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value) * 31 + value.Length;
 	}
 
-	/// <summary>
-	/// Computes the dynamic card description using the live myStatusEffects list.
-	/// </summary>
 	private string ComputeDynamicCardDesc()
 	{
 		return ComputeDynamicCardDesc(myStatusEffects);
 	}
 
-	/// <summary>
-	/// Computes the dynamic card description by replacing placeholders:
-	/// &lt;dmg&gt; with base damage plus Power status effect count,
-	/// &lt;counter&gt; with current Counter status effect count as an optional suffix,
-	/// &lt;tag:EnumName&gt; with the tag's bracketed display name.
-	/// Also appends an optional parenthesized damage suffix configured on HPAlterEffect.
-	/// The provided statusEffects list is used for Power/Counter counting so that
-	/// display snapshots and baselines stay consistent.
-	/// </summary>
+	/// <summary>statusEffects is passed in so display snapshots and baselines stay consistent.</summary>
 	private string ComputeDynamicCardDesc(List<EnumStorage.StatusEffect> statusEffects)
 	{
 		if (string.IsNullOrEmpty(cardDesc))
@@ -838,7 +709,6 @@ public class CardScript : MonoBehaviour
 
 		string desc = ReplaceDamagePlaceholders(cardDesc, statusEffects);
 
-		// Replace <counter> with optional Counter suffix
 		if (desc.Contains("<counter>"))
 		{
 			int counterCount = 0;
@@ -861,11 +731,11 @@ public class CardScript : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Replaces &lt;tag:EnumName&gt; placeholders with the tag's display name
-	/// (e.g. &lt;tag:DeathRattle&gt; -&gt; 亡语) via TagTooltipDatabaseSO, so
-	/// renaming a tag's display name syncs every card description. No brackets
-	/// are added — authors write [ ] around the placeholder when they want the
-	/// bracketed style. Unparseable placeholders are left as-is with a warning.
+	/// Replaces &lt;tag:EnumName&gt; placeholders with the tag's display name (resolved
+	/// via TagTooltipDatabaseSO), so renaming a tag's display name syncs every card
+	/// description. No brackets are added — authors write [ ] around the placeholder
+	/// when they want the bracketed style. Unparseable placeholders are left as-is
+	/// with a warning.
 	/// </summary>
 	private static string ReplaceTagPlaceholders(string desc)
 	{
@@ -911,10 +781,6 @@ public class CardScript : MonoBehaviour
 		return sb.ToString();
 	}
 
-	/// <summary>
-	/// Replaces &lt;dmg&gt; and &lt;dmg:key&gt; placeholders with computed damage values.
-	/// Empty key maps to the default HPAlterEffect; named keys map to matching effects.
-	/// </summary>
 	private string ReplaceDamagePlaceholders(string desc, List<EnumStorage.StatusEffect> statusEffects)
 	{
 		if (string.IsNullOrEmpty(desc) || desc.IndexOf("<dmg") < 0)
@@ -969,7 +835,6 @@ public class CardScript : MonoBehaviour
 			else
 			{
 				sb.Append(placeholder);
-				// Per-frame placeholder warning removed; use LogDynamicDamageDiagnostics() on demand.
 			}
 
 			i = end + 1;
@@ -978,18 +843,16 @@ public class CardScript : MonoBehaviour
 		return sb.ToString();
 	}
 
-	/// <summary>
-	/// Appends a parenthesized real-time damage estimate to the description
-	/// when the attached HPAlterEffect requests it.
-	/// Returns the original description if no source is configured or data is unavailable.
-	/// </summary>
+	/// <summary>Appends the dynamic damage suffix computed from the live myStatusEffects.</summary>
 	private string AppendDynamicDamageSuffix(string desc)
 	{
 		return AppendDynamicDamageSuffix(desc, myStatusEffects);
 	}
 
 	/// <summary>
-	/// Appends a parenthesized real-time damage estimate using the provided status effect list.
+	/// Appends a parenthesized real-time damage estimate to the description
+	/// when the attached HPAlterEffect requests it.
+	/// Returns the original description if no source is configured or data is unavailable.
 	/// </summary>
 	private string AppendDynamicDamageSuffix(string desc, List<EnumStorage.StatusEffect> statusEffects)
 	{

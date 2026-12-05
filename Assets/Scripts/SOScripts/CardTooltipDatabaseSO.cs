@@ -4,24 +4,15 @@ using DefaultNamespace.SOScripts;
 using UnityEngine;
 
 /// <summary>
-/// Cards that the hover tooltip can explain by reference. Each entry is one card
-/// (today only the RIFT believer token) that other cards name in their cardDesc.
-/// A card whose raw cardDesc names an entry's card by its bare display name
-/// (outside [...] tag phrases and &lt;...&gt; markup) gets a trailing
-/// card-reference block in CardTagTooltip: the referenced card's display name as
-/// a bare bold title and the referenced card's own cardDesc as the body.
-/// Access via the static lazy-loaded singleton: CardTooltipDatabaseSO.Me (asset
-/// must live at Assets/Resources/CardTooltipDatabase.asset). The resolution
-/// logic lives in CardRefTooltipBlocks; this type only holds the data. Any
-/// StringSO assigned here must have reset = false, otherwise StringSO.OnEnable
-/// wipes the text.
+/// Data-only type: cards that the hover tooltip explains by reference. Resolution
+/// lives in CardRefTooltipBlocks. Every StringSO assigned here must have
+/// reset = false (StringSO.OnEnable wipes the text otherwise).
 /// </summary>
 [CreateAssetMenu(fileName = "CardTooltipDatabase", menuName = "SORefs/CardTooltipDatabase")]
 public class CardTooltipDatabaseSO : ScriptableObject
 {
 	private static CardTooltipDatabaseSO _me;
 
-	/// <summary>Lazy-loaded singleton. Loads "CardTooltipDatabase" from Resources on first access.</summary>
 	public static CardTooltipDatabaseSO Me
 	{
 		get

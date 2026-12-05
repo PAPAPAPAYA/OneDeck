@@ -1,16 +1,10 @@
 using UnityEngine;
 
-/// <summary>
-/// Central palette aggregating all named ColorSO assets.
-/// Access via the static lazy-loaded singleton: GameColorPalette.Me
-/// (asset must live at Assets/Resources/GameColorPalette.asset).
-/// </summary>
 [CreateAssetMenu(fileName = "GameColorPalette", menuName = "SORefs/GameColorPalette")]
 public class GameColorPalette : ScriptableObject
 {
 	private static GameColorPalette _me;
 
-	/// <summary>Lazy-loaded singleton. Loads "GameColorPalette" from Resources on first access.</summary>
 	public static GameColorPalette Me
 	{
 		get
@@ -28,12 +22,12 @@ public class GameColorPalette : ScriptableObject
 	}
 
 	[Header("Log / Rich Text")]
-	public ColorSO friendly;	// #87CEEB
-	public ColorSO enemy;		// orange
-	public ColorSO damage;		// red
-	public ColorSO heal;		// #90EE90
-	public ColorSO shield;		// grey
-	public ColorSO highlight;	// yellow (numbers, price)
+	public ColorSO friendly;
+	public ColorSO enemy;
+	public ColorSO damage;
+	public ColorSO heal;
+	public ColorSO shield;
+	public ColorSO highlight;
 
 	[Header("Physical Card")]
 	public ColorSO ownerCardColor;
@@ -60,7 +54,7 @@ public class GameColorPalette : ScriptableObject
 	public ColorSO floaterShadow;
 
 	[Header("HUD Icons")]
-	public ColorSO iconNameLabel;	// name label under player/enemy combat icons
+	public ColorSO iconNameLabel;
 
 	[Header("Overlay Panels")]
 	public ColorSO tooltipBg;
@@ -77,18 +71,18 @@ public class GameColorPalette : ScriptableObject
 	public ColorSO slotRecess;	// recessed empty deck slot — --recess
 
 	[Header("Shop Top Bar Widgets")]
-	public ColorSO chipBg;		// chip panel background — decoupled from tooltipBg (2026-09-25)
-	public ColorSO chipText;	// chip label text — decoupled from tooltipText (2026-09-25)
-	public ColorSO buttonFace;	// button face (top bar + reroll + price) — decoupled from ownerCardColor (2026-09-25)
+	public ColorSO chipBg;
+	public ColorSO chipText;
+	public ColorSO buttonFace;	// shared by the top-bar, reroll and price buttons
 
 	[Header("HP Name Plate")]
-	public ColorSO hpPlateFacePlayer;	// face fill, player plate
-	public ColorSO hpPlateFaceEnemy;	// face fill, enemy plate
-	public ColorSO hpPlateInkPlayer;	// digit + HP label ink, player plate
-	public ColorSO hpPlateInkEnemy;		// digit + HP label ink, enemy plate
-	public ColorSO hpPlateNamePlayer;	// username band text, player plate
-	public ColorSO hpPlateNameEnemy;	// username band text, enemy plate
-	public ColorSO hpPlateShadow;		// extended hard shadow slab + name band (both sides)
+	public ColorSO hpPlateFacePlayer;
+	public ColorSO hpPlateFaceEnemy;
+	public ColorSO hpPlateInkPlayer;
+	public ColorSO hpPlateInkEnemy;
+	public ColorSO hpPlateNamePlayer;
+	public ColorSO hpPlateNameEnemy;
+	public ColorSO hpPlateShadow;
 
 	// Resolved HUD colors — the single source the HUD components (HPNumericDisplay,
 	// HPNumericDisplayHorizontal, CombatHPBarPresenter) read from; they keep no
@@ -101,16 +95,14 @@ public class GameColorPalette : ScriptableObject
 	public static Color HpBarEnemyColor => Me != null && Me.hpBarEnemy != null ? Me.hpBarEnemy.value : Color.white;
 	public static Color HpBarShadowColor => Me != null && Me.hpBarShadow != null ? Me.hpBarShadow.value : Color.white;
 
-	// Damage floater colors ("Damage Floater" group) — same palette-authoritative
-	// pattern as the HP group; both sides share one asset by design.
+	// Damage floater colors ("Damage Floater" group). floaterShadow is shared by
+	// both sides by design — no per-side shadow slots.
 	public static Color FloaterPlayerColor => Me != null && Me.floaterPlayer != null ? Me.floaterPlayer.value : Color.white;
 	public static Color FloaterEnemyColor => Me != null && Me.floaterEnemy != null ? Me.floaterEnemy.value : Color.white;
 	public static Color FloaterShadowColor => Me != null && Me.floaterShadow != null ? Me.floaterShadow.value : Color.white;
 
-	// Icon name labels ("HUD Icons" group) — player/enemy name text under the combat icons.
 	public static Color IconNameLabelColor => Me != null && Me.iconNameLabel != null ? Me.iconNameLabel.value : Color.white;
 
-	// Overlay panel colors ("Overlay Panels" group) — tag tooltip and result stats panel.
 	public static Color TooltipBgColor => Me != null && Me.tooltipBg != null ? Me.tooltipBg.value : Color.white;
 	public static Color TooltipTextColor => Me != null && Me.tooltipText != null ? Me.tooltipText.value : Color.white;
 	public static Color ResultPanelBgColor => Me != null && Me.resultPanelBg != null ? Me.resultPanelBg.value : Color.white;

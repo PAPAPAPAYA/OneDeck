@@ -18,9 +18,6 @@ namespace DefaultNamespace.Managers
 		[Tooltip("Weight table for each rarity tier")]
 		public List<RarityWeightEntry> entries = new List<RarityWeightEntry>();
 
-		/// <summary>
-		/// Gets the base weight for a given rarity. Returns 1f if not found.
-		/// </summary>
 		public float GetWeight(EnumStorage.Rarity rarity)
 		{
 			foreach (var entry in entries)
@@ -33,11 +30,6 @@ namespace DefaultNamespace.Managers
 			return 1f;
 		}
 
-		/// <summary>
-		/// Normalized roll odds per rarity tier (percent, 0-100) for HUD display.
-		/// Tiers missing from the table count as weight 1 (matches GetWeight).
-		/// An all-zero total yields 0/0/0.
-		/// </summary>
 		public void GetOddsPercents(out float commonPct, out float uncommonPct, out float rarePct)
 		{
 			float common = GetWeight(EnumStorage.Rarity.Common);

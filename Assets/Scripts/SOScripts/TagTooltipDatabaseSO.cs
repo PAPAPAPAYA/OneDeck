@@ -4,22 +4,18 @@ using DefaultNamespace.SOScripts;
 using UnityEngine;
 
 /// <summary>
-/// Maps each visible card Tag to its display name and tooltip explanation text
-/// (StringSO each). The display name is the single source of truth for every
-/// user-visible tag text: the in-card tag print, the hover tooltip title, and
-/// &lt;tag:EnumName&gt; placeholders inside cardDesc all resolve through
-/// GetTagDisplayName. Access via the static lazy-loaded singleton:
-/// TagTooltipDatabaseSO.Me (asset must live at
-/// Assets/Resources/TagTooltipDatabase.asset).
-/// Display-name and description StringSO assets must have reset = false,
-/// otherwise StringSO.OnEnable wipes the text.
+/// Maps each visible card Tag to its display name and tooltip description
+/// (StringSO each). Single source of truth for every user-visible tag text:
+/// the in-card tag print, the hover tooltip title, and &lt;tag:EnumName&gt;
+/// placeholders inside cardDesc all resolve through GetTagDisplayName.
+/// Any StringSO assigned here must have reset = false, otherwise
+/// StringSO.OnEnable wipes the text.
 /// </summary>
 [CreateAssetMenu(fileName = "TagTooltipDatabase", menuName = "SORefs/TagTooltipDatabase")]
 public class TagTooltipDatabaseSO : ScriptableObject
 {
 	private static TagTooltipDatabaseSO _me;
 
-	/// <summary>Lazy-loaded singleton. Loads "TagTooltipDatabase" from Resources on first access.</summary>
 	public static TagTooltipDatabaseSO Me
 	{
 		get
@@ -46,7 +42,6 @@ public class TagTooltipDatabaseSO : ScriptableObject
 
 	public List<Entry> entries = new List<Entry>();
 
-	/// <summary>First matching entry's description, or null when the tag has none.</summary>
 	public StringSO GetDescription(EnumStorage.Tag tag)
 	{
 		if (entries == null) return null;
@@ -60,10 +55,6 @@ public class TagTooltipDatabaseSO : ScriptableObject
 		return null;
 	}
 
-	/// <summary>
-	/// Display name for the tag: the configured StringSO value when present and
-	/// non-empty, otherwise the enum name.
-	/// </summary>
 	public string GetDisplayName(EnumStorage.Tag tag)
 	{
 		if (entries != null)
@@ -80,10 +71,6 @@ public class TagTooltipDatabaseSO : ScriptableObject
 		return tag.ToString();
 	}
 
-	/// <summary>
-	/// Static convenience accessor: display name via the lazy singleton, falling
-	/// back to the enum name when the database asset is missing.
-	/// </summary>
 	public static string GetTagDisplayName(EnumStorage.Tag tag)
 	{
 		TagTooltipDatabaseSO db = Me;
