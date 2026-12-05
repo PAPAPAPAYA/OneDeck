@@ -128,7 +128,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cardID: 0
   cardTypeID: SYSTEM_INCREASE_UPGRADE_CAP
-  displayName: "\u6DFB\u9F9B"
+  displayName: "\u5F00\u609F"
   cardDesc: "\u8D2D\u4E70: \u5347\u7EA7\u4F4D <b>+1</b>, \u653E\u9010\u81EA\u8EAB"
   rarity: 0
   shopRollWeightMultiplier: 1.5
