@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Result 统计页 v3.2 — 极简图表版原型</title>
+	<!--
+		ResultStatsDemoV3.html — full-page iteration of the Result-phase stats screen.
+
+		Lineage:
+			v2  = ResultStatsDemo.html (2026-10-03, user-approved): 3 category tabs +
+			      graphical rows + zero-row demotion (UIKitDemo.html language).
+			v3  = 2026-12-05: whole-page scope (hero outcome band + HP flow + tabs with
+			      charts), real late-game data from the sim4 replay.
+			v3.1 = 2026-12-06: HP line chart (per-round sampling) + damage-composition
+			      donut + share percentages + word labels replacing arrows; sim source
+			      fixed the same day (atk<=0 no-op gate + blood-pact ledger).
+			v3.2 = 2026-12-06 (this file): MINIMAL CHART-FIRST redesign per user
+			      feedback ("信息还是很杂"). One chart answers one question; charts
+			      carry the data; text = names + numbers only:
+			        - hero: outcome + HP line (replaces the HP flow bars) + 3 context
+			          chips — nothing else;
+			        - chart card 伤害: dealers-only bars, grouped 我方/敌方 (zero-dealer
+			          cards collapse into one muted line);
+			        - chart card 坟场: revive-trigger + buried top bars (mixed sides,
+			          side shown as a small colored dot);
+			        - chart card 揭晓: trigger frequency top bars;
+			        - donut / tabs / per-row chips / rarity glyphs / percentages: all
+			          removed (one visual per datum). The old 10-column table lives on
+			          only in section 02 as the "current version" comparison.
+
+		Data provenance: section 04 in-page. Real match captured by
+		tools/outputs/_result_stats_replay.py (v4 batch scan under the fixed sim,
+		seed sim4|10|50|revive) incl. per-round HP trajectory.
+
+		Project standards: CRLF line endings, tab indentation, UTF-8, English comments.
+	-->
+	<style>
+		/* ===================== design tokens (from UIKitDemo.html / v2) ===================== */
+		:root {
+			--paper: #9aa097;      /* page stage gray */
+			--panel: #868b84;      /* section panel */
+			--recess: #3f4441;     /* recessed / empty slot */
+			--face: #ecece8;       /* interactive face (lit) */
+			--face-dim: #c4c5bf;   /* disabled face */
+			--ink: #1c1e1c;        /* primary text / dark card */
+			--ink-soft: #5a5e58;   /* secondary text */
+			--shadow-c: #232723;   /* hard shadow */
+			/* GameColorPalette */
+			--you: #d1cdc8;        /* OwnerCardColor (GreyWhite) */
+			--enemy: #a81d27;      /* OpponentCardColor (Red 1) */
+			--dmg: #c42b35;        /* damage red, print-safe on light face */
+			--heal: #3e7d4e;       /* heal green (LogHeal darkened for light face) */
+			--pow: #d97a1a;        /* PowerTint darkened for light face */
+			--friendly: #87ceeb;   /* LogFriendly */
+			--warn: #ffd479;       /* annotation highlight on dark */
+			/* shape */
+			--r-btn: 8px;
+			--r-chip: 6px;
+		}
+
+		* { margin: 0; padding: 0; box-sizing: border-box; }
+
+		body {
+			font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+			background: #0f1a1f;
+			color: #d5dde2;
+			min-height: 100vh;
+		}
+
+		code {
+			background: #263740;
+			padding: 2px 6px;
+			border-radius: 4px;
+			font-size: 12px;
+			font-family: Consolas, monospace;
+		}
+
+		/* ===================== header / sections ===================== */
+		.intro { padding: 30px 40px 14px; max-width: 1100px; margin: 0 auto; }
+		.intro h1 { font-size: 26px; color: #fff; margin-bottom: 10px; }
+		.intro p { line-height: 1.8; color: #b0c0c8; margin-bottom: 8px; font-size: 14px; }
+		.intro .rule { color: #ffd479; }
+		.intro ul { color: #b0c0c8; font-size: 14px; line-height: 1.8; padding-left: 22px; margin-bottom: 8px; }
+
+		section { max-width: 1100px; margin: 26px auto; padding: 0 40px; }
+		.spec-head { display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid #24343e; padding-bottom: 8px; }
+		.spec-head h2 { font-size: 18px; color: #fff; }
+		.tag-status { font-size: 12px; color: #9fb2bc; }
+		.demo-cap { text-align: center; color: #9fb2bc; font-size: 13px; margin: 24px 0 10px; }
+		.demo-cap b { color: #ffd479; }
+
+		/* ===================== 01 whole result page mock ===================== */
+		.stage {
+			max-width: 880px;
+			margin: 18px auto 0;
+			background: var(--paper);
+			border-radius: 18px;
+			box-shadow: 10px 10px 0 0 rgba(10, 14, 25, .55);
+			padding: 26px 22px;
+			position: relative;
+			overflow: hidden;
+		}
+		/* faint contour lines nodding to the in-game world backdrop */
+		.stage::before {
+			content: '';
+			position: absolute;
+			inset: 0;
+			background:
+				radial-gradient(circle at 18% 30%, transparent 34px, rgba(28, 30, 28, .08) 35px, transparent 36px),
+				radial-gradient(circle at 70% 60%, transparent 46px, rgba(28, 30, 28, .08) 47px, transparent 48px),
+				radial-gradient(circle at 40% 80%, transparent 30px, rgba(28, 30, 28, .08) 31px, transparent 32px),
+				radial-gradient(circle at 88% 20%, transparent 26px, rgba(28, 30, 28, .08) 27px, transparent 28px);
+			pointer-events: none;
+		}
+
+		/* --- hero outcome card (dark) --- */
+		.hero {
+			position: relative;
+			background: rgba(28, 30, 28, .78);
+			border-radius: 12px;
+			padding: 16px 20px 12px;
+			box-shadow: 4px 4px 0 0 rgba(10, 14, 25, .45);
+		}
+		.hero-top { display: flex; align-items: center; gap: 16px; }
+		.hero-outcome { text-align: center; min-width: 96px; }
+		.hero-glyph {
+			font-size: 40px;
+			font-weight: 900;
+			line-height: 1.1;
+			color: var(--enemy);
+			text-shadow: 2px 2px 0 rgba(10, 14, 25, .6);
+		}
+		.hero-glyph.win { color: var(--you); }
+		.hero-reason { margin-top: 4px; font-size: 11px; font-weight: 700; color: #b0b5ae; }
+		.hero-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+		.hero-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+		.h-chip {
+			font-size: 11px;
+			font-weight: 700;
+			color: #d5d9d2;
+			background: rgba(236, 236, 232, .1);
+			border: 1px solid rgba(236, 236, 232, .25);
+			border-radius: var(--r-chip);
+			padding: 2px 9px;
+			white-space: nowrap;
+		}
+		.h-chip b { color: #fff; }
+		.hp-chart-cap { font-size: 10px; color: #9aa39b; display: flex; gap: 12px; margin: 10px 0 2px; font-weight: 700; }
+		.hp-chart svg { display: block; width: 100%; height: auto; }
+
+		/* --- chart cards (light face) --- */
+		.rs-panel {
+			position: relative;
+			width: 100%;
+			max-width: 640px;
+			margin: 12px auto 0;
+			background: var(--face);
+			color: var(--ink);
+			border-radius: 14px;
+			box-shadow: 8px 8px 0 0 rgba(10, 14, 25, .6);
+			padding: 12px 18px 10px;
+		}
+		.cc-title { font-size: 13px; font-weight: 800; letter-spacing: 2px; color: var(--ink); }
+		.bar-group { margin-top: 8px; }
+		.bar-group-label { font-size: 11px; font-weight: 800; letter-spacing: 1px; margin-bottom: 3px; }
+		.bar-group-label.you { color: #5a6669; }
+		.bar-group-label.enemy { color: var(--enemy); }
+		.bar-group-label.neutral { color: var(--ink-soft); }
+		.bar-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; min-height: 24px; }
+		.dot { flex: 0 0 7px; height: 7px; border-radius: 2px; }
+		.dot.you { background: #5a6669; }
+		.dot.enemy { background: var(--enemy); }
+		.bar-name { flex: 0 0 118px; font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.bar-name .copies { color: var(--ink-soft); font-size: 11px; font-weight: 700; }
+		.bar-track { flex: 1; height: 12px; background: rgba(28, 30, 28, .14); border-radius: 3px; overflow: hidden; min-width: 30px; }
+		.bar-fill { display: block; height: 100%; background: var(--recess); border-radius: 3px; }
+		.bar-fill.you { background: #5a6669; }
+		.bar-fill.enemy { background: var(--enemy); }
+		.bar-val { flex: 0 0 44px; text-align: right; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
+		/* timeline bars: segments positioned by round, slot grid + round ruler */
+		.bar-track.tl { position: relative; background: repeating-linear-gradient(90deg, rgba(28, 30, 28, .10) 0 1px, transparent 1px calc(100% / 16)); }
+		.tl-segs { position: absolute; inset: 0; }
+		.bar-seg { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; }
+		.bar-seg.you { background: #5a6669; }
+		.bar-seg.enemy { background: var(--enemy); }
+		.tl-tick { position: absolute; top: 0; font-size: 9px; color: var(--ink-soft); font-weight: 700; }
+		.cc-foot { margin-top: 8px; font-size: 11px; color: var(--ink-soft); font-weight: 700; text-align: center; }
+
+		/* ===================== 02 current-version replica ===================== */
+		.cur-raw {
+			max-width: 880px;
+			margin: 0 auto;
+			background: rgba(28, 30, 28, .62);
+			border-radius: 8px;
+			padding: 16px 18px;
+			color: #d1cdc8;
+			font-size: 20px;
+			font-weight: 700;
+			line-height: 1.9;
+			font-family: Consolas, monospace;
+		}
+		.cur-raw .tap { margin-top: 14px; font-size: 16px; }
+		.cur-panel {
+			max-width: 880px;
+			margin: 14px auto 0;
+			background: rgba(28, 30, 28, .62);
+			border-radius: 8px;
+			padding: 12px 14px;
+		}
+		.cur-half + .cur-half { margin-top: 12px; }
+		.cur-title { text-align: center; font-weight: 800; font-size: 13px; padding: 3px 0; }
+		.cur-title.you { color: #d1cdc8; }
+		.cur-title.enemy { color: #a81d27; }
+		.cur-table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+		.cur-table td { padding: 3px 2px; text-align: center; color: #d1cdc8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.cur-table td.l { text-align: left; padding-left: 6px; }
+		.cur-table tr.h td { font-weight: 800; border-bottom: 1px solid rgba(209, 205, 200, .35); }
+		.cur-table tr + tr td { border-top: 1px dashed rgba(209, 205, 200, .12); }
+		.cur-table td.dmg { color: #ff4d4d; }
+		.cur-table td.pow { color: #ff991a; }
+		.pain { max-width: 880px; margin: 14px auto 0; color: #b0c0c8; font-size: 13px; line-height: 1.9; padding-left: 22px; }
+		.pain b { color: #ffd479; }
+
+		/* ===================== 03 references ===================== */
+		.ref-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+		@media (max-width: 900px) { .ref-grid { grid-template-columns: 1fr; } }
+		.ref-card { background: #141f26; border: 1px solid #24343e; border-radius: 10px; padding: 14px 16px; }
+		.ref-card h3 { font-size: 15px; color: #ffd479; margin-bottom: 8px; }
+		.ref-card p, .ref-card li { font-size: 13px; color: #b0c0c8; line-height: 1.8; }
+		.ref-card ul { padding-left: 20px; }
+		.ref-card .take { margin-top: 8px; font-size: 12.5px; color: #d5dde2; border-top: 1px dashed #2c3e48; padding-top: 8px; }
+		.ref-card .take b { color: #7ec9ff; }
+
+		/* ===================== 04 provenance + mapping ===================== */
+		.spec-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; color: #d5dde2; }
+		.spec-table th, .spec-table td { border: 1px solid #2c3e48; padding: 6px 10px; text-align: left; }
+		.spec-table th { background: #16232b; color: #ffd479; }
+		.spec-table td.c { text-align: center; }
+		.spec-notes { color: #9fb2bc; font-size: 13px; line-height: 1.9; margin-top: 12px; padding-left: 22px; }
+
+		.footer { max-width: 1100px; margin: 30px auto 40px; padding: 0 40px; color: #6b7c86; font-size: 12px; line-height: 1.8; }
+	</style>
+</head>
+<body>
+
+	<header class="intro">
+		<h1>Result 统计页 v3.2 — 极简图表版原型</h1>
+		<p><b>方向(12-06 用户反馈「信息还是很杂」):</b>一图回答一问,图表承载数据,文字只留名字与数值。参照 TFT 战斗后伤害拆解条、LoL/Dota 优势曲线、OW/漫威争锋每英雄结算条的公共模式(见 03):零贡献行不进图,一条弱化小字带过;图内不画图例,分组词(我方/敌方)即图例。</p>
+		<ul>
+			<li><b>结算头</b>:胜负 + HP 折线(每回合真实采样,崩盘拐点与斩杀时机)+ 3 个上下文数字,HP 流条与文字块全部移除 —— 折线本身就是 HP 流;</li>
+			<li><b>条形 = 时间轴</b>:三张图的条形都按<b>回合分段</b>,卡顶刻度 R0–R16,段的位置 = 发生回合、段宽 = 该回合量 —— 信徒(B) 被葬段从 R1 到 R16 逐格变宽,信徒潮加速不用读数字;食尸鬼伤害条的空格就是它没输出的回合;</li>
+			<li><b>伤害图</b>:只画造成过伤害的卡(本场 4/20),我方/敌方分组,数值在条尾;其余卡一条弱化小字;</li>
+			<li><b>坟场图</b>:复活触发与被葬两个 Top 组,混排用 4px 色点标边;</li>
+			<li><b>揭晓图</b>:触发频率 Top,频率即条长;</li>
+			<li><b>砍掉</b>:Tab、逐行 chips、稀有度 ✦、衍生/未触发标记、环图、百分比文字 —— 同一数据只保留一种可视化;旧 10 列表降级为 02 的对照品。</li>
+		</ul>
+		<p>数据为 sim4 修复版批次扫描优选的真实场次(种子 <code>sim4|10|50|revive</code>,16 轮我方击杀获胜,见 04)。</p>
+	</header>
+
+	<!-- ===================== 01 whole result page ===================== -->
+	<section id="s-page">
+		<div class="spec-head"><h2>01 整页原型</h2><span class="tag-status">真实数据 · 图表承载 · 文字仅名字与数值</span></div>
+
+		<div class="stage">
+			<div class="hero" id="hero"></div>
+			<div id="charts"></div>
+		</div>
+	</section>
+
+	<!-- ===================== 02 current version replica (real data) ===================== -->
+	<section id="s-current">
+		<div class="spec-head"><h2>02 现状对照</h2><span class="tag-status">同一场真实战斗 · 引擎当前页面复刻</span></div>
+
+		<div class="demo-cap"><b>当前版本</b> — 裸文本胜负块 + 10 列缩写表格,同一场 16 轮战斗</div>
+		<div class="cur-raw">
+			WIN<br>
+			Rounds: 16<br>
+			Your Wins: 3/6<br>
+			Your Hearts: 2/3<br>
+			<div class="tap">TAP / SPACE to continue</div>
+		</div>
+		<div class="cur-panel" id="cur-replica"></div>
+
+		<ul class="pain">
+			<li><b>输出点被淹没</b>:全场只有 4 个输出点(24 / 28 / 16 / 13),现状表混在 20 行 × 10 列中要逐行扫,v3.2 的伤害图只画这 4 根;</li>
+			<li><b>量级无锚点</b>:信徒(B) 触发 153 / 被葬 156、火刑柱(B) 40 / 40,缩写表格里只是又一个数字,v3.2 直接画成条形;</li>
+			<li><b>零行 ≠ 无贡献</b>:耳语唤尸 10 格全 0 但触发 14 次复活、血账 0 揭晓却强化 55 —— v3.2 按问题分图,贡献出现在该出现的图里;</li>
+			<li><b>裸文本胜负块</b>:WIN / Your Hearts 与统计表两套语言,v3.2 的结算头一张折线讲完胜负与过程;</li>
+			<li><b>趋势信息为零</b>:现状表只知道终局 22 : −3,何时反超、何时崩盘、斩杀在第几轮全部丢失。</li>
+		</ul>
+	</section>
+
+	<!-- ===================== 03 references ===================== -->
+	<section id="s-ref">
+		<div class="spec-head"><h2>03 参考范例</h2><span class="tag-status">网上检索 · 公共模式提取</span></div>
+		<div class="ref-grid">
+			<div class="ref-card">
+				<h3>TFT 战斗后伤害拆解</h3>
+				<ul>
+					<li>战斗结束按单位给伤害条形,只列造成过伤害的单位;</li>
+					<li>条形 + 名字 + 数值,无表头无图例。</li>
+				</ul>
+				<p class="take"><b>取:</b>伤害图 dealers-only + 分组词当图例;零伤害卡收敛成一行小字。</p>
+			</div>
+			<div class="ref-card">
+				<h3>LoL / Dota 优势曲线</h3>
+				<ul>
+					<li>整场只有一条时间轴曲线(金钱/经验差),复盘先看曲线再看表;</li>
+					<li>拐点 = 战局叙事。</li>
+				</ul>
+				<p class="take"><b>取:</b>结算头的 HP 折线 = 我们的「优势曲线」,双线更直白(双方 HP),拐点与斩杀时机一眼可读。</p>
+			</div>
+			<div class="ref-card">
+				<h3>OW / 漫威争锋 结算条</h3>
+				<ul>
+					<li>每英雄伤害/治疗/承受条形,纵向一列,数值在条尾;</li>
+					<li>悬停才有详情,默认态极简。</li>
+				</ul>
+				<p class="take"><b>取:</b>坟场/揭晓图同构 —— 条形 + 名字 + 数值,占比悬停看(title),不占默认版面。</p>
+			</div>
+			<div class="ref-card">
+				<h3>背包乱斗 / The Bazaar(前轮参照,保留)</h3>
+				<ul>
+					<li>背包乱斗:每物品输出占比条 + 增益/治疗/耐力分项复盘;</li>
+					<li>The Bazaar:战后本体极简,细节在检查层。</li>
+				</ul>
+				<p class="take"><b>取:</b>占比条为伤害主视觉(已并入伤害图);outcome-first 结算头;不做战斗回放(引擎已有 RecorderAnimationPlayer)。</p>
+			</div>
+		</div>
+	</section>
+
+	<!-- ===================== 04 provenance + mapping ===================== -->
+	<section id="s-spec">
+		<div class="spec-head"><h2>04 数据源与映射</h2><span class="tag-status">真实数据口径 · CombatStatType 对应</span></div>
+
+		<ul class="spec-notes" style="margin-top:12px">
+			<li><b>场次</b>:sim4(<code>tools/scripts/one_deck_damage_sim.py</code> 修复版)10v10 hp50 revive 批次扫描优选,种子 <code>sim4|10|50|revive</code>:16 轮,A 方击杀 B 方(hp 50/50 → 22/−3),我方视角 = 胜利;HP 轨迹与逐卡回合分布均为事件级真实采样;</li>
+			<li><b>捕获</b>:<code>tools/outputs/_result_stats_replay.py</code>(v5)按边 CombatStats 子类扫描整批 + HP 轨迹采样 + 逐卡回合分布(dmg/trig/buried/revive 按回合归桶),按可读性评分优选;血契卡组与 RIFT 洪流场(单卡揭晓占比 &gt;35%)排除;</li>
+			<li><b>卡牌元数据</b>:<code>notion_full_snapshot_2026-10-06.json</code>(119 卡);</li>
+			<li><b>已修复的两类 sim4 保真度缺口</b>(2026-12-06 落地;四自检全绿,守恒 30/30):①负攻不 no-op(引擎 <code>AttackEffect.AttackTimes</code> 对 <code>GetAttack() &lt;= 0</code> 整段返回);②血契转换误记伤害。修复后旧诅咒批次负伤 55 → 0。磁盘 <code>matches_*.jsonl</code> 为修复前导出,重导出待拍板;</li>
+			<li><b>口径注意</b>:①触发 = sim 揭晓事件(≈引擎触发次数);②伤害 = 攻击段累计(引擎面板口径为 HP 实际流失 delta);③RELIC_* 按被动结算,贡献照实呈现(耳语唤尸复活 14、血账强化 55);④火刑柱双方共有,42 次复活触发 sim 无法归边(引擎按创建方精确);⑤葬友/葬敌引擎有、sim 未录;</li>
+			<li><b>排除规则不变</b>:Utility Passive(初魇 / 连魇)与中立/起始卡不进图。</li>
+		</ul>
+
+		<table class="spec-table">
+			<tr><th>CombatStatType</th><th>现表头</th><th>v3.2 位置</th><th>图形形式</th><th>本场真实值</th><th>数据来源</th></tr>
+			<tr><td><code>DamageDealtToOpponent</code></td><td>Dmg&gt;Opp</td><td class="c">伤害图</td><td>时间轴条形(按回合分段 + R 刻度,我方/敌方分组,dealers-only)+ 条尾合计</td><td>食尸鬼 24 · 司悼人 28 · 牧羊人 16 · 百鬼夜行 13</td><td>sim attack(target_owner 归边,回合号随事件)</td></tr>
+			<tr><td><code>TriggerCount</code></td><td>Trig</td><td class="c">揭晓图</td><td>频率 Top 时间轴条形</td><td>信徒(B) 153(R16 单回合 20)· 火刑柱(B) 40</td><td>sim revealed</td></tr>
+			<tr><td><code>AttackGiven</code></td><td>AtkGive</td><td class="c">(暂不上图)</td><td>被动强化源少数派;默认并入强化 Tab(移植时按同款条形图处理)</td><td>活殉 64 · 报丧人 45 · 血账 55</td><td>sim enhanced(source 归边)</td></tr>
+			<tr><td><code>CardsGenerated</code></td><td>Gen</td><td class="c">(并入名字后缀)</td><td>「×N 生成」并入揭晓图名字提示(引擎记创造者,移植时归位)</td><td>信徒 ×16(复活见证人生成)</td><td>sim card_generated</td></tr>
+			<tr><td><code>TimesBuried</code></td><td>Buried</td><td class="c">坟场图</td><td>被葬 Top 时间轴条形</td><td>信徒(B) 156(R16 单回合 20)· 火刑柱(B) 40</td><td>sim any_buried(受害者归边)</td></tr>
+			<tr><td><code>RevivesTriggered</code></td><td>Revive</td><td class="c">坟场图</td><td>复活 Top 条形(双卡组共有卡注脚未归边)</td><td>食尸鬼 16 · 走阴人 15 · 耳语唤尸 14(火刑柱 42 未归边)</td><td>sim awaken.source_cid → 边</td></tr>
+			<tr><td><code>TimesRevived</code></td><td>Revived</td><td class="c">(暂不上图)</td><td>与复活触发合并一张图时可作第二列;移植时按需加</td><td>信徒(B) 36 · 司悼人 18</td><td>sim awaken</td></tr>
+			<tr><td><code>FriendlyBuried</code> / <code>EnemyBuried</code></td><td>Bury&gt;F / Bury&gt;E</td><td class="c">—</td><td>引擎有;sim 未录埋葬者</td><td>—</td><td>引擎 hook 已有</td></tr>
+			<tr><td><code>DamageDealtToSelf</code> / <code>PowerGiven</code> / <code>PowerReceived</code></td><td>隐藏</td><td class="c">—</td><td>维持 <code>showInResultPanel = false</code>(v2 拍板)</td><td>—</td><td>—</td></tr>
+		</table>
+
+		<ul class="spec-notes">
+			<li><b>整页范围</b>:结算头 + 三张图;局进度(第 X 战 / ♥ N/3)与开包/上推属于外循环结算流,本页只承载单场;</li>
+			<li><b>移植路径</b>:Tab 行模板替换 <code>ResultStatsPanel.BuildRowCells</code> → 图卡;结算头新增(HP 逐回合采样需 PhaseManager 回合边界快照双方 HP,一次性小改);引擎侧无新数据 hook。</li>
+		</ul>
+	</section>
+
+	<div class="footer">
+		版本:v3.3 · 2026-12-06 · 数据:sim4 修复版批次扫描优选(seed <code>sim4|10|50|revive</code>)+ HP 轨迹 + 逐卡回合分布采样 · 视觉标准 <code>UIKitDemo.html</code> / v2 <code>ResultStatsDemo.html</code> · 现状实现 <code>Assets/Scripts/UXPrototype/ResultStatsPanel.cs</code><br>
+		参照:TFT 伤害拆解条 / LoL 优势曲线 / OW 结算条 / 背包乱斗占比复盘 / The Bazaar outcome-first。
+	</div>
+
+	<script>
+		/* ===================== real match data (sim4 fixed-sim batch scan, seed sim4|10|50|revive) ===================== */
+		/* Kept at per-row granularity so section 02's current-version replica can
+		   render the full old-style table from the same data. Chart cards derive
+		   dealer/trigger/burial/revive tops from these rows. */
+		const DATA = {
+			rounds: 16,
+			totalReveals: 501,
+			hero: {
+				win: true, outcome: '胜利', reason: '16 轮 · 击杀敌方(过杀 3)',
+				chips: [
+					{ k: '揭晓', v: '501 次' }, { k: '攻击', v: '51 段' },
+					{ k: '苏醒', v: '142 次' }
+				],
+				traj: {
+					you: [50, 50, 48, 46, 44, 44, 42, 40, 40, 38, 36, 34, 32, 30, 28, 26, 24, 22],
+					enemy: [50, 50, 49, 45, 41, 40, 37, 34, 31, 26, 25, 22, 19, 14, 10, 6, 2, -3]
+				}
+			},
+			you: [
+				{ name: '食尸鬼', copies: 1, dmg: 24, trig: 21, buried: 21, revived: 5, revSrc: 16 },
+				{ name: '牧羊人', copies: 1, dmg: 16, trig: 28, buried: 28, revived: 12 },
+				{ name: '百鬼夜行', copies: 1, dmg: 13, trig: 21, buried: 21, revived: 5 },
+				{ name: '走阴人', copies: 1, dmg: 0, trig: 16, buried: 16, revived: 0, revSrc: 15 },
+				{ name: '噬咒萨满', copies: 1, dmg: 0, trig: 18, buried: 18, revived: 2 },
+				{ name: '死不瞑目', copies: 1, dmg: 0, trig: 20, buried: 20, revived: 4, revSrc: 12 },
+				{ name: '火刑柱', copies: 1, dmg: 0, trig: 21, buried: 21, revived: 5 },
+				{ name: '安魂弥撒', copies: 1, dmg: 0, trig: 20, buried: 20, revived: 4 },
+				{ name: '缝合人', copies: 1, dmg: 0, trig: 21, buried: 21, revived: 5 },
+				{ name: '诅咒', copies: 0, gen: 1, dmg: 0, trig: 15, buried: 28, revived: 13 }
+			],
+			enemy: [
+				{ name: '司悼人', copies: 1, dmg: 28, trig: 22, buried: 34, revived: 18 },
+				{ name: '火刑柱', copies: 2, dmg: 0, trig: 40, buried: 40, revived: 8 },
+				{ name: '信徒', copies: 0, gen: 16, dmg: 0, trig: 153, buried: 156, revived: 36 },
+				{ name: '报丧人', copies: 1, dmg: 0, trig: 23, buried: 24, revived: 8, enhG: 45, revSrc: 15 },
+				{ name: '复活见证人', copies: 1, dmg: 0, trig: 22, buried: 23, revived: 7, revSrc: 15 },
+				{ name: '招魂执事', copies: 1, dmg: 0, trig: 19, buried: 21, revived: 5, revSrc: 13 },
+				{ name: '活殉', copies: 1, dmg: 0, trig: 21, buried: 21, revived: 5, enhG: 64 },
+				{ name: '血账', copies: 1, dmg: 0, trig: 0, buried: 0, revived: 0, enhG: 55 },
+				{ name: '耳语唤尸', copies: 1, dmg: 0, trig: 0, buried: 0, revived: 0, revSrc: 14 },
+				{ name: '伪经', copies: 1, dmg: 0, trig: 0, buried: 0, revived: 0 }
+			]
+		};
+
+		const ROUNDS = {
+    dmg: {A: {'食尸鬼': [[2,2],[3,2],[5,2],[6,2],[8,2],[10,2],[11,2],[12,2],[13,2],[14,2],[15,2],[16,2]],'百鬼夜行': [[2,1],[3,1],[7,2],[8,2],[12,2],[13,1],[14,1],[15,1],[16,2]],'牧羊人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]]}, B: {'司悼人': [[1,2],[2,2],[3,2],[5,2],[6,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],[15,2],[16,2]]}},
+    trig: {A: {'走阴人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'噬咒萨满': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,1],[10,2],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'死不瞑目': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,2],[12,1],[13,1],[14,3],[15,1],[16,2]],'食尸鬼': [[1,3],[2,1],[3,1],[4,1],[5,1],[6,1],[7,3],[8,2],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'诅咒': [[1,1],[4,1],[6,1],[7,1],[9,2],[10,2],[11,2],[12,2],[15,1],[16,2]],'火刑柱': [[1,1],[2,1],[3,1],[4,2],[5,3],[6,1],[7,2],[8,1],[9,1],[10,1],[11,1],[12,1],[13,2],[14,1],[15,1],[16,1]],'安魂弥撒': [[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,2],[12,1],[13,1],[14,1],[15,3],[16,1]],'百鬼夜行': [[1,2],[2,2],[3,1],[4,2],[5,1],[6,1],[7,1],[8,2],[9,1],[10,2],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'牧羊人': [[1,1],[2,4],[3,3],[4,2],[5,2],[6,1],[7,1],[8,3],[9,1],[10,1],[11,1],[12,2],[13,1],[14,1],[15,2],[16,2]],'缝合人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,2],[10,1],[11,2],[12,1],[13,3],[14,1],[15,1],[16,1]]}, B: {'报丧人': [[1,2],[2,1],[3,2],[5,2],[6,1],[7,1],[8,1],[9,2],[10,1],[11,3],[12,1],[13,2],[14,1],[15,2],[16,1]],'司悼人': [[1,2],[2,2],[3,1],[5,1],[6,2],[8,1],[9,3],[10,1],[11,2],[12,1],[13,1],[14,1],[15,2],[16,2]],'火刑柱': [[1,2],[2,3],[3,2],[4,2],[5,2],[6,4],[7,4],[8,2],[9,2],[10,2],[11,4],[12,3],[13,2],[14,2],[15,2],[16,2]],'招魂执事': [[1,2],[2,1],[3,3],[4,1],[5,2],[6,1],[7,1],[9,1],[10,1],[11,1],[12,2],[13,1],[14,1],[15,1]],'复活见证人': [[1,1],[2,2],[3,1],[4,3],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,3],[15,2],[16,1]],'信徒': [[1,1],[2,2],[3,1],[4,6],[5,6],[6,7],[7,9],[8,9],[9,11],[10,11],[11,10],[12,15],[13,15],[14,14],[15,16],[16,20]],'活殉': [[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,1],[8,2],[9,1],[10,3],[11,1],[12,1],[13,1],[14,2],[15,1],[16,1]]}},
+    buried: {A: {'走阴人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'噬咒萨满': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,1],[10,2],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'死不瞑目': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,2],[12,1],[13,1],[14,3],[15,1],[16,2]],'食尸鬼': [[1,3],[2,1],[3,1],[4,1],[5,1],[6,1],[7,3],[8,2],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'诅咒': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,2],[8,1],[9,3],[10,3],[11,2],[12,3],[13,1],[14,1],[15,2],[16,3]],'火刑柱': [[1,1],[2,1],[3,1],[4,2],[5,3],[6,1],[7,2],[8,1],[9,1],[10,1],[11,1],[12,1],[13,2],[14,1],[15,1],[16,1]],'安魂弥撒': [[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,2],[12,1],[13,1],[14,1],[15,3],[16,1]],'百鬼夜行': [[1,2],[2,2],[3,1],[4,2],[5,1],[6,1],[7,1],[8,2],[9,1],[10,2],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'牧羊人': [[1,1],[2,4],[3,3],[4,2],[5,2],[6,1],[7,1],[8,3],[9,1],[10,1],[11,1],[12,2],[13,1],[14,1],[15,2],[16,2]],'缝合人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,2],[10,1],[11,2],[12,1],[13,3],[14,1],[15,1],[16,1]]}, B: {'报丧人': [[1,2],[2,1],[3,2],[4,1],[5,2],[6,1],[7,1],[8,1],[9,2],[10,1],[11,3],[12,1],[13,2],[14,1],[15,2],[16,1]],'司悼人': [[1,3],[2,3],[3,2],[4,1],[5,2],[6,2],[7,1],[8,2],[9,3],[10,2],[11,2],[12,2],[13,2],[14,2],[15,3],[16,2]],'火刑柱': [[1,2],[2,3],[3,2],[4,2],[5,2],[6,4],[7,4],[8,2],[9,2],[10,2],[11,4],[12,3],[13,2],[14,2],[15,2],[16,2]],'招魂执事': [[1,2],[2,1],[3,3],[4,1],[5,2],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,2],[13,1],[14,1],[15,1],[16,1]],'复活见证人': [[1,1],[2,2],[3,1],[4,3],[5,1],[6,1],[7,1],[8,1],[9,1],[10,2],[11,1],[12,1],[13,1],[14,3],[15,2],[16,1]],'信徒': [[1,1],[2,2],[3,2],[4,6],[5,6],[6,8],[7,9],[8,9],[9,12],[10,11],[11,10],[12,15],[13,15],[14,14],[15,16],[16,20]],'活殉': [[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,1],[8,2],[9,1],[10,3],[11,1],[12,1],[13,1],[14,2],[15,1],[16,1]]}},
+    rev: {A: {'走阴人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[15,1],[16,1]],'死不瞑目': [[1,1],[2,1],[3,1],[4,1],[5,1],[7,1],[8,1],[10,1],[11,1],[13,1],[15,1],[16,1]],'食尸鬼': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]]}, B: {'报丧人': [[1,1],[2,1],[3,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'招魂执事': [[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1]],'耳语唤尸': [[1,1],[4,1],[6,1],[7,1],[9,2],[10,2],[11,1],[12,2],[15,1],[16,2]],'复活见证人': [[1,1],[2,1],[3,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]]}}
+};
+
+		/* ===================== helpers ===================== */
+		function fmt(n) {
+			const a = Math.abs(n);
+			if (a >= 1e8) return (Math.round(n / 1e8 * 10) / 10) + '亿';
+			if (a >= 1e4) return (Math.round(n / 1e4 * 10) / 10) + '万';
+			return String(n);
+		}
+		function displayName(r) {
+			return r.name + (r.copies >= 2 ? ' <span class="copies">(' + r.copies + ')</span>' : '');
+		}
+
+		/* ===================== hero band (outcome + HP line + 3 chips) ===================== */
+		function heroChartSvg(traj) {
+			const W = 560, H = 92, L = 12, R = 46, T = 10, B = 18;
+			const iw = W - L - R, ih = H - T - B;
+			const n = traj.you.length;
+			const yMax = Math.max(50, Math.max.apply(null, traj.you.concat(traj.enemy.map(v => Math.max(0, v)))));
+			const x = i => L + iw * i / (n - 1);
+			const y = v => T + ih * (1 - Math.max(0, v) / yMax);
+			const line = arr => arr.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+			let ticks = '';
+			for (let r = 0; r <= DATA.rounds; r += 4) {
+				ticks += '<text x="' + x(r).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#8b948c">R' + r + '</text>';
+			}
+			const capY = y(50).toFixed(1);
+			return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="aspect-ratio:' + W + '/' + H + '">'
+				+ '<line x1="' + L + '" x2="' + (L + iw) + '" y1="' + capY + '" y2="' + capY + '" stroke="rgba(236,236,232,.28)" stroke-dasharray="3 3"/>'
+				+ ticks
+				+ '<polyline points="' + line(traj.enemy) + '" fill="none" stroke="#e8555f" stroke-width="2"/>'
+				+ '<polyline points="' + line(traj.you) + '" fill="none" stroke="#d1cdc8" stroke-width="2"/>'
+				+ '<text x="' + (x(n - 1) + 4).toFixed(1) + '" y="' + (y(traj.you[n - 1]) + 3).toFixed(1) + '" font-size="10" font-weight="700" fill="#d1cdc8">' + traj.you[n - 1] + '</text>'
+				+ '<text x="' + (x(n - 1) + 4).toFixed(1) + '" y="' + (y(0) + 3).toFixed(1) + '" font-size="10" font-weight="700" fill="#ff8a8a">击杀</text>'
+				+ '</svg>';
+		}
+
+		function renderHero(el, h) {
+			const chips = h.chips.map(c => '<span class="h-chip">' + c.k + ' <b>' + c.v + '</b></span>').join('');
+			el.innerHTML =
+				'<div class="hero-top">'
+				+ '<div class="hero-outcome"><div class="hero-glyph' + (h.win ? ' win' : '') + '">' + h.outcome + '</div>'
+				+ '<div class="hero-reason">' + h.reason + '</div></div>'
+				+ '<div class="hero-body"><div class="hero-chips">' + chips + '</div>'
+				+ '<div class="hp-chart-cap">HP 轨迹 · 每回合结束采样 <span style="color:#d1cdc8">— 我方</span> <span style="color:#e8555f">— 敌方</span></div>'
+				+ '<div class="hp-chart">' + heroChartSvg(h.traj) + '</div>'
+				+ '</div></div>';
+		}
+
+		/* ===================== chart cards ===================== */
+		function barRow(r, max) {
+			const w = max > 0 ? Math.max(2, Math.round(r.v / max * 100)) : 0;
+			return '<div class="bar-row" title="' + r.tip + '">'
+				+ '<span class="dot ' + r.side + '"></span>'
+				+ '<span class="bar-name">' + displayName(r) + '</span>'
+				+ '<span class="bar-track"><span class="bar-fill ' + r.side + '" style="width:' + w + '%"></span></span>'
+				+ '<span class="bar-val">' + fmt(r.v) + '</span>'
+				+ '</div>';
+		}
+
+		function tlRulerRow() {
+			let ticks = '';
+			for (let r = 0; r <= DATA.rounds; r += 4) {
+				const style = r === 0 ? 'left:0'
+					: (r === DATA.rounds ? 'right:0' : 'left:' + (r / DATA.rounds * 100).toFixed(2) + '%;transform:translateX(-50%)');
+				ticks += '<span class="tl-tick" style="' + style + '">' + (r ? 'R' + r : '首回合') + '</span>';
+			}
+			return '<div class="bar-row"><span class="dot" style="visibility:hidden"></span>'
+				+ '<span class="bar-name"></span>'
+				+ '<span class="bar-track" style="background:transparent;height:15px;position:relative">' + ticks + '</span>'
+				+ '<span class="bar-val" style="font-size:10px;color:var(--ink-soft)">回合</span>'
+				+ '</div>';
+		}
+
+		function barRow(r, scale) {
+			// timeline bar: segments positioned by the round they happened in
+			const slotW = 100 / DATA.rounds;
+			let segs = '', tip = '';
+			for (const pair of r.rd) {
+				const w = Math.max(2, pair[1] / scale * slotW);
+				const left = (pair[0] - 1) * slotW;
+				segs += '<span class="bar-seg ' + r.side + '" style="left:calc(' + left.toFixed(2) + '% + 1px);width:calc(' + w.toFixed(2) + '% - 2px)"></span>';
+				tip += 'R' + pair[0] + '+' + pair[1] + ' ';
+			}
+			return '<div class="bar-row" title="' + tip.trim() + ' · 合计 ' + fmt(r.v) + '">'
+				+ '<span class="dot ' + r.side + '"></span>'
+				+ '<span class="bar-name">' + displayName(r) + '</span>'
+				+ '<span class="bar-track tl"><span class="tl-segs">' + segs + '</span></span>'
+				+ '<span class="bar-val">' + fmt(r.v) + '</span>'
+				+ '</div>';
+		}
+
+		function chartCard(title, groups, foot) {
+			let h = '<div class="rs-panel"><div class="cc-title">' + title + '</div>' + tlRulerRow();
+			for (const g of groups) {
+				// shared per-group scale = largest single-round amount
+				let scale = 1;
+				for (const r of g.rows) for (const p of r.rd) scale = Math.max(scale, p[1]);
+				h += '<div class="bar-group">';
+				if (g.label) h += '<div class="bar-group-label ' + (g.side || 'neutral') + '">' + g.label + '</div>';
+				for (const r of g.rows) h += barRow(r, scale);
+				h += '</div>';
+			}
+			if (foot) h += '<div class="cc-foot">' + foot + '</div>';
+			return h + '</div>';
+		}
+
+		function topRows(rows, key, metric, n) {
+			return rows.filter(r => r[key] > 0)
+				.sort((a, b) => b[key] - a[key])
+				.slice(0, n)
+				.map(r => ({ name: r.name, copies: r.copies, v: r[key], side: r.side,
+							 rd: (ROUNDS[metric][r.sk] || {})[r.name] || [] }));
+		}
+
+		function renderCharts(el) {
+			const SK = { you: 'A', enemy: 'B' };   // ROUNDS keyed by sim side
+			const all = DATA.you.map(r => Object.assign({ side: 'you', sk: 'A' }, r))
+				.concat(DATA.enemy.map(r => Object.assign({ side: 'enemy', sk: 'B' }, r)));
+			const dealers = all.filter(r => r.dmg > 0).sort((a, b) => b.dmg - a.dmg);
+			const zeroCount = all.length - dealers.length;
+			const revives = topRows(all, 'revSrc', 'rev', 4);
+			const buried = topRows(all, 'buried', 'buried', 4);
+			const triggers = topRows(all, 'trig', 'trig', 5);
+			let html = '';
+			// 伤害: dealers only, grouped by side
+			html += chartCard('伤 害', [
+				{ label: '我方', side: 'you', rows: dealers.filter(r => r.side === 'you')
+					.map(r => ({ name: r.name, copies: r.copies, v: r.dmg, side: 'you',
+								 rd: (ROUNDS.dmg[r.sk] || {})[r.name] || [] })) },
+				{ label: '敌方', side: 'enemy', rows: dealers.filter(r => r.side === 'enemy')
+					.map(r => ({ name: r.name, copies: r.copies, v: r.dmg, side: 'enemy',
+								 rd: (ROUNDS.dmg[r.sk] || {})[r.name] || [] })) }
+			], '其余 ' + zeroCount + ' 种卡未造成伤害');
+			// 坟场: revive triggers + buried tops, mixed sides (dot marks side)
+			html += chartCard('坟 场', [
+				{ label: '复活 ×N', side: 'neutral', rows: revives },
+				{ label: '被葬 ×N', side: 'neutral', rows: buried }
+			], '另有火刑柱(双方共有)触发复活 42 次,sim 合并口径未归边');
+			// 揭晓: trigger frequency top
+			html += chartCard('揭 晓', [
+				{ label: '触发 ×N · Top', side: 'neutral', rows: triggers }
+			], '全场揭晓 ' + DATA.totalReveals + ' 次 · 被动卡(耳语唤尸 复活 14 / 血账 强化 55)见 04 映射');
+			el.innerHTML = html;
+		}
+
+		/* ===================== 02 current-version replica (same real data) ===================== */
+		function renderCur() {
+			function half(title, rows) {
+				const head = '<tr class="h"><td class="l">Card</td><td>Dmg&gt;Opp</td><td>Trig</td><td>AtkGive</td><td>AtkRecv</td><td>Gen</td><td>Bury&gt;F</td><td>Bury&gt;E</td><td>Buried</td><td>Revive</td><td>Revived</td></tr>';
+				const trs = rows.map(r => '<tr>'
+					+ '<td class="l">' + r.name + (r.copies >= 2 ? ' (' + r.copies + ')' : '') + '</td>'
+					+ '<td class="dmg">' + (r.dmg || 0) + '</td>'
+					+ '<td>' + (r.trig || 0) + '</td>'
+					+ '<td class="pow">' + (r.enhG || 0) + '</td>'
+					+ '<td class="pow">' + (r.enhR || 0) + '</td>'
+					+ '<td>' + (r.gen || 0) + '</td>'
+					+ '<td>—</td><td>—</td>'
+					+ '<td>' + (r.buried || 0) + '</td>'
+					+ '<td>' + (r.revSrc || 0) + '</td>'
+					+ '<td>' + (r.revived || 0) + '</td>'
+					+ '</tr>').join('');
+				return '<div class="cur-half"><div class="cur-title ' + title + '">' + (title === 'you' ? 'YOU' : 'ENEMY') + '</div>'
+					+ '<table class="cur-table">' + head + trs + '</table></div>';
+			}
+			document.getElementById('cur-replica').innerHTML = half('you', DATA.you) + half('enemy', DATA.enemy);
+		}
+
+		/* ===================== mounts ===================== */
+		renderHero(document.getElementById('hero'), DATA.hero);
+		renderCharts(document.getElementById('charts'));
+		renderCur();
+	</script>
+</body>
+</html>
