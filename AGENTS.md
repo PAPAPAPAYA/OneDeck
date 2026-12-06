@@ -9,9 +9,9 @@ Unity roguelike card game. Both decks are merged, shuffled, and cards are reveal
 | **Line Endings** | `\r\n` (CRLF) |
 | **Indentation** | Tab (`\t`), spaces forbidden |
 | **Command Separator** | PowerShell uses `;` instead of `&&` |
-| **Comments & Docs** | English only |
+| **Comments & Docs** | English only; why-only rule: docs/CommentPolicy.md |
 | **Encoding** | UTF-8 only |
-| **AGENTS.md Size** | Hard limit 32 KB (32,768 bytes). After any edit, run `wc -c AGENTS.md`; trim if over. Keep ≥ 1 KB headroom |
+| **AGENTS.md Size** | Hard 32,768 bytes; run `wc -c AGENTS.md` after edits; keep ≥ 1 KB headroom |
 
 ## Agent Behavior
 - **Code Changes**: Do not execute code modifications except adding logs, unless the user explicitly says "修改代码". Otherwise, provide plans and solutions only.
