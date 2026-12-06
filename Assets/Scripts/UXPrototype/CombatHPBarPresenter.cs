@@ -44,6 +44,8 @@ public class CombatHPBarPresenter : MonoBehaviour
 	public float pulseTargetAlpha = 0.55f;
 	public float pulseHalfDuration = 0.45f;
 	public float ghostMinDelta = 0.004f;
+	[Tooltip("OutBack overshoot for the fill settle tween: 0 = no bounce (plain ease-out); DOTween default 1.7 ~ the classic ~10%-of-travel bounce.")]
+	public float fillSettleOvershoot = 1f;
 
 	[Header("Shadow (single tuning entry point; Awake normalizes the scene Image)")]
 	public Vector2 shadowOffset = new Vector2(4f, -4f);
@@ -417,8 +419,10 @@ public class CombatHPBarPresenter : MonoBehaviour
 		// Restart-safe: hits can land mid-transition.
 		KillTween(ref _playerFillTween);
 		KillTween(ref _enemyFillTween);
-		_playerFillTween = ApplySpeed(playerSeg.DOFillAmount(playerPct, shareTweenDuration).SetEase(Ease.OutQuad));
-		_enemyFillTween = ApplySpeed(enemySeg.DOFillAmount(1f - playerPct, shareTweenDuration).SetEase(Ease.OutQuad));
+		// OutBack settle: fills spring slightly past the target then land. Image.fillAmount
+		// clamps at 0/1, so hits landing at empty/full simply lose the bounce.
+		_playerFillTween = ApplySpeed(playerSeg.DOFillAmount(playerPct, shareTweenDuration).SetEase(Ease.OutBack, fillSettleOvershoot));
+		_enemyFillTween = ApplySpeed(enemySeg.DOFillAmount(1f - playerPct, shareTweenDuration).SetEase(Ease.OutBack, fillSettleOvershoot));
 	}
 
 	private void PlayDamage(bool playerSide, float oldPct, float newPct, float shareDelta)
