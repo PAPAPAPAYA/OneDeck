@@ -197,7 +197,7 @@
   "rarityName": "common",
   "cardDesc": "购买: 生命值上限 <b>+8</b>, 放逐自身",
   "printedAttack": "0",
-  "utilityKind": "1",
+  "utilityKind": "0",
   "myTags": [],
   "reservedTag": "None",
   "cardType": "None",
@@ -207,7 +207,7 @@
  {
   "file": "IncreaseUpgradeCap",
   "cardTypeID": "SYSTEM_INCREASE_UPGRADE_CAP",
-  "displayName": "添龛",
+  "displayName": "开悟",
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "购买: 升级位 <b>+1</b>, 放逐自身",
@@ -983,7 +983,7 @@
  {
   "file": "RELIC_ATTACK_BURIAL",
   "cardTypeID": "RELIC_ATTACK_BURIAL",
-  "displayName": "连带伤害",
+  "displayName": "额外的关心",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:友方每次攻击时,埋葬卡组顶<b>1</b> 卡",
