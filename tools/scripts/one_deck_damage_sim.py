@@ -724,6 +724,13 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 	terms: list of ('self_atk',) | ('fixed', n); default [('self_atk',)].
 	times: number of hits; default attacker.attack_times.
 	N hits apply as ONE resolution with a single reaction window (xN rule).
+
+	Engine parity (2026-12-06 fidelity fix): when the card's attack
+	attribute (sum of self_atk terms, i.e. Unity GetAttack()) is <= 0 the
+	whole action no-ops with no HP change and NO attack events — mirroring
+	the AttackEffect.AttackTimes / AttackSelfTimes entry guards. The sim
+	previously dealt negative totals as target healing (a weakened ATK 0
+	card attacking at -1 healed the enemy).
 	"""
 	if attacker.exiled:
 		return 0
@@ -736,6 +743,7 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 	if terms is None:
 		terms = [('self_atk',)]
 	total_per_hit = 0
+	card_atk_total = 0  # attack-attribute component only (engine GetAttack())
 	for term in terms:
 		if term[0] == 'self_atk':
 			atk = attacker.atk
@@ -754,11 +762,19 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 								  if c.owner == side)
 						break
 			total_per_hit += atk
+			card_atk_total += atk
 		elif term[0] == 'fixed':
 			total_per_hit += term[1]
 		else:
 			state._trip(f'unknown attack term {term!r}')
 			return 0
+	# Engine parity (AttackEffect.AttackTimes / AttackSelfTimes, 2026-12-06
+	# fidelity fix): the whole attack action no-ops when the card's attack
+	# attribute is <= 0 — no HP change and NO attack events fire. Gate on
+	# the self_atk component only: fixed addends must not rescue a card
+	# whose Unity GetAttack() is <= 0.
+	if card_atk_total <= 0:
+		return 0
 	total = 0
 	target = target_state_owner or opp(attacker.owner)
 	blood_pact = state.passive_flags.get('blood_pact', {}).get(
@@ -2676,6 +2692,7 @@ class CombatStats:
 	"""Per-combat stats collected from bus events (no engine coupling)."""
 
 	def __init__(self, state):
+		self.state = state  # kept for passive-flag reads (blood-pact filter)
 		self.reveals = Counter()
 		self.dmg = Counter()
 		self.awakens = Counter()
@@ -2698,9 +2715,17 @@ class CombatStats:
 		bus.subscribe('enhanced', self._on_enhanced)
 
 	def _on_attack(self, p):
+		attacker = p['attacker']
 		self.attack_events += 1
-		cid = p['attacker'].cid
-		self.dmg[cid] = self.dmg[cid] + p['total']
+		# RELIC_BLOOD_PACT parity (AttackEffect.BloodPactConvertsDamage,
+		# 2026-12-06 fidelity fix): converted hits deal NO HP loss, so Unity
+		# never reaches RecordDamage — keep them out of the damage and
+		# max-hit ledgers. The action itself still happened: attack_events
+		# counts it and per-segment reactions still fire.
+		if self.state.passive_flags.get('blood_pact', {}).get(
+				attacker.owner, 0):
+			return
+		self.dmg[attacker.cid] = self.dmg[attacker.cid] + p['total']
 		if p['total'] > self.max_attack:
 			self.max_attack = p['total']
 
