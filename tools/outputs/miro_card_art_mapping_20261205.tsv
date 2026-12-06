@@ -1,5 +1,5 @@
-# Miro frame "onedeck card images" -> local CardImageAssets numbering. Generated 2026-12-05.
-# local_raw = MD5-verified against CardImageAssets/raw/friendly (processed NNN shares the number).
+# Miro frame "onedeck card images" -> local CardImageAssets numbering. Derived 2026-12-05, completed 2026-12-06.
+# local_raw = MD5-verified against CardImageAssets/raw/friendly (processed NNN shares the number, both sides renamed to NNN_中文名.jpg).
 # shift = miro_file - local_raw (0 or +1; board filenames drift, do NOT rename by filename alone).
 #	card	miro_file	local_raw	shift	status
 1	遗赠	016	016	+0	verified_md5
@@ -87,35 +87,35 @@
 83	自审	060	060	+0	verified_md5
 84	窥探	073	073	+0	verified_md5
 85	实体化	068	068	+0	verified_md5
-86	明晰	?	?	?	PENDING_miro_quota
-87	清醒	?	?	?	PENDING_miro_quota
-88	升级	?	?	?	PENDING_miro_quota
-89	增生	?	?	?	PENDING_miro_quota
-90	感染	?	?	?	PENDING_miro_quota
-91	蘑菇狂人	?	?	?	PENDING_miro_quota
-92	真菌城市	?	?	?	PENDING_miro_quota
-93	分裂人	?	?	?	PENDING_miro_quota
-94	真菌爆发	?	?	?	PENDING_miro_quota
-95	唱诗班	?	?	?	PENDING_miro_quota
-96	伪信徒	?	?	?	PENDING_miro_quota
-97	饲咒	?	?	?	PENDING_miro_quota
-98	契约	?	?	?	PENDING_miro_quota
-99	恶化	?	?	?	PENDING_miro_quota
-100	转化者	?	?	?	PENDING_miro_quota
-101	传教徒	?	?	?	PENDING_miro_quota
-102	以血布道	?	?	?	PENDING_miro_quota
-103	多重复活	?	?	?	PENDING_miro_quota
-104	高等复活	?	?	?	PENDING_miro_quota
-105	大量复活	?	?	?	PENDING_miro_quota
-106	切割的小丑	?	?	?	PENDING_miro_quota
-107	堆积的死亡通知	?	?	?	PENDING_miro_quota
-108	骨孩	?	?	?	PENDING_miro_quota
-109	继承者	?	?	?	PENDING_miro_quota
-110	再整合	?	?	?	PENDING_miro_quota
-111	圣骸	?	?	?	PENDING_miro_quota
-112	升华	?	?	?	PENDING_miro_quota
-113	电锯人	?	?	?	PENDING_miro_quota
-114	狂人	?	?	?	PENDING_miro_quota
-115	癫狂	?	?	?	PENDING_miro_quota
-# NOTE: 099 board-pairs to 连带伤害/RELIC_ATTACK_BURIAL, but files kept as 099_开悟 per user ruling 12-05 (revisit vs new art 116).
-# NOTE: 116 = RELIC_ATTACK_BURIAL new art (added 2026-12-05), not on the Miro frame.
+86	明晰	066	066	+0	verified_md5
+87	清醒	067	067	+0	verified_md5
+88	升级	094	094	+0	verified_md5
+89	增生	070	070	+0	verified_md5
+90	感染	049	048	+1	verified_md5
+91	蘑菇狂人	021	021	+0	verified_md5
+92	真菌城市	050	049	+1	verified_md5
+93	分裂人	090	090	+0	verified_md5
+94	真菌爆发	051	050	+1	verified_md5
+95	唱诗班	035	035	+0	verified_md5
+96	伪信徒	045	044	+1	verified_md5
+97	饲咒	077_2	077	+0	verified_md5
+98	契约	084	084	+0	verified_md5
+99	恶化	011	011	+0	verified_md5
+100	转化者	108	108	+0	verified_md5
+101	传教徒	022	022	+0	verified_md5
+102	以血布道	110	110	+0	verified_md5
+103	多重复活	038	038	+0	verified_md5
+104	高等复活	004	004	+0	verified_md5
+105	大量复活	009	009	+0	verified_md5
+106	切割的小丑	088	088	+0	verified_md5
+107	堆积的死亡通知	052	051	+1	verified_md5
+108	骨孩	087	087	+0	verified_md5
+109	继承者	106	106	+0	verified_md5
+110	再整合	095	095	+0	verified_md5
+111	圣骸	109	109	+0	verified_md5
+112	升华	096	096	+0	verified_md5
+113	电锯人	103	103	+0	verified_md5
+114	狂人	111	111	+0	verified_md5
+115	癫狂	086	086	+0	verified_md5
+# NOTE: 099 board-pairs to 连带伤害/RELIC_ATTACK_BURIAL, but files kept as 099_开悟 per user ruling 12-05.
+# NOTE: 116 = 额外的关心/RELIC_ATTACK_BURIAL new art (2026-12-05), not on the Miro frame; name kept as-is.
