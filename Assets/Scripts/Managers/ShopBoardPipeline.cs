@@ -13,7 +13,9 @@ using UnityEngine;
 	/// board-type roll - utility and combat cards share one merged pool for the generic slots and
 	/// utilitySlots is ignored. Reserved guarantee slots are appended on top and never displace
 	/// generic slots; each fires via an independent per-board chance roll (no cadence, no pity)
-	/// and bypasses rarity weights. ShopOptionChance cards grow the generic slot count when a
+	/// and bypasses rarity weights. A separate global rare pity (2026-12-06) is caller-driven:
+	/// forceRare replaces the last generic slot with a uniform rare from the wave-filtered pool;
+	/// it never appends a fourth card. ShopOptionChance cards grow the generic slot count when a
 /// separate per-board chance roll hits (bonus.extraBoardSlots / extraBoardSlotsChancePercent;
 /// unconfigured chance falls back to the default).
 	/// Purity rules (2026-09-02 ruling, split mode only): owned utility type ids are excluded from
@@ -36,6 +38,10 @@ public static class ShopBoardPipeline
 	{
 		public List<GameObject> cards = new List<GameObject>();
 		public bool isUtilityBoard;
+		/// <summary>True when the global rare pity replaced the last generic slot with a rare
+		/// (2026-12-06). False when no force was requested, the board already had a rare, or
+		/// the filtered pool had no rare candidate.</summary>
+		public bool pityForced;
 		/// <summary>Per-roll attempt/resolve record for the shop roll feedback (step 2 of
 		/// plan-utility-panel-topright-2026-12-05). Only genuinely probabilistic rolls appear
 		/// here (effective chance in (0,100)); the RNG draw sequence itself is unchanged.</summary>
@@ -57,6 +63,7 @@ public static class ShopBoardPipeline
 	/// <param name="deckSizeAtCeiling">True once deck size hit the static ceiling: deck-size meter cards stop being offered.</param>
 	/// <param name="rng">Deterministic shop channel; null = fresh unseeded Random (tests).</param>
 	/// <param name="upgradeCapAtCeiling">True once the upgrade cap hit its static ceiling: upgrade-slot meter cards stop being offered. Optional trailing param — the ~45 positional test call sites that stop at rng keep compiling untouched.</param>
+	/// <param name="forceRare">Global rare-pity trigger: replace the last generic slot with a uniform rare from the filtered pool (never appends). Optional trailing param; default false keeps every existing call site unchanged.</param>
 	public static BoardResult GenerateBoard(
 		IEnumerable<GameObject> fullPool,
 		Func<CardScript, float> weightOf,
@@ -68,7 +75,8 @@ public static class ShopBoardPipeline
 		bool mixedPool,
 		bool deckSizeAtCeiling,
 		System.Random rng = null,
-		bool upgradeCapAtCeiling = false)
+		bool upgradeCapAtCeiling = false,
+		bool forceRare = false)
 	{
 		if (rng == null) rng = new System.Random();
 
@@ -127,7 +135,26 @@ public static class ShopBoardPipeline
 		genericSlotCount += chanceExtraSlots;
 		for (int i = 0; i < genericSlotCount; i++)
 		{
-			var card = RollWeighted(genericPool, weightOf, rng);
+			GameObject card;
+			bool lastGenericSlot = i == genericSlotCount - 1;
+			if (forceRare && lastGenericSlot && !ContainsRare(result.cards))
+			{
+				card = RollRareCandidate(genericPool, rng);
+				if (card != null)
+				{
+					result.pityForced = true;
+				}
+				else
+				{
+					// No rare survived the wave filter: keep the slot full and leave the pity
+					// counter charged for the next board (ShopManager observes the final board).
+					card = RollWeighted(genericPool, weightOf, rng);
+				}
+			}
+			else
+			{
+				card = RollWeighted(genericPool, weightOf, rng);
+			}
 			if (card != null) result.cards.Add(card);
 		}
 
@@ -309,6 +336,32 @@ public static class ShopBoardPipeline
 			return nonCreatures.Count > 0 ? nonCreatures : combatPool;
 		}
 		return combatPool;
+	}
+
+	/// <summary>Uniform rare pick from the already-filtered generic pool; bypasses weights.
+	/// Null when the filtered pool has no rare (caller falls back to a normal weighted roll).</summary>
+	private static GameObject RollRareCandidate(List<GameObject> pool, System.Random rng)
+	{
+		var candidates = new List<GameObject>();
+		foreach (var card in pool)
+		{
+			var script = card != null ? card.GetComponent<CardScript>() : null;
+			if (script != null && script.rarity == EnumStorage.Rarity.Rare) candidates.Add(card);
+		}
+		if (candidates.Count == 0) return null;
+		return candidates[rng.Next(candidates.Count)];
+	}
+
+	/// <summary>True if any card already rolled onto this board is rare (generic slots only
+	/// at the point the pity checks it).</summary>
+	private static bool ContainsRare(List<GameObject> cards)
+	{
+		foreach (var card in cards)
+		{
+			var script = card != null ? card.GetComponent<CardScript>() : null;
+			if (script != null && script.rarity == EnumStorage.Rarity.Rare) return true;
+		}
+		return false;
 	}
 
 	private static GameObject RollWeighted(List<GameObject> pool, Func<CardScript, float> weightOf, System.Random rng)

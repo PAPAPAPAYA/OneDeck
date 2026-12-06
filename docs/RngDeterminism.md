@@ -4,6 +4,8 @@
 方案: `plans/plan-deterministic-rng-seed-2026-09-12.md` (已拍板并实施)
 实现: `Assets/Scripts/Managers/RngService.cs` (Rng / RngDigest / DeterminismTracker), EditMode 测试 `RngDeterminismTests.cs`
 
+> 2026-12-06 修订: Shop 通道从「每战斗重播」改为「每店重播」(`Rng.InitShop` / `ShopSeedForSession`);修复 Shop 0/1 共用 `hash(RunSeed, 0)` 导致的货架重放。
+
 ## 1. 原理
 
 战斗逻辑随机全部走 `Rng` 服务 (System.Random 实例), 与 `UnityEngine.Random` (纯视觉: 落位 jitter / 跳字 jitter / stagger 延迟) 完全隔离。四条通道:
@@ -12,11 +14,11 @@
 |------|------|----------|
 | `RngChannel.Deck` | 每回合牌序 (Start Card 洗牌 + Gaussian 落位) | combat seed |
 | `RngChannel.Target` | 效果目标随机 (`ShuffleList` 默认 + 散点选取) | combat seed |
-| `RngChannel.Shop` | 商店货架 / 半价折扣 | combat seed |
+| `RngChannel.Shop` | 商店货架 / 半价折扣 | session seed（每次进店 `ShopSeedForSession(sessionNum)`，2026-12-06） |
 | `RngChannel.Setup` | 起始卡 / 战斗奖励 / 默认敌方牌池 | run seed (每次 ResetRun 重摇) |
 
-- combat seed = override > 0 ? override : hash(runSeed, sessionNumber);每场战斗 `GatherDecks` 时重播 Deck/Target/Shop 三条通道。
-- 冷启动（场景加载即进商店, 早于任何显式 init）同样可复现: 任一通道首次被用时若 runSeed 未生成则先 `NewRun()`（Setup 随即接入）, 战斗通道以 `ComputeCombatSeed(0)`（session 0 = 首战前窗口）播种, 与第一场战斗 `GatherDecks` 同值重播。正常游玩不应再出现 `[Rng]` 懒初始化警告。
+- combat seed = override > 0 ? override : hash(runSeed, sessionNumber);每场战斗 `GatherDecks` 时重播 Deck/Target 两条通道。Shop 在每次进店由 `ShopManager.EnterShop` 调 `Rng.InitShop(Rng.ShopSeedForSession(sessionNum, override))` 重播（reroll 继续同一流）；`InitCombat` 不再碰 Shop。
+- 冷启动（场景加载即进商店, 早于任何显式 init）同样可复现: 任一通道首次被用时若 runSeed 未生成则先 `NewRun()`（Setup 随即接入）; Deck/Target 以 `ComputeCombatSeed(0)` 播种, Shop 以 `InitShop(ComputeCombatSeed(0))` 冷启动。`NewRun()` 会丢弃上一局的 Shop 流。正常游玩不应再出现 `[Rng]` 懒初始化警告。
 - 关键性质: **通道间消耗互不干扰** — 往 Target 链路加一行调试摇号不会改变牌序;改 UI/动画不会改变战斗。
 - 承诺边界: 只保证**同一代码版本 + 同 Unity 版本内**复现。跨版本 RNG 实现变化会改变序列, 不是 bug。
 
@@ -39,5 +41,5 @@
 ## 4. 已知边界
 
 - **digest 不一致排查顺序**: ① 版本是否一致 (seed.txt 的 `version=`);② 双方 deck 是否一致;③ 是否改过场景结构 (GameEvent 监听按 OnEnable 顺序, 场景对象序列化顺序变化会改变触发顺序 — 属"种子保不住"的合理范围);④ 最后才是逻辑路径 RNG 泄漏 (grep 新增的 `UnityEngine.Random` 调用)。
-- **商店随机跨战斗耦合**: Shop 通道每场战斗重播, 同一场战斗内多次 reroll 是确定序列;跨战斗比较商店内容需同 seed 同 session。
+- **商店按店播种**: Shop 通道在每次进店时用 `ShopSeedForSession(sessionNum, override)` 重播（同一店多次 reroll 是确定序列；不同 session/不同店种子不同，修复 2026-12-06 的 Shop0/1 重放）。`-odseed` 复现时 override 版本为 `hash(override, session)`，仍保留逐店差异。跨店比较商店内容需同 runSeed 同 session。
 - **旧存档/旧 digest**: 实施前的 digest 文件与新序列不可比。

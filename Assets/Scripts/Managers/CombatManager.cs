@@ -312,8 +312,10 @@ public class CombatManager : MonoBehaviour
 		combinedDeckZone.Clear();
 
 		// Deterministic combat RNG: non-zero override seed wins (bug reproduction), otherwise
-		// the combat seed derives from the run seed + session number. Deck/Target/Shop channels
-		// re-seed here every combat (plans/plan-deterministic-rng-seed-2026-09-12.md).
+		// the combat seed derives from the run seed + session number. Deck/Target re-seed here
+		// every combat; Shop is per-visit (Rng.InitShop from ShopManager.EnterShop, 2026-12-06),
+		// so a shop never replays the previous visit's stream
+		// (plans/plan-deterministic-rng-seed-2026-09-12.md).
 		int sessionNum = TestWriteRead.DeckSaver.Me != null && TestWriteRead.DeckSaver.Me.sessionNumber != null ? TestWriteRead.DeckSaver.Me.sessionNumber.value : 0;
 		int overrideSeed = TestManager.Me != null ? TestManager.Me.overrideCombatSeed : 0;
 		int combatSeed = overrideSeed != 0 ? overrideSeed : Rng.ComputeCombatSeed(sessionNum);

@@ -329,10 +329,19 @@ The shop runs a full board-generation pipeline every time a board is produced (i
 
 ### Guaranteed Slots (概率保底)
 
-- Probability model (2026-09-11 rework; no cadence, no pity): every generated board rolls each reserved spec's chance once, independently. Unconfigured chance (≤0) falls back to the default 25%; 100 = every board.
+- Probability model (2026-09-11 rework; reserved slots only: no cadence, no pity): every generated board rolls each reserved spec's chance once, independently. Unconfigured chance (≤0) falls back to the default 25%; 100 = every board. The global rare pity below is a separate path.
 - Current values: UTILITY_SLOT_U_1 25% → 1 Uncommon; UTILITY_SLOT_R 25% → 1 Rare; UTILITY_SLOT_U_2 100% → 1 Uncommon; tag slots (UTILITY_TAG_AWAKEN / UTILITY_TAG_CURSE / UTILITY_TAG_REVIVE) 25% → 1 card carrying the given tag.
 - Reserved slots append on top and never displace generic slots; they bypass rarity weights.
 - Candidates: mixed mode draws from the merged pool; split mode keeps board purity (rarity/tag specs from the classified board pool; utility-card promises always from the utility pool). Utility-board drought → any-rarity weighted fallback (still utility-only); combat/mixed drought → the slot is skipped (no compensation).
+
+### Rare Pity (2026-12-06)
+
+- Run-scoped floor, separate from the reserved slots above. `ShopManager.rarePityAfterBoards` (default 8, 0 = off) counts consecutive board generations (entry board + every reroll) without a rare offer.
+- Effective threshold = `rarePityAfterBoards + rarePityEscalationPerRareOffer × rareOfferBoardsThisRun` (default step 2). `rareOfferBoardsThisRun` increments once per board that offered a rare (natural/reserved/forced alike); a failed forced board does not increment.
+- On trigger the **last generic slot is replaced** by a uniform rare from the wave-filtered pool (bypasses weights; never appends, never changes board size). No rare in the filtered pool → skip and retry next board.
+- Any rare offer resets the consecutive counter; a forced board that still has no rare keeps the counter charged.
+- Reset: `PhaseManager.ResetRun` + `EnterShop(session 0)` call `ShopManager.ResetRunScopedState`.
+- Expected with weights 2/4/5: no pity E≈1.25 / P(0)≈28%; base8+step2 E≈1.98 / P(0)=0. Plan: `plans/plan-shop-rare-pity-2026-12-06.md`.
 
 ### Utility Passives (被动 utility 卡)
 

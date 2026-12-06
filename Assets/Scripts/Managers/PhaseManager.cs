@@ -343,6 +343,9 @@ public class PhaseManager : MonoBehaviour
 		// re-rolls per run; combat seeds derive from it per session
 		// (plans/plan-deterministic-rng-seed-2026-09-12.md).
 		Rng.NewRun();
+		// Run-scoped shop pity reset (plan-shop-rare-pity-2026-12-06); EnterShop(session 0)
+		// also clears it as a fresh-scene safety net.
+		ShopManager.me?.ResetRunScopedState();
 
 		// Reset core IntSO/BoolSO refs to their original values
 		hearts?.ResetToDefault();

@@ -15,15 +15,17 @@ public enum RngChannel
 {
 	Deck = 0,   // combat deck order (StartCardShuffleEffect shuffle + Start Card placement)
 	Target = 1, // effect target picks (ShuffleList default + scattered target rolls)
-	Shop = 2,   // shop board generation / half-price discount rolls
+	Shop = 2,   // shop board generation / half-price discount rolls (re-seeded per shop visit)
 	Setup = 3,  // out-of-combat picks: starting card / combat reward / default enemy pool
 }
 
 /// <summary>
 /// Seeded RNG service: one master seed, named sub-streams.
-/// Deck/Target/Shop re-seed at every combat start from the combat seed; Setup seeds from the
-/// run seed (stable within a run, re-rolls on Rng.NewRun). Streams are separate System.Random
-/// instances, so extra consumption in one channel never shifts another channel's sequence.
+/// Deck/Target re-seed at every combat start from the combat seed; Shop re-seeds at every shop
+/// entry from ShopSeedForSession (per visit, 2026-12-06) so a visit never replays the previous
+/// visit; Setup seeds from the run seed (stable within a run, re-rolls on Rng.NewRun). Streams
+/// are separate System.Random instances, so extra consumption in one channel never shifts
+/// another channel's sequence.
 /// </summary>
 public static class Rng
 {
@@ -45,6 +47,9 @@ public static class Rng
 		RunSeed = UnityEngine.Random.Range(int.MinValue, int.MaxValue);
 		if (RunSeed == 0) RunSeed = 1; // 0 is the "unset" sentinel
 		SeedChannel(RngChannel.Setup, DeriveSubSeed(RunSeed, (int)RngChannel.Setup));
+		// Per-visit Shop seeding (2026-12-06): drop the previous run's stream so an early
+		// reader cold-starts from the new run seed instead of continuing the old stream.
+		_channels[(int)RngChannel.Shop] = null;
 	}
 
 	/// <summary>
@@ -57,13 +62,34 @@ public static class Rng
 		return StableHash(RunSeed, sessionNumber);
 	}
 
-	/// <summary>Re-seed Deck/Target/Shop from the combat seed (called at combat start).</summary>
+	/// <summary>Re-seed Deck/Target from the combat seed (called at combat start). Shop is per-visit (InitShop).</summary>
 	public static void InitCombat(int combatSeed)
 	{
 		CombatSeed = combatSeed;
 		SeedChannel(RngChannel.Deck, DeriveSubSeed(combatSeed, (int)RngChannel.Deck));
 		SeedChannel(RngChannel.Target, DeriveSubSeed(combatSeed, (int)RngChannel.Target));
-		SeedChannel(RngChannel.Shop, DeriveSubSeed(combatSeed, (int)RngChannel.Shop));
+		// Shop is deliberately NOT seeded here (2026-12-06): per-combat seeding made Shop 0 and
+		// Shop 1 share hash(RunSeed, 0). ShopManager.EnterShop calls InitShop per visit.
+	}
+
+	/// <summary>
+	/// Deterministic Shop seed for one visit. Honors the TestManager -odseed override
+	/// (hash(override, session)) so a fixed-seed repro keeps per-visit variation; otherwise
+	/// derives from the run seed + session. One shop per session, so the session number is the
+	/// visit index.
+	/// </summary>
+	public static int ShopSeedForSession(int sessionNumber, int seedOverride)
+	{
+		return seedOverride != 0 ? StableHash(seedOverride, sessionNumber) : ComputeCombatSeed(sessionNumber);
+	}
+
+	/// <summary>
+	/// Re-seed the Shop channel for one shop visit. Rerolls continue the same stream; the next
+	/// visit calls this again with its own session-derived seed.
+	/// </summary>
+	public static void InitShop(int shopSeed)
+	{
+		SeedChannel(RngChannel.Shop, DeriveSubSeed(shopSeed, (int)RngChannel.Shop));
 	}
 
 	private static void SeedChannel(RngChannel channel, int seed)
@@ -74,9 +100,9 @@ public static class Rng
 	/// <summary>
 	/// The System.Random instance of a channel. Cold-start path (logic before any explicit init,
 	/// e.g. the first shop board of a fresh scene) derives everything from a fresh run seed:
-	/// Setup seeds inside NewRun, combat channels seed from ComputeCombatSeed(0) — session 0 is
-	/// the pre-first-combat window and the first GatherDecks later re-seeds the same value, so
-	/// cold-start consumption stays reproducible. The warning only flags unreachable fallbacks.
+	/// Setup seeds inside NewRun; Deck/Target seed from ComputeCombatSeed(0); Shop cold-starts via
+	/// InitShop(ComputeCombatSeed(0)) and is re-seeded per shop entry by ShopManager. The warning
+	/// only flags unreachable fallbacks.
 	/// </summary>
 	public static System.Random Channel(RngChannel channel)
 	{
@@ -84,7 +110,11 @@ public static class Rng
 		if (_channels[i] == null)
 		{
 			if (RunSeed == 0) NewRun();
-			if (_channels[i] == null) InitCombat(ComputeCombatSeed(0));
+			if (_channels[i] == null)
+			{
+				if (channel == RngChannel.Shop) InitShop(ComputeCombatSeed(0));
+				else InitCombat(ComputeCombatSeed(0));
+			}
 			if (_channels[i] == null)
 			{
 				// Unreachable in practice; guard so the getter can never return null.

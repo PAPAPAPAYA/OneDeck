@@ -644,4 +644,60 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 		Assert.AreEqual(3, board.cards.Count);
 		Assert.IsTrue(board.cards.Exists(c => c.GetComponent<CardScript>().cardTypeID == "U_TARGET"));
 	}
+	[Test]
+	public void Pity_ForceRare_ReplacesLastGenericSlot()
+	{
+		MakeCard(typeId: "COMMON_A");
+		MakeCard(typeId: "COMMON_B");
+		MakeCard(rarity: EnumStorage.Rarity.Rare, typeId: "RARE");
+		System.Func<CardScript, float> commonsOnly = s => s.rarity == EnumStorage.Rarity.Rare ? 0f : 1f;
+
+		var board = ShopBoardPipeline.GenerateBoard(_created, commonsOnly, null, 0, 0f, 3, 3, true, false, NewRng(), false, true);
+
+		Assert.AreEqual(3, board.cards.Count);
+		Assert.IsTrue(board.pityForced);
+		Assert.AreEqual(EnumStorage.Rarity.Rare, board.cards[2].GetComponent<CardScript>().rarity);
+		Assert.AreEqual("RARE", board.cards[2].GetComponent<CardScript>().cardTypeID);
+	}
+
+	[Test]
+	public void Pity_NoRareCandidate_Skips()
+	{
+		MakeCard(typeId: "COMMON_A");
+		MakeCard(typeId: "COMMON_B");
+
+		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, null, 0, 0f, 3, 3, true, false, NewRng(), false, true);
+
+		Assert.AreEqual(3, board.cards.Count);
+		Assert.IsFalse(board.pityForced);
+	}
+
+	[Test]
+	public void Pity_BoardAlreadyHasRare_NoForce()
+	{
+		MakeCard(rarity: EnumStorage.Rarity.Rare, typeId: "RARE_A");
+		MakeCard(rarity: EnumStorage.Rarity.Rare, typeId: "RARE_B");
+
+		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, null, 0, 0f, 3, 3, true, false, NewRng(), false, true);
+
+		Assert.AreEqual(3, board.cards.Count);
+		Assert.IsFalse(board.pityForced, "first generic slots already contain a rare; the pity must not double-force");
+	}
+
+	[Test]
+	public void Pity_WaveFilteredPoolWithoutRare_Skips()
+	{
+		MakeCard(typeId: "CREATURE_COMMON", isCreature: true);
+		MakeCard(rarity: EnumStorage.Rarity.Rare, typeId: "RARE_SPELL", isCreature: false);
+		var bonus = new UtilityShopBonus.Bonus { creatureWaveChancePercent = 100f };
+
+		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 0f, 3, 3, true, false, NewRng(), false, true);
+
+		Assert.AreEqual(3, board.cards.Count);
+		Assert.IsFalse(board.pityForced, "the filtered creature pool has no rare");
+		foreach (var card in board.cards)
+		{
+			Assert.AreEqual(EnumStorage.CardType.Creature, card.GetComponent<CardScript>().cardType);
+		}
+	}
 }

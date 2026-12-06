@@ -66,6 +66,13 @@ public class ShopManager : MonoBehaviour
 	public IntSO UncommonPriceRef;
 	[Tooltip("Price for Rare rarity cards, resolved from CardScript.rarity")]
 	public IntSO RarePriceRef;
+	[Header("Rare Pity (plan-shop-rare-pity-2026-12-06)")]
+	[Tooltip("Consecutive board generations without a rare offer before the next board forces one. 0 = off.")]
+	public int rarePityAfterBoards = 8;
+	[Tooltip("Added to the pity threshold for every board this run that offered a rare. 0 = fixed threshold.")]
+	public int rarePityEscalationPerRareOffer = 2;
+	private readonly RarePityCounter _rarePity = new RarePityCounter();
+
 	[TextArea]
 	[Tooltip("button prompts and other general info")]
 	public string phaseInfo;
@@ -386,6 +393,13 @@ public class ShopManager : MonoBehaviour
 
 	public void EnterShop()
 	{
+		// Per-visit Shop seed (2026-12-06): the Shop channel is no longer re-seeded at combat
+		// start. Re-seeding here makes Shop N independent of Shop N-1; rerolls continue this
+		// stream. -odseed repros keep per-session variation via hash(override, session).
+		int shopSeedOverride = TestManager.Me != null ? TestManager.Me.overrideCombatSeed : 0;
+		Rng.InitShop(Rng.ShopSeedForSession(GetSessionNum(), shopSeedOverride));
+		if (GetSessionNum() == 0) _rarePity.Reset(); // fresh-run safety net; ResetRun also clears
+
 		// Clean up possible residual instances (just in case)
 		if (_boughtCardInstances.Count > 0)
 		{
@@ -475,6 +489,7 @@ public class ShopManager : MonoBehaviour
 		bool deckSizeAtCeiling = deckSize != null && deckSize.value >= ceiling;
 		int upgradeCeiling = maxUpgradeSlots != null ? maxUpgradeSlots.value : int.MaxValue;
 		bool upgradeCapAtCeiling = upgradeCap != null && upgradeCap.value >= upgradeCeiling;
+		bool forceRare = _rarePity.ShouldForce(rarePityAfterBoards, rarePityEscalationPerRareOffer);
 
 		// Full pipeline; reroll reruns all of it (board type re-rolled, reserved/chance rolls
 		// re-rolled per board). Mixed pool (splitUtilityCombatBoards = false) skips the
@@ -490,23 +505,33 @@ public class ShopManager : MonoBehaviour
 			!splitUtilityCombatBoards,
 			deckSizeAtCeiling,
 			Rng.Channel(RngChannel.Shop),
-			upgradeCapAtCeiling);
+			upgradeCapAtCeiling,
+			forceRare);
 		_currentBoardIsUtility = board.isUtilityBoard;
 		LastRollOutcomes = board.rollOutcomes;
 
+		bool boardHasRare = false;
+		var boardIds = new List<string>();
 		foreach (var card in board.cards)
 		{
 			currentShopItemDeckRef.deck.Add(card);
-			if (ShopStatsManager.Me != null)
+			var cardScript = card != null ? card.GetComponent<CardScript>() : null;
+			var cardTypeID = cardScript?.cardTypeID;
+			boardIds.Add(cardTypeID ?? "null");
+			if (cardScript != null && cardScript.rarity == EnumStorage.Rarity.Rare) boardHasRare = true;
+			if (ShopStatsManager.Me != null && !string.IsNullOrEmpty(cardTypeID))
 			{
-				var cardScript = card.GetComponent<CardScript>();
-				var cardTypeID = cardScript?.cardTypeID;
-				if (!string.IsNullOrEmpty(cardTypeID))
-				{
-					ShopStatsManager.Me.RecordCardAppeared(cardTypeID, cardScript.GetDisplayName(), _currentBoardIsUtility);
-					RunRecorder.OnCardOffered(cardTypeID, _currentBoardIsUtility); // Async-PvP run journal (plan §2.6)
-				}
+				ShopStatsManager.Me.RecordCardAppeared(cardTypeID, cardScript.GetDisplayName(), _currentBoardIsUtility);
+				RunRecorder.OnCardOffered(cardTypeID, _currentBoardIsUtility); // Async-PvP run journal (plan §2.6)
 			}
+		}
+		_rarePity.Observe(boardHasRare);
+		if (forceRare || board.pityForced)
+		{
+			TestManager.Log("[ShopPity] force=" + forceRare + " forced=" + board.pityForced
+				+ " since=" + _rarePity.ConsecutiveBoardsWithoutRare
+				+ " offers=" + _rarePity.RareOfferBoards
+				+ " board=[" + string.Join(",", boardIds.ToArray()) + "]");
 		}
 	}
 
@@ -623,6 +648,13 @@ public class ShopManager : MonoBehaviour
 		_paidRerollsThisVisit = 0;
 		_boardsGeneratedThisVisit = 0;
 		_boardDiscounts.Clear();
+	}
+
+	/// <summary>Resets run-scoped pity state at run start. Per-visit counters live in
+	/// ResetVisitCounters; the pity spans shops so it is reset here instead.</summary>
+	public void ResetRunScopedState()
+	{
+		_rarePity.Reset();
 	}
 
 	/// <summary>
