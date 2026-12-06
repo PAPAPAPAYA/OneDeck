@@ -446,7 +446,11 @@ class Card40:
 
 	@property
 	def atk(self):
-		return self.printed_atk + self.enhance_total + self.atk_mod_round
+		# 2026-12-06 engine parity floor: CardScript.GetAttack() clamps at 0 (negative
+		# attack is an illegal state; ledgers keep raw values, later buffs repay the
+		# debt). The ledgers below stay signed — only the read is floored, mirroring the
+		# engine exactly. (The sim does not model the grave aura term; see the R6 note.)
+		return max(0, self.printed_atk + self.enhance_total + self.atk_mod_round)
 
 	@property
 	def attack_times(self):
@@ -1221,7 +1225,8 @@ def selftest_verbs_40():
 	verb_set_attack(state2, mimic, 0)
 	assert mimic.atk == 0 and not mimic.is_enhanced, 'signed ledger'
 	verb_weaken_all_creatures(state2, 1)
-	assert mimic.atk == -1 and not mimic.is_enhanced, 'weaken hits round slot'
+	# 2026-12-06 floor parity: the read floors at 0, the round ledger keeps the raw -1.
+	assert mimic.atk == 0 and mimic.atk_mod_round == -1 and not mimic.is_enhanced, 'weaken hits round slot'
 	shuffle_round_40(state2, r2)
 	assert mimic.atk == 0 and mimic.atk_mod_round == 0, '本回合 cleared'
 	robot = build_card40('EXILE_BERSERKER', 'A')  # creature, printed 1
