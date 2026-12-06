@@ -156,22 +156,51 @@ public class CardScript : MonoBehaviour
 
 	/// <summary>
 	/// Single settlement entry point. Precedence: attack snapshot > curse override >
-	/// dynamic resolver > base + growth + this-round mod (+ grave aura).
+	/// dynamic resolver > base + growth + this-round mod (+ grave aura), floored at 0.
+	/// The 0 floor (2026-12-06 ruling) makes negative attack an illegal state: weaken /
+	/// steal ticks keep writing raw values into the ledgers (debt semantics — a later
+	/// buff must repay the debt before the effective total rises), only the read is
+	/// clamped. A write-port budget clamp cannot guarantee this invariant: a tick that
+	/// is legal while a grave aura is armed exposes a negative raw total once the aura
+	/// expires at round reset.
 	/// </summary>
 	public int GetAttack()
 	{
-		if (attackSnapshotValue >= 0) return attackSnapshotValue;
-		// RELIC_GRAVE_CURSE override — see GetCurseAttackOverride.
-		if (GetCurseAttackOverride() >= 0) return GetCurseAttackOverride();
-		if (_attackResolver == null) return printedAttack + attackGrowth + attackModThisRound + GetGraveCreatureAttackAura();
-		// Cycle cut: a reentry while this card's own resolver is still on the stack (a resolver
-		// graph reading this card's attack, e.g. two FriendlyCardTotal carriers reading each
-		// other) resolves to the base attack instead of recursing forever. The flag is cleared
-		// even if the resolver throws.
-		if (_resolvingAttack) return printedAttack + attackGrowth + attackModThisRound;
-		_resolvingAttack = true;
-		try { return _attackResolver() + GetGraveCreatureAttackAura(); }
-		finally { _resolvingAttack = false; }
+		int value;
+		if (attackSnapshotValue >= 0)
+		{
+			value = attackSnapshotValue;
+		}
+		else
+		{
+			// RELIC_GRAVE_CURSE override — see GetCurseAttackOverride. Its -1 is the
+			// inactive sentinel and must stay ahead of the floor below (flooring it
+			// would turn "inactive" into "attack 0" and short-circuit the plain sum).
+			int curseOverride = GetCurseAttackOverride();
+			if (curseOverride >= 0)
+			{
+				value = curseOverride;
+			}
+			else if (_attackResolver == null)
+			{
+				value = printedAttack + attackGrowth + attackModThisRound + GetGraveCreatureAttackAura();
+			}
+			// Cycle cut: a reentry while this card's own resolver is still on the stack (a resolver
+			// graph reading this card's attack, e.g. two FriendlyCardTotal carriers reading each
+			// other) resolves to the base attack instead of recursing forever. The flag is cleared
+			// even if the resolver throws.
+			else if (_resolvingAttack)
+			{
+				value = printedAttack + attackGrowth + attackModThisRound;
+			}
+			else
+			{
+				_resolvingAttack = true;
+				try { value = _attackResolver() + GetGraveCreatureAttackAura(); }
+				finally { _resolvingAttack = false; }
+			}
+		}
+		return value < 0 ? 0 : value;
 	}
 
 	/// <summary>
@@ -282,7 +311,36 @@ public class CardScript : MonoBehaviour
 	public int GetAttackForDisplay()
 	{
 		if (IgnoresAttackBuffs) return GetAttack();
-		return _displayAttack ?? GetAttack();
+		// Floor the frozen read too (same 0 floor as GetAttack): the playback baseline is
+		// back-derived linearly (RecorderAnimationPlayer: GetAttack() - pendingDeltas), so
+		// _displayAttack itself can go negative while the ledger walk stays correct. The
+		// stored value stays raw — only the read is clamped, so per-request delta stepping
+		// keeps its exact arithmetic.
+		int frozen = _displayAttack ?? GetAttack();
+		return frozen < 0 ? 0 : frozen;
+	}
+
+	/// <summary>
+	/// Card-face x±y split (2026-12-06): base = printedAttack, modifier = effective
+	/// post-base delta (growth + this-round mod + grave aura) back-derived from the
+	/// already-floored display total. Takes the total in (call GetAttackForDisplay once
+	/// at the caller) so per-frame face refresh does not re-run the aura/curse scans.
+	/// Returns false for masked cards (IgnoresAttackBuffs: dynamic resolver / snapshot
+	/// hold / curse override) — their buff writes are gated off, so the face prints the
+	/// plain total; out values are normalized to base=total, modifier=0 so cache keys
+	/// stay distinct from an unmasked card that happens to sum to the same total.
+	/// </summary>
+	public bool TryGetAttackSplitForDisplay(int displayAttack, out int baseAttack, out int modifier)
+	{
+		if (IgnoresAttackBuffs)
+		{
+			baseAttack = displayAttack;
+			modifier = 0;
+			return false;
+		}
+		baseAttack = printedAttack;
+		modifier = displayAttack - printedAttack;
+		return true;
 	}
 
 	/// <summary>

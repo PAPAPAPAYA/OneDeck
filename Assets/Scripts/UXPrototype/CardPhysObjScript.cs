@@ -87,7 +87,15 @@ public class CardPhysObjScript : MonoBehaviour
 	private int _descDisplayKey = int.MinValue;
 	private string _descTextWritten;
 	private int _rarityDisplayKey = int.MinValue;
-	private int _attackDisplayKey = int.MinValue;
+	// Attack print cache: field compare, not a hash — a packed key can collide on real
+	// values (e.g. (1,0,1) vs (0,31,1) under x*31+y style packing) and silently swallow a
+	// real change. _attackPrintApplied mirrors the "applied once" role the old int.MinValue
+	// initializer played so the first frame and the hide path always write.
+	private bool _attackPrintApplied;
+	private bool _attackPrintHidden;
+	private int _attackPrintBase;
+	private int _attackPrintModifier;
+	private int _attackPrintTimes;
 	private Color _faceColorWritten;
 	private Color _textColorWritten;
 	private Color _backColorWritten;
@@ -494,8 +502,40 @@ public class CardPhysObjScript : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Pure formatter for the attack print (2026-12-06 x±y split). split=false (masked
+	/// cards: resolver / snapshot hold / curse override) prints the plain total. modifier
+	/// == 0 prints the plain base. Multi-segment (xN) wraps only a split value in halfwidth
+	/// parentheses — the whole "x±y" is one segment's damage, so "(3+1)×2"; a plain value
+	/// keeps the old "5×2" shape. The parenthesized xN shape is the widest print (7 glyphs
+	/// vs the old 3) and overflows the attack print box, so it renders shrunk via
+	/// &lt;size=70%&gt; rich text (width-probed 2026-12-06: 70% fits the 5-unit box, 80%
+	/// did not). A negative modifier renders "3-3" (clamped effective value; the raw
+	/// ledger never reaches the face).
+	/// </summary>
+	public static string FormatAttackPrint(int baseAttack, int modifier, int times, bool split)
+	{
+		string valueText;
+		bool parenthesized = split && modifier != 0;
+		if (parenthesized)
+		{
+			valueText = modifier > 0
+				? baseAttack + "+" + modifier
+				: baseAttack + "-" + Mathf.Abs(modifier);
+		}
+		else
+		{
+			valueText = baseAttack.ToString();
+		}
+		string text = times > 1
+			? (parenthesized ? "(" + valueText + ")×" + times : valueText + "×" + times)
+			: valueText;
+		return parenthesized && times > 1 ? "<size=70%>" + text + "</size>" : text;
+	}
+
+	/// <summary>
 	/// Update the attack attribute display (bottom-right of the card face).
-	/// Hidden for legacy cards with no attack; shows "X" or "X×N" (N = attack times).
+	/// Hidden for legacy cards with no attack; shows "x±y" or "(x±y)×N" (2026-12-06 split;
+	/// masked cards keep the plain "X" / "X×N" shape — see FormatAttackPrint).
 	/// Reads GetAttackForDisplay() / GetAttackTimesForDisplay() so both the value and the
 	/// segment count stay frozen at the display snapshot during the logic phase and commit
 	/// per animation request (VISUAL-FIX(2026-09-12): the xN badge used to read live
@@ -510,12 +550,27 @@ public class CardPhysObjScript : MonoBehaviour
 		int times = hasAttackDisplay ? cardImRepresenting.GetAttackTimesForDisplay() : 0;
 		int attack = hasAttackDisplay ? cardImRepresenting.GetAttackForDisplay() : 0;
 
-		// Skip the string build + TMP write when the printed value already matches.
-		// int.MaxValue is the "hidden" key: it must differ from the int.MinValue initializer so
-		// the first frame still applies the hide (real attack keys never reach MaxValue).
-		int key = hasAttackDisplay ? (attack * 397) ^ times : int.MaxValue;
-		if (key == _attackDisplayKey) return;
-		_attackDisplayKey = key;
+		// x±y split: base = printedAttack, modifier = effective post-base delta back-derived
+		// from the floored display total (so it inherits the snapshot freeze and the per-request
+		// AttackChange commits). Masked cards normalize to base=total, y=0.
+		int baseAttack = attack;
+		int modifier = 0;
+		bool split = hasAttackDisplay &&
+			cardImRepresenting.TryGetAttackSplitForDisplay(attack, out baseAttack, out modifier);
+
+		// Skip the string build + TMP write when every field feeding the text is unchanged
+		// (see the cache-field comment at the declaration for why this is a field compare).
+		if (_attackPrintApplied && _attackPrintHidden == !hasAttackDisplay &&
+			(!hasAttackDisplay ||
+				(_attackPrintBase == baseAttack && _attackPrintModifier == modifier && _attackPrintTimes == times)))
+		{
+			return;
+		}
+		_attackPrintApplied = true;
+		_attackPrintHidden = !hasAttackDisplay;
+		_attackPrintBase = baseAttack;
+		_attackPrintModifier = modifier;
+		_attackPrintTimes = times;
 
 		if (!hasAttackDisplay)
 		{
@@ -524,9 +579,7 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 
 		if (!cardAttackPrint.gameObject.activeSelf) cardAttackPrint.gameObject.SetActive(true);
-		cardAttackPrint.text = times > 1
-			? attack + "×" + times
-			: attack.ToString();
+		cardAttackPrint.text = FormatAttackPrint(baseAttack, modifier, times, split);
 	}
 
 	/// <summary>

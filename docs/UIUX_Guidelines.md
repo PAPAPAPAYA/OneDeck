@@ -96,7 +96,7 @@ Zones, top to bottom:
 2. **Rarity** — ✦×1–3, right-aligned just under the art's bottom-right.
 3. **Effect text** — automatic `> ` prefix (authored marker, not part of `cardDesc`), wraps to full text — **never truncated**. The rarity row flex-grows to absorb free space (and shrinks first when the effect needs more lines), so the effect **hugs the divider and extra lines grow upward**. Cards with no effect **omit the effect row entirely** (no dangling `>`).
 4. **Divider**.
-5. **Bottom row** — name (left, bold, squashed horizontally to fit on overflow — never ellipsized, no squash floor) + attack (right, same baseline, larger font).
+5. **Bottom row** — name (left, bold, squashed horizontally to fit on overflow — never ellipsized, no squash floor) + attack (right, same baseline, larger font). Attack print is the x±y split (2026-12-06): `x` = base (`printedAttack`), `y` = effective post-base delta (`3+1` buffed, `3-3` weakened, plain `3` when `y == 0`, `0+3` for all-buff tokens like 诅咒). Multi-hit wraps only a split value in halfwidth parens (`(3+1)×2`); masked cards (dynamic resolver / snapshot hold / curse override) keep the plain total (`5`, `5×2`). Face total always equals the floored settlement value — negative attack never prints.
 
 Layout rules:
 

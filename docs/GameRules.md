@@ -150,6 +150,13 @@ A stackable status effect. Each stack of Power increases the card's damage outpu
 - Power can be gained, consumed, or transferred.
 - A card's Power is used as a modifier in some damage calculations.
 
+### Attack ("攻击力")
+
+Creatures (and flagged cards) carry an attack value consumed by `AttackEffect`. Settlement precedence: snapshot hold > curse override > dynamic resolver > `printedAttack + attackGrowth + attackModThisRound (+ grave aura)`.
+
+- **0 floor (2026-12-06)**: attack can never resolve below 0 — negative attack is an illegal state. Weaken/steal ticks keep writing raw values into the ledgers ("debt"): a later buff must repay the debt before the effective total rises. The ledgers reset on their own schedules (`attackModThisRound` at round reset; `attackGrowth` persists).
+- **Face print** is the x±y split (base + effective post-base delta): `3+1` buffed, `3-3` weakened, plain `3` at `y == 0`; masked cards print the plain total. Details: `plans/plan-attack-floor-clamp-xy-print-2026-12-06.md`.
+
 ### Enhance Curse ("增强诅咒")
 
 Increase the Power of a curse card (`JU_ON`). Each "enhance" typically adds **+1 Power** to the target curse.
