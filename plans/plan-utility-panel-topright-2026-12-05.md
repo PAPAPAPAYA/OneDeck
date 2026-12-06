@@ -1,6 +1,6 @@
 # 商店utility升级panel右上重排 + 发效反馈动效 — 总案(已审)
 
-状态:第 1 步已实施且 Play 验证(12-06,左移 -3 已烘焙:prefab 根 x=-2.9 + shopItemPos/playerDeckPos/双起飞 Transform x=-3);第 2 步已实施未提交(12-06,EditMode 900=899/0/1 零漂移,Play 待验)。第 2 步落地记:reserved 未中分支曾漏记录(测试抓到,已修——miss outcome 在统一记录点落),ReservedSlotFires 退役,行 170 为 pulse 视觉修复回归行。
+状态:两步均已于 2026-12-06 提交并推送(233a84a2)。第 1 步 Play 已验(左移 -3 已烘焙:prefab 根 x=-2.9 + shopItemPos/playerDeckPos/双起飞 Transform x=-3);第 2 步 EditMode 900=899/0/1 零漂移,Play 待验(验收项见 §8)。第 2 步落地记:reserved 未中分支曾漏记录(测试抓到,已修——miss outcome 在统一记录点落),ReservedSlotFires 退役,回归行 172 = pulse 视觉修复 + 发效反馈,169 = 右列布局。计划文本与落地代码的偏差、已知缺口见 §10。
 
 ## 1. 背景与目标
 
@@ -36,13 +36,13 @@
 
 ## 4. 第 1 步:右列布局改造
 
-- 红框列左移:chrome prefab 根 transform X + ShopSectionPanels 面板对齐常数;左移量做成 ShopUXManager 可调字段,Play 量定。
-- 右列 panel:RefreshLayout 加右列矩形(常量/可调字段);panel 顶部从 Options 角区下方起。
+- 红框列左移:chrome prefab 根 transform X + ShopSectionPanels 面板对齐常数;左移量做成 ShopUXManager 可调字段,Play 量定。→ 落地为烘焙常数(见 §10-1)。
+- 右列 panel:RefreshLayout 加右列矩形(常量/可调字段);panel 顶部从 Options 角区下方起。→ 未建矩形:FitPanel 从卡中心内容自适应,见 §10-1。
 - 发位:StackSlotAssigner 的 utility 轨位置函数换成右列独立 2 列环绕函数;GetUtilityZoneBaseSlot 退役;主循环(loop order 占格→utility)不动。
 - capable 优先稳定排序:RelayoutPlayerDeckCards 的 utility 循环按「IsRollFeedbackCapable 优先、其余按原顺序」的排序视图发位,不改 _spawnedUtilityCards 列表本身(顺序被堆叠插入/计数使用);已有卡仅在 capable 组增减时平移一格,走现有 RetargetDeckCard tween。
 - IsRollFeedbackCapable(CardScript) 单一静态谓词,落 UtilityShopBonus(12-06 定案 A):按卡判不按 kind 判——同 kind 存在概率不同的卡(UTILITY_SLOT_U_1=25% 可动,UTILITY_SLOT_U_2=100% 必中不动)。判据 = IsUtilityPassive(Compute :91-92 本就跳非 passive)且 kind 参与检定 且 有效概率 ∈ (0,100);per-kind 参数映射以 Compute 实际消费为准:wave 取 utilityValue;ShopOptionChance 取 utilityValue2 经 ChanceOrPercent 且要求 utilityValue > 0(0 张不掷,ShopBoardPipeline.cs:96);OddsUtility 的 deep 形态以 utilityValue2 > 0 判定(UtilityShopBonus.cs:126)、**chance 形态概率参数是 utilityValue 非 utilityValue2**(:142);ReservedTag/RaritySlotU/R/RerollDiscount 取 utilityValue2 经 ChanceOrPercent。已知近似:wave/游摊是按卡求和钳 100 的单掷,同 kind 双卡 60+60 时检定必中不记录而两卡仍排 capable——接受,写入谓词注释。三处共用:panel 排序/流水线记录/播放映射。
 - ComputeDynamicMinY:utility 列表项保留兜底(panel 若向下溢出时仍正确),正常情况右列 y 高于卡组带不撑界。
-- 容量旋钮:蓝框比例(~5.8 宽 × ~9.4 高世界单位)现卡尺寸约 2 列 × 3 行 ≈ 6 张;升级位天花板 12。panel 内卡缩放做成可调字段,Play 量定;溢出本次不处理。
+- 容量旋钮:蓝框比例(~5.8 宽 × ~9.4 高世界单位)现卡尺寸约 2 列 × 3 行 ≈ 6 张;升级位天花板 12。panel 内卡缩放做成可调字段,Play 量定;溢出本次不处理。→ 缩放只在 spawn 时生效,本店买入卡不重算(§10-3)。
 - 转场拾取:utility 卡是 physicalDeckCard,PhaseTransitionDriver 飞卡列表按物体收集,Play 时确认起飞/落点即可。
 - 测试:右列发位函数 EditMode(2 列环绕/排序稳定/capable 优先);现有全套零漂移预期。
 
@@ -64,7 +64,7 @@
 
 ### D 挂点
 - 重掷=SpawnNewShopCardsAfterDelay 内 FlipSpawnedCardsFaceUpStaggered 返回后、ShopInputGate.Unblock() 前(ShopUXManager.cs:1328-1330),动画不额外 gate input。
-- 进店=PlayUtilityRollFeedbackDelayed,等 !PhaseTransitionDriver.IsTransitioning,兜底 utilityRollFeedbackEntryDelay=0.6f 可调。
+- 进店=PlayUtilityRollFeedbackEntry,等 !PhaseTransitionDriver.IsTransitioning,兜底 utilityRollFeedbackEntryDelay=0.6f 可调。→ 落地语义与本节相反:0.6s 是硬上限且短于 transDur 0.8s,bypass 路径完全不等待(§10-2)。
 - 列表在挂点时刻捕获,每次新调用取消未决播放(防 bypass 路径窗口期重掷覆盖脏状态);PlayCustomShake 自带防重入。
 
 ### E 全局开关
@@ -106,7 +106,7 @@
 ## 8. 验收口径
 
 - EditMode 全绿零漂移 + 新增用例全绿;refresh_unity 后 DLL mtime > 源 mtime 方为有效绿(AGENTS.md 判例)。
-- Play 验证项:右列位置/左移量;进店(含 PhaseTransition 正常与 bypass 两路)与重掷的命中 emphasize、未中 shake、错峰节奏;买入新 pulse 可见;半价折扣划线价与 emphasize 同帧;转场飞卡含 utility 卡;RegressionChecklist 行随提交。
+- Play 验证项:右列位置/左移量;进店(含 PhaseTransition 正常与 bypass 两路)与重掷的命中 emphasize、未中 shake、错峰节奏;买入新 pulse 可见;半价折扣划线价与 emphasize 在同一播放窗口内先后可见(折扣在 GenerateShopItems 内结算,不可能同帧);转场飞卡含 utility 卡;RegressionChecklist 行随提交。
 
 ## 9. 文件清单
 
@@ -114,8 +114,21 @@
 - Assets/Scripts/Managers/ShopManager.cs(LastRollOutcomes+折扣 append)
 - Assets/Scripts/Managers/UtilityShopBonus.cs(ReservedSlotSpec.sourceCardTypeID+IsRollFeedbackCapable)
 - Assets/Scripts/UXPrototype/ShopUXManager.cs(右列发位/排序/反馈播放/挂点/开关/pulse 重写)
-- Assets/Scripts/UXPrototype/ShopSectionPanels.cs(右列矩形)
-- chrome prefab 根 X(资产改动)
-- Assets/Scripts/Editor/Tests/(新测试)
-- docs/RegressionChecklist.md、docs/ShopSystems.md(文档)
+- ~~Assets/Scripts/UXPrototype/ShopSectionPanels.cs(右列矩形)~~(未实施:FitPanel 内容自适应已覆盖,见 §10-1)
+- chrome prefab 根 X + Assets/Scenes/GameScene.unity(左移烘焙 + utilityPanel* 字段序列化)
+- Assets/Scripts/Editor/Tests/UtilityPanelLayoutTests.cs、ShopRollOutcomeTests.cs(新测试)
+- docs/RegressionChecklist.md(行 169/172)、docs/ShopSystems.md(2026-12-06 补右列/发效段)
 - 实施顺序:第 1 步→第 2 步;每步停点汇报等确认(step-gate 惯例)。
+
+## 10. 落地偏差与已知缺口(2026-12-06 收口)
+
+本文档 §2-§5 保留立项时的设计原文;实施以提交 233a84a2 为准。以下逐条记录偏差与已知缺口,动代码前先读本节。
+
+1. **布局:右列矩形未建,左移为烘焙常数。** `ShopSectionPanels` 未被修改——`FitPanel` 从卡中心内容自适应,卡挪到右列后面板自动跟,不需要独立矩形(§4"红框列左移"与"右列 panel"两条的矩形部分因此作废)。左移没有做成 ShopUXManager 可调字段,而是烘焙进资产:prefab 根 x=-2.9、`shopItemPos`/`playerDeckPos`/双起飞 Transform x=-3、场景序列化 `utilityPanelPos (5.8,4.0)` / `Columns 2` / `XOffset 2.9` / `YOffset 4.4` / `CardScale 0.85`。
+2. **进店挂点语义与 §5.D 相反(待修)。** 落地为 `PlayUtilityRollFeedbackEntry`,协程内 `while (PhaseTransitionDriver.IsTransitioning && waited < utilityRollFeedbackEntryDelay)`(`ShopUXManager.cs:1485`)。出货 `PhaseTransitionConfigSO.transDur = 0.8`(`PhaseTransitionConfigSO.cs:25`)而 cap 为 0.6 → 正常路径在落地前 0.2s 起播;bypass 路径(IsTransitioning=false)完全不等待,反馈与发牌同帧——此刻 panel 卡刚 `SetScaleImmediate(0)`(`ShopUXManager.cs:782`),`PlayEmphasize` 以 `localScale`=0 为基准(`:1433`),会与 spawn 的 DOScale(`:783`)并行写同一属性并可能把卡留在 0 缩放。修法候选:等 IsTransitioning 结束(cap > transDur),bypass 真正补 settle 延迟。
+3. **panel 缩放只在 spawn 时生效(已知缺口)。** `utilityPanelCardScale` 在 `SpawnDeckCardInstance` 内乘一次(`ShopUXManager.cs:776-783`);本店从货架买入的卡走 `OnCardPurchased` → `RelayoutPlayerDeckCards` → `RetargetDeckCard`,只写 position(`:545-561`)→ 保留货架 `physCardSize`(场景 0.8),与进店卡的 0.8×0.85=0.68 不一致,直到下次进店。是否在插入/重排时补缩放待拍板。
+4. **RollOutcome.attempted 恒 true。** 记录规则只收有效概率 ∈ (0,100) 的真实掷点,六个构造点全部 `attempted=true`;§5.B"未 attempt 不动"与播放里的 `!attempted` 分支(`ShopUXManager.cs:1501`)不可达。字段保留作为播放契约(已知冗余);若要表达"creature 命中 → spell 未参与",需另记 un-attempted 条目。
+5. **播放期的取消面(已知缺口)。** 票号只停协程,不停已启动的 DOTween;卖卡/清卡也不 bump 票号,stagger 循环与排序(`ShopUXManager.cs:1521/1529`)对已销毁对象调 `GetComponent` 会抛 `MissingReferenceException`(fired 分支被 `PlayEmphasize` 的 `== null` 兜住,miss 分支没有)。
+6. **开关耦合。** `PulsePlayerCard` 同样受 `utilityRollFeedbackEnabled` 门控(`ShopUXManager.cs:1417`)→ 关闭发效反馈回滚时买入 pulse 一并关闭;§5.E 只把它定义为发效开关。
+7. **口径更正。** §8 原文"半价折扣划线价与 emphasize 同帧"不成立:折扣在 `GenerateShopItems→ApplyBoardDiscount` 内结算(`ShopManager.cs:409-410/549-550`),emphasize 在发牌落地或转场结束后才播;已改为"同一播放窗口内先后可见"。
+8. **落地测试与文档。** 新测试实际为 `UtilityPanelLayoutTests`(10)+`ShopRollOutcomeTests`(11,StubRandom 手算 draw 数钉 RNG 序);回归行 169(右列布局)、172(pulse+发效反馈);`docs/ShopSystems.md` 于 2026-12-06 补 "Utility Panel (Right Column) & Roll Feedback" 段。
