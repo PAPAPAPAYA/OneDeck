@@ -306,7 +306,7 @@ public class CostNEffectContainer : MonoBehaviour
 		}
 		
 		_costNotMetFlag++;
-		_costFailMessages.Add("// 牌库中没有[" + cursedCardTypeID?.value + "]敌方卡牌拥有超过" + powerCount + "层[力量]\n");
+		_costFailMessages.Add("// 牌库中没有[" + cursedCardTypeID?.value + "]敌方卡牌拥有至少" + powerCount + "层[力量]\n");
 	}
 
 	public void CheckCost_EnemyCurseCardHasAttack(int requiredAttack)
@@ -337,7 +337,7 @@ public class CostNEffectContainer : MonoBehaviour
 		}
 
 		_costNotMetFlag++;
-		_costFailMessages.Add("// 牌库中没有[" + cursedCardTypeID?.value + "]敌方卡牌拥有超过" + requiredAttack + "点攻击力\n");
+		_costFailMessages.Add("// 牌库中没有[" + cursedCardTypeID?.value + "]敌方卡牌拥有至少" + requiredAttack + "点攻击力\n");
 	}
 
 	public void CheckCost_OwnAttack(int requiredAttack)

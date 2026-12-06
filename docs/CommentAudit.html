@@ -1440,9 +1440,3104 @@
 		],
 		"x": [
 			"L97-99 的 VISUAL-FIX 块只有描述行和一句「Previously…」(变更史),缺规约要求的 Cause / Affects / Regress 字段。按规约它应保留;若要动它,先补全格式并按规约验证 Regress 场景。",
-			"L356 的失败提示文案写的是「拥有超过 N 层」(严格大于),而代码是 `>=`。这是界面串不是注释,但和 L307-311 的文档错在同一处,一并核对。",
+			"L356 的失败提示文案写的是「拥有超过 N 层」(严格大于),而代码是 `>=`。这是界面串不是注释,但和 L307-311 的文档错在同一处,一并核对。 → 已修(2026-12-05 用户拍板):两处「超过」改「至少」,EditMode 857=856/0/1。",
 			"[Tooltip] L50 的示例 `(e.g., 'fly')` 是已不存在的旧卡类型;L58 `assign effect component's function` 过于简略。(Inspector 文档,非注释。)"
 		]
+	},
+	"Assets/Scripts/Effects/AttackEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "三条核心契约(分段结算、血 pact、事件投递)写得很好;另一侧 8 块是复述签名与含中文引文的文档。",
+		"c": {
+			"k": 4,
+			"d": 8,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 15,
+				"e": 17,
+				"q": "/// Attack damage comes from the card's attack attribute, not baseDmg + Power layers.",
+				"w": "复述覆写体;为何 virtual 在父类文档。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 23,
+				"e": 26,
+				"q": "/// Attack: one segment per attack-time (attack xN). No-ops when…",
+				"w": "复述方法名;无攻击早退可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 65,
+				"q": "// Attack-action timepoint, raised once PER SEGMENT.",
+				"w": "复述紧邻调用;语义在 RaiseAttackEvents 文档。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 74,
+				"e": 76,
+				"q": "/// Curse engine used by the blood-pact conversion (configured on the same child GO).",
+				"w": "接线信息与 Tooltip(L77)重复。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 98,
+				"e": 101,
+				"q": "/// Self-attack: … Same segment rules as Attack().",
+				"w": "复述。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 108,
+				"e": 112,
+				"q": "/// Self-attack with an explicit segment count… Same per-segment scope rules…",
+				"w": "复述。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 136,
+				"e": 139,
+				"q": "/// Attack with one segment per opponent-buried-count tracker value (BONE_COMBINATION…).",
+				"w": "复述+卡名引用。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 163,
+				"e": 166,
+				"q": "/// Attack with one segment per ownerIntSO/enemyIntSO value (BODY_CANON \"墓地每有 1 张友方卡:攻击\").",
+				"w": "复述+中文引文。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 174,
+				"e": 184,
+				"q": "/// Attack-action timepoint (once per SEGMENT, 2026-09-05 per-segment redesign…)… (e.g. 战旗 \"友方[攻击者]攻击时\").",
+				"w": "分段时点+投递方向契约必要;中文卡名与过程日期。",
+				"f": "战旗 → BATTLE_HORN;删 (2026-09-05) 类日期;其余保留。"
+			}
+		],
+		"k": [
+			[
+				"4-12",
+				"分段×HPAlter 管线 + 每段独立事件域契约。"
+			],
+			[
+				"33-41",
+				"段数只读一次、反应不得增长当前动作段数(反循环)。"
+			],
+			[
+				"53-56",
+				"血 pact:伤害转强化、自伤不转、事件照抛。"
+			],
+			[
+				"125-127",
+				"自攻计入 onAnyCardAttacked 但不计入 onAnyFriendlyCardAttacked 的边界。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/AttackGainReactionEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "两处改写(中文引文/日期戳),一处必要契约保留。",
+		"c": {
+			"k": 1,
+			"d": 0,
+			"r": 2,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 6,
+				"e": 13,
+				"q": "/// … (WEAPON_SPIRIT \"每当友方获得攻击力:额外 +1\")… (POWER_CRAVER \"获得攻击力时:获得 2 倍攻击力\").",
+				"w": "取代指针有用;引文中文。",
+				"f": "引文英文化,取代指针保留。"
+			},
+			{
+				"v": "r",
+				"l": 24,
+				"e": 28,
+				"q": "/// … Masked target… no reaction capture plays (2026-11-26).",
+				"w": "契约必要;日期戳删。",
+				"f": "去 \"(2026-11-26)\"。"
+			}
+		],
+		"k": [
+			[
+				"42-45",
+				"multiplier - 1 的原因(原 gain 已落地)不在代码里。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "掩码卡守卫注释族贯穿全文件——内容必要但多带日期戳;9 块复述文档;一处缩进错位。",
+		"c": {
+			"k": 3,
+			"d": 9,
+			"r": 10,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 26,
+				"e": 28,
+				"q": "/// Give permanent attack to this card itself.",
+				"w": "复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 41,
+				"e": 44,
+				"q": "/// Double this card's own attack (e.g. UNFINISHED_ROBOT…). Gains equal to its current attack…",
+				"w": "授予量=当前攻击可见;卡名引用。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 56,
+				"e": 60,
+				"q": "/// Give permanent attack to random friendly cards — same selection semantics as GiveStatusEffect…",
+				"w": "与 GiveStatusEffect 逐行平行。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 103,
+				"e": 105,
+				"q": "/// Give permanent attack to all friendly cards (MARTYR…).",
+				"w": "卡名+复述。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 124,
+				"e": 128,
+				"q": "/// Give permanent attack to the friendly card with the lowest attack (POWER_TRANSFER…)…",
+				"w": "谓词与随机平局可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 150,
+				"e": 153,
+				"q": "/// Give permanent attack to the last X cards… Reads lastXCardsCount / statusEffectLayerCount.",
+				"w": "复述字段消费。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 200,
+				"e": 205,
+				"q": "/// Give permanent attack to X random friendly CREATURES (WAR_TRAINER…)… (2026-09-04 ruling).",
+				"w": "纯 IsCreature 理由在 L211-213 有完整版;此处重复+卡名+日期。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 234,
+				"e": 238,
+				"q": "/// Based on ownerIntSO/enemyIntSO, repeat N times… (RIFT_REAPER 友方实体…)…",
+				"w": "复述循环;含中文。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 313,
+				"e": 316,
+				"q": "/// Give attack to X random friendly cards based on… staged values (ELDER_SORCERER…).",
+				"w": "复述方法体。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 14,
+				"e": 20,
+				"q": "/// Attack granting has no status-effect receive restrictions… The 强化 target pool is shaped by…",
+				"w": "override 恒真的理由必要;含中文。",
+				"f": "强化 → enhancement。"
+			},
+			{
+				"v": "r",
+				"l": 32,
+				"e": 33,
+				"q": "// Masked self… skip the batch capture so nothing plays (2026-11-26).",
+				"w": "契约必要;日期戳删。",
+				"f": "去日期。同族 L79/L141/L185 三条同改。"
+			},
+			{
+				"v": "r",
+				"l": 79,
+				"ls": [
+					141,
+					185
+				],
+				"q": "// masked cards are never grant targets (2026-11-26)",
+				"w": "同上(3 条)。",
+				"f": "3 条去日期。"
+			},
+			{
+				"v": "r",
+				"l": 211,
+				"e": 213,
+				"q": "// Printed text is 强化N友方实体: … (2026-09-02 type split) — the enhance pool must judge pure IsCreature (2026-09-04 ruling).",
+				"w": "双重过滤理由必要;中文+过程日期。",
+				"f": "英文化引文,删日期,保留 must-judge-pure-IsCreature。"
+			},
+			{
+				"v": "r",
+				"l": 250,
+				"q": "// Same creature-only enhance pool as GiveAttackToXFriendly (RIFT_REAPER 友方实体).",
+				"w": "指针有用;含中文。",
+				"f": "友方实体 → friendly creature。"
+			},
+			{
+				"v": "r",
+				"l": 252,
+				"q": "// Masked cards never receive attack growth — exclude them from the grant pool. (缩进少一层)",
+				"w": "内容同 L111/215;缩进错位(3 tab)。",
+				"f": "改 4 tab,内容不变。"
+			},
+			{
+				"v": "r",
+				"l": 286,
+				"e": 291,
+				"q": "/// Give permanent attack to the card that most recently gained attack (WEAPON_SPIRIT \"被动：友方实体被强化时…\")…",
+				"w": "loop-guard 单次触发契约必要;引文中文。",
+				"f": "引文英文化。"
+			},
+			{
+				"v": "r",
+				"l": 344,
+				"e": 351,
+				"q": "/// Apply a THIS-ROUND attack modifier… Method name kept: WEAKENING_FIELD.prefab binds it by name via a serialized UnityEvent call.",
+				"w": "防改名守卫+无事件说明必要;含中文。",
+				"f": "英文化引语,保留 do-NOT-rename 守卫句。"
+			}
+		],
+		"k": [
+			[
+				"6-11",
+				"攻击授予与状态授予的分工边界(events/stats/capture 都在 ApplyAttackCore)。"
+			],
+			[
+				"111",
+				"掩码卡不进授予池(与写入门配套)。"
+			],
+			[
+				"215",
+				"同上。"
+			]
+		],
+		"x": [
+			"L252 缩进错位(3 tab,周围 4 tab)——落地时顺手修。"
+		]
+	},
+	"Assets/Scripts/Effects/AttackResolverSource.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "聚合语义与绑定时机 gotcha 是高质量 why;8 条枚举文档全是中文俗名标注,按英文规约转写。",
+		"c": {
+			"k": 3,
+			"d": 4,
+			"r": 9,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 74,
+				"e": 76,
+				"q": "/// Unbind the live resolver. Called by OnDisable; also callable to simulate it.",
+				"w": "复述方法体。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 145,
+				"e": 148,
+				"q": "/// Count deck + reveal cards of the requested faction…",
+				"w": "复述一行转发。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 229,
+				"e": 232,
+				"q": "/// Highest GetAttack() among enemy cards… The carrier itself is never a candidate…",
+				"w": "复述循环。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 245,
+				"e": 247,
+				"q": "/// This round's friendly revive count, read from ValueTrackerManager (REANIMATOR).",
+				"w": "复述方法体+卡名。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 4,
+				"e": 16,
+				"q": "/// Dynamic attack source for \"attack = Y (常态结算)\" cards: ALL_FOR_ONE… future 镜面诅咒 / 咒蚀之眠 / 战争英雄 / 王牌. … Aggregation semantics…",
+				"w": "聚合语义(排除在聚合点、重入安全)必要;中文卡名与常态结算。",
+				"f": "常态结算 → static settlement;未来卡名 → future cards (see Notion DB);语义段保留。"
+			},
+			{
+				"v": "r",
+				"l": 21,
+				"ls": [
+					23,
+					25,
+					27,
+					29,
+					31,
+					33,
+					35
+				],
+				"q": "/// <summary>Sum of all friendly cards' attack (人人为我).</summary>",
+				"w": "枚举成员中文俗名标注家族(8 条)。",
+				"f": "8 条同改:引文英文化、有 ID 的换 ID(血肉聚集体=FLESH_COMBINATION、全能人=ALMIGHTY、MIMIC_BLADE/REANIMATOR 已是 ID)。"
+			}
+		],
+		"k": [
+			[
+				"59-65",
+				"绑定时机 gotcha:EditMode 不跑 OnEnable、myStatusRef 在 Instantiate 后才赋值。"
+			],
+			[
+				"129-133",
+				"求和排除自身/计数含自身的分工,以及排除放在聚合点的原因。"
+			],
+			[
+				"195-198",
+				"与 ValueTrackerManager 墓地计数器的镜像+faction 相对性。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/AttackTimesGiverEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "契约密度高(xN 冻结、光环、防改名),但大部分块含中文引文需英文化;3 块复述删除。",
+		"c": {
+			"k": 4,
+			"d": 3,
+			"r": 5,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 21,
+				"e": 24,
+				"q": "/// Give +N attack times to this card itself for this round (COMBO_STARTER…; EXILE_BERSERKER…).",
+				"w": "复述+卡名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 64,
+				"e": 68,
+				"q": "/// Give +N attack times to 1 random friendly creature (COMBO_GRANTER…) Self is eligible (文案无排除)…",
+				"w": "复述循环;文案裁定归 plan。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 141,
+				"e": 142,
+				"q": "// CollectFriendlyCards applies… narrow to creatures here.",
+				"w": "复述基类文档。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 6,
+				"e": 18,
+				"q": "/// Attack-times granting counterpart… No attack-gain events are raised here: the value did not change, so 被强化 reactions must not fire.",
+				"w": "三条契约全必要;含中文。",
+				"f": "被强化 → enhanced-gain。"
+			},
+			{
+				"v": "r",
+				"l": 33,
+				"e": 37,
+				"q": "/// Permanently give +N attack times… (REVIVING_STRIKER \"攻击次数+1,复活自身\"…)",
+				"w": "永久类契约必要;中文引文。",
+				"f": "引文英文化。"
+			},
+			{
+				"v": "r",
+				"l": 46,
+				"e": 51,
+				"q": "/// EXILE_BERSERKER \"本回合每放逐过3友方,攻击次数+1\":… Fires on every processed exile raise (batch guard)…",
+				"w": "时序契约必要;中文引文。",
+				"f": "引文英文化。"
+			},
+			{
+				"v": "r",
+				"l": 80,
+				"e": 86,
+				"q": "/// Bump the faction's per-round creature attack-times aura (BATTLE_HORN \"本回合友方实体攻击次数+1\", 4.0 E7).…",
+				"w": "光环机制必要;中文引文。",
+				"f": "引文英文化。"
+			},
+			{
+				"v": "r",
+				"l": 113,
+				"e": 118,
+				"q": "/// Permanently give +N attack times to the currently revealed enemy curse card (RELIC_CURSE_HASTE 被动…)…",
+				"w": "绑定+无撤销理由必要;中文。",
+				"f": "被动 → passive;引文英文化。"
+			}
+		],
+		"k": [
+			[
+				"101-103",
+				"逐卡 flagged capture 让 xN 徽章冻结在 bump 前。"
+			],
+			[
+				"130-131",
+				"按构造必然成立但仍保留的守卫——防误读。"
+			],
+			[
+				"160-161",
+				"镜像 ApplyAttackCore 的 flagged 捕获说明。"
+			],
+			[
+				"165-170",
+				"不改卡只捕获的契约与两个调用方。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/AddTempCard.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "22 块全是复述(8 条条件尾注、3 条签名文档、9 条旁白、2 条注释掉的调试行),无保留项。",
+		"c": {
+			"k": 0,
+			"d": 22,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 25,
+				"ls": [
+					29,
+					55,
+					59,
+					72,
+					76,
+					89,
+					93
+				],
+				"q": "if (…ownerPlayerStatusRef) // if this card belongs to player",
+				"w": "条件尾注家族(8 条)。",
+				"f": "8 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 35,
+				"e": 37,
+				"q": "/// Add one card per point of this card's current attack (SWARM_QUEEN \"每有1攻击力，生成1信徒\").",
+				"w": "复述循环+中文引文。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 99,
+				"e": 101,
+				"q": "/// Capture PopUp + SlotIn animation requests for a newly added card.",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 125,
+				"e": 129,
+				"q": "/// Copy an enemy card matching curseCardTypeID… Copies will retain all original status effects.",
+				"w": "复述;拷贝状态效果在循环体可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 132,
+				"ls": [
+					139,
+					142,
+					147,
+					154,
+					158,
+					161,
+					166,
+					177
+				],
+				"q": "// If curseCardTypeID is empty, do not execute",
+				"w": "旁白家族(9 条)。",
+				"f": "9 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 135,
+				"ls": [
+					150
+				],
+				"q": "// Debug.LogWarning($\"[{myCard.name}]…",
+				"w": "注释掉的调试行(2 条)。",
+				"f": "2 条全删。"
+			}
+		],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Effects/AddTextEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "4 条文档全是复述签名。",
+		"c": {
+			"k": 0,
+			"d": 4,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 5,
+				"ls": [
+					15,
+					26,
+					38
+				],
+				"q": "/// Effect to add custom text to the combat log.",
+				"w": "复述家族(4 条)。",
+				"f": "4 条全删。"
+			}
+		],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Effects/BuryEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "selector 通道的 legacy-parity 注释族(16 条)与防误读护栏是价值所在;26 块复述删除;TEST-ONLY 日期戳修剪。",
+		"c": {
+			"k": 32,
+			"d": 26,
+			"r": 6,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 42,
+				"ls": [
+					51,
+					59,
+					68,
+					77,
+					93
+				],
+				"q": "/// Get card owner's color tag (delegates to base palette-aware helper)",
+				"w": "小助手复述文档家族(6 条)。",
+				"f": "6 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 104,
+				"q": "public void BurySelf() // put self at the bottom of the deck",
+				"w": "复述方法名+Insert(0)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 108,
+				"q": "// If already at bottom, no need to bury",
+				"w": "复述守卫。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 110,
+				"q": "// Do not bury cards below the Start Card boundary",
+				"w": "复述守卫。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 116,
+				"e": 118,
+				"q": "/// Check if card's tags intersect with tagsToCheck list",
+				"w": "复述循环。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 136,
+				"ls": [
+					158,
+					259,
+					281,
+					303,
+					339
+				],
+				"q": "// Filter cards that have any of the specified tags and are not at the bottom",
+				"w": "过滤旁白家族(6 条)。",
+				"f": "6 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 181,
+				"e": 184,
+				"q": "/// Bury as many top-of-deck cards as this card's current attack (MILLBLADE…).",
+				"w": "复述+卡名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 190,
+				"e": 193,
+				"q": "/// Bury the 1 card with the highest current attack… (KINGSLAYER…)…",
+				"w": "复述;平局随机在助手可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 203,
+				"e": 206,
+				"q": "/// Bury the 1 card with the lowest current attack… (SACRIFICE_WEAKEST…)…",
+				"w": "同上;正攻击过滤可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 216,
+				"e": 221,
+				"q": "/// Bury N friendly cards where N = baseCount - … (DECIMATION…).",
+				"w": "计数器选择与扣减可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 353,
+				"e": 361,
+				"q": "/// Bury the next X cards in deck order… TEST-ONLY(2026-07-31): …",
+				"w": "方向/回溯/reveal 分支全可见;TEST-ONLY 由字段级注释承载。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 573,
+				"q": "_combinedDeck.Insert(0, targetCard);  // Insert at bottom",
+				"w": "复述 Insert(0)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 576,
+				"q": "// Track buried counts",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 613,
+				"q": "// Per-card result stats: source-side friendly/enemy split + victim TimesBuried",
+				"w": "复述 RecordBury;语义在 tracker 文档。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 676,
+				"q": "// PopUp so player can see which cards are being buried",
+				"w": "弱 why,类型自明。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 756,
+				"q": "if (…) continue; // gone, or staged above the Start Card",
+				"w": "复述条件。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 26,
+				"e": 27,
+				"q": "// TEST-ONLY(2026-07-31): Added to test… Revisit/remove once the test concludes.",
+				"w": "TEST-ONLY 标记必要;日期与变更史删。",
+				"f": "改 // TEST-ONLY: ignoreStartCardBoundary is a test affordance for Start Card burial — not a production feature."
+			},
+			{
+				"v": "r",
+				"l": 371,
+				"e": 374,
+				"q": "// 4.0 passive cards live below the Start Card permanently. … (RELIC_CHAIN_BURIAL regression 2026-08-30).",
+				"w": "路由 why 必要;日期戳删。",
+				"f": "去 2026-08-30,保留回归指针。"
+			},
+			{
+				"v": "r",
+				"l": 391,
+				"e": 392,
+				"q": "// If this card is already below… // TEST-ONLY(2026-07-31): bypassed when…",
+				"w": "首行复述;次行保留标记去日期。",
+				"f": "合并为 // TEST-ONLY: bypassed when ignoreStartCardBoundary is on."
+			},
+			{
+				"v": "r",
+				"l": 401,
+				"q": "// TEST-ONLY(2026-07-31): ignoreStartCardBoundary lets the loop dig past…",
+				"w": "标记保留,复述与日期删。",
+				"f": "// TEST-ONLY: lets the loop dig past the Start Card."
+			},
+			{
+				"v": "r",
+				"l": 410,
+				"q": "// TEST-ONLY(2026-07-31): … lets the neutral Start Card become a valid target.",
+				"w": "同上。",
+				"f": "// TEST-ONLY: lets the neutral Start Card become a valid target."
+			},
+			{
+				"v": "r",
+				"l": 590,
+				"e": 596,
+				"q": "// 4.0 E4: causer-based… counters (RELIC_TALLY). … 2026-09-14 redesign: …",
+				"w": "双计数器区分必要;变更史句删。",
+				"f": "删 2026-09-14 redesign 两句,把 counts ALL friendly card types 并入首句。"
+			}
+		],
+		"k": [
+			[
+				"364",
+				"入口日志必须在 amount 守卫之前的排序理由。"
+			],
+			[
+				"412",
+				"passive 不可动、越过边界亦然。"
+			],
+			[
+				"434-438",
+				"活区可达性 + appendix A.2 漂移原样保留声明。"
+			],
+			[
+				"461-520",
+				"legacy parity 家族(16 条)——故意不一致标记,删一条都会被当好心清理。"
+			],
+			[
+				"523-527",
+				"includeRevealZone 关闭的观察学证明。"
+			],
+			[
+				"532-534",
+				"selector 走法是策略而非谓词池 + TEST-ONLY 映射。"
+			],
+			[
+				"624-631 / 633-641 / 658-668",
+				"VISUAL-FIX 规约块(裁决搁置,保留)。"
+			],
+			[
+				"682-683",
+				"bounce 卡跳过 MoveToBottomBatch 的契约。"
+			],
+			[
+				"704-705",
+				"targetIndex 占位、反应后回填——跨阶段契约。"
+			],
+			[
+				"720 / 723-724",
+				"逻辑期抛事件 + lastCardBuried 先于 raise 设置。"
+			],
+			[
+				"743-746",
+				"R2 bounce 反应结算后应用的窗口语义。"
+			],
+			[
+				"749",
+				"反应可能换掉 deck 列表——重新取值理由。"
+			],
+			[
+				"761",
+				"插入 startCardIndex+1 不移动 Start Card 的不变量。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/BuriedCreatureAttackEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "归因契约(含中文引文)改写保留;一条防误读护栏保留;一条尾注复述删除。",
+		"c": {
+			"k": 1,
+			"d": 1,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 25,
+				"q": "// Neutral victims never belong to a side.",
+				"w": "复述空检查。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 3,
+				"e": 12,
+				"q": "/// DEATHBED_GRANT engine… \"被动：友方实体被埋葬时：该友方实体攻击\". … closing the 强化×埋葬 loop…",
+				"w": "归因/loop-guard 契约必要;中文。",
+				"f": "引文英文化,强化 → enhanced。"
+			}
+		],
+		"k": [
+			[
+				"20-21",
+				"上下文字段跨事件共享,故虽已按受害方投递仍防御性检查。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/CardManipulationEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "16 块复述(含 DestroyMinions 家族全部文档);两条真护栏保留。",
+		"c": {
+			"k": 2,
+			"d": 16,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 22,
+				"ls": [
+					31
+				],
+				"q": "/// Get card owner's color tag (delegates to base palette-aware helper)",
+				"w": "复述转发家族(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 62,
+				"q": "// Skip neutral cards, Start Card and 4.0 passive cards (immovable)",
+				"w": "复述守卫。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 66,
+				"q": "// Only return cards with correct ownership and index > 0…",
+				"w": "复述条件。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 107,
+				"ls": [
+					110,
+					241,
+					244
+				],
+				"q": "// Sync physical card list",
+				"w": "旁白家族(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 132,
+				"ls": [
+					141,
+					150,
+					172,
+					194,
+					219
+				],
+				"q": "/// Destroy specified number of own Minion cards",
+				"w": "DestroyMinions 家族文档(6 条)。",
+				"f": "6 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 271,
+				"ls": [
+					284
+				],
+				"q": "/// Based on ownerIntSO/enemyIntSO, destroy enemy Minion cards.…",
+				"w": "IntSO 模板文档(2 条)。",
+				"f": "2 条全删。"
+			}
+		],
+		"k": [
+			[
+				"91",
+				"index 检查已做过,这里是防御性复查——防误删。"
+			],
+			[
+				"231",
+				"逻辑期先改列表再 Sync 的排序契约。"
+			]
+		],
+		"x": [
+			"L108/L242 在逻辑期调用 SyncPhysicalCardsWithCombinedDeck——Bury/Stage/Exile 的 VISUAL-FIX 恰好移除了这个模式;Delay/Destroy 是否豁免值得核对(疑似不一致,非注释问题)。 → 已修(2026-12-06 用户拍板): 两处逻辑期 Sync 删除 + 死接口 ICombatVisuals.SyncPhysicalCardsWithCombinedDeck 整体移除(编译错误即防回归);LogicPhaseSyncContractTests 补正向对照后 5/5 绿。"
+		]
+	},
+	"Assets/Scripts/Effects/CardSelector.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "7 块全为设计契约,无需改动。",
+		"c": {
+			"k": 7,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"6-15",
+				"纯数据+求解时解析相对性;count 留在方法参数。"
+			],
+			[
+				"42-43",
+				"禁止一刀切默认:每入口按 appendix A 映射自己的排除集。"
+			],
+			[
+				"44-47",
+				"排除字段与 legacy 家族语义映射。"
+			],
+			[
+				"51-54",
+				"Clone 为何逐成员。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/CardSelectorSolver.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "9 块里 6 块是核心契约(区域校准、-1 陷阱、走法语义);只删 3 条复述。",
+		"c": {
+			"k": 6,
+			"d": 3,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 28,
+				"e": 31,
+				"q": "/// Build the target pool for spec.…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 95,
+				"q": "if (currentIndex < 0) return result; // deck-external, non-reveal source → fizzle",
+				"w": "复述条件。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 237,
+				"q": "default: // Random",
+				"w": "复述枚举分支。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"6-25",
+				"只读求解器定位、区域校准、IndexOf==-1 陷阱、洗牌后稳定排序——全文件最重的契约。"
+			],
+			[
+				"37",
+				"快照不触碰调用方列表。"
+			],
+			[
+				"64-78",
+				"走法是选择策略而非谓词池;lowerBound/passiveSourceStartsFromTop 逐参契约。"
+			],
+			[
+				"126",
+				"回指类摘要陷阱的防误读。"
+			],
+			[
+				"164-165",
+				"fatigue wildcard 只绕过 type 行(与 ReviveEffect 对齐)。"
+			],
+			[
+				"199-205",
+				"reveal 卡合并语义与 excludeSelf 交互。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/ChangeCardTarget.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "两条尾注都是复述 if 条件。",
+		"c": {
+			"k": 0,
+			"d": 2,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 9,
+				"ls": [
+					15
+				],
+				"q": "if (…) // if this card is originally player's",
+				"w": "条件尾注家族(2 条)。",
+				"f": "2 条全删。"
+			}
+		],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Effects/ChangeHpAlterAmountEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "两块都是复述。",
+		"c": {
+			"k": 0,
+			"d": 2,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 8,
+				"e": 9,
+				"q": "// get all hp alter effect component in parent // change their dmg amount alter variable",
+				"w": "复述方法体。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 13,
+				"q": "if (parent == null) return; // if this object doesn't have a parent…",
+				"w": "复述守卫。",
+				"f": "删除。"
+			}
+		],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/ConsumeStatusEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "两个 VISUAL-FIX、DestroySelf 警告、快照排序是价值;26 块复述删除;掩码免疫三条修剪日期。",
+		"c": {
+			"k": 8,
+			"d": 26,
+			"r": 3,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 19,
+				"ls": [
+					28,
+					38,
+					85,
+					151,
+					225,
+					285
+				],
+				"q": "// first check if amount is met",
+				"w": "步骤旁白家族(7 条)。",
+				"f": "7 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 41,
+				"ls": [
+					48,
+					62,
+					74,
+					188,
+					195,
+					209,
+					218
+				],
+				"q": "// 1. Pop Up",
+				"w": "步骤旁白家族(8 条)。",
+				"f": "8 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 89,
+				"e": 92,
+				"q": "/// Randomly consume 1 statusEffectToConsume from X enemy cards…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 111,
+				"ls": [
+					112,
+					243,
+					244
+				],
+				"q": "if (…) continue; // must be enemy card",
+				"w": "条件尾注家族(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 157,
+				"ls": [
+					291,
+					326
+				],
+				"q": "// Capture batched consume animation: StatusEffectChange -> PopUpBatch -> Projectile -> SlotInBatch",
+				"w": "复述调用(3 条)。",
+				"f": "3 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 169,
+				"e": 172,
+				"q": "/// Consume permanent attack from this card itself (DR_MANHATTAN \"消耗自身 2 攻击力\")… formerly…",
+				"w": "卡名+变更史。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 229,
+				"e": 233,
+				"q": "/// Consume 1 attack from X random enemy cards (POWER_TRANSFER…)…",
+				"w": "卡名+可见谓词。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 297,
+				"e": 301,
+				"q": "/// Consume `amount` attack from the enemy card with the highest attack (POWER_TRANSFER…)…",
+				"w": "卡名+复述。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 245,
+				"ls": [
+					312
+				],
+				"q": "if (cardScript.IgnoresAttackBuffs) continue; // a rule-defined attack cannot be weakened (2026-11-26)",
+				"w": "免疫理由必要;日期戳删(2 条)。",
+				"f": "2 条去日期。"
+			},
+			{
+				"v": "r",
+				"l": 256,
+				"q": "!revealCardScript.IgnoresAttackBuffs && // symmetric drain exclusion (2026-11-26)",
+				"w": "同上。",
+				"f": "去日期。"
+			}
+		],
+		"k": [
+			[
+				"10-16 / 93-101",
+				"VISUAL-FIX 规约块(搁置,保留)。"
+			],
+			[
+				"21 / 140 / 176 / 274 / 315",
+				"快照先于变更的排序契约(5 条同文)。"
+			],
+			[
+				"163",
+				"DestroySelf 只许 resolver 结算后自毁——防误用警告。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/CurseEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "9 条注释掉的 Debug + 13 条复述文档 + 30 条逐步旁白;防合并优化护栏与弹道时序契约保留。",
+		"c": {
+			"k": 8,
+			"d": 51,
+			"r": 2,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 40,
+				"ls": [
+					84,
+					112,
+					125,
+					163,
+					183,
+					224,
+					261,
+					298,
+					325,
+					452,
+					552
+				],
+				"q": "/// Enhances curse: … (attack-attribute redesign; formerly Power stacks).",
+				"w": "复述/卡名/变更史文档家族(13 条)。",
+				"f": "13 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 48,
+				"ls": [
+					51,
+					69,
+					81,
+					175,
+					192,
+					210,
+					426,
+					461
+				],
+				"q": "// Debug.Log(\"[CurseEffect] …",
+				"w": "注释掉的调试行家族(9 条)。",
+				"f": "9 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 60,
+				"ls": [
+					63,
+					76,
+					201,
+					204,
+					217,
+					234,
+					245,
+					271,
+					274,
+					282,
+					305,
+					311,
+					332,
+					338,
+					366,
+					393,
+					401,
+					410,
+					429,
+					467,
+					471,
+					478,
+					508,
+					528,
+					538,
+					548,
+					563,
+					566,
+					574
+				],
+				"q": "// Find enemy card with specified cardTypeID in combinedDeckZone",
+				"w": "逐步旁白家族(30 条)。",
+				"f": "30 条全删。"
+			},
+			{
+				"v": "r",
+				"l": 95,
+				"e": 100,
+				"q": "/// Repeats the IntSO value as a COUNT: calls EnhanceCurse(1) once per point… (RELIC_TALLY \"本回合每埋葬1实体，强化1敌方诅咒\" — B burials mean B separate +1 enhancements, not one curse +B).…",
+				"w": "防\"好心合并成 EnhanceCurse(times)\"护栏必要;中文引文。",
+				"f": "引文英文化,其余保留。"
+			},
+			{
+				"v": "r",
+				"l": 361,
+				"e": 363,
+				"q": "// Execute logic immediately… Masked target… skip the whole projectile capture so nothing plays (2026-11-26).",
+				"w": "时序+掩码契约必要;日期戳删。",
+				"f": "去 (2026-11-26)。"
+			}
+		],
+		"k": [
+			[
+				"371-377 / 444-451",
+				"VISUAL-FIX 规约块(搁置,保留)。"
+			],
+			[
+				"380",
+				"新建卡从出生点飞向牌堆顶(与 AddTempCard 同形)。"
+			],
+			[
+				"419-423",
+				"返回 false 时诅咒获得攻击事件不得抛(幻影 gain)。"
+			],
+			[
+				"481-482",
+				"快照先于变更的排序契约。"
+			],
+			[
+				"493-495",
+				"round-robin 扣攻+逐目标计数喂弹道数量。"
+			]
+		],
+		"x": [
+			"L352-356 文档写 \"The actual effect executes after the VFX reaches the target\",与 L361 \"Execute logic immediately\" 直接矛盾(弹道回调时代过期文档)——随删除消失。"
+		]
+	},
+	"Assets/Scripts/Effects/DeathrattleTriggerEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "循环守卫契约极佳但类摘要含中文引文,英文化保留;其余 3 块必要。",
+		"c": {
+			"k": 3,
+			"d": 0,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 4,
+				"e": 12,
+				"q": "/// Deathrattle chaining engine (4.0 step-5, LAST_RITES \"遗言：触发所有在墓地友方的遗言\")…",
+				"w": "round-trip 保护推理必要;中文引文。",
+				"f": "引文英文化(deathrattle: trigger all graveyard friendly deathrattles)。"
+			}
+		],
+		"k": [
+			[
+				"46",
+				"passive 不揭晓也无遗言——防御性跳过。"
+			],
+			[
+				"53-58",
+				"lastCardRevived 在苏醒事件前设置,反应看到的就是刚醒的卡。"
+			],
+			[
+				"66",
+				"never re-trigger self-recursion——自检理由。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/EffectScript.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "全 Effects 共享核心:枚举语义、混合不变量、快照排序、5 个 VISUAL-FIX 与 ApplyAttackCore 返回契约必要;29 块复述删除。",
+		"c": {
+			"k": 11,
+			"d": 29,
+			"r": 2,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 57,
+				"q": "/// Selects the IntSO that matches this card's owner faction…",
+				"w": "复述三元。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 85,
+				"ls": [
+					94,
+					98,
+					144,
+					154
+				],
+				"q": "// Update last applied status effect tracking",
+				"w": "旁白家族(5 条)。",
+				"f": "5 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 178,
+				"e": 183,
+				"q": "/// Apply permanent attack to a target card (attack-attribute redesign; supersedes…).…",
+				"w": "机制可见+变更史;返回契约在 L195-202。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 221,
+				"ls": [
+					225,
+					241,
+					244
+				],
+				"q": "// Per-card combat stats: attack granted… and received…",
+				"w": "旁白家族(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 266,
+				"ls": [
+					283,
+					342,
+					370
+				],
+				"q": "/// Append an attack-gain line to the combat log…",
+				"w": "复述文档家族(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 380,
+				"ls": [
+					387,
+					397
+				],
+				"q": "// 1. Pop Up",
+				"w": "步骤旁白(3 条)。",
+				"f": "3 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 450,
+				"ls": [
+					464,
+					479,
+					486,
+					504,
+					533,
+					547,
+					554,
+					573,
+					580,
+					587
+				],
+				"q": "// Build filtered lists so targets with zero consumed amount do not animate.",
+				"w": "过滤旁白家族(11 条)。",
+				"f": "11 条全删。"
+			},
+			{
+				"v": "r",
+				"l": 9,
+				"e": 22,
+				"q": "/// Creature membership filter… Token (2026-09-02 as Status, renamed 2026-09-14): … (token衍生物: 信徒 RIFT + 诅咒 JU_ON)…",
+				"w": "枚举语义+append-only+Damager 冻结路径必要;中文与改名史。",
+				"f": "英文化,删改名史日期,语义段保留。"
+			},
+			{
+				"v": "r",
+				"l": 101,
+				"e": 102,
+				"q": "// Per-card combat stats: … Transfers… also pass through here and count (locked decision 2026-07-23).",
+				"w": "转移也计数的决策指针必要;日期戳删。",
+				"f": "去 (locked decision 2026-07-23)。"
+			}
+		],
+		"k": [
+			[
+				"120-123",
+				"混合不变量:Power+attack 并存会静默丢伤害——LogError 护栏+测试兜底。"
+			],
+			[
+				"131",
+				"先快照后变更的排序契约。"
+			],
+			[
+				"184-194 / 407-414 / 429-438 / 512-522 / 627-643",
+				"VISUAL-FIX 规约块(搁置,保留)。"
+			],
+			[
+				"195-202",
+				"ApplyAttackCore 返回契约:masked 诚实 no-op、免疫行不受 suppressLog 管。"
+			],
+			[
+				"302-304",
+				"AppendLog 使用守卫(别直写 effectResultString)。"
+			],
+			[
+				"561-563",
+				"reverseProjectile 字段映射反直觉——防误读。"
+			],
+			[
+				"603-609",
+				"PerformAttackAs 归因+loop-guard 打开理由。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/ExileEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "revealZone 清空、self-side 事件投递、parity 锁与 VISUAL-FIX 必要;20 块复述删除。",
+		"c": {
+			"k": 12,
+			"d": 20,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 31,
+				"ls": [
+					40
+				],
+				"q": "/// Get card owner's color tag…",
+				"w": "复述转发家族(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 48,
+				"q": "public void ExileSelf() // exile self from the deck",
+				"w": "复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 62,
+				"ls": [
+					84,
+					106,
+					128,
+					153,
+					178,
+					199,
+					222,
+					250
+				],
+				"q": "// Filter: Own cards, exclude cards to skip",
+				"w": "过滤旁白家族(9 条)。",
+				"f": "9 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 239,
+				"e": 242,
+				"q": "/// Exile friendly cards matching the specified cardTypeID from cardTypeIDSO field.",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 268,
+				"ls": [
+					281
+				],
+				"q": "/// Based on ownerIntSO/enemyIntSO, exile friendly cards.…",
+				"w": "IntSO 模板文档(2 条)。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 362,
+				"ls": [
+					378
+				],
+				"q": "// Debug.Log(\"[ExileEffect] …",
+				"w": "注释掉的调试行(2 条)。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 448,
+				"q": "// Capture animation requests",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 457,
+				"ls": [
+					464
+				],
+				"q": "// 1. Pop Up so player sees the card",
+				"w": "步骤旁白(2 条)。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "r",
+				"l": 408,
+				"q": "// 4.0 step-5: self-side exile count by causer side (RIFT_REAPER \"每放逐1友方\").",
+				"w": "计数器家族契约必要;中文引文。",
+				"f": "引文英文化。"
+			}
+		],
+		"k": [
+			[
+				"296-302",
+				"appendix A.2 parity 锁:legacy 无 minion 过滤/无自斥/全甲板可达。"
+			],
+			[
+				"307-308 / 319 / 344",
+				"legacy parity 尾注族。"
+			],
+			[
+				"332-334",
+				"tagFilter 透传 + 空配置与 legacy None 语义差异警告。"
+			],
+			[
+				"346-347",
+				"typeIDFilter 的 §3.3 映射。"
+			],
+			[
+				"374-375",
+				"放逐揭示卡必须清 revealZone 的跨点击契约。"
+			],
+			[
+				"382",
+				"逻辑期先移除的排序理由。"
+			],
+			[
+				"394-397",
+				"onFriendlyCardExiled 只投 self-side——EXILE_BERSERKER 依赖的关键语义。"
+			],
+			[
+				"404-405",
+				"lastCardExiled 先于 raise 设置。"
+			],
+			[
+				"437-446",
+				"VISUAL-FIX 规约块(搁置,保留)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/GravePuppeteerEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "两块都是类/回退语义,含中文(遗言)与日期,英文化保留。",
+		"c": {
+			"k": 0,
+			"d": 0,
+			"r": 2,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 3,
+				"e": 11,
+				"q": "/// GRAVE_PUPPETEER engine… \"让墓地1友方实体攻击；墓地无友方则埋葬1友方遗言卡\". Ruling 2026-08-30: A variant…",
+				"w": "variant 裁决+回退设计必要;引文中文+日期。",
+				"f": "引文英文化,去日期(裁决指针可改指 plan)。"
+			},
+			{
+				"v": "r",
+				"l": 56,
+				"q": "// Fallback: no friendly creature in the grave — bury 1 friendly 遗言 card.",
+				"w": "遗言 → deathrattle-tagged。",
+				"f": "英文化。"
+			}
+		],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Effects/GraveRobberEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "快照裁决与清账不变量必要;类摘要含中文引文,尾注带日期,均改写。",
+		"c": {
+			"k": 1,
+			"d": 0,
+			"r": 2,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 3,
+				"e": 9,
+				"q": "/// GRAVE_ROBBER engine… \"复活1攻击力最高敌方；攻击力变为该卡攻击力\". Ruling 2026-08-30: SNAPSHOT…",
+				"w": "SNAPSHOT 语义必要;中文引文+日期。",
+				"f": "引文英文化,去日期。"
+			},
+			{
+				"v": "r",
+				"l": 24,
+				"e": 26,
+				"q": "// The snapshot REPLACES the card's attack identity — … (2026-11-26).",
+				"w": "清账不变量必要;日期戳删。",
+				"f": "去 (2026-11-26)。"
+			}
+		],
+		"k": [
+			[
+				"22",
+				"defensive:只接受敌方来源。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/HPAlterEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "类摘要双倍伤害警告与两个 VISUAL-FIX+冻结排序块是价值;68 块复述删除(含 16 条 // timepoint)。",
+		"c": {
+			"k": 5,
+			"d": 68,
+			"r": 3,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 48,
+				"ls": [
+					63,
+					82,
+					97,
+					113
+				],
+				"q": "/// Data source for the optional dynamic damage suffix…",
+				"w": "复述枚举/助手文档家族(5 条)。",
+				"f": "5 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 68,
+				"ls": [
+					78
+				],
+				"q": "// calculate additional dmg due to [Power] // add base dmg",
+				"w": "旁白(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 141,
+				"ls": [
+					216,
+					231,
+					524
+				],
+				"q": "/// Decrease own HP (consider extra damage)…",
+				"w": "Decrease/Heal 家族文档(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 151,
+				"ls": [
+					459
+				],
+				"q": "// Status effect damage doesn't trigger attack animation, execute directly",
+				"w": "字段 Tooltip 已写同一句(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 160,
+				"ls": [
+					468
+				],
+				"q": "// Determine attack target position…",
+				"w": "复述表达式(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 163,
+				"ls": [
+					471
+				],
+				"q": "// Capture animation request",
+				"w": "旁白(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 247,
+				"ls": [
+					259,
+					294,
+					329
+				],
+				"q": "/// Decrease opponent HP based on lost HP (/2)",
+				"w": "BasedOn 家族文档(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 267,
+				"ls": [
+					302
+				],
+				"q": "// Merge two zones to temporary list",
+				"w": "旁白(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 275,
+				"ls": [
+					310
+				],
+				"q": "// Iterate all cards to count Infected",
+				"w": "旁白(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 280,
+				"ls": [
+					315
+				],
+				"q": "// Skip neutral cards, only count own infected cards",
+				"w": "复述条件(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 360,
+				"ls": [
+					392
+				],
+				"q": "/// Decrease opponent HP based on lost HP (/2) — 360-364; 392-397 Infected 版",
+				"w": "BasedOn 家族文档(2 条)。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 422,
+				"q": "// print(\"call DecreaseTheirHp()\");",
+				"w": "注释掉的代码。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 427,
+				"ls": [
+					449
+				],
+				"q": "/// Decrease own HP based on count of statusEffectToCheck…",
+				"w": "复述文档(2 条)。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 435,
+				"q": "// Iterate self card's status effect list, count specified type",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 537,
+				"ls": [
+					552,
+					567,
+					580,
+					593
+				],
+				"q": "/// Based on ownerIntSO/enemyIntSO, decrease opponent HP. Uses ownerIntSO when…",
+				"w": "IntSO 模板文档家族(6 条)。",
+				"f": "6 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 607,
+				"ls": [
+					624
+				],
+				"q": "/// Decrease opponent HP multiple times, each dealing baseDmg + extraDmg damage",
+				"w": "复述(2 条)。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 640,
+				"ls": [
+					667,
+					694,
+					714
+				],
+				"q": "/// Check damage source and target, trigger corresponding events and display text…",
+				"w": "CheckDmg/HealTargets 家族文档(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 651,
+				"ls": [
+					658,
+					678,
+					685,
+					700,
+					706,
+					720,
+					726
+				],
+				"q": "if (…) // enemy dealt dmg to player",
+				"w": "条件尾注家族(8 条)。",
+				"f": "8 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 654,
+				"ls": [
+					655,
+					661,
+					662,
+					681,
+					682,
+					688,
+					689,
+					703,
+					704,
+					709,
+					710,
+					723,
+					724,
+					729,
+					730
+				],
+				"q": "GameEventStorage.me.onMyPlayerTookDmg?.RaiseOwner(); // timepoint",
+				"w": "\"// timepoint\" 家族(16 条)——单词无信息量。",
+				"f": "16 条全删。"
+			},
+			{
+				"v": "r",
+				"l": 129,
+				"e": 132,
+				"q": "/// Total damage for one hit… Virtual so AttackEffect can substitute the card attack attribute as the damage source.",
+				"w": "为何 virtual 是跨文件契约;首句复述体。",
+				"f": "只留 Virtual-so-AttackEffect-can-substitute 一句。"
+			},
+			{
+				"v": "r",
+				"l": 646,
+				"ls": [
+					673
+				],
+				"q": "// Per-card combat stats: actual HP lost by the victim — … (supersedes the raw pre-shield decision of 2026-07-23).",
+				"w": "actualHpLoss 语义必要;变更史删(2 条)。",
+				"f": "2 条同改:去 (supersedes…)。"
+			}
+		],
+		"k": [
+			[
+				"8-12",
+				"[IMPORTANT WARNING] 双倍伤害 gotcha。"
+			],
+			[
+				"171 / 479",
+				"先扣血再抛事件的排序契约。"
+			],
+			[
+				"174-191 / 482-499",
+				"VISUAL-FIX+冻结顺序合并块(搁置,保留)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/HeartChangeEffect.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "无注释,无需改动。",
+		"c": {
+			"k": 0,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/InfectionEffect.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "空子类,唯一注释说明该卡行为(本文件代码看不见),必要。",
+		"c": {
+			"k": 1,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"6",
+				"空子类:行为完全来自 prefab 接线+基类,这句是唯一行为说明。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/PowerReactionEffect.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "唯一注释是 deferred-commit 跨系统契约,必要。",
+		"c": {
+			"k": 1,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"19-22",
+				"为何文本更新与弹道同步(MarkDeferredDisplayCommits 交互)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/ValueSetterEffect.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "类摘要写出使用方与回合周期闭环,必要。",
+		"c": {
+			"k": 1,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"3-8",
+				"RELIC_GRAVE_LORD 用法+每轮重置→afterShuffle 再武装闭环。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/StatusEffectAmplifierEffect.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "绑定说明与 VISUAL-FIX 都必要。",
+		"c": {
+			"k": 2,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"11-13",
+				"绑定契约:由 onMeGotStatusEffect 的 GameEventListener 调用。"
+			],
+			[
+				"29-34",
+				"VISUAL-FIX 规约块(搁置,保留)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/shop/UpgradeCapIncreaseEffect.cs": {
+		"d": "2026-12-05",
+		"st": "clean",
+		"n": "类摘要与刷新注释都是必要契约,无需改动。",
+		"c": {
+			"k": 2,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"3-9",
+				"meter 契约+永不进牌库+镜像 DeckSizeIncreaseEffect。"
+			],
+			[
+				"26-27",
+				"为何非 BuyFunc 路径要手动刷新面板计数。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/ManaAlterEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "一条复述、一条快照契约。",
+		"c": {
+			"k": 1,
+			"d": 1,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 7,
+				"q": "// mana: positive tag that can be stacked",
+				"w": "复述枚举语义。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"14",
+				"快照先于变更的排序契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/MassSacrificeEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "唯一注释是\"生成的信徒不延迟复活\"裁决,含中文引文,英文化保留。",
+		"c": {
+			"k": 0,
+			"d": 0,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 3,
+				"e": 10,
+				"q": "/// MASS_SACRIFICE engine… \"埋葬所有友方；每埋葬1友方，生成1信徒\". Ruling 2026-08-31: the generated believers are NOT delay-revived…",
+				"w": "裁决语义必要;中文引文+日期。",
+				"f": "引文英文化,去日期。"
+			}
+		],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Effects/PrintEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "唯一注释是被注释掉的 print;TestPrint 空方法疑似遗留。",
+		"c": {
+			"k": 0,
+			"d": 1,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 9,
+				"q": "// print(\"effect activated\");",
+				"w": "注释掉的代码。",
+				"f": "删除。"
+			}
+		],
+		"k": [],
+		"x": [
+			"TestPrint() 空方法疑似测试遗留——确认无 prefab 绑定后可整文件考虑删除(另案)。"
+		]
+	},
+	"Assets/Scripts/Effects/ReviveEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "引擎级契约密度高:苏醒唯一来源、每轮闸门、fatigue wildcard、frozen legacy 路径必要;19 块复述删除,三处含中文英文化。",
+		"c": {
+			"k": 14,
+			"d": 19,
+			"r": 3,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 72,
+				"e": 76,
+				"q": "/// Per-round gate: true when this component instance has already spent…",
+				"w": "复述方法体。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 98,
+				"ls": [
+					107,
+					115,
+					124,
+					140
+				],
+				"q": "/// Get card owner's color tag…",
+				"w": "小助手复述文档家族(5 条)。",
+				"f": "5 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 153,
+				"e": 155,
+				"q": "/// Predicate filters other than faction and tags: creature, cardTypeID, rarity.",
+				"w": "复述方法体。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 179,
+				"e": 183,
+				"q": "/// Build the revivable pool: grave side only… Returns an empty list (fizzle)…",
+				"w": "过滤体逐行可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 199,
+				"ls": [
+					200,
+					201,
+					203
+				],
+				"q": "if (…) { pool.RemoveAt(i); continue; } // grave-only",
+				"w": "条件尾注家族(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 231,
+				"q": "if (idx < 0 || idx >= startCardIndex) return; // exiled/destroyed or not in the grave",
+				"w": "复述条件。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 306,
+				"e": 309,
+				"q": "/// Executor-side consume, fired from the BeforeStartCardReveal listener…",
+				"w": "复述武装/消费对。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 335,
+				"q": "if (!_combinedDeck.Contains(targetCard)) continue; // exiled/destroyed meanwhile",
+				"w": "复述条件。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 347,
+				"q": "_combinedDeck.Add(targetCard);  // add to bottom of list, top of deck",
+				"w": "复述索引约定。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 351,
+				"q": "// Track revive counts (cumulative + per-round)",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 370,
+				"q": "// Per-card result stats: victim TimesRevived + source RevivesTriggered…",
+				"w": "复述调用。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 417,
+				"q": "// Same shape as StageEffect: arc via pop-up peak, then slot in at the deck top.",
+				"w": "复述请求类型。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 8,
+				"e": 15,
+				"q": "/// 4.0 revive/awaken engine… 苏醒 semantics: onMeRevived is raised ONLY from ReviveChosenCards…",
+				"w": "苏醒唯一来源是关键契约;中文。",
+				"f": "苏醒 → Awaken。"
+			},
+			{
+				"v": "r",
+				"l": 19,
+				"e": 23,
+				"q": "// Append-only: prefabs serialize this as ints… Token (2026-09-02 as Status, renamed 2026-09-14): … (token衍生物: 信徒 RIFT + 诅咒 JU_ON)…",
+				"w": "append-only 必要;中文与改名史。",
+				"f": "英文化,删改名史日期。"
+			},
+			{
+				"v": "r",
+				"l": 381,
+				"e": 384,
+				"q": "// 2. Snapshot post-move indices BEFORE raising awaken events: reactive chains (苏醒 -> effects)…",
+				"w": "排序契约必要;含中文。",
+				"f": "苏醒 → awaken。"
+			}
+		],
+		"k": [
+			[
+				"59-62",
+				"SelectorTypeIDOverride 与 RiftOverrideAwareReviveEffect 的跨类契约(非序列化)。"
+			],
+			[
+				"89-92",
+				"闸门镜像只读不消耗——CheckCost_ReviveGateOpen 的依赖。"
+			],
+			[
+				"158-160",
+				"fatigue wildcard 只绕过 type 行。"
+			],
+			[
+				"212-214",
+				"先洗牌再稳定排序 → 平局保持随机——顺序反了就丢随机性。"
+			],
+			[
+				"255-259",
+				"legacy 路径冻结 + 测试护栏声明。"
+			],
+			[
+				"268-274",
+				"appendix A.2 行的入口级 shape 契约。"
+			],
+			[
+				"296-300",
+				"deathrattle 武装/回合末消费的跨组件时序(FINAL_ESCORT)。"
+			],
+			[
+				"328",
+				"步骤 1 排序标记(与 Bury/Stage 同族)。"
+			],
+			[
+				"336",
+				"defensive 复查——看起来冗余但故意。"
+			],
+			[
+				"340-341",
+				"Start Card 缺席(洗牌窗)时延迟复活原地不动。"
+			],
+			[
+				"379",
+				"闸门只在真复活时消耗,fizzle 不消耗。"
+			],
+			[
+				"392-393",
+				"先捕获后抛事件(BuryEffect 教训)。"
+			],
+			[
+				"402-403",
+				"延迟复活不用批量助手的原因(Start Card 尾不是牌顶)。"
+			],
+			[
+				"429-430",
+				"onMeRevived 只从此路径抛——全文件最重契约。"
+			]
+		],
+		"x": [
+			"L368-371 缩进漂移(} 与 RecordRevive 块多缩一层,随后弹回)——纯格式,落地时顺手修。"
+		]
+	},
+	"Assets/Scripts/Effects/RiftOverrideAwareReviveEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "拦截设计与双模式契约必要;类摘要含中文引文;一条复述删除。",
+		"c": {
+			"k": 1,
+			"d": 1,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 13,
+				"e": 15,
+				"q": "/// Replacement binding for the believer token's revive container: override-aware.",
+				"w": "复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 3,
+				"e": 10,
+				"q": "/// RELIC_RIFT_OVERRIDE engine… \"被动：友方[信徒]效果变为：复活1敌方[诅咒]；放逐自身\".…",
+				"w": "拦截一半、另一半不动契约必要;中文引文。",
+				"f": "引文英文化。"
+			}
+		],
+		"k": [
+			[
+				"23-24",
+				"selector 模式走 SelectorTypeIDOverride、legacy 模式改 typeIDFilter 的双模式契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/ShieldAlterEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "7 块全是复述(1 文档+2 条件尾注+4 条 timepoint)。",
+		"c": {
+			"k": 0,
+			"d": 7,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 22,
+				"e": 25,
+				"q": "/// Based on ownerIntSO/enemyIntSO, increase own shield.…",
+				"w": "IntSO 模板文档。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 36,
+				"ls": [
+					42
+				],
+				"q": "if (…) // player gave shield to player",
+				"w": "条件尾注(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 39,
+				"ls": [
+					40,
+					45,
+					46
+				],
+				"q": "GameEventStorage.me.onMyPlayerShieldUpped?.RaiseOwner(); // timepoint",
+				"w": "\"// timepoint\" 家族(4 条)。",
+				"f": "4 条全删。"
+			}
+		],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StageEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "grave-side choke、zone=Anywhere 故意不预滤、legacy parity 族与 VISUAL-FIX 是价值;32 块复述删除;一条尾注引用已废弃的 showPos。",
+		"c": {
+			"k": 23,
+			"d": 32,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 39,
+				"ls": [
+					48,
+					56,
+					65,
+					74
+				],
+				"q": "/// Get card owner's color tag…",
+				"w": "小助手复述文档家族(5 条)。",
+				"f": "5 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 104,
+				"q": "public void StageSelf() // put self on top of the deck",
+				"w": "复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 107,
+				"q": "// If already at top, no need to stage",
+				"w": "复述守卫。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 120,
+				"ls": [
+					142,
+					164,
+					186,
+					208,
+					234,
+					283,
+					324,
+					396
+				],
+				"q": "// Filter cards that have the specified tag and are not at the top",
+				"w": "过滤旁白家族(9 条)。",
+				"f": "9 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 223,
+				"e": 226,
+				"q": "/// Stage all eligible friendly Minion cards…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 240,
+				"q": "// Exclude non-Minion cards, non-own cards, cards already at top…",
+				"w": "复述条件。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 252,
+				"q": "// If card type id is specified, only match cards of that type",
+				"w": "复述条件。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 272,
+				"e": 275,
+				"q": "/// Stage a random card matching specified Card Type ID from enemy deck to top",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 299,
+				"q": "// If no eligible cards, display failure message",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 307,
+				"q": "// Randomly select one to stage to top",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 312,
+				"e": 317,
+				"q": "/// Stage 1 card with the most target status effects.… Ties are broken randomly.",
+				"w": "谓词与平局全可见。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 344,
+				"ls": [
+					356,
+					368
+				],
+				"q": "// Find the maximum count of the target status effect",
+				"w": "旁白家族(3 条)。",
+				"f": "3 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 381,
+				"e": 388,
+				"q": "/// Stage 1 card with the highest current attack (位置谓词 \"(最高攻击力)\", THE_FOOL…)…",
+				"w": "复述+中文谓词+卡名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 575,
+				"q": "_combinedDeck.Add(targetCard);  // add to bottom of list, top of deck",
+				"w": "复述索引约定。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 578,
+				"q": "// Track staged counts",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 633,
+				"q": "// Trigger specific card staged event",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 637,
+				"q": "// 3. Capture animation request",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 645,
+				"q": "// Arc via showPos to pop-up peak, then slot in to top",
+				"w": "复述请求;引用已废弃的 showPos。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 556,
+				"e": 560,
+				"q": "// Grave-side exclusion (2026-09-17): single choke point for every stage path…",
+				"w": "choke 语义必要;日期戳前缀删。",
+				"f": "去 (2026-09-17) 前缀,其余保留。"
+			}
+		],
+		"k": [
+			[
+				"90-96",
+				"grave 区只进不出:stage 是活区调度器(无限环闭合)。"
+			],
+			[
+				"424-431",
+				"zone=Anywhere ON PURPOSE:预滤会改变 clamp 前存活数。"
+			],
+			[
+				"456-549",
+				"legacy parity + from-the-serialized-spec 尾注族(18 条)。"
+			],
+			[
+				"517",
+				"空参数走失败路径的 legacy parity。"
+			],
+			[
+				"565",
+				"步骤 1 排序标记。"
+			],
+			[
+				"600-608 / 617-622",
+				"VISUAL-FIX 规约块(搁置,保留)。"
+			],
+			[
+				"630",
+				"staged 事件在逻辑期抛的契约。"
+			]
+		],
+		"x": [
+			"L645 尾注引用已废弃的 showPos(useDynamicArcMidpoint 已取代)——随删除消失。"
+		]
+	},
+	"Assets/Scripts/Effects/StartCardShuffleEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "防重入 Clamp、passive 重钉、逆序插入保序是价值;类摘要是变更史,余为旁白。",
+		"c": {
+			"k": 3,
+			"d": 11,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 6,
+				"e": 10,
+				"q": "/// Encapsulates the shuffle logic… Previously hard-coded… now unified…",
+				"w": "变更史。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 36,
+				"q": "// Overtime fatigue check: …",
+				"w": "复述调用。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 42,
+				"ls": [
+					45
+				],
+				"q": "// Logic: return Start Card to deck // Logic: shuffle…",
+				"w": "Logic: 旁白(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 56,
+				"ls": [
+					65
+				],
+				"q": "// Separate Start Card and shuffle remaining cards // Determine Start Card position",
+				"w": "旁白(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 69,
+				"q": "// Fixed at deck bottom (index 0 = revealed last)",
+				"w": "复述枚举分支。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 74,
+				"q": "// Gaussian distribution centered on deck middle",
+				"w": "复述表达式。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 84,
+				"q": "// Insert Start Card at the computed position",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 110,
+				"q": "// Logic: set post-shuffle flags (moved from TriggerStartCardEffect callback)",
+				"w": "旁白+变更史。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 114,
+				"q": "// Capture animation request into current EffectRecorder",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 30,
+				"e": 31,
+				"q": "// Round number increment (moved from HandleNewRoundStart so fatigue and shuffle share the same EffectRecorder animation phase)",
+				"w": "共享 recorder 相位的排序理由必要;moved-from 是变更史。",
+				"f": "改 // Round increment lives here so fatigue and shuffle share one recorder animation phase."
+			}
+		],
+		"k": [
+			[
+				"79-80",
+				"Clamp 防止 Start Card 落顶立即再触发洗牌——防重入。"
+			],
+			[
+				"89-93",
+				"passive 永不混入活区、洗牌后重钉 grave 侧——引擎不变量。"
+			],
+			[
+				"105",
+				"逆序插入保序——技巧型 why。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/StatusEffect/StatusEffectGiverEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "伤害能力谓词的 0 攻诅咒例子与 VISUAL-FIX 保留(前者去日期);步骤横幅与复述文档删除。",
+		"c": {
+			"k": 1,
+			"d": 7,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 175,
+				"ls": [
+					203,
+					219,
+					222
+				],
+				"q": "// --- 1. Target selection (unchanged) ---",
+				"w": "分区横幅+变更史家族(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 265,
+				"e": 270,
+				"q": "/// Gives status effects to the last X cards… Iterates backwards…",
+				"w": "复述方法体。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 341,
+				"e": 346,
+				"q": "/// Based on ownerIntSO/enemyIntSO, repeat N times… The same card may be chosen multiple times.…",
+				"w": "复述循环。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 391,
+				"e": 396,
+				"q": "/// Gives status effects to X random friendly cards based on… staged values…",
+				"w": "复述方法体。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 73,
+				"e": 75,
+				"q": "// \"Damaging\" = damage capability, not card type (2026-09-02 type split): …",
+				"w": "谓词边界例必要;日期戳删。",
+				"f": "去 (2026-09-02 type split),其余保留。"
+			}
+		],
+		"k": [
+			[
+				"159-164",
+				"VISUAL-FIX 规约块(搁置,保留)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/TransferStatusEffectEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "传输动画顺序契约、快照排序、自斥理由是价值;58 块复述——含 4 条注释掉的 Debug 行与一块装错的文档。",
+		"c": {
+			"k": 9,
+			"d": 58,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 29,
+				"ls": [
+					78,
+					183,
+					225,
+					302,
+					355,
+					433,
+					463,
+					500,
+					553,
+					614
+				],
+				"q": "/// Transfer all specified status effects…",
+				"w": "签名/零信息文档家族(11 条;302/500/553 为三点分布)。",
+				"f": "11 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 36,
+				"ls": [
+					42,
+					50,
+					86
+				],
+				"q": "// Debug.LogWarning(\"[TransferStatusEffectEffect] …",
+				"w": "注释掉的调试行家族(4 条)。",
+				"f": "4 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 46,
+				"ls": [
+					54,
+					58,
+					62,
+					74,
+					92,
+					110,
+					153,
+					171,
+					177,
+					195,
+					202,
+					209,
+					221,
+					234,
+					251,
+					287,
+					293,
+					296,
+					330,
+					337,
+					360,
+					382,
+					393,
+					396,
+					399,
+					484,
+					528,
+					535,
+					558,
+					581,
+					601,
+					607,
+					610
+				],
+				"q": "// Find target curse card",
+				"w": "逐步旁白家族(34 条)。",
+				"f": "34 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 101,
+				"ls": [
+					243
+				],
+				"q": "if (cardScript == myCardScript) continue; // exclude self",
+				"w": "条件尾注(2 条)。",
+				"f": "2 条删。"
+			},
+			{
+				"v": "d",
+				"l": 315,
+				"ls": [
+					318,
+					473,
+					476,
+					513,
+					516
+				],
+				"q": "// Skip neutral cards",
+				"w": "Skip/Check 旁白家族(6 条)。",
+				"f": "6 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 161,
+				"q": "break; // remove only 1 layer",
+				"w": "复述 break。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"133-135 / 273-275",
+				"先捕获后变更 → 播放顺序六段契约(两处同文)。"
+			],
+			[
+				"142 / 367 / 566",
+				"快照先于变更的排序契约(3 条)。"
+			],
+			[
+				"321 / 519",
+				"从友方转移时把敌方诅咒自身排除出源——防自转移循环。"
+			],
+			[
+				"378 / 577",
+				"先捕获动画再变更状态。"
+			]
+		],
+		"x": [
+			"L433-435 文档挂错方法(StatusEffectToCN 被描述成 Log transfer effect to self)——随删除消失。",
+			"L36/42/50/86 注释掉的 Debug.LogWarning:正式日志应走 TestManager(项目惯例)。"
+		]
+	},
+	"Assets/Scripts/Effects/shop/HpMaxIncreaseEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "meter 契约、懒解析理由、商店满血不变量全必要;类摘要含中文卡名与日期。",
+		"c": {
+			"k": 2,
+			"d": 0,
+			"r": 1,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "r",
+				"l": 3,
+				"e": 9,
+				"q": "/// HP-max meter card effect (2026-12-05): … same family as 长夜 / 添龛.",
+				"w": "契约必要;中文卡名+日期戳。",
+				"f": "长夜/添龛 换 cardTypeID(或 the deck-slot meter family);去 (2026-12-05)。"
+			}
+		],
+		"k": [
+			[
+				"21",
+				"懒解析:EditMode 测试/预览场景不保证 OnEnable——防误删回退。"
+			],
+			[
+				"29",
+				"商店期恒满血不变量指针。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Effects/shop/DeckSizeIncreaseEffect.cs": {
+		"d": "2026-12-05",
+		"st": "audited",
+		"n": "类摘要是文档化例外声明,必要;一条旁白删。",
+		"c": {
+			"k": 1,
+			"d": 1,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 28,
+				"q": "// Notify ShopUXManager to spawn new placeholder cards",
+				"w": "复述调用。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"4-11",
+				"meter 契约 + shop-bonus 重算纯度的唯一文档化例外声明。"
+			]
+		],
+		"x": []
 	}
 }
 </script>
