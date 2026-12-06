@@ -58,6 +58,8 @@ public class ShopManager : MonoBehaviour
 	public int shopItemAmount;
 	public IntSO payCheck;
 	public IntSO RerollPriceRef;
+	[Tooltip("Each paid reroll in one shop visit adds this much to the next reroll price. Resets on shop entry.")]
+	public int rerollPriceStep = 1;
 	[Tooltip("Price for Common rarity cards, resolved from CardScript.rarity")]
 	public IntSO CommonPriceRef;
 	[Tooltip("Price for Uncommon rarity cards, resolved from CardScript.rarity")]
@@ -124,6 +126,7 @@ public class ShopManager : MonoBehaviour
 	public int utilityBoardSlotCount = 3;
 	private UtilityShopBonus.Bonus _utilityBonus;
 	private int _freeRerollsUsedThisVisit;
+	private int _paidRerollsThisVisit;
 	private int _boardsGeneratedThisVisit;
 	private bool _currentBoardIsUtility;
 	private readonly Dictionary<CardScript, int> _boardDiscounts = new Dictionary<CardScript, int>();
@@ -500,18 +503,23 @@ public class ShopManager : MonoBehaviour
 	/// <summary>Free rerolls left this visit (utility bonus minus the ones used).</summary>
 	public int FreeRerollsLeft => (_utilityBonus != null ? _utilityBonus.freeRerolls : 0) - _freeRerollsUsedThisVisit;
 
-	/// <summary>Paid reroll price (0 when the ref is unwired).</summary>
-	public int RerollPrice => RerollPriceRef != null ? RerollPriceRef.value : 0;
+	/// <summary>Paid rerolls already used this visit; drives the reroll price escalation
+	/// (plans/plan-reroll-price-escalation-2026-12-06.md) and resets on shop entry.</summary>
+	public int PaidRerollsThisVisit => _paidRerollsThisVisit;
+
+	/// <summary>Paid reroll price: base + rerollPriceStep per paid reroll already used this
+	/// visit (0 when the ref is unwired — free-reroll-only edge, stays free).</summary>
+	public int RerollPrice => RerollPriceRef != null ? UtilityShopBonus.GetRerollPrice(RerollPriceRef.value, rerollPriceStep, _paidRerollsThisVisit) : 0;
 
 	public void Reroll()
 	{
 		// DIAG-LOG(2026-08-08): tracing why the shop Reroll button may appear dead
-		TestManager.Log("[ShopButton] Reroll() clicked. phase=" + (gamePhaseRef != null ? gamePhaseRef.currentGamePhase.ToString() : "null") + " purse=" + (purse != null ? purse.value : -1) + " price=" + (RerollPriceRef != null ? RerollPriceRef.value : -1));
+		TestManager.Log("[ShopButton] Reroll() clicked. phase=" + (gamePhaseRef != null ? gamePhaseRef.currentGamePhase.ToString() : "null") + " purse=" + (purse != null ? purse.value : -1) + " price=" + RerollPrice + " paidThisVisit=" + _paidRerollsThisVisit);
 		int freeLeft = (_utilityBonus != null ? _utilityBonus.freeRerolls : 0) - _freeRerollsUsedThisVisit;
 		bool isFree = freeLeft > 0;
-		if (!isFree && (RerollPriceRef == null || purse.value < RerollPriceRef.value))
+		if (!isFree && (RerollPriceRef == null || purse.value < RerollPrice))
 		{
-			TestManager.Log("[ShopButton] Reroll() early return: cost not met (free left=" + freeLeft + "). purse=" + (purse != null ? purse.value : -1) + " price=" + (RerollPriceRef != null ? RerollPriceRef.value : -1));
+			TestManager.Log("[ShopButton] Reroll() early return: cost not met (free left=" + freeLeft + "). purse=" + (purse != null ? purse.value : -1) + " price=" + RerollPrice);
 			return;
 		}
 
@@ -522,7 +530,8 @@ public class ShopManager : MonoBehaviour
 		}
 		else
 		{
-			purse.value -= RerollPriceRef.value;
+			purse.value -= RerollPrice;
+			_paidRerollsThisVisit++;
 		}
 		ShopChrome.RefreshIfActive();
 		ShopSectionPanels.RefreshIfActive();
@@ -601,6 +610,7 @@ public class ShopManager : MonoBehaviour
 	private void ResetVisitCounters()
 	{
 		_freeRerollsUsedThisVisit = 0;
+		_paidRerollsThisVisit = 0;
 		_boardsGeneratedThisVisit = 0;
 		_boardDiscounts.Clear();
 	}

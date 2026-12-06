@@ -271,4 +271,15 @@ public static class UtilityShopBonus
 	{
 		return GetDeckSlotPrice(basePrice, priceStepPerPurchase, purchasesAlreadyMade);
 	}
+
+	/// <summary>
+	/// Reroll meter price: base + step per paid reroll already used this shop visit
+	/// (plans/plan-reroll-price-escalation-2026-12-06.md). Same escalating formula as the
+	/// deck-slot meter; free rerolls never advance the paid count (user ruling 2026-12-06).
+	/// </summary>
+	public static int GetRerollPrice(int basePrice, int priceStepPerPurchase, int paidRerollsThisVisit)
+	{
+		return GetDeckSlotPrice(basePrice, priceStepPerPurchase, paidRerollsThisVisit);
+	}
+
 }
