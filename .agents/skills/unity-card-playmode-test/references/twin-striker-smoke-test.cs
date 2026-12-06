@@ -1,34 +1,42 @@
-// GRUDGE Strategy B Test — unity-card-playmode-test
+// TWIN_STRIKER Strategy B Smoke Test — unity-card-playmode-test
 //
-// Demonstrates the DIRECT invocation path: GRUDGE uses CheckCost_IndexBeforeStartCard,
-// which requires the card to be inside combinedDeckZone. The reveal event path would
-// move it to revealZone and break the cost, so direct InvokeEffectEvent() is correct
-// here — and because listeners are bypassed, there is no double-trigger risk.
-// Also demonstrates the async status-effect projectile workaround (reflection on the
-// private ApplyStatusEffectToLastXCardSingle).
+// Purpose: minimal end-to-end regression check for the skill's own template, on a LIVE 4.0
+// pool card (the old AVENGER 3.0 smoke card is retired). Run it after editing the skill or
+// after combat-system refactors.
+//
+// Case 2 is the load-bearing one for this skill: it triggers the SAME card instance twice
+// in a row and only passes because CloseChain() re-arms the generation guards via
+// ResetGenerationGuards() — without that call the second trigger is silently blocked.
 //
 // Usage:
 // 1. Enter Play Mode in GameScene, at combat start (or a dedicated test scene).
 // 2. Paste this ENTIRE file into execute_code (compiler: "auto" / omitted).
 // 3. Collect results via read_console filtered on "[TEST".
 //
-// Expected output:
-//   [TEST PASS] GRUDGE | powerA=2 powerB=2
-//   [TEST CLEANUP] State restored (HP/phase/chains)
+// Expected output (verified live 2026-12-06):
+//   [TEST PASS] TWIN-STRIKER-1 Reveal Attack | Expected: 1, Actual: 1
+//   [TEST PASS] TWIN-STRIKER-2 Re-trigger After CloseChain | Expected: 1, Actual: 1
+//   [TEST CLEANUP] State restored (HP/phase/fatigue/chains)
 
 // ==========================================
-// 0. Ensure Play Mode is active
+// 0. Play Mode + focus discipline
 // ==========================================
 if (!UnityEditor.EditorApplication.isPlaying)
 {
 	UnityEngine.Debug.Log("[TEST FAIL] Must be in Play Mode");
 	return 1;
 }
+UnityEngine.Application.runInBackground = true;
 
 CombatManager cm = CombatManager.Me;
 if (cm == null)
 {
 	UnityEngine.Debug.Log("[TEST FAIL] CombatManager.Me is null");
+	return 1;
+}
+if (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.RoundForceClearActive)
+{
+	UnityEngine.Debug.Log("[TEST FAIL] RoundForceClearActive is ON — L0 budget gate is skipping reveal effects");
 	return 1;
 }
 
@@ -38,6 +46,7 @@ if (cm == null)
 var prevPhase = cm.currentGamePhaseRef != null ? cm.currentGamePhaseRef.currentGamePhase : EnumStorage.GamePhase.Shop;
 int prevOwnerHp = cm.ownerPlayerStatusRef.hp, prevOwnerHpMax = cm.ownerPlayerStatusRef.hpMax, prevOwnerShield = cm.ownerPlayerStatusRef.shield;
 int prevEnemyHp = cm.enemyPlayerStatusRef.hp, prevEnemyHpMax = cm.enemyPlayerStatusRef.hpMax, prevEnemyShield = cm.enemyPlayerStatusRef.shield;
+int prevFatigueThreshold = cm.fatigueRevealThreshold;
 
 // ==========================================
 // 2. Helpers
@@ -59,8 +68,7 @@ System.Func<string, bool, GameObject> CreateTestCard = (prefabPath, isEnemy) =>
 	CardScript cs = card.GetComponent<CardScript>();
 	cs.myStatusRef = isEnemy ? cm.enemyPlayerStatusRef : cm.ownerPlayerStatusRef;
 	cs.theirStatusRef = isEnemy ? cm.ownerPlayerStatusRef : cm.enemyPlayerStatusRef;
-	cs.myStatusEffects = new System.Collections.Generic.List<EnumStorage.StatusEffect>();
-	cs.myTags = new System.Collections.Generic.List<EnumStorage.Tag>();
+	// NOTE: do NOT wipe myTags / myStatusEffects — prefab-serialized tags are live config.
 
 	// FALLBACK only: OnEnable() wires myCard/myCardScript/combatManager on Instantiate.
 	foreach (EffectScript effect in card.GetComponentsInChildren<EffectScript>(true))
@@ -74,6 +82,7 @@ System.Func<string, bool, GameObject> CreateTestCard = (prefabPath, isEnemy) =>
 		}
 	}
 
+	// Synchronous damage mode for tests (AttackEffect inherits HPAlterEffect).
 	foreach (HPAlterEffect hae in card.GetComponentsInChildren<HPAlterEffect>(true))
 	{
 		hae.isStatusEffectDamage = true;
@@ -82,17 +91,33 @@ System.Func<string, bool, GameObject> CreateTestCard = (prefabPath, isEnemy) =>
 	return card;
 };
 
+// Chain guards are generation-persistent: CloseOpenedChain alone re-arms nothing.
 System.Action CloseChain = () =>
 {
 	if (EffectChainManager.Me != null)
 	{
 		EffectChainManager.Me.CloseOpenedChain();
 		EffectChainManager.Me.lastEffectObject = null;
+		EffectChainManager.Me.ResetGenerationGuards();
+	}
+};
+
+System.Action<GameObject> TriggerRevealedEffect = (card) =>
+{
+	cm.revealZone = card;
+	var triggerMethod = typeof(CombatManager).GetMethod("TriggerRevealedCardEffect", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+	if (triggerMethod != null)
+	{
+		triggerMethod.Invoke(cm, null);
+	}
+	else
+	{
+		UnityEngine.Debug.Log("[TEST WARN] TriggerRevealedCardEffect not found");
 	}
 };
 
 // ==========================================
-// 3. Test case (state reset + snapshot wrapper)
+// 3. Test cases (state reset + snapshot wrapper)
 // ==========================================
 try
 {
@@ -108,60 +133,53 @@ try
 	{
 		cm.currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Combat;
 	}
+	cm.fatigueRevealThreshold = 0;
 	CloseChain();
-
-	UnityEngine.Debug.Log("===== GRUDGE Strategy B Test =====");
-
-	GameObject testCard = CreateTestCard("Assets/Prefabs/Cards/3.0 no cost (current)/Bury and buried/Bury/1_Uncommon/GRUDGE.prefab", false);
-	GameObject friendlyA = CreateTestCard("Assets/Prefabs/Cards/3.0 no cost (current)/General/0_Common/BLACKSMITH.prefab", false);
-	GameObject friendlyB = CreateTestCard("Assets/Prefabs/Cards/3.0 no cost (current)/General/0_Common/COFFIN_MAKER.prefab", false);
-	GameObject startCard = CreateTestCard("Assets/Prefabs/Cards/System/StartCard.prefab", false);
-
-	// Deck layout: FriendlyA(0), FriendlyB(1), GRUDGE(2), StartCard(3)
-	// GRUDGE is BEFORE StartCard -> cost passes
-	if (friendlyA != null) cm.combinedDeckZone.Add(friendlyA);
-	if (friendlyB != null) cm.combinedDeckZone.Add(friendlyB);
-	if (testCard != null) cm.combinedDeckZone.Add(testCard);
-	if (startCard != null) cm.combinedDeckZone.Add(startCard);
-
-	if (testCard != null)
+	if (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch)
 	{
-		var cnts = testCard.GetComponentsInChildren<CostNEffectContainer>(true);
-		if (cnts.Length > 0)
-		{
-			cnts[0].InvokeEffectEvent();
-			CloseChain();
-
-			// Async projectile workaround: apply the status effects synchronously
-			var giver = cnts[0].GetComponentInChildren<DefaultNamespace.Effects.StatusEffectGiverEffect>(true);
-			if (giver != null)
-			{
-				var method = typeof(DefaultNamespace.Effects.StatusEffectGiverEffect)
-					.GetMethod("ApplyStatusEffectToLastXCardSingle",
-						System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-				if (method != null)
-				{
-					if (friendlyA != null) method.Invoke(giver, new object[] { friendlyA.GetComponent<CardScript>() });
-					if (friendlyB != null) method.Invoke(giver, new object[] { friendlyB.GetComponent<CardScript>() });
-				}
-			}
-
-			int powerA = (friendlyA != null)
-				? EnumStorage.GetStatusEffectCount(friendlyA.GetComponent<CardScript>().myStatusEffects, EnumStorage.StatusEffect.Power)
-				: 0;
-			int powerB = (friendlyB != null)
-				? EnumStorage.GetStatusEffectCount(friendlyB.GetComponent<CardScript>().myStatusEffects, EnumStorage.StatusEffect.Power)
-				: 0;
-
-			string result = (powerA == 2 && powerB == 2) ? "PASS" : "FAIL";
-			UnityEngine.Debug.Log("[TEST " + result + "] GRUDGE | powerA=" + powerA + " powerB=" + powerB);
-		}
+		UnityEngine.Debug.Log("[TEST FAIL] AnimationStateTracker has a pending batch — raises would be silently queued");
+		return 1;
 	}
 
-	if (testCard != null) UnityEngine.Object.DestroyImmediate(testCard);
-	if (friendlyA != null) UnityEngine.Object.DestroyImmediate(friendlyA);
-	if (friendlyB != null) UnityEngine.Object.DestroyImmediate(friendlyB);
-	if (startCard != null) UnityEngine.Object.DestroyImmediate(startCard);
+	UnityEngine.Debug.Log("===== TWIN_STRIKER Strategy B Smoke Test =====");
+	string prefabPath = "Assets/Prefabs/Cards/4.0/0_Common/TWIN_STRIKER.prefab";
+
+	GameObject testCard = CreateTestCard(prefabPath, false);
+	if (testCard == null) return 1;
+
+	// ---------- TWIN-STRIKER-1: reveal attack (event path) ----------
+	{
+		cm.enemyPlayerStatusRef.hp = 100;
+		int hpBefore = cm.enemyPlayerStatusRef.hp;
+
+		TriggerRevealedEffect(testCard);
+		CloseChain();
+
+		int actualDmg = hpBefore - cm.enemyPlayerStatusRef.hp;
+		int expectedDmg = testCard.GetComponent<CardScript>().GetAttack() * testCard.GetComponent<CardScript>().GetAttackTimes();
+		string result = (actualDmg == expectedDmg) ? "PASS" : "FAIL";
+		UnityEngine.Debug.Log("[TEST " + result + "] TWIN-STRIKER-1 Reveal Attack | Expected: " + expectedDmg + ", Actual: " + actualDmg);
+	}
+
+	// ---------- TWIN-STRIKER-2: SAME instance triggered again after CloseChain ----------
+	// Proves the generation-guard re-arm (ResetGenerationGuards) — without it this trigger
+	// is silently blocked by the persistent chain guard history and deals 0.
+	{
+		cm.enemyPlayerStatusRef.hp = 100;
+		int hpBefore = cm.enemyPlayerStatusRef.hp;
+
+		TriggerRevealedEffect(testCard);
+		CloseChain();
+
+		int actualDmg = hpBefore - cm.enemyPlayerStatusRef.hp;
+		int expectedDmg = testCard.GetComponent<CardScript>().GetAttack() * testCard.GetComponent<CardScript>().GetAttackTimes();
+		string result = (actualDmg == expectedDmg) ? "PASS" : "FAIL";
+		UnityEngine.Debug.Log("[TEST " + result + "] TWIN-STRIKER-2 Re-trigger After CloseChain | Expected: " + expectedDmg + ", Actual: " + actualDmg);
+	}
+
+	if (cm.revealZone == testCard) cm.revealZone = null;
+	UnityEngine.Object.DestroyImmediate(testCard);
+	CloseChain();
 
 	UnityEngine.Debug.Log("===== Tests Complete =====");
 }
@@ -169,8 +187,9 @@ finally
 {
 	cm.ownerPlayerStatusRef.hp = prevOwnerHp; cm.ownerPlayerStatusRef.hpMax = prevOwnerHpMax; cm.ownerPlayerStatusRef.shield = prevOwnerShield;
 	cm.enemyPlayerStatusRef.hp = prevEnemyHp; cm.enemyPlayerStatusRef.hpMax = prevEnemyHpMax; cm.enemyPlayerStatusRef.shield = prevEnemyShield;
+	cm.fatigueRevealThreshold = prevFatigueThreshold;
 	if (cm.currentGamePhaseRef != null) cm.currentGamePhaseRef.currentGamePhase = prevPhase;
 	CloseChain();
-	UnityEngine.Debug.Log("[TEST CLEANUP] State restored (HP/phase/chains)");
+	UnityEngine.Debug.Log("[TEST CLEANUP] State restored (HP/phase/fatigue/chains)");
 }
 return 0;

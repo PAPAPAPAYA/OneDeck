@@ -238,9 +238,9 @@ Damage `<color=red>`, Heal `<color=#90EE90>`, Shield `<color=grey>`, Friendly `<
 
 ## Unity MCP `execute_code`
 
-Roslyn compiler installed; `compiler: "auto"` resolves to Roslyn (C# 12+, all modern syntax works). `codedom` (C# 6) is fallback only — if forced, avoid `using` declarations, bare void `return;`, `$""` interpolation, `?.`, and `yield return` (use fully-qualified names, explicit null checks, `string.Format`, return a value on all paths, no coroutines).
+Roslyn is installed; `compiler: "auto"` resolves to Roslyn (C# 12+, modern syntax works). `codedom` (C# 6) is fallback only — if forced, avoid `using` declarations, bare void `return;`, `$""` interpolation, `?.`, and `yield return` (fully-qualified names, explicit null checks, `string.Format`, return on all paths, no coroutines).
 
-If a project type is not resolved (e.g. `GameEventListener`), use `System.Type.GetType("GameEventListener, Assembly-CSharp")`.
+`Type.GetType("GameEventListener, Assembly-CSharp")` returns null — the class is namespaced (`DefaultNamespace`); use `typeof(DefaultNamespace.GameEventListener)`.
 
 ---
 
