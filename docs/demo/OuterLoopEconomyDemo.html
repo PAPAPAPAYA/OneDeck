@@ -79,12 +79,12 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 
 	<div class="grid" style="margin-top:16px">
 		<div class="card"><div class="k">可抽卡池</div><div class="v">81 卡</div><div class="s">56 ✦ + 25 ✦✦✦;32 张 Common 全默认开,包不出 Common</div></div>
-		<div class="card"><div class="k">定向包种</div><div class="v">10 种</div><div class="s">4 家族 lane + 5 机制 tag + utility;另有敌卡组包 / 纯混包 / meta 卡</div></div>
-		<div class="card"><div class="k">G2 定向解锁</div><div class="v">p = 0.75</div><div class="s">meta 全局升级 +0.125/次,两次买满封顶 1.0</div></div>
+		<div class="card"><div class="k">定向包种</div><div class="v">10 种</div><div class="s">4 家族 lane + 5 机制 tag + utility;另有金包 / 敌卡组包 / 纯混包 / meta 卡</div></div>
+		<div class="card"><div class="k">G1 定向解锁</div><div class="v">p = 0.75</div><div class="s">meta 全局升级 +0.125/次,两次买满封顶 1.0</div></div>
 		<div class="card"><div class="k">毕业</div><div class="v">状态</div><div class="s">全部包型退场;池增长(+15–20 卡/套)是唯一后续</div></div>
 	</div>
 
-	<h2>① 固定解锁路线 — 局数阶梯 <span class="badge">已拍板 12-05</span></h2>
+	<h2>① 固定解锁路线 — 局数阶梯 <span class="badge">12-05 盘面修订 · 总案 §6.1 待回写</span></h2>
 	<div class="legend">
 		<span><span class="sw" style="background:var(--s1)"></span>卡组上限</span>
 		<span><span class="sw" style="background:var(--s2)"></span>已授予卡位</span>
@@ -94,25 +94,23 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 	<table>
 		<thead><tr><th>局</th><th>解锁内容</th><th>轴</th></tr></thead>
 		<tbody>
-			<tr><td>G2</td><td>定向解锁:10 种定向包 + 敌卡组包 + 金/蓝档位上线;出现概率 p 基础 <b>0.75</b>(此前纯混包)</td><td>投放</td></tr>
+			<tr><td>G1</td><td>定向解锁:10 种定向包上线;出现概率 p 基础 <b>0.75</b></td><td>投放</td></tr>
+			<tr><td>G2</td><td><b>金包上线</b>(常规容量、保底 1 张 Rare 的独立种类)</td><td>投放</td></tr>
 			<tr><td>G4</td><td>卡位 2→3;卡组上限 10→11</td><td>强度</td></tr>
 			<tr><td>G6</td><td>卡组上限 →12</td><td>强度</td></tr>
-			<tr><td>G8</td><td>卡位 3→4</td><td>强度</td></tr>
+			<tr><td>G8</td><td>卡位 3→4;<b>敌卡组包上线</b>(需先存敌卡组;存敌卡组 G1 起可用)</td><td>投放</td></tr>
 			<tr><td>G10</td><td>卡组上限 →13</td><td>强度</td></tr>
-			<tr><td>G15</td><td>战后统计面板</td><td>功能</td></tr>
 			<tr><td>G20</td><td>卡组上限 →14(双选已删,领取改经验条)</td><td>强度</td></tr>
 			<tr><td>~G28</td><td>毕业:全部包型退场(状态而非解锁;总案表值 60% 中位 28)</td><td>终点</td></tr>
-			<tr><td>G12</td><td><s>稀有保底</s> 已废 — 档位系统自 G2 起接管</td><td>已废</td></tr>
 		</tbody>
 	</table>
-	<p class="note">色带 = 本页模拟的毕业窗口(60% 停,随下方参数联动);表值为总案原文。前置实现:起始卡组 3→2 张(PlayerDefaultDeckRef)、deckSizeGrowthPerStep 归零 — 否则 2 卡位装 3 张起始卡,首商店死锁。</p>
+	<p class="note">色带 = 本页模拟的毕业窗口(60% 停,随下方参数联动)。战后统计面板 = 基础功能,<b>默认开放</b>,不入阶梯;存敌卡组 G1 起可用。前置实现:起始卡组 3→2 张(PlayerDefaultDeckRef)、deckSizeGrowthPerStep 归零 — 否则 2 卡位装 3 张起始卡,首商店死锁。</p>
 
 	<h2>② 投放曲线 — 领取 = 经验条 <span class="badge">方向已拍板</span> <span class="badge warn">参数可调 · 建议值(16.9)</span></h2>
 	<div class="controls">
 		<div class="ctl"><div class="row"><label for="in-win">胜场经验</label><output id="out-win">1</output></div><input type="range" id="in-win" min="0.5" max="2" step="0.25" value="1"></div>
 		<div class="ctl"><div class="row"><label for="in-loss">败场经验</label><output id="out-loss">0.25</output></div><input type="range" id="in-loss" min="0" max="1" step="0.05" value="0.25"></div>
 		<div class="ctl"><div class="row"><label for="in-slope">阈值斜率 slope</label><output id="out-slope">0.25</output></div><input type="range" id="in-slope" min="0" max="0.5" step="0.05" value="0.25"></div>
-		<div class="ctl"><div class="row"><label for="in-cap">单局领取上限(溢出结转)</label><output id="out-cap">3</output></div><input type="range" id="in-cap" min="1" max="5" step="1" value="3"></div>
 		<div class="ctl"><div class="row"><label for="in-emult">无尽胜场经验倍率</label><output id="out-emult">1.50</output></div><input type="range" id="in-emult" min="1" max="2" step="0.25" value="1.5"></div>
 		<div class="ctl"><div class="row"><label for="in-packmode">领取容量</label></div>
 			<select id="in-packmode">
@@ -146,7 +144,7 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 
 	<h2>③ 每局领取节奏(60% 停 · 模拟均值)</h2>
 	<div id="chart-pacing" class="chart"></div>
-	<p class="note">柱 = 本页模拟该局平均领取数(随参数联动);虚线 = 单局上限;竖线 = 毕业中位。</p>
+	<p class="note">柱 = 本页模拟该局平均领取数(随参数联动);竖线 = 毕业中位。</p>
 
 	<h2>④ 毕业局数分布 与 无包局占比 <span style="font-size:12px;color:var(--muted-fg)">条 = p10–p90,点 = 中位</span></h2>
 	<div id="chart-grad" class="chart"></div>
@@ -176,15 +174,17 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 
 	<h2>⑥ 一次领取的投放规则</h2>
 	<ul class="rules">
-		<li><b>一排 K=3</b>:每次领取新 roll 一排 3 个 offer;每个 offer 以 p 判定向包,否则纯混包(✦,无档位)。定向种类在仍有卡的 10 种中均匀 roll,一排同种 ≤1 — 行永不空,种类耗尽即退场。</li>
-		<li><b>p 全局</b>:G2 前 = 0;G2 后基础 <b>0.75</b>;meta 全局升级 +0.125/次,两次买满封顶 1.0(按 lane / 随机指定包的升级已被否)。</li>
-		<li><b>档位</b>:定向包 roll 金(g≈1/3,定向槽 Rare 优先 p_gold≈0.75)/ 蓝(自然分布);金包只在池里还有未持有 Rare 时出现;G2 前无金包。稀有度权重不出局外 — 混合槽永远均匀无权重。</li>
-		<li><b>发放</b>:局终按跨过的阈值发领取,单局上限可调(建议 3)、溢出结转;弃局 0 经验 0 包;无重复规则 — 包内、同局终各领取之间永不重复出卡。</li>
+		<li><b>一排 K=3</b>:每次领取新 roll 一排 3 个 offer;每个 offer 先以 q 判<b>金包</b>,再以 p 判定向包,否则纯混包(无标记)。定向种类在仍有卡的 10 种中均匀 roll,一排同种 ≤1(金包亦然)— 行永不空,种类耗尽即退场。</li>
+		<li><b>p 全局</b>:G1 起基础 <b>0.75</b>(无纯混前导期,行内仍按概率混入纯混包);meta 全局升级 +0.125/次,两次买满封顶 1.0(按 lane / 随机指定包的升级已被否)。</li>
+		<li><b>金包(12-05 盘面修订,替代旧金/蓝档位)</b>:常规容量(2/3 卡)的独立种类,定向槽<b>必出 1 张 Rare</b> — 从 25 张未拥有 Rare 均匀抽(全池野卡),其余槽混池自然 U/R;全 Rare 拥有后该种类退场;<b>G2 上线</b>(G1 先行定向,学习 lane 后再开稀有度流)。金包 = 稀有度加速器,lane 推进归定向包。出现率 q 为唯一 Rare 旋钮(建议每 offer 0.10–0.15,≈旧 g×p_gold 的前置量 ~11 张 Rare);✦✦✦ 标记即契约(必出金),稀有度权重不出局外 — 混合槽永远均匀无权重。</li>
+		<li><b>发放(12-06 修订:单局领取上限删除)</b>:局终按跨过的阈值<b>全额发放</b>,无上限、无结转 — need(n) 递增本身即节流(开局连跨数档,后期约一局一档);弃局 0 经验 0 包;无重复规则 — 包内、同局终各领取之间永不重复出卡。</li>
 	</ul>
 
 	<h2>⑦ 待拍板 / 观察项</h2>
 	<ul class="rules">
-		<li>经验参数未拍板(16.9):本页滑杆即建议值(胜 1 / 败 0.25 / 斜率 0.25 / 上限 3 / 无尽 ×1.5 / 前5×2后×3);定值后回写总案 §6.2 并同步 PackOfferDemo。</li>
+		<li><b>固定解锁节奏修订(12-05 盘面拍板,总案 §5/§6.1 待回写)</b>:定向解锁 G2→<b>G1</b>;金包独立种类、<b>G2</b> 上线(建议值);战后统计面板改为<b>默认开放</b>(基础功能,不入阶梯);敌卡组包推迟至 <b>G8</b>(建议值,可再调);G12 已废行删除;金档位改为<b>独立金包种类</b>(常规容量、保底 1 张 Rare、全池野卡抽取,g/p_gold 档位系统废弃)。PackOfferDemo 阶梯 spec 需同步。</li>
+		<li><b>单局领取上限删除(12-06 盘面拍板,总案 §6.2 待回写)</b>:局终按跨过阈值全额发放,carry 状态一并删除 — 早期强局可能一次结算连开数包(阈值递增自限,仅开局初期发生);本页模拟:默认参数毕业仍 28 局(25–31),首局领取 2.5→3.3,无包局 25% 不变。</li>
+		<li>经验参数未拍板(16.9):本页滑杆即建议值(胜 1 / 败 0.25 / 斜率 0.25 / 无尽 ×1.5 / 前5×2后×3;单局上限已删);定值后回写总案 §6.2 并同步 PackOfferDemo。</li>
 		<li><b>15.2 口径核验通过(本页)</b>:按 §6.2/§6.3 文字规则模拟,默认参数复现表值(毕业 28 / 25–31 · 首局节奏 2.5/2.7/2.4/1.7/1.4/1.3 · 无包局 ≈25%)— 文档规则即其脚本口径;调参后数值以本页为准。</li>
 		<li>§6.2 行内示例阈值与公式不符(见②下方警示)— 修文档时更正。</li>
 		<li>无包局占比随参数 12–36%:结算页必须有经验条与有意义的无包状态(plan S1)。</li>
@@ -203,7 +203,7 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 'use strict';
 const NS='http://www.w3.org/2000/svg';
 const POOL=81;
-const P={winXp:1, lossXp:0.25, slope:0.25, cap:3, endlessMult:1.5, packMode:'A', runShape:'early', endless:false};
+const P={winXp:1, lossXp:0.25, slope:0.25, endlessMult:1.5, packMode:'A', runShape:'early', endless:false};
 let TH=[], NEED=[], SIZES=[], N=29;
 
 /* ---------- svg helpers ---------- */
@@ -312,7 +312,7 @@ function simulate(){
 		const grads=[]; const runSum={}, runCnt={};
 		let ends=0, noPack=0, firstSum=0;
 		for(let t=0;t<TRIALS;t++){
-			let bank=0, next=1, carry=0, cards=0, run=0;
+			let bank=0, next=1, cards=0, run=0;
 			while(run<MAXRUNS && cards<POOL){
 				run++;
 				let wins=0, losses=0, xp=0;
@@ -330,10 +330,8 @@ function simulate(){
 					}
 				}
 				bank+=xp;
-				let cross=0;
-				while(next<=N && bank>=TH[next-1]){ cross++; next++; }
-				const pending=cross+carry, granted=Math.min(P.cap,pending);
-				carry=pending-granted;
+				let granted=0;
+				while(next<=N && bank>=TH[next-1]){ granted++; next++; }
 				for(let k=next-granted;k<next;k++) cards=Math.min(POOL,cards+SIZES[k-1]);
 				ends++; if(granted===0) noPack++;
 				runSum[run]=(runSum[run]||0)+granted;
@@ -360,12 +358,12 @@ function simulate(){
 const SLOT=[[0,2],[4,3],[8,4],[32,4]];
 const CEIL=[[0,10],[4,11],[6,12],[10,13],[20,14],[32,14]];
 const MILE=[
-	{g:2, text:'定向解锁 — 10 种定向包 + 敌卡组包 + 金/蓝档位上线;p 基础 0.75(此前纯混包)'},
+	{g:1, text:'定向解锁 — 10 种定向包上线;p 基础 0.75(首局结算页即可选)'},
+	{g:2, text:'金包上线 — 常规容量、保底 1 张 Rare(全池野卡)'},
 	{g:4, text:'卡位 2→3;卡组上限 10→11'},
 	{g:6, text:'卡组上限 →12'},
-	{g:8, text:'卡位 3→4'},
+	{g:8, text:'卡位 3→4;敌卡组包上线(需先存敌卡组;存敌卡组 G1 起可用)'},
 	{g:10, text:'卡组上限 →13'},
-	{g:15, text:'战后统计面板'},
 	{g:20, text:'卡组上限 →14(G20 双选已删,领取走经验条)'}
 ];
 function drawLadder(grad){
@@ -384,14 +382,14 @@ function drawLadder(grad){
 	seg(0,4,10,10,true); seg(4,6,11,11,true); seg(6,10,12,12,true); seg(10,20,13,13,true); seg(20,32,14,14,true);
 	mk('path',{d:polyPath(stepPts(CEIL,x,y)),fill:'none',stroke:'var(--s1)','stroke-width':2},B.svg);
 	mk('path',{d:polyPath(stepPts(SLOT,x,y)),fill:'none',stroke:'var(--s2)','stroke-width':2},B.svg);
-	dline(B.svg,x.f(2),m.t,B.h-m.b,'var(--s1)',0.45);
+	dline(B.svg,x.f(1),m.t,B.h-m.b,'var(--s1)',0.45);
 	if(grad) dline(B.svg,x.f(grad.med),m.t,B.h-m.b,'var(--muted-fg)',0.55);
-	txt(mk('text',{x:x.f(12),y:m.t+12,'text-anchor':'middle','class':'axtext'},B.svg),'✕ G12 已废');
-	MILE.forEach(d=>{
-		mk('line',{x1:x.f(d.g),x2:x.f(d.g),y1:B.h-m.b,y2:B.h-m.b+4,'class':'axline'},B.svg);
-		txt(mk('text',{x:x.f(d.g),y:B.h-m.b+16,'text-anchor':'middle','class':'axtext'},B.svg),'G'+d.g);
+	MILE.forEach((d,i)=>{
+		const ly=B.h-m.b+(i%2?29:15);
+		mk('line',{x1:x.f(d.g),x2:x.f(d.g),y1:B.h-m.b,y2:ly-13,'class':'axline'},B.svg);
+		txt(mk('text',{x:x.f(d.g),y:ly,'text-anchor':'middle','class':'axtext'},B.svg),'G'+d.g);
 	});
-	axBottom(B.svg,x,[0,4,8,12,16,20,24,28,32],B.h-m.b);
+	axBottom(B.svg,x,[0,12,16,24,32],B.h-m.b);
 	axLeft(B.svg,y,[0,5,10,15],m.l);
 	axTitle(B.svg,m.l,m.t-8,'卡位 / 卡组上限');
 	axTitle(B.svg,B.w-m.r,B.h-2,'局','end');
@@ -466,7 +464,7 @@ function drawPacing(pd){
 	const means=pd.means.slice(0,32);
 	const R=means.length;
 	const maxMean=Math.max.apply(null,means);
-	const ymax=Math.max(P.cap,maxMean)+0.5;
+	const ymax=maxMean+0.5;
 	const x=lin(0.5,R+0.5,m.l,B.w-m.r), y=lin(0,ymax,B.h-m.b,m.t);
 	frame(B.svg,m,B.w,B.h);
 	const bw=Math.min(24,(x.f(2)-x.f(1))*0.6);
@@ -475,8 +473,6 @@ function drawPacing(pd){
 		mk('rect',{x:x.f(r)-bw/2,y:y.f(v),width:bw,height:y.f(0)-y.f(v),fill:'var(--s1)'},B.svg);
 		if(r<=6) txt(mk('text',{x:x.f(r),y:y.f(v)-6,'text-anchor':'middle','class':'svglbl'},B.svg),v.toFixed(1));
 	}
-	mk('line',{x1:m.l,x2:B.w-m.r,y1:y.f(P.cap),y2:y.f(P.cap),stroke:'var(--muted-fg)','stroke-dasharray':'3 3','stroke-opacity':0.6},B.svg);
-	txt(mk('text',{x:m.l+6,y:y.f(P.cap)-6,'class':'axtext'},B.svg),'单局领取上限 '+P.cap+'(溢出结转)');
 	if(pd.med<=R){
 		dline(B.svg,x.f(pd.med),m.t,B.h-m.b,'var(--muted-fg)',0.55);
 		txt(mk('text',{x:x.f(pd.med),y:m.t+10,'text-anchor':'middle','class':'axtext'},B.svg),'毕业中位 '+pd.med);
@@ -567,7 +563,6 @@ function readAll(){
 	P.winXp=parseFloat($('in-win').value);
 	P.lossXp=parseFloat($('in-loss').value);
 	P.slope=parseFloat($('in-slope').value);
-	P.cap=parseInt($('in-cap').value,10);
 	P.endlessMult=parseFloat($('in-emult').value);
 	P.packMode=$('in-packmode').value;
 	P.runShape=$('in-runshape').value;
@@ -575,7 +570,6 @@ function readAll(){
 	$('out-win').textContent=P.winXp;
 	$('out-loss').textContent=P.lossXp.toFixed(2);
 	$('out-slope').textContent=P.slope.toFixed(2);
-	$('out-cap').textContent=P.cap;
 	$('out-emult').textContent=P.endlessMult.toFixed(2);
 	$('in-emult').disabled=!P.endless;
 }
@@ -609,7 +603,7 @@ function scheduleRender(){
 	requestAnimationFrame(()=>{ rafPend=false; readAll(); renderAll(); });
 }
 function bindControls(){
-	['in-win','in-loss','in-slope','in-cap','in-emult','in-packmode','in-runshape','in-endless']
+	['in-win','in-loss','in-slope','in-emult','in-packmode','in-runshape','in-endless']
 		.forEach(id=>$(id).addEventListener('input',scheduleRender));
 }
 let resizePend=false;

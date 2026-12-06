@@ -3,19 +3,27 @@
 > Status: design finalized 2026-11-27 -> 12-05, implementation NOT started. Step-gated: each
 > step reports and waits for confirmation before the next (roadmap-step-gate-protocol).
 > Revision 2026-12-05 (user rulings; docs updated first, nothing implemented; the second pass
-> supersedes the first): the settle page walks 1-3 XP-earned picks per run-end through stacked-card
+> supersedes the first): the settle page walks the XP-earned picks of a run-end through stacked-card
 > packs -> spread-and-flip reveal -> [确认], with the options button at its combat home; a meta card is
-> one face-up card; 10 directed pack kinds appear after a FIXED unlock at p = 0.75 and are upgraded
-> globally; all Commons are default-open; the G20 double pick is gone (economy doc 4, 6, 15.2, 17).
+> one face-up card; all Commons are default-open; the G20 double pick is gone (economy doc 4, 6, 15.2, 17).
 > S1, S5, 3, 4, 5 and 6 below carry it.
+> Revision 2026-12-06 (sync to the economy doc's 12-05/06 review pass; docs only, nothing implemented):
+> directed packs go live at G1 at p = 0.75 (no pure-mixed-only lead-in); the GOLD PACK is a standalone
+> kind - per-offer rate q, live from G2 (proposed), its directed slot one guaranteed Rare - and the
+> g x p_gold tier roll is retired; only the gold pack carries a rarity mark (✦✦✦); a run-end grants
+> one pick per crossed XP threshold - no per-run cap, no carry. Changed in place: S1, S5, 3, 4, 5, 6.
 > Economy design of record: `docs/OuterLoop_MetaProgression_Design_2026-11-28.md` (pack rule §4,
-> pack tier §5, progression §6, deck curve §7, shop binding §11, state/RNG §12, pack pools §14).
+> gold pack §5, progression §6, deck curve §7, shop binding §11, state/RNG §12, pack pools §14).
 > Page-flow source of truth: Miro board `uXjVP0BKuQ4=` user frame 「UI版面流程」; detailed map =
 > my frame 「页面转场图 v2 (上下推模型)」 (widget 3458764691986188376, kept in sync).
-> Tuning surface: `docs/demo/PackOfferDemo.html` (shipped with this plan; tune there, port numbers
-> per the UIUX_Guidelines demo-first doctrine). **Stale since 2026-12-05**: the demo still shows the
-> 12-04 wireframe (standing pack + lane picker + tray + [开始下一局]); rebuilding it to the S1 spec below
-> is step 0 of §4 and has NOT been done.
+> Tuning surface: `docs/demo/PackOfferDemo.html` (tune there, port numbers per the UIUX_Guidelines
+> demo-first doctrine). **REBUILT 2026-12-06 to the S1 spec below (§4 step 0 done; user walkthrough
+> pending)**: XP-earned pick queue, stacked-card packs (10 directed kinds from G1, gold standalone
+> kind, ✦✦✦ on gold only), face-up meta card, spread-and-flip reveal, no [开始下一局]; the 12-04
+> wireframe (standing pack / lane picker / tray / tier strips) is gone. Card data embedded from
+> `tools/outputs/unity_cards_40_current.json` (81 non-Common); regen script
+> `tools/outputs/_packdemo_gen.py`. Economy calibration lives in
+> `docs/demo/OuterLoopEconomyDemo.html` (embedded simulator, economy doc 16.17).
 > Superseded and dropped: the 2026-11-30 main-page (world page Y-1) and pack->shop loop-seam
 > (cover + teleport) proposals.
 
@@ -64,9 +72,10 @@ Transitions:
   must be RELEASED at dwell start (11-26 hover lesson: a held block keeps
   `IsHoverBlockedByCombatState` true and hover/lift/enlarge never fire - selection-page
   `ReleaseDwellInputHold` precedent, pair kept honest via a flag).
-- Picks (2026-12-05, second pass): the run-end grants one pick per XP threshold the run crossed
-  (economy doc 6.2) - early run-ends carry 2-3 picks, 12-36% of run-ends carry none. Each pick gets a
-  fresh row of 3 offers. The page walks the picks in order (offer row -> reveal -> [确认] -> next
+- Picks (2026-12-05 second pass; cap removed 2026-12-06): the run-end grants one pick per XP threshold
+  the run crossed, in full - no cap, no carry (economy doc 6.2). Early run-ends carry several picks
+  (first run ~3.3, then 2.6 / 1.9 / 1.5 with the proposed parameters), 12-36% carry none. Each pick
+  gets a fresh row of 3 offers. The page walks the picks in order (offer row -> reveal -> [确认] -> next
   pick's offer row); when the last pick is confirmed the page exits.
 - XP bar (proposed): a bar on the settle page showing the run's XP gain and "X XP to the next pack".
   Together with the run stats and a single [确认] exit it is the whole content of a no-pack run-end -
@@ -81,22 +90,25 @@ Transitions:
 - Page class: `SettlePage.cs` (binder doctrine, `OpponentSelectPage` precedent): static
   `Bootstrap(offerRow, pageY)` / `TeardownStatic()` / `onConfirmed` callback; reveal-scene entry
   `OpenReveal(pack)` with states `pending -> flipping -> allFlipped -> confirmed`; a pick queue
-  (`picksLeft`, carried surplus included). Visual identity lives in prefabs, the class only pushes
-  strings and actions.
+  (`picksLeft` = exactly the picks this run-end granted; there is no carry state). Visual identity
+  lives in prefabs, the class only pushes strings and actions.
 - Pack prefab: `SettlePackStack.prefab` per the `OpponentSelectPanel` dumb-reference-hub doctrine.
   A pack is a **stack of card backs** - N backs, N = pack size (2 for picks 1-5, 3 afterwards -
   proposed), cascading toward the upper-left exactly like the shop's duplicate stack
   (`ShopUXManager.duplicateStackOffset`, scene value (-0.1, +0.1, +0.02): front card at the slot,
-  copies peek out behind). Under the stack: the pack label (kind name on a directed pack + the tier
-  star row, ✦ count only, see §3; pure-mixed packs show ✦ only) and one standard light world button
+  copies peek out behind). Under the stack: the pack label (kind name on a directed pack; the gold
+  pack carries the ✦✦✦ mark - the contains-a-Rare contract, an extra name is open, economy doc 16.13;
+  pure-mixed packs are unmarked - see §3) and one standard light world button
   开启 (`Tpl_WorldButton` slots ButtonFace / OwnerText / CardShadow) hanging outside the stack like
-  the shop price button. 10 directed kinds exist (4 family lanes + 5 mechanic tags + utility, economy
-  doc 4); packs never contain Commons. No lane progress text, no pool counts on the page. No parsing,
-  no tweens in the hub.
-- Offer row: one row PER PICK, K=3 offers - each a directed pack with probability p (0 before the G2
-  fixed unlock, 0.75 after, +0.125 per global meta upgrade; economy doc 4.6-4.7) or a pure-mixed
-  pack. A meta card can take an offer slot (cadence TBD, 6.8). No lane picker. Composition and tier
-  rolls come from S5 - the page is a PRESENTATION of already-rolled rows, it never rolls.
+  the shop price button. 10 directed kinds exist (4 family lanes + 5 mechanic tags + utility) plus
+  the standalone gold pack (economy doc 4-5); packs never contain Commons. No lane progress text,
+  no pool counts on the page. No parsing, no tweens in the hub.
+- Offer row: one row PER PICK, K=3 offers - each a GOLD PACK with probability q (0 before G2,
+  proposed 0.10-0.15 after, global, not purchasable), else a directed pack with probability p (0.75
+  from G1 - the first settle page already offers directed packs; +0.125 per global meta upgrade, cap
+  1.0), else a pure-mixed pack (economy doc 4.6-4.7). At most one pack of a kind per row, gold
+  included. A meta card can take an offer slot (cadence TBD, 6.8). No lane picker. Composition comes
+  from S5 - the page is a PRESENTATION of already-rolled rows, it never rolls.
 - Meta card (2026-12-05, second pass): ONE **face-up** card offered in a row slot - never a face-down
   stack, no flip. It shows its effect (global directed upgrade / XP gain / ...). Taking it runs the
   same flow as a pack (fly to the page center -> [确认] -> fly to the options button) WITHOUT the flip
@@ -119,7 +131,8 @@ Transitions:
   - All durations/ease from `PhaseTransitionConfigSO` (combat-scaled like existing transitions); no new
     hover physics parameters anywhere (UIUX global-physics rule).
 - Milestone unlock tile (proposed 2026-12-05, NOT confirmed): when the run crosses a ladder rung
-  (economy doc 6.1), a face-down "unlock tile" rides the FIRST pick's reveal - it peeks out behind the
+  (economy doc 6.1; consequence of the G1 directed unlock: the first tile that can announce anything
+  is the G2 gold pack), a face-down "unlock tile" rides the FIRST pick's reveal - it peeks out behind
   pack stack with a distinct back, sits at the right end of the spread, must be flipped before [确认],
   and flies to ❚❚ with the cards. It is not part of the stack, so "stack count = pack size" stays
   true. Ceiling-only rungs could stay implicit (shop counter).
@@ -212,30 +225,34 @@ Transitions:
 - `MetaRollService` (new static/class, pure where possible):
   - RNG: `RngChannel.Meta` on `RngService` (new channel; reseeded per run END, not per combat -
     none of Deck/Target/Shop/Setup fits, economy doc §12). Rolls happen AFTER `CloseRun` increments
-    the milestone counters, so the G2 fixed unlock reads the NEW games count.
+    the milestone counters, so the G1 directed unlock and the G2 gold go-live read the NEW games count.
   - XP (economy doc §6.2; parameters proposed): run XP = wins x 1 + losses x `loss_xp` (endless wins
     x `endless_mult`), added to the account total at CloseRun. Pick n is granted when the total
     crosses the accumulated `need(n) = 1 + floor(slope x (n-1))`; a run-end grants one pick per
-    threshold crossed, capped at 3 with the surplus carried (`picksLeft`). Abandoned runs grant
-    nothing. Persisted in `player_xp` (economy doc §12).
-  - Row grammar (economy doc §4.6-4.7, second pass): one row of K=3 offers PER PICK; each offer is a
-    directed pack with probability p (0 before the G2 fixed unlock, 0.75 after, +0.125 per global
-    meta upgrade, cap 1.0) and a pure-mixed pack otherwise. A directed offer rolls its kind uniformly
-    among the 10 kinds that still hold unowned cards (4 family lanes, 5 mechanic tags, utility), at
-    most one pack of a kind per row. No directed offer -> pure-mixed row; the row is never empty while
-    the pool holds cards. Meta cards enter rows on a cadence that is TBD (6.8).
+    threshold crossed, in full - no per-run cap, no carry state (removed 2026-12-06). Abandoned runs
+    grant nothing. Persisted in `player_xp` (economy doc §12).
+  - Row grammar (economy doc §4.6-4.7, review pass): one row of K=3 offers PER PICK; each offer is a
+    gold pack with probability q (0 before G2, proposed 0.10-0.15 after, global, not purchasable),
+    else a directed pack with probability p (0.75 from G1, +0.125 per global meta upgrade, cap 1.0),
+    else a pure-mixed pack. A directed offer rolls its kind uniformly among the 10 kinds that still
+    hold unowned cards (4 family lanes, 5 mechanic tags, utility), at most one pack of a kind per
+    row, gold included. No gold / directed offer -> pure-mixed row; the row is never empty while the
+    pool holds cards. Meta cards enter rows on a cadence that is TBD (6.8).
   - Pack rule (economy doc §4): every card pack = 1 directed slot from the kind's pool P + (size-1)
     global mixed slots; mixed draws uniform over ALL unowned; no-repeat inside a pack AND across the
     picks of one run-end (packs materialize at claim time against the then-current unowned set);
     exhausted kind -> never rolled; graduation (pool empty) retires all packs. Packs contain no
     Commons - all 32 Commons are default-open.
   - Pack size: 2 cards for picks 1-5, 3 afterwards (proposed - keyed to the pick index, not to games).
-  - Tier (economy doc §5): DIRECTED pack rolls gold (p=g, only while its pool still holds unowned
-    Rares) -> directed slot Rare-first with p_gold; else natural distribution. Pure-mixed packs have
-    no tier. Rarity weights stay in-run only.
+  - Gold pack (economy doc §5; replaces the retired g x p_gold tier roll): a standalone kind with
+    normal capacity whose directed slot is ONE guaranteed Rare, drawn uniformly from all unowned
+    Rares (wildcard, not lane-bound); its other slots draw mixed. Offered only from G2 and only while
+    unowned Rares exist - it retires at the last Rare. Plain directed packs draw their directed slot
+    at the natural U/R distribution; no other pack carries a rarity roll. Rarity weights stay in-run
+    only.
   - Global upgrades: `player_meta` tiers for the directed-probability upgrade (+0.125 each; two
     purchases reach the 1.0 cap) and for the XP-gain upgrade - additive inputs read by the row / XP
-    functions above.
+    functions above. The meta upgrade raises p only, never q (economy doc 4.7).
   - Persistence: unlocks cached locally (`player_unlocks` mirror), committed via the existing outbox;
     legacy full-unlock migration flag respected (economy doc §12).
 - ResetRun stays EXACTLY where it is (inside `AdvanceFromResultToShop`, now triggered by the
@@ -248,15 +265,18 @@ Transitions:
 
 ## 3. Presentation conventions (frozen)
 
-- Pack tier = star-COUNT language, consistent with card faces (ruling 2026-11-29): gold pack =
-  ✦✦✦, blue pack = ✦, ink-colored stars, count is the sole signal. A tint band is a demo
-  comparison toggle only, NOT the default; if adopted it needs new `ColorSO`s
-  (`GameColorPalette` single source - no hardcoded hex).
+- Pack mark = the star language of the card faces (ruling 2026-11-29, narrowed 2026-12-05):
+  ✦✦✦ on the GOLD PACK only - the mark IS the contains-a-Rare contract (economy doc 5). Plain
+  directed packs carry their kind name without a rarity mark and pure-mixed packs are unmarked: the
+  pack pool holds no Commons, so a low star count would promise nothing a plain pack does not already
+  give. A tint band is a demo comparison toggle only, NOT the default; if adopted it needs new
+  `ColorSO`s (`GameColorPalette` single source - no hardcoded hex).
 - ✦ glyph only from `NotoSansSymbols2 SDF`; fullwidth punctuation forbidden in copy
   (halfwidth only); all user-visible strings Chinese.
-- Pack (2026-12-05) = a stack of card backs (shop duplicate-stack cascade, front card = base); kind
-  name + ✦ tier as a label under the stack (pure-mixed packs show ✦ only); packs never contain
-  Commons; standard light world buttons only (no red button on this page).
+- Pack (2026-12-05) = a stack of card backs (shop duplicate-stack cascade, front card = base); the
+  kind name as a label under the stack, the ✦✦✦ mark on the gold pack only, nothing on a pure-mixed
+  pack (review pass 2026-12-05); packs never contain Commons; standard light world buttons only (no
+  red button on this page).
 - Reveal (2026-12-05): spread cards start face-down; the flip is the engine squash flip; hover on a
   revealed card = standard lift + `CardTagTooltip` tips at the engine placement (right side, flip left
   on overflow).
@@ -277,18 +297,21 @@ Transitions:
 
 ## 4. Implementation Order (each step: implement -> EditMode green -> Play verify -> commit -> report)
 
-Step 0 (added 2026-12-05, docs-first ruling): rebuild `docs/demo/PackOfferDemo.html` to the S1 spec in
-this revision - real panel standard, 1-3 XP-earned picks per run-end, stacked-card packs, face-up meta
-card, spread-and-flip reveal, [确认] = next pick or next run. The demo is rebuilt before any Unity
-code, and nothing below starts until the user says go.
+Step 0 (added 2026-12-05, docs-first ruling; spec synced 2026-12-06): rebuild
+`docs/demo/PackOfferDemo.html` to the S1 spec in this revision. **DONE 2026-12-06 (headless-browser
+walkthrough green: pick queue / gold pack contract / meta card flow / milestone tile gating / no-pack
+state / endless choice / graduation / tooltip; real card data + real tag strings)**. The demo exposes
+the open knobs with 待拍板 badges (q, loss_xp, slope, metaChance, gold-name, unlock tile, endless);
+the 12-04 wireframe is replaced, nothing below starts until the user says go.
 
 1. S2 result popup (+ 存敌卡组 button). Smallest, standalone; removes the any-click advance.
 2. S3 settings modal shell: ESC interception, ❚❚ wiring, 音量/全屏/退出游戏确认/弃局确认;
    图鉴 = placeholder entry.
 3. S5 `MetaRollService` + XP grant + `RngChannel.Meta` + settlement grant hook (pure,
-   headless-testable): fixed unlock gate, 10-kind grammar, global upgrades, XP thresholds; re-run
-   `tools/outer_loop_sim.py` with it before quoting calibration numbers; S4 chips recompute behind the
-   unlocked-set interface (flag until the meta workstream lands).
+   headless-testable): G1 / G2 gates, gold pack, 10-kind grammar, global upgrades, XP thresholds;
+   cross-check against the simulator embedded in `docs/demo/OuterLoopEconomyDemo.html` before quoting
+   calibration numbers (`tools/outer_loop_sim.py` still models the retired grammar, economy doc
+   16.17); S4 chips recompute behind the unlocked-set interface (flag until the meta workstream lands).
 4. S1 settle page: `SettlePackStack.prefab` + `SettlePage.cs` + driver legs
    (Result->Settle push-up, Settle->Shop push-down) + reveal scene + pick queue + XP bar + no-pack
    state + face-up meta card + `HudViewportPin` settle-dwell clause; port tuned numbers from the
@@ -300,15 +323,17 @@ code, and nothing below starts until the user says go.
 ## 5. EditMode Test Plan
 
 - `MetaRollServiceTests`: seeded determinism (same seed -> same row); no-repeat across the picks of
-  one run-end; in-pack dedupe; directed gate (p = 0 before G2, 0.75 after, +0.125 per global upgrade,
-  cap 1.0); kind roll only among kinds with unowned cards, never an exhausted kind, no duplicate kind
-  per row; no directed offer -> pure-mixed row (never empty); gold gate (gold only on directed packs,
-  and only while the kind holds unowned Rares); pack size by pick index (2 for picks 1-5, then 3); XP
-  pure functions (run XP from wins/losses, thresholds, picks per run-end with the cap and the carry,
-  abandoned run = 0); no Common in any pack; bypass auto-claim idempotency (each granted pick consumed
-  once per run, no double claim).
-- `SettlePageTests`: offer-row binding per pick (stack count = pack size, label = kind + tier, no lane
-  picker); pick queue (2-3 picks walk row -> reveal -> confirm in order, exit after the last); XP bar
+  one run-end; in-pack dedupe; directed gate (p = 0.75 from G1, +0.125 per global upgrade, cap 1.0);
+  kind roll only among kinds with unowned cards, never an exhausted kind, no duplicate kind per row;
+  no directed offer -> pure-mixed row (never empty); gold gate (q = 0 before G2, only while unowned
+  Rares exist, at most one gold pack per row, its directed slot is a Rare drawn from ALL unowned
+  Rares, never offered after the last Rare); pack size by pick index (2 for picks 1-5, then 3); XP
+  pure functions (run XP from wins/losses, thresholds, picks per run-end = every crossed threshold,
+  no cap, no carry, abandoned run = 0); no Common in any pack; bypass auto-claim idempotency (each
+  granted pick consumed once per run, no double claim).
+- `SettlePageTests`: offer-row binding per pick (stack count = pack size, label = kind name, ✦✦✦ on
+  the gold pack only, nothing on pure-mixed, no lane picker); pick queue (several picks - ~3 on the
+  first run - walk row -> reveal -> confirm in order, exit after the last); XP bar
   numbers ("X XP to the next pack"); no-pack run-end (single [确认], no empty row); meta card face-up
   flow (no flip state, consumes the pick); reveal state machine (cards start face-down, flip count,
   [确认] enabled only when all are flipped); exit runs `AdvanceFromResultToShop` exactly once per run;
@@ -328,18 +353,20 @@ code, and nothing below starts until the user says go.
 
 1. 弃局确认 semantics: abandon -> fresh run at shop top (assumption, §S3) - confirm with user.
 2. Audio: no mixer exists; volume is a PlayerPrefs stub until an audio system lands.
-3. Per-lane g / p_gold calibration deferred (economy doc §5 note); demo exposes the globals.
+3. Gold pack calibration: q (proposed 0.10-0.15 per offer) and the G2 go-live rung are proposed knobs
+   (economy doc 5, 6.1); the demo exposes q.
 4. Collection view (图鉴) content scope: 113-card grid layout + saved-deck cards need a UI pass
    before step 5.
 5. Demo tuning results (offer-row pitch, stack size, reveal timings, star sizes) to be transcribed
    into prefab constants at step 4.
-6. (2026-12-05, second pass) XP parameters are proposals (economy doc 16.9): loss XP, slope, pick cap
-   with carry, pack size by pick index, one row per pick - confirm before the demo rebuild.
+6. (2026-12-05, second pass) XP parameters are proposals (economy doc 16.9): loss XP, slope, pack size
+   by pick index, one row per pick, endless wins x1.5 - confirm before the demo rebuild. The per-run
+   pick cap and its carry were REMOVED (2026-12-06) and are no longer parameters.
 7. (2026-12-05) No-pack run-end design (12-36% of runs): XP bar + single confirm - tune in the demo.
 8. (2026-12-05) Meta card cadence (how often an offer slot is a meta card) and its two v1 effects
    (global directed upgrade, XP gain) - undecided.
-9. (2026-12-05) Milestone unlock tile (S1) and the pack label (kind + ✦ vs tier-only, economy doc
-   16.13-16.14) - unconfirmed.
+9. (2026-12-05) Milestone unlock tile (S1) is unconfirmed (economy doc 16.14). The pack label is
+   settled except for one point: whether the gold pack shows a name next to its ✦✦✦ (economy doc 16.13).
 10. (2026-12-05) Endless mode ([继续] after 6 wins) changes the settle page's exit rule and the
     single-combat popup; phasing and engine impact are open (economy doc 6.3, 16.11).
 11. (2026-12-05) Portrait layout is deferred to the unified portrait UI pass; the demo stays landscape.

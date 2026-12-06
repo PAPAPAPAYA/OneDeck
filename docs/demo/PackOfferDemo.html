@@ -1,35 +1,40 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>Pack Offer Demo (settle / pack-unlock page)</title>
-<!-- Tuning surface for the outer-loop settle/pack page (plan
-     plans/plan-outer-loop-uiux-2026-12-04.md S1). Tune here, then port the
-     numbers into SettlePackPanel.prefab + SettlePage.cs constants per the
-     UIUX_Guidelines demo-first doctrine.
-     Page flow context: shop (Y0) -> combat (+1H) -> THIS page (+2H, run end
-     only); every return is a natural downward push (no seam).
-     Economy model embedded from tools/outputs/outer_loop_pool_spec.json +
-     docs/OuterLoop_MetaProgression_Design_2026-11-28.md (pack rule S4, tier
-     S5, ladder S6). Colors are demo stand-ins; production colors come from
-     GameColorPalette / ColorSO assets. -->
+<title>卡包解锁页 Demo v2 - settle page (S1, 2026-12-06 revision)</title>
+<!-- Tuning surface for the outer-loop settle page (plan §4 step 0; rebuilt 2026-12-06 to the
+     12-05/06 revision, replacing the stale 12-04 wireframe). Economy of record:
+     docs/OuterLoop_MetaProgression_Design_2026-11-28.md (pack rule §4, gold pack §5,
+     XP picks §6.2, ladder §6.1, pools §14). Page spec: plan S1.
+     What changed vs the 12-04 wireframe: picks are granted by the XP bar (no cap, no carry),
+     packs are STACKS OF CARD BACKS (10 directed kinds live from G1 at p, gold pack is a
+     standalone kind from G2 at q with a guaranteed-Rare directed slot), the meta card is ONE
+     face-up card, the reveal is spread-and-flip (no squash ritual, no tray), there is no
+     standing pack / lane picker / tier strips / [开始下一局] - the LAST [确认] is the exit
+     (push down 2 pages, ResetRun at travel start). Card data embedded from
+     tools/outputs/unity_cards_40_current.json (81 non-Common = the pull pool); tag names and
+     tooltip texts are the real StringSO values. Colors are demo stand-ins; production colors
+     come from GameColorPalette / ColorSO assets. Port numbers into SettlePackStack.prefab +
+     SettlePage.cs constants at plan step 4. -->
 <style>
 	:root {
-		/* Global physics params (UIUX_Guidelines 2.1 - demo stand-ins, engine
-		   values come from the shared PhysButton/tween constants). */
+		/* Global physics params (UIUX_Guidelines 2.1 - demo stand-ins; engine values come
+		   from the shared PhysButton/tween constants). */
 		--rs: 4px;            /* rest shadow offset (down-right, R0) */
 		--hl: 4px;            /* hover lift toward top-left */
-		--hover-dur: 120ms;   /* hover / release duration */
-		--press-dur: 60ms;    /* press duration (< hoverDur, always) */
+		--hover-dur: 120ms;
+		--press-dur: 60ms;
 		--ease: cubic-bezier(0.34, 1.7, 0.64, 1); /* overshoot ~ OutBack 1.7 */
 		--shade: rgba(26, 48, 55, 0.7);           /* cardShadow "Navy Alpha" */
-		/* Pack face geometry (port targets for SettlePackPanel.prefab). */
-		--pack-w: 176px;
-		--pack-h: 236px;
-		--pack-radius: 10px;
-		--pack-art-h: 46%;    /* art zone share (card-template v1.1 ratio) */
-		--star-size: 15px;    /* rarity star font size on the tier row */
-		--lane-strip-h: 26px; /* lane tint strip under the art zone */
+		/* Card / pack geometry (port targets for SettlePackStack.prefab). */
+		--card-w: 150px;
+		--card-h: 210px;
+		--card-radius: 10px;
+		--stack-dx: -7px;     /* per-copy cascade offset (upper-left, shop duplicateStackOffset scaled) */
+		--stack-dy: -7px;
+		--enlarge: 1.2;       /* spread enlargement factor (slider-tunable) */
+		--spread-gap: 108px;  /* spread slot pitch (slider-tunable, auto-clamped to fit) */
 	}
 
 	body {
@@ -47,17 +52,26 @@
 	h1 { font-size: 18px; font-weight: 600; margin: 0; }
 	h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; color: #555; text-transform: uppercase; letter-spacing: 0.06em; }
 	section { width: 1060px; box-sizing: border-box; }
-	.note { font-size: 12px; color: #777; margin: 6px 0 0; }
+	.note { font-size: 12px; color: #777; margin: 6px 0 0; line-height: 1.7; }
+	.badge {
+		display: inline-block;
+		font-size: 11px;
+		color: #8a5b00;
+		background: #fff3cf;
+		border: 1px solid #e3cf5e;
+		border-radius: 5px;
+		padding: 1px 6px;
+		margin-left: 6px;
+		vertical-align: 1px;
+	}
 
 	/* ------------------------------------------------------------ stage */
 
-	/* The settle page as one composed screen: header band (run-end banner +
-	   milestone banner + progress chips), offer row, ritual overlay, tray. */
 	.stage {
 		position: relative;
 		box-sizing: border-box;
 		width: 1060px;
-		min-height: 620px;
+		min-height: 660px;
 		background: #f7f7f5;
 		border: 1px solid #d9d9d4;
 		border-radius: 14px;
@@ -65,23 +79,12 @@
 		overflow: hidden;
 	}
 
-	.stage-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
-	.banner {
-		font-size: 22px;
-		font-weight: 700;
-		letter-spacing: 0.04em;
-	}
+	.stage-head { display: flex; align-items: center; gap: 14px; }
+	.banner { font-size: 22px; font-weight: 700; letter-spacing: 0.04em; }
 	.banner.lost { color: #801424; }
 	.banner.win { color: #1a3037; }
 	.banner.grad { color: #af7e04; }
-	.milestone {
-		font-size: 13px;
-		padding: 5px 12px;
-		border-radius: 6px;
-		background: #fff6b6;
-		border: 1px solid #e3cf5e;
-		display: none;
-	}
+	.banner.idle { color: #5a6b72; font-size: 18px; }
 	.chip {
 		font-size: 12px;
 		color: #555;
@@ -93,53 +96,133 @@
 	}
 	.chip b { color: #1a1a1a; }
 
-	.next-unlock { font-size: 12px; color: #888; margin: 8px 0 0; }
-
-	/* Offer row */
-	.row-label { font-size: 12px; color: #888; margin: 18px 0 8px; letter-spacing: 0.05em; }
-	.offer-row { display: flex; gap: 26px; align-items: flex-start; min-height: 300px; }
-
-	/* Standing-lane picker (the standing directed pack's lane commitment). */
-	.standing-pick { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #555; flex-wrap: wrap; }
-	.lane-chip {
-		font-size: 12px;
-		padding: 4px 10px;
-		border-radius: 14px;
-		border: 1px solid #c9c9c2;
-		background: #ffffff;
-		cursor: pointer;
-		user-select: none;
-	}
-	.lane-chip.on { background: #1a3037; color: #f2f1ec; border-color: #1a3037; }
-
-	/* ------------------------------------------------------- pack face */
-
-	/* One card-pack face. Interactive per the .phys state machine: lit face +
-	   hard shadow (R2), hover lifts toward the top-left while the shadow stays
-	   ground-anchored and grows by the same offset (R4), press lands the face
-	   on the shadow with the shadow collapsed (R5), activation on release
-	   (R7). Price/doctrine: the select button hangs OUTSIDE the face below it
-	   (3.2), hover-swaps its label, never inside the pack art. */
-	.pack-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: var(--pack-w); }
-	.pack {
+	/* XP bar (settle-page fixture; also the whole content of a no-pack run-end). */
+	.xp-wrap { margin: 14px 0 4px; }
+	.xp-label { font-size: 12px; color: #556; margin-bottom: 5px; }
+	.xpbar {
 		position: relative;
-		box-sizing: border-box;
-		width: var(--pack-w);
-		height: var(--pack-h);
+		width: 100%;
+		height: 14px;
 		background: #ffffff;
-		border: 1px solid #c9c9c2;
-		border-radius: var(--pack-radius);
-		box-shadow: var(--rs) var(--rs) 0 var(--shade);
-		transform: translate(0, 0);
-		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
-		cursor: pointer;
-		user-select: none;
+		border: 1px solid #d9d9d4;
+		border-radius: 7px;
 		overflow: hidden;
 	}
-	.pack:hover { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--shade); }
-	.pack:active { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
-	.pack.disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
-	.pack.disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
+	.xpfill { height: 100%; width: 0%; background: #7fa6b5; transition: width 300ms var(--ease); }
+	.xpnext { position: absolute; top: 0; right: 0; font-size: 10px; color: #99a; padding: 1px 6px; }
+
+	.pick-line { font-size: 13px; color: #445; margin: 16px 0 8px; display: none; }
+	.pick-line .dots { margin-left: 10px; letter-spacing: 3px; color: #9ab; }
+	.pick-line .dots .on { color: #1a3037; font-weight: 700; }
+
+	.offer-row { display: flex; gap: 34px; align-items: flex-start; min-height: 300px; }
+
+	/* ------------------------------------------------- pack = card-back stack */
+
+	.stackwrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: calc(var(--card-w) + 16px); }
+	.stack { position: relative; width: var(--card-w); height: var(--card-h); }
+	.back-card {
+		position: absolute;
+		inset: 0;
+		border-radius: var(--card-radius);
+		background: #1a3037;
+		border: 1px solid #0e2027;
+		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+	}
+	.back-card .emblem {
+		position: absolute;
+		inset: 7px;
+		border: 1px solid rgba(255, 255, 255, 0.16);
+		border-radius: calc(var(--card-radius) - 4px);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: rgba(255, 255, 255, 0.28);
+		font-size: 40px;
+	}
+	/* cascade copies: peek out toward the upper-left BEHIND the front card */
+	.back-card.c1 { transform: translate(calc(var(--stack-dx) * 1), calc(var(--stack-dy) * 1)); z-index: 1; }
+	.back-card.c2 { transform: translate(calc(var(--stack-dx) * 2), calc(var(--stack-dy) * 2)); z-index: 0; }
+	.back-card.front { z-index: 3; }
+
+	/* milestone unlock tile: distinct back, peeks out BEHIND the pack stack */
+	.peek-tile {
+		position: absolute;
+		inset: 0;
+		border-radius: var(--card-radius);
+		background: #efe6cf;
+		border: 1px solid #b89a4a;
+		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		transform: translate(calc(var(--stack-dx) * 2.4), calc(var(--stack-dy) * 2.4));
+		z-index: 0;
+	}
+	.peek-tile .emblem { border-color: rgba(150, 110, 30, 0.4); color: rgba(150, 110, 30, 0.75); font-size: 30px; font-weight: 700; }
+
+	.pack-label {
+		min-height: 22px;
+		font-size: 15px;
+		font-weight: 700;
+		color: #1a3037;
+		text-align: center;
+		white-space: nowrap;
+	}
+	.pack-label .stars { letter-spacing: 2px; }
+	.pack-label.unmarked { color: transparent; }
+
+	/* the one standard light world button under the stack (shop price-button shape) */
+	.open-btn {
+		font-size: 14px;
+		font-weight: 700;
+		padding: 8px 26px;
+		border-radius: 8px;
+		border: 1px solid #c9c9c2;
+		background: #ffffff;
+		box-shadow: 3px 3px 0 var(--shade);
+		cursor: pointer;
+		user-select: none;
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+	}
+	.open-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--shade); }
+	.open-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.open-btn:disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
+	.open-btn:disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
+
+	/* ------------------------------------------------------- meta card */
+
+	/* ONE face-up card in an offer slot - no stack, no flip (2026-12-05 ruling). */
+	.metacard {
+		position: relative;
+		width: var(--card-w);
+		height: var(--card-h);
+		border-radius: var(--card-radius);
+		background: #fdf8e8;
+		border: 1px solid #d9c26a;
+		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		cursor: pointer;
+		user-select: none;
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+	.metacard:hover { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--shade); }
+	.metacard:active { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.metacard .mc-head {
+		height: 42%;
+		background: #e8d48a;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 30px;
+		color: #7a5d00;
+	}
+	.metacard .mc-name { padding: 10px 12px 0; font-size: 16px; font-weight: 700; text-align: center; color: #5d4800; }
+	.metacard .mc-desc { padding: 8px 12px; font-size: 12px; color: #6a5a20; line-height: 1.6; text-align: center; }
+	.metacard .mc-tag { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; color: #a08830; }
+	.metacard.disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
+	.metacard.disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
+
 	@keyframes deny {
 		0% { transform: translateX(-6px); }
 		14% { transform: translateX(2.4px); }
@@ -149,158 +232,11 @@
 		100% { transform: translateX(0); }
 	}
 
-	.pack .art {
-		height: var(--pack-art-h);
-		background: #1a3037;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: #6d8791;
-		font-size: 34px;
-		letter-spacing: 2px;
-	}
-	.pack .tier-strip {
-		height: var(--lane-strip-h);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 4px;
-		font-size: var(--star-size);
-		line-height: 1;
-	}
-	.pack .tier-strip .star { color: #1a1a1a; }
-	/* Optional tier tint (comparison toggle only; card-face convention is
-	   star-count WITHOUT color - production default is tint OFF). */
-	.pack.tint-gold .tier-strip { background: #ffdc4a; }
-	.pack.tint-blue .tier-strip { background: #c6dcff; }
-	.pack .lane-name {
-		padding: 10px 12px 0;
-		font-size: 16px;
-		font-weight: 700;
-		text-align: center;
-	}
-	.pack .remain {
-		padding: 6px 12px 0;
-		font-size: 12px;
-		color: #777;
-		text-align: center;
-	}
-	.pack .pack-tag {
-		position: absolute;
-		bottom: 8px;
-		left: 0;
-		right: 0;
-		text-align: center;
-		font-size: 11px;
-		color: #999;
-	}
+	/* ------------------------------------------------------ idle / exits */
 
-	/* Select button: the price-button doctrine (3.3) - a real button under the
-	   face, hover swaps its label (instant, no fade), fires on release. */
-	.pick-btn {
-		font-size: 13px;
-		padding: 7px 22px;
-		border-radius: 8px;
-		border: 1px solid #c9c9c2;
-		background: #ffffff;
-		box-shadow: 3px 3px 0 var(--shade);
-		cursor: pointer;
-		user-select: none;
-		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
-	}
-	.pick-btn .swap::after { content: attr(data-rest); }
-	.pick-btn:hover .swap::after { content: attr(data-hover); }
-	.pick-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--shade); }
-	.pick-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
-	.pick-btn:disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
-	.pick-btn:disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
-
-	/* Meta pack entries shown instead of the art zone card fan. */
-	.pack .meta-list { padding: 8px 12px; font-size: 12px; color: #444; line-height: 1.7; }
-
-	/* --------------------------------------------------- ritual overlay */
-
-	.ritual {
-		position: absolute;
-		inset: 0;
-		background: rgba(20, 28, 32, 0.55);
-		display: none;
-		align-items: center;
-		justify-content: center;
-		z-index: 20;
-	}
-	.ritual.show { display: flex; }
-	.ritual-box { position: relative; width: 100%; height: 100%; }
-	.ritual-pack {
-		position: absolute;
-		left: 50%;
-		top: 44%;
-		width: calc(var(--pack-w) * 1.25);
-		height: calc(var(--pack-h) * 1.25);
-		margin-left: calc(var(--pack-w) * -0.625);
-		margin-top: calc(var(--pack-h) * -0.625);
-		background: #ffffff;
-		border-radius: var(--pack-radius);
-		box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.45);
-		transform-origin: 50% 50%;
-	}
-	/* Squash flip open: scaleX pinches to the back, then the pack fades. */
-	.ritual-pack.open { animation: squash var(--flip-dur, 260ms) var(--ease) forwards; }
-	@keyframes squash {
-		0% { transform: scaleX(1); }
-		45% { transform: scaleX(0.06); }
-		60% { transform: scaleX(0.06); background: #26363c; }
-		100% { transform: scaleX(1); background: #26363c; opacity: 0; }
-	}
-	.fly-card {
-		position: absolute;
-		width: 84px;
-		height: 116px;
-		border-radius: 8px;
-		background: #26363c;
-		box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4);
-		transform-origin: 50% 50%;
-		transition: transform var(--fly-dur, 420ms) var(--ease), opacity 200ms linear;
-	}
-	.fly-card .fc-face {
-		position: absolute;
-		inset: 6px;
-		border-radius: 5px;
-		background: #f2f1ec;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		padding: 6px;
-		font-size: 10px;
-		color: #333;
-		opacity: 0;
-	}
-	.fly-card.revealed .fc-face { opacity: 1; }
-	.fly-card .fc-strip { height: 12px; border-radius: 3px; }
-	.fly-card .fc-stars { font-size: 11px; }
-
-	/* Unlocked tray row at the bottom of the page. */
-	.tray-label { font-size: 12px; color: #888; margin: 16px 0 8px; }
-	.tray { display: flex; gap: 10px; min-height: 84px; flex-wrap: wrap; }
-	.tray-card {
-		width: 64px;
-		height: 88px;
-		border-radius: 7px;
-		background: #ffffff;
-		border: 1px solid #c9c9c2;
-		box-shadow: 3px 3px 0 var(--shade);
-		padding: 6px;
-		box-sizing: border-box;
-		font-size: 10px;
-		color: #444;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-	}
-
-	/* Start-next-run button (lights only when all picks are claimed). */
-	.stage-foot { display: flex; justify-content: center; margin-top: 20px; }
-	.start-btn {
+	.idle-box { display: none; flex-direction: column; align-items: center; gap: 12px; margin-top: 90px; }
+	.idle-box .hint { font-size: 13px; color: #667; }
+	.sim-btn {
 		font-size: 15px;
 		font-weight: 700;
 		padding: 10px 34px;
@@ -311,10 +247,188 @@
 		cursor: pointer;
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
 	}
-	.start-btn:hover:not(:disabled) { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--shade); }
-	.start-btn:active:not(:disabled) { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
-	.start-btn:disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
-	.start-btn:disabled:hover { animation: deny 0.68s var(--ease); }
+	.sim-btn:hover:not(:disabled) { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--shade); }
+	.sim-btn:active:not(:disabled) { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+
+	.choice-row { display: none; justify-content: center; gap: 18px; margin-top: 40px; }
+	.confirm-solo-row { display: none; justify-content: center; margin-top: 40px; }
+
+	.exit-note {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 44%;
+		text-align: center;
+		font-size: 15px;
+		color: #1a3037;
+		background: rgba(255, 255, 255, 0.92);
+		border: 1px solid #d9d9d4;
+		border-radius: 10px;
+		margin: 0 200px;
+		padding: 16px;
+		display: none;
+		z-index: 30;
+	}
+
+	/* graduation memorial screen (all pools exhausted): zero offers, one exit */
+	.grad-panel { display: none; flex-direction: column; align-items: center; gap: 14px; margin-top: 60px; }
+	.grad-panel .grad-title { font-size: 20px; font-weight: 700; color: #af7e04; letter-spacing: 0.1em; }
+	.grad-panel .grad-chips { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+	/* ------------------------------------------- options button (❚❚) */
+
+	.opt-btn {
+		position: absolute;
+		right: 18px;
+		bottom: 14px;
+		width: 46px;
+		height: 38px;
+		font-size: 15px;
+		color: #33454d;
+		background: #ffffff;
+		border: 1px solid #c9c9c2;
+		border-radius: 8px;
+		box-shadow: 3px 3px 0 var(--shade);
+		cursor: pointer;
+		user-select: none;
+		z-index: 5;
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+	}
+	.opt-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--shade); }
+	.opt-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+
+	/* ------------------------------------------------- reveal overlay */
+
+	.reveal {
+		position: absolute;
+		inset: 0;
+		background: rgba(20, 28, 32, 0.55);
+		display: none;
+		z-index: 20;
+	}
+	.reveal.show { display: block; }
+
+	.spread-card {
+		position: absolute;
+		width: var(--card-w);
+		height: var(--card-h);
+		transition: left 420ms var(--ease), top 420ms var(--ease), transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease), opacity 300ms linear;
+		cursor: pointer;
+		user-select: none;
+		z-index: 2;
+	}
+	.spread-card:hover { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); }
+	.spread-card .flipper { position: absolute; inset: 0; }
+	.spread-card .back-card { box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45); }
+
+	/* card face template v1.1 stand-in: art / rarity stars / desc / divider / name+attack */
+	.cface {
+		position: absolute;
+		inset: 0;
+		border-radius: var(--card-radius);
+		background: #f2f1ec;
+		border: 1px solid #c9c9c2;
+		box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45);
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+	.cface .cf-art {
+		height: 44%;
+		background: #26363c;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: rgba(255, 255, 255, 0.3);
+		font-size: 44px;
+		position: relative;
+	}
+	.cface .cf-rar {
+		position: absolute;
+		right: 8px;
+		top: calc(44% + 6px);
+		font-size: 13px;
+		color: #1a1a1a;
+		letter-spacing: 1px;
+	}
+	.cface .cf-desc {
+		flex: 1;
+		padding: 22px 10px 8px;
+		font-size: 11.5px;
+		line-height: 1.55;
+		color: #333;
+		white-space: pre-wrap;
+	}
+	.cface .cf-div { height: 1px; background: #c9c9c2; margin: 0 8px; }
+	.cface .cf-bottom { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 10px 8px; }
+	.cface .cf-name { font-size: 13px; font-weight: 700; color: #1a1a1a; }
+	.cface .cf-atk { font-size: 18px; font-weight: 700; color: #1a1a1a; }
+
+	/* milestone unlock tile face: announcement text, not a card face */
+	.tileface {
+		position: absolute;
+		inset: 0;
+		border-radius: var(--card-radius);
+		background: #efe6cf;
+		border: 1px solid #b89a4a;
+		box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		padding: 14px;
+		text-align: center;
+	}
+	.tileface .tf-head { font-size: 12px; color: #96700e; letter-spacing: 0.15em; }
+	.tileface .tf-body { font-size: 15px; font-weight: 700; color: #5d4800; line-height: 1.6; }
+
+	.confirm-btn {
+		position: absolute;
+		left: 50%;
+		transform: translateX(-50%);
+		font-size: 15px;
+		font-weight: 700;
+		letter-spacing: 0.3em;
+		padding: 10px 40px 10px 44px;
+		border-radius: 8px;
+		border: 1px solid #c9c9c2;
+		background: #ffffff;
+		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		cursor: pointer;
+		user-select: none;
+		z-index: 3;
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+	}
+	.confirm-btn:hover { transform: translateX(-50%) translate(-3px, -3px); box-shadow: calc(var(--rs) + 3px) calc(var(--rs) + 3px) 0 var(--shade); }
+	.confirm-btn:active { transform: translateX(-50%) translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.confirm-btn.dim {
+		filter: saturate(0.15) opacity(0.55);
+		box-shadow: none;
+		cursor: not-allowed;
+	}
+	.confirm-btn.dim:hover { transform: translateX(-50%); animation: deny 0.68s var(--ease); }
+
+	/* CardTagTooltip stand-in: right side of the hovered card, flips left on overflow. */
+	.tip {
+		position: absolute;
+		width: 250px;
+		box-sizing: border-box;
+		background: #ffffff;
+		border: 1px solid #b7b7b0;
+		border-radius: 8px;
+		box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35);
+		padding: 10px 12px;
+		font-size: 12px;
+		color: #333;
+		display: none;
+		z-index: 40;
+		line-height: 1.6;
+	}
+	.tip .tt-name { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+	.tip .tt-type { color: #6a7a82; margin-bottom: 6px; }
+	.tip .tt-block { border-top: 1px solid #e2e2dc; padding-top: 5px; margin-top: 5px; }
+	.tip .tt-tagname { font-weight: 700; color: #1a3037; }
 
 	/* --------------------------------------------------------- controls */
 
@@ -322,6 +436,7 @@
 	.controls label { display: flex; flex-direction: column; gap: 4px; }
 	.controls .val { color: #067429; font-weight: 600; }
 	.controls input[type="range"] { width: 100%; }
+	.controls .checks { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 	.btn-row { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
 	.ctl-btn {
 		font-size: 13px;
@@ -337,7 +452,7 @@
 	.ctl-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
 	#specOut {
 		width: 100%;
-		height: 120px;
+		height: 150px;
 		box-sizing: border-box;
 		font-family: Consolas, monospace;
 		font-size: 12px;
@@ -346,487 +461,805 @@
 </style>
 </head>
 <body>
-<h1>Pack Offer Demo - 结算/卡包解锁页 (run-end page, push-up +2H)</h1>
+<h1>卡包解锁页 Demo v2 - 结算/卡包解锁页 (settle page, push-up +2H · 12-06 修订)</h1>
 
 <section>
 	<h2>Stage - the settle page</h2>
-	<p class="note">Interaction: hover lift (R4) / press lands on the shadow (R5) / fires on release (R7) / denied packs head-shake once per enter (2.2). The select button hangs OUTSIDE the pack face and hover-swaps to its action label (3.2/3.3 doctrine). Tier = star COUNT only (gold ✦✦✦ / blue ✦, ink-colored) per the 2026-11-29 ruling; the tint strip is a comparison toggle, default off.</p>
-	<div class="stage">
+	<p class="note">页面流程:商店(Y0) → 战斗(+1H) → 本页(+2H, 仅局终)。拾取 = XP 门槛授予(跨过几个门槛给几次, 无上限无顺延, 12-36% 的局不给)。每次拾取一张 K=3 的 offer 行:金包(概率 q) &gt; 定向包(概率 p, G1 起 0.75) &gt; 纯混合;同种包一行至多一份。包 = 叠起的卡背(2 张, 第 6 拾取起 3 张);定向包标池名, 金包 ✦✦✦, 纯混合不标。点[开启]→卡背飞至页心摊开背面向上→逐张点击翻开(引擎挤压翻转)→全部翻开后[确认]亮起→卡片缩小飞向右下 ❚❚→下一拾取。最后一份[确认]即离页(下推 2 页, 行程开始时 ResetRun)——没有[开始下一局]。升级卡 = 一张明牌, 无翻开动画, 占用该次拾取。</p>
+	<div class="stage" id="stage">
 		<div class="stage-head">
-			<div class="banner win" id="banner">CONGRATS</div>
-			<div class="milestone" id="milestone"></div>
-			<div class="chip">总局 <b id="chipGames">G1</b></div>
-			<div class="chip">里程碑进度 <b id="chipProg">1/27</b></div>
-			<div class="chip">卡池 <b id="chipPool">17/113</b></div>
+			<div class="banner idle" id="banner">商店 · 循环空闲</div>
+			<div class="chip">局数 <b id="chipG">G0</b></div>
+			<div class="chip">本局 <b id="chipRun">-</b></div>
+			<div class="chip">本局经验 <b id="chipXp">-</b></div>
+			<div class="chip">收集 <b id="chipPool">32/113</b></div>
+			<div class="chip">拾取累计 <b id="chipPicks">0</b></div>
 		</div>
-		<div class="next-unlock" id="nextUnlock"></div>
-		<div class="row-label">OFFER ROW (K 随机 + 1 常驻定向)</div>
+		<div class="xp-wrap">
+			<div class="xp-label" id="xpLabel"></div>
+			<div class="xpbar"><div class="xpfill" id="xpFill"></div></div>
+		</div>
+		<div class="pick-line" id="pickLine"></div>
 		<div class="offer-row" id="offerRow"></div>
-		<div class="standing-pick">
-			常驻定向 lane:
-			<span class="lane-chip on" data-lane="RA">复活苏醒</span>
-			<span class="lane-chip" data-lane="BE">信徒放逐</span>
-			<span class="lane-chip" data-lane="CU">诅咒</span>
-			<span class="lane-chip" data-lane="GR">埋葬</span>
+		<div class="idle-box" id="idleBox">
+			<div class="hint">商店页 (Y0) — 点下面模拟打完一局, 直达本页</div>
+			<button class="sim-btn" id="simBtn">模拟下一局</button>
+			<div class="hint" id="simHint"></div>
 		</div>
-		<div class="tray-label">本次解锁</div>
-		<div class="tray" id="tray"></div>
-		<div class="stage-foot">
-			<button class="start-btn" id="startBtn" disabled>开始下一局</button>
+		<div class="choice-row" id="choiceRow">
+			<button class="sim-btn" id="btnContinue">继续本轮 (无尽)</button>
+			<button class="sim-btn" id="btnStop">结束并开包</button>
 		</div>
-		<div class="ritual" id="ritual"><div class="ritual-box" id="ritualBox"></div></div>
+		<div class="confirm-solo-row" id="soloRow">
+			<button class="sim-btn" id="soloBtn">确 认</button>
+		</div>
+		<div class="grad-panel" id="gradPanel">
+			<div class="grad-title">毕业 · 全收集纪念</div>
+			<div class="grad-chips" id="gradChips"></div>
+			<div class="note">所有卡池耗尽, 卡包退场; 内容版本注入新池时复活。</div>
+			<button class="sim-btn" id="gradBtn">确 认</button>
+		</div>
+		<button class="opt-btn" id="optBtn" title="设置 (S3 弹窗不在本 demo 范围)">❚❚</button>
+		<div class="exit-note" id="exitNote"></div>
+		<div class="reveal" id="reveal">
+			<div id="spreadHost"></div>
+			<button class="confirm-btn dim" id="confirmBtn">确 认</button>
+			<div class="tip" id="tip"></div>
+		</div>
 	</div>
 </section>
 
 <section>
 	<h2>Controls</h2>
 	<div class="controls">
-		<label>g 金档概率 <span class="val" id="vG"></span><input type="range" id="pG" min="0" max="100" value="33"></label>
-		<label>p_gold 金档定向 Rare 概率 <span class="val" id="vPg"></span><input type="range" id="pPg" min="0" max="100" value="75"></label>
-		<label>K 随机行宽 <span class="val" id="vK"></span><input type="range" id="pK" min="2" max="4" value="3"></label>
-		<label>ritualDur 开包时长 ms <span class="val" id="vDur"></span><input type="range" id="pDur" min="120" max="800" value="260"></label>
-		<label>stagger 逐卡间隔 ms <span class="val" id="vStg"></span><input type="range" id="pStg" min="30" max="200" value="70"></label>
-		<label>flyDur 逐卡飞行 ms <span class="val" id="vFly"></span><input type="range" id="pFly" min="200" max="900" value="420"></label>
-		<label>metaChance 行内升级包概率 % <span class="val" id="vMeta"></span><input type="range" id="pMeta" min="0" max="100" value="25"></label>
-		<label>tier tint 对比 <span class="val" id="vTint"></span><input type="range" id="pTint" min="0" max="1" value="0"></label>
-		<label>G 局数预览 <span class="val" id="vGset"></span><input type="range" id="pGset" min="1" max="30" value="1"></label>
+		<label>q 金包概率 / 行内 offer<span class="badge">待拍板</span><span class="val" id="vQ"></span><input type="range" id="pQ" min="0" max="30" value="13"></label>
+		<label>p 定向基础概率 (G1 起; 每 0.125 升级上限 1.0)<span class="val" id="vP"></span><input type="range" id="pP" min="50" max="100" value="75"></label>
+		<label>loss_xp 每败经验<span class="badge">待拍板</span><span class="val" id="vLx"></span><input type="range" id="pLx" min="0" max="100" value="25"></label>
+		<label>slope 门槛斜率 need(n)=1+floor(slope·(n-1))<span class="badge">待拍板</span><span class="val" id="vSl"></span><input type="range" id="pSl" min="0" max="50" value="25"></label>
+		<label>K 行宽 (proposed 3)<span class="val" id="vK"></span><input type="range" id="pK" min="2" max="4" value="3"></label>
+		<label>metaChance 升级卡占位概率<span class="badge">待拍板</span><span class="val" id="vMc"></span><input type="range" id="pMc" min="0" max="33" value="10"></label>
+		<label>战斗胜率 (局模拟)<span class="val" id="vWr"></span><input type="range" id="pWr" min="30" max="90" value="60"></label>
+		<label>enlarge 摊开放大<span class="val" id="vEn"></span><input type="range" id="pEn" min="100" max="150" value="120"></label>
+		<label>spreadGap 摊开卡距<span class="val" id="vGap"></span><input type="range" id="pGap" min="60" max="160" value="108"></label>
+		<label>flyDur 飞行时长 ms<span class="val" id="vFly"></span><input type="range" id="pFly" min="200" max="800" value="420"></label>
+		<label>stagger 逐卡间隔 ms<span class="val" id="vStg"></span><input type="range" id="pStg" min="30" max="200" value="70"></label>
+		<label>confirmStagger 确认飞散间隔 ms<span class="val" id="vCs"></span><input type="range" id="pCs" min="40" max="120" value="60"></label>
+		<label class="checks">金包附加名<span class="badge">待拍板</span><input type="checkbox" id="cGoldName" checked></label>
+		<label class="checks">里程碑解锁牌<span class="badge">待拍板</span><input type="checkbox" id="cTile" checked></label>
+		<label class="checks">已存敌方卡组 (G8 起)<input type="checkbox" id="cSaved"></label>
+		<label class="checks">无尽模式 (声明方向, phasing open)<span class="badge">待拍板</span><input type="checkbox" id="cEndless"></label>
+		<label>G 预览 (快进重放至第 G 局)<span class="val" id="vGset"></span><input type="range" id="pGset" min="0" max="40" value="0"></label>
 	</div>
 	<div class="btn-row">
 		<button class="ctl-btn" id="rerollBtn">重掷本行</button>
-		<button class="ctl-btn" id="resetBtn">重置账号(回 G1 / 默认开17)</button>
+		<button class="ctl-btn" id="resetBtn">重置账号 (回 G0 / 32 默认开)</button>
 		<button class="ctl-btn" id="specBtn">导出 spec</button>
 	</div>
-	<p class="note">Ladder (fixed, economy doc §6): G2 定向解锁 / G6 包容3 / G20 双选 / ~G27 毕业. Meta-pack frequency is a TBD knob (economy doc §8) - exposed here as metaChance. Enemy-deck packs are out of demo scope (need saved decks).</p>
+	<p class="note" id="ladderNote"></p>
+	<p class="note">卡池: 113 张全库, 32 Common 全默认开, 拉取池 81 (56U+25R), 卡包永不含 Common。定向 10 种 = 4 家族(复活苏醒23/信徒放逐14/诅咒19/埋葬18) + 5 机制(遗言7/强化8/强化反应4/多次攻击5/被动17) + 升级件11; 纯混合杂余 3 张。包规则(§4): 1 定向位 + (容量-1) 全局混合位, 包内与同局末各拾取间不重复(开包时对当时未持有集合投点)。里程碑: G1 定向包上线 / G2 金包上线(待拍板) / G4 第3卡组位+上限11 / G6 上限12 / G8 第4卡组位+敌方卡组包 / G10 上限13 / G20 上限14 / ~G28 毕业。</p>
 	<textarea id="specOut" readonly></textarea>
 </section>
 
 <script>
-	// ---------------------------------------------------------- pool model
-	// From tools/outputs/outer_loop_pool_spec.json (Notion-derived, 2026-11-29).
-	// Pull pool = 96: lanes (family) + rest (mixed-only). Default-open 17 is
-	// outside the pull pool.
-	var LANES = {
-		RA: { name: "复活苏醒", C: 9, U: 18, R: 5 },
-		BE: { name: "信徒放逐", C: 1, U: 5, R: 5 },
-		CU: { name: "诅咒", C: 2, U: 8, R: 3 },
-		GR: { name: "埋葬", C: 3, U: 7, R: 3 }
-	};
-	var REST = { U: 18, R: 9 };
-	var DEFAULT_OPEN = 17;
-	var GRAD_G = 27;
-	var LADDER = {
-		2: "定向解锁:卡包+敌卡组包+档位上线",
-		4: "第3卡组卡位 + 卡组上限11",
-		6: "包容3 + 卡组上限12",
-		8: "第4卡组卡位",
-		10: "卡组上限13",
-		15: "统计面板解锁",
-		20: "双选(每局两包) + 卡组上限14"
-	};
-	var META_ENTRIES = ["重掷本行刷新", "起始HP上限+", "起始资金+", "offer行宽 K+1"];
+	// ============================================================ data
+	// 81 non-Common cards (the pull pool) from tools/outputs/unity_cards_40_current.json.
+	// i=cardTypeID, n=displayName, r=1 Uncommon / 2 Rare, a=printedAttack, ct=cardType,
+	// d=cardDesc (tag placeholders resolved to display names), k=kind memberships.
+	var CARDS = [{"i":"AWAKENED_REAPER","n":"洗衣机众","r":1,"a":"2","ct":"Creature","d":"攻击;苏醒:埋葬 1 敌方","k":["RA","GR"]},{"i":"BATTLE_HORN","n":"升华","r":2,"a":"0","ct":"None","d":"本回合友方实体攻击次数 +1","k":["MIXED"]},{"i":"COMBO_GRANTER","n":"多面头","r":1,"a":"1","ct":"Creature","d":"攻击;本回合 1 友方实体攻击次数+1","k":["MIXED"]},{"i":"COMBO_STARTER","n":"人面甲虫","r":1,"a":"1","ct":"Creature","d":"攻击;强化反应:攻击次数 +1","k":["强化反应"]},{"i":"CURSE_EATER","n":"人头人","r":1,"a":"0","ct":"Creature","d":"攻击;攻击力=敌方诅咒攻击力","k":["CU"]},{"i":"CURSE_GARDENER","n":"强行开启的门","r":1,"a":"0","ct":"None","d":"强化 1 敌方诅咒;复活 1敌方诅咒","k":["RA","CU"]},{"i":"CURSE_SUMMONER","n":"窒息","r":1,"a":"0","ct":"None","d":"复活 1 敌方诅咒;每回合一次,复活1 友方","k":["RA","CU"]},{"i":"CURSE_THIRST_BEAST_4.0","n":"噬咒兽","r":1,"a":"2","ct":"Creature","d":"敌方诅咒揭晓时:复活自身;攻击","k":["RA","CU"]},{"i":"CURSE_THIRST_SHAMAN_4.0","n":"落寞小丑","r":1,"a":"0","ct":"None","d":"敌方诅咒每有 1 攻击力:强化1 友方实体","k":["CU","强化"]},{"i":"DEATHBED_GRANT","n":"挣扎","r":1,"a":"0","ct":"None","d":"被动:友方实体被埋葬时:该友方实体攻击","k":["GR","被动"]},{"i":"DEATHBED_PORTER","n":"伞菇人","r":1,"a":"2","ct":"Creature","d":"攻击;遗言:攻击;复活 1 友方现象","k":["遗言"]},{"i":"DECIMATION","n":"继承者","r":2,"a":"2","ct":"Creature","d":"埋葬 4 友方,本回合每埋葬过1 友方,埋葬数 -1;攻击","k":["GR","多次攻击"]},{"i":"DETERIORATION_4.0","n":"诅咒加深","r":1,"a":"0","ct":"None","d":"强化 2 敌方诅咒;敌方诅咒每有3 攻击力:再强化 1","k":["CU"]},{"i":"DOOM_HERALD","n":"内心的黑暗","r":1,"a":"0","ct":"Creature","d":"攻击;复活 1 攻击力最高敌方;强化3 敌方诅咒","k":["RA","CU"]},{"i":"DUO_REVIVER","n":"高等复活","r":2,"a":"0","ct":"None","d":"每回合一次,复活 2 友方✦✦卡","k":["RA"]},{"i":"EULOGIST","n":"转角的邀请","r":1,"a":"2","ct":"Creature","d":"埋葬 1 张tag为[遗言]的友方卡;攻击","k":["GR"]},{"i":"EXILE_BERSERKER","n":"火人","r":1,"a":"1","ct":"Creature","d":"攻击;本回合每放逐过 3 友方,本回合攻击次数+1","k":["BE"]},{"i":"FINAL_ESCORT","n":"蘑菇人","r":1,"a":"1","ct":"Creature","d":"攻击;遗言:回合结束前:复活1 墓地最高攻击力友方实体","k":["RA","遗言"]},{"i":"FLURRY_REVIVER","n":"狂乱复活","r":1,"a":"0","ct":"None","d":"复活 1 攻击次数最多友方实体","k":["RA"]},{"i":"FUNERAL_WILL","n":"散发香气的电梯","r":1,"a":"0","ct":"None","d":"埋葬卡组顶 2 卡;遗言:复活1 友方到末尾","k":["RA","遗言"]},{"i":"GRAVE_GIANT","n":"招魂者","r":1,"a":"0","ct":"Creature","d":"攻击力=墓地友方数量;攻击","k":["MIXED"]},{"i":"GRAVE_MILLER","n":"堆积的死亡通知","r":2,"a":"2","ct":"Creature","d":"攻击;埋葬 2 友方;埋葬卡组顶5 卡","k":["GR"]},{"i":"GRAVE_PUPPETEER","n":"无法安眠的夜晚","r":1,"a":"0","ct":"None","d":"墓地 1 友方实体攻击;墓地无则埋葬1 [遗言]友方卡","k":["GR"]},{"i":"GRAVE_ROBBER","n":"邀请的小丑","r":1,"a":"0","ct":"Creature","d":"复活 1 攻击力最高敌方;攻击力变为该卡攻击力;攻击","k":["RA"]},{"i":"GRAVE_TOGETHER_4.0","n":"阁楼怪物","r":1,"a":"1","ct":"Creature","d":"攻击;埋葬 1 友方;埋葬 2敌方","k":["GR"]},{"i":"HEXBLADE","n":"香烟","r":1,"a":"0","ct":"Creature","d":"攻击;每有 1 攻击力,强化 1敌方诅咒","k":["CU"]},{"i":"KINGSLAYER","n":"地下室怪物","r":1,"a":"0","ct":"None","d":"埋葬 1 攻击力最高敌方;每回合一次,复活 1 友方","k":["RA","GR"]},{"i":"LAST_RITES","n":"真菌城市","r":2,"a":"0","ct":"None","d":"遗言:触发所有在墓地友方的遗言","k":["遗言"]},{"i":"MASS_REVIVER","n":"大量复活","r":2,"a":"0","ct":"None","d":"每回合一次,复活 3 友方✦卡","k":["RA"]},{"i":"MASS_SACRIFICE","n":"转化者","r":2,"a":"0","ct":"None","d":"埋葬所有友方;每埋葬 1 友方,生成1 信徒","k":["BE","GR"]},{"i":"MILLBLADE","n":"切割的小丑","r":2,"a":"2","ct":"Creature","d":"攻击;每有 1 攻击力,埋葬卡组顶1 卡","k":["GR"]},{"i":"MIMIC_BLADE","n":"模仿者","r":1,"a":"0","ct":"Creature","d":"攻击力=友方最高攻击力;攻击","k":["多次攻击"]},{"i":"NECROMANCER","n":"多重复活","r":2,"a":"0","ct":"None","d":"苏醒:复活 1 友方;每回合一次,复活 1 友方","k":["RA"]},{"i":"QUAD_STRIKER","n":"狂人","r":2,"a":"1","ct":"Creature","d":"攻击","k":["多次攻击"]},{"i":"REANIMATOR","n":"爬行人","r":1,"a":"0","ct":"Creature","d":"攻击;攻击力=本回合复活友方数","k":["RA"]},{"i":"RELIC_ATTACK_BURIAL","n":"额外的关心","r":1,"a":"0","ct":"None","d":"被动:友方每次攻击时,埋葬卡组顶1 卡","k":["GR","被动"]},{"i":"RELIC_ATTACK_HEX","n":"饲咒","r":2,"a":"0","ct":"None","d":"被动:友方攻击时,强化 1 敌方诅咒","k":["CU","被动"]},{"i":"RELIC_BLOOD_PACT","n":"契约","r":2,"a":"0","ct":"None","d":"被动:友方攻击不再造成伤害,而是强化等量敌方诅咒","k":["CU","被动"]},{"i":"RELIC_CHAIN_BURIAL","n":"死亡通知","r":1,"a":"0","ct":"None","d":"被动:每次友方被埋葬时,埋葬卡组顶1 卡","k":["GR","被动"]},{"i":"RELIC_CURSE_GRAVE","n":"沉没","r":1,"a":"0","ct":"None","d":"被动:敌方诅咒揭晓时,埋葬1 敌方","k":["CU","GR","被动"]},{"i":"RELIC_CURSE_HASTE","n":"恶化","r":2,"a":"0","ct":"None","d":"被动:敌方诅咒攻击次数 +1","k":["CU","被动"]},{"i":"RELIC_CURSE_REVIVAL","n":"响应复活","r":1,"a":"0","ct":"None","d":"被动:敌方诅咒揭晓时,每回合三次,复活1 友方","k":["RA","CU","被动"]},{"i":"RELIC_DEATH_KNELL","n":"真菌爆发","r":2,"a":"0","ct":"None","d":"被动:友方苏醒时:触发其遗言","k":["RA","遗言","被动"]},{"i":"RELIC_GRAVE_CURSE","n":"骷髅诅咒","r":1,"a":"0","ct":"None","d":"被动:敌方诅咒攻击力=墓地友方卡数量","k":["CU","被动"]},{"i":"RELIC_GRAVE_LORD","n":"骨孩","r":2,"a":"0","ct":"None","d":"被动:墓地中的友方实体攻击力+1","k":["被动"]},{"i":"RELIC_HIVE","n":"以血布道","r":2,"a":"0","ct":"None","d":"被动:友方攻击时,生成 1 信徒","k":["BE","被动"]},{"i":"RELIC_RIFT_OVERRIDE","n":"伪信徒","r":2,"a":"0","ct":"None","d":"被动:友方信徒效果变为:复活1 敌方诅咒;放逐自身","k":["RA","BE","CU","被动"]},{"i":"RELIC_TALLY","n":"水下的异动","r":1,"a":"0","ct":"None","d":"被动:回合结束前:本回合每埋葬1 友方,强化 1 敌方诅咒","k":["CU","GR","被动"]},{"i":"RELIC_TRAINER","n":"禁药","r":1,"a":"0","ct":"None","d":"被动:回合开始:强化 1 攻击力最低友方实体","k":["强化","被动"]},{"i":"RELIC_WHITE_BANNER","n":"计划者","r":1,"a":"0","ct":"None","d":"被动:回合开始:置顶 1 友方攻击力最高实体","k":["被动"]},{"i":"REVIVE_SUMMONER","n":"见证人","r":1,"a":"0","ct":"None","d":"生成 1 信徒;每回合一次,复活 1 友方","k":["RA","BE"]},{"i":"REVIVING_STRIKER","n":"蘑菇狂人","r":2,"a":"1","ct":"Creature","d":"攻击;遗言:攻击次数 +1,复活自身","k":["遗言"]},{"i":"RIFT_GUIDE_4.0","n":"手术","r":1,"a":"0","ct":"None","d":"放逐 1 友方信徒: 埋葬 2敌方现象","k":["BE","GR"]},{"i":"RIFT_HATCHERY","n":"黑弥撒","r":1,"a":"0","ct":"None","d":"生成 3 信徒;回合开始:埋葬自身","k":["BE","GR"]},{"i":"RIFT_MEDIUM","n":"信徒的变形","r":1,"a":"0","ct":"None","d":"生成 2 信徒;苏醒:复活 1友方","k":["RA","BE"]},{"i":"RIFT_PRIEST","n":"施洗者","r":1,"a":"0","ct":"None","d":"生成 2 信徒;强化 1 友方实体","k":["BE","强化"]},{"i":"RIFT_REAPER","n":"圣骸","r":2,"a":"0","ct":"None","d":"放逐所有信徒,每放逐 1,强化1 友方实体","k":["BE","强化"]},{"i":"RIFT_REVIVER","n":"监视者","r":1,"a":"0","ct":"None","d":"放逐 1 友方信徒: 每回合两次,复活 2 友方现象","k":["RA","BE"]},{"i":"RIFT_STRIKER","n":"监督者","r":1,"a":"1","ct":"Creature","d":"攻击;生成 1 信徒","k":["BE","多次攻击"]},{"i":"SACRIFICE_WEAKEST","n":"蜕皮","r":1,"a":"0","ct":"None","d":"埋葬 1 攻击力最低友方实体;强化1 该卡","k":["GR","强化"]},{"i":"SLIME_4.0","n":"分裂人","r":2,"a":"2","ct":"Creature","d":"攻击;遗言:复制自身","k":["遗言"]},{"i":"SNOWBALL","n":"恶魔","r":1,"a":"1","ct":"Creature","d":"攻击;强化反应:强化自身 1","k":["强化","强化反应","多次攻击"]},{"i":"SOUL_TRADER","n":"小型复活","r":1,"a":"0","ct":"None","d":"埋葬 1 友方;每回合一次,复活2 友方","k":["RA","GR"]},{"i":"SWARM_CURSER","n":"唱诗班","r":2,"a":"0","ct":"None","d":"生成 1 信徒;每有 1 友方信徒,强化1 敌方诅咒","k":["BE","CU"]},{"i":"SWARM_QUEEN","n":"传教徒","r":2,"a":"2","ct":"Creature","d":"攻击;每有 1 攻击力,生成 1信徒","k":["BE"]},{"i":"UNDYING_WARRIOR","n":"雪糕筒人","r":1,"a":"2","ct":"Creature","d":"攻击;强化反应:复活自身","k":["RA","强化反应"]},{"i":"UNFINISHED_ROBOT_4.0","n":"电锯人","r":2,"a":"0","ct":"Creature","d":"攻击;攻击力翻倍","k":["强化"]},{"i":"UTILITY_CREATURES_1","n":"实体化","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, 25% 概率只掷出实体卡","k":["UTILITY"]},{"i":"UTILITY_HALFPRICE_1","n":"精明","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, 必出 1件半价商品","k":["UTILITY"]},{"i":"UTILITY_ODDS_2","n":"自审","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, 25% 概率多出1 商店被动卡","k":["UTILITY"]},{"i":"UTILITY_OPTION_1","n":"明晰","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, 商店货架+1","k":["UTILITY"]},{"i":"UTILITY_SLOT_R","n":"癫狂","r":2,"a":"0","ct":"None","d":"被动: 不占用卡位,  25% 概率:多出1 ✦✦✦卡","k":["UTILITY"]},{"i":"UTILITY_SLOT_U_2","n":"升级","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, 每次生成货架必出1 张✦✦卡","k":["UTILITY"]},{"i":"UTILITY_SPELLS_1","n":"窥探","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位,  25% 概率:只掷出现象卡","k":["UTILITY"]},{"i":"UTILITY_TAG_AWAKEN","n":"清醒","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, 25% 概率:多出1 张[苏醒]卡","k":["UTILITY"]},{"i":"UTILITY_TAG_CURSE","n":"增生","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, 25% 概率:多出1 张[诅咒]卡","k":["UTILITY"]},{"i":"UTILITY_TAG_REVIVE","n":"感染","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, 25% 概率:多出1 张[复活]卡","k":["UTILITY"]},{"i":"UTILITY_WEIGHT_R","n":"迭代","r":1,"a":"0","ct":"None","d":"被动: 不占用卡位, ✦✦✦卡的出货权重×2","k":["UTILITY"]},{"i":"WEAKENING_FIELD","n":"噩梦","r":1,"a":"0","ct":"None","d":"所有实体本回合攻击力 -1","k":["CU"]},{"i":"WEAPON_SPIRIT_4.0","n":"再整合","r":2,"a":"0","ct":"None","d":"被动:友方被强化时:强化 1该友方","k":["强化","强化反应","被动"]},{"i":"WOKEN_HEX","n":"螳螂人","r":1,"a":"0","ct":"None","d":"强化 1 敌方诅咒;苏醒:强化2 敌方诅咒","k":["RA","CU"]}];
 
-	// --------------------------------------------------------------- state
-	// Created BEFORE the controls section initializes: the G-preview slider's
-	// apply callback writes state.g at init time.
-	var state = freshState();
+	// Tag display names / tooltip descriptions = the real StringSO values
+	// (Assets/SORefs/Strings/TagNames, TagTooltips).
+	var TAG = {
+		Revive: { n: "复活", d: "从墓地复活卡牌的效果" },
+		Awaken: { n: "苏醒", d: "被复活时触发效果" },
+		Believer: { n: "信徒", d: "生成或增益[信徒]的效果" },
+		Exile: { n: "放逐", d: "将卡牌移出对局的效果" },
+		Curse: { n: "诅咒", d: "给予或利用诅咒的效果" },
+		Bury: { n: "埋葬", d: "与埋葬(送入牌组底部)相关的效果" },
+		DeathRattle: { n: "遗言", d: "被埋葬时触发效果" },
+		Enhance: { n: "强化", d: "强化卡牌(攻击力等)的效果" },
+		EnhanceReaction: { n: "强化反应", d: "卡牌被强化时触发的反应" },
+		MultiAttack: { n: "多次攻击", d: "一次攻击分为多段造成伤害" },
+		Passive: { n: "被动", d: "在场期间持续生效的效果" }
+	};
+	// kind id -> tag keys (for tooltips); family lanes are tag unions (economy doc 14).
+	var KIND_TAGS = { RA: ["Revive", "Awaken"], BE: ["Believer", "Exile"], CU: ["Curse"], GR: ["Bury"],
+		"遗言": ["DeathRattle"], "强化": ["Enhance"], "强化反应": ["EnhanceReaction"],
+		"多次攻击": ["MultiAttack"], "被动": ["Passive"], UTILITY: [] };
+
+	var KIND_LIST = [
+		["RA", "复活苏醒"], ["BE", "信徒放逐"], ["CU", "诅咒"], ["GR", "埋葬"],
+		["遗言", "遗言"], ["强化", "强化"], ["强化反应", "强化反应"], ["多次攻击", "多次攻击"],
+		["被动", "被动"], ["UTILITY", "升级件"]
+	];
+	var ENEMY_KIND = { id: "ENEMY", name: "敌方卡组" };
+
+	// Fixed ladder (economy doc 6.1). G1 (directed live) is the baseline and never announces;
+	// the first announceable rung is G2 (the gold pack going live).
+	var LADDER = {
+		2: "金包上线:定向位必出一张 Rare",
+		4: "第 3 卡组卡位 + 卡组上限 11",
+		6: "卡组上限 12",
+		8: "第 4 卡组卡位 + 敌方卡组卡包上线",
+		10: "卡组上限 13",
+		20: "卡组上限 14"
+	};
+
+	var WIN_CON = 6, HEARTS = 3, TOTAL_POOL = 113, DEFAULT_OPEN = 32;
+
+	// ========================================================== params
+	var params = {
+		q: 0.13, pBase: 0.75, lossXp: 0.25, slope: 0.25, endlessMult: 1.5,
+		K: 3, metaChance: 10, winrate: 0.6,
+		flyDur: 420, stagger: 70, confirmStagger: 60, spreadGap: 108, enlarge: 1.2,
+		goldName: true, unlockTile: true, savedDeck: false, endless: false
+	};
+
+	// =========================================================== state
+	var state;
 	function freshState() {
 		return {
-			g: 1,
-			standingLane: "RA",
-			owned: { RA: { C: 0, U: 0, R: 0 }, BE: { C: 0, U: 0, R: 0 }, CU: { C: 0, U: 0, R: 0 }, GR: { C: 0, U: 0, R: 0 } },
-			ownedRest: { U: 0, R: 0 },
-			row: [],
-			picksLeft: 0,
-			claimsDone: 0
+			games: 0,          // concluded runs (milestone counter; rolls read the NEW count)
+			careerXP: 0,
+			picksGrantedTotal: 0, // career pick index (pack size keys to it, not to games)
+			owned: {},         // cardTypeID -> true (the 32 Commons are implicit default-open)
+			metaDirected: 0,   // global +0.125 purchases
+			metaXpTier: 0,
+			savedDeckIds: [],
+			run: null,         // {wins, losses, victory, endless} of the concluded run being settled
+			granted: 0,        // picks granted by THIS run-end
+			pickIdx: 0,        // 0-based index inside this run-end's pick queue
+			row: null,         // current offer row (rolled kinds; packs materialize at claim time)
+			tileShown: false,
+			busy: false
 		};
 	}
+	// Initialize BEFORE the controls section binds: the pP slider's display callback
+	// reads directedP() -> state (same init-order lesson as the 12-04 demo).
+	state = freshState();
 
-	// ------------------------------------------------------------- helpers
-	function laneOwned(lane) { var o = state.owned[lane]; return o.C + o.U + o.R; }
-	function laneTotal(lane) { var l = LANES[lane]; return l.C + l.U + l.R; }
-	function laneUnowned(lane) { return laneTotal(lane) - laneOwned(lane); }
-	function laneUnownedByRarity(lane) {
-		var l = LANES[lane], o = state.owned[lane];
-		return { C: l.C - o.C, U: l.U - o.U, R: l.R - o.R };
+	// ================================================== economy helpers
+	function need(n) { return 1 + Math.floor(params.slope * (n - 1)); }
+	var cumCache = [0];
+	function cumT(n) { while (cumCache.length <= n) cumCache.push(cumCache[cumCache.length - 1] + need(cumCache.length)); return cumCache[n]; }
+	function xpMult() { return 1 + 0.10 * state.metaXpTier; }
+	function calcRunXp(run) {
+		var wins = Math.min(run.wins, WIN_CON);
+		var endlessWins = Math.max(0, run.wins - WIN_CON);
+		return (wins + endlessWins * params.endlessMult + run.losses * params.lossXp) * xpMult();
 	}
-	function restUnownedByRarity() { return { C: 0, U: REST.U - state.ownedRest.U, R: REST.R - state.ownedRest.R }; }
-	function pullUnownedCount() {
-		var n = 0;
-		for (var lane in LANES) n += laneUnowned(lane);
-		var r = restUnownedByRarity();
-		return n + r.U + r.R;
+	function directedP() { return Math.min(1, params.pBase + 0.125 * state.metaDirected); }
+	function goldLive() { return state.games >= 2 && unownedRares().length > 0; }
+	function enemyLive() { return params.savedDeck && state.games >= 8 && enemyPool().length > 0; }
+	function allUnowned() { return CARDS.filter(function (c) { return !state.owned[c.i]; }); }
+	function unownedCount() { return allUnowned().length; }
+	function unownedRares() { return allUnowned().filter(function (c) { return c.r === 2; }); }
+	function kindPool(kindId) {
+		if (kindId === ENEMY_KIND.id) return enemyPool();
+		return CARDS.filter(function (c) { return !state.owned[c.i] && c.k.indexOf(kindId) >= 0; });
 	}
-	function pullUnownedByRarity() {
-		var acc = { C: 0, U: 0, R: 0 };
-		for (var lane in LANES) {
-			var u = laneUnownedByRarity(lane);
-			acc.C += u.C; acc.U += u.U; acc.R += u.R;
+	function enemyPool() { return state.savedDeckIds.filter(function (id) { return !state.owned[id]; }); }
+	function availKinds() {
+		var ks = KIND_LIST.filter(function (k) { return kindPool(k[0]).length > 0; }).map(function (k) { return { id: k[0], name: k[1] }; });
+		if (enemyLive()) ks.push(ENEMY_KIND);
+		return ks;
+	}
+	// Pack size keys to the CURRENT pick's career index (picks 1-5 open 2, later 3),
+	// not to picksGrantedTotal which already includes this run-end's whole queue.
+	function packSize() {
+		var careerIdx = state.picksGrantedTotal - state.granted + state.pickIdx + 1;
+		return careerIdx <= 5 ? 2 : 3;
+	}
+	function collectionCount() { return DEFAULT_OPEN + Object.keys(state.owned).length; }
+
+	// -------------------------------------------------------- run sim
+	function simRun() {
+		var wins = 0, losses = 0;
+		while (wins < WIN_CON && losses < HEARTS) {
+			if (Math.random() < params.winrate) wins++; else losses++;
 		}
-		var r = restUnownedByRarity();
-		acc.U += r.U; acc.R += r.R;
-		return acc;
+		return { wins: wins, losses: losses, victory: wins >= WIN_CON, endless: false };
 	}
-	function ownedTotal() {
-		var n = DEFAULT_OPEN;
-		for (var lane in LANES) n += laneOwned(lane);
-		return n + state.ownedRest.U + state.ownedRest.R;
-	}
-	function rnd() { return Math.random(); }
-	function pickUniform(list) { return list[Math.floor(rnd() * list.length)]; }
-	function pickRarityWeighted(byRarity) {
-		// Natural distribution: uniform over unowned CARDS = rarity weighted by
-		// each rarity's unowned count.
-		var total = byRarity.C + byRarity.U + byRarity.R;
-		if (total <= 0) return null;
-		var roll = rnd() * total;
-		if ((roll -= byRarity.R) < 0) return "R";
-		if ((roll -= byRarity.U) < 0) return "U";
-		return "C";
-	}
-
-	// ------------------------------------------------------------ roll row
-	function ladderFor(g) { return { size: g >= 6 ? 3 : 2, directed: g >= 2, doublePick: g >= 20 }; }
-
-	function rollCardPack(lane, cfg) {
-		// Unified pack rule (economy doc §4): 1 directed slot from the lane
-		// pool + (size-1) global mixed slots, uniform, in-pack no-repeat.
-		var directed = laneUnownedByRarity(lane);
-		var rarity;
-		var gold = false;
-		if (directed.R > 0 && rnd() < params.g) {
-			// Gold: only offered while the directed pool holds unowned Rares.
-			gold = true;
-			rarity = rnd() < params.pGold ? "R" : pickRarityWeighted(directed);
-		} else {
-			rarity = pickRarityWeighted(directed);
+	function endlessExtend(run) {
+		// Declared direction (economy doc 6.3): stronger opponents past the 6th win.
+		// Demo shorthand: one press plays the extension to 3 hearts at a decaying winrate
+		// (-6 points per endless combat, floor 20%); the real design stops voluntarily
+		// after every combat ([结束并开包]) - phasing is open (16.11).
+		var wins = run.wins, losses = run.losses, wr = params.winrate - 0.06;
+		while (losses < HEARTS) {
+			if (Math.random() < Math.max(0.2, wr)) { wins++; wr -= 0.06; } else losses++;
 		}
-		if (rarity == null) return null; // lane fully owned -> pack type leaves the row
-		var cards = [{ lane: lane, rarity: rarity, gold: gold }];
-		var pool = pullUnownedByRarity();
-		var taken = {};
-		taken[lane + rarity] = (taken[lane + rarity] || 0) + 1;
-		while (cards.length < cfg.size) {
-			var mixed = pickRarityWeighted(pool);
-			if (mixed == null) break;
-			cards.push({ lane: null, rarity: mixed, gold: false, mixed: true });
-			pool[mixed]--;
-		}
-		return cards;
+		return { wins: wins, losses: losses, victory: false, endless: true };
 	}
 
-	function rollOfferRow() {
-		var cfg = ladderFor(state.g);
-		var row = [];
-		if (pullUnownedCount() <= 0) { state.row = row; return; } // graduation
-		if (cfg.directed) {
-			var lanes = Object.keys(LANES).filter(function (l) { return laneUnowned(l) > 0; });
-			var usedLanes = {};
-			for (var i = 0; i < params.K; i++) {
-				if (lanes.length === 0) break;
-				if (params.metaChance > 0 && rnd() * 100 < params.metaChance) {
-					row.push({ type: "meta", entries: META_ENTRIES.slice() });
+	// ------------------------------------------------------- row roll
+	function rollMetaEffect() {
+		return Math.random() < 0.5
+			? { id: "dir", name: "定向增强", desc: "全部 offer 的定向概率 +0.125 (上限 1.0)" }
+			: { id: "xp", name: "经验增益", desc: "每局获得的经验 +10% (可叠)" };
+	}
+	function rollRow() {
+		var row = [], used = {}, goldUsed = false;
+		for (var i = 0; i < params.K; i++) {
+			if (unownedCount() > 0 && Math.random() * 100 < params.metaChance) {
+				row.push({ t: "meta", effect: rollMetaEffect() });
+				continue;
+			}
+			var r = Math.random();
+			var q = goldLive() ? params.q : 0;
+			if (r < q && !goldUsed) { row.push({ t: "gold" }); goldUsed = true; continue; }
+			if (r < q + Math.min(directedP(), 1 - q)) {
+				var ks = availKinds().filter(function (k) { return !used[k.id]; });
+				if (ks.length > 0) {
+					var k = ks[Math.floor(Math.random() * ks.length)];
+					used[k.id] = true;
+					row.push({ t: "directed", kind: k.id, name: k.name });
 					continue;
 				}
-				// Distinct lane per row slot: duplicate directed-pool packs in one
-				// row read as a bug; draw without replacement.
-				var avail = lanes.filter(function (l) { return !usedLanes[l]; });
-				if (avail.length === 0) avail = lanes;
-				var lane = pickUniform(avail);
-				usedLanes[lane] = true;
-				var cards = rollCardPack(lane, cfg);
-				if (cards) row.push({ type: "cards", lane: lane, cards: cards });
 			}
-			// Standing directed pack (lane commitment anchor, economy doc §4.6).
-			if (laneUnowned(state.standingLane) > 0) {
-				var cards = rollCardPack(state.standingLane, cfg);
-				if (cards) row.push({ type: "cards", lane: state.standingLane, cards: cards, standing: true });
-			}
-		} else {
-			// Before G2: pure-mixed packs only (the degenerate f=0 pack).
-			for (var j = 0; j < params.K; j++) {
-				var cards2 = [];
-				var pool2 = pullUnownedByRarity();
-				for (var s = 0; s < cfg.size && pullUnownedCount() > 0; s++) {
-					var mx = pickRarityWeighted(pool2);
-					if (mx == null) break;
-					cards2.push({ lane: null, rarity: mx, gold: false, mixed: true });
-					pool2[mx]--;
-				}
-				if (cards2.length > 0) row.push({ type: "cards", lane: null, cards: cards2, pureMixed: true });
-			}
+			row.push({ t: "mixed" });
 		}
-		state.row = row;
-		state.picksLeft = cfg.doublePick ? 2 : 1;
-		state.claimsDone = 0;
+		return row;
+	}
+	function pickFrom(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+	// Pack contents materialize AT CLAIM TIME against the then-current unowned set
+	// (no-repeat inside a pack and across the picks of one run-end, economy doc 4.4).
+	// A directed/gold pool that went empty between roll and claim degenerates to a
+	// mixed fill instead of producing an undefined card; meta offers never materialize.
+	function materialize(offer) {
+		if (offer.t === "meta") return [];
+		var size = packSize(), picked = [];
+		if (offer.t === "gold" && unownedRares().length > 0) {
+			picked.push(pickFrom(unownedRares()));   // directed slot: wildcard Rare
+		} else if (offer.t === "directed" && kindPool(offer.kind).length > 0) {
+			picked.push(pickFrom(kindPool(offer.kind))); // directed slot: natural U/R
+		}
+		var avail = allUnowned().filter(function (c) { return picked.indexOf(c) < 0; });
+		while (picked.length < size && avail.length > 0) {
+			var c = pickFrom(avail);
+			picked.push(c);
+			avail.splice(avail.indexOf(c), 1);
+		}
+		return picked;
+	}
+	function claim(picked) { picked.forEach(function (c) { if (c) state.owned[c.i] = true; }); }
+	function applyMeta(effect) {
+		if (effect.id === "dir") state.metaDirected++;
+		else state.metaXpTier++;
 	}
 
-	function claimPack(pack) {
-		var gained = [];
-		if (pack.type === "meta") {
-			gained = null; // meta entries stamp, no cards
-		} else {
-			for (var i = 0; i < pack.cards.length; i++) {
-				var c = pack.cards[i];
-				if (c.mixed) { state.ownedRest[c.rarity]++; }
-				else { state.owned[c.lane][c.rarity]++; }
-				gained.push(c);
-			}
-		}
-		state.claimsDone++;
-		return gained;
-	}
-
-	// -------------------------------------------------------------- render
-	var elRow = document.getElementById("offerRow");
-	var elTray = document.getElementById("tray");
-	var elRitual = document.getElementById("ritual");
-	var elRitualBox = document.getElementById("ritualBox");
+	// =========================================================== UI
+	var el = function (id) { return document.getElementById(id); };
+	var stageEl = el("stage");
 
 	function stars(n) { var s = ""; for (var i = 0; i < n; i++) s += "✦"; return s; }
-	function stripColor(lane) {
-		// Demo stand-in tints; production values come from GameColorPalette.
-		return { RA: "#c6dcff", BE: "#ffd9c7", CU: "#dedaff", GR: "#cfe8d4" }[lane] || "#e7e7e7";
+
+	function renderHeader(run, xp, granted) {
+		var b = el("banner");
+		b.className = "banner";
+		if (!run) { b.textContent = "商店 · 循环空闲"; b.classList.add("idle"); }
+		else if (unownedCount() === 0) { b.textContent = "毕业 · 全收集纪念"; b.classList.add("grad"); }
+		else if (run.victory) { b.textContent = "达成 " + WIN_CON + " 胜"; b.classList.add("win"); }
+		else { b.textContent = run.endless ? "心数归零 (无尽 " + run.wins + " 胜)" : "心数归零"; b.classList.add("lost"); }
+		el("chipG").textContent = "G" + state.games;
+		el("chipRun").textContent = run ? run.wins + " 胜 " + run.losses + " 负" : "-";
+		el("chipXp").textContent = run ? "+" + xp + " XP" : "-";
+		el("chipPool").textContent = collectionCount() + "/" + TOTAL_POOL;
+		el("chipPicks").textContent = state.picksGrantedTotal;
+		renderXpBar();
+	}
+	function renderXpBar() {
+		var n = state.picksGrantedTotal + 1;
+		var last = cumT(n - 1), next = cumT(n);
+		var into = state.careerXP - last;
+		var frac = Math.max(0, Math.min(1, into / (next - last)));
+		el("xpFill").style.width = (frac * 100).toFixed(1) + "%";
+		el("xpLabel").textContent = "总经验 " + Math.round(state.careerXP * 100) / 100
+			+ " · 下一包还差 " + Math.max(0, Math.ceil((next - state.careerXP) * 100) / 100) + " XP"
+			+ " · 门槛 " + last + " → " + next;
+	}
+	function renderIdle() {
+		hideAll();
+		el("idleBox").style.display = "flex";
+		el("banner").className = "banner idle";
+		el("banner").textContent = "商店 · 循环空闲";
+		el("chipG").textContent = "G" + state.games;
+		el("chipRun").textContent = "-";
+		el("chipXp").textContent = "-";
+		el("chipPool").textContent = collectionCount() + "/" + TOTAL_POOL;
+		el("chipPicks").textContent = state.picksGrantedTotal;
+		renderXpBar();
+		var nextG = state.games + 1;
+		var hints = [];
+		hints.push("下一局 (G" + nextG + "): 定向包 p=" + directedP().toFixed(3) + (goldLive() ? " · 金包 q=" + params.q : (state.games < 2 ? " · 金包 G2 上线" : "")));
+		if (LADDER[nextG]) hints.push("跨过里程碑 → 首拾取带解锁牌");
+		el("simHint").textContent = hints.join(" · ");
+	}
+	function hideAll() {
+		el("idleBox").style.display = "none";
+		el("choiceRow").style.display = "none";
+		el("soloRow").style.display = "none";
+		el("gradPanel").style.display = "none";
+		el("pickLine").style.display = "none";
+		el("offerRow").innerHTML = "";
+		el("offerRow").style.display = "none";
 	}
 
-	function renderHeader() {
-		var el = document.getElementById("banner");
-		el.className = "banner";
-		var unowned = pullUnownedCount();
-		if (unowned <= 0) { el.textContent = "毕业 · 全收集纪念"; el.classList.add("grad"); }
-		else if (state.lastLost) { el.textContent = "GAME OVER"; el.classList.add("lost"); }
-		else { el.textContent = "CONGRATS"; el.classList.add("win"); }
-		var m = document.getElementById("milestone");
-		if (LADDER[state.g]) { m.style.display = "inline-block"; m.textContent = "里程碑解锁:第" + state.g + "局 - " + LADDER[state.g]; }
-		else { m.style.display = "none"; }
-		var next = null;
-		for (var g in LADDER) { if (Number(g) > state.g && (next === null || Number(g) < next)) next = Number(g); }
-		document.getElementById("nextUnlock").textContent =
-			next === null ? "" : "下一里程碑 G" + next + ": " + LADDER[next];
-		document.getElementById("chipGames").textContent = "G" + state.g;
-		document.getElementById("chipProg").textContent = Math.min(state.g, GRAD_G) + "/" + GRAD_G;
-		document.getElementById("chipPool").textContent = ownedTotal() + "/113";
-	}
-
-	function packFace(pack, idx) {
-		var wrap = document.createElement("div");
-		wrap.className = "pack-wrap";
-		var cfg = ladderFor(state.g);
-		var face = document.createElement("div");
-		if (pack.type === "meta") {
-			face.className = "pack";
-			var list = "<div class='art'>升</div><div class='meta-list'>";
-			for (var i = 0; i < pack.entries.length; i++) list += "· " + pack.entries[i] + "<br>";
-			face.innerHTML = list + "</div><div class='pack-tag'>升级包 · 纯升级</div>";
-		} else {
-			var top = pack.cards[0];
-			face.className = "pack" + (top.gold ? (params.tint ? " tint-gold" : "") : (params.tint ? " tint-blue" : ""));
-			var starCount = top.gold ? 3 : 1;
-			var laneLabel = pack.pureMixed ? "混合" : (pack.lane ? LANES[pack.lane].name : "混合");
-			var remain = pack.lane ? (laneUnowned(pack.lane) + " / " + laneTotal(pack.lane)) : ("混合余 " + pullUnownedCount());
-			face.innerHTML =
-				"<div class='art'>✦</div>" +
-				"<div class='tier-strip'><span class='star'>" + stars(starCount) + "</span></div>" +
-				"<div class='lane-name'>" + laneLabel + "卡包</div>" +
-				"<div class='remain'>定向池余量 " + remain + "</div>" +
-				"<div class='pack-tag'>" + (pack.standing ? "常驻定向" : "随机行") + " · 容量" + cfg.size + "</div>";
-			if (top.gold && params.tint) face.classList.add("tint-gold");
-			else if (params.tint) face.classList.add("tint-blue");
-		}
-		var btn = document.createElement("button");
-		btn.className = "pick-btn";
-		btn.innerHTML = "<span class='swap' data-rest='领取' data-hover='选择'></span>";
-		btn.addEventListener("click", function () { onPick(pack, wrap); });
-		wrap.appendChild(face);
-		wrap.appendChild(btn);
-		return wrap;
-	}
-
-	function renderRow() {
-		elRow.innerHTML = "";
-		if (pullUnownedCount() <= 0) {
-			elRow.innerHTML = "<div class='note'>毕业:所有卡包退场,等待内容版本注入新池。</div>";
-			document.getElementById("startBtn").disabled = false;
+	// ------------------------------------------------------ settle flow
+	function simulateRunClick() {
+		if (state.run || state.busy) return;
+		var run = simRun();
+		if (params.endless && run.victory) {
+			// Endless choice first: the run has NOT concluded until 结束并开包.
+			state.pendingRun = run;
+			hideAll();
+			el("banner").className = "banner win";
+			el("banner").textContent = "达成 " + WIN_CON + " 胜";
+			el("chipRun").textContent = run.wins + " 胜 " + run.losses + " 负";
+			el("choiceRow").style.display = "flex";
+			renderXpBar();
 			return;
 		}
-		for (var i = 0; i < state.row.length; i++) elRow.appendChild(packFace(state.row[i], i));
-		if (state.row.length === 0) elRow.innerHTML = "<div class='note'>定向池全部耗尽:卡包类型已离开 offer 行。</div>";
-		document.getElementById("startBtn").disabled = state.claimsDone < 1;
-		// Pick limit reached: dim every remaining claim. Single source of the
-		// dim state - it survives renderRow re-renders (tray append path).
-		if (state.claimsDone >= state.picksLeft) {
-			elRow.querySelectorAll(".pick-btn").forEach(function (b) { b.disabled = true; });
-			elRow.querySelectorAll(".pack").forEach(function (p) { p.classList.add("disabled"); });
+		settleRun(run);
+	}
+	function onContinueClick() {
+		var run = endlessExtend(state.pendingRun);
+		state.pendingRun = null;
+		settleRun(run);
+	}
+	function onStopClick() {
+		var run = state.pendingRun;
+		state.pendingRun = null;
+		settleRun(run);
+	}
+	function settleRun(run) {
+		// CloseRun seam: milestone counter increments FIRST, rolls read the NEW count (economy doc 12).
+		state.games++;
+		var xp = calcRunXp(run);
+		state.careerXP += xp;
+		var granted = 0;
+		while (state.careerXP >= cumT(state.picksGrantedTotal + 1)) { state.picksGrantedTotal++; granted++; }
+		state.run = run; state.granted = granted; state.pickIdx = 0; state.row = null; state.tileShown = false;
+		renderSettle();
+	}
+	function renderSettle() {
+		hideAll();
+		renderHeader(state.run, calcRunXp(state.run), state.granted);
+		if (unownedCount() === 0) { renderGraduation(); return; }
+		if (state.granted === 0) {
+			// No-pack run-end (12-36%): XP bar + run stats + a single 确认, no empty offer row.
+			el("soloRow").style.display = "flex";
+			return;
 		}
+		serveRow();
+	}
+	function renderGraduation() {
+		var chips = [
+			"收集 <b>" + collectionCount() + "/" + TOTAL_POOL + "</b>",
+			"Rare <b>" + (25 - unownedRares().length) + "/25</b>",
+			"总局数 <b>G" + state.games + "</b>",
+			"总经验 <b>" + Math.round(state.careerXP) + "</b>",
+			"生涯拾取 <b>" + state.picksGrantedTotal + "</b>",
+			"定向升级 <b>" + state.metaDirected + "</b> / 经验升级 <b>" + state.metaXpTier + "</b>"
+		];
+		el("gradChips").innerHTML = chips.map(function (c) { return "<div class='chip'>" + c + "</div>"; }).join("");
+		el("gradPanel").style.display = "flex";
+	}
+	function serveRow() {
+		state.row = rollRow();
+		el("pickLine").style.display = "block";
+		el("pickLine").innerHTML = "拾取 <b>" + (state.pickIdx + 1) + " / " + state.granted + "</b> — 从本行选择 1 份"
+			+ "<span class='dots'>" + pickDots() + "</span>"
+			+ (params.unlockTile && LADDER[state.games] && state.pickIdx === 0 && !state.tileShown ? " · <span style='color:#96700e'>本局跨过里程碑 → 首拾取带解锁牌</span>" : "");
+		el("offerRow").style.display = "flex";
+		el("offerRow").innerHTML = "";
+		for (var i = 0; i < state.row.length; i++) el("offerRow").appendChild(offerFace(state.row[i], i));
+	}
+	function pickDots() {
+		var s = "";
+		for (var i = 0; i < state.granted; i++) s += "<span class='" + (i < state.pickIdx ? "on" : "") + "'>●</span>";
+		return s;
 	}
 
-	// -------------------------------------------------------------- ritual
-	function onPick(pack, wrap) {
-		if (state.claimsDone >= state.picksLeft) return;
-		var gained = claimPack(pack);
-		wrap.querySelector(".pick-btn").disabled = true;
-		wrap.querySelector(".pack").classList.add("disabled");
-		playRitual(pack, gained, function () {
-			renderHeader();
-			renderRow();
+	// ---------------------------------------------------- offer faces
+	function stackHtml(depth, withTile) {
+		// depth = pack size (2 or 3) -> that many card backs; tile peeks BEHIND the stack.
+		var s = "";
+		if (withTile) s += "<div class='peek-tile'><div class='emblem'>解</div></div>";
+		for (var i = depth - 1; i >= 1; i--) s += "<div class='back-card c" + Math.min(i, 2) + "'><div class='emblem'>✦</div></div>";
+		s += "<div class='back-card front'><div class='emblem'>✦</div></div>";
+		return s;
+	}
+	function offerLabel(offer) {
+		if (offer.t === "gold") {
+			return "<span class='stars'>✦✦✦</span>" + (params.goldName ? " 金色卡包" : "");
+		}
+		if (offer.t === "directed") return offer.name;
+		return ""; // pure-mixed packs are unmarked
+	}
+	function offerFace(offer, idx) {
+		var wrap = document.createElement("div");
+		wrap.className = "stackwrap";
+		if (offer.t === "meta") {
+			var mc = document.createElement("div");
+			mc.className = "metacard";
+			mc.innerHTML = "<div class='mc-head'>升</div><div class='mc-name'>" + offer.effect.name
+				+ "</div><div class='mc-desc'>" + offer.effect.desc + "</div><div class='mc-tag'>升级卡 · 占用本拾取</div>";
+			wrap.appendChild(mc);
+			var btn = document.createElement("button");
+			btn.className = "open-btn";
+			btn.textContent = "选择";
+			btn.addEventListener("click", function () { onTakeMeta(offer, wrap); });
+			wrap.appendChild(btn);
+			el("offerRow").appendChild(wrap);
+			return wrap;
+		}
+		var size = packSize();
+		var withTile = params.unlockTile && LADDER[state.games] && state.pickIdx === 0 && !state.tileShown;
+		var stack = document.createElement("div");
+		stack.className = "stack";
+		stack.innerHTML = stackHtml(size, withTile);
+		wrap.appendChild(stack);
+		var label = document.createElement("div");
+		label.className = "pack-label" + (offerLabel(offer) === "" ? " unmarked" : "");
+		label.innerHTML = offerLabel(offer);
+		wrap.appendChild(label);
+		var open = document.createElement("button");
+		open.className = "open-btn";
+		open.textContent = "开启";
+		open.addEventListener("click", function () { onOpenOffer(offer, wrap); });
+		wrap.appendChild(open);
+		return wrap;
+	}
+	function dimRow(exceptWrap) {
+		Array.prototype.forEach.call(el("offerRow").children, function (w) {
+			var b = w.querySelector(".open-btn");
+			if (b) b.disabled = true; // claimed wrap included: its button must not stay hoverable
+			var m = w.querySelector(".metacard");
+			if (m && w !== exceptWrap) m.classList.add("disabled");
 		});
 	}
 
-	function playRitual(pack, gained, done) {
-		elRitual.classList.add("show");
-		elRitualBox.innerHTML = "";
-		elRitual.style.setProperty("--flip-dur", params.dur + "ms");
-		elRitual.style.setProperty("--fly-dur", params.fly + "ms");
-		var rp = document.createElement("div");
-		rp.className = "ritual-pack";
-		elRitualBox.appendChild(rp);
-		var cards = (pack.type === "meta") ? null : pack.cards;
-		var total = (cards ? cards.length : pack.entries.length);
-		var elapsed = 0;
-		// Phase 1: enlarge + squash flip open.
-		rp.classList.add("open");
-		elapsed += params.dur;
-		setTimeout(function () { rp.remove(); }, params.dur);
-		// Phase 2: cards / entries fly out on the shared stagger.
-		for (var i = 0; i < total; i++) {
-			(function (i) {
-				setTimeout(function () { spawnFlyer(pack, cards ? cards[i] : null, i, total); }, elapsed + i * params.stagger);
+	// ------------------------------------------------------ reveal flow
+	var revealCtx = null; // {items:[{el, card|null, tileRung|null, revealed, flipped}], animating}
+	function onOpenOffer(offer, wrap) {
+		if (state.busy) return;
+		state.busy = true;
+		var picked;
+		try {
+			picked = materialize(offer);
+			claim(picked);
+		} catch (e) {
+			state.busy = false; // self-heal: never leave the page input-locked
+			serveRow();
+			return;
+		}
+		var rung = (params.unlockTile && LADDER[state.games] && state.pickIdx === 0 && !state.tileShown) ? LADDER[state.games] : null;
+		if (rung) state.tileShown = true;
+		dimRow(wrap);
+		openReveal(offer, picked, rung, wrap.querySelector(".stack"));
+	}
+	function onTakeMeta(offer, wrap) {
+		if (state.busy) return;
+		state.busy = true;
+		dimRow(wrap);
+		// Same flow as a pack minus the flip animation (face-up card, consumes the pick).
+		var rect = relRect(wrap.querySelector(".metacard"));
+		var host = el("spreadHost");
+		host.innerHTML = "";
+		var c = document.createElement("div");
+		c.className = "spread-card";
+		c.style.cssText = "left:" + rect.x + "px;top:" + rect.y + "px;cursor:default;";
+		c.innerHTML = "<div class='flipper'><div class='cface' style='background:#fdf8e8;border-color:#d9c26a'>"
+			+ "<div class='cf-art' style='background:#e8d48a;color:#7a5d00'>升</div>"
+			+ "<div class='cf-desc' style='font-size:13px;text-align:center;padding-top:34px'><b>" + offer.effect.name + "</b><br>" + offer.effect.desc + "</div>"
+			+ "<div class='cf-div'></div><div class='cf-bottom'><span class='cf-name'>升级卡</span></div></div></div>";
+		host.appendChild(c);
+		var slot = spreadSlot(0, 1);
+		requestAnimationFrame(function () {
+			c.style.left = slot.x + "px";
+			c.style.top = slot.y + "px";
+			c.style.transform = "scale(" + params.enlarge + ")";
+		});
+		el("reveal").classList.add("show");
+		var cb = el("confirmBtn");
+		cb.classList.remove("dim");
+		cb.textContent = "确 认";
+		cb.onclick = function () {
+			applyMeta(offer.effect);
+			flyOut([c], function () { advancePick(); });
+		};
+		revealCtx = { items: [], animating: false, metaOnly: true };
+	}
+	function relRect(node) {
+		var r = node.getBoundingClientRect(), s = stageEl.getBoundingClientRect();
+		return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+	}
+	function spreadSlot(i, n) {
+		var scale = params.enlarge;
+		var w = 150 * scale, gap = params.spreadGap;
+		var maxWidth = 1060 - 60;
+		if (n > 1) gap = Math.min(gap, Math.max(24, (maxWidth - n * w) / (n - 1)));
+		var total = n * w + (n - 1) * gap;
+		var x0 = (1060 - total) / 2, y = 190;
+		return { x: x0 + i * (w + gap), y: y };
+	}
+	function openReveal(offer, picked, rung, stackNode) {
+		var from = stackNode ? relRect(stackNode) : { x: 400, y: 300 };
+		var host = el("spreadHost");
+		host.innerHTML = "";
+		var n = picked.length + (rung ? 1 : 0);
+		revealCtx = { items: [], animating: true, offer: offer, metaOnly: false };
+		for (var i = 0; i < n; i++) {
+			var isTile = rung && i === n - 1;
+			var d = document.createElement("div");
+			d.className = "spread-card";
+			d.style.left = (from.x - (isTile ? 16 : 0)) + "px";
+			d.style.top = (from.y - (isTile ? 16 : 0)) + "px";
+			var inner = isTile
+				? "<div class='flipper'><div class='back-card' style='background:#efe6cf;border-color:#b89a4a'><div class='emblem' style='border-color:rgba(150,110,30,0.4);color:rgba(150,110,30,0.75);font-size:30px;font-weight:700'>解</div></div>"
+					+ "<div class='tileface' style='visibility:hidden'><div class='tf-head'>里程碑解锁</div><div class='tf-body'>" + rung + "</div></div></div>"
+				: "<div class='flipper'><div class='back-card'><div class='emblem'>✦</div></div>"
+					+ faceHtml(picked[i], true) + "</div>";
+			d.innerHTML = inner;
+			host.appendChild(d);
+			var item = { el: d, card: isTile ? null : picked[i], tileRung: isTile ? rung : null, revealed: false };
+			revealCtx.items.push(item);
+			bindFlip(item);
+			(function (idx) {
+				setTimeout(function () {
+					var slot = spreadSlot(idx, n);
+					d.style.left = slot.x + "px";
+					d.style.top = slot.y + "px";
+					d.style.transform = "scale(" + params.enlarge + ")";
+				}, idx * params.stagger);
 			})(i);
 		}
-		var flyTotal = elapsed + (total - 1) * params.stagger + params.fly;
-		setTimeout(function () {
-			elRitual.classList.remove("show");
-			if (gained) appendTray(gained);
-			done();
-		}, flyTotal + 60);
+		el("reveal").classList.add("show");
+		var cb = el("confirmBtn");
+		cb.classList.add("dim");
+		cb.textContent = "确 认";
+		cb.onclick = null;
+		setTimeout(function () { revealCtx.animating = false; }, n * params.stagger + params.flyDur);
 	}
-
-	function spawnFlyer(pack, card, i, total) {
-		var box = elRitualBox.getBoundingClientRect();
-		var el = document.createElement("div");
-		el.className = "fly-card";
-		var strip = document.createElement("div");
-		strip.className = "fc-strip";
-		var st = document.createElement("div");
-		st.className = "fc-stars";
-		var laneName;
-		if (card == null) {
-			// Meta entry: stamp text card.
-			strip.style.background = "#ffdc4a";
-			st.textContent = pack.entries[i];
-		} else {
-			laneName = card.mixed ? "混合" : LANES[card.lane].name;
-			strip.style.background = card.mixed ? "#e7e7e7" : stripColor(card.lane);
-			st.textContent = stars(card.rarity === "R" ? 3 : card.rarity === "U" ? 2 : 1) + " " + laneName;
-		}
-		var face = document.createElement("div");
-		face.className = "fc-face";
-		face.appendChild(strip);
-		face.appendChild(st);
-		el.appendChild(face);
-		elRitualBox.appendChild(el);
-		var cx = box.width / 2 - 42, cy = box.height * 0.44 - 58;
-		var tx = cx + (i - (total - 1) / 2) * 96;
-		var ty = box.height * 0.78;
-		el.style.left = cx + "px";
-		el.style.top = cy + "px";
-		// Fly outward: translate + a small fan rotation; reveal face mid-arc.
-		requestAnimationFrame(function () {
-			el.style.transform = "translate(" + (tx - cx) + "px," + (ty - cy) + "px) rotate(" + ((i - (total - 1) / 2) * 5) + "deg)";
-			setTimeout(function () { el.classList.add("revealed"); }, params.fly * 0.45);
+	function faceHtml(card, hidden) {
+		var vis = hidden ? "visibility:hidden" : "";
+		var showAtk = card.ct === "Creature" && card.a !== "";
+		return "<div class='cface' style='" + vis + "'>"
+			+ "<div class='cf-art'>✦</div>"
+			+ "<div class='cf-rar'>" + (card.r === 2 ? "✦✦✦" : "✦✦") + "</div>"
+			+ "<div class='cf-desc'>" + card.d + "</div>"
+			+ "<div class='cf-div'></div>"
+			+ "<div class='cf-bottom'><span class='cf-name'>" + card.n + "</span>"
+			+ (showAtk ? "<span class='cf-atk'>" + card.a + "</span>" : "") + "</div></div>";
+	}
+	function bindFlip(item) {
+		var flipper = item.el.querySelector(".flipper");
+		var flipping = false;
+		item.el.addEventListener("click", function () {
+			if (item.revealed || flipping || revealCtx.animating) return;
+			flipping = true;
+			// engine squash flip: scaleX -> 0 (150ms InQuad), face swap, -> 1 (150ms OutQuad)
+			flipper.style.transition = "transform 150ms ease-in";
+			flipper.style.transform = "scaleX(0)";
+			setTimeout(function () {
+				var back = flipper.querySelector(".back-card"), face = flipper.querySelector(".cface"), tile = flipper.querySelector(".tileface");
+				if (back) back.style.display = "none";
+				if (face) face.style.visibility = "visible";
+				if (tile) tile.style.visibility = "visible";
+				flipper.style.transition = "transform 150ms ease-out";
+				flipper.style.transform = "scaleX(1)";
+				setTimeout(function () {
+					item.revealed = true;
+					flipping = false;
+					updateConfirmState();
+				}, 160);
+			}, 155);
 		});
+		item.el.addEventListener("mouseenter", function () {
+			if (item.card && item.revealed) showTip(item);
+		});
+		item.el.addEventListener("mouseleave", function () { el("tip").style.display = "none"; });
 	}
-
-	function appendTray(cards) {
-		for (var i = 0; i < cards.length; i++) {
-			var c = cards[i];
-			var el = document.createElement("div");
-			el.className = "tray-card";
-			el.innerHTML =
-				"<div style='height:12px;border-radius:3px;background:" + (c.mixed ? "#e7e7e7" : stripColor(c.lane)) + "'></div>" +
-				"<div>" + stars(c.rarity === "R" ? 3 : c.rarity === "U" ? 2 : 1) + "<br>" + (c.mixed ? "混合" : LANES[c.lane].name) + "</div>";
-			elTray.appendChild(el);
+	function updateConfirmState() {
+		var all = revealCtx && revealCtx.items.every(function (it) { return it.revealed; });
+		var cb = el("confirmBtn");
+		if (all) {
+			cb.classList.remove("dim");
+			cb.onclick = onConfirmReveal;
 		}
 	}
+	function showTip(item) {
+		var c = item.card;
+		var typeLine = c.ct === "Creature" ? "实体 · 可攻击" : "现象 · 不可攻击";
+		var html = "<div class='tt-name'>" + c.n + "</div><div class='tt-type'>" + typeLine + "</div>";
+		var tags = [];
+		c.k.forEach(function (k) { (KIND_TAGS[k] || []).forEach(function (t) { if (tags.indexOf(t) < 0) tags.push(t); }); });
+		tags.forEach(function (t) {
+			html += "<div class='tt-block'><span class='tt-tagname'>" + TAG[t].n + "</span> — " + TAG[t].d + "</div>";
+		});
+		html += "<div class='tt-block'>" + c.d + "</div>";
+		var tip = el("tip");
+		tip.innerHTML = html;
+		tip.style.display = "block";
+		var r = relRect(item.el), s = stageEl.getBoundingClientRect();
+		var tw = 250;
+		var left = r.x + r.w + 14;
+		if (left + tw > s.width - 10) left = r.x - tw - 14;
+		var top = Math.max(10, Math.min(r.y, s.height - tip.offsetHeight - 10));
+		tip.style.left = left + "px";
+		tip.style.top = top + "px";
+	}
+	function onConfirmReveal() {
+		if (!revealCtx || revealCtx.animating) return;
+		revealCtx.animating = true;
+		el("tip").style.display = "none";
+		var els = revealCtx.items.map(function (it) { return it.el; });
+		flyOut(els, function () { advancePick(); });
+	}
+	function flyOut(els, done) {
+		var target = relRect(el("optBtn"));
+		var tx = target.x + target.w / 2 - 75 * params.enlarge / 2;
+		var ty = target.y + target.h / 2 - 105 * params.enlarge / 2;
+		els.forEach(function (c, i) {
+			setTimeout(function () {
+				c.style.transition = "left 420ms ease-in, top 420ms ease-in, transform 420ms ease-in, opacity 300ms linear";
+				c.style.left = tx + "px";
+				c.style.top = ty + "px";
+				c.style.transform = "scale(0.22)";
+				c.style.opacity = "0";
+			}, i * params.confirmStagger);
+		});
+		setTimeout(function () {
+			el("reveal").classList.remove("show");
+			el("spreadHost").innerHTML = "";
+			if (done) done();
+		}, els.length * params.confirmStagger + 440);
+	}
+	function advancePick() {
+		state.busy = false;
+		state.pickIdx++;
+		if (state.pickIdx < state.granted) serveRow();
+		else exitRun();
+	}
+	function exitRun() {
+		state.busy = false;
+		var note = el("exitNote");
+		note.innerHTML = "✓ 本局全部拾取已确认<br><span style='font-size:12px;color:#667'>[确认] = 离页: 下推 2 页返回商店顶部 · 行程开始时 ResetRun (G" + (state.games + 1) + " 待打)</span>";
+		note.style.display = "block";
+		setTimeout(function () {
+			note.style.display = "none";
+			state.run = null; state.row = null; state.granted = 0; state.pickIdx = 0;
+			renderIdle();
+		}, 1800);
+	}
+	el("soloBtn").addEventListener("click", function () {
+		// no-pack run-end: the single 确认 is the exit
+		el("soloRow").style.display = "none";
+		exitRun();
+	});
+	el("gradBtn").addEventListener("click", function () {
+		el("gradPanel").style.display = "none";
+		exitRun();
+	});
+	el("simBtn").addEventListener("click", simulateRunClick);
+	el("btnContinue").addEventListener("click", onContinueClick);
+	el("btnStop").addEventListener("click", onStopClick);
+	el("optBtn").addEventListener("click", function () {
+		el("simHint").textContent = "设置弹窗 (S3) 不在本次 demo 范围; ❚❚ 是确认卡片的飞行终点 (combat home, 右下视口钉)。";
+	});
 
-	// ------------------------------------------------------------ controls
-	var params = { g: 0.33, pGold: 0.75, K: 3, dur: 260, stagger: 70, fly: 420, metaChance: 25, tint: 0 };
-
+	// -------------------------------------------------------- controls
 	var sliders = [
-		["pG", "vG", function (v) { params.g = v / 100; return params.g.toFixed(2); }],
-		["pPg", "vPg", function (v) { params.pGold = v / 100; return params.pGold.toFixed(2); }],
+		["pQ", "vQ", function (v) { params.q = v / 100; return params.q.toFixed(2); }],
+		["pP", "vP", function (v) { params.pBase = v / 100; return params.pBase.toFixed(2) + " (当前 " + directedP().toFixed(3) + ")"; }],
+		["pLx", "vLx", function (v) { params.lossXp = v / 100; return params.lossXp.toFixed(2); }],
+		["pSl", "vSl", function (v) { params.slope = v / 100; return params.slope.toFixed(2); }],
 		["pK", "vK", function (v) { params.K = v; return "K=" + v; }],
-		["pDur", "vDur", function (v) { params.dur = v; return v + "ms"; }],
+		["pMc", "vMc", function (v) { params.metaChance = v; return v + "%"; }],
+		["pWr", "vWr", function (v) { params.winrate = v / 100; return (v) + "%"; }],
+		["pEn", "vEn", function (v) { params.enlarge = v / 100; return params.enlarge.toFixed(2) + "x"; }],
+		["pGap", "vGap", function (v) { params.spreadGap = v; return v + "px"; }],
+		["pFly", "vFly", function (v) { params.flyDur = v; return v + "ms"; }],
 		["pStg", "vStg", function (v) { params.stagger = v; return v + "ms"; }],
-		["pFly", "vFly", function (v) { params.fly = v; return v + "ms"; }],
-		["pMeta", "vMeta", function (v) { params.metaChance = v; return v + "%"; }],
-		["pTint", "vTint", function (v) { params.tint = v; return v === 1 ? "on" : "off"; }],
-		["pGset", "vGset", function (v) { state.g = v; return "G" + v; }]
+		["pCs", "vCs", function (v) { params.confirmStagger = v; return v + "ms"; }],
+		["pGset", "vGset", function (v) { return "G" + v; }]
 	];
 	sliders.forEach(function (s) {
-		var input = document.getElementById(s[0]), out = document.getElementById(s[1]);
+		var input = el(s[0]), out = el(s[1]);
 		var apply = function () { out.textContent = s[2](Number(input.value)); };
-		input.addEventListener("input", function () {
-			apply();
-			// Row composition is ladder-dependent (size/directed/double pick):
-			// re-roll so the row preview stays honest at the previewed G.
-			rollOfferRow();
-			renderHeader();
-			renderRow();
-		});
+		input.addEventListener("input", apply);
 		apply();
 	});
-
-	document.querySelectorAll(".lane-chip").forEach(function (chip) {
-		chip.addEventListener("click", function () {
-			document.querySelectorAll(".lane-chip").forEach(function (c) { c.classList.remove("on"); });
-			chip.classList.add("on");
-			state.standingLane = chip.getAttribute("data-lane");
-			rollOfferRow();
-			renderRow();
-		});
+	el("pGset").addEventListener("change", function () {
+		fastForward(Number(el("pGset").value));
 	});
+	el("cGoldName").addEventListener("change", function () { params.goldName = el("cGoldName").checked; if (state.row) serveRow(); });
+	el("cTile").addEventListener("change", function () { params.unlockTile = el("cTile").checked; });
+	el("cSaved").addEventListener("change", function () {
+		params.savedDeck = el("cSaved").checked;
+		if (params.savedDeck && state.savedDeckIds.length === 0) rollSavedDeck();
+		el("ladderNote").textContent = ladderText();
+	});
+	el("cEndless").addEventListener("change", function () { params.endless = el("cEndless").checked; });
+	function rollSavedDeck() {
+		// A sample saved ghost deck: 8 Uncommon + 4 Rare from the pool (demo stand-in;
+		// the engine reads decks.card_type_ids intersected with unlocked AND unowned).
+		var us = CARDS.filter(function (c) { return c.r === 1; }), rs = CARDS.filter(function (c) { return c.r === 2; });
+		state.savedDeckIds = [];
+		for (var i = 0; i < 8; i++) { var c = pickFrom(us); if (state.savedDeckIds.indexOf(c.i) < 0) state.savedDeckIds.push(c.i); }
+		for (var j = 0; j < 4; j++) { var c2 = pickFrom(rs); if (state.savedDeckIds.indexOf(c2.i) < 0) state.savedDeckIds.push(c2.i); }
+	}
+	function ladderText() {
+		var t = "里程碑 (6.1): G1 定向包上线 · G2 金包上线(待拍板) · G4 第3卡组位+上限11 · G6 上限12 · G8 第4卡组位+敌方卡组包";
+		t += params.savedDeck ? " (已开: 示例卡组 " + state.savedDeckIds.length + " 张)" : "";
+		t += " · G10 上限13 · G20 上限14 · ~G28 毕业";
+		return t;
+	}
+	el("ladderNote").textContent = ladderText();
 
-	document.getElementById("rerollBtn").addEventListener("click", function () { rollOfferRow(); renderRow(); });
-	document.getElementById("resetBtn").addEventListener("click", function () {
+	el("rerollBtn").addEventListener("click", function () { if (state.run && state.granted > 0) serveRow(); });
+	el("resetBtn").addEventListener("click", function () {
+		var g = Number(el("pGset").value);
+		el("pGset").value = 0; el("vGset").textContent = "G0";
 		state = freshState();
-		document.getElementById("pGset").value = 1;
-		document.getElementById("vGset").textContent = "G1";
-		elTray.innerHTML = "";
-		rollOfferRow();
-		renderHeader();
-		renderRow();
-	});
-	document.getElementById("startBtn").addEventListener("click", function () {
-		// The loop: run end -> this page -> claims -> start next run (push down
-		// 2 pages; ResetRun fires at travel start in the engine).
-		state.g++;
-		document.getElementById("pGset").value = Math.min(state.g, 30);
-		sliders[8][2](Number(document.getElementById("pGset").value));
-		document.getElementById("vGset").textContent = "G" + Math.min(state.g, 30);
-		elTray.innerHTML = "";
-		state.lastLost = rnd() < 0.3; // demo flavor: banner loss/win variant
-		rollOfferRow();
-		renderHeader();
-		renderRow();
-	});
-	document.getElementById("specBtn").addEventListener("click", function () {
-		var cfg = ladderFor(state.g);
-		document.getElementById("specOut").textContent =
-			"PackOfferDemo spec (port targets)\n" +
-			"pack: w=--pack-w h=--pack-h radius=--pack-radius art=--pack-art-h star=--star-size\n" +
-			"phys: rs=4 hl=4 hoverDur=120ms pressDur=60ms ease=OutBack(1.7)\n" +
-			"ritual: flipDur=" + params.dur + " stagger=" + params.stagger + " flyDur=" + params.fly + "\n" +
-			"economy: g=" + params.g + " p_gold=" + params.pGold + " K=" + params.K +
-			" metaChance=" + params.metaChance + "% tint=" + (params.tint ? "on" : "off") + "\n" +
-			"ladder@" + ("G" + state.g) + ": size=" + cfg.size + " directed=" + cfg.directed + " doublePick=" + cfg.doublePick + "\n" +
-			"owned: " + ownedTotal() + "/113  pull-unowned: " + pullUnownedCount() + "/96";
+		cumCache = [0];
+		renderIdle();
 	});
 
-	// ---------------------------------------------------------------- boot
-	// state already created above (before controls); just roll + render.
-	rollOfferRow();
-	renderHeader();
-	renderRow();
+	// Fast-forward: headless replay of runs up to G (policy: gold > anchored directed > mixed),
+	// so the G preview presents a realistic owned set at that game count.
+	function fastForward(targetG) {
+		state = freshState();
+		cumCache = [0];
+		if (params.savedDeck) rollSavedDeck();
+		var guard = 0;
+		while (state.games < targetG && unownedCount() > 0 && guard++ < 80) {
+			var run = simRun();
+			settleRun(run);
+			while (state.pickIdx < state.granted && unownedCount() > 0) {
+				var row = rollRow();
+				var offer = headlessPick(row);
+				if (offer.t === "meta") { applyMeta(offer.effect); }
+				else { claim(materialize(offer)); }
+				state.pickIdx++;
+			}
+			state.run = null; state.row = null; state.granted = 0; state.pickIdx = 0; state.tileShown = false;
+		}
+		renderIdle();
+	}
+	function headlessPick(row) {
+		var gold = row.filter(function (o) { return o.t === "gold"; });
+		if (gold.length > 0) return gold[0];
+		var anchor = row.filter(function (o) { return o.t === "directed" && o.kind === "RA"; });
+		if (anchor.length > 0) return anchor[0];
+		var dir = row.filter(function (o) { return o.t === "directed"; });
+		if (dir.length > 0) return pickFrom(dir);
+		var mix = row.filter(function (o) { return o.t === "mixed"; });
+		if (mix.length > 0) return mix[0];
+		return row[0];
+	}
+
+	el("specBtn").addEventListener("click", function () {
+		el("specOut").textContent =
+			"PackOfferDemo v2 spec (port targets -> SettlePackStack.prefab + SettlePage.cs, plan step 4)\n" +
+			"phys: rs=4 hl=4 hoverDur=120ms pressDur=60ms ease=OutBack(1.7)\n" +
+			"card: w=150 h=210 radius=10 stackCascade=(-7,-7)/copy (shop duplicateStackOffset scaled)\n" +
+			"pack label: gold=✦✦✦(+name:" + (params.goldName ? "on" : "off") + ") directed=kindName pureMixed=unmarked tileBack=解\n" +
+			"row: K=" + params.K + " q=" + params.q.toFixed(2) + "(G2+) p=" + directedP().toFixed(3)
+			+ "(base " + params.pBase.toFixed(2) + "+0.125/purchase cap1) packSize=2(pick1-5)/3(later)\n" +
+			"reveal: enlarge=" + params.enlarge.toFixed(2) + " spreadGap=" + params.spreadGap + "px(auto-clamp) flyDur=" + params.flyDur
+			+ "ms stagger=" + params.stagger + "ms flip=150+150ms(engine squash) confirmStagger=" + params.confirmStagger + "ms\n" +
+			"confirm: dim->lit when all flipped (denial once per hover-enter); flight target=❚❚ combat home (viewport bottom-right)\n" +
+			"xp: win=1 loss=" + params.lossXp.toFixed(2) + " slope=" + params.slope.toFixed(2) + " endless x" + params.endlessMult
+			+ " need(n)=1+floor(slope·(n-1)) picks=all thresholds crossed (no cap, no carry)\n" +
+			"state@G" + state.games + ": owned " + collectionCount() + "/" + TOTAL_POOL + " careerPicks=" + state.picksGrantedTotal
+			+ " metaDir=" + state.metaDirected + " metaXp=" + state.metaXpTier;
+	});
+
+	// ------------------------------------------------------------ boot
+	renderIdle();
 </script>
 </body>
 </html>
