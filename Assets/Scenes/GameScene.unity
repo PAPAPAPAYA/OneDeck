@@ -2643,16 +2643,16 @@ MonoBehaviour:
   physCardSize: {x: 0.8, y: 0.8, z: 0.8}
   spawnParent: {fileID: 423783302}
   shopItems: {fileID: 11400000, guid: 17439637f3a767d449065efc84c6e6ca, type: 2}
-  shopItemPos: {x: -3, y: -0.2, z: 0}
+  shopItemPos: {x: -4.6, y: -0.2, z: 0}
   shopItemStartPos: {fileID: 1870616910}
   playerDeck: {fileID: 11400000, guid: 1848b5e0c0f17294083067ba8feb5f94, type: 2}
-  playerDeckPos: {x: -3, y: -6.3, z: 0}
+  playerDeckPos: {x: -4.6, y: -6.3, z: 0}
   playerDeckStartPos: {fileID: 478120492}
-  utilityPanelPos: {x: 5.8, y: 4, z: 0}
-  utilityPanelColumns: 2
+  utilityPanelPos: {x: 2.9, y: 4, z: 0}
+  utilityPanelColumns: 3
   utilityPanelXOffset: 2.9
-  utilityPanelYOffset: 4.4
-  utilityPanelCardScale: 0.85
+  utilityPanelYOffset: 4.5
+  utilityPanelCardScale: 1
   utilityRollFeedbackEnabled: 1
   emphasizeScale: 1.2
   emphasizeHalfDuration: 0.25
@@ -3247,7 +3247,7 @@ Transform:
   m_GameObject: {fileID: 478120491}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -3, y: -6, z: 0}
+  m_LocalPosition: {x: -4.6, y: -6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9683,7 +9683,7 @@ Transform:
   m_GameObject: {fileID: 1870616909}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -3, y: 6, z: 0}
+  m_LocalPosition: {x: -4.6, y: 6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

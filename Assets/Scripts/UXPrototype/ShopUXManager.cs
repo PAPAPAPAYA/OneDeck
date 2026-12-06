@@ -43,16 +43,16 @@ public class ShopUXManager : MonoBehaviour
 	public Transform playerDeckStartPos;
 
 	[Header("Utility Panel (right column)")]
-	[Tooltip("Origin slot (top-left card center) of the utility panel grid. The Upgrades panel sprite auto-fits around the spawned utility cards (ShopSectionPanels.FitPanel), so only this grid needs configuring. plans/plan-utility-panel-topright-2026-12-05.md")]
-	public Vector3 utilityPanelPos = new Vector3(5.8f, 4.0f, 0f);
-	[Tooltip("Grid columns inside the utility panel; rows wrap downward")]
-	public int utilityPanelColumns = 2;
-	[Tooltip("Column pitch inside the utility panel (world units)")]
+	[Tooltip("Origin slot (top-left card center) of the utility panel grid. The Upgrades panel sprite auto-fits around the spawned utility cards (ShopSectionPanels.FitPanel), so only this grid needs configuring. plans/plan-utility-panel-parity-2026-12-06.md")]
+	public Vector3 utilityPanelPos = new Vector3(2.9f, 4.0f, 0f);
+	[Tooltip("Grid columns inside the utility panel; rows wrap downward (3 = deck-panel parity)")]
+	public int utilityPanelColumns = 3;
+	[Tooltip("Column pitch inside the utility panel (world units; matches the deck grid)")]
 	public float utilityPanelXOffset = 2.9f;
-	[Tooltip("Row pitch inside the utility panel (world units)")]
-	public float utilityPanelYOffset = 4.4f;
-	[Tooltip("Uniform scale multiplier for utility cards inside the panel (capacity knob; 1 = full card size). Applied on spawn; retune in Play and re-enter the shop to rescale.")]
-	public float utilityPanelCardScale = 0.85f;
+	[Tooltip("Row pitch inside the utility panel (world units; matches the deck grid)")]
+	public float utilityPanelYOffset = 4.5f;
+	[Tooltip("Uniform scale multiplier for utility cards inside the panel (1 = full size, deck-panel parity). Applied on spawn and on buy.")]
+	public float utilityPanelCardScale = 1f;
 
 	[Header("Utility Roll Feedback")]
 	[Tooltip("Master switch for the shop roll-feedback animations (plans/plan-utility-panel-topright-2026-12-05.md step 2): hit = emphasize, miss = combat-style custom shake, staggered per card.")]
