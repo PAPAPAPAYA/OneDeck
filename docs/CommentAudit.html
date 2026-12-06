@@ -87,7 +87,7 @@
 <div class="wrap">
 	<h1>OneDeck 注释必要性审计</h1>
 	<div class="meta">建立于 2026-12-05 · 基线提交 <code class="i">aec45524</code>(行号以此为准)· 范围:<code class="i">Assets/Scripts</code> + <code class="i">Assets/DevLog.cs</code> 共 276 个第一方脚本(DOTween / MilkShake / TutorialInfo 不在内)</div>
-	<div class="meta">审计只读;第一批(SOScripts + Card)已按 12-05 裁决落地并过 EditMode 857=856/0/1;Effects 批(40 文件)与 Managers 批(47 文件,clean 20)已按 12-06 用户「修改代码」落地:共 60 文件 886 块删除 + 52 处改写,k/VISUAL-FIX 块未动;EditMode 全量 862=861/0/1 零漂移。</div>
+	<div class="meta">审计已全部落地(批1 12-05 + Effects/Managers 21d8ef52 + UX/Editor 12-06,EditMode 889=888/0/1 零漂移);Effects 批(40 文件)与 Managers 批(47 文件,clean 20)已按 12-06 用户「修改代码」落地:共 60 文件 886 块删除 + 52 处改写,k/VISUAL-FIX 块未动;EditMode 全量 862=861/0/1 零漂移。</div>
 
 	<details class="advice" open>
 		<summary>裁决记录(2026-12-05,四条已拍板,口径按此执行)</summary>
@@ -10123,7 +10123,7 @@
 	},
 	"Assets/Scripts/UXPrototype/CardMoveConfig.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "卡移动配置:枚举头/类头/字段尾注重述 13 块删;模式配对与语义 7 块留。",
 		"c": {
 			"k": 7,
@@ -12345,7 +12345,7 @@
 	},
 	"Assets/Scripts/UXPrototype/ShopUXManager.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "商店 UX 管理器:布局/滚动/买卖/reroll 契约 70 块留;编号流程旁白/注释掉的日志/复述签名 92 块删。",
 		"c": {
 			"k": 70,
@@ -14477,7 +14477,7 @@
 	},
 	"Assets/Scripts/Editor/Tests/Batch3ResolverTermTests.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "E5 项:极性语义保留;4 块断言标签删。",
 		"c": {
 			"k": 4,
@@ -14796,7 +14796,7 @@
 	},
 	"Assets/Scripts/Editor/Tests/CardSelectorSolverTests.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "selector 求解器:区域/排除/排序/WalkFromSource 规则契约保留;8 块横幅/标签删。",
 		"c": {
 			"k": 15,
@@ -15260,7 +15260,7 @@
 	},
 	"Assets/Scripts/Editor/Tests/CombatIntegrationTests.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "战斗集成冒烟:18 块步骤旁白删;阈值差异与结构契约留。",
 		"c": {
 			"k": 1,
@@ -16932,7 +16932,7 @@
 	},
 	"Assets/Scripts/Editor/Tests/PassiveCardTests.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "4.0 被动引擎:shuffle/链守卫/UnityEvent 契约保留;3 块场景旁白删。",
 		"c": {
 			"k": 12,
@@ -17514,7 +17514,7 @@
 	},
 	"Assets/Scripts/Editor/Tests/RunBudgetSimTests.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "RunBudgetSim 钉:阳性对照/反转样本契约保留;fixtures 横幅+裸 summary 标签删。",
 		"c": {
 			"k": 6,
@@ -17888,7 +17888,7 @@
 	},
 	"Assets/Scripts/Editor/Tests/Step5BatchBEngineTests.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "step-5 batch B:埋谓词/遗言攻/分裂复活契约保留;7 块标签删。",
 		"c": {
 			"k": 25,
@@ -18425,7 +18425,7 @@
 	},
 	"Assets/Scripts/Editor/Tests/AttackFloorClampAndSplitPrintTests.cs": {
 		"d": "2026-12-06",
-		"st": "audited",
+		"st": "applied",
 		"n": "攻击地板钳+x±y 拆分:回推线性/取整契约保留;4 块数值标签删。",
 		"c": {
 			"k": 4,

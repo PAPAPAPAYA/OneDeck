@@ -46,7 +46,6 @@ public static class RunRecorder
 		get { return Path.Combine(OverrideDirectoryForTests ?? Application.persistentDataPath, FileName); }
 	}
 
-	// ------------------------------------------------------------------ run lifecycle
 
 	/// <summary>Scene start / ResetRun: upload any unfinished previous run, then open a fresh one.</summary>
 	public static void StartRun()
@@ -88,7 +87,6 @@ public static class RunRecorder
 		UploadCurrent();
 	}
 
-	// ------------------------------------------------------------------ shop hooks (ShopManager)
 
 	public static void OnShopEnter(int goldEnterPurse)
 	{
@@ -148,7 +146,6 @@ public static class RunRecorder
 		ResetVisit();
 	}
 
-	// ---------------------------------------------------------------- combat series hooks (CombatManager / PhaseManager)
 
 	/// <summary>
 	/// PhaseManager.EnteringCombatPhase trigger: fresh series boundary per combat.
@@ -181,7 +178,6 @@ public static class RunRecorder
 		combatSeries.Add(sample);
 	}
 
-	// ------------------------------------------------------------------ combat hook (PhaseManager)
 
 	/// <summary>
 	/// Combat settlement hook (PhaseManager). Draw accounting (draw plan Step 2): the outcome
@@ -220,7 +216,6 @@ public static class RunRecorder
 		SaveSnapshot();
 	}
 
-	// ---------------------------------------------------------------- series internals
 
 	private static RunCombatSample BuildSample(CombatManager cm, CardScript card)
 	{
@@ -277,7 +272,6 @@ public static class RunRecorder
 		return new List<RunCombatSample>(combatSeries);
 	}
 
-	// ------------------------------------------------------------------ internals
 
 	private static void ResetVisit()
 	{
@@ -325,7 +319,6 @@ public static class RunRecorder
 		return list;
 	}
 
-	// ------------------------------------------------------------------ persistence & upload
 
 	private static void SaveSnapshot()
 	{
@@ -410,7 +403,6 @@ public static class RunRecorder
 		UploadOutbox.Flush();
 	}
 
-	// ------------------------------------------------------------------ test seams
 
 	/// <summary>Test seam: drops all in-memory run state (files are handled by the test).</summary>
 	public static void ResetForTests()

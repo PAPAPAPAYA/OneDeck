@@ -1,0 +1,809 @@
+F|Assets/Scripts/Managers/CombatManager.cs
+N|状态机+回合边界核心:VISUAL-FIX x4、draw-plan 捕获契约、每轮重置墙标签保留;77 块复述(守卫旁白/步骤横幅/字段尾注/注释掉的打印)删;一处堆叠孤儿文档(L535 起)判改写。
+DG|11||类定位尾注,复述类名。
+DG|42||字段尾注,复述字段名。
+DG|114||字段尾注(Start Card prefab),配置本体在场景引用。
+DG|126||字段尾注,复述 bool 名(totalRevealed 判终局)。
+DG|127||字段尾注,复述字段名(reveal 计数)。
+DG|56||Awake 确保单例旁白,复述惯用法。
+DG|63||Awake 旁白续。
+DG|70||Awake 旁白续(复述赋值)。
+DG|249||ExitCombat 清理旁白。
+DG|252||ExitCombat 清理旁白。
+DG|254||ExitCombat 清理旁白。
+DG|264||ExitCombat 清理旁白。
+DG|285||ExitCombat 清理旁白。
+DG|323||GatherDecks 文档复述方法名。
+DG|342||实例化步骤旁白。
+DG|346||注释掉的 LogError,墓碑(git 有历史)。
+DG|353||步骤旁白。
+DG|381||步骤旁白。
+DG|383||步骤旁白。
+DG|386||步骤旁白。
+DG|433||疲劳守卫旁白,复述 if 条件。
+DG|440||疲劳计数旁白。
+DG|444||复述阈值判断(本方法可见)。
+DG|448||疲劳旁白。
+DG|468||helper 文档复述。
+DG|475||helper 文档复述。
+DG|544||复述条件(FindStartCardInstance 内分支)。
+DG|575||GetThroneZoneCards 文档复述方法名。
+DG|591||IsCardInThroneZone 文档复述方法名。
+DG|645||协程步骤旁白。
+DG|650||复述条件(本方法可见)。
+DG|657||等待旁白。
+DG|665||步骤旁白(编号注释)。
+DG|691||回底旁白。
+DG|743||输入释放旁白。
+DG|755||旁白。
+DG|758||旁白。
+DG|779||注释掉的 Debug.Log(Final deck state),墓碑。
+DG|817||守卫旁白,复述 if。
+DG|840||步骤旁白。
+DG|843||守卫旁白。
+DG|876||步骤旁白。
+DG|913||分区横幅。
+DG|917||守卫旁白。
+DG|926||步骤旁白。
+DG|929||步骤旁白。
+DG|935||守卫旁白。
+DG|955||守卫旁白。
+DG|962||步骤旁白。
+DG|969||步骤旁白。
+DG|972||步骤旁白。
+DG|976||复述调用(Enter effect trigger phase)。
+DG|1007||步骤旁白。
+DG|1017||步骤旁白。
+DG|1028||分区横幅。
+DG|1035||步骤旁白。
+DG|1054||步骤旁白。
+DG|1104||回合边界旁白(卡组耗尽分支)。
+DG|1107||回合边界旁白(敌方耗尽分支)。
+DG|1113||回合边界旁白。
+DG|1119||回合边界旁白。
+DG|1123||注释掉的 afterShuffle 块,墓碑(重入修复史,git 有)。
+DG|1151||敌方判定尾注。
+DG|1166||敌方判定尾注。
+DG|1167||敌方判定尾注。
+DG|1171||敌方判定尾注。
+DG|1198||旁白。
+DG|1250||物理卡重置旁白,重置墙标签的复述部分。
+DG|1291||回合事件旁白,复述 Raise 调用。
+DG|1387||旁白。
+DG|1446||洗牌应用旁白(复制)。
+DG|1454||洗牌应用旁白(洗牌)。
+DG|1471||洗牌应用旁白(写回)。
+DG|1475||洗牌应用旁白。
+DG|1479||洗牌应用旁白。
+RG|535||堆叠孤儿文档:属于 GetEffectiveDeckSize 的计数说明却挂在 FindStartCardInstance 头上,且含 Replaces the removed... 变更史。|拆开:计数文档移至 GetEffectiveDeckSize 上,FindStartCardInstance 只留 find-by-flag 一句,删变更史。
+RG|563||王座区中文括注,重复英文定义。|王座区 → throne zone,删中文括注。
+RG|600||含中文短语(前 N 张),重复英文。|前 N 张 → N cards,删中文。
+KL|22|visuals 抽象契约(接口/Null 实现/注入三级回退)。
+KL|147|BlockInput 引用计数契约(请求者配对,Unblock 必须成对)。
+KL|185|动画捕获时机契约(先捕获后播,卡移动类效果在捕获期快照 targetIndices)。
+KL|327|确定性 RNG 通道契约(逻辑路径禁 UnityEngine.Random)。
+KL|389|InstantiateDeckSide 实例化顺序语义(顺序=触发顺序)。
+KL|415|CardTriggerOrderManager 重排挂钩说明。
+KL|616|重入保护+子计数同步说明。
+KL|849|bury→stage 级联 VISUAL-FIX 块。
+KL|890|afterShuffle 等待 VISUAL-FIX 块。
+KL|994|reveal 卡不参与布局 VISUAL-FIX 块。
+KL|1264|每轮重置墙(物理/计数/guard 重置标签族,阅读锚点)。
+KL|1316|draw 计划闭环契约(计划→补发→latch)。
+KL|783|测试缝注入说明(test hooks,非生产语义)。
+XX|L429 调用时序注释(before Start Card shuffle)与 L1245-1247 意见型注释保留;VISUAL-FIX 块按用户裁决不判。
+
+F|Assets/Scripts/Managers/RecorderAnimationPlayer.cs
+N|全库注释质量天花板:50+ 块机制契约(VF 块/批量动画时序/源卡弹出/翻背/基线合并)全保留;24 块复述(小 helper 文档/步骤旁白/注释掉的 Debug)删。
+DG|308||prescan 递减旁白。
+DG|372||pending 计数旁白。
+DG|397||GetPhysicalCardScript 文档复述方法名。
+DG|410||HasAttackRequest 文档复述方法名。
+DG|459||PlayEmphasize 文档复述方法名。
+DG|573||SlotInSource 文档复述方法名。
+DG|590||MarkDeferred 文档复述方法名。
+DG|628||标记完成旁白。
+DG|683||收集卡列表旁白。
+DG|853||CollectAll 文档复述方法名。
+DG|870||ComputeSource 文档复述方法名。
+DG|948||诊断打印旁白。
+DG|1002||注释掉的 Debug.Log,墓碑。
+DG|1017||注释掉的 Debug.Log,墓碑。
+DG|1092||注释掉的 Debug.Log,墓碑。
+DG|1109||注释掉的 Debug.Log,墓碑。
+DG|1122||注释掉的 Debug.Log,墓碑。
+DG|1337||刷新打印旁白。
+DG|1353||消耗 spawn 旁白。
+DG|1414||单源分支标签。
+DG|1426||弹道后步骤旁白。
+DG|1488||构建目标列表旁白。
+DG|1528||全弹道后步骤旁白。
+DG|1641||洗牌前同步旁白。
+KL|16|held-source-cards 捕获窗口契约(先 pop 后收集,顺序敏感)。
+KL|57|death-abort VISUAL-FIX 块(HP 归零中止动画队列)。
+KL|112|death-abort 三检查点契约(逻辑/动画/录制层)。
+KL|157|源卡弹出集中化 VISUAL-FIX(per-card 作用域,非 per-recorder)。
+KL|215|never-cover 翻背 VISUAL-FIX(force 语义)。
+KL|237|peel-focus 等待 VISUAL-FIX(kill 竞态)。
+KL|638|deferred AttackChange VISUAL-FIX(弹道中面板延迟)。
+KL|735|spawn-delta VISUAL-FIX(真实落点+起飞即生成)。
+KL|751|per-projectile 交错 VISUAL-FIX。
+KL|816|baseline 三池合并契约(队列/lockstep/fallback)。
+KL|1045|Bury 绝对底部契约(actualPhysIndex 读时机 NOTE,防误读)。
+KL|1080|apex z 按最终 index 排序契约。
+KL|1210|MoveToTopPopUpBatch finalIndices NOTE(动画结果推进时机)。
+KL|1477|deferred display deltas 只在目标卡落地后应用的顺序契约。
+
+F|Assets/Scripts/Managers/PhaseTransitionDriver.cs
+N|转场编排核心:plan 衍生契约、leg2 探针、页面挂载语义与 8 个 VISUAL-FIX 块全为契约/防误读注释,86 块全保留,clean。
+KL|35|Part D entrance v2 飞行等待计算契约(plan 衍生)。
+KL|42|转场进行中 gate 契约(gates shop scroll)。
+KL|44|camera flight only gate 契约。
+KL|96|场景 Awake/OnEnable 后创建时序契约。
+KL|308|shop 页下挂/combat 页不组装 语义契约。
+KL|378|selection leg2 VISUAL-FIX(2026-11-26)块。
+KL|744|deck tails 弹入 VISUAL-FIX(2026-10-02)块。
+KL|896|rim shadow VISUAL-FIX(2026-10-04)块。
+KL|932|demo rot 公式注释(泛化说明)。
+KL|937|shared ease VISUAL-FIX(2026-10-02)块。
+KL|1027|no deck to target 退化分支 why 注释。
+KL|1061|Part C clones VISUAL-FIX(2026-10-05)块。
+KL|1113|entrance clones VISUAL-FIX(2026-11-29)块。
+KL|1134|leg2 flight VISUAL-FIX(2026-11-29)块。
+XX|初判的 8 个 d(83/308/311/366/427/473/760/1027)复核全文后均为契约语义,全改保留。
+
+F|Assets/Scripts/Managers/ShopManager.cs
+N|meter 卡三兄弟守卫/自放逐契约、概率模型与 Async-PvP 时点指针保留;33 块复述(买卖守卫旁白/注释掉的旧按键块)删。
+DG|46||复述属性(duplicateCopiesShareSlotRef)。
+DG|140||复述属性文档。
+DG|213||复述方法职责。
+DG|259||reroll 步骤旁白。
+DG|262||reroll 步骤旁白。
+DG|265||reroll 步骤旁白。
+DG|268||注释掉的行,墓碑。
+DG|271||注释掉的旧按键块(ShopInputGate 取代前),墓碑。
+DG|330||Buy 守卫旁白。
+DG|331||Buy 守卫旁白。
+DG|363||Buy 旁白。
+DG|365||Buy 旁白。
+DG|372||Buy 旁白。
+DG|376||Sell 旁白。
+DG|377||Sell 旁白。
+DG|399||Sell 旁白。
+DG|401||Sell 旁白。
+DG|423||旁白。
+DG|428||扣钱旁白。
+DG|429||加卡旁白。
+DG|431||刷新旁白。
+DG|432||刷新旁白。
+DG|433||刷新旁白。
+DG|437||旁白。
+DG|469||复述调用。
+DG|475||旁白。
+DG|487||旁白。
+DG|493||旁白。
+DG|520||清空旁白。
+DG|563||旁白。
+DG|607||重掷旁白。
+DG|610||重掷旁白。
+DG|618||旁白。
+KL|179|GetUtilityBoardChancePercent 反序列化 gotcha(缺 key 兜底,防误读)。
+KL|334|meter 三兄弟守卫契约(容量满/上限满/重复判据)。
+KL|379|自放逐计量卡契约(购买即效果+临时实例)。
+KL|462|payday 排序契约(utility 先重算)。
+KL|463|Async-PvP goldEnter 快照时点指针。
+KL|480|flush 时机 NOTE(退出商店才 Flush)。
+KL|503|chrome 停用契约(2026-10-02 re-audit fix 4a)。
+KL|543|reroll 全管线重跑契约(概率重掷)。
+KL|595|免费重掷先扣+仍计折扣契约。
+KL|667|商店满血不变量(shop phase always full HP)。
+KL|688|board discount 价格模型契约。
+XX|L271 旧按键墓碑(ShopInputGate 替代史)——git 可查,判删。
+
+F|Assets/Scripts/Managers/AttackAnimationManager.cs
+N|攻击动画队列编排:先扣血后动画/队列串行/回调续埋契约保留;26 块复述(小 helper 文档/步骤旁白/结构尾注)删。
+DG|61||字段尾注,复述字段名(队列)。
+DG|184||获取物理卡旁白。
+DG|189||阻断输入旁白。
+DG|195||获取物理卡旁白(重复)。
+DG|234||目标位置旁白。
+DG|245||复述条件(攻击者在 reveal 区)。
+DG|303||屏震旁白。
+DG|396||标记完成旁白。
+DG|401||恢复输入旁白。
+DG|404||回调续埋旁白。
+DG|415||角度计算旁白。
+DG|423||序列构建旁白。
+DG|451||方向计算旁白。
+DG|461||wind-up 位置多行文档,复述签名(xy 平面已在本方法可见)。|删。
+DG|474||overshoot 序列多行文档,复述签名。|删。
+DG|494||缩放目标旁白。
+DG|497||序列构建旁白。
+DG|538||回位序列旁白,复述序列内容。|删。
+DG|564||回卡组多行文档,复述签名。|删。
+DG|595||释放输入多行文档,复述签名。|删。
+DG|606||停止全部动画多行文档,复述签名。|删。
+DG|626||恢复输入旁白(重复)。
+DG|642||动画数据结构类文档,复述字段。
+DG|648|649,650|动画数据字段尾注(3 条),复述字段语义。
+KL|9|动画请求类型契约(哪些请求会带攻击动画)。
+KL|69|deck focus hold 计数契约。
+KL|272|攻击保持攻击者当前 z 平面契约。
+KL|278|popup peak 捕获契约(峰值保持)。
+KL|360|异常安全契约(lift offset 不得残留)。
+KL|370|z-clamped reveal VISUAL-FIX(2026-07-18)块。
+KL|379|目标保持 popup peak 以衔接 SlotIn 契约。
+KL|418|时长盖满旋转过程契约。
+KL|553|零旋转与移动同步契约。
+KL|616|取消时释放 HP 显示挂起契约。
+
+F|Assets/Scripts/Managers/PhaseManager.cs
+N|阶段机+胜负判定:阶段间事件契约与 quit 守卫保留;11 块复述(阶段横幅/if 旁白)删。
+DG|9||复述类定位。
+DG|124||复述分支(ESC 退出)。
+DG|133||if 横幅(shop 阶段)。
+DG|159||if 横幅(combat 阶段)。
+DG|201||胜负记录旁白。
+DG|213||胜负记录旁白。
+DG|229||复述分支(异常终局无簿记)。
+DG|286||if 横幅(result 阶段)。
+DG|502||change phase 旁白。
+DG|524||change phase 旁白。
+DG|624||change phase 旁白。
+KL|16|胜场数/心数胜负规则尾注。
+KL|37|Run-ending state 标签。
+KL|99|per-run ghost dedup 时点契约。
+KL|135|Space 快捷键移除判例(user ruling 2026-10-02)。
+KL|162|动画未完禁止退出 combat 守卫契约。
+KL|186|Unreachable by construction 说明(防误读)。
+KL|218|平局簿记契约(draw plan Step 0)。
+KL|319|roundNumRef 由 ExitCombat 重置的跨文件契约。
+KL|504|deck snapshots 在事件入队时点指针。
+
+F|Assets/Scripts/Managers/WriteRead/DeckSaver.cs
+N|存档/上传编排:upload gate/ghost 快照/idempotency/池选择契约保留;49 块复述(字段尾注/步骤旁白/复述文档/注释掉的日志)删。
+DG|54|55,56,57,58,61,62|字段尾注家族(7 条),复述字段名。
+DG|66|69,83|字段尾注家族(3 条),复述字段名。
+DG|92||映射缓存字段尾注。
+DG|103||文档复述方法名。
+DG|110|120,123|步骤旁白家族(3 条)。
+DG|134||注释掉的 Debug.Log,墓碑。
+DG|153||注释掉的 LogWarning,墓碑。
+DG|159||文档复述方法名。
+DG|164|170,175|步骤旁白家族(3 条)。
+DG|190||注释掉的 LogError,墓碑。
+DG|194||文档复述方法名。
+DG|202||文档复述方法名。
+DG|229||文档复述方法名。
+DG|250||文档复述方法名。
+DG|260||注释掉的 Debug.Log,墓碑。
+DG|265||文档复述方法名。
+DG|277||文档复述方法名(Run-start cleanup)。
+DG|283||文档复述方法名。
+DG|318||文档复述方法名。
+DG|340||文档复述方法名。
+DG|371||文档复述方法名。
+DG|492||步骤旁白(Populate enemy deck)。
+DG|496||复述调用(Apply ghost hpMax)。
+DG|504||复述调用(Apply HP bonus)。
+DG|512||文档复述方法名。
+DG|526||文档复述方法名。
+DG|536||注释掉的 LogWarning,墓碑。
+DG|540|542|池索引映射旁白(2 条,本方法可见)。
+DG|551||注释掉的 LogWarning,墓碑。
+DG|555|558|池选择旁白(2 条)。
+DG|560||注释掉的 Debug.Log,墓碑。
+DG|562||复述调用(Apply HP bonus)。
+DG|569||热键说明横幅。
+DG|577|583|Ctrl+S/L 尾注(2 条)。
+KL|95|opening-deck 快照延迟到 upload gate 契约。
+KL|270|教程战斗不落盘契约。
+KL|293|空卡组不上传契约(服务端拒绝)。
+KL|302|per-run upload gate 语义契约。
+KL|403|idempotency guard 契约(plan §4.2)。
+KL|432|ghost-only 测试模式封默认池契约。
+KL|462|whole-deck discard 规则(一张未知卡=不可玩 ghost)。
+
+F|Assets/Scripts/Managers/ShopStatsManager.cs
+N|商店统计聚合:staged 写入/Test seam/legacy JSON 兼容/口径契约保留;47 块删(字段尾注/Get* 复述/注释掉的 Debug 墙/热键尾注)。
+DG|10||结构文档复述字段。
+DG|16|17,18,19,20,21|字段尾注家族(6 条),复述字段名。
+DG|24||复述计算(purchase rate)。
+DG|27||复述计算(格式化)。
+DG|49||文档复述方法名。
+DG|93||步骤旁白(Local data)。
+DG|98||字段尾注(Pending save flag)。
+DG|147||Get* 复述签名。
+DG|160||Get* 复述签名。
+DG|173||Get* 复述签名。
+DG|184||Get* 复述签名。
+DG|195||Get* 复述签名。
+DG|248||Get* 复述签名。
+DG|261||Get* 复述签名。
+DG|278||复述条件(Update card name if empty)。
+DG|286||Get* 复述签名。
+DG|308||Get* 复述签名。
+DG|317||Get* 复述签名。
+DG|326||Get* 复述签名。
+DG|341||Get* 复述签名。
+DG|354||Get* 复述签名。
+DG|372||注释掉的 Debug.Log,墓碑。
+DG|377||注释掉的 LogError,墓碑。
+DG|381||文档复述方法名。
+DG|408||注释掉的 LogError,墓碑。
+DG|422||文档复述方法名。
+DG|430||注释掉的 LogWarning,墓碑。
+DG|436||步骤旁白(CSV header)。
+DG|439||步骤旁白(Sort)。
+DG|453||注释掉的 Debug.Log,墓碑。
+DG|457||注释掉的 LogError,墓碑。
+DG|465||文档复述方法名。
+DG|473||注释掉的 Debug.Log,墓碑。
+DG|477||注释掉的 Debug 墙,墓碑。
+DG|490||注释掉的 Debug.Log,墓碑。
+DG|493||注释掉的 Debug.Log,墓碑。
+DG|497||文档复述方法名。
+DG|518||注释掉的 Debug.Log,墓碑。
+DG|521||文档复述方法名。
+DG|561|567,573|热键尾注家族(3 条),复述按键。
+KL|101|Test seam 契约(覆写 persistentDataPath)。
+KL|104|per-visit staging buffer 契约(战斗结束才落账)。
+KL|133|Lazy init 契约(EditMode AddComponent 不跑 Awake)。
+KL|209|flat totals=CSV source of truth 口径契约。
+KL|216|per-(card,session) bucket 口径契约(stats snapshot 上传用)。
+KL|399|legacy JSON 兼容契约(旧文件无 session 字段)。
+
+F|Assets/Scripts/Managers/TestManager.cs
+N|编辑器测试开关面板:16 块全是开关/静音门控/探针指针契约,0 删。
+KL|19|测试运行期总静音契约。
+KL|102|开关默认全 false 判例(2026-10-02 Play-mode defaults)。
+KL|172|toggle 即时同步契约。
+KL|237|fightOwnGhostsOnly 组合契约。
+KL|323|错误日志保持可见契约。
+KL|377|RevealZDiag 临时探针指针。
+KL|397|seed/digest 日志分类契约。
+KL|403|转场入场探针指针。
+
+F|Assets/Scripts/Managers/WriteRead/CardWinRateTracker.cs
+N|胜率统计:hotkey 注册/分桶口径/取反语义 4 块保留;36 块 Get*/步骤复述删。
+DG|11||字段尾注。
+DG|49||步骤旁白。
+DG|54||步骤旁白。
+DG|58||步骤旁白。
+DG|74||步骤旁白。
+DG|82||步骤旁白。
+DG|86||步骤旁白。
+DG|147||步骤旁白。
+DG|152||步骤旁白。
+DG|171||步骤旁白。
+DG|219||步骤旁白。
+DG|227||步骤旁白。
+DG|232||步骤旁白。
+DG|238||步骤旁白。
+DG|259||步骤旁白。
+DG|266||步骤旁白。
+DG|288||步骤旁白。
+DG|293||步骤旁白。
+DG|301||步骤旁白。
+DG|308||步骤旁白。
+DG|314||步骤旁白。
+DG|319||步骤旁白。
+DG|333||Get* 复述签名。
+DG|337||Get* 复述签名。
+DG|345||Get* 复述签名。
+DG|353||Get* 复述签名。
+DG|360||Get* 复述签名。
+DG|364||Get* 复述签名。
+DG|373||Get* 复述签名。
+DG|376||Get* 复述签名。
+DG|380||Get* 复述签名。
+DG|394||Get* 复述签名。
+DG|397||Get* 复述签名。
+DG|434||复述。
+DG|440||复述。
+DG|446||复述。
+KL|126|取反语义 NOTE(invert 非直观,防误读)。
+KL|188|分桶口径契约(胜/负/平计数)。
+KL|427|hotkey 注册契约(编辑器快捷键)。
+KL|112|文件落盘路径契约。
+
+F|Assets/Scripts/Managers/ValueTrackerManager.cs
+N|数值追踪:counter-scope 轨迹尾注(累计 vs 每轮重置)4 块保留;23 块 Get*/步骤复述删。
+DG|79||步骤旁白。
+DG|93||步骤旁白。
+DG|104||步骤旁白。
+DG|115||步骤旁白。
+DG|122||步骤旁白。
+DG|137||步骤旁白。
+DG|148||步骤旁白。
+DG|159||步骤旁白。
+DG|166||步骤旁白。
+DG|181||步骤旁白。
+DG|189||步骤旁白。
+DG|205||步骤旁白。
+DG|215||步骤旁白。
+DG|235||步骤旁白。
+DG|243||步骤旁白。
+DG|259||步骤旁白。
+DG|269||步骤旁白。
+DG|289||步骤旁白。
+DG|308||步骤旁白。
+DG|322||步骤旁白。
+DG|342||步骤旁白。
+DG|356||步骤旁白。
+DG|376||步骤旁白。
+KL|26|counter-scope 尾注契约(cumulative across combat)。
+KL|28|reset 时机尾注契约(HandleNewRoundStart 指针)。
+
+F|Assets/Scripts/Managers/CombatInfoDisplayer.cs
+N|HP/信息显示:freeze 语义/VF 块/事件订阅/低血脉冲契约 11 块保留;14 块步骤旁白删。
+DG|8||复述类定位。
+DG|222||步骤旁白。
+DG|224||步骤旁白。
+DG|225||步骤旁白。
+DG|226||步骤旁白。
+DG|227||步骤旁白。
+DG|245||步骤旁白。
+DG|260||步骤旁白。
+DG|275||步骤旁白。
+DG|290||步骤旁白。
+DG|305||步骤旁白。
+DG|320||步骤旁白。
+DG|364||步骤旁白。
+DG|377||步骤旁白。
+KL|32|freeze 语义契约(冻结期间不更新)。
+KL|43|显示遮卡排序 VISUAL-FIX 块。
+KL|49|纵向 HP 条 VISUAL-FIX 块。
+KL|75|事件订阅契约(HP 变化事件)。
+KL|106|队列冻结契约(低血脉冲期间)。
+KL|119|低血脉冲参数契约。
+KL|155|ghost 条契约。
+KL|167|对比条 share 口径(<0.xx 阈值判例)。
+KL|179|颜色来源契约(palette 单源)。
+KL|189|数值格式契约(cur/max)。
+KL|349|显示谓词契约(IsDeathVisuallyLanded)。
+
+F|Assets/Scripts/Managers/EffectChainManager.cs
+N|效果链核心:链创建/守卫历史/代际重置契约 28 块全保留;4 块旁白删。
+DG|88||复述条件(链内同卡异效果检查)。
+DG|99||复述条件尾注。
+DG|155||复述守卫(loop check 条件)。
+DG|192||复述守卫尾注。
+KL|33|chainDepth=99 原始栈保险丝判例。
+KL|38|Generation-scoped 守卫历史契约(per PASSING effect)。
+KL|53|嵌套 recorder 栈契约。
+KL|110|chainDepth 不在此重置契约(跨嵌套累计)。
+KL|120|source 是否当前 reveal 卡的快照契约。
+KL|141|reactive effects 挂到创建者 recorder 契约。
+KL|160|batch-reaction 粒度判例(2026-09-10)。
+KL|174|GameObject 引用去重判例(非 effectID 字符串)。
+KL|188|gate 值诊断日志(静默拦截可见化)。
+KL|262|销毁对象守卫契约。
+KL|277|清 last effect object 的 after-shuffle why 守卫。
+KL|278|chainDepth 刻意不重置判例(2026-09-17)。
+KL|296|L0 telemetry 时点契约。
+KL|307|segment scope LIFO 栈契约。
+KL|345|segment scope 重臂持久守卫尾注。
+
+F|Assets/Scripts/Managers/WriteRead/CombatPerCardStatsTracker.cs
+N|结算页逐卡统计:8 个统计列语义文档/行键/排除/creator 口径契约 34 块全保留,clean。
+KL|16|统计列语义文档族(permanent attack/buried/revive 列定义)。
+KL|60|列隐藏开关语义契约。
+KL|63|列颜色来源契约(palette hex)。
+KL|152|初始卡组拷贝计数口径契约。
+KL|158|GatherDecks 调用点指针契约。
+KL|265|neutral victims 不计双方口径尾注。
+KL|332|creator side 定义契约(注册值优先)。
+
+F|Assets/Scripts/Managers/ShopBoardPipeline.cs
+N|货架生成纯函数:管线阶段/槽位/权重/utility 概率模型契约 18 块保留;1 块尾注删;1 块中文括注改写。
+DG|298||复述分支(misconfigured tag slot)。
+RG|239||现象 中文括注,重复英文谓词。|现象 → phenomenon,删中文括注。
+KL|6|纯函数契约(注入 Random,无全局态)。
+KL|66|split-mode wave filters 契约。
+KL|79|utility board 需非空池判据。
+KL|111|guarantee slots 末尾追加契约(不打乱显示序)。
+KL|127|utility drought 判例(小池)。
+KL|186|deck-size effect 可在子物体契约。
+KL|268|浮点精度容差意图注释(防误读)。
+XX|L268 初判 d 复核为防误读护栏,改保留。
+
+F|Assets/Scripts/Managers/RngService.cs
+N|RNG 服务:四通道契约/种子注入/digest 落盘契约 29 块全保留,clean。
+KL|16|四通道职责尾注族(Deck/Target/Shop/Setup)。
+KL|33|seed=0 未生成哨兵契约。
+KL|60|combat seed 重播种契约。
+KL|102|Fisher-Yates in-place 契约。
+KL|135|FNV-1a 组合哈希契约。
+KL|207|GatherDecks 调用点指针。
+KL|228|digest 逐 reveal 折叠契约。
+KL|261|排序防字典序泄漏契约。
+KL|298|Play-mode-only gate 契约。
+KL|302|CSV 同目录落盘约定。
+
+F|Assets/Scripts/Managers/UtilityShopBonus.cs
+N|被动加成重算:无累积监听(每次从卡组重算)契约与 baseline growth 契约 21 块全保留,clean。
+KL|123|utilityValue2 深层形态哨兵契约(首次购买重掷)。
+KL|161|utilityValue/utilityValue2 字段语义契约。
+KL|175|保底稀有度来自 KIND 契约。
+KL|180|utilityValue2 携带 per-board 概率契约。
+
+F|Assets/Scripts/Managers/ICombatVisuals.cs
+N|视觉抽象接口:三级回退契约与多行设计说明保留;24 块复述签名删。
+DG|15||复述签名。
+DG|20||复述签名。
+DG|25||复述签名。
+DG|37||复述签名。
+DG|46||复述签名。
+DG|53||复述签名。
+DG|59||复述签名。
+DG|65||复述签名。
+DG|89||复述签名。
+DG|94||复述签名。
+DG|99||复述签名。
+DG|131||复述签名。
+DG|146||复述签名。
+DG|151||复述签名。
+DG|157||复述签名。
+DG|168||复述签名。
+DG|184||复述签名。
+DG|194||复述签名。
+DG|199||复述签名。
+DG|214||复述签名。
+DG|219||复述签名。
+DG|224||复述签名。
+DG|233||复述签名。
+DG|242||复述签名。
+KL|6|接口定位契约(视觉抽象层)。
+KL|72|三级回退契约(visualsOverride → CombatUXManager → Null)。
+KL|108|Null 实现用途契约(无头测试)。
+KL|173|批量动画接口契约。
+KL|204|弹道接口契约。
+KL|251|翻背接口契约。
+KL|256|接口方法与 RAP 请求类型对应关系。
+
+F|Assets/Scripts/Managers/CombatArrangementCycleDetector.cs
+N|无限循环 L1 探测器:证据字段语义/仅编辑器归因契约 19 块全保留,clean。
+KL|6|探测器定位契约。
+KL|61|sticky trip latch 契约。
+KL|94|P2 attribution hook 指针(plan §3)。
+KL|211|P2 hook 延后判例(user ruling 2026-09-19)。
+
+F|Assets/Scripts/Managers/CombatStatsLogger.cs
+N|战斗统计日志:CSV 列口径契约保留;23 块步骤旁白删。
+DG|36||步骤旁白。
+DG|95||步骤旁白。
+DG|108||步骤旁白。
+DG|114||步骤旁白。
+DG|122||步骤旁白。
+DG|125||步骤旁白。
+DG|127||步骤旁白。
+DG|136||步骤旁白。
+DG|138||步骤旁白。
+DG|145||步骤旁白。
+DG|151||步骤旁白。
+DG|155||步骤旁白。
+DG|161||步骤旁白。
+DG|165||步骤旁白。
+DG|168||步骤旁白。
+DG|177||步骤旁白。
+DG|180||步骤旁白。
+DG|186||步骤旁白。
+DG|199||步骤旁白。
+DG|202||步骤旁白。
+DG|206||步骤旁白。
+DG|210||步骤旁白。
+DG|225||步骤旁白。
+KL|76|CSV 列口径契约(列序=消费方约定)。
+
+F|Assets/Scripts/Managers/WriteRead/EnemyDeckRecorder.cs
+N|敌方卡组录制:类定位/接口契约 3 块全保留,clean。
+KL|14|录制器定位契约。
+KL|86|跳过 Start Card 契约(CombatManager 自动补)。
+
+F|Assets/Scripts/Managers/NullCombatVisuals.cs
+N|Null 视觉实现:类定位与无头用途说明保留;1 块旁白删。
+DG|117||步骤旁白。
+KL|6|Null 实现定位契约(无头测试)。
+KL|49|类职责说明。
+
+F|Assets/Scripts/Managers/CombatBudgetGuard.cs
+N|L0 硬终止闸门:预算参数/强制结论字段语义/上界契约 15 块全保留,clean。
+KL|4|forced_reason 字段语义契约(服务端列值)。
+KL|35|forced_reason 取值枚举契约。
+KL|93|per-round cap 触发语义契约。
+KL|96|global cap 一次性消费契约。
+KL|107|trip 帧事实锁存契约。
+KL|146|global caps 优先于 per-round clear 契约。
+KL|153|draw plan Step 1a 锁存时点契约。
+KL|177|test/play hook 消费契约。
+
+F|Assets/Scripts/Managers/CardFactory.cs
+N|卡实例工厂:实例化时序/触发顺序挂钩契约保留;8 块删(5 条注释掉的 Log+3 条步骤旁白)。
+DG|51||注释掉的 LogError,墓碑。
+DG|68||注释掉的 LogWarning,墓碑。
+DG|102||步骤旁白。
+DG|106||步骤旁白。
+DG|113||注释掉的 Log,墓碑。
+DG|124||注释掉的 Log,墓碑。
+DG|127||步骤旁白。
+DG|154||注释掉的 Log,墓碑。
+KL|3|工厂定位契约(唯一实例化入口)。
+KL|36|mid-combat spawn 时机契约(生成卡总是先触发)。
+KL|63|prefab 结构契约(容器/效果挂点)。
+KL|74|cardTypeID 归属契约。
+KL|88|触发顺序重排挂钩(CardTriggerOrderManager)。
+KL|117|faction 归属契约。
+KL|140|physicalDeckCard 实例化契约(takeUpSpace=false 不实例化)。
+
+F|Assets/Scripts/Managers/UtilityFuncManagerScript.cs
+N|utility 函数脚本:RNG 确定性与去重保证契约保留;9 块步骤旁白删。
+DG|14||步骤旁白。
+DG|36||步骤旁白。
+DG|46||步骤旁白。
+DG|54||步骤旁白。
+DG|82||步骤旁白。
+DG|102||步骤旁白。
+DG|121||步骤旁白。
+DG|131||步骤旁白。
+DG|143||步骤旁白。
+KL|28|RNG 确定性契约(读 Rng 服务,禁 UnityEngine.Random)。
+KL|75|去重保证契约。
+
+F|Assets/Scripts/Managers/AnimationRequest.cs
+N|动画请求数据结构:请求类型语义/字段契约 16 块全保留,clean。
+KL|42|MoveToIndex 对批量移动 semi-deprecated 契约。
+KL|47|historical deck size 调试字段尾注。
+KL|101|status effect 弹道 VISUAL-FIX(2026-06-12)块。
+KL|52|请求结构 summary 文档。
+
+F|Assets/Scripts/Managers/AnimationStateTracker.cs
+N|动画状态追踪:互斥/批次/输入阻断联动契约 7 块保留;2 块旁白删。
+DG|75||步骤旁白。
+DG|103||步骤旁白。
+KL|6|追踪器定位契约。
+KL|30|状态查询谓词契约。
+KL|44|攻击动画互斥契约。
+KL|62|reveal 期间判定契约。
+KL|107|批次计数契约。
+KL|124|输入阻断联动契约。
+
+F|Assets/Scripts/Managers/TutorialManager.cs
+N|教程管理:5 块全是流程契约,clean。
+
+F|Assets/Scripts/Managers/EnumStorage.cs
+N|枚举单源:枚举定义与 append-only 约定 6 块全保留,clean。
+KL|21|owner/opponent 尾注(阵营语义)。
+KL|34|废弃枚举判例(2026-08-29 4.0 revive 引擎,槽位保留不重排)。
+KL|47|4.0 keyword tags Notion 指针契约。
+KL|61|card type taxonomy plan 指针契约。
+KL|81|utility 分类 plan 指针契约。
+
+F|Assets/Scripts/Managers/NullCombatVisualsBehaviour.cs
+N|Null 视觉 Behaviour 转发壳:1 块定位说明保留,clean。
+
+F|Assets/Scripts/Managers/InfinityTripJournal.cs
+N|无限局日志:criterion v2 证据字段/队列语义契约 9 块全保留,clean。
+KL|22|arrangement hash 语义契约。
+KL|26|criterion v2 证据契约(cycle repetitions)。
+KL|31|seed=复现键契约(headless 复现)。
+KL|67|只读队列视图契约。
+KL|96|批量取出(handoff)契约。
+
+F|Assets/Scripts/Managers/CombatStartCardGiver.cs
+N|起始卡发放:16 块全删(步骤横幅/复述签名,发放规则本体在 GameEvent 绑定与 StartingCardManager 侧)。
+DG|6||复述类定位。
+DG|35||步骤旁白。
+DG|40||步骤旁白。
+DG|44||步骤旁白。
+DG|50||步骤旁白。
+DG|56||步骤旁白。
+DG|59||步骤旁白。
+DG|63||步骤旁白。
+DG|66||步骤旁白。
+DG|70||步骤旁白。
+DG|75||步骤旁白。
+DG|81||步骤旁白。
+DG|86||步骤旁白。
+DG|90||步骤旁白。
+DG|95||步骤旁白。
+DG|100||步骤旁白。
+XX|全文件 0 块保留:纯发放流程旁白,规则契约在 GameEvent 绑定与 StartingCardManager。
+
+F|Assets/Scripts/Managers/DeckTester.cs
+N|测试驱动器:1 块注释掉的 print 删。
+DG|99||注释掉的 print,墓碑。
+XX|autoSpace 全局自动确认语义靠字段名自明。
+
+F|Assets/Scripts/Managers/StartingCardManager.cs
+N|起始卡装载:13 块步骤旁白全删(配置契约在 DeckSO/卡组资产侧)。
+DG|5||复述类定位。
+DG|23||步骤旁白。
+DG|28||步骤旁白。
+DG|32||步骤旁白。
+DG|39||步骤旁白。
+DG|52||步骤旁白。
+DG|58||步骤旁白。
+DG|62||步骤旁白。
+DG|66||步骤旁白。
+DG|70||步骤旁白。
+DG|74||步骤旁白。
+DG|77||步骤旁白。
+DG|91||步骤旁白。
+XX|卡组 SO 侧起始卡配置契约在 DeckSO 与卡组资产,本文件纯装载流程。
+
+F|Assets/Scripts/Managers/CardTriggerOrderManager.cs
+N|触发顺序管理器:3 块全是重排契约(smaller triggerOrder=earlier),clean。
+
+F|Assets/Scripts/Managers/CombatFuncs.cs
+N|战斗函数集合:门禁哨兵契约保留;2 块步骤旁白删。
+DG|30||步骤旁白。
+DG|43||步骤旁白。
+KL|49|门禁哨兵契约(CombatCompletionGate)。
+
+F|Assets/Scripts/Managers/GameEventStorage.cs
+N|全局事件存储:32 块全是事件接线契约(哪个事件谁 Raise 谁听/RaiseSpecific 指针),全保留,clean。
+KL|13|RaiseSpecific 使用指针契约。
+KL|20|Raise 使用指针契约。
+KL|32|4.0 E3 回合边界时点契约。
+KL|34|per-attack-segment 重定义判例(2026-09-05)。
+KL|50|revive 事件仅单点 raise 契约。
+
+F|Assets/Scripts/Managers/WriteRead/CardWinRateData.cs
+N|胜率数据行:行结构/口径/持久化契约 5 块保留;4 块字段尾注删。
+DG|7||字段尾注。
+DG|22||字段尾注。
+DG|25||字段尾注。
+DG|50||步骤旁白。
+KL|17|数据行结构契约。
+KL|19|胜负口径字段契约。
+KL|32|持久化路径契约。
+KL|44|会话聚合契约。
+KL|46|与 tracker 的分工契约。
+
+F|Assets/Scripts/Managers/CombatOutcome.cs
+N|战斗结果数据:6 块口径文档全保留,clean。
+
+F|Assets/Scripts/Managers/CombatLog.cs
+N|日志单源:palette OpenTag 颜色契约保留;2 块旁白删。
+DG|29||步骤旁白。
+DG|45||步骤旁白。
+KL|5|日志单源契约(CombatLog.me)。
+KL|20|颜色 tag 契约(palette OpenTag,禁硬编码 hex)。
+
+F|Assets/Scripts/Managers/CostResultPresenter.cs
+N|成本结果呈现:失败文案来源(SetCostNotMet)与呈现时机契约保留;1 块旁白删。
+DG|3||复述类定位。
+KL|17|成本检查结果呈现契约。
+KL|26|失败文案来源契约(SetCostNotMet 消息)。
+KL|35|呈现时机契约。
+
+F|Assets/Scripts/Managers/EffectRecorder.cs
+N|动画请求录制容器:树结构契约 3 块全保留,clean。
+
+F|Assets/Scripts/Managers/WriteRead/DeckData.cs
+N|DeckSO↔DeckData 映射契约保留;6 块字段尾注删。
+DG|13||字段尾注。
+DG|16||字段尾注。
+DG|19||字段尾注。
+DG|22||字段尾注。
+DG|25||字段尾注。
+DG|28||字段尾注。
+KL|6|DeckSO↔DeckData 映射契约。
+
+F|Assets/Scripts/Managers/GameEventListener.cs
+N|监听器骨架:1 块注释掉的 error 删(事件接线契约在 GameEventStorage)。
+DG|18||注释掉的 error,墓碑。
+XX|事件接线契约在 GameEventStorage;本类为监听器骨架。
+
+F|Assets/Scripts/Managers/CardIDRetriever.cs
+N|0 注释块,纯查找工具,clean。
+
+F|Assets/Scripts/Managers/CombatAnimationSpeed.cs
+N|战斗动画速度:SpeedScale 只缩战斗期的契约 3 块全保留,clean。
+KL|1|类定位契约。
+KL|7|SpeedScale 作用域契约(战斗期 only,shop 正常速度)。
+KL|12|配置用法文档。
+
+F|Assets/Scripts/Managers/ShuffleOrderOverride.cs
+N|洗牌顺序覆写:1 块契约保留,clean。

@@ -94,7 +94,6 @@ public static class OpponentDeckCache
 		}
 	}
 
-	// ------------------------------------------------------------------ run lifecycle
 
 	/// <summary>
 	/// Call at scene start / new run: per-run dedup resets and a batch prefetch kicks off.
@@ -197,7 +196,6 @@ public static class OpponentDeckCache
 		Save();
 	}
 
-	// ------------------------------------------------------------------ consumption (DeckSaver side)
 
 	/// <summary>
 	/// Take an unused candidate for the session and mark it used. Null when the cache
@@ -239,7 +237,6 @@ public static class OpponentDeckCache
 			: new CurrentOpponent { deckId = deck.deckId, username = deck.username };
 	}
 
-	// ------------------------------------------------------------------ select-page flow (plan-opponent-select-page-2026-10-06 §4.1)
 
 	/// <summary>
 	/// Select-page pick reservation: ConsumeCandidate stashes the full entry so DeckSaver
@@ -317,7 +314,6 @@ public static class OpponentDeckCache
 		return cache.decks.Find(d => d != null && d.deckId == deckId);
 	}
 
-	// ------------------------------------------------------------------ enemy source telemetry
 
 	// Staged source for the combat being entered (upload gate): DeckSaver stages at
 	// populate time and the PhaseManager settlement point commits, so a combat
@@ -393,7 +389,6 @@ public static class OpponentDeckCache
 		return false;
 	}
 
-	// ------------------------------------------------------------------ persistence
 
 	private static int UnusedCountForSession(int sessionNum)
 	{
@@ -476,7 +471,6 @@ public static class OpponentDeckCache
 		}
 	}
 
-	// ------------------------------------------------------------------ test seams
 
 	/// <summary>Test seam: drops in-memory state so the next read reloads from disk.</summary>
 	public static void ResetCacheForTests()

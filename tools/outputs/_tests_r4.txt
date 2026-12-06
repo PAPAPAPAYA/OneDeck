@@ -1,0 +1,243 @@
+=== ReviveEffectSelectorTests (14)
+9|doc|<summary> / EditMode tests for the ReviveEffect selector path (plan-card-selector-target
+44|doc|<summary> / Instantiate a real card prefab into the preview scene and wire the protected
+59|line|CardFactory assigns these at spawn time; the asset serializes them empty.
+75|doc|<summary> / Test-side mirror of "configure targetSelector to match the legacy fields" — 
+90|trail|Any/Creature/Phenomenon/Token = 0..3 on both enums
+91|trail|Any/Common/Uncommon/Rare = 0..3 on both enums
+116|line|---------- Selector path goldens ----------
+150|line|Same deck reset; the plain entry strips tags — the only grave card qualifies anyway.
+156|line|An untagged grave card is invisible to the *WithTag entry.
+256|line|The source sits in the grave itself; excludeSelf leaves an empty pool → fizzle.
+280|line|Hostile selector config must be dead while the switch is off:
+290|line|---------- Real-prefab parity ----------
+301|line|Round 1: legacy path (creature + onlyEnhanced → only Strong is revivable).
+307|line|Round 2: flip the switch with a mirrored spec; bump the round to reopen oncePerRound.
+=== ReviveEffectTests (4)
+8|doc|<summary> / EditMode tests for the 4.0 revive/awaken engine (plans/plan-4.0-revive-awake
+34|doc|<summary> / Register a spy listener directly on a card. Must live on the card GO (not a 
+74|line|Removing a grave-side card shifts everything up by one, then the revived card is appende
+204|line|Card placed ABOVE the Start Card: the 2026-09-17 stage/grave split makes StageSelf / fro
+=== ReviveOncePerRoundGateTests (15)
+8|doc|<summary> / EditMode tests for the per-round revive gate / (plans/plan-revive-loop-mitig
+24|doc|<summary> / Wire a hub card the way the prefabs do: onMeRevealed -> ReviveMyCards(1). / 
+46|line|Minimal loop deck (plan §8.1.1): two gated hubs above the Start Card.
+76|line|Control: without the gate the same deck loops forever (plan §1).
+112|line|A fresh valid target in the grave must not matter once the charge is spent.
+130|trail|fizzle: empty grave
+134|trail|must succeed: the fizzle did not consume the charge
+145|line|Two copies of the same card each own one charge per round (plan §8.2 granularity).
+179|line|Production increments roundNumRef inside StartCardShuffleEffect before HandleNewRoundSta
+197|trail|oncePerRound defaults to 0 (unlimited)
+232|line|Same minimal loop deck as OncePerRoundGate_HubLoop_ReachesStartCard, but with / two-char
+264|line|RR-isomorphic container (plan-revive-gate-mirror-cost-2026-09-21 §4.1): cost = / has-bel
+291|line|Gate open, believer present: exile + revive both happen (1 of 2 charges spent).
+299|line|Second invocation spends the last charge.
+313|line|Third invocation: the gate is spent, the cost fails, nothing happens.
+=== ReviveOncePerRoundPrefabTests (3)
+5|doc|<summary> / EditMode prefab assertions for the per-round revive gate rollout / (plans/pl
+110|line|------------------------------------------------ 2026-09-20 second wave
+136|line|plan-revive-gate-mirror-cost-2026-09-21 §3.3: the container's cost must mirror the / sib
+=== RngDeterminismTests (4)
+5|doc|<summary> / EditMode tests for the deterministic RNG service (plans/plan-deterministic-r
+15|line|Leave a fresh random run behind so later tests never inherit a fixed-seed stream
+59|line|Re-seed, burn a different number of Deck draws (simulating a future extra shuffle), then
+100|trail|re-roll run seed to a concrete value
+=== RoundEndAndBurialCountersTests (4)
+5|doc|<summary> / EditMode tests for roadmap step 4 batch 2: E3 round-end event (raise order v
+139|line|deck order: [creature, nonCreature, filler] — filler sits at the top slot and is / exclu
+160|line|deck order: [graveCreature, startCard, liveCreature, topFiller] — the grave-side / creat
+192|trail|index 0, below the Start Card
+=== RunBudgetSimTests (8)
+6|doc|<summary> / Pins RunBudgetSim (plans/plan-infinity-detection-2026-09-17.md §2, §10 P1) a
+37|line|The rig's shared dummy UI lives in a preview scene (never saved, so no GameScene dirt); 
+45|line|Positive control for the flag criterion, on the SYNTHETIC specimen / (plan-infinity-spec
+81|line|Inverted 2026-09-20 (plan §26 + plan-revive-loop-mitigation §8): the once-per-round / re
+120|line|Covers the deck-vs-deck entry point with a REAL enemy deck. The hub pair does not care /
+135|line|---- fixtures ----
+144|line|<summary>
+145|doc|A real enemy deck carrying ONE JU_ON - the reachable maximum (plan §17). Lives only for 
+=== RunRecorderTests (13)
+8|doc|<summary> / Batch D EditMode tests (plan §4): run-journal event flow, run_end upload pay
+97|line|re-read the head item through the public seam: enqueue happens-before, cache was reset
+138|line|the new run opened afterwards must have a different id
+155|line|---------------------------------------------------------------- no-combat-run exclusion
+178|line|---------------------------------------------------------------- combat series
+180|doc|<summary>SaveSnapshot appends full-run lines, so assertions must target the newest one.<
+224|line|The second combat must not inherit the first combat's samples.
+242|line|A tutorial-style combat that never reaches RecordCombatEnd must not leak samples.
+270|line|JsonUtility normalizes a null list to "series":[]; assert no sample objects leak.
+274|line|---------------------------------------------------------------- draw accounting (2026-1
+280|line|Forced draw: kind, cap reason from the conclusion record, HP, reveals, signed seed.
+284|line|Natural draw: no forcedReason even though a record is passed.
+318|line|An old journal line without the new fields: JsonUtility loads missing ints as 0 and / mi
+=== ShieldAlterTests (1)
+44|line|Enemy card upping self shield triggers: onMyPlayerShieldUpped.RaiseOpponent() + onTheirP
+=== ShopBoardPipelineTests (42)
+5|doc|<summary> / EditMode tests for the pure shop board generation pipeline / (plans/plan-uti
+59|line|Same kind-driven rarity rule as UtilityShopBonus.BuildRaritySlotSpec.
+94|line|Deep form (wantsUtilityCard + firstBoardOnly): board 0 appends one utility card even / o
+120|trail|no utility card anywhere -> guarantee skips, never backfills
+132|trail|generic roll only
+148|trail|keeps the utility pool non-empty
+204|line|Per-board independent roll, no cadence/pity: ~25% fire rate, board 0 participates.
+258|trail|generic roll only; reserved skipped
+264|trail|utility-only card must not satisfy a combat-board guarantee
+271|trail|1 generic + 1 reserved
+280|trail|combat card must not satisfy a utility-board guarantee
+293|trail|utility pool has no R left
+294|trail|must not backfill, and must not be offered
+301|trail|any-rarity fallback, still utility-only
+308|trail|combat pool has no R
+314|trail|generic roll only; reserved skipped, never backfilled by a utility card
+321|trail|owned -> deduped
+322|trail|at ceiling -> excluded
+328|trail|classified utility pool is empty: board-type roll falls through to combat
+338|line|Below ceiling: the deck-size card is utility-board-eligible (deck-size card = utility on
+344|line|At ceiling: excluded from pools and reserved candidates alike.
+352|line|Mixed mode + ceiling: the ceiling exclusion is baked into classification before the / me
+367|line|Mixed mode + ceiling: reserved guarantees draw from the merged pool, which no longer / h
+376|trail|generic roll only; reserved U slot skips, never backfilled
+383|line|IncreaseDeckSizeLite keeps its DeckSizeIncreaseEffect on a child object ("Increase 1 dec
+392|line|Combat board: the child-effect deck-size card must never be offered.
+398|line|Utility board: it is the utility pool's occupant.
+404|line|At deck-size ceiling: excluded everywhere - the utility pool runs dry and the / board-ty
+454|trail|non-creature utility card
+486|trail|2 generic + 1 reserved
+492|line|Mixed mode: no board-type roll; a utility card is offerable on the (single) board. / A p
+515|line|Creature wave on the merged pool: the utility card is pool-eligible but filtered out.
+530|line|Rarity guarantee draws from the merged pool: the Rare utility card satisfies it.
+544|line|OddsUtility sits in both classified pools; the merge must dedup by reference. / With equ
+561|line|------------------------------------------------------------------ / ShopOptionChance: p
+573|trail|2 generic + 1 chance extra
+584|trail|2 generic + 1 chance extra, all utility-pool rolls
+601|line|Guard on extraBoardSlots: no configured slots -> no roll, base board size.
+616|trail|1 generic + 2 chance extra
+622|line|Unconfigured chance (0) falls back to the default 25: statistical bound over 300 boards.
+640|line|Chance extra grows generic slots; reserved slots still append on top, none displaced.
+647|trail|1 generic + 1 chance extra + 1 reserved
+=== ShopRarityWeightSOTests (1)
+5|doc|<summary> / EditMode tests for ShopRarityWeightSO.GetOddsPercents — the normalized per-t
+=== ShopSectionPanelsTests (4)
+4|doc|<summary> / EditMode tests for the pure helpers of ShopSectionPanels (shop page panels p
+17|line|CardScript.OnEnable touches CardIDRetriever.Me (same rig as DuplicateSlotCountTests)
+43|line|Assert the edges, which is what FitPanel consumes. The extents are deliberately / asymme
+87|line|VISUAL-FIX(2026-09-21): the counter's used term must come from the deck SO. The old / fo
+=== ShopStatsManagerTests (2)
+7|doc|<summary> / Per-visit staging of shop stats (2026-09-05 no-combat-run exclusion): Record
+76|line|committing again with nothing staged must be a no-op
+=== StatsSnapshotUploaderTests (7)
+8|doc|<summary> / Batch C EditMode tests (plan §4): stats snapshot bucket-to-row mapping, requ
+27|line|Hermetic identity: an empty override dir means HasIdentity is false no matter / what exi
+34|line|The upload gate defaults to open here: these cases cover the dirty-flag / plumbing, not 
+125|line|Master switch off: UploadIfDirty must bail before touching any network object.
+130|line|Per-kind switch off: same.
+136|line|Everything on, but no DeckNetworkClient host exists in EditMode: still dirty.
+145|line|Upload gate closed (fresh run, no completed combat yet): the armed dirty flag / must sur
+=== StatusEffectTests (3)
+96|line|No target card in deck
+101|line|Provide a simple prefab for spawning
+113|line|Verify the spawned card gained attack
+=== Step5BatchBEngineTests (32)
+6|doc|<summary> / EditMode tests for 4.0 step-5 batch B engine gaps: bury predicate/attack pic
+47|trail|index 0 shield (never buryable by IsCardAtBottom)
+71|trail|source card at the deck top; startIndex = millIndex - 1
+90|trail|enemy: never in the friendly bury pool
+91|trail|my cards buried
+92|trail|enemy cards buried (any burier): must NOT drain
+98|line|6 - 1 friendly = 5, capped by the 4 buryable friendlies (F1 is bottom-excluded)
+255|trail|above the start card = living zone
+280|line|Curse spared comes from the STATUS card type now (the typeID exclusion was removed with 
+304|line|grave side (below start card): two friendly with deathrattle listeners + one enemy
+312|line|living zone: friendly with deathrattle listener + last Rites itself in living zone
+339|line|two LAST_RITES machines both in the grave — each triggers the other on deathrattle
+349|line|Wire like the real LAST_RITES prefab: onMeBuried listener -> container -> / InvokeEffect
+355|line|EditMode: OnEnable never runs, so _myCardScript (set via GetComponentInParent) must be i
+367|line|Simulate the real trigger: BuryEffect raises onMeBuried on A, A's listener runs / the co
+379|trail|index 0 shield: buryable pool excludes the bottom slot
+381|trail|victim's own attack container (attack attribute settlement)
+389|line|The passive reaction: buried creature strikes with its own attack.
+403|line|non-creature friendly victim: no attack
+411|line|enemy creature victim: out of faction
+449|trail|grave: no creature, so no attack
+451|trail|living zone, carries the 遗言 tag
+480|line|non-creature / enemy targets are refused
+516|trail|prior enhancements
+522|line|not armed -> base + growth shows again
+567|trail|enemy must not be buried
+572|trail|instance stands in for the token prefab
+618|line|unarmed: normal damage returns
+625|line|self-damage (AttackSelf) is never converted
+643|trail|initial layout only; the revive moves the deck, so compare dynamically below
+657|line|flag off: default behavior revives a friendly instead (the rift is in the grave)
+672|line|UnityAction has its own delegate type; wrap the System.Action via lambda.
+=== ThroneZoneTests (13)
+4|doc|<summary> / EditMode tests for the throne zone (王座区 = Start Card 前 N 张) engine: / the N 
+32|trail|index 0
+34|trail|index 1
+36|trail|index 2
+38|trail|index 3
+77|trail|0
+79|trail|1
+81|trail|2
+94|trail|0 (grave, below start card)
+96|trail|1
+98|trail|2
+111|trail|0
+113|trail|1
+=== TransferStatusEffectEffectTests (2)
+193|line|When RecorderAnimationPlayer.me is null, only ApplyStatusEffectCore adds StatusEffectCha
+213|line|No Power on friendly
+=== UpgradeCapMeterTests (2)
+4|doc|<summary> / EditMode tests for the upgrade-slot meter card (plans/plan-upgrade-slot-cap-
+54|trail|formula clamps at the same ceiling on next shop entry
+=== UpgradeSlotCountTests (4)
+5|doc|<summary> / EditMode tests for the upgrade-slot cap counting helper: / UtilityFuncManage
+17|line|CardScript.OnEnable touches CardIDRetriever.Me; provide one defensively
+92|line|No cardTypeID dedup on the upgrade side: two copies of one upgrade occupy 2 slots.
+107|line|IsUtilityPassive = isPassive && utilityKind != None; a passive with kind None / (e.g. a 
+=== UploadOutboxTests (4)
+9|doc|<summary> / UploadOutbox flush-failure classification (2026-09-20 review fix): the queue
+90|line|---------------------------------------------------------------- draw plan Step 5: requi
+92|doc|<summary>Enabled config so UploadOutbox.Enqueue captures RunRecords (fresh SO per test).
+224|line|The second-413 drop is an error BY DESIGN (plan Step 5); expect it so the test's / unexp
+=== UsernameRegistrationPanelTests (1)
+4|doc|<summary> / UsernameRegistrationPanel EditMode tests (plan: plans/plan-username-registra
+=== UtilityPanelLayoutTests (8)
+5|doc|<summary> / EditMode tests for step 1 of plans/plan-utility-panel-topright-2026-12-05.md
+58|line|columns <= 1 clamps to a single column: every slot walks straight down
+66|line|Feed in mixed order: B(income, rest), C(creature wave, capable), D(hpMax, rest), / A(res
+104|line|Deep form (utilityValue2 > 0): board-0 guaranteed hit, no per-board roll -> false
+106|line|Chance form reads UTILITY VALUE (12-06 audit): 100 = guaranteed -> false, 25 -> true
+114|line|Zero granted slots never roll (chanceExtraSlots gate) -> false even with a chance
+125|line|Raw value: 0 and 100 are not genuinely probabilistic
+133|line|Unconfigured (<= 0) falls back to DefaultReservedChancePercent (25) -> genuinely probabi
+=== UtilityShopBonusTests (24)
+5|doc|<summary> / EditMode tests for the pure shop-utility resolver and baseline growth formul
+144|line|Uncommon slot: unconfigured chance (0) -> DefaultReservedChancePercent at fire time
+146|line|Uncommon slot: explicit 25% per-board roll
+148|line|R slot: 25% per-board roll
+150|line|Tag slot: revive, 25% per-board roll
+158|line|Guaranteed rarity is kind-driven (RaritySlotU -> Uncommon), not the utility card's own r
+179|line|utilityValue = percent off, utilityValue2 = per-board roll chance
+203|line|Deep form: utilityValue2 > 0 -> FIRST board guaranteed one utility card
+205|line|Chance form: utilityValue2 = 0 -> per-board chance roll (utilityValue = percent)
+234|line|Half price rounds up: 3 -> pay 2, 5 -> pay 3, 4 -> pay 2
+238|line|100% off -> free
+240|line|Defensive edges
+259|line|chancePercent 0 -> default 25%: over 300 seeded rolls the spec must both hit and miss.
+282|line|growth 2 / interval 2: session 3 = 1 step, session 4 = 2 steps
+298|line|3 + 1*2 + 14 = 19 -> ceiling 16
+300|line|negative purchases are defensively treated as 0, not as shrinkage
+302|line|floor: og below 1 clamps up to 1
+309|line|growth 1 / interval 2: session 4 = 2 steps -> 3 + 2 = 5
+311|line|interval growth still respects the ceiling: 3 + 2 + 14 -> 16
+318|line|growth 1 / interval 2: growth lands at sessions 2, 4, 6...
+324|line|growth 2 / interval 3: sessions 1-2 flat, 3-5 +2 each... lands at 3 (one step)
+333|line|non-positive growth = no growth regardless of interval
+336|line|non-positive interval clamps to 1 -> legacy every-session slope
+339|line|negative session clamps to 0 growth
+=== ValueTrackerEffectTests (0)
+=== VisualsCallTests (2)
+14|line|Target must NOT be at top (index != Count-1) to be eligible for staging
+36|line|Target must NOT be at bottom (index != 0) to be eligible for burying

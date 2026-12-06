@@ -146,7 +146,6 @@ public class StatsWinrateRow
 	public int losses;
 	/// <summary>Natural-draw count (draw plan Step 2). Absent on legacy clients; the server COALESCE keeps stored values.</summary>
 	public int drawsNatural;
-	/// <summary>Forced-draw count (draw plan Step 2).</summary>
 	public int drawsForced;
 }
 
@@ -212,7 +211,6 @@ public class RunCombatSample
 	public int enemyShield;
 	public int ownerDeckSize;
 	public int enemyDeckSize;
-	/// <summary>SideOwner / SideEnemy / SideNeutral.</summary>
 	public int side;
 	public string cardTypeID;
 }
@@ -231,7 +229,6 @@ public class RunCombatEntry
 	public string drawKind;
 	/// <summary>"" / "rounds" / "totalReveals"; written only for DrawForced (lives in run_combats, not in per-card aggregates).</summary>
 	public string forcedReason;
-	/// <summary>HP at settlement (display/audit data).</summary>
 	public int ownerHp;
 	public int enemyHp;
 	/// <summary>Total cards revealed in the combat (CombatManager.revealsLastCombat).</summary>
@@ -267,7 +264,6 @@ public class RunUploadRequest
 	public string playerId;
 	public string runId;
 	public string gameVersion;
-	/// <summary>One of victory / defeat / abandoned.</summary>
 	public string result;
 	public int finalSession;
 	public int heartsLeft;

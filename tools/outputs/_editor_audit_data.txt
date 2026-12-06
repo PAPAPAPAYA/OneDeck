@@ -1,0 +1,740 @@
+F|Assets/Scripts/Editor/AddADividerToCostNEffectScript.cs
+N|0 注释块,编辑器小工具,clean。
+F|Assets/Scripts/Editor/CardTypeIDValidator.cs
+N|0 注释块,校验工具,clean。
+F|Assets/Scripts/Editor/RaiseGameEventButton.cs
+N|0 注释块,调试按钮,clean。
+F|Assets/Scripts/Editor/BuildConfigValidator.cs
+N|构建前配置门:门契约/菜单/中止契约保留;1 块复述签名删。
+DG|45||复述签名。
+KL|12|构建前配置门契约(test toggles/server/deck refs)
+KL|376|ERROR 中止契约(环境变量旁路)
+F|Assets/Scripts/Editor/BuildIsolatedDataDir.cs
+N|隔离数据目录构建:productName 临时改名契约 1 块全留,clean。
+KL|7|隔离 persistentDataPath 构建契约
+F|Assets/Scripts/Editor/DamageFloaterPresenterEditor.cs
+N|Inspector 预览:游戏同源/重绘/域重载清扫契约 4 块全留,clean。
+KL|63|预览走真实出生点契约(攻击目标+偏移+钳制)
+KL|125|域重载清扫契约(statics 失效)
+F|Assets/Scripts/Editor/ParticleRenderQueueGuard.cs
+N|粒子队列守卫:3000 阈值/延迟导入/SerializedObject gotcha 保留;1 块复述删。
+DG|20||复述(受保护材质名单)。
+KL|5|渲染队列守卫契约(queue>=3050)
+KL|69|SerializedObject 写入 vs setter gotcha(URP 重校验)
+F|Assets/Scripts/Editor/Headless/TestManagerLogSilencer.cs
+N|测试日志静音:run 期静音契约 1 块全留,clean。
+KL|6|run 期静音契约(测试体在静音窗内)
+F|Assets/Scripts/Editor/Headless/BudgetTripReport.cs
+N|单局预算报告:分段横幅 5 块删;criterion v2 字段语义/flag 契约 14 块留。
+DG|18||分段横幅。
+DG|23||分段横幅。
+DG|42||分段横幅。
+DG|47||分段横幅。
+DG|55||分段横幅。
+KL|3|单局报告契约(plan §2 RunBudgetSim)
+KL|37|starved 判据字段契约(criterion v2)
+KL|76|flag 判据契约(plan §4/§15)
+KL|88|L0 强结=false 契约(can't finish 伤害)
+F|Assets/Scripts/Editor/Headless/ComboMinimizer.cs
+N|ddmin 最小化:结果字段/ddmin 契约/裁决指针 15 块留;1 块复述签名删。
+DG|71||复述签名。
+KL|17|utility 被动不可入组合契约(ddmin 不可删)
+KL|134|先剥被动再宣告最小(2026-09-19 ruling)
+KL|167|1-最小性检查理由(组合库属性)
+F|Assets/Scripts/Editor/Headless/HeadlessCombatRig.cs
+N|无头 rig:分段横幅 5 块删;Edit Mode gotchas/触发桥/奇偶契约 22 块留。
+DG|54||分段横幅。
+DG|234||分段横幅。
+DG|350||分段横幅。
+DG|412||分段横幅。
+DG|474||分段横幅。
+KL|33|隔离场景契约(脏场景防污染判例)
+KL|112|OnEnable 不可靠→手工回填契约
+KL|332|共享 dummy UI 理由(TLS allocator)
+KL|476|Edit Mode 跳过 RuntimeOnly UnityEvent 契约
+KL|540|监听器重指向契约(真资产→rig 资产)
+F|Assets/Scripts/Editor/Headless/InfinityAttribution.cs
+N|归因三连跑:plan 契约 5 块全留,clean。
+KL|3|归因契约(plan §4 三连跑)
+KL|86|1e8 HP≈1.4e4 揭晓推导
+F|Assets/Scripts/Editor/Headless/InfinityAttributionProcessor.cs
+N|归因处理器:journal 消费/仅归因/仅无限可标契约 9 块全留,clean。
+KL|4|P2 延迟处理器契约(plan 指针)
+KL|84|仅归因不上传契约(测试隔离)
+KL|111|仅 EnemyDeck verdict 可标契约(服务器语义)
+F|Assets/Scripts/Editor/Headless/LoopReport.cs
+N|组合库条目:角色启发/摄取门/criterion 证据契约 20 块全留,clean。
+KL|6|角色分类=启发式契约(窄而显式)
+KL|53|全种子循环摄取门契约
+KL|59|criterion v2 摄取门契约(2026-09-20)
+F|Assets/Scripts/Editor/Tests/AddTempCardTests.cs
+N|1 块工厂理由保留,clean。
+KL|108|CardFactory 而非手工拼装理由(敌方诅咒 parent)
+F|Assets/Scripts/Editor/Tests/AfterShuffleTimingTests.cs
+N|afterShuffle 时序:边界契约与驱动手法保留;helper 标签与步骤旁白 5 块删。
+DG|45||复述(反射 helper)。
+DG|53||复述(helper 标签)。
+DG|75||步骤旁白。
+DG|80||步骤旁白。
+DG|136||步骤旁白。
+KL|9|afterShuffle 时序+isPlayingEffectAnimations 契约
+KL|35|陈旧单例清理理由
+KL|85|Round Start 走 pre-shuffle 边界协程契约
+KL|118|逐帧驱动理由(StartCoroutine 不可直接驱动)
+KL|207|yield 直驱契约
+F|Assets/Scripts/Editor/Tests/ArrangementCycleDetectorTests.cs
+N|L1 探测器测试:specimen/criterion/接线契约 21 块留;2 分段横幅删。
+DG|355||分段横幅。
+DG|514||分段横幅。
+KL|8|L1 探测器测试契约(plan 指针)
+KL|73|criterion v2 钉子(2026-09-20 §26)
+KL|307|INVERTED SPECIMEN 契约(plan §26+mitigation §8)
+KL|360|Edit Mode 不跑 Awake→静态 Me 为 null 契约
+KL|475|生产逐揭晓疲劳检查 vs fixture 旁路差异契约
+F|Assets/Scripts/Editor/Tests/AttackAttributeConsistencyTests.cs
+N|攻击属性 prefab 审计 3 块全留,clean。
+KL|7|过渡期不变量审计契约
+KL|48|全卡目录树读 prefab 契约(含 _DONT IMPORT)
+F|Assets/Scripts/Editor/Tests/AttackBuffConsistencyTests.cs
+N|攻击强化全链:probe 模式保留;5 分段横幅删。
+DG|50||分段横幅。
+DG|79||分段横幅。
+DG|140||分段横幅。
+DG|161||分段横幅。
+DG|180||分段横幅。
+KL|7|全链一致化契约(2026-11-26)
+KL|17|protected ApplyAttackCore 探针模式契约
+F|Assets/Scripts/Editor/Tests/AttackDisplayMaskedCardTests.cs
+N|屏蔽攻击显示守卫:写口门/基线倒推/显隐语义 14 块全留,clean。
+KL|8|显示守卫契约(2026-11-26)
+KL|43|RAP 基线倒推契约(GetAttack-pendingDeltas)
+KL|144|守卫只管值不管动画契约
+F|Assets/Scripts/Editor/Tests/AttackDisplaySnapshotTests.cs
+N|攻击显示快照:基线冻结/增量提交契约保留;4 块步骤标签删。
+DG|46||步骤标签。
+DG|49||步骤标签。
+DG|91||步骤标签。
+DG|145||步骤标签。
+KL|4|快照/增量提交契约(phase-3)
+KL|42|基线=链前攻击契约
+KL|106|无快照回退契约(活值+delta)
+F|Assets/Scripts/Editor/Tests/AttackEffectTests.cs
+N|攻击属性引擎:引擎契约保留;5 块段数标签删。
+DG|17|143,178,207,229|段数标签家族(5 条),断言可见。
+KL|6|攻击属性引擎契约
+KL|38|攻击捕获在段 recorder 契约(EndAttackSegmentScope)
+KL|223|RELIC_HIVE 回归契约(真 CostNE 反应)
+KL|233|CreateCostContainer 初始化 UnityEvents 契约
+F|Assets/Scripts/Editor/Tests/AttackResolverSourceTests.cs
+N|resolver 项:must-not-count 语义与索引布局由文档承载,11 块重复标签删。
+DG|81|82,83,84|索引布局标签家族(4 条),L78 文档已载。
+DG|100||断言标签(不可计入语义)。
+DG|115|116|断言标签家族(2 条)。
+DG|146|148,149,150|步骤标签家族(4 条)。
+KL|6|常态结算引擎契约
+KL|78|牌组布局契约(0=坟,起始卡 1)
+KL|143|ALMIGHTY desc 原文指针
+KL|193|Edit Mode 生命周期回调不触发契约
+F|Assets/Scripts/Editor/Tests/AttackTimesGiverEffectTests.cs
+N|攻次引擎:光环/后覆盖契约保留;2 块标签删。
+DG|50||步骤标签。
+DG|172||断言标签。
+KL|5|4.0 攻次引擎契约(batch 1)
+KL|53|后创建生物同读光环契约
+KL|62|敌光环只读敌方契约
+F|Assets/Scripts/Editor/Tests/Batch3ResolverTermTests.cs
+N|E5 项:极性语义保留;4 块断言标签删。
+DG|65|66|断言标签家族(2 条)。
+DG|91|92|断言标签家族(2 条)。
+KL|5|batch 3 契约(E5 FriendlyHighest)
+KL|35|敌方不得赢 friendly max 契约
+KL|38|载体自身排除契约
+F|Assets/Scripts/Editor/Tests/BuryStageSelectorTests.cs
+N|埋/置顶选择器:翻转映射/边界/真 prefab 对齐保留;13 块横幅/旁白/场景标签删。
+DG|89||分段横幅。
+DG|102||步骤旁白。
+DG|270||断言标签(数值可见)。
+DG|293||断言标签。
+DG|304||分段横幅。
+DG|339||场景复述(测试名可见)。
+DG|345||场景复述。
+DG|405||断言标签。
+DG|412||分段横幅。
+DG|425||轮次标签。
+DG|430||轮次标签。
+DG|449||断言标签。
+DG|498||分段横幅。
+KL|63|手动翻转映射镜像契约
+KL|243|旗关=边界成立契约(默认)
+KL|297|legacy 只埋随机友方契约(hostile config 必死)
+KL|358|非 minion 排除契约(legacy StageTheirSpecificCard)
+KL|457|翻转映射 targetFriendly→side 契约
+F|Assets/Scripts/Editor/Tests/CardDescDisplayKeyTests.cs
+N|desc 显示键:变更检测键契约 1 块全留,clean。
+KL|7|GetCardDescDisplayKey 变更检测契约
+F|Assets/Scripts/Editor/Tests/CardManipulationTests.cs
+N|0 注释块,clean。
+F|Assets/Scripts/Editor/Tests/CardRefTooltipBlocksTests.cs
+N|卡牌引用 tips 测试:金样/接线/组合镜像契约保留;10 块横幅/复述删。
+DG|105||分段横幅。
+DG|303||分段横幅。
+DG|334||分段横幅。
+DG|381||复述断言。
+DG|392||复述断言。
+DG|403||复述断言。
+DG|410||复述断言(null 守卫可见)。
+DG|420||分段横幅。
+DG|539||分段横幅。
+DG|586||分段横幅。
+KL|15|hover 卡牌引用块测试契约
+KL|173|序列化属性全扫契约(prefab 等值)
+KL|387|StringSO reset=true 会擦写 gotcha
+KL|508|CurseCardTypeID 刻意非接线目标理由
+KL|623|GetPreferredValues 原地测量回归契约
+F|Assets/Scripts/Editor/Tests/CardSelectorSolverTests.cs
+N|selector 求解器:区域/排除/排序/WalkFromSource 规则契约保留;8 块横幅/标签删。
+DG|38||分段横幅。
+DG|111||分段横幅。
+DG|188||分段横幅。
+DG|208||分段横幅。
+DG|312||分段横幅。
+DG|362||分段横幅。
+DG|370||断言标签。
+DG|443||步骤标签。
+KL|7|selector+求解器契约(plan 指针)
+KL|27|顺序不敏感断言契约
+KL|124|中立卡永不匹配阵营过滤契约(myStatusRef null)
+KL|430|BuryNextXCards parity:index 0 永不 walk 契约
+KL|460|RELIC_CHAIN_BURIAL 被动源重定向契约
+KL|463|LastX 族无被动重定向契约
+F|Assets/Scripts/Editor/Tests/CardTriggerOrderTests.cs
+N|触发顺序管理器:注册/逆序契约保留;2 块场景复述删。
+DG|60||场景复述(期望可见)。
+DG|86||场景复述(期望可见)。
+KL|6|触发顺序管理器契约(2026-09-15)
+KL|113|Edit Mode 手工注册契约(只注册一次)
+KL|120|Raise 逆序迭代契约
+F|Assets/Scripts/Editor/Tests/CardWinRateDrawTests.cs
+N|平局感知胜率:快照镜像/分桶契约 3 块全留,clean。
+KL|10|平局感知统计契约(draw plan)
+KL|108|分桶与上传同 split 契约
+F|Assets/Scripts/Editor/Tests/CombatBudgetHardStopTests.cs
+N|L0 硬停测试契约 1 块全留,clean。
+KL|4|L0 硬停预算守卫契约(2026-09-17)
+F|Assets/Scripts/Editor/Tests/CombatCompletionGateTests.cs
+N|上传门禁测试:指纹幂等/哨兵毒化/跨 run 契约保留;19 块场景复述/横幅删。
+DG|86||场景复述。
+DG|90||场景复述。
+DG|101||复述断言。
+DG|106||场景复述。
+DG|133||场景复述。
+DG|138||场景复述。
+DG|143||场景复述。
+DG|153||场景复述。
+DG|198||场景复述。
+DG|209||场景复述。
+DG|213||场景复述。
+DG|220||场景复述。
+DG|232||场景复述。
+DG|234||步骤旁白。
+DG|252||复述断言。
+DG|257||复述断言。
+DG|270||复述断言。
+DG|284||分段横幅。
+DG|305||复述断言。
+KL|8|上传门禁测试契约(plan §4+§6)
+KL|122|指纹幂等契约
+KL|169|pre-upgrade 哨兵(旧格式=打包版本)
+KL|190|不碰 prefab 资产的漂移模拟手法
+KL|238|run 2 只传自己契约(run 1 延迟卡组不得随行)
+KL|276|下一真实快照不捎带空延迟契约
+KL|286|指纹 fixture 隔离契约
+F|Assets/Scripts/Editor/Tests/CombatFlowTests.cs
+N|回合起点时点契约 2 块全留,clean。
+KL|57|VF(2026-09-11)pre-shuffle 时点移除块
+KL|64|洗牌完成=回合起点时点契约
+F|Assets/Scripts/Editor/Tests/CombatInfoDisplayerDeltaCommitTests.cs
+N|delta-commit 显示:快照次序/取消路径/VF 回归保留;7 块步骤标签删。
+DG|26||步骤旁白(数值可见)。
+DG|35|37,43,45|步骤标签家族(4 条)。
+DG|82||步骤标签。
+DG|145||步骤标签。
+KL|4|delta-commit 契约(CombatInfoDisplayer)
+KL|14|报告 bug 重放契约
+KL|33|链 2 逻辑序先拍快照契约
+KL|56|盾吸收 0 损失契约
+KL|91|取消路径解冻契约
+KL|111|VF(2026-08-04)嵌套反应回归块
+KL|151|逐 commit 不得双计契约
+F|Assets/Scripts/Editor/Tests/CombatIntegrationTests.cs
+N|战斗集成冒烟:18 块步骤旁白删;阈值差异与结构契约留。
+DG|21|27,33,54,58,63,87,97,100|步骤旁白家族(8 条)。
+DG|117|121,127,131,133|步骤旁白家族(5 条)。
+DG|170|176,178,183,186|牌序旁白家族(5 条)。
+KL|106|阈值精确触发 vs 疲劳卡追加差异契约
+F|Assets/Scripts/Editor/Tests/CombatOutcomeTests.cs
+N|结算解析表契约 1 块全留,clean。
+KL|3|outcome 解析表契约(draw plan §5)
+F|Assets/Scripts/Editor/Tests/CombatPerCardStatsTrackerTests.cs
+N|逐卡统计:creator 侧/遗忘回退/中性排除契约保留;4 块复述删。
+DG|209||复述断言。
+DG|258||复述断言。
+DG|409||复述断言。
+DG|459||复述断言。
+KL|5|逐卡统计测试契约
+KL|19|Edit Mode 不跑 Awake 契约
+KL|127|3 stacks 计 3 契约
+KL|240|初始敌卡保 Enemy creator 侧契约
+KL|356|中性受害者双边不计契约
+KL|473|场景根 canvas 契约(防嵌套缩放陷阱)
+F|Assets/Scripts/Editor/Tests/ConsumeStatusEffectTests.cs
+N|1 块场景标签删。
+DG|106||场景标签。
+F|Assets/Scripts/Editor/Tests/CostCheckTests.cs
+N|0 注释块,clean。
+F|Assets/Scripts/Editor/Tests/CostResultPresenterTests.cs
+N|成本失败日志测试 2 块全留,clean。
+KL|45|headless GetPhysicalCard 为 null 契约
+F|Assets/Scripts/Editor/Tests/CurseSummonerPrefabSmokeTests.cs
+N|prefab 冒烟:RuntimeOnly/Edit Mode 注入契约 3 块全留,clean。
+KL|32|Edit Mode 跳过 RuntimeOnly UnityEvent 契约
+KL|51|运行时 refs 注入契约
+F|Assets/Scripts/Editor/Tests/DamageFloaterTimelineTests.cs
+N|飘字时间轴金样:金值/单调性契约保留;5 块参数标签删。
+DG|46|47,48,49,50|参数组标签家族(5 条)。
+KL|3|1:1 金样契约(demo)
+KL|39|键帧单调非递减契约(全参数组合)
+KL|64|负输入钳 0 契约
+F|Assets/Scripts/Editor/Tests/DeathAbortPlaybackTests.cs
+N|死亡中止回放:检查点/批次旗/无显示契约保留;4 块场景复述删。
+DG|77||场景复述。
+DG|143||场景复述。
+DG|184||场景复述。
+DG|206||场景复述。
+KL|8|VF(2026-09-14)死亡中止回放契约
+KL|55|wrapper 单步驱动契约(根循环检查点)
+KL|69|逻辑 HP 先归零→谓词不得误触契约
+KL|175|fixture 注入 displayer→置 null 契约
+F|Assets/Scripts/Editor/Tests/DeckArcLoopLayoutTests.cs
+N|弧环布局金样:B1-B7 契约 10 块全留,clean。
+KL|15|容差=浮点精度吸收契约
+KL|37|B1 金样表契约
+F|Assets/Scripts/Editor/Tests/DeckCascadeLayoutTests.cs
+N|瀑布布局金样:金样/A5 legacy 字节对齐/A6 覆盖契约保留;5 块复述删。
+DG|131||复述断言。
+DG|141||复述断言。
+DG|148||复述断言。
+DG|218||复述断言。
+DG|228||复述断言。
+KL|4|瀑布布局测试契约
+KL|86|shrinkCount 钳 deckCount-1 契约
+KL|153|A5 legacy 分支字节对齐契约
+KL|174|A6 覆盖归一化契约(Plan B)
+KL|222|t=0.5→offsets 中点映射契约
+F|Assets/Scripts/Editor/Tests/DeckFloatStackLayoutTests.cs
+N|浮空堆布局金样:C1-C7/F1-F7 契约保留;1 块复述删。
+DG|96||复述断言。
+KL|4|浮空堆布局测试契约
+KL|59|C2 reveal 姿=shadow home 推导契约
+KL|137|F1 数值推导金样
+KL|169|F4 reveal 底边为约束契约
+F|Assets/Scripts/Editor/Tests/DeckSlotMeterTests.cs
+N|卡组槽计量卡契约 2 块全留,clean。
+KL|55|公式在下次进店同顶钳制契约
+F|Assets/Scripts/Editor/Tests/DuplicateSlotCountTests.cs
+N|同卡共槽规则 3 块全留,clean。
+KL|17|OnEnable 触碰 CardIDRetriever→防御提供契约
+KL|104|utility passive=physical 且占 0 槽契约(2026-09-14)
+F|Assets/Scripts/Editor/Tests/EffectChainTests.cs
+N|链管理器: opt-in 理由/Edit Mode 契约保留;3 块复述断言删。
+DG|58||步骤旁白。
+DG|63||复述断言。
+DG|79||复述断言。
+KL|28|日志 opt-in 理由(经 LogError 观察)
+KL|103|Ensure RAP 理由(Edit Mode Awake 不跑)
+F|Assets/Scripts/Editor/Tests/EnemyDamagingTargetFilterTests.cs
+N|伤害目标过滤 3 块全留,clean。
+KL|109|WAR_TRAINER 回归契约(2026-09-04)
+F|Assets/Scripts/Editor/Tests/EnemyPlateHandoffTests.cs
+N|敌牌交接尺寸数学 4 块全留,clean。
+KL|47|每自单位宽度推导契约
+KL|52|0.0001 缩放下限 gotcha
+F|Assets/Scripts/Editor/Tests/ExileEffectSelectorTests.cs
+N|放逐选择器:parity 锁/翻转契约保留;4 块横幅/轮次标签删。
+DG|198||断言标签。
+DG|207||分段横幅。
+DG|220||轮次标签。
+DG|226||轮次标签。
+KL|10|放逐选择器契约(plan Step 4)
+KL|145|legacy Minion 含被动契约(含被动一并移除)
+KL|233|WithTypeID legacy parity 尾注
+F|Assets/Scripts/Editor/Tests/ExileEffectTests.cs
+N|0 注释块,clean。
+F|Assets/Scripts/Editor/Tests/FatigueWildcardReviveTests.cs
+N|疲劳复活通配 3 块契约留;2 块槽位标签删。
+DG|18|37|槽位标签家族(2 条)。
+KL|4|疲劳复活通配契约(2026-09-16)
+KL|79|grave AND None 组合契约
+KL|82|顶槽 IsCardAtTop 排除契约
+F|Assets/Scripts/Editor/Tests/ForcedConclusionSettleTests.cs
+N|强制结论端到端:trip→settle→latch 生命周期契约 11 块全留,clean。
+KL|7|D1 修复端到端契约(plan §5.2/§5.3)
+KL|101|动画完下一 tick 必结算契约
+KL|108|latch 活到 ExitCombat 契约
+KL|123|ExitCombat 先拷贝事实契约
+F|Assets/Scripts/Editor/Tests/GameColorPaletteWiringTests.cs
+N|palette 接线守卫:反射覆盖/共享资产设计/值比较理由 6 块全留,clean。
+KL|7|palette 单源接线守卫契约
+KL|93|值比较是有意的(同值双资产不可读)
+F|Assets/Scripts/Editor/Tests/HPAlterEffectTests.cs
+N|4 块算式旁白删(断言可见)。
+DG|74||算式旁白。
+DG|164||算式旁白。
+DG|174||算式旁白。
+DG|200||算式旁白。
+F|Assets/Scripts/Editor/Tests/HPNumericCounterTests.cs
+N|滚动计数金样 5 块全留,clean。
+KL|4|1:1 金样契约(demo)
+KL|42|100→0 步序金样契约
+F|Assets/Scripts/Editor/Tests/HeadlessCombatRigParityTests.cs
+N|rig 揭示原语生产 parity 钉 5 块全留,clean。
+KL|4|P5 基线 parity 钉契约
+KL|89|反弹耗尽最后一次生命契约
+F|Assets/Scripts/Editor/Tests/HeadlessCombatTestFixture.cs
+N|无头测试基座:Edit Mode gotchas/工厂/反射接线契约保留;19 块字段标签/复述文档删。
+DG|57||字段标签。
+DG|68||字段标签。
+DG|81||接线旁白。
+DG|85||字段标签。
+DG|90||字段标签。
+DG|121||字段标签。
+DG|165||字段标签。
+DG|176||字段标签。
+DG|185||字段标签。
+DG|219||段落标签。
+DG|369||复述签名。
+DG|386||复述签名。
+DG|396||复述签名。
+DG|409||复述签名。
+DG|430||复述签名。
+DG|447||复述断言。
+DG|459||复述签名。
+DG|475||复述签名。
+DG|487||复述签名。
+KL|12|无头基座契约(完整逻辑环境)
+KL|36|共享 dummy UI(TLS allocator 判例)
+KL|42|隔离场景契约(GameScene 防脏判例)
+KL|199|OnEnable 不可靠→强制私有字段契约
+KL|209|dummy UI 防 NRE 契约
+KL|451|初始化 UnityEvents 理由(Inspector 惯例)
+KL|521|临时 GameEvent 回调契约
+F|Assets/Scripts/Editor/Tests/HpMaxMeterTests.cs
+N|HP 上限计量卡契约 1 块全留,clean。
+KL|4|HP-max meter 契约(2026-12-05)
+F|Assets/Scripts/Editor/Tests/InfiniteDeckTerminationTests.cs
+N|无限样本终止回归:接线镜像/终止器差异契约 25 块全留,clean。
+KL|9|终止回归契约(样例牌组)
+KL|42|钉种子契约(Rng.ComputeCombatSeed 回退)
+KL|192|overtime 机制证据不得取 ROUND 时钟契约
+KL|360|无头终止器=逻辑 HP 契约(IsDeathVisuallyLanded 非)
+KL|388|起始卡不广播 onAnyCardRevealed 契约
+F|Assets/Scripts/Editor/Tests/InfinityBatchScanTests.cs
+N|P5 批扫:verdict/负载/环迹契约保留;4 分段横幅删。
+DG|24||分段横幅。
+DG|146||分段横幅。
+DG|192||分段横幅。
+DG|306||分段横幅。
+KL|6|P5 批扫契约(plan §23)
+KL|47|负载=post_loop_reports.js 原文契约
+KL|252|非相邻复发无周期契约(deck 88/89)
+F|Assets/Scripts/Editor/Tests/InfinityPipelineTests.cs
+N|P2 管线:三连跑/ddmin/极性契约保留;5 分段横幅删。
+DG|74||分段横幅。
+DG|118||分段横幅。
+DG|203||分段横幅。
+DG|242||分段横幅。
+DG|278||分段横幅。
+KL|8|P2 管线契约(plan §4)
+KL|31|最小化成本控制契约(每谓词=整场战斗)
+KL|174|组合键永不含 passive 契约(端态为准)
+F|Assets/Scripts/Editor/Tests/InfinityRingReproducerTests.cs
+N|样本 #1 回归:213 深度对照契约 3 块全留,clean。
+KL|26|Pre-P0 213 深度对照契约
+F|Assets/Scripts/Editor/Tests/InfinitySpecimenTests.cs
+N|阳性对照样本回归锁契约 1 块全留,clean。
+KL|4|阳性对照回归锁契约
+F|Assets/Scripts/Editor/Tests/InfinityTripJournalTests.cs
+N|P2 延迟路径:live trip=嫌疑/verdict 契约 4 块全留,clean。
+KL|6|延迟 P2 路径契约(plan §19.5 ruling)
+KL|112|live trip 仅嫌疑表征钉契约
+F|Assets/Scripts/Editor/Tests/IntSOBasedEffectFactionTests.cs
+N|IntSO 效果阵营契约 1 块全留,clean。
+KL|8|faction 风格方法契约
+F|Assets/Scripts/Editor/Tests/LingerAutomatonTests.cs
+N|萦绕自动机:Raise 时点契约 2 块全留,clean。
+KL|34|回合起点 plain Raise 契约(过滤归监听器)
+F|Assets/Scripts/Editor/Tests/LogicPhaseSyncContractTests.cs
+N|逻辑期同步契约:五执行路径正向对照 1 块全留,clean。
+KL|5|五执行路径延迟重排契约(sync 已删=编译错误)
+F|Assets/Scripts/Editor/Tests/LoopReportUploaderTests.cs
+N|P3 上传管道:hermetic/牌 id 0/信箱形状契约 5 块全留,clean。
+KL|7|P3 上传管道契约(plan §20.3)
+KL|148|信箱文件形状契约(item type 私有)
+F|Assets/Scripts/Editor/Tests/NetClientBatchATests.cs
+N|Batch A:round-trip/开关矩阵/信箱语义契约保留;5 分段横幅删。
+DG|37||分段横幅。
+DG|116||分段横幅。
+DG|130||分段横幅。
+DG|168||分段横幅。
+DG|201||分段横幅。
+KL|7|Batch A 契约(plan §4)
+KL|176|disk-not-memory 读取契约
+F|Assets/Scripts/Editor/Tests/OpponentDeckCacheTests.cs
+N|对手缓存:take/discard/无限门/combo 流契约保留;14 块横幅/场景复述/标签删。
+DG|137||场景复述。
+DG|142||场景复述。
+DG|163||场景复述。
+DG|173||场景复述。
+DG|178||场景复述。
+DG|269||复述断言。
+DG|301||复述断言。
+DG|351||分段横幅。
+DG|374||断言标签。
+DG|427||断言标签。
+DG|467|468,472,478|断言标签家族(4 条)。
+KL|7|对手缓存测试契约(plan §4)
+KL|23|Load 记忆化 hermeticity 契约(判例)
+KL|123|排空只得两个外来牌契约
+KL|201|双副本组合需双拷贝契约(multiset)
+KL|317|仅结算提交达终身计数器契约
+KL|387|同手法复用判例(固定种子 40 轮)
+F|Assets/Scripts/Editor/Tests/OpponentKeyCardSelectorTests.cs
+N|关键卡选择规则:随机 WHICH 契约保留;2 块断言标签删。
+DG|44||断言标签。
+DG|54||断言标签。
+KL|5|S2 关键卡选择契约(plan)
+KL|86|剩余槽来自 common tier 契约(WHO 随机)
+KL|116|40 轮统计界契约
+F|Assets/Scripts/Editor/Tests/OpponentSelectPageDwellTests.cs
+N|选敌 dwell 释放:fix1/修订 B/F9 契约 3 块全留,clean。
+KL|57|固定世界内容+行 166/167 契约
+KL|104|F9 一次性契约(反射置 Picked)
+F|Assets/Scripts/Editor/Tests/OpponentSelectPageKeyCardTests.cs
+N|关键卡逻辑缝契约 1 块全留,clean。
+KL|5|B2 逻辑缝契约(2026-11-26)
+F|Assets/Scripts/Editor/Tests/OpponentSelectReservationTests.cs
+N|S1 预留分支:must-never/parity 契约保留;1 断言标签删。
+DG|115||断言标签。
+KL|8|S1 预留分支契约(plan)
+KL|107|选中对手永不变契约
+F|Assets/Scripts/Editor/Tests/PassiveCardTests.cs
+N|4.0 被动引擎:shuffle/链守卫/UnityEvent 契约保留;3 块场景旁白删。
+DG|87||场景旁白。
+DG|106||步骤旁白。
+DG|245||重复 gotcha(218 已载)。
+KL|9|被动引擎契约(plan)
+KL|28|Gaussian 默认 vs 真起始卡 AlwaysBottom 差异契约
+KL|218|Edit Mode 跳 OnEnable 契约
+KL|229|RELIC_CHAIN_BURIAL 回归契约
+KL|247|UnityEventTools 默认 RuntimeOnly 契约
+KL|251|预开 recorder 会绊链守卫契约
+F|Assets/Scripts/Editor/Tests/PhaseFlightPlannerTests.cs
+N|转场飞行金样:demo 映射/翻面窗/钳制契约保留;3 块旁白删。
+DG|129||复述断言。
+DG|139||参数标签。
+DG|142||参数标签。
+KL|4|飞行规划金样契约(plan)
+KL|75|动画翻面起点窗契约(2026-10-04)
+KL|140|出厂 slide 1200px 判例指针(F3)
+KL|176|margin 0 退化契约(卡中心恰在边)
+F|Assets/Scripts/Editor/Tests/PhaseManagerOutcomeTests.cs
+N|结算接线:守卫隔离/强制结论契约 5 块全留,clean。
+KL|31|陈旧守卫单例隔离契约
+KL|89|真守卫钉强制结论契约
+KL|173|engine-anomaly 分支预期日志契约
+F|Assets/Scripts/Editor/Tests/PowerReactionEffectTests.cs
+N|力量反应:递归守卫理由保留;3 块复述断言删。
+DG|83||复述断言。
+DG|116||步骤旁白。
+DG|154||步骤旁白。
+KL|105|测试递归守卫理由
+F|Assets/Scripts/Editor/Tests/ReactiveChainTests.cs
+N|反应链:树验证/守卫块/bug 重放契约保留;24 块场景旁白/断言复述删。
+DG|22|42,53|场景旁白家族(3 条)。
+DG|70|76,99|接线旁白家族(3 条)。
+DG|122|127|步骤旁白家族(2 条)。
+DG|155|160|断言旁白家族(2 条)。
+DG|178||断言旁白。
+DG|195||场景旁白。
+DG|233||场景旁白。
+DG|240||断言旁白。
+DG|276|282,309|场景旁白家族(3 条)。
+DG|327|334|场景旁白家族(2 条)。
+DG|347|351,361,367,374|步骤旁白家族(5 条)。
+KL|60|授予→攻击→伤害三链契约
+KL|130|4 recorders 而非 3 的理由(root+child+grandchild)
+KL|257|loop guard 挡 StageSelf 契约
+KL|317|bug 重放契约(slime 双效果)
+KL|338|同卡双效果经不同对象开链契约
+F|Assets/Scripts/Editor/Tests/RecorderAnimationPlayerTests.cs
+N|RAP 回归:VF 块与套件已知失败注记 2 块全留,clean。
+KL|166|VF(2026-09-12)deferred AttackChange 回归块
+KL|317|套件已知失败注记(独立跑通过)
+F|Assets/Scripts/Editor/Tests/RerollPriceEscalationTests.cs
+N|重掷递增价契约 1 块全留,clean。
+KL|5|重掷递增价契约(plan 2026-12-06)
+F|Assets/Scripts/Editor/Tests/ReviveEffectSelectorTests.cs
+N|复活选择器:翻转/金样/parity 契约保留;5 块横幅/轮次/复述删。
+DG|116||分段横幅。
+DG|150||复述断言。
+DG|280||断言标签。
+DG|290||分段横幅。
+DG|301|307|轮次标签家族(2 条)。
+KL|9|复活选择器契约(plan Step 5)
+KL|59|CardFactory 赋值 vs 资产序列化空值契约
+KL|156|无 tag 卡对 *WithTag 不可见契约
+KL|256|源在坟→excludeSelf 空池 fizzle 契约
+F|Assets/Scripts/Editor/Tests/ReviveEffectTests.cs
+N|复活引擎:spy 监听/坟侧重排/分界契约 4 块全留,clean。
+KL|34|spy 监听必须挂卡 GO 契约
+KL|74|坟侧移除上移+复活追加契约
+KL|204|2026-09-17 分界后 StageSelf 行为契约
+F|Assets/Scripts/Editor/Tests/ReviveOncePerRoundGateTests.cs
+N|每轮复活门:环牌组/粒度/RR 同构契约 15 块全留,clean。
+KL|8|每轮复活门契约(plan)
+KL|76|无门同牌组永环对照契约
+KL|134|fizzle 不耗充能契约
+KL|264|RR 同构容器契约(mirror-cost §4.1)
+F|Assets/Scripts/Editor/Tests/ReviveOncePerRoundPrefabTests.cs
+N|prefab 断言:第二波横幅 1 块删;镜像成本契约留。
+DG|110||分段横幅。
+KL|5|per-round 门 rollout prefab 断言契约
+KL|136|容器 cost 镜像兄弟契约(mirror-cost §3.3)
+F|Assets/Scripts/Editor/Tests/RngDeterminismTests.cs
+N|确定性 RNG:流继承防护/再播种契约 4 块全留,clean。
+KL|15|新鲜随机收尾契约(不继承固定种子流)
+KL|59|不同消耗后再播种契约
+F|Assets/Scripts/Editor/Tests/RoundEndAndBurialCountersTests.cs
+N|回合结束/埋葬计数:raise 次序/槽位排除契约 4 块全留,clean。
+KL|5|E3 回合结束契约(raise 次序验证)
+KL|139|顶槽 filler 排除契约
+F|Assets/Scripts/Editor/Tests/RunBudgetSimTests.cs
+N|RunBudgetSim 钉:阳性对照/反转样本契约保留;fixtures 横幅+裸 summary 标签删。
+DG|135||分段横幅。
+DG|144||裸 summary 标签行。
+KL|6|RunBudgetSim 钉契约(plan §2/§10)
+KL|45|阳性对照(合成样本)契约
+KL|81|2026-09-20 反转契约(每轮门+mitigation §8)
+F|Assets/Scripts/Editor/Tests/RunRecorderTests.cs
+N|整局记录测试:no-combat 排除/系列/draw 记账契约保留;3 分段横幅删。
+DG|155||分段横幅。
+DG|178||分段横幅。
+DG|274||分段横幅。
+KL|8|Batch D 契约(plan §4)
+KL|180|断言打最新行契约(SaveSnapshot 追加式)
+KL|318|旧日志行兼容契约(JsonUtility 缺字段=0)
+F|Assets/Scripts/Editor/Tests/ShieldAlterTests.cs
+N|盾事件 RaiseOpponent 双投契约 1 块全留,clean。
+KL|44|onMyPlayerShieldUpped.RaiseOpponent 双投契约
+F|Assets/Scripts/Editor/Tests/ShopBoardPipelineTests.cs
+N|货架管线:概率/上限/混合池契约保留;11 块计数标签+1 横幅删。
+DG|132||计数标签。
+DG|271||计数标签。
+DG|308||计数标签。
+DG|321|322|计数标签家族(2 条)。
+DG|454||构成标签。
+DG|486||计数标签。
+DG|561||分段横幅。
+DG|573|584|计数标签家族(2 条)。
+DG|616||计数标签。
+DG|647||计数标签。
+KL|5|纯货架管线测试契约(plan)
+KL|94|深形 board 0 保底契约
+KL|404|顶钳下 utility 池排空契约
+KL|544|双池按引用去重契约
+KL|622|未配置 0 回退默认 25 统计界契约
+F|Assets/Scripts/Editor/Tests/ShopRarityWeightSOTests.cs
+N|稀有度权重归一契约 1 块全留,clean。
+KL|5|GetOddsPercents 归一契约
+F|Assets/Scripts/Editor/Tests/ShopSectionPanelsTests.cs
+N|面板纯 helper:FitPanel/VF 契约 4 块全留,clean。
+KL|43|断言边缘理由(刻意不对称 extrema)
+KL|87|VF(2026-09-21)计数器 used 项来自卡组 SO 块
+F|Assets/Scripts/Editor/Tests/ShopStatsManagerTests.cs
+N|per-visit staging:no-combat 排除契约 2 块全留,clean。
+KL|7|per-visit staging 契约(no-combat 排除)
+KL|76|空 staged 再提交=no-op 契约
+F|Assets/Scripts/Editor/Tests/StatsSnapshotUploaderTests.cs
+N|快照上传:bucket 映射/门禁交互契约保留;2 块开关场景复述删。
+DG|125||复述断言。
+DG|130||复述断言。
+KL|8|Batch C 契约(plan §4)
+KL|136|Edit Mode 无 host 仍 dirty 契约
+KL|145|门关时 armed dirty 须存活契约
+F|Assets/Scripts/Editor/Tests/StatusEffectTests.cs
+N|3 块场景旁白删。
+DG|96||场景标签。
+DG|101||步骤旁白。
+DG|113||复述断言。
+F|Assets/Scripts/Editor/Tests/Step5BatchBEngineTests.cs
+N|step-5 batch B:埋谓词/遗言攻/分裂复活契约保留;7 块标签删。
+DG|71||setup 标签。
+DG|90|91|断言标签家族(2 条)。
+DG|449||复述断言。
+DG|451||setup 标签。
+DG|516||计数标签。
+DG|567||断言标签。
+KL|6|step-5 batch B 引擎缺口契约
+KL|98|埋可埋池钳制推导契约
+KL|280|诅咒豁免改 STATUS 卡型契约(typeID 排除已除)
+KL|355|Edit Mode 手填 _myCardScript 契约
+KL|625|AttackSelf 永不转换契约
+KL|672|UnityAction 包装 System.Action 理由
+F|Assets/Scripts/Editor/Tests/ThroneZoneTests.cs
+N|王座区:12 块索引标签删;引擎契约留。
+DG|32|34,36,38|索引标签家族(4 条)。
+DG|77|79,81|索引标签家族(3 条)。
+DG|94|96,98|索引标签家族(3 条)。
+DG|111|113|索引标签家族(2 条)。
+KL|4|王座区引擎契约(起始卡前 N 张)
+F|Assets/Scripts/Editor/Tests/TransferStatusEffectEffectTests.cs
+N|转移效果:RAP-null 契约留;1 场景标签删。
+DG|213||场景标签。
+KL|193|RAP.me null 时仅 Core 加量契约
+F|Assets/Scripts/Editor/Tests/UpgradeCapMeterTests.cs
+N|升级槽计量卡契约 2 块全留,clean。
+KL|54|公式同顶钳制契约
+F|Assets/Scripts/Editor/Tests/UpgradeSlotCountTests.cs
+N|升级槽计数:无去重/谓词契约 4 块全留,clean。
+KL|92|升级侧无 cardTypeID 去重契约
+KL|107|IsUtilityPassive 谓词契约(kind None 例外)
+F|Assets/Scripts/Editor/Tests/UploadOutboxTests.cs
+N|发件箱 flush 分类:必需瘦身契约保留;1 横幅删。
+DG|90||分段横幅。
+KL|9|flush 失败分类契约(2026-09-20 review fix)
+KL|224|二连 413 丢弃=有意错误契约(plan Step 5)
+F|Assets/Scripts/Editor/Tests/UsernameRegistrationPanelTests.cs
+N|用户名面板测试契约 1 块全留,clean。
+KL|4|用户名面板测试契约(plan)
+F|Assets/Scripts/Editor/Tests/UtilityPanelLayoutTests.cs
+N|utility 面板 step1:钳制/窥天 chance 契约 8 块全留,clean。
+KL|5|utility 面板 step1 契约(plan 2026-12-05)
+KL|106|chance 读 utilityValue 契约(12-06 审计判例)
+KL|125|0/100 非真概率契约
+F|Assets/Scripts/Editor/Tests/UtilityShopBonusTests.cs
+N|商店 utility 解析器:概率/封顶/间隔成长契约保留;5 块算式复述删。
+DG|234||算式复述。
+DG|238||复述断言。
+DG|240||段落标签。
+DG|298||算式复述。
+DG|309||算式复述。
+KL|5|纯解析器+baseline growth 契约
+KL|158|保底稀有度=kind 驱动契约
+KL|259|300 次种子滚动统计界契约
+KL|333|非正 growth=零成长契约
+F|Assets/Scripts/Editor/Tests/ValueTrackerEffectTests.cs
+N|0 注释块,clean。
+F|Assets/Scripts/Editor/Tests/VisualsCallTests.cs
+N|2 块复述守卫删。
+DG|14||复述守卫(可见)。
+DG|36||复述守卫(可见)。

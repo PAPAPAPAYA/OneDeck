@@ -1,0 +1,355 @@
+=== CardPhysObjScript (191)
+66|line|Runtime state
+69|trail|Currently displayed tint intensity (used for smooth transition)
+72|line|========== Per-frame display write caching ========== / Update runs on every physical card ever
+99|line|========== Animation target position ==========
+105|doc|<summary> / True while a DOTween position tween is actively playing (e.g. reveal-entry flight).
+112|doc|<summary> / True while the live position tween (see <see cref="IsPositionTweenPlaying"/>) was s
+121|doc|<summary> / Take the live tween's completion callback out (clearing it from this card) so a cal
+136|line|========== Shake related ==========
+156|doc|<summary> / VISUAL-FIX(2026-09-12): whether the active special animation drives transform.posit
+170|doc|<summary>Caller name of the special animation currently holding this card (diagnostics only).</
+173|doc|<summary> / True while the active special animation owns this card's POSITION — position tweens
+183|doc|<summary> / Start a special animation and declare whether it drives transform.position (VISUAL-
+192|line|VISUAL-FIX(2026-09-18): a position-driving special animation (move flight, slot-in, / reveal fl
+200|line|========== Face Down / Flip ==========
+205|doc|<summary>False while the card shows its back (static in the combat deck).</summary>
+207|doc|<summary>True once the card has been shown face-up. Rule: such cards are never covered again (s
+211|doc|<summary> / Runtime-built flip container the face elements (and the shop price button) live / u
+220|doc|<summary> / True while a squash-flip tween is in flight (animated SetFaceUp start until / compl
+232|doc|<summary>Active PopUpCard/SlotInCard DOTween sequence plus its onComplete callback. / Owned by 
+240|line|========== Pop-up peak live-follow (VISUAL-FIX 2026-09-18) ==========
+253|line|========== DOTween animation ==========
+267|line|VISUAL-FIX(2026-09-11): mirrors whether the live _positionTween was started with a / completion
+270|line|The completion callback of the live tween, stashed so a guard that must restart the tween / (re
+279|line|VISUAL-FIX(2026-08-15): Start Card's big shadow always visible in the deck. / Cause:    The sta
+296|doc|<summary> / Recursive child search by name (Transform.Find only walks direct paths). / </summar
+312|line|[RevealZDiag] temporary: registry for the per-frame cover monitor / (CombatUXManager.LateUpdate
+332|line|Handle pending reveal zone move when special animation ends
+335|line|[RevealZDiag] temporary reproduction instrumentation (see CombatUXManager.LogRevealZoneZViolati
+349|line|Float Stack: pending reveal entry also drives the big shadow to the anchor.
+353|line|Face-down cards skip all face-content writers (name/desc/status/tint/colors) / so no informatio
+375|doc|<summary> / Spawn-time face prefill (2026-11-29 leg2 entrance; VISUAL-FIX(2026-11-29) block in 
+386|line|VISUAL-FIX(2026-11-29): face-up entrance clones showed the prefab's baked sample face / for 1+ 
+410|line|VISUAL-FIX(2026-09-18): concurrent pop-up holds landed on the SAME peak / Cause:    PopUpCard a
+438|trail|not in deck list — hold last peak
+444|doc|<summary> / Update Cost display / </summary>
+449|line|Hide cost display
+454|doc|<summary> / Update Tag display — card template v1.1 (2026-09-05): the standalone tag row is hid
+465|doc|<summary> / Build the tag display text ("[Tag] [Tag]"), skipping Tag.None. / Shared by the in-c
+496|doc|<summary> / Update the attack attribute display (bottom-right of the card face). / Hidden for l
+513|line|Skip the string build + TMP write when the printed value already matches. / int.MaxValue is the
+532|doc|<summary> / Update Rarity display using star count / </summary>
+556|line|Card template v1.1 (2026-09-05): four-pointed stars; glyph provided by the / NotoSansSymbols2 f
+566|line|Unbound instances (null cardImRepresenting) still squash their placeholder / name text so it is
+576|line|Resolve the shop marker once. Every shop spawn site adds ShopCardView synchronously / right aft
+585|line|Status/life text is rebuilt only when its inputs change: ProcessStatusEffectInfo / allocates a 
+595|line|R1: life display — remaining reveals this round (combat), or lifeMax on shop cards
+606|line|Log only when status effect text actually changes to avoid Update() spam.
+618|line|Card template v1.1 (2026-09-05): status/life print is not displayed for now (no zone / in the n
+630|line|Rebuild only when the source name changed, or an external writer replaced the / print's text (s
+643|line|Fallback for prefabs without cardStatusEffectPrint (rare path — value compare; / the status tex
+659|doc|<summary> / Cheap key over everything the hidden status/life text depends on, so the allocating
+679|doc|<summary> / Card names are never ellipsized: squash glyphs horizontally until the name fits / i
+690|line|ForceMeshUpdate() is a synchronous full TMP regeneration and used to run every frame / per face
+709|doc|<summary> / Update Card Description display, resolves &lt;dmg&gt; placeholders dynamically / ba
+717|line|GetCardDescForDisplay() allocates whenever the description carries <dmg> or the / dynamic suffi
+727|line|Card template v1.1 (2026-09-05): auto "> " prefix; cards with no effect hide the / row entirely
+732|line|Retain the hidden print's text in the cache so the fast path above keeps holding / while the ro
+747|doc|<summary> / Set target position (called by CombatUXManager), uses DOTween animation / </summary
+755|line|If a special animation owns the position, do not start DOTween (it would fight the / caller's o
+764|line|Start DOTween position animation
+768|doc|<summary> / Set target position with an explicit ease and duration (e.g. the shop hover lift), 
+777|line|If a special animation owns the position, do not start DOTween (it would fight the / caller's o
+788|doc|<summary> / Set target position with an explicit ease, duration and Back-family bounce overshoo
+798|line|If a special animation owns the position, do not start DOTween (it would fight the / caller's o
+809|doc|<summary> / Update target position without starting a DOTween. / Used when deck count changes (
+816|line|Debug.Log("[CardPhysObjScript] UpdateTargetPositionOnly card=" + name + " currentPos=" + transf
+819|line|VISUAL-FIX(2026-05-15): Cards pre-moved by UpdateTargetPositionOnly cause distance-zero tweens 
+832|doc|<summary> / Set target scale (called by CombatUXManager), uses DOTween animation / </summary>
+839|line|If special animation is playing, do not start DOTween
+842|line|Start DOTween scale animation
+846|doc|<summary> / Set target scale with an explicit ease and duration (e.g. Ease.OutBack for / oversh
+854|line|If special animation is playing, do not start DOTween
+857|line|Start DOTween scale animation with overrides
+861|doc|<summary> / Set target local rotation (called by CombatUXManager), uses DOTween animation. / </
+868|line|If special animation is playing, do not start DOTween
+875|line|Start DOTween rotation animation
+879|doc|<summary> / Update target local rotation without starting a DOTween. / </summary>
+887|line|VISUAL-FIX(2026-10-02): the enlarged shop preview was occluded twice over — first by the / top-
+914|doc|<summary> / Raise (or restore) this card's whole renderer subtree above the world chrome band w
+929|trail|defensive: re-enlarge without a restore must not stack bumps
+942|line|Renderers destroyed mid-preview (reroll rebuild, phase teardown) read as null.
+948|doc|<summary> / Start position DOTween animation. easeOverride/durationOverride follow the / SetTar
+955|line|If already animating and target is the same, do not restart
+958|line|Debug.Log("[CardPhysObjScript] StartPositionTween KILLING existing tween card=" + name);
+964|line|VISUAL-FIX(2026-09-11): record callback presence on the live tween and sample the / reveal-z pr
+985|doc|<summary> / Called when this card's position tween completes. If this is the reveal-zone card, 
+1000|doc|<summary> / Start scale DOTween animation / </summary>
+1017|doc|<summary> / Start rotation DOTween animation / </summary>
+1050|doc|<summary> / Returns the combat-scaled duration if the current phase is Combat, otherwise the ba
+1060|doc|<summary> / Set position immediately (no animation) / </summary>
+1065|line|Debug.Log("[CardPhysObjScript] SetPositionImmediate card=" + name + " pos=" + position); / Stop
+1077|doc|<summary> / Set scale immediately (no animation) / </summary>
+1082|line|Stop ongoing DOTween scale animation
+1093|doc|<summary> / Set local rotation immediately (no animation) / </summary>
+1098|line|Stop ongoing DOTween rotation animation
+1111|doc|<summary> / Builds the FlipRoot container and the placeholder card back at runtime (no prefab e
+1119|trail|e.g. StartCardParent historically, EmptyCardSpaceParent: flip machinery skipped
+1120|line|Colors are palette-driven since 2026-08-17 (GameColorPalette statics, no serialized / ColorSO f
+1138|trail|capture before reparenting (it becomes _flipRoot below)
+1141|line|worldPositionStays: true keeps the exact current pose regardless of parent depth
+1146|line|Shadows squash with the flip but are NOT part of the face visibility toggle: / the card back ke
+1152|line|Float Stack layout: CombatUXManager drives this shadow to the deck anchor / while this card is 
+1160|line|Placeholder back: same sprite as the face with a neutral tint. Real back art can / replace this
+1190|line|Attack attribute print (bottom-right corner placeholder; real UI comes later). / Created at run
+1228|doc|<summary> / Float Stack mode suppresses deck cards' big shadows (only the revealed card keeps /
+1240|doc|<summary> / Begin driving the big shadow to an external anchor pose: re-parents to anchorParent
+1249|line|VISUAL-FIX(2026-08-16): Float Stack big shadow grows on every play-mode Inspector edit. / Cause
+1272|trail|keeps the in-deck world pose
+1278|line|Follow-mode drive: the follower applies the slot-0 home pose (targetLocalPos.z = the / pinned f
+1286|line|Stable size base: baseScale (reveal-card rest world scale) + the shadow's baked home / scale, c
+1293|doc|<summary> / Stop driving the big shadow: fade out, then re-parent back to the card and restore 
+1308|trail|card destroyed mid-fade
+1309|line|Disable (not destroy) the follower BEFORE the re-parent: a same-frame / release+drive (OnValida
+1334|doc|<summary> / Lift hook for AttackAnimationManager (wind-up/return) and RecorderAnimationPlayer /
+1347|doc|<summary> / Flip the card face-up / face-down with a 2D squash flip on FlipRoot. / Rules: a car
+1363|line|VISUAL-FIX(2026-08-02): Start Card silently became face-down, then hover pop-up stopped working
+1415|doc|<summary> / Clear the "was revealed" memory. Called by the shuffle force-cover rule so a / shuf
+1436|line|VISUAL-FIX(2026-10-05): non-owner card backs rendered one wrong frame at spawn/flip / Cause:   
+1462|doc|<summary> / Tint the card back by ownership (mirrors the ownership check in ApplyColor). / Call
+1476|doc|<summary> / Ownership back tint (the exact predicate ApplyBackColor paints by). Split out so th
+1495|doc|<summary> / Kill the flip tween. NOT part of KillTweens() on purpose: CombatCardView calls / Ki
+1517|doc|<summary> / Stop special animation (used for combat phase switch or interrupt during shuffle) /
+1527|line|VISUAL-FIX(2026-09-12): no special animation is playing any more, so nothing owns the / positio
+1536|doc|<summary> / Kill active DOTween tweens for position, scale and rotation. / Called by CombatCard
+1552|doc|<summary> / VISUAL-FIX(2026-09-12): the scale/rotation half of <see cref="KillTweens"/>, for a 
+1567|doc|<summary> / Re-drive the transform toward TargetPosition after a special animation's direct dri
+1580|line|[ReturnYDiag] logs who re-drove the card and from where (falling edge after a kill)
+1585|doc|<summary> / Fast-forward an in-flight callback-less position tween to its target (callbacks ski
+1605|line|Start Card has no cardImRepresenting and no ownership; its color/text come from / the dedicated
+1609|line|Shop empty-slot placeholders keep their baked prefab colors.
+1613|line|Determine base color (single source: GameColorPalette)
+1635|line|Update card face art based on ownership. / Per-card art (CardScript on cardImRepresenting, v13)
+1651|line|Calculate target tint intensity
+1654|line|Smoothly transition to target intensity, then snap to the endpoint once close: an / asymptotic 
+1661|line|Apply Tint
+1689|line|UI kit §04: unaffordable shop cards render the disabled face token (dim, shadowless).
+1698|line|Apply text color based on ownership. One cached write for the whole text block: every / print s
+1713|line|Divider follows the text color at 65% opacity (card template v1.1, demo .card-divider)
+1718|doc|<summary> / Shop-only disabled look (UI kit §04): dim face + soft text while the card is / unaf
+1727|doc|<summary> / Trigger Tint effect (called when card gains StatusEffect) / </summary>
+1734|line|Reset tint intensity to fade in smoothly from 0
+1738|doc|<summary> / Trigger corresponding Tint based on StatusEffect type / </summary>
+1754|doc|<summary> / Clear Tint (restore to None state) / </summary>
+1763|doc|<summary> / Update Tint timer / </summary>
+1778|doc|<summary> / Start card shake / </summary>
+1789|doc|<summary> / Stop card shake / </summary>
+1796|line|Stop shake, use preset fadeOut time
+1802|doc|<summary> / Play a simple left-right shake using DOTween (no MilkShake). / Sequence: center -> 
+1828|doc|<summary> / Static hover owner: only the frontmost card under the cursor reacts. Unity fires / 
+1835|doc|<summary> / While true, hover is suspended (shuffle window): OnMouseEnter does not arm pending 
+1846|line|Editor play sessions can skip domain reload, so statics persist between sessions; / a stale sus
+1859|line|VISUAL-FIX(2026-08-16): After a shuffle, the Start Card (the only card that stays / face-up) po
+1873|doc|<summary> / Shuffle boundary hover reset: end the active hover, clear every combat card's pendi
+1886|line|The shuffle re-arranges every slot, so a spread anchor can never survive it: force-clear / even
+1908|line|VISUAL-FIX(2026-07-31): a moving card can re-cross a stationary cursor (its collider sweeps / t
+1917|line|VISUAL-FIX(2026-08-16): never arm pending hovers during a suspended window / (shuffle flight) —
+1925|line|VISUAL-FIX(2026-08-02): Hovering the Start Card popped up the cards behind it / Cause:    Three
+1950|line|VISUAL-FIX(2026-07-31): Fast hover A->B left card B dead until cursor re-entry / Cause:    (1) 
+1970|line|Z arbitration: ownership transfers only to a strictly closer card; / equal or deeper cards unde
+1983|line|Hand the hover spread over IN PLACE (plan 2026-09-14): anchoring the winner before / the loser 
+1988|line|The loser may still be slot-wise under the cursor (overlap band): arm a reclaim / pending so it
+1996|line|NOTE: OnMouseExit is intentionally NOT used to end the hover. PopUpCard moves the / card out fr
+2006|line|Lazy: pending-hover cards (VISUAL-FIX 2026-07-31) never reached BeginHover, which used / to be 
+2011|trail|no collider: cannot test, stay hovered
+2016|trail|no camera: cannot test, stay hovered
+2019|line|Out vars must be declared (not inline) so definite-assignment analysis sees them as / assigned 
+2024|line|Project the cursor on the plane of the SLOT (deck cards) or the card itself, so the / test is s
+2029|line|VISUAL-FIX(2026-09-09): hover pop-up oscillated between neighbouring deck cards / Cause:    The
+2055|line|Slot-anchored band test: Y is the row, X is a configurable half-width around the / slot centre.
+2078|line|<= 0 keeps the legacy behaviour: X ignored, the whole row of the slot retains hover.
+2082|line|VISUAL-FIX(2026-09-14): a hover acquired under an active spread was killed the same / frame (th
+2108|doc|<summary> / Z used for hover ownership arbitration: the deck SLOT z (layout front-to-back order
+2139|doc|<summary> / True when combat input is blocked by anything OTHER than PopUpCard/SlotInCard seque
+2160|trail|Shop: tooltip only, no pop-up / autoReveal pause
+2162|line|Pause autoReveal immediately so it cannot advance during hoverDelay.
+2171|line|The reveal-zone card is already fully displayed; pop-up would be redundant.
+2174|line|Hover spread (plans/plan-hover-card-spread-2026-09-14.md): anchor the deck gap on hover / OWNER
+2180|line|cardImRepresenting is expected to be set for the Start Card too (InstantiateAllPhysicalCards); 
+2193|line|Counted down in UpdateHover; the force-hide / cursor-left checks there run / first, so leaving 
+2201|doc|<summary> / End the hover: restore autoReveal, slot the card back in, cancel/hide the tooltip. 
+2221|line|Release the deck gap held for this card (identity-guarded in CombatUXManager, so a stale / rele
+2235|doc|<summary> / Shop enlarge modal (plan-shop-card-hover-lift-2026-10-01 §8): the preview allows no
+2246|doc|<summary> / Retry a hover that was rejected at OnMouseEnter time by a transient gate (input blo
+2255|trail|shuffle window: pendings were cleared by the reset; arming is skipped
+2263|line|Slot z, not live z — popUpZBoost must not decide ownership (VISUAL-FIX 2026-09-09).
+2270|line|In-place spread handover, same as the OnMouseEnter transfer above.
+2273|line|Loser may still be slot-wise under the cursor (overlap band): arm a reclaim pending.
+2286|line|Force-hide: card flipped face-down, animation playback started, input blocked by / something OT
+2300|line|Cursor left the card (the card may have moved to the pop-up peak, so this / poll replaces OnMou
+2324|line|A held shop input gate (enlarge preview modal / reroll / transition) suppresses / the tooltip: 
+2345|line|Stop all DOTween animations to prevent access after object destruction
+=== ShopUXManager (162)
+114|doc|<summary> / Shared appearance tuning for the runtime-built ShopSectionPanels / (plan-shop-secti
+147|line|Store instantiated physical cards for cleanup
+150|line|Owned utility passives (occupiesDeckSlot = false) rendered in the Upgrades panel row / below th
+153|line|Persistent empty slots, one per deckSize grid slot, rendered behind the cards. / Never consumed
+165|line|Scroll writes go on the camera's parent rig: the camera's localPosition is owned / per-frame by
+169|doc|<summary> / Called when PhaseManager enters Shop Phase / Instantiate physical card prefab based
+175|line|Clean up previously instantiated shop cards
+178|line|Check if shopItems is empty
+181|line|Debug.LogWarning("[ShopUXManager] shopItems is empty or null!");
+185|line|Check if physicalCardPrefab is set
+188|line|Debug.LogError("[ShopUXManager] physicalCardPrefab is not assigned!");
+192|line|Iterate through shopItems.deck to instantiate physical cards
+198|line|Debug.LogWarning($"[ShopUXManager] Shop item at index {i} is null, skipping.");
+202|line|Get CardScript component
+206|line|Debug.LogWarning($"[ShopUXManager] Card prefab at index {i} does not have CardScript component!
+212|line|Instantiate physical card (from start position, trigger DOTween entry animation)
+216|line|Get CardPhysObjScript and set cardImRepresenting and target position/scale
+222|trail|Set shop item index
+228|line|VISUAL-FIX(2026-06-30): Shop cards show raw <dmg> placeholders instead of damage numbers / Caus
+238|line|Debug.LogWarning($"[ShopUXManager] Physical card prefab does not have CardPhysObjScript compone
+242|line|Record instantiated card
+246|line|DIAG-LOG(2026-09-06): physical shelf contents (pairs with [ShopBoard] board list)
+249|line|Wrapped shelf (4+ cards) pushes the deck band down via CurrentDeckPos; a single-row shelf / res
+255|doc|<summary> / DIAG-LOG(2026-09-06): logs the typeIDs of the cards physically on the shop shelf, /
+271|doc|<summary> / Clean up all instantiated shop cards / </summary>
+276|line|The transition driver keeps the whole shop page alive while the camera travels away / (OwnsDeck
+289|doc|<summary> / Clean up all instantiated player deck cards / </summary>
+321|doc|<summary> / Hands the player-deck physical cards to PhaseTransitionDriver for the combat-page f
+333|doc|<summary> / Clean up all instantiated physical cards (shop + player deck) / </summary>
+342|doc|<summary> / True when the duplicate-copies-share-slot rule is enabled (null-safe). / </summary>
+350|doc|<summary> / Deck-grid membership of a card: slot-free cards (utility passives) render in the / 
+360|doc|<summary> / Grid position for a player-deck slot index (shared row/column math for cards and em
+370|doc|<summary> / First grid index of the slot-free (utility) track. Utility passives do not consume 
+387|line|VISUAL-FIX(2026-09-10): The 4th shelf card (初魇 RaritySlotU first-board guarantee) fell off the 
+398|doc|<summary> / Shelf position for a shop item index (single source for the shelf layout formula). 
+410|doc|<summary> / Deck band origin. A single-row shelf keeps the deck at playerDeckPos (today's layou
+422|doc|<summary> / Assigns player-deck grid slots in two tracks. Slot-occupying cards take the main gr
+472|doc|<summary> / Recompute target positions for every player-deck card: / unique cardTypeIDs take gr
+487|line|Slot-free utility passives live in the Upgrades panel row (below the deck band); / the shared a
+494|line|Section panels re-fit: single choke point — every flow that moves a deck/utility / card or an e
+499|doc|<summary> / One deck/utility card through the assigner. Hover-lifted cards sync their lift base
+523|doc|<summary> / Live Inspector tuning: recompute every position driven by xOffset / yOffset / shopI
+540|line|Snap would yank the lifted card back mid-hover; sync its base and keep the lift.
+550|doc|<summary> / Recompute the deck band: empty slots snap to their grid slots and deck cards tween 
+557|line|List order equals slot index (slots are appended sequentially by SpawnEmptySlots).
+566|line|VISUAL-FIX(2026-09-11): tween so the band glides when a purchase crosses the / objPerRow thresh
+581|doc|<summary> / Show the price print only on the base card of a duplicate stack; stacked copies hid
+593|doc|<summary> / Find the last player-deck card whose CardScript has the given cardTypeID, or -1. / 
+611|line|VISUAL-FIX(2026-09-11): Buying a first-row shelf card made the deck band's first row overlap it
+625|doc|<summary> / Remove a purchased card from the shop list and re-index the remaining shop cards. /
+640|line|Reflow the shelf: remaining cards tween to their re-indexed slots (also closes the hole / left 
+659|line|A purchase that crosses the objPerRow threshold (4->3) slides the deck band back up.
+663|doc|<summary> / Instantiate physical cards in player deck / Auto-wrap based on objPerRow, use yOffs
+669|line|Cleanup previously instantiated player deck cards
+672|line|Check if playerDeck is null
+675|line|Debug.LogWarning("[ShopUXManager] playerDeck is null!");
+679|line|Check if physicalCardPrefab is set
+682|line|Debug.LogError("[ShopUXManager] physicalCardPrefab is not assigned!");
+686|line|Iterate through playerDeck.deck to instantiate physical cards
+693|line|Debug.LogWarning($"[ShopUXManager] Player deck card at index {i} is null, skipping.");
+697|line|Get CardScript component
+701|line|Debug.LogWarning($"[ShopUXManager] Card prefab at index {i} does not have CardScript component!
+705|line|Do not instantiate cards that are not physical deck cards
+711|line|Calculate position: grid slot per unique cardTypeID (slot-free cards take the / trailing utilit
+715|line|Instantiate physical card
+719|line|Get CardPhysObjScript and setup
+722|line|Stacked duplicate copies hide their price; only the base card of a stack shows it
+732|line|VISUAL-FIX(2026-06-30): Shop cards show raw <dmg> placeholders instead of damage numbers / Caus
+742|line|Debug.LogWarning($"[ShopUXManager] Physical card prefab does not have CardPhysObjScript compone
+746|line|Record instantiated card: slot-free utility passives render in the Upgrades / panel row below t
+758|line|Spawn persistent empty slots behind every grid slot (cards sit on top of them)
+773|line|VISUAL-FIX(2026-09-08): Camera scroll snapped back instantly after each wheel tick / Cause:    
+784|line|Live Inspector tuning: OnValidate (editor-only) flags a relayout and Update applies it on / the
+808|doc|<summary> / Dynamic downward scroll limit: derived from the lowest actually-laid-out content / 
+842|line|Camera center rests ABOVE the lowest content by (viewHalfHeight - padding), so at the / floor t
+845|line|A shallow board could push the bound above the upward limit and invert the clamp range.
+849|doc|<summary> / Lowest logical target Y among spawned card objects (skips nulls and objects without
+866|doc|<summary> / Handle mouse wheel control of camera up/down movement / </summary>
+873|line|Scroll owns the camera only on the shop page, and never while the transition driver / does (it 
+886|line|VISUAL-FIX(2026-10-02): Wheel scroll during an enlarge preview left the centered card / Cause: 
+906|line|Calculate new Y position
+909|line|Wheel up (positive input) moves the camera up toward the shop row; wheel down dives into the de
+912|line|Delta actually applied after clamping — the follower must consume the same value / or it accumu
+927|doc|<summary> / Reset camera position to initial Y / </summary>
+933|line|The transition driver owns the rig Y from the CURRENT scroll position; resetting here / would s
+942|doc|<summary> / How far the scroll rig has traveled from its authored rest Y (positive = scrolled u
+952|line|Scratch buffer for the enlarge-vs-scroll arbitration in HandleCameraScroll (no per-frame alloc)
+955|doc|<summary> / Collect every currently enlarged shop card view across the spawned card lists. / Em
+979|doc|<summary> / Transition-start dismiss (2026-10-02 audit F2): restore every currently enlarged / 
+996|doc|<summary> / Call this method after player purchases a card / 1. Move the purchased card to the 
+1005|line|1. Get purchased card
+1008|line|Debug.LogWarning($"[ShopUXManager] Invalid purchased card index: {purchasedCardIndex}");
+1016|line|Hover-lift handoff (plan-shop-card-hover-lift-2026-10-01): the purchase flight owns / the targe
+1020|line|2. Check if card is a physical deck card
+1023|line|If not physical, remove directly from _spawnedShopCards and destroy
+1026|line|Debug.Log($"[ShopUXManager] Card purchased (non-physical), destroyed immediately");
+1030|line|3. Duplicate-slot rule: copies of an already-owned cardTypeID stack onto it. / Grid slots no lo
+1037|line|Clear shopItemIndex, mark as no longer a shop item
+1041|line|Utility passives (slot-free) join the Upgrades row instead of the deck grid.
+1046|line|Stack onto the existing copies
+1051|line|First copy of its type: takes the next free grid slot via RelayoutPlayerDeckCards
+1058|line|4. Remove from _spawnedShopCards
+1061|line|5. Add to player deck; the next free grid slot comes from RelayoutPlayerDeckCards / (empty slot
+1072|line|Clear shopItemIndex, mark as no longer a shop item
+1081|doc|<summary> / Call this method after player sells a card / 1. Move sold card to shop start positi
+1094|line|1. Find the sold card: deck grid first, then the Upgrades row (utility passives).
+1104|line|Debug.Log($"[ShopUXManager] Sold card not found in spawned card lists"); / Destroy directly
+1110|line|Hover-lift handoff (plan-shop-card-hover-lift-2026-10-01): the sell flight owns the / target fr
+1114|line|2. Duplicate-slot rule: empty slots are persistent, so nothing is respawned
+1122|line|Set target position to shop start position (play sell animation)
+1125|trail|Scale down simultaneously
+1127|line|Start coroutine to destroy card after animation
+1132|line|If no CardPhysObjScript, destroy directly
+1139|line|3. Remove from its owner list
+1142|line|4. Set sold card's target position to shop start position (play sell animation)
+1145|line|Set target position to shop start position
+1148|trail|Scale down simultaneously
+1150|line|Start coroutine to destroy card after animation
+1155|line|If no CardPhysObjScript, destroy directly
+1159|line|5. Compact remaining cards toward the first grid slots
+1163|doc|<summary> / Coroutine: Wait for sell animation to complete, then destroy the card. / Empty slot
+1169|line|Wait for animation to complete (using CardPhysObjScript's moveDuration, default 0.3s, add a buf
+1181|line|Destroy sold card
+1188|doc|<summary> / Called when deckSize increases: spawn persistent empty slots for the new grid slots
+1197|line|The utility track base (= deckSize) moved with the new slots: re-slot the deck cards / so slot-
+1202|doc|<summary> / Spawn persistent empty slots at grid slots [fromSlot, fromSlot + count), placed beh
+1241|doc|<summary> / Call this method when shop rerolls / 1. Existing shop cards flip face-down in place
+1249|line|DIAG-LOG(2026-08-08): tracing why the shop Reroll button may appear dead
+1251|line|Roll guard (plan-world-entity-shop-chrome): gate the whole shop and deny the / reroll button un
+1255|line|1. Flip existing shop cards face-down in place (no flight, no scale)
+1258|line|2. Start coroutine, wait for the flip-down to land then swap the board
+1262|doc|<summary> / Reroll phase 1: flip the existing shop cards face-down in place. The reroll re-hide
+1276|line|VISUAL-FIX(2026-09-30): every reroll after the first skipped the face-down flip / Cause:    The
+1292|doc|<summary> / Coroutine: wait for the face-down flip to complete, destroy old cards, spawn the ne
+1299|line|DIAG-LOG(2026-08-08): probe 1 - coroutine entered
+1301|line|Wait for the face-down flip to land (skipped when the shelf was empty), plus the hold beat.
+1309|line|DIAG-LOG(2026-08-08): probe 2 - past the wait
+1312|line|Destroy old shop cards
+1322|line|Generate new shop physical cards (face-down, born in place on their slots)
+1324|line|DIAG-LOG(2026-08-08): tracing whether the reroll visual refresh completed
+1327|line|Flip the new cards face-up one by one; unblock only after the last flip lands.
+1333|doc|<summary> / Reroll phase 2: flip the freshly spawned face-down cards face-up, starting the next
+1356|doc|<summary> / Internal method: Generate shop physical cards based on current shopItems, born / fa
+1363|line|Check if shopItems is empty
+1366|line|Debug.LogWarning("[ShopUXManager] shopItems is empty or null, cannot spawn new cards!");
+1370|line|Check if physicalCardPrefab is set
+1373|line|Debug.LogError("[ShopUXManager] physicalCardPrefab is not assigned!");
+1377|line|Iterate through shopItems.deck to instantiate physical cards
+1383|line|Debug.LogWarning($"[ShopUXManager] Shop item at index {i} is null, skipping.");
+1387|line|Get CardScript component
+1391|line|Debug.LogWarning($"[ShopUXManager] Card prefab at index {i} does not have CardScript component!
+1397|line|Reroll flip reveal: cards are born face-down in place on their slots (no entry / flight); the s
+1401|line|Get CardPhysObjScript and setup
+1413|line|VISUAL-FIX(2026-06-30): Shop cards show raw <dmg> placeholders instead of damage numbers / Caus
+1423|line|Debug.LogWarning($"[ShopUXManager] Physical card prefab does not have CardPhysObjScript compone
+1427|line|Record instantiated card
+1431|line|DIAG-LOG(2026-09-06): physical shelf contents after reroll respawn (pairs with [ShopBoard] boar
+1434|line|Reroll can cross the objPerRow threshold (4->3): slide the deck band back to the single-row pos
+1436|line|Layout contract (plan-world-entity-shop-chrome): the shelf must stay below the chrome band.
+1438|line|Debug.Log($"[ShopUXManager] Reroll complete, spawned {_spawnedShopCards.Count} new shop cards."
+1441|doc|<summary> / Sets the card description on a shop physical card, resolving dynamic &lt;dmg&gt; pl
+1451|doc|<summary> / Plan step 5: emphasize pulse (combat-style 1.2x OutBack) on the player-deck physica

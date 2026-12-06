@@ -1,0 +1,283 @@
+=== AddTempCardTests (1)
+108|line|Use CardFactory to create a proper enemy curse card parented to enemyDeckParent
+=== AfterShuffleTimingTests (14)
+9|doc|<summary> / Headless tests for afterShuffle event timing and isPlayingEffectAnimations g
+27|line|Reset the auto-play capture seams if a test left them on
+35|line|Ensure no stale singletons from created recorders
+45|line|Helper: invoke private RevealCards via reflection
+53|line|Helper: setup post-shuffle state so Round Start path executes
+75|line|Simulate Start Card shuffle completion
+80|line|Register afterShuffle listener
+85|line|Round Start routes the Start Card reveal through the pre-shuffle boundary coroutine; / d
+108|line|Bind afterShuffle to create a recorder (simulates BOOSTER's Stage effect)
+118|line|Capture the auto-play coroutine so this test can drive it frame-by-frame / (StartCorouti
+125|line|Immediately after RevealCards returns, Round Start path has set the flag to true / and c
+129|line|Drive the Start Card reveal boundary first: its onComplete raises afterShuffle / and cap
+136|line|Drive the captured coroutine to completion via the test runner
+207|line|Yield the enumerator directly so the test runner drives it frame-by-frame / (StartCorout
+=== ArrangementCycleDetectorTests (23)
+8|doc|<summary> / Tests for the L1 arrangement-cycle infinity detector / (plans/plan-infinity-
+47|trail|pool = 3, so starvation needs more than 9 reveals
+49|line|Samples 1..9: an identical-arrangement run of 9 cycles that has NOT starved the round / 
+59|line|Sample 10 pushes the round past 3 x pool: now the periodic run is unbounded evidence.
+73|line|Criterion v2 pin (2026-09-20 §26): the gate-bounded oscillation shape — a handful of / i
+81|trail|pool = 6
+153|line|One full quiescent round: each iteration moves the top card to the bottom / (reveal + co
+216|line|Pure rule-boundary unit test: the sighting set is cleared at every round start, so a / s
+249|line|Plan §4 acceptance specimen, now the SYNTHETIC positive control / (plan-infinity-specime
+264|line|BOTH sides unkillable, so the only terminator left is the L0 cap (this is what the §16.3
+277|line|§20.3: the live ghost's deck row has to ride along with the trip — it is what the / loop
+307|line|INVERTED SPECIMEN (2026-09-20, plan §26 with plan-revive-loop-mitigation §8): GRAVE_HEXE
+355|line|---- test wiring ----
+360|line|Edit Mode never runs Awake, so the static Me stays null and the CombatManager / hooks wo
+381|doc|<summary> / Mirrors the production wiring of GameScene.unity's GameEventStorage: the cur
+392|doc|<summary> / Production overtime fatigue setup (values mirror InfiniteDeckTerminationTest
+401|line|Bare AddComponent instance: fatigueAmount defaults to 0, which makes / AddFatigueCards a
+428|doc|<summary> / Inert opponent (plan §3 木桩: no-effect cards, no pre-seeded curse). The combo
+454|doc|<summary> / Synchronous headless reveal loop over the fixture primitives, with the L0 gu
+475|line|Production fires the reveal-count fatigue check per reveal inside / RevealNextCardCore (
+480|line|Fixture RevealTopCard bypasses RevealNextCardCore — notify the L0 guard manually.
+514|line|---- Edit Mode bridge helpers ----
+557|doc|<summary> / Re-points a listener from the REAL event asset it was serialized against to 
+=== AttackAttributeConsistencyTests (3)
+7|doc|<summary> / EditMode prefab audit for the attack-attribute transitional invariants (phas
+48|doc|<summary> / Reads a prefab by card ID from the WHOLE card folder tree, including _DONT I
+98|line|Dynamic attack cards must settle through AttackEffect.Attack* (attack attribute), / not 
+=== AttackBuffConsistencyTests (7)
+7|doc|<summary> / EditMode tests for the attack-buff full-chain consistency fix (2026-11-26, /
+17|doc|<summary> / Exposes the protected ApplyAttackCore for direct assertions (probe pattern).
+50|line|---------- write gates ----------
+79|line|---------- ApplyAttackCore gate ----------
+140|line|---------- grant pool pre-exclusion ----------
+161|line|---------- drain pool pre-exclusion ----------
+180|line|---------- GRAVE_ROBBER snapshot ledger clear ----------
+=== AttackDisplayMaskedCardTests (14)
+8|doc|<summary> / EditMode tests for the masked-card display guard (2026-11-26 display/settlem
+25|line|Direct field write: ModifyAttack is write-gated on masked cards now, so the growth / res
+41|trail|direct write (ModifyAttack is gated on masked cards)
+43|line|RecorderAnimationPlayer back-derives the playback baseline as / GetAttack() - pendingDel
+52|line|Attack drains (ConsumeOwnAttack-style negative commits) must not drop the face / either:
+69|trail|GRAVE_ROBBER-style hold: settlement returns 6 permanently
+70|trail|residue write (ModifyAttack is gated on masked cards)
+82|line|RELIC_GRAVE_CURSE override: enemy-side curse card + owner-side flag armed.
+86|line|Owner grave population below the start card = 1.
+93|trail|residue write (ModifyAttack is gated while the override is armed)
+109|trail|phantom buff (direct write; ModifyAttack is gated on masked cards)
+124|line|First MoveNext runs ComputeAndApplyDisplayBaselines synchronously: without the / read-po
+132|line|Drain the batch one editor frame per outer step so the nested playback coroutines / adva
+144|line|The guard is value-only: attack-segment grants still animate through the existing / time
+=== AttackDisplaySnapshotTests (11)
+4|doc|<summary> / EditMode tests for the attack display snapshot / incremental commit (phase-3
+29|trail|logic-phase mutation must not show on the face
+42|line|Baseline = pre-chain attack (current 5 minus pending deltas 2).
+46|trail|first gain lands
+49|trail|reaction gain lands
+75|line|Consume/transfer path: SnapshotDisplayState freezes attack, then the status / baseline r
+91|trail|now 5
+93|line|AttackChange path: the baseline computation freezes the pre-chain value.
+106|line|No snapshot: commit falls back to live value + delta (idempotent enough for / cards whos
+129|line|Baseline = pre-chain times (current 2 minus pending times delta 1).
+145|trail|logic already at 2
+=== AttackEffectTests (9)
+6|doc|<summary> / EditMode tests for the attack-attribute engine (AttackEffect + CardScript at
+17|trail|2 segments total
+38|line|The Attack capture lives in the per-segment recorder (scope-closed by / EndAttackSegment
+143|trail|2 segments
+178|trail|2 segments
+207|trail|2 segments
+223|line|RELIC_HIVE-style regression: a card reacting to the attack event through a REAL / CostNE
+229|trail|2 segments
+233|line|CreateCostContainer initializes the UnityEvents (null at runtime after AddComponent) / a
+=== AttackResolverSourceTests (16)
+6|doc|<summary> / EditMode tests for AttackResolverSource (attack = Y 常态结算 engine): / live res
+33|trail|enemy attack must not leak in
+78|line|Deck layout: index 0 = bottom (buried grave), start card at index 1, / further cards abo
+81|trail|index 0 = below the start card (grave)
+82|trail|index 1
+83|trail|index 2 — above the start card
+84|trail|index 3
+100|trail|enemy rift must not count
+115|trail|non-curse enemy attack must not count
+116|trail|friendly curse must not count
+143|line|ALMIGHTY: 墓地友方卡数 + 友方[次元裂缝]数 + 敌方[负面]攻击力总和
+146|trail|grave friendly -> 1
+148|trail|rift -> 1
+149|trail|rift -> 1
+150|trail|enemy negative -> 3
+193|line|Simulates OnDisable (lifecycle callbacks do not fire for runtime-added components in Edi
+=== AttackTimesGiverEffectTests (6)
+5|doc|<summary> / EditMode tests for the 4.0 attack-times engine (roadmap step 4, batch 1): / 
+50|trail|BATTLE_HORN bump
+53|line|Retroactive coverage: a creature created after the bump reads the same aura.
+58|line|Non-creatures ignore the aura.
+62|line|Enemy creatures read the enemy aura only (still 0 here).
+172|trail|non-creature: the pool only holds creatures
+=== Batch3ResolverTermTests (8)
+5|doc|<summary> / EditMode tests for roadmap step 4 batch 3: E5 FriendlyHighest resolver term 
+35|trail|enemy must never win a friendly max
+38|trail|carrier itself excluded
+65|trail|enemy in grave region must not count
+66|trail|friendly above start card must not count
+68|line|deck order (index 0 = bottom): [grave1, grave2, enemy, startCard, live]
+91|trail|enemy non-curse must not count
+92|trail|own-side curse must not count
+=== BuryStageSelectorTests (25)
+9|doc|<summary> / EditMode tests for the BuryEffect / StageEffect selector paths (plan Step 3)
+63|doc|<summary>Test-side mirror of a Bury pool entry's spec (the manual flip mapping).</summar
+89|line|---------- Bury selector path ----------
+102|trail|bury the whole friendly live pool
+122|trail|must be ignored by the tag entry
+243|line|Flag off (default): boundary holds — only G2 is reachable, the Start Card is skipped.
+250|line|Flag on (TEST-ONLY): excludeNeutral=false + lowerBound=0 — Start Card and both grave / c
+270|trail|attack = 2 → amount 2
+293|trail|hostile config must be dead
+297|line|Legacy buries ONE random FRIENDLY card (F1/E1 pool). If the hostile selector config / le
+304|line|---------- Stage selector path ----------
+339|line|StageAllFriendlyMinion with a typeID param: only the RIFT minion is staged (KeepOrder).
+345|line|Empty param = no typeID filter: both minions staged in pool order.
+358|line|NOT a minion: legacy StageTheirSpecificCard excludes minions, so the flip target must / 
+405|trail|hostile config must be dead
+412|line|---------- Real-prefab flips ----------
+425|line|Round 1: legacy.
+430|line|Round 2: flip with the mirrored spec.
+449|trail|friendly high attack must be ignored (enemy side)
+457|trail|flip maps targetFriendly=false → side=Enemy
+473|trail|attack-holding curse: excluded by creatureOnly
+475|trail|deck top — excluded by IsCardAtTop
+489|trail|flip maps targetFriendly=true → side=Friendly
+490|trail|flip maps creatureOnly → creatureFilter=Creature
+498|line|---------- helpers ----------
+=== CardDescDisplayKeyTests (1)
+7|doc|<summary> / EditMode tests for CardScript.GetCardDescDisplayKey — the change-detection k
+=== CardManipulationTests (0)
+=== CardRefTooltipBlocksTests (21)
+15|doc|<summary> / EditMode tests for the hover-tooltip card-reference block (CardRefTooltipBlo
+40|doc|<summary>Pool cards whose raw cardDesc bare-names the believer token (verified set).</su
+49|doc|<summary>Pool cards whose raw cardDesc bare-names the curse token (verified set).</summa
+105|line|---------- helpers ----------
+156|doc|<summary> / Test-side composition mirror of the production card-reference text (Resolve 
+173|doc|<summary> / True when any string serialized property on any component of the prefab equa
+222|doc|<summary> / Test-side mirror of the production type/tag block format: bold "[name]" titl
+261|doc|<summary> / True when ANY serialized object reference on ANY component of the prefab (ro
+279|line|Ignore references that stay inside the scanned prefab itself.
+303|line|---------- 1-3: the pure resolution rule ----------
+334|line|---------- 4-6: database + text builders ----------
+381|line|titleFormat wraps the bare display name.
+387|trail|set AFTER CreateInstance: StringSO.OnEnable wipes when reset = true
+392|line|bodyColor wraps the body text.
+403|line|descriptionOverride replaces the body.
+410|line|Null guards: Resolve with null card / null db, and an entry with null cardPrefab.
+420|line|---------- 7-9: gold + wiring over the real 4.0 pool ----------
+508|line|CurseCardTypeID.asset is deliberately NOT a wiring target here: a default-valued / curse
+539|line|---------- 10-11: TooltipContent composition ----------
+586|line|---------- 13-17: real two-label layout ----------
+623|doc|<summary> / Regression (GetPreferredValues(string) measures in place): the second ApplyC
+=== CardSelectorSolverTests (23)
+7|doc|<summary> / EditMode tests for CardSelector + CardSelectorSolver (plan-card-selector-tar
+27|doc|<summary>Assert pool contents by card name, order-insensitive.</summary>
+38|line|---------- Zone membership / Start Card boundary ----------
+98|trail|pops Live into revealZone — deck-external candidate (IndexOf == -1)
+111|line|---------- Fixed exclusion block ----------
+124|line|A neutral card has myStatusRef == null, so it can never match a Friendly/Enemy side / fi
+177|line|_source itself is a deck member here (normally it is the out-of-deck revealed card).
+188|line|---------- Faction ----------
+208|line|---------- Predicates ----------
+258|trail|non-type gates still apply to wildcard cards
+312|line|---------- Sort ----------
+362|line|---------- includeRevealZone ----------
+370|trail|pops Live into revealZone
+376|line|Filters apply to the appended card too: an enemy revealed card is dropped by side.
+388|line|The source IS the revealed card (the normal on-reveal situation).
+400|line|---------- WalkFromSource ----------
+415|line|Walk order: L2 (index 4), L1 (index 3), then the boundary at index 2 stops it even with 
+430|trail|BuryNextXCards parity: index 0 is never a walk target
+432|line|lowerBound 0 (LastX shape): digs past the Start Card (neutral-skipped); index 0 dropped 
+443|trail|pops L2; walk must start at the new top (L1)
+460|line|BuryNextXCards rule (RELIC_CHAIN_BURIAL): passive source targets the live-zone top.
+463|line|LastX family rule: no passive rerouting — walks from its own position into the grave.
+475|line|_source is not in the deck and not the reveal card (e.g. exiled mid-chain).
+=== CardTriggerOrderTests (5)
+6|doc|<summary> / EditMode tests for CardTriggerOrderManager (feature added 2026-09-15). / Cov
+60|line|Deck order: TRAINER(0), FILLER(1), BANNER(2). BANNER has the bigger triggerOrder so it /
+86|line|FILLER first; then OTHER_CARD(20) before the two SOME_CARD copies (tie keeps deck order)
+113|line|EditMode does not run OnEnable; register manually so each listener registers exactly onc
+120|line|BANNER registered first, TRAINER second; Raise iterates backwards, so TRAINER fires firs
+=== CardWinRateDrawTests (3)
+10|doc|<summary> / Draw-aware card win-rate stats (plans/plan-forced-draw-reporting-2026-11-26.
+57|doc|<summary>Deck snapshots: one player card + one enemy card, recorded like GatherDecks doe
+108|line|The snapshot buckets carry the same split (StatsSnapshotUploader reads these).
+=== CombatBudgetHardStopTests (1)
+4|doc|<summary> / EditMode tests for the L0 hard-stop budget guard (2026-09-17, / plans/plan-i
+=== CombatCompletionGateTests (28)
+8|doc|<summary> / Upload-gate EditMode tests (plan §4 + §6 of / plans/plan-combat-completion-u
+86|line|New run (scene start / ResetRun): the gate closes again.
+90|line|And the new run arms independently.
+101|line|Gate closed: MaybeUpload is a no-op - nothing queued, no version stamped.
+106|line|First completed combat opens the run's gate and backfills the catalog.
+122|line|Content idempotence: an unchanged pool fingerprints identically, so an / open gate alone
+133|line|Same entries, different list order: order-insensitive.
+138|line|Same tags, different serialization order: still order-insensitive.
+143|line|Any single field mutation changes the fingerprint.
+153|line|Pool membership changes (add / remove) change the fingerprint.
+169|line|Pre-upgrade sentinel: the old format stored the packaged game version.
+172|line|A version string never equals a fingerprint: the first gated upload / re-sends once, the
+190|line|Simulate content drift without touching prefab assets: poison the sentinel / so it canno
+198|line|Re-stamped after the re-upload: quiet again.
+209|line|Opening deck of a fresh run: deferred, not uploaded.
+213|line|First completed combat opens the gate; the next snapshot (the second shop / exit) carrie
+220|line|New run: blocked again - snapshots defer instead of uploading.
+232|line|Run 1 defers its opening deck, then ends before the gate ever opens.
+234|line|Run-start cleanup (PhaseManager pairs ClearDeferredSnapshot with OnRunStarted).
+238|line|Run 2 completes a combat: only its own deck uploads - run 1's deferred / opening deck mu
+252|line|Fully empty deck: dropped outright, nothing enqueued.
+257|line|Raw entries present but none survive sanitization (no CardScript -> / no cardTypeID) san
+270|line|Gate closed: an empty snapshot must be dropped, not parked in the / deferred slot.
+276|line|The next real snapshot carries only itself - no deferred empty deck / riding along.
+284|line|------------------------------------------------------------------ scaffolding
+286|doc|<summary>Fresh fingerprint fixtures per call: mutations in one test never leak into anot
+305|line|A hand-written identity file flips HasIdentity true with no network call / (PlayerIdenti
+373|line|Light touch: the kind field is the only payload identity we need here.
+=== CombatFlowTests (2)
+57|line|VISUAL-FIX(2026-09-11): the pre-shuffle GatherDecks timepoint was removed — round-start 
+64|line|Start Card shuffle completion is the round-start timepoint (OnStartCardShuffleAnimationC
+=== CombatInfoDisplayerDeltaCommitTests (17)
+4|doc|<summary> / EditMode tests for the delta-commit HP display (CombatInfoDisplayer) introdu
+14|line|The reported bug, replayed: parent's reveal hit (-2) lands first; then a / reactive bury
+26|line|Hit 1 (parent, on reveal): preHit 25 -> hp 23. Snapshot then immediate commit / (its ani
+33|line|Chain 2 logic order: ghost reactive hit (23->22) snapshots BEFORE the / parent's second 
+35|trail|ghost, logic order first
+37|trail|parent hit 2
+43|trail|parent's animation lands first
+45|trail|ghost's animation lands second
+56|line|A hit fully absorbed by shield commits 0 loss: display holds, event still / fires (prese
+73|line|Owner side is tracked independently from the enemy side.
+82|trail|logic-phase damage resolves immediately
+91|line|Cancel path: clearing locks mid-flight unfreezes the display back to live HP / and notif
+101|trail|damage resolved in logic, animation cancelled before commit
+111|line|VISUAL-FIX(2026-08-04) regression: a nested reactive hit (Linger reacting to / onTheirPl
+132|line|Ghost reacts to the enemy taking damage: nested 1-damage hit inside the / outer hit's Ch
+145|trail|outer hit 2 (25->23), nested ghost hit 1 (23->22)
+151|line|Second outer hit after the reaction (22->20), then simulate playback: / each commit must
+=== CombatIntegrationTests (20)
+21|line|Reveal top card (Start Card is at top)
+27|line|Put Start Card back to bottom (simulating end of round handling)
+33|line|Reveal next top card
+54|line|Reveal Start Card
+58|line|Simulate TriggerStartCardEffect logic
+63|line|Shuffle remaining cards
+87|line|Reveal 2 cards (below threshold)
+97|line|Fatigue should NOT trigger yet
+100|line|Reveal 1 more card (hits threshold)
+106|line|CheckFatigueByRevealCount would trigger at exactly 3, but actual fatigue card addition /
+117|line|Reveal the card
+121|line|Exile the revealed card
+127|line|Verify revealZone was cleared
+131|line|Attempting to trigger a null revealZone should be safe
+133|line|If we reach here without exception, the test passes
+170|line|Deck: [A(bottom), B, C(top)] / Reveal C
+176|line|Put C to bottom
+178|line|Deck: [C(bottom), A, B(top)]
+183|line|Reveal B
+186|line|Deck: [C(bottom), A(top)]
+=== CombatOutcomeTests (1)
+3|doc|<summary> / Outcome resolution table (plans/plan-forced-draw-reporting-2026-11-26.md §5.

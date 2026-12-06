@@ -1,0 +1,84 @@
+F|Assets/Scripts/Net/CardCatalogUploader.cs
+N|卡目录上传:plan 指针/内容指纹/门禁/测试缝契约 7 块全留,clean。
+KL|8|上传契约(plan §2.8 + 指纹去重 plan)
+KL|20|哨兵文件名沿袭说明(版本键时代)
+KL|39|上传门禁契约(CombatCompletionGate)
+F|Assets/Scripts/Net/CombatCompletionGate.cs
+N|上传门禁哨兵:门契约/触发器/测试缝 5 块全留,clean。
+KL|3|per-run 门契约(plan §6)
+KL|28|结算触发契约(平局计入)
+F|Assets/Scripts/Net/DeckNetworkClient.cs
+N|API 薄包装:plan 契约与 GET 约定保留;1 块复述签名删。
+DG|62||复述签名(POST/onOk 可见)。
+KL|7|UTF-8 JSON 包装契约(plan §2.2)
+KL|81|query 原样拼接约定(调用点编码)
+F|Assets/Scripts/Net/LoopReportUploader.cs
+N|无限局证据上传:verdict 契约与排队守卫 3 块全留,clean。
+KL|3|证据上传契约(plan §20.3)
+KL|17|EnemyDeck 唯一有效 verdict 契约
+KL|20|排队 false 分支语义(0=local)
+F|Assets/Scripts/Net/NetDtos.cs
+N|线 DTO:字段↔服务器语义/JsonUtility 限制契约 22 块留;4 块纯字段复述删。
+DG|149||字段尾注复述(镜像字段无附加语义)。
+DG|215||枚举成员尾注,复述成员名。
+DG|234||字段尾注复述(镜像无服务器注记)。
+DG|270||枚举尾注,复述取值。
+KL|4|JsonUtility-only wire 契约
+KL|100|LoopReport 为 string 的理由(JsonUtility 嵌套限制)
+KL|230|drawKind 优先于 won 契约(draw plan Step 2)
+KL|239|种子 int32 符号注记(服务器解析方式)
+F|Assets/Scripts/Net/NetTime.cs
+N|时间戳源:UTC+8 显式契约 1 块全留,clean。
+KL|3|UTC+8 显式后缀契约(判例)
+F|Assets/Scripts/Net/OpponentDeckCache.cs
+N|幽灵卡组缓存:分段横幅 6 块删;缓存/无限门/遥测/选敌流/测试缝契约 29 块留。
+DG|97||分区横幅。
+DG|200||分区横幅。
+DG|242||分区横幅。
+DG|320||分区横幅。
+DG|396||分区横幅。
+DG|479||分区横幅。
+KL|7|磁盘缓存契约(plan §2.4)
+KL|174|无限门移除契约(plan §20.3)
+KL|186|combo 库包含拦截契约(plan §21)
+KL|356|多重度包含判定契约(plan §21)
+KL|422|损坏缓存不破游戏契约
+F|Assets/Scripts/Net/PlayerIdentity.cs
+N|身份注册:plan 契约/事件/码点注记 9 块全留,clean。
+KL|6|注册与持久化契约(plan §2.1)
+KL|84|Length=码点安全上界注记(服务器语义)
+F|Assets/Scripts/Net/RunRecorder.cs
+N|整局记录:分区横幅 8 块删;run 生命周期/系列捕获/断尾容错契约 24 块留。
+DG|49||分区横幅。
+DG|91||分区横幅。
+DG|151||分区横幅。
+DG|184||分区横幅。
+DG|223||分区横幅。
+DG|280||分区横幅。
+DG|328||分区横幅。
+DG|413||分区横幅。
+KL|8|整局记录契约(plan §2.6)
+KL|61|空结果=未完成局语义
+KL|197|forcedReason 仅强制平局写入契约
+KL|342|断尾行跳过契约(崩溃容错)
+KL|390|零战斗局不上传契约
+F|Assets/Scripts/Net/ServerConfig.cs
+N|部署/开关配置:端点表/环境翻转清队契约 6 块全留,clean。
+KL|13|事件形 vs 计数形上传契约
+KL|106|环境翻转防串流契约
+F|Assets/Scripts/Net/StatsSnapshotUploader.cs
+N|累计快照上传:counter 形契约与门禁交互 6 块全留,clean。
+KL|6|counter 形上传契约(plan §2.7)
+KL|44|门禁前 dirty 保持契约
+F|Assets/Scripts/Net/UploadOutbox.cs
+N|持久发件箱:413 降级/毒载荷/测试缝契约 17 块全留,clean。
+KL|8|持久发件箱契约(plan §2.3)
+KL|71|系列截断契约(first 450 + last 50)
+KL|199|413=尺寸拒绝非毒载荷契约(重试一次)
+KL|305|损坏队列不破游戏契约
+F|Assets/Scripts/Net/UsernameRegistrationPanel.cs
+N|首启用户名弹窗:idempotent/布局/TMP 中文字体契约 13 块全留,clean。
+KL|6|首启弹窗契约(plan §2.1)
+KL|47|事件只能由声明类型引发(委托理由)
+KL|81|根 Canvas 默认 WorldSpace gotcha
+KL|267|TMP 默认字体无 CJK 契约(SoftSources)

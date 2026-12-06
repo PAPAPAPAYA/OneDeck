@@ -1,0 +1,584 @@
+F|Assets/Scripts/UXPrototype/HudActionBinding.cs
+N|HUD 组件族:1 块 plan 契约,clean。
+KL|3|prefab HUD 交互槽契约(plan §3.3)
+F|Assets/Scripts/UXPrototype/ShopMirrorScale.cs
+N|镜像缩放:1 块 plan 契约,clean。
+KL|3|镜像共享缩放契约(plan §3.4)
+F|Assets/Scripts/UXPrototype/ShopInputGate.cs
+N|输入闸门:1 块单一闸门契约,clean。
+KL|3|商店单一输入闸门契约(按钮+放大/还原)
+F|Assets/Scripts/UXPrototype/OpponentSelectPanel.cs
+N|选敌面板引用壳:1 块定位契约,clean。
+KL|4|面板引用壳定位契约
+F|Assets/Scripts/UXPrototype/HPNumericCounter.cs
+N|数字滚动数学:ported 1:1 指针+tick 数学契约 3 块,clean。
+KL|3|1:1 移植指针+缓出尾段契约
+KL|17|每 tick 步进契约
+F|Assets/Scripts/UXPrototype/HudTextBinding.cs
+N|HUD 文本槽:plan 契约与 append-only 保留;1 块复述删。
+DG|38||复述(diff guard 本方法可见)。
+KL|4|prefab 文本槽契约(plan §3.3)
+KL|24|枚举 append-only 契约(§8)
+F|Assets/Scripts/UXPrototype/HudChip.cs
+N|UI kit 信息单元:R2 反转/UIKitDemo 指针/VF 块全留,clean。
+KL|5|UI kit 3.5 只读单元契约(R2 反转史)
+KL|23|accent→黄色 VISUAL-FIX(2026-09-22)块
+F|Assets/Scripts/UXPrototype/HudCountBinding.cs
+N|数字对绑定:snap-vs-count-up 语义与失活防护保留,clean。
+KL|5|HP pill 数字对契约(plan §3.3)
+KL|36|首值无 tween 语义
+KL|73|页面失活时杀死 tween 契约
+F|Assets/Scripts/UXPrototype/PixelationEffectController.cs
+N|像素化控制器:开关/范围契约保留;1 块复述删。
+DG|41||复述(遍历 renderer 可见)。
+KL|7|运行时控制契约(FullScreenPass 指针)
+KL|56|64-512 范围契约(shader 属性同range)
+KL|81|反射访问理由(serialized 非 public)
+F|Assets/Scripts/UXPrototype/PriceStrikeLine.cs
+N|划线价:TMP <s> 局限理由与 Linear 色彩空间契约保留;1 块旁白删。
+DG|78||旁白(内缩计算本方法可见)。
+KL|3|TMP <s> 顶点色局限契约
+KL|176|Linear 空间顶点色契约
+KL|94|ShopCardView 驱动指针
+F|Assets/Scripts/UXPrototype/ShopHudPage.cs
+N|顶栏 prefab 根:band 契约与一次性捕获契约保留,clean。
+KL|4|authored 根契约(plan §3.6)
+KL|26|bandBottom 契约(货架布局上限)
+KL|50|band clearance 手守契约
+F|Assets/Scripts/UXPrototype/OpponentKeyCardSelector.cs
+N|关键卡选择:去重/分层/展示序契约保留;1 块复述删。
+DG|16||复述签名(纯函数可见)。
+KL|22|cardTypeID 去重规则(DeckSaver 指针)
+KL|35|shuffle 决定 WHICH/tier 决定 ORDER 契约
+KL|49|展示序=稀有度降序契约
+F|Assets/Scripts/UXPrototype/ShopWorldWidgets.cs
+N|世界组件配方:pivot/居中几何契约保留;1 块复述删。
+KL|4|世界组件配方契约(plan 指针)
+KL|63|accent 标志已删史(VF 指针)
+KL|127|face 居中于 Visual origin 契约
+F|Assets/Scripts/UXPrototype/DeckLayoutOffsetProvider.cs
+N|乱牌偏移提供者:类契约保留;6 块复述签名方法文档全删。
+DG|17||复述签名。
+DG|36||复述签名。
+DG|49||复述签名。
+DG|62||复述签名。
+DG|73||复述签名。
+DG|83||复述签名。
+KL|4|messy-deck 视觉契约(位置/旋转偏移)
+F|Assets/Scripts/UXPrototype/PaletteTint.cs
+N|palette 着色:append-only/双 plate 指针/事件广播理由保留;1 块复述删。
+DG|77||复述(遍历 SpriteRenderer/TMP 可见)。
+KL|27|slot append-only 契约(序列化 int)
+KL|33|HP 铭牌镜像槽契约(plan 指针)
+KL|66|ColorSO 编辑广播契约(预览实时)
+F|Assets/Scripts/UXPrototype/ShopTopBarLayout.cs
+N|顶栏 canvas 摆放:world-driven 契约与 fallback 值保留;1 块复述删。
+DG|28||复述(L14 已载 fallback 契约)。
+KL|14|shipping ortho fallback 契约
+KL|18|SO-era fallback 锚/缩放(retune 指针)
+KL|38|world→anchoredPosition 逆变换契约
+F|Assets/Scripts/UXPrototype/WorldTopoBackground.cs
+N|拓扑背景:VF/分页/分裂裁决/构建包含契约全留,clean。
+KL|24|VF(2026-10-03)overshoot 露底块
+KL|107|shader 引用唯一性契约(资源加载)
+KL|123|分裂线=combat 页中心(user ruling 指针)
+F|Assets/Scripts/UXPrototype/CardRefTooltipBlocks.cs
+N|卡牌引用 tips 块:约定/谓词/条目契约全留;1 块复述签名删。
+DG|153||复述签名(重载)。
+KL|27|裸名引用定义契约
+KL|24|方括号=tag 短语约定
+KL|110|每条目一块的拼装契约
+F|Assets/Scripts/UXPrototype/HudViewportPin.cs
+N|视口钉角:home 状态机/旅行 blend/VF 块全留,clean。
+KL|4|视口钉角契约(plan 指针)
+KL|99|与 rig DOMoveY 同时长共享 ease 契约
+KL|137|VF(2026-10-03)旅行中滚动块
+KL|166|headless/batch 保位尾注
+F|Assets/Scripts/UXPrototype/DamageFloaterTimeline.cs
+N|飘字时间轴:demo 1:1 移植键帧契约全留,clean。
+KL|3|1:1 移植指针(demo 比例)
+KL|17|Y 漂移航点(demo 值载体)
+F|Assets/Scripts/UXPrototype/ShopHudBinder.cs
+N|顶栏数据泵:diff guard/字节等价指针/分支契约全留,clean。
+KL|5|数据泵契约(plan §3.3)
+KL|61|??? 未命名兜底+diff guard 契约
+KL|110|离开商店分支字节等价指针
+KL|124|选敌页分支契约(§4.4/4.5)
+F|Assets/Scripts/UXPrototype/PhaseHudFlight.cs
+N|HUD 世界飞行:所有权/投影/交接缝契约全留,clean。
+KL|4|世界飞行契约(2026-10-02 fixes)
+KL|72|完成清所有权旗(交接缝史)
+KL|112|Overlay/SS-Camera 相机差异契约
+F|Assets/Scripts/UXPrototype/DeckPositionCalculator.cs
+N|布局计算单源:模式/VF/分支语义保留;2 块复述签名删。
+DG|9||复述签名。
+DG|48||复述签名。
+KL|3|deckLayoutMode 单源契约
+KL|71|Float Stack 分支语义
+KL|98|VF(2026-07-17)布局缝块
+KL|118|legacy 线性扇形方向语义
+F|Assets/Scripts/UXPrototype/PhaseFlightPlanner.cs
+N|转场纯数学:demo 指针/裁决/钳制契约全留,clean。
+KL|3|纯数学+demo 指针契约
+KL|57|动画翻面起点(2026-10-04 user ruling)
+KL|89|入场克隆上组钳制(2026-11-29 leg2)
+F|Assets/Scripts/UXPrototype/ShopChrome.cs
+N|chrome 装载器:band 契约/一次性捕获/断言契约全留,clean。
+KL|5|世界页面内容契约(2026-09-24 起)
+KL|66|货架布局上限(一次性捕获)
+KL|135|fix 4b 无 IsTransitioning 门契约
+KL|163|布局契约断言(CheckShelfClearance)
+F|Assets/Scripts/UXPrototype/DeckFloatStackLayout.cs
+N|浮空堆布局:demo 值载体尾注+帧契约全留,clean。
+KL|3|1:1 移植指针
+KL|34|每卡数布局帧契约(全局消费方)
+KL|107|动态弧中点契约
+F|Assets/Scripts/UXPrototype/CardMoveConfig.cs
+N|卡移动配置:枚举头/类头/字段尾注重述 13 块删;模式配对与语义 7 块留。
+DG|5||枚举头复述。
+DG|10|11,12,13,14|枚举成员尾注家族(5 条),复述成员名。
+DG|17||类头复述。
+DG|28|29,30,31,32|字段尾注家族(5 条),复述字段名。
+DG|37||段落标签。
+KL|24|ToIndex/ToPosition 配对契约
+KL|27|弧中点 null 回退契约
+KL|33|落点缩放覆盖语义(null=按 moveType)
+KL|34|批次 z 序 VF(2026-08-29)尾注
+F|Assets/Scripts/UXPrototype/BigShadowFollower.cs
+N|大影子跟随:VF 块/驱动状态/提升钩子契约全留,clean。
+KL|4|跟随器契约(plan §2)
+KL|12|VF(2026-08-16)失同步块
+KL|73|tween 目标=组件(卡片每帧 kill)契约
+KL|105|scaleK 比例决策(2026-08-16)
+F|Assets/Scripts/UXPrototype/DamageFloaterPresenter.cs
+N|飘字呈现:VF/逐边分类/调色板契约保留;3 块复述删。
+DG|248||复述(Awake 缺引用禁用可见)。
+DG|455||复述(scale 序列可见)。
+DG|460||复述(opacity 时序可见)。
+KL|8|飘字契约(攻击目标位)
+KL|145|VF(2026-08-04)串号块
+KL|123|逐边 delta 分类契约(与 HP 条同规)
+KL|463|Y 漂移航点(demo 值载体)
+F|Assets/Scripts/UXPrototype/PhysButton.cs
+N|物理按钮:UIKitDemo 状态机移植/prefab 接线/R 裁决/VF 全留,clean。
+KL|7|UIKitDemo §02 状态机移植契约
+KL|63|prefab 接线契约(plan §3.5)
+KL|118|确定性释放轮询理由
+KL|360|Guidelines 2.2 拒绝动画契约
+F|Assets/Scripts/UXPrototype/OpponentSelectPage.cs
+N|选敌页构建:F9/leg2/VF/dwell 释放契约全留,clean。
+KL|38|F9 一次性守卫契约
+KL|72|VF(2026-11-29)硬切块
+KL|164|dwell 释放契约(plan §4.4)
+KL|402|复现探针(2026-11-26 诊断)
+F|Assets/Scripts/UXPrototype/DeckCascadeLayout.cs
+N|瀑布曲线布局:demo 值载体+1:1 移植数学全留,clean。
+KL|10|1:1 移植指针
+KL|41|覆盖归一化(Plan B)契约
+KL|149|覆盖归一化实现契约
+F|Assets/Scripts/UXPrototype/CombatHPBarPresenter.cs
+N|HP 对比条:VF×3/逐边 delta/世界钉契约全留,clean。
+KL|5|对比条契约(全屏纵向分割)
+KL|98|VF(2026-07-18)敌方色块
+KL|215|逐边 delta 分类契约
+KL|475|VF(2026-09-10)分辨率适配块
+F|Assets/Scripts/UXPrototype/ResultStatsPanel.cs
+N|结算面板:VF×5/行高数学/复建契约保留;2 块复述删。
+DG|305||复述(表头循环可见)。
+DG|314||复述(滚动视图布局可见)。
+KL|9|布局配置契约(PhaseManager 序列化)
+KL|101|VF(2026-09-09)方窗块
+KL|354|anchors 后清 offsets gotcha
+KL|423|占比格式契约(showPercentageOfTotal)
+F|Assets/Scripts/UXPrototype/CardTagTooltip.cs
+N|悬浮 tips:pin/丈量/翻转钳制/VF 契约保留;2 块复述签名删。
+DG|141||复述签名(null-safe 重载)。
+DG|147||复述签名(重复文档)。
+KL|7|自包含悬浮 tips 契约
+KL|332|GetPreferredValues 原地测量 gotcha(判例)
+KL|459|VF(2026-09-05)像素化遮挡块
+F|Assets/Scripts/UXPrototype/DeckArcLoopLayout.cs
+N|弧环布局:demo 值载体+数学推导全留,clean。
+KL|3|1:1 移植指针
+KL|222|密度 rho 积分契约
+KL|280|符号幂 helper(demo spow 匹配)
+F|Assets/Scripts/UXPrototype/ShopSectionPanels.cs
+N|分区面板:调参/计数器/VF×3 契约全留,clean。
+KL|34|fallback 调参指针(plan §3.5)
+KL|55|卡面半尺寸 bake 契约(EmptyCardSpace)
+KL|392|legacy 回退值=退役面板默认
+KL|476|VF(2026-09-21)计数器 00/NN 块
+F|Assets/Scripts/UXPrototype/HPNumericDisplay.cs
+N|纵向 HP 显示:分段横幅与步骤旁白 11 块删;数学/判例/契约 25 块留。
+DG|370||分区横幅。
+DG|398||复述(Awake 缺引用禁用可见)。
+DG|427||分区横幅。
+DG|469||分区横幅。
+DG|501||分区横幅。
+DG|603||分区横幅。
+DG|823||分区横幅。
+DG|883||步骤旁白(坠落 tween 可见)。
+DG|894||步骤旁白(回弹+归位可见)。
+DG|903||步骤旁白(闪 x2 可见)。
+DG|1023||分区横幅。
+KL|7|纵向 HP 显示契约
+KL|157|1em 行进公式(font 相对)
+KL|646|Unity y-up vs CSS y-down 契约
+KL|835|根级 DOKill 故意连杀契约
+KL|997|位数增长重建契约
+F|Assets/Scripts/UXPrototype/ShopCardView.cs
+N|商店卡视图:hover/放大/价格按钮全链契约保留;8 块复述/墓碑删。
+DG|11||段落标签(Card enlarge related)。
+DG|96||复述(Shop Phase 条件可见)。
+DG|703||复述签名(Enlarge card)。
+DG|769||复述签名(Restore card)。
+DG|787||注释掉的 Debug.Log,墓碑。
+DG|836||复述签名(Try to purchase)。
+DG|847||复述签名(Try to sell)。
+DG|861||复述签名(Get index)。
+KL|19|hover lift 契约(plan 指针)
+KL|124|dim face 不漏出契约
+KL|363|VF(2026-11-26)latch 读取块
+KL|762|DIAGNOSTIC 日志(动态伤害解析态)
+F|Assets/Scripts/UXPrototype/HPNumericDisplayHorizontal.cs
+N|横向 HP 铭牌:分区横幅/搬移史/复述 10 块删;飞行交接/odometer/VF 契约 78 块留。
+DG|520||分区横幅。
+DG|682||搬移史尾注(was SnapToCombatAnchor's job,git 有)。
+DG|814||复述(Awake 缺引用禁用可见)。
+DG|830||分区横幅。
+DG|963||分区横幅。
+DG|1040||分区横幅。
+DG|1118||分区横幅。
+DG|1343||分区横幅。
+DG|1425||分区横幅。
+DG|1445||分区横幅。
+KL|7|横向铭牌契约(数字行)
+KL|187|VF(2026-09-19)phase 变更重摆块
+KL|395|VF(2026-09-19)离开商店残留块
+KL|653|VF(2026-10-03)pill 弹跳块
+KL|1214|VF(2026-08-15)数字条 11px 偏移块
+F|Assets/Scripts/UXPrototype/CombatUXManager.cs
+N|战斗 UX 神文件:VF×30/RevealZDiag 探针族(搁置先例)/布局与动画契约 237 块留;复述签名/步骤旁白/注释掉的日志 153 块删。
+DG|258||字段尾注,复述字段名。
+DG|268||字段尾注,复述字段名。
+DG|298||复述签名。
+DG|305||注释掉的 Debug.Log,墓碑。
+DG|307||步骤旁白。
+DG|311||步骤旁白。
+DG|314||步骤旁白。
+DG|380||步骤旁白。
+DG|384||复述签名。
+DG|438||步骤旁白。
+DG|475||注释掉的 Debug.Log,墓碑。
+DG|531||旁白(逐卡偏移调用可见)。
+DG|596||复述分支。
+DG|602||复述签名。
+DG|634||复述签名。
+DG|646||步骤旁白。
+DG|651||注释掉的 LogWarning,墓碑。
+DG|672||步骤旁白。
+DG|677||复述分支。
+DG|731||步骤旁白。
+DG|734||步骤旁白。
+DG|737||步骤旁白。
+DG|745||步骤旁白。
+DG|766||步骤旁白。
+DG|796||单词条尾注(ToPosition)。
+DG|839||复述条件。
+DG|874||复述签名。
+DG|882||复述签名。
+DG|890||复述签名。
+DG|895||注释掉的 Debug.Log,墓碑。
+DG|1081||阶段旁白。
+DG|1109||旁白(弧经动态中点可见)。
+DG|1127||复述分支。
+DG|1131||旁白(两段缩放可见)。
+DG|1147||阶段旁白。
+DG|1641||复述签名。
+DG|1670||复述签名。
+DG|1700||步骤旁白。
+DG|1708||步骤旁白。
+DG|1712||步骤旁白。
+DG|1731||编号步骤旁白。
+DG|1734||编号步骤旁白。
+DG|1739||编号步骤旁白。
+DG|1742||步骤旁白。
+DG|1750||步骤旁白。
+DG|1760||复述签名。
+DG|1807||复述签名。
+DG|1825||字段尾注,复述字段名。
+DG|1828||步骤旁白。
+DG|1856||复述分支。
+DG|1859||步骤旁白。
+DG|1880||步骤旁白。
+DG|1886||旁白(逐卡缩放可见)。
+DG|1890||旁白(两段缩放可见)。
+DG|1980||复述分支。
+DG|2015||步骤旁白。
+DG|2614||复述签名。
+DG|2625||步骤旁白。
+DG|2632||步骤旁白。
+DG|2704||注释掉的 Debug.Log,墓碑。
+DG|2708||注释掉的 LogWarning,墓碑。
+DG|2743||注释掉的 Debug.Log,墓碑。
+DG|2747||注释掉的 LogWarning,墓碑。
+DG|2802||注释掉的 Debug.Log,墓碑。
+DG|2831||注释掉的 Debug.Log,墓碑。
+DG|2844||注释掉的 Debug.Log,墓碑。
+DG|2855||注释掉的 Debug.Log,墓碑。
+DG|2898||步骤旁白。
+DG|2903||注释掉的 LogWarning,墓碑。
+DG|2914||分支旁白。
+DG|2926||分支旁白。
+DG|2931||分支旁白。
+DG|2937||分支旁白。
+DG|2955||复述签名。
+DG|2980||步骤旁白。
+DG|2984||步骤旁白。
+DG|3091||步骤旁白。
+DG|3099||步骤旁白。
+DG|3167||步骤旁白。
+DG|3173||复述签名。
+DG|3196||步骤旁白。
+DG|3213||分支旁白。
+DG|3230||分支旁白。
+DG|3295||步骤旁白。
+DG|3300||步骤旁白。
+DG|3304||复述签名。
+DG|3318||复述签名。
+DG|3327||步骤旁白。
+DG|3330||步骤旁白。
+DG|3340||步骤旁白。
+DG|3347||步骤旁白。
+DG|3350||步骤旁白。
+DG|3354||复述签名。
+DG|3367||步骤旁白。
+DG|3371||复述分支。
+DG|3377||步骤旁白。
+DG|3395||注释掉的 Debug.Log,墓碑。
+DG|3397||步骤旁白。
+DG|3403||复述分支。
+DG|3406||注释掉的 LogWarning,墓碑。
+DG|3416||复述分支。
+DG|3429||步骤旁白。
+DG|3433||步骤旁白。
+DG|3442||单词旁白。
+DG|3448||步骤旁白。
+DG|3458||复述签名。
+DG|3463||步骤旁白。
+DG|3466||步骤旁白。
+DG|3482||复述签名。
+DG|3489||步骤旁白。
+DG|3497||步骤旁白。
+DG|3510||步骤旁白。
+DG|3516||步骤旁白。
+DG|3520||步骤旁白。
+DG|3546||步骤旁白。
+DG|3555||注释掉的 Debug.Log,墓碑。
+DG|3585||注释掉的 Debug.Log,墓碑。
+DG|3589||注释掉的 Debug.Log,墓碑。
+DG|3599||旁白(旋转同步可见)。
+DG|3624||复述签名。
+DG|3635||步骤旁白。
+DG|3652||步骤旁白。
+DG|3659||步骤旁白。
+DG|3672||步骤旁白。
+DG|3686||步骤旁白。
+DG|3731||步骤旁白。
+DG|3892||步骤旁白。
+DG|4017||步骤旁白。
+DG|4022||步骤旁白。
+DG|4026||阶段旁白。
+DG|4032||阶段旁白。
+DG|4038||步骤旁白。
+DG|4051||步骤旁白。
+DG|4063||复述签名。
+DG|4072||复述签名。
+DG|4093|4105,4118|ICombatVisuals 接口标记家族(3 条),方法名与接口一致。
+DG|4163|4171,4179,4187,4202,4219,4227,4235|ICombatVisuals 接口标记家族(8 条)。
+DG|4271||步骤旁白。
+DG|4373||ICombatVisuals 接口标记。
+DG|4399||步骤旁白。
+DG|4535||ICombatVisuals 接口标记。
+DG|4579||旁白(直线移动+缩放可见)。
+DG|4594|4602|ICombatVisuals 接口标记家族(2 条)。
+KL|13|logic 层解耦访问契约
+KL|482|Key Fix:目标位计算计入将揭晓卡
+KL|610|延迟回底飞行契约(peel restore 窗口)
+KL|915|动态弧中点激活门契约
+KL|1026|批次动画两阶段契约(peak→slot-in)
+KL|1331|peel 焦点下的布局卡数契约
+KL|1619|VF(2026-09-09)稳定命中锚块
+KL|2232|RevealZDiag 临时探针族(搁置,随探针移除一并清理)
+KL|2660|ApplyAnimationResult 物理排序契约
+KL|4276|保存原始 transform 供 SlotIn 契约
+KL|4610|PopUp/SlotIn 输入子计数契约
+XX|RevealZDiag 临时探针族(2232-2609 区间多处)属待移除家族,注释随代码一并清理,本轮不判;[ReturnYDiag] 同理保留。
+F|Assets/Scripts/UXPrototype/CardPhysObjScript.cs
+N|物理卡脚本:VF×15/翻转规则/每帧缓存契约 142 块留;Setter 家族复述/横幅/注释掉的日志 49 块删。
+DG|66||状态标签。
+DG|99||分区横幅。
+DG|136||分区横幅。
+DG|253||分区横幅。
+DG|332||复述(挂起揭晓移动)。
+DG|444||复述签名。
+DG|449||步骤旁白。
+DG|532||复述签名(星数可见)。
+DG|747||复述签名(caller 指针可见)。
+DG|764||步骤旁白。
+DG|768||复述签名(caller 指针可见)。
+DG|777||旁白(所有权守卫重复)。
+DG|788||复述签名(同族)。
+DG|798||旁白(同族重复)。
+DG|809||复述签名(caller 指针可见)。
+DG|816||注释掉的 Debug.Log,墓碑。
+DG|832||复述签名(caller 指针可见)。
+DG|839||旁白(所有权守卫重复)。
+DG|842||步骤旁白。
+DG|846||复述签名(同族)。
+DG|854||旁白(同族重复)。
+DG|857||步骤旁白。
+DG|861||复述签名(caller 指针可见)。
+DG|868||旁白(同族重复)。
+DG|875||步骤旁白。
+DG|879||复述签名。
+DG|948||复述签名(override 语义可见)。
+DG|955||复述守卫(同目标不重启可见)。
+DG|958||注释掉的 Debug.Log,墓碑。
+DG|1000||复述签名。
+DG|1017||复述签名。
+DG|1050||复述签名。
+DG|1060||复述签名。
+DG|1065||注释掉的 Debug.Log,墓碑。
+DG|1077||复述签名。
+DG|1082||步骤旁白。
+DG|1093||复述签名。
+DG|1098||步骤旁白。
+DG|1585||复述签名(跳过回调语义可见)。
+DG|1651||步骤旁白。
+DG|1661||步骤旁白。
+DG|1727||复述签名(called-when 家族)。
+DG|1734||步骤旁白。
+DG|1738||复述签名(分派可见)。
+DG|1754||复述签名。
+DG|1763||复述签名。
+DG|1778||复述签名。
+DG|1789||复述签名。
+DG|1796||步骤旁白。
+KL|72|每帧显示写缓存契约(判例:TMP 同值早退)
+KL|156|VF(2026-09-12)position-owning 声明块
+KL|207|never-cover 规则契约
+KL|690|ForceMeshUpdate 成本契约
+KL|1141|worldPositionStays 契约
+KL|1347|翻转规则契约(never-cover/force)
+KL|1495|KillFlipTween 不入 KillTweens 的理由(CombatCardView 分工)
+KL|2024|槽平面投影测试契约
+F|Assets/Scripts/UXPrototype/ShopUXManager.cs
+N|商店 UX 管理器:布局/滚动/买卖/reroll 契约 70 块留;编号流程旁白/注释掉的日志/复述签名 92 块删。
+DG|147||字段尾注,复述字段名。
+DG|169||复述签名(caller 指针可见)。
+DG|175||步骤旁白。
+DG|178||守卫旁白。
+DG|181||注释掉的 LogWarning,墓碑。
+DG|185||守卫旁白。
+DG|188||注释掉的 LogError,墓碑。
+DG|192||步骤旁白。
+DG|198||注释掉的 LogWarning,墓碑。
+DG|202||步骤旁白。
+DG|206||注释掉的 LogWarning,墓碑。
+DG|212||步骤旁白。
+DG|216||步骤旁白。
+DG|222||字段尾注,复述字段名。
+DG|242||步骤旁白。
+DG|271||复述签名。
+DG|289||复述签名。
+DG|333||复述签名。
+DG|342||复述(null-safe 可见)。
+DG|663||复述签名。
+DG|669||步骤旁白。
+DG|672||守卫旁白。
+DG|675||注释掉的 LogWarning,墓碑。
+DG|679||守卫旁白。
+DG|682||注释掉的 LogError,墓碑。
+DG|686||步骤旁白。
+DG|693||注释掉的 LogWarning,墓碑。
+DG|697||步骤旁白。
+DG|701||注释掉的 LogWarning,墓碑。
+DG|705||复述守卫。
+DG|711||旁白(网格槽计算可见)。
+DG|715||步骤旁白。
+DG|719||步骤旁白。
+DG|742||注释掉的 LogWarning,墓碑。
+DG|746||步骤旁白。
+DG|758||旁白(层级可见)。
+DG|866||复述签名。
+DG|906||步骤旁白。
+DG|927||复述签名。
+DG|996||编号流程文档。
+DG|1005||编号步骤旁白。
+DG|1008||注释掉的 LogWarning,墓碑。
+DG|1020||编号步骤旁白。
+DG|1023||步骤旁白。
+DG|1026||注释掉的 Debug.Log,墓碑。
+DG|1037||步骤旁白。
+DG|1041||复述分支。
+DG|1046||步骤旁白。
+DG|1051||步骤旁白。
+DG|1058||编号步骤旁白。
+DG|1061||编号步骤旁白。
+DG|1072||步骤旁白(重复)。
+DG|1081||编号流程文档。
+DG|1094||编号步骤旁白。
+DG|1104||注释掉的 Debug.Log,墓碑。
+DG|1114||复述规则。
+DG|1122||步骤旁白。
+DG|1125||尾注旁白。
+DG|1127||步骤旁白。
+DG|1132||复述分支。
+DG|1139||编号步骤旁白。
+DG|1142||步骤旁白(重复)。
+DG|1145||步骤旁白。
+DG|1148||尾注旁白。
+DG|1150||步骤旁白。
+DG|1155||复述分支。
+DG|1159||编号步骤旁白。
+DG|1169||步骤旁白。
+DG|1181||步骤旁白。
+DG|1188||复述签名(caller 指针可见)。
+DG|1202||复述签名。
+DG|1241||编号流程文档。
+DG|1255||编号步骤旁白。
+DG|1258||编号步骤旁白。
+DG|1292||复述签名。
+DG|1301||步骤旁白。
+DG|1312||步骤旁白。
+DG|1322||步骤旁白。
+DG|1356||复述签名。
+DG|1363||守卫旁白。
+DG|1366||注释掉的 LogWarning,墓碑。
+DG|1370||守卫旁白。
+DG|1373||注释掉的 LogError,墓碑。
+DG|1377||步骤旁白。
+DG|1383||注释掉的 LogWarning,墓碑。
+DG|1387||步骤旁白。
+DG|1391||注释掉的 LogWarning,墓碑。
+DG|1401||步骤旁白。
+DG|1423||注释掉的 LogWarning,墓碑。
+DG|1427||步骤旁白。
+DG|1438||注释掉的 Debug.Log,墓碑。
+DG|1441||复述签名。
+KL|114|分区面板调参契约(plan §3.5)
+KL|165|滚动写相机父 rig 契约(Shaker 冲突判例)
+KL|249|包裹货架推 deck band 契约
+KL|422|双轨槽位分配契约(占用+utility 轨)
+KL|784|OnValidate+Update 调参契约
+KL|808|动态下滚上限契约(内容推导)
+KL|912|clamp 后 delta 交接契约(防累加)
+KL|1030|duplicate-slot 规则契约
+KL|1262|reroll 两阶段契约(翻转→换板)
+KL|1327|末张翻转落地才解锁契约
+XX|DIAG-LOG 探针注释按 Managers 批先例保留;#region 指令名与 active Debug.Log 代码非注释范畴。
+F|Assets/Scripts/UXPrototype/CombatCardView.cs
+N|战斗卡视图壳:VF 块与 Update 分工契约 2 块全留,clean。
+KL|7|VF(2026-09-11)falling-edge 再收敛块
+KL|21|特殊动画期间停止 DOTween 分工契约

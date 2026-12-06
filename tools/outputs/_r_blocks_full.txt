@@ -1,0 +1,391 @@
+Assets/Scripts/Effects/AttackEffect.cs L174
+      | <summary>
+      | Attack-action timepoint (once per SEGMENT, 2026-09-05 per-segment redesign — the caller
+      | wraps each segment in its own chain scope via BeginAttackSegmentScope/EndAttackSegmentScope,
+      | so a same-card reactor fires on every segment instead of being blocked by the chain pair guard).
+      | onAnyCardAttacked covers every attack action (self-attacks included);
+      | onAnyFriendlyCardAttacked covers non-self attack actions only.
+      | Both are delivered to the attacking card's faction: a friendly attacker raises
+      | RaiseOwner() (friendly-side listeners hear "a friendly card attacked"), an enemy
+      | attacker raises RaiseOpponent() — so an enemy card's self-damage never reaches
+      | friendly listeners (e.g. 战旗 "友方[攻击者]攻击时").
+      | </summary>
+
+Assets/Scripts/Effects/StatusEffect/AttackGainReactionEffect.cs L6
+      | <summary>
+      | Attack-gain reaction (attack-attribute redesign; supersedes PowerReactionEffect and
+      | StatusEffectAmplifierEffect). Reacts to the attack-gain event family:
+      | - GiveAttackToCardThatGainedAttack: give attack to the card that just gained attack
+      | (WEAPON_SPIRIT "每当友方获得攻击力:额外 +1").
+      | - AmplifyAttackGain: re-gain attack on self when this card gained attack
+      | (POWER_CRAVER "获得攻击力时:获得 2 倍攻击力").
+      | </summary>
+
+Assets/Scripts/Effects/StatusEffect/AttackGainReactionEffect.cs L24
+      | <summary>
+      | Give attack to the card that just gained attack (listener on onAnyCardGainedAttack).
+      | Masked target (IgnoresAttackBuffs): ApplyAttackCore logs the immune line and returns
+      | false — no reaction capture plays (2026-11-26).
+      | </summary>
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L14
+      | <summary>
+      | Attack granting has no status-effect receive restrictions (no stacking limit and no
+      | statusEffectToGive gate): any card may receive permanent attack. The 强化 target pool
+      | is shaped by PassesDamageFilter (IsCreature || HasAttackAttribute) / the target predicate, not by
+      | CanReceiveStatusEffect — which would otherwise always reject cards when
+      | statusEffectToGive is None (the field is meaningless for attack granting).
+      | </summary>
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L32
+      | Masked self (IgnoresAttackBuffs): ApplyAttackCore logs the immune line and
+      | returns false — skip the batch capture so nothing plays (2026-11-26).
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L79
+      | masked cards are never grant targets (2026-11-26)
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L141
+      | masked cards are never grant targets (2026-11-26)
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L185
+      | masked cards are never grant targets (2026-11-26)
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L211
+      | Printed text is 强化N友方实体: a Status-type curse that already holds attack passes
+      | PassesDamageFilter's HasAttackAttribute branch but is not a 实体 (2026-09-02 type
+      | split) — the enhance pool must judge pure IsCreature (2026-09-04 ruling).
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L250
+      | Same creature-only enhance pool as GiveAttackToXFriendly (RIFT_REAPER 友方实体).
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L252
+      | Masked cards never receive attack growth — exclude them from the grant pool.
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L286
+      | <summary>
+      | Give permanent attack to the card that most recently gained attack (WEAPON_SPIRIT
+      | "被动：友方实体被强化时：强化1该实体" — the enhanced creature gets amplified).
+      | Creatures only; the effect-chain loop guard blocks amplification re-triggers within
+      | the same chain, so each external enhancement reaction fires exactly once.
+      | </summary>
+
+Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs L344
+      | <summary>
+      | Apply a THIS-ROUND attack modifier to every creature on both sides (WEAKENING_FIELD
+      | "所有实体本回合攻击力-1"). Status-type curse cards are skipped naturally — they are not
+      | creatures (2026-09-02 type split replaced the former curse-typeID exclusion). Uses
+      | CardScript.ModifyAttackThisRound — this is not a 强化 grant, so no attack-gain events
+      | fire (the round reset clears it). Method name kept: WEAKENING_FIELD.prefab binds it by
+      | name via a serialized UnityEvent call.
+      | </summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L4
+      | <summary>
+      | Dynamic attack source for "attack = Y (常态结算)" cards: ALL_FOR_ONE, FLESH_COMBINATION,
+      | ALMIGHTY, and future 镜面诅咒 / 咒蚀之眠 / 战争英雄 / 王牌.
+      | Injects a live resolver into CardScript.SetAttackResolver; the resolver sums the
+      | configured terms every time GetAttack() is called, so the card face display and the
+      | damage settlement share the same entry point. Terms may read enemy-side aggregates
+      | (enemy negative/curse attack), which is what makes enemy-side 常态结算 possible.
+      | 
+      | Aggregation semantics: sum/highest terms never include the carrier itself (the exclusion
+      | lives at the GetAttack()-calling aggregating sites, not in card collection, so count
+      | terms keep counting the carrier when it is a valid member); resolver graphs are
+      | cycle-safe via CardScript.GetAttack()'s reentrancy guard (reentry resolves to base).
+      | </summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L21
+      | <summary>Sum of all friendly cards' attack (人人为我).</summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L23
+      | <summary>Number of friendly cards (血肉聚集体).</summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L25
+      | <summary>Friendly cards below the start card, i.e. the buried "graveyard" (全能人 / 尸眠).</summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L27
+      | <summary>Friendly cards with the rift cardTypeID (全能人 友方[次元裂缝]数).</summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L29
+      | <summary>Sum of attack on enemy cards with the negative/curse cardTypeID (镜面诅咒 / 全能人).</summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L31
+      | <summary>Highest attack among enemy cards with the negative/curse cardTypeID (咒蚀之眠).</summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L33
+      | <summary>Highest attack among friendly cards, carrier excluded (MIMIC_BLADE 攻击力=友方最高攻击力).</summary>
+
+Assets/Scripts/Effects/AttackResolverSource.cs L35
+      | <summary>This round's friendly revives (REANIMATOR 攻击力=本回合复活友方数).</summary>
+
+Assets/Scripts/Effects/AttackTimesGiverEffect.cs L6
+      | <summary>
+      | Attack-times granting counterpart of AttackGiverEffect: changes the attack SEGMENT
+      | count (attack +N times) instead of the attack value. This-round grants live in
+      | CardScript.attackTimesModThisRound (cleared at round start); creatures additionally
+      | read the faction-level per-round aura (BATTLE_HORN, E7) so creatures generated later
+      | in the round are covered too. The curse grant (RELIC_CURSE_HASTE) is permanent on the
+      | curse instance via CardScript.ModifyAttackTimes.
+      | Every grant captures AttackChange requests flagged attackTimesChange so the particle
+      | plays while the attack PRINT stays put — only the xN badge steps (RecorderAnimationPlayer
+      | defers flagged commits to projectile completion and routes them through
+      | CommitAttackTimesDisplayDelta; VISUAL-FIX(2026-09-12)). No attack-gain events are raised
+      | here: the value did not change, so 被强化 reactions must not fire.
+      | </summary>
+
+Assets/Scripts/Effects/AttackTimesGiverEffect.cs L33
+      | <summary>
+      | Permanently give +N attack times to this card itself (REVIVING_STRIKER
+      | "攻击次数+1,复活自身": the grant rides the card instance and survives round
+      | resets — same permanence class as GiveRevealedCurseAttackTimes).
+      | </summary>
+
+Assets/Scripts/Effects/AttackTimesGiverEffect.cs L46
+      | <summary>
+      | EXILE_BERSERKER "本回合每放逐过3友方,攻击次数+1": reads the per-side self-exile
+      | counter (every exiled friendly card counts, batch exiles included) and grants +1
+      | attack time whenever the running total lands on a multiple of cardsPerBonus. Fires
+      | on every processed exile raise (batch guard), so crossing a multiple grants once.
+      | </summary>
+
+Assets/Scripts/Effects/AttackTimesGiverEffect.cs L80
+      | <summary>
+      | Bump the faction's per-round creature attack-times aura (BATTLE_HORN
+      | "本回合友方实体攻击次数+1", 4.0 E7). Aura lives on ValueTrackerManager, is reset at
+      | every round start, and is read by CardScript.GetAttackTimes for Creature-type cards —
+      | creatures generated later in the same round are covered automatically. The batch
+      | animation runs over the creatures present at grant time (current beneficiaries).
+      | </summary>
+
+Assets/Scripts/Effects/AttackTimesGiverEffect.cs L113
+      | <summary>
+      | Permanently give +N attack times to the currently revealed enemy curse card
+      | (RELIC_CURSE_HASTE 被动, bound to onEnemyCurseCardRevealed — the revealed card is in
+      | the reveal zone when the event fires). The grant rides the curse card instance, which
+      | persists across rounds; the passive carrier never leaves play, so no revoke is needed.
+      | </summary>
+
+Assets/Scripts/Effects/BuryEffect.cs L26
+      | TEST-ONLY(2026-07-31): Added to test Start Card burial behavior in BuryNextXCards.
+      | Only affects BuryNextXCards. Revisit/remove once the test concludes.
+
+Assets/Scripts/Effects/BuryEffect.cs L371
+      | 4.0 passive cards live below the Start Card permanently. Their 埋葬卡组顶N卡 targets
+      | the live-zone deck top, so route them through the top-start branch; the below-Start-Card
+      | source guard exists to stop grave cards digging the grave and must not apply to passives
+      | (RELIC_CHAIN_BURIAL regression 2026-08-30).
+
+Assets/Scripts/Effects/BuryEffect.cs L391
+      | If this card is already below the Start Card, it cannot bury anything toward the bottom
+      | TEST-ONLY(2026-07-31): bypassed when ignoreStartCardBoundary is on.
+
+Assets/Scripts/Effects/BuryEffect.cs L401
+      | TEST-ONLY(2026-07-31): ignoreStartCardBoundary lets the loop dig past the Start Card down to index 0.
+
+Assets/Scripts/Effects/BuryEffect.cs L410
+      | TEST-ONLY(2026-07-31): ignoreStartCardBoundary lets the neutral Start Card become a valid target.
+
+Assets/Scripts/Effects/BuryEffect.cs L590
+      | 4.0 E4: causer-based per-round friendly-burial counters (RELIC_TALLY).
+      | The victim-side counters above count cards buried OF a side regardless of
+      | burier; these count burials CAUSED by each side of FRIENDLY cards only —
+      | the buried card must share the burier's faction. 2026-09-14 redesign:
+      | counts ALL friendly card types, not just creatures ( burying a friendly
+      | curse/token feeds the counter); enemy cards buried by me no longer count.
+      | Neutral sources are skipped.
+
+Assets/Scripts/Effects/BuriedCreatureAttackEffect.cs L3
+      | <summary>
+      | DEATHBED_GRANT engine (4.0 step-5): "被动：友方实体被埋葬时：该友方实体攻击".
+      | Reads CombatManager.lastCardBuried (set by BuryEffect right before every bury event raise)
+      | and, when the buried card is a friendly creature, performs THE BURIED CARD's own attack
+      | — the card's enhanced attack value is what lands, closing the 强化×埋葬 loop
+      | (an enhanced creature buried mid-round still strikes with its grown attack).
+      | The attack runs through the buried card's own AttackEffect instance, so damage events,
+      | animation capture and per-card stats all attribute to the victim, and the effect-chain
+      | loop guard still applies (same card + same effect instance cannot repeat in one chain).
+      | </summary>
+
+Assets/Scripts/Effects/StatusEffect/ConsumeStatusEffect.cs L245
+      | a rule-defined attack cannot be weakened (2026-11-26)
+
+Assets/Scripts/Effects/StatusEffect/ConsumeStatusEffect.cs L312
+      | a rule-defined attack cannot be weakened (2026-11-26)
+
+Assets/Scripts/Effects/StatusEffect/ConsumeStatusEffect.cs L256
+      | symmetric drain exclusion (2026-11-26)
+
+Assets/Scripts/Effects/CurseEffect.cs L95
+      | <summary>
+      | Repeats the IntSO value as a COUNT: calls EnhanceCurse(1) once per point, each
+      | independently finding-or-creating an enemy curse (RELIC_TALLY
+      | "本回合每埋葬1实体，强化1敌方诅咒" — B burials mean B separate +1 enhancements,
+      | not one curse +B). Uses ownerIntSO/enemyIntSO like EnhanceCurse_BasedOnIntSO.
+      | </summary>
+
+Assets/Scripts/Effects/CurseEffect.cs L361
+      | Execute logic immediately so AnimationRequest is captured in the current recorder.
+      | Masked target (IgnoresAttackBuffs): the grant is a logged immune no-op — skip the
+      | whole projectile capture so nothing plays (2026-11-26).
+
+Assets/Scripts/Effects/DeathrattleTriggerEffect.cs L4
+      | <summary>
+      | Deathrattle chaining engine (4.0 step-5, LAST_RITES "遗言：触发所有在墓地友方的遗言").
+      | Re-raises onMeBuried on each friendly card resting in the graveyard (index below the
+      | start card), excluding self, passive cards and neutral/minion cards.
+      | Round-trip protection comes free from the effect-chain loop guard: the re-raised
+      | InvokeEffectEvent goes through EffectCanBeInvoked, which matches (card instance,
+      | effect instance) pairs — so N=LAST_RITES cards in the grave each fire exactly once
+      | per burial (A → B → C → A is blocked at the second call of A).
+      | </summary>
+
+Assets/Scripts/Effects/EffectScript.cs L9
+      | <summary>
+      | Creature membership filter for movement-effect pools (4.0 step-5): BuryEffect and
+      | StageEffect use this; ReviveEffect keeps its own nested CreatureFilter enum.
+      | Append-only: effects serialize this as ints - inserting or reordering corrupts existing assets.
+      | Creature selects CardType.Creature; Phenomenon (2026-09-15, renamed from NonCreature)
+      | selects CardType.None ONLY - tokens are a third bucket matched by neither side.
+      | Token (2026-09-02 as Status, renamed 2026-09-14): selects CardType.Token cards
+      | (token衍生物: 信徒 RIFT + 诅咒 JU_ON), never creatures.
+      | Damager (2026-10-06, plan-card-selector-targeting §3.1/A.5): damage-capability
+      | predicate (IsCreature || HasAttackAttribute) — the Giver-family filter
+      | (StatusEffectGiverEffect.PassesDamageFilter). Read by CardSelectorSolver only;
+      | legacy PassesCreatureFilter implementations deliberately do not handle it (a
+      | serialized Damager on a legacy component falls through to Any behavior — frozen path).
+      | </summary>
+
+Assets/Scripts/Effects/EffectScript.cs L101
+      | Per-card combat stats: Power stacks granted (by this effect's card) and received (by target).
+      | Transfers via TransferStatusEffectEffect also pass through here and count (locked decision 2026-07-23).
+
+Assets/Scripts/Effects/ExileEffect.cs L408
+      | 4.0 step-5: self-side exile count by causer side (RIFT_REAPER "每放逐1友方").
+
+Assets/Scripts/Effects/GravePuppeteerEffect.cs L3
+      (MISSING - relocate by text)
+
+Assets/Scripts/Effects/GravePuppeteerEffect.cs L56
+      | Fallback: no friendly creature in the grave — bury 1 friendly 遗言 card.
+
+Assets/Scripts/Effects/GraveRobberEffect.cs L3
+      | <summary>
+      | GRAVE_ROBBER engine (4.0 step-5): "复活1攻击力最高敌方；攻击力变为该卡攻击力".
+      | Ruling 2026-08-30: SNAPSHOT — the attack value is copied once at revive resolution and
+      | held on the carrier (CardScript.attackSnapshotValue), so later changes to the resurrected
+      | enemy never ripple back into this card. Reuses the referenced ReviveEffect configured with
+      | ReviveSortBy.MaxAttack; the revived card is read from CombatManager.lastCardRevived.
+      | </summary>
+
+Assets/Scripts/Effects/GraveRobberEffect.cs L24
+      | The snapshot REPLACES the card's attack identity — pre-snapshot buffs must not
+      | survive as attackGrowth residue, or enhancedOnly / onlyEnhanced pools would still
+      | count this card as "enhanced" after the hold masks everything (2026-11-26).
+
+Assets/Scripts/Effects/HPAlterEffect.cs L129
+      | <summary>
+      | Total damage for one hit: base damage (baseDmg + Power layers + dmgAmountAlter) plus extraDmg.
+      | Virtual so AttackEffect can substitute the card attack attribute as the damage source.
+      | </summary>
+
+Assets/Scripts/Effects/HPAlterEffect.cs L646
+      | Per-card combat stats: actual HP lost by the victim — shield-soaked and overkill
+      | amounts excluded (supersedes the raw pre-shield decision of 2026-07-23).
+
+Assets/Scripts/Effects/HPAlterEffect.cs L673
+      | Per-card combat stats: actual HP lost by the victim — shield-soaked and overkill
+      | amounts excluded (supersedes the raw pre-shield decision of 2026-07-23).
+
+Assets/Scripts/Effects/MassSacrificeEffect.cs L3
+      | <summary>
+      | MASS_SACRIFICE engine (4.0 step-5): "埋葬所有友方；每埋葬1友方，生成1信徒".
+      | Ruling 2026-08-31: the generated believers are NOT delay-revived — they land in the
+      | graveyard side (default AddCard placement), so the card is a pure grave-filler /
+      | 信徒 mass-producer with its cost being the burial itself. Reads
+      | BuryEffect.lastSuccessfulBuryCount after BuryAllMyCards and spawns exactly that many
+      | RIFT tokens via the referenced AddTempCard (its normal reveal path is on the token).
+      | </summary>
+
+Assets/Scripts/Effects/ReviveEffect.cs L8
+      | <summary>
+      | 4.0 revive/awaken engine (plans/plan-4.0-revive-awaken-2026-08-29.md).
+      | Revive = grave -> deck top (or Start Card tail for delayed revive); raises the awaken
+      | event family. Selection is grave-only: index < startCardIndex, excluding neutral cards,
+      | minions, passive cards (isPassive) and the reveal-zone card. Empty grave = fizzle.
+      | 苏醒 semantics: onMeRevived is raised ONLY from ReviveChosenCards — Stage / bounce / R2
+      | never trigger the awaken family.
+      | </summary>
+
+Assets/Scripts/Effects/ReviveEffect.cs L19
+      | Append-only: prefabs serialize this as ints - inserting or reordering corrupts existing assets.
+      | Creature selects CardType.Creature; Phenomenon (2026-09-15, renamed from NonCreature)
+      | selects CardType.None ONLY - tokens are a third bucket matched by neither side.
+      | Token (2026-09-02 as Status, renamed 2026-09-14): selects CardType.Token cards
+      | (token衍生物: 信徒 RIFT + 诅咒 JU_ON), never creatures.
+
+Assets/Scripts/Effects/ReviveEffect.cs L381
+      | 2. Snapshot post-move indices BEFORE raising awaken events: reactive chains
+      | (苏醒 -> effects) may modify deck order before animation playback.
+      | Physical reordering stays deferred to RecorderAnimationPlayer.ApplyAnimationResult
+      | (same invariant as BuryEffect/StageEffect).
+
+Assets/Scripts/Effects/RiftOverrideAwareReviveEffect.cs L3
+      | <summary>
+      | RELIC_RIFT_OVERRIDE engine (4.0 step-5): "被动：友方[信徒]效果变为：复活1敌方[诅咒]；放逐自身".
+      | The believer token's reveal effect (original: ExileSelf + ReviveMyCards(1)) is intercepted
+      | here on the REVIVE half only: while the side's rift-override flag is armed (set by the
+      | passive card each shuffle) and the token belongs to that side, the token instead revives
+      | 1 ENEMY curse (JU_ON by the combats curse type). Enemy-side believers always keep the
+      | default behavior. The ExileSelf half of the token effect stays untouched.
+      | </summary>
+
+Assets/Scripts/Effects/StageEffect.cs L556
+      | Grave-side exclusion (2026-09-17): single choke point for every stage path
+      | (pools, StageSelf, future methods). Cards below the Start Card — including
+      | cards not in the deck at all (reveal zone / exiled, IndexOf == -1) — are out
+      | of reach; revive remains the only grave-side channel. The max-picking pools
+      | pre-filter as well so "best eligible" is chosen among stage-able cards.
+
+Assets/Scripts/Effects/StartCardShuffleEffect.cs L30
+      | Round number increment (moved from HandleNewRoundStart so fatigue and shuffle
+      | share the same EffectRecorder animation phase)
+
+Assets/Scripts/Effects/StatusEffect/StatusEffectGiverEffect.cs L73
+      | "Damaging" = damage capability, not card type (2026-09-02 type split): creatures
+      | always qualify; Status-type curse tokens qualify once they actually hold attack
+      | (EnhanceCurse growth) — a freshly spawned 0-attack curse deals no damage yet.
+
+Assets/Scripts/Effects/shop/HpMaxIncreaseEffect.cs L3
+      | <summary>
+      | HP-max meter card effect (2026-12-05): each purchase adds <c>amount</c> max HP AND the same
+      | amount to a run-persistent purchase-bonus counter, so the shop-entry formula
+      | (hpMaxOg + per-session growth + deck HP passives + purchases) reproduces the live max on
+      | every recompute. The card never enters the player deck: ShopManager.BuyFunc treats it as a
+      | self-exile meter card (no ceiling, repeatable, same family as 长夜 / 添龛).
+      | </summary>
+
+Assets/Scripts/Managers/CombatManager.cs L535
+      | <summary>
+      | Get the count of cards that actually participate in effect calculation in the deck (excluding Start Card)
+      | </summary>
+      | <summary>
+      | Find Start Card instance in combinedDeckZone (or revealZone) by isStartCard flag.
+      | Replaces the removed _startCardInstance cached reference.
+      | </summary>
+
+Assets/Scripts/Managers/CombatManager.cs L563
+      | <summary>
+      | Index of the Start Card in combinedDeckZone (-1 when absent). The throne zone is the
+      | N cards directly above it: indices startCardIndex+1 .. startCardIndex+N — the deck
+      | tail revealed last, the late-game scheduling zone (王座区).
+      | </summary>
+
+Assets/Scripts/Managers/CombatManager.cs L600
+      | <summary>
+      | Move a card into the throne zone: insert it directly above the Start Card
+      | (index startCardIndex + 1). No-op when the card is already in place or the
+      | Start Card is absent. Logical move only — animation is the caller's concern.
+      | </summary>
+
+Assets/Scripts/Managers/ShopBoardPipeline.cs L239
+      | Spell wave = 现象 pool: CardType.None only; tokens (RIFT/JU_ON) excluded (2026-09-15).

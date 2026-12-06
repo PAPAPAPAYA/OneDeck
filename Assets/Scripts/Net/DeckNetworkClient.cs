@@ -59,7 +59,6 @@ public class DeckNetworkClient : MonoBehaviour
 		get { return me != null; }
 	}
 
-	/// <summary>POST jsonPayload to path; onOk receives the raw response body.</summary>
 	public void PostJson(string path, string jsonPayload, Action<string> onOk, Action<string, long> onFail)
 	{
 		string url = ResolveUrl(path);

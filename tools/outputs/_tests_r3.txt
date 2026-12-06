@@ -1,0 +1,241 @@
+=== HpMaxMeterTests (1)
+4|doc|<summary> / EditMode tests for the HP-max meter card (2026-12-05): each purchase adds it
+=== InfiniteDeckTerminationTests (25)
+9|doc|<summary> / Termination regressions for the canonical infinite-combo sample decks / (Ass
+42|doc|<summary> / Pinned combat seed. Without it GatherDecks falls back to Rng.ComputeCombatSe
+61|line|TestManager.Me is a static the shared fixture does not clear; leaving it set would / lea
+67|doc|<summary> / The REAL Start Card prefab: its listener -> StartCardShuffleEffect.ExecuteSh
+80|doc|<summary> / Inert opponent (plan §3 木桩: no-effect cards, no pre-seeded curse). The combo
+98|doc|<summary> / Mirrors the production wiring of GameScene.unity's GameEventStorage: the cur
+121|line|Isolate the kill from overtime fatigue: the loop must lethal on its own.
+124|line|Production caps: the kill is expected to happen well inside them.
+163|line|Fatigue engages fast: overtime from round 3 exercises AddFatigueCards inside the / real 
+169|line|Bare AddComponent instance: fatigueAmount defaults to 0, which makes / AddFatigueCards a
+178|line|Production caps as backstop; fatigue convergence must beat the 60-round cap.
+192|line|Overtime machinery must have engaged — but the ROUND clock cannot be the evidence. / Che
+247|line|Edit Mode never runs Awake, so the static Me stays null and / CombatManager.HandleNewRou
+258|doc|<summary> / Edit Mode never runs Awake/OnEnable and skips RuntimeOnly persistent UnityEv
+300|doc|<summary> / Re-points a listener from the REAL event asset it was serialized against to 
+335|doc|<summary>Flip one UnityEvent field's persistent calls from RuntimeOnly to EditorAndRunti
+349|doc|<summary> / Synchronous headless reveal loop over the fixture primitives, with the L0 gu
+359|trail|global cap terminator
+360|line|Headless terminator is LOGIC HP, not IsDeathVisuallyLanded: this fixture wires a / dummy
+370|line|Production fires the reveal-count fatigue check per reveal inside / RevealNextCardCore (
+376|line|Fixture RevealTopCard bypasses RevealNextCardCore — notify the L0 guard manually.
+384|line|Mid-combat spawns (fatigue cards, curse tokens) enter the deck unbridged — / bridge befo
+388|line|Production trigger split (CombatManager.RevealCards): the Start Card does NOT / broadcas
+405|line|The Start Card's own StartCardShuffleEffect (fired by the trigger above) / already did t
+412|line|Real flow closes the chain and re-arms the loop guard at every reveal-cycle / boundary (
+=== InfinityBatchScanTests (14)
+6|doc|<summary> / P5 batch scan tests (plan §23). The scan is the offline confirmation path th
+24|line|------------------------------------------------------------------ core verdicts
+47|line|The payload is what post_loop_reports.js sends verbatim, so it has to parse back.
+62|line|A lone hub copy: resolvable, but on its own there is nothing to revive (excludeSelf), so
+130|line|§26 (2026-09-20): the stale-flag path needs an already-flagged deck to be re-measured — 
+146|line|------------------------------------------------------------------ report shape
+157|line|The JSON is the contract with post_loop_reports.js and with a later reader of the file.
+192|line|------------------------------------------------------------------ ring traces
+197|line|A tight two-card ring: one card reveals, the revived one reveals, repeat.
+203|line|A single-card ring (deck 109's GRAVE_HEXER x2 in the scan trace).
+208|line|Warm-up that never settles: the detector must say so rather than invent a period.
+252|line|Deck 88/89 shape: the tripping arrangement recurs, but NOT adjacently, so there is no / 
+282|line|The flag criterion asks "is the recursion real?". Fatigue injects inert cards that break
+306|line|------------------------------------------------------------------ helpers
+=== InfinityPipelineTests (17)
+8|doc|<summary> / P2 pipeline tests (plan-infinity-detection §4): attribution tri-run, ddmin m
+31|doc|<summary> / Keep the minimizer cheap: every predicate evaluation is a full combat per se
+45|doc|<summary>Preview scene for runtime-built cards; see SetUp for why the active scene is of
+51|line|Runtime-built cards must live outside the active scene: creating them in GameScene / mar
+74|line|---- attribution (§4 tri-run) ----
+118|line|---- minimization (§4 ddmin) ----
+154|line|A real deck's shape: the hub pair plus utility passives. ddmin measures the ARRANGEMENT,
+174|line|What matters is the END STATE: a combo key must never contain a utility passive, whether
+186|line|The adopted set is what the combo key is built from, so the payload must explain itself 
+203|line|---- seed contract + 1-minimality polarity (2026-09-20 review fixes) ----
+220|line|A one-card deck whose card carries R2 life: it bounces above the Start Card every lap, /
+242|line|---- combo entry (§4 schema) ----
+260|line|Cross-side is reserved and must stay empty until §7.1 is revisited.
+264|line|Evidence is the load-bearing part (the role labels are a documented heuristic): assert t
+278|line|---- fixtures ----
+287|doc|<summary>A real deck holding one JU_ON — the reachable maximum (§17) — as an inert enemy
+316|doc|<summary>A runtime-built card carrying R2 life, living in the preview scene (see SetUp).
+=== InfinityRingReproducerTests (3)
+6|doc|<summary> / Regression for the plan's specimen #1 (plan-infinity-detection §6): the 09-1
+26|doc|<summary>Pre-P0 this reached 213. Anything near that means the guard fix regressed.</sum
+68|line|Same deck against an opponent that cannot die: the loop must still not form (the ring is
+=== InfinitySpecimenTests (1)
+4|doc|<summary> / Regression lock for the synthetic positive-control specimen / (plans/plan-in
+=== InfinityTripJournalTests (4)
+6|doc|<summary> / The deferred P2 path (plan-infinity-detection §19.5, user ruling 2026-09-19:
+81|line|The enemy side carries the looping deck, so the expected verdict is EnemyDeck.
+112|line|Characterization pin: a live trip is only a SUSPICION. When the headless reproduction / 
+135|doc|<summary>A real deck holding one JU_ON — the reachable maximum (§17) — as an inert enemy
+=== IntSOBasedEffectFactionTests (1)
+8|doc|<summary> / Headless tests for IntSO-based field-style effect methods. / Covers faction 
+=== LingerAutomatonTests (2)
+5|doc|<summary> / EditMode tests for the 萦绕自动机 (Linger automaton) pattern: a [萦绕] card with a 
+34|line|Round-start timepoint uses plain Raise(); faction filtering, when needed, is the / liste
+=== LogicPhaseSyncContractTests (1)
+5|doc|<summary> / Deferred deck-reorder contract for the five executor paths (Bury/Stage/Exile
+=== LoopReportUploaderTests (5)
+7|doc|<summary> / P3 upload plumbing (plan §20.3): the evidence report that turns a client-sid
+37|line|Hermetic identity: a hand-written identity file flips HasIdentity true with no network c
+69|line|Deck id 0 = the enemy came from the local default pool: no server row exists and pool / 
+107|line|Enemy side carries the looping deck (so the verdict is EnemyDeck) and the live trip was 
+148|line|The outbox file shape (UploadOutbox keeps its item type private): the queue is read back
+=== NetClientBatchATests (8)
+7|doc|<summary> / Batch A EditMode tests (plan §4): DTO serialization round-trips, outbox / en
+37|line|--- DTO round-trips ---
+116|line|--- ServerConfig ---
+130|line|--- Switch matrix: a disabled kind is never captured (plan §3.1) ---
+168|line|--- Outbox queue semantics (plan §2.3) ---
+176|trail|next read must come from disk, not memory
+201|line|--- PlayerIdentity ---
+221|trail|idempotent
+=== OpponentDeckCacheTests (34)
+7|doc|<summary> / Batch B EditMode tests (plan §4): opponent-cache take / discard / per-run de
+23|line|Hermeticity: Load() memoizes, so a static cache left over in the editor domain / (real g
+57|doc|<summary>Wipes both the in-memory and the on-disk cache for a fresh round.</summary>
+71|line|Selection is randomized, so only dedup is asserted order-independently: / two takes drai
+89|line|Fixed seed keeps the run deterministic; across 40 fresh rounds the take must / land on a
+108|line|Leftovers from the fightOwnGhostsOnly era: own decks sitting in the cache.
+118|trail|a misbehaving server: must be refused, not re-added
+123|line|Draining the session must yield exactly the two foreign decks: the legacy self / entry w
+137|line|Prefetched before the flag existed: three ghosts are already in the disk cache...
+142|line|...then a later prefetch reports deck 2 as flagged (plan §20.3) and brings a fresh ghost
+163|line|An older server sends no flaggedDeckIds field at all: the purge must not throw or / empt
+173|line|Cached earlier: one ghost embeds the proven pair, two hold only half of it each.
+178|line|The server registers A+B as a proven combo (plan §21) and pushes it with the fetch.
+201|line|A combo that needs two copies of a card is not satisfied by one (multiset containment).
+252|line|Own pool dry: the foreign entry stays untouchable and the take returns null / (DeckSaver
+260|trail|keep the prefetch inside OnRunStarted offline
+269|trail|dedup reset: usable again
+301|trail|next read must come from disk
+312|line|Staging is memory-only: a reload (e.g. a new run's cache read) drops it.
+317|line|Only the settlement commit reaches the lifetime counters.
+322|line|Commit consumes the staged source; a second settlement never double-counts.
+347|line|usedDeckIds also round-trip: the taken deck stays used after a reload
+351|line|------------------------------------------------------------------ select-page flow (pla
+362|line|Peek must not mark: everything is still takeable afterwards.
+374|trail|wrong session
+387|line|Same手法 as TakeCandidate_RandomizesAmongSameSessionCandidates: a fixed seed and / 40 fres
+411|line|The pick is marked used: the take pool drains to just deck 1 (D3: the unpicked / candida
+427|trail|double tap on the same panel
+429|line|The reservation and Current survive the second consume intact, and the only / deck in th
+449|line|A second handout finds nothing — populate must fall through, not re-fill.
+467|trail|session mismatch
+468|trail|unknown deckId
+472|trail|deck 1 untouched
+478|trail|keep OnRunStarted's prefetch offline
+=== OpponentKeyCardSelectorTests (6)
+5|doc|<summary> / S2 EditMode tests for the key-card selection rule (plan / plan-opponent-sele
+44|trail|duplicate typeID: one slot only
+54|trail|the rare copy wins the display slot
+86|line|The two remaining slots come from the common tier — WHICH two of the three is / the tier
+116|line|5 commons compete for 2 remaining slots behind the fixed rare: across 40 fresh / rounds 
+139|line|Deck order deliberately interleaves rarities; all three are picked, so the / random play
+=== OpponentSelectPageDwellTests (3)
+4|doc|<summary> / EditMode tests for the selection dwell interaction release (2026-11-26, plan
+57|line|2026-11-29 fix1 (row 166) + 2026-11-30 revision B (row 167): the page is fixed / world c
+104|line|F9 (2026-11-29): a second leg2 coroutine must never launch — Picked is one-shot. / Refle
+=== OpponentSelectPageKeyCardTests (1)
+5|doc|<summary> / EditMode tests for the selection key-card logical seam (2026-11-26 B2, plan 
+=== OpponentSelectReservationTests (4)
+8|doc|<summary> / S1 select-page EditMode tests for the DeckSaver reservation branch (plan / p
+107|line|The picked opponent must never change: after the reservation was consumed at / pick-popu
+115|trail|the idempotent second pass
+125|line|Flow parity with today: without a pick, populate still walks the take chain.
+=== PassiveCardTests (15)
+9|doc|<summary> / EditMode tests for the 4.0 passive-card engine (plans/plan-4.0-passive-cards
+23|line|Keep fatigue out of shuffle tests (default threshold 0 would trigger at round 1)
+28|line|The fresh component defaults to Gaussian placement; the real Start Card uses / AlwaysBot
+42|doc|<summary> / Simulate one shuffle: deck WITHOUT the Start Card + Start Card in the reveal
+87|line|Round 2: the Start Card gets revealed again (move it back to the reveal zone)
+106|line|Simulate reveal cycles: pop the top card, put it back at index 0 (the reveal flow)
+123|trail|prefab stand-in, not in the deck
+139|line|Start Card at the bottom so the live-zone candidate sits ABOVE it, and a filler / occupi
+166|line|Pool candidates with i > 0: the passive (index 1) is the only non-neutral candidate / be
+218|trail|Edit Mode skips OnEnable
+229|line|RELIC_CHAIN_BURIAL regression: 被动：友方被埋葬时，埋葬1卡组顶卡. / The passive lives below the Start Ca
+237|line|mirror the prefab wiring: listener(onFriendlyCardBuried) -> container -> BuryNextXCards(
+245|trail|Edit Mode skips OnEnable
+247|line|UnityEventTools defaults to RuntimeOnly, which UnityEvent.Invoke skips in Edit Mode / te
+251|line|No pre-opened recorder here: pre-opening one with the container GO would trip the / chai
+=== PhaseFlightPlannerTests (29)
+4|doc|<summary> / EditMode goldens for PhaseFlightPlanner (plan-phase-transition-world-camera-
+13|trail|2 * Ortho, shipping camera
+25|line|The full demo page (740 px) maps exactly onto one screen height.
+27|line|cardArc 90 px (demo def) -> 1.4741 world units.
+29|line|enemySlide 140 px -> 2.2930 world units.
+31|line|PAD 200 px -> 3.2757 world units.
+38|line|140 px on the 740 px page over a 1080-ref canvas = 204.32 canvas px.
+65|line|Demo flipAtMid (:692): delay + transDur/2. Card 1: 0.07 + 0.4 = 0.47 s. / Since the 2026
+75|line|2026-10-04 animated flip: start = pinch point (FlipTime) - half the flip, so the / scale
+85|line|Short flight: the start is pulled earlier so the back is fully open by landing / (start 
+88|line|Flight exactly one flip long: the flip ends exactly at landing.
+90|line|Degenerate (flight shorter than the flip): never start before the card's own / launch — 
+98|line|Demo wait (:739): transDur + 2*cardStagger = 0.8 + 0.14 = 0.94 s.
+105|line|2026-10-02 audit F3: dummy i lands at i*stagger + duration, so the count-aware / wait co
+117|line|2026-10-02 re-audit fixes 2/3/7: the canvas plane rides the camera, so a HUD / element's
+126|line|Back down: combat anchor world -> shop page home (plane 12.12 above shop origin).
+129|line|Plane already at the page: identity.
+137|line|2026-11-29 entrance spawn clamp (above group: enemy tail + Start Card). The bound / is e
+139|trail|default spawnViewportMarginDemoPx
+140|line|Factory slides (1200 px ≈ 19.65 wu) already clear the landing viewport top / (24.24 + 6.
+142|trail|lowest enemy tail slot + factory slide
+144|line|Small-slide config (400 px ≈ 6.55 wu): the low-tail spawn (26.04) sits INSIDE the / land
+148|line|Mid-flight spawn (rig still at the selection page 12.12): a mid-slot small-slide / spawn
+151|line|Never reverses: the result never dips below the desired spawn (>= target + slide).
+158|line|Below group (selection leg2 player section, §4.4): mirrored against the bottom edge.
+160|line|At the leg2 takeoff (rig at the selection page 12.12) a 400px slide below a high / deck 
+165|line|After landing (rig at the combat page 24.24): a deep slide below a low slot (12.94) / is
+169|line|Never reverses: the result never rises above the desired spawn (<= target - slide).
+176|line|margin 0 is the documented degenerate: card center exactly on the edge (half the / card 
+=== PhaseManagerOutcomeTests (5)
+9|doc|<summary> / The PhaseManager settlement wiring (plans/plan-forced-draw-reporting-2026-11
+31|line|No stale guard singleton from another test class: this fixture builds its own when a / t
+38|trail|ReportMatchResult/UploadIfDirty become no-ops: nothing touches the real outbox file
+89|doc|<summary>Latches a forced conclusion on a real guard (EditMode: NotifyReveal only latche
+173|line|The engine-anomaly branch logs an error by design; expect it so the test does not fail /
+=== PowerReactionEffectTests (5)
+83|line|Should not throw and should do nothing
+105|trail|manual guard to prevent recursion in test
+116|line|Trigger the event manually
+143|trail|manual guard to prevent recursion in test
+154|line|Trigger the event manually
+=== ReactiveChainTests (30)
+22|line|Listener on target card reacts to onMeBuried by staging self
+42|line|Verify recorder tree: root (bury) -> child (stage)
+53|line|Verify final deck: target was buried then staged back to top
+60|line|Card1 (Curse) grants attack to Card2 / Card2 listens to onMeGainedAttack -> attacks enem
+70|line|Card1: CurseEffect grants attack to Card2
+76|line|Card2: HPAlterEffect triggered by onMeGainedAttack
+99|line|Card3: HPAlterEffect triggered by onTheirPlayerTookDmg (from Card2)
+122|line|Execute: Card1 grants attack to Card2
+127|line|Verify damage: 3 (hpa2) + 4 (hpa3) = 7
+130|line|Verify recorder tree depth: root -> child -> grandchild / Note: 4 total recorders becaus
+155|line|Attempt to invoke same card+effect again (should be blocked)
+160|trail|Should NOT execute
+178|line|Enemy should only take 5 damage once, not twice
+195|line|Healer reacts to enemy taking damage by healing owner
+233|line|Listener on card reacts to onMeStaged by calling StageSelf again
+240|trail|Should be no-op because card is already at top
+257|line|Root + child recorder (child is created by reactive listener, but loop guard blocks Stag
+261|line|Child recorder should have 0 animation requests because loop guard blocked StageSelf
+276|line|Curser enhances curse target
+282|line|Reactor attacks when any card gets Power
+309|line|Curse target gets 2 Power, then reactor deals 7 damage
+317|line|Simulate the exact scenario from the bug: grave_punch reveals and buries slime. / Slime'
+327|line|Deck: [startCard, slime], gravePunch in reveal zone
+334|line|Slime has two different effects that will trigger on onMeBuried
+338|line|Listener on slime reacts to onMeBuried: / 1. counter effect creates a recorder then pop 
+347|line|Step 1: counter effect creates recorder (still leaves it in openedEffectRecorders)
+351|line|Step 2: copy effect sees same card (slime) with different effect object / in openedEffec
+361|line|Execute: BuryNextXCards should bury slime
+367|line|Assert: bury recorder was closed but already had its animation requests
+374|line|Assert: slime is at bottom
+=== RecorderAnimationPlayerTests (2)
+166|line|VISUAL-FIX(2026-09-12) regression: a deferred AttackChange must not commit when the / re
+317|line|Pre-existing EditMode full-suite failure (unrelated to attack migration): TestRunner doe
+=== RerollPriceEscalationTests (1)
+5|doc|<summary> / Reroll price escalation (plans/plan-reroll-price-escalation-2026-12-06.md): 

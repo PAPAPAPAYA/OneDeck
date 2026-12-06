@@ -63,7 +63,6 @@ public class CardPhysObjScript : MonoBehaviour
 	[Tooltip("Tint color transition speed (higher is faster)")]
 	public float tintTransitionSpeed = 5f;
 
-	// Runtime state
 	private TintState _currentTintState = TintState.None;
 	private float _tintTimer = 0f;
 	private float _currentTintIntensity = 0f; // Currently displayed tint intensity (used for smooth transition)
@@ -104,7 +103,6 @@ public class CardPhysObjScript : MonoBehaviour
 
 	public enum TintState { None, Infected, Power }
 
-	// ========== Animation target position ==========
 	[Header("ANIMATION")]
 	public Vector3 TargetPosition { get; private set; }
 	public Vector3 TargetScale { get; private set; }
@@ -141,7 +139,6 @@ public class CardPhysObjScript : MonoBehaviour
 		return cb;
 	}
 
-	// ========== Shake related ==========
 	private ShakeInstance _currentShakeInstance;
 	private bool _isShaking = false;
 
@@ -258,7 +255,6 @@ public class CardPhysObjScript : MonoBehaviour
 	public Vector3 pendingRevealPosition;
 	public Vector3 pendingRevealScale;
 
-	// ========== DOTween animation ==========
 	[Header("DOTween Animation")]
 	[Tooltip("Animation duration to move to target position")]
 	public float moveDuration = 0.3f;
@@ -337,7 +333,6 @@ public class CardPhysObjScript : MonoBehaviour
 
 	void Update()
 	{
-		// Handle pending reveal zone move when special animation ends
 		if (!isPlayingSpecialAnimation && pendingRevealZoneMove)
 		{
 			// [RevealZDiag] temporary reproduction instrumentation (see CombatUXManager.LogRevealZoneZViolation):
@@ -449,12 +444,8 @@ public class CardPhysObjScript : MonoBehaviour
 		transform.position = Vector3.Lerp(transform.position, peak, t);
 	}
 
-	/// <summary>
-	/// Update Cost display
-	/// </summary>
 	private void UpdateCostDisplay()
 	{
-		// Hide cost display
 		if (cardCostPrint != null && cardCostPrint.gameObject.activeSelf)
 			cardCostPrint.gameObject.SetActive(false);
 	}
@@ -582,9 +573,6 @@ public class CardPhysObjScript : MonoBehaviour
 		cardAttackPrint.text = FormatAttackPrint(baseAttack, modifier, times, split);
 	}
 
-	/// <summary>
-	/// Update Rarity display using star count
-	/// </summary>
 	private void UpdateRarityDisplay()
 	{
 		if (cardRarityPrint == null || cardImRepresenting == null) return;
@@ -797,9 +785,6 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Set target position (called by CombatUXManager), uses DOTween animation
-	/// </summary>
 	public void SetTargetPosition(Vector3 target, Action onComplete = null)
 	{
 		TestManager.Log("[CardPhysObjScript] SetTargetPosition card=" + name + " currentPos=" + transform.position + " newTarget=" + target + " isPlayingSpecial=" + isPlayingSpecialAnimation);
@@ -814,21 +799,14 @@ public class CardPhysObjScript : MonoBehaviour
 			return;
 		}
 
-		// Start DOTween position animation
 		StartPositionTween(null, null, null, onComplete);
 	}
 
-	/// <summary>
-	/// Set target position with an explicit ease and duration (e.g. the shop hover lift), same
-	/// override pattern as SetTargetScale. The defaults overload keeps moveDuration/moveEase.
-	/// </summary>
 	public void SetTargetPosition(Vector3 target, Ease easeOverride, float durationOverride, Action onComplete = null)
 	{
 		TestManager.Log("[CardPhysObjScript] SetTargetPosition card=" + name + " currentPos=" + transform.position + " newTarget=" + target + " isPlayingSpecial=" + isPlayingSpecialAnimation);
 		TargetPosition = target;
 
-		// If a special animation owns the position, do not start DOTween (it would fight the
-		// caller's own transform drive).
 		if (SpecialAnimationPinsPosition)
 		{
 			onComplete?.Invoke();
@@ -838,18 +816,11 @@ public class CardPhysObjScript : MonoBehaviour
 		StartPositionTween(easeOverride, durationOverride, null, onComplete);
 	}
 
-	/// <summary>
-	/// Set target position with an explicit ease, duration and Back-family bounce overshoot
-	/// (the shop hover-lift rebound; feeds the DOTween SetEase(Ease, overshoot) overload),
-	/// same override pattern as SetTargetScale.
-	/// </summary>
 	public void SetTargetPosition(Vector3 target, Ease easeOverride, float durationOverride, float overshootOverride, Action onComplete = null)
 	{
 		TestManager.Log("[CardPhysObjScript] SetTargetPosition card=" + name + " currentPos=" + transform.position + " newTarget=" + target + " isPlayingSpecial=" + isPlayingSpecialAnimation);
 		TargetPosition = target;
 
-		// If a special animation owns the position, do not start DOTween (it would fight the
-		// caller's own transform drive).
 		if (SpecialAnimationPinsPosition)
 		{
 			onComplete?.Invoke();
@@ -859,14 +830,8 @@ public class CardPhysObjScript : MonoBehaviour
 		StartPositionTween(easeOverride, durationOverride, overshootOverride, onComplete);
 	}
 
-	/// <summary>
-	/// Update target position without starting a DOTween.
-	/// Used when deck count changes (e.g. AddPhysicalCardToDeck) to keep target positions
-	/// correct for existing cards without pre-moving them before bury/stage animations.
-	/// </summary>
 	public void UpdateTargetPositionOnly(Vector3 target)
 	{
-		// Debug.Log("[CardPhysObjScript] UpdateTargetPositionOnly card=" + name + " currentPos=" + transform.position + " newTarget=" + target);
 		TargetPosition = target;
 
 		// VISUAL-FIX(2026-05-15): Cards pre-moved by UpdateTargetPositionOnly cause distance-zero tweens
@@ -882,56 +847,37 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Set target scale (called by CombatUXManager), uses DOTween animation
-	/// </summary>
 	public void SetTargetScale(Vector3 target)
 	{
 		TargetScale = target;
 
-		// If special animation is playing, do not start DOTween
 		if (isPlayingSpecialAnimation) return;
 
-		// Start DOTween scale animation
 		StartScaleTween();
 	}
 
-	/// <summary>
-	/// Set target scale with an explicit ease and duration (e.g. Ease.OutBack for
-	/// overshoot spawn pop). Used by ShopUXManager for empty-slot spawn animation.
-	/// </summary>
 	public void SetTargetScale(Vector3 target, Ease easeOverride, float durationOverride, float delay = 0f)
 	{
 		TargetScale = target;
 
-		// If special animation is playing, do not start DOTween
 		if (isPlayingSpecialAnimation) return;
 
-		// Start DOTween scale animation with overrides
 		StartScaleTween(easeOverride, durationOverride, delay);
 	}
 
-	/// <summary>
-	/// Set target local rotation (called by CombatUXManager), uses DOTween animation.
-	/// </summary>
 	public void SetTargetRotation(Quaternion target, Action onComplete = null)
 	{
 		TargetRotation = target;
 
-		// If special animation is playing, do not start DOTween
 		if (isPlayingSpecialAnimation)
 		{
 			onComplete?.Invoke();
 			return;
 		}
 
-		// Start DOTween rotation animation
 		StartRotationTween(onComplete);
 	}
 
-	/// <summary>
-	/// Update target local rotation without starting a DOTween.
-	/// </summary>
 	public void UpdateTargetRotationOnly(Quaternion target)
 	{
 		TargetRotation = target;
@@ -998,17 +944,10 @@ public class CardPhysObjScript : MonoBehaviour
 		_enlargedOriginalOrders.Clear();
 	}
 
-	/// <summary>
-	/// Start position DOTween animation. easeOverride/durationOverride follow the
-	/// SetTargetScale override pattern: explicit values are used verbatim (no combat scaling),
-	/// defaults keep moveDuration/moveEase.
-	/// </summary>
 	private void StartPositionTween(Ease? easeOverride = null, float? durationOverride = null, float? overshootOverride = null, Action onComplete = null)
 	{
-		// If already animating and target is the same, do not restart
 		if (_positionTween != null && _positionTween.IsActive() && _positionTween.IsPlaying())
 		{
-			// Debug.Log("[CardPhysObjScript] StartPositionTween KILLING existing tween card=" + name);
 			_positionTween.Kill();
 		}
 
@@ -1050,9 +989,6 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Start scale DOTween animation
-	/// </summary>
 	private void StartScaleTween(Ease? easeOverride = null, float? durationOverride = null, float delay = 0f)
 	{
 		if (_scaleTween != null && _scaleTween.IsActive() && _scaleTween.IsPlaying())
@@ -1067,9 +1003,6 @@ public class CardPhysObjScript : MonoBehaviour
 			.SetUpdate(UpdateType.Normal, true);
 	}
 
-	/// <summary>
-	/// Start rotation DOTween animation
-	/// </summary>
 	private void StartRotationTween(Action onComplete = null)
 	{
 		if (_rotationTween != null && _rotationTween.IsActive() && _rotationTween.IsPlaying())
@@ -1100,23 +1033,14 @@ public class CardPhysObjScript : MonoBehaviour
 		_rotationTween = tween;
 	}
 
-	/// <summary>
-	/// Returns the combat-scaled duration if the current phase is Combat, otherwise the base duration.
-	/// Used to keep Shop card animations unaffected by the global combat speed scaler.
-	/// </summary>
 	private float GetCombatScaledDuration(float baseDuration)
 	{
 		bool isCombat = currentGamePhaseRef != null && currentGamePhaseRef.Value() == EnumStorage.GamePhase.Combat;
 		return isCombat ? CombatAnimationSpeed.ScaleDuration(baseDuration) : baseDuration;
 	}
 
-	/// <summary>
-	/// Set position immediately (no animation)
-	/// </summary>
 	public void SetPositionImmediate(Vector3 position)
 	{
-		// Debug.Log("[CardPhysObjScript] SetPositionImmediate card=" + name + " pos=" + position);
-		// Stop ongoing DOTween position animation
 		if (_positionTween != null && _positionTween.IsActive())
 		{
 			_positionTween.Kill();
@@ -1127,12 +1051,8 @@ public class CardPhysObjScript : MonoBehaviour
 		transform.position = position;
 	}
 
-	/// <summary>
-	/// Set scale immediately (no animation)
-	/// </summary>
 	public void SetScaleImmediate(Vector3 scale)
 	{
-		// Stop ongoing DOTween scale animation
 		if (_scaleTween != null && _scaleTween.IsActive())
 		{
 			_scaleTween.Kill();
@@ -1143,12 +1063,8 @@ public class CardPhysObjScript : MonoBehaviour
 		transform.localScale = scale;
 	}
 
-	/// <summary>
-	/// Set local rotation immediately (no animation)
-	/// </summary>
 	public void SetRotationImmediate(Quaternion rotation)
 	{
-		// Stop ongoing DOTween rotation animation
 		if (_rotationTween != null && _rotationTween.IsActive())
 		{
 			_rotationTween.Kill();
@@ -1635,15 +1551,6 @@ public class CardPhysObjScript : MonoBehaviour
 		StartPositionTween();
 	}
 
-	/// <summary>
-	/// Fast-forward an in-flight callback-less position tween to its target (callbacks skipped).
-	/// Special-animation starters capture the transform as their pop-up base and restore point;
-	/// capturing a mid-flight pose (e.g. a reveal-zone card interrupted during its re-clamp
-	/// chase) parked the card BEHIND the deck front card for the whole pop-up + slot-in — the
-	/// transient cover left after the permanent-freeze fix. Callback-carrying tweens (reveal
-	/// entry) are left alone: completing them early would move their input unblock ahead of
-	/// schedule (VISUAL-FIX 2026-09-11, see CombatCardView.UpdateMotion).
-	/// </summary>
 	public void CompleteInFlightPositionTween()
 	{
 		if (!IsPositionTweenPlaying) return;
@@ -1701,7 +1608,6 @@ public class CardPhysObjScript : MonoBehaviour
 			}
 		}
 
-		// Calculate target tint intensity
 		float targetIntensity = (_currentTintState != TintState.None) ? 1f : 0f;
 
 		// Smoothly transition to target intensity, then snap to the endpoint once close: an
@@ -1711,7 +1617,6 @@ public class CardPhysObjScript : MonoBehaviour
 		_currentTintIntensity = Mathf.Lerp(_currentTintIntensity, targetIntensity, Time.deltaTime * tintTransitionSpeed);
 		if (Mathf.Abs(_currentTintIntensity - targetIntensity) < 0.01f) _currentTintIntensity = targetIntensity;
 
-		// Apply Tint
 		Color finalFaceColor = baseFaceColor;
 
 		if (_currentTintIntensity > 0.01f)
@@ -1777,20 +1682,13 @@ public class CardPhysObjScript : MonoBehaviour
 		_faceDimmed = dimmed;
 	}
 
-	/// <summary>
-	/// Trigger Tint effect (called when card gains StatusEffect)
-	/// </summary>
 	public void TriggerTint(TintState state)
 	{
 		_currentTintState = state;
 		_tintTimer = tintDuration;
-		// Reset tint intensity to fade in smoothly from 0
 		_currentTintIntensity = 0f;
 	}
 
-	/// <summary>
-	/// Trigger corresponding Tint based on StatusEffect type
-	/// </summary>
 	public void TriggerTintForStatusEffect(EnumStorage.StatusEffect effect)
 	{
 		switch (effect)
@@ -1804,18 +1702,12 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Clear Tint (restore to None state)
-	/// </summary>
 	public void ClearTint()
 	{
 		_currentTintState = TintState.None;
 		_tintTimer = 0f;
 	}
 
-	/// <summary>
-	/// Update Tint timer
-	/// </summary>
 	private void UpdateTintTimer()
 	{
 		if (_tintTimer > 0f)
@@ -1828,9 +1720,6 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Start card shake
-	/// </summary>
 	public void StartCardShake()
 	{
 		if (cardShaker == null || cardShakePreset == null || _isShaking) return;
@@ -1839,14 +1728,10 @@ public class CardPhysObjScript : MonoBehaviour
 		_isShaking = true;
 	}
 
-	/// <summary>
-	/// Stop card shake
-	/// </summary>
 	public void StopCardShake()
 	{
 		if (!_isShaking || _currentShakeInstance == null) return;
 
-		// Stop shake, use preset fadeOut time
 		_currentShakeInstance.Stop(cardShakePreset.FadeOut, true);
 		_isShaking = false;
 		_currentShakeInstance = null;

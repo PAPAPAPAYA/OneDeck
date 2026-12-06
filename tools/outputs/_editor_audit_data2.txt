@@ -1,0 +1,33 @@
+F|Assets/Scripts/Editor/Headless/InfinityBatchScan.cs
+N|P5 批扫扫描器:分段横幅 8 块删;成本上界/摄取门/来源/环迹契约 37 块留。
+DG|58||分段横幅。
+DG|92||分段横幅。
+DG|150||分段横幅。
+DG|204||分段横幅。
+DG|381||分段横幅。
+DG|474||分段横幅。
+DG|505||分段横幅。
+DG|621||分段横幅。
+KL|8|P5 批扫契约(plan §23)
+KL|47|成本上界契约(fatigue 关后非环跑不早停,§23.5 教训)
+KL|291|永不模拟部分牌契约(掉卡可翻环性)
+KL|563|摄取门镜像契约(post_loop_reports.js 同规)
+F|Assets/Scripts/Editor/Headless/RunBudgetSim.cs
+N|无限计划核心抽象:生产旋钮/木桩/契约 21 块全留,clean。
+KL|5|核心抽象契约(plan §2)
+KL|57|LoopDetection 语义契约(生产参数会掩真实环,§23.5)
+KL|121|模拟非 live trip→压制 journal 契约
+KL|233|起始卡不广播揭晓事件契约(生产对齐)
+F|Assets/Scripts/Editor/Tests/AttackFloorClampAndSplitPrintTests.cs
+N|攻击地板钳+x±y 拆分:回推线性/取整契约保留;4 块数值标签删。
+DG|104||数值标签。
+DG|114||步骤标签。
+DG|137||数值标签。
+DG|175||数值标签。
+KL|7|2026-12-06 地板钳+拆分 print 契约
+KL|106|RAP 线性回推契约(live 0 - pending +1 = -1)
+KL|185|总量不变拆分塌 y=0 契约
+F|Assets/DevLog.cs
+N|开发日志本体:全文件即日志(29 块全为待办/想法记录),不适用代码注释口径,整文件 clean 待用户另行处置。
+KL|13|日志条目即文件内容(工具/文字/商店等分区的想法池)
+XX|文件性质=开发日志(非代码注释);是否清空或迁移由用户决定,本审计不判删。

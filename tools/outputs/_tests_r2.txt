@@ -1,0 +1,219 @@
+=== CombatPerCardStatsTrackerTests (17)
+5|doc|<summary> / EditMode tests for CombatPerCardStatsTracker: aggregation, creator-side attr
+19|trail|Awake does not fire in Edit Mode
+66|line|A player effect creates an enemy-owned card (e.g. a curse); its damage to the enemy / is
+127|trail|one grant of 3 stacks must count 3, not 1
+194|line|Copy count forgotten: new rows default to instanceCount 1
+199|line|Creator side forgotten: the enemy-owned card falls back to its owner faction
+209|trail|cardTypeID stays empty
+224|trail|neutral: must be skipped by the snapshot
+240|line|An initial-deck enemy card keeps the Enemy creator side even when it damages the enemy.
+258|trail|neutral: no row even with pre-creation
+355|trail|neutral source: no source-side count
+356|trail|neutral victim: neither side counts
+371|doc|<summary> / EditMode smoke tests for the runtime-built Result stats panel UI (two creato
+393|line|Root canvas contract: the panel is a scene-root canvas (not nested under the donor / can
+409|line|Header: Card + one cell per registry column
+459|line|Cell order per row: 0=Card, 1=damage column
+473|doc|<summary> / The panel root is a scene-root canvas (not under the donor canvas, since the
+=== ConsumeStatusEffectTests (1)
+106|line|No Power status effect on enemy
+=== CostCheckTests (0)
+=== CostResultPresenterTests (2)
+6|doc|<summary> / Headless tests for CostResultPresenter cost-failure logging behaviour. / </s
+45|line|In headless mode GetPhysicalCard returns null; PresentCostFailure should not throw.
+=== CurseSummonerPrefabSmokeTests (3)
+7|doc|<summary> / EditMode prefab-level smoke tests for CURSE_SUMMONER and the GRAVE_HEXER fri
+32|doc|<summary> / Edit Mode skips persistent UnityEvent calls marked RuntimeOnly (callState=2)
+51|doc|<summary> / Instantiate a real card prefab and inject the runtime-only refs the game wir
+=== DamageFloaterTimelineTests (10)
+3|doc|<summary> / EditMode tests for DamageFloaterTimeline. Golden values ported 1:1 from / do
+13|line|Golden: demo defaults -> s1=0.1216, s2=0.2204, s3=0.38, holdEnd=0.83, total=1.19.
+25|line|Golden: waypoint magnitudes match the demo keyframes (CSS y -8/-14/-18/-22, / up-positiv
+39|line|Keyframe times must be monotonically non-decreasing for any parameter combo, / including
+46|trail|demo defaults
+47|trail|slider minimums
+48|trail|slider maximums
+49|trail|degenerate
+50|trail|no hold
+64|line|Negative inputs are clamped to 0 instead of producing negative times.
+=== DeathAbortPlaybackTests (14)
+8|line|Regression tests for VISUAL-FIX(2026-09-14): death-abort animation playback. / The playb
+55|doc|<summary> / Step the PlayRecordersCoroutine wrapper once: the root-loop death-abort / ch
+69|line|Logic HP is already zeroed before playback starts (the predicate must NOT / fire on it);
+77|line|The lethal hit's animation lands (its onHit commit) -> displayed HP hits 0.
+88|line|Logic phase already resolved: two 2-dmg hits killed the 4-hp enemy (live HP 0), / displa
+94|line|Hits 1+2 are the lethal segment; hit 3 and recorder B are queued animations / whose onHi
+109|line|Lethal segment (hits 1+2) plays to landing; hit 3 is cut at the request-loop / checkpoin
+124|line|Recorder B driven after the abort: its start checkpoint cuts it before entry / (the alre
+143|line|Two hits land on the frozen display (10 -> 8 -> 6); displayed HP stays above / zero, so 
+175|line|The fixture always injects CombatInfoDisplayer.me; null it to exercise the / no-display-
+184|line|Dead enemy (logic HP 0): the root-loop checkpoint cuts the batch before / the first yiel
+206|line|Alive enemy: the same setup plays through normally.
+233|line|Batch 1: the only snapshot's commit IS the lethal hit; the second request is / cut at th
+253|line|Batch 2 (same player, death state unchanged): the per-batch flag resets on / wrapper ent
+=== DeckArcLoopLayoutTests (10)
+4|doc|<summary> / EditMode tests for DeckArcLoopLayout and the DeckPositionCalculator arc-loop
+15|trail|world units; absorbs float(C#) vs double(JS) precision drift only
+31|line|Golden table, indexed by unity deck index (0 = deck bottom, 7 = deck top), 8 cards, defa
+37|line|B1: ComputeSlots matches the demo golden table for the same (deckCount, Params).
+69|line|B2: edge deck counts never throw and never produce NaN.
+101|line|B3: deck top sits at the anchor (zero offset); deck bottom (slot 0) is right of it / whe
+119|line|B4: curveDensity = 0 spreads slots evenly (chord distances roughly equal); w = 3 / packs
+154|line|B5: scale is height-driven like the z rank: deck top = 1, back-most (rank 0) = minScale,
+173|line|B6: ComputeOffsetAtCurveT walks deck top (t=0) around the loop to deck bottom (t=1), cla
+185|line|B7: calculator arc branch: x/y from slot offset, z from depthRank; disabled config / fal
+=== DeckCascadeLayoutTests (23)
+4|doc|<summary> / EditMode tests for DeckCascadeLayout and the DeckPositionCalculator cascade 
+13|trail|world units; absorbs float(C#) vs double(JS) precision drift only
+34|line|Golden table, cascadeIndex 0 = front card. Demo canvas space (px, y-down), 20 cards, def
+41|line|Golden table for 6 cards, coverage normalization on: factor clamps to coverageCap (2.5).
+45|line|A1: ComputeOffsets matches the demo golden table for the same (deckCount, Params). / Uni
+71|line|A2: edge deck counts never throw and never produce NaN.
+86|line|deckCount < shrinkCount: shrinkCount clamps to deckCount-1
+101|line|A3: front-to-back scale is non-increasing, front = 1, tail >= minScale.
+116|line|A4: calculator applies the Y-flip + per-component direction mirror in a fixed order. / D
+131|line|Front card (unity index count-1, cascadeIndex 0) sits exactly at the anchor.
+136|line|Deepest card (unity index 0, cascadeIndex 19): demo shape = up-left.
+141|line|Flipping direction.x mirrors X exactly; Y unchanged.
+148|line|Z formula is unchanged: basePos.z - zOffset * index.
+153|line|A5: legacy branch (null or disabled config) returns the pre-change linear result byte-fo
+174|line|A6: coverage normalization (Plan B). 6 cards, default params: factor clamps to / coverag
+190|line|A6b: disabling normalization keeps the short walk (pre-Plan-B behavior), and the / stret
+207|line|Re-query with the original params: cache must not return the "off" result.
+212|line|A7: ComputeOffsetAtCurveT (dynamic arc midpoint helper) interpolates the walked offsets.
+218|line|t=0 pins the front card, t=1 pins the deepest card.
+222|line|t=0.5 with 20 cards -> cascadeIndex 9.5 -> midpoint of offsets[9]/offsets[10].
+228|line|Out-of-range t clamps to the walk ends.
+233|line|A7b: edge deck counts never throw; the coverage-normalized small-deck walk is inherited.
+240|line|6 cards: t=1 must equal the coverage-normalized deepest offset (golden table).
+=== DeckFloatStackLayoutTests (22)
+4|doc|<summary> / EditMode tests for DeckFloatStackLayout and the DeckPositionCalculator float
+17|line|Centering-only baseline: compression and bottom limit disabled.
+30|line|Full feature set (demo defaults): compression + bottom limit active.
+43|line|Golden centered stack offsets (unity index 0 = deck bottom, 7 = next to reveal), / 8 car
+47|line|C1: slot offsets match the centered golden table (index mapping + y sign conversion).
+59|line|C2: reveal pose derives from the shadow home (slot 0): y = upY − step·(count+1)/2.
+66|line|Same value via the shadow home helper: reveal = slot0 + upY.
+71|line|C3: negative stepY flips the centered stack downward (pure centering, no scale/limit).
+84|line|C4: edge deck counts never throw and never produce NaN.
+96|line|index clamping beyond the range
+101|line|C5: calculator float-stack branch: x/y from slot offset, z passthrough by index; / disab
+128|line|F1: disabled knobs keep the frame neutral; disabling compression alone does NOT / disabl
+137|line|scale 1, step 14: deckBottom = 161+105 = 266; revealBottom = 175+14+112.35 = 301.35.
+147|line|F2: compression onset — small decks keep scale 1; count 24 compresses but does not lift.
+160|line|F3: minScale floor.
+169|line|F4: bottom pin with the REVEALED card's bottom edge as the binding constraint (upY = −14
+173|line|count 59, scale 0.55, step 7.7: deckBottom = 223.3+57.75 = 281.05; / revealBottom = 231+
+184|line|F5: bottom pin with the DECK bottom edge as the binding constraint (upY lifted high).
+189|trail|reveal card floats high; deck edge becomes the lowest card face
+190|line|revealBottom = 231−70+61.7925 = 222.7925 < deckBottom 281.05 -> lift = 281.05 − 270.
+195|line|F6: negative stepY skips scale/limit (pure centering).
+206|line|F7: centered slots are symmetric; lift shifts every slot by the same amount.
+=== DeckSlotMeterTests (2)
+4|doc|<summary> / EditMode tests for the deck-slot meter card (step 4 of / plans/plan-utility-
+55|trail|formula clamps at the same ceiling on next shop entry
+=== DuplicateSlotCountTests (3)
+5|doc|<summary> / EditMode tests for the duplicate-copies-share-slot rule: / UtilityFuncManage
+17|line|CardScript.OnEnable touches CardIDRetriever.Me; provide one defensively
+104|line|2026-09-14: utility passives are physicalDeckCard=true (displayed/sellable/combat) / but
+=== EffectChainTests (6)
+28|line|Opt into EffectChains logging: this test observes the depth limit through its / LogError
+58|line|Open first chain
+63|line|Same card, different effect object -> should close old chain and start new
+79|line|Same card, same effect object -> should NOT close chain
+103|line|Ensure RecorderAnimationPlayer exists for capture path (Awake may not fire in Edit Mode)
+129|line|Ensure RecorderAnimationPlayer exists for capture path (Awake may not fire in Edit Mode)
+=== EnemyDamagingTargetFilterTests (3)
+6|doc|<summary> / Tests for StatusEffectGiverEffect.onlyTargetEnemyDamagingCards — the damagin
+93|trail|legacy gate must not block attack granting
+109|line|WAR_TRAINER regression (2026-09-04): a friendly Status-type curse grown by the / enemy's
+=== EnemyPlateHandoffTests (4)
+5|doc|<summary> / EditMode tests for the selection-leg2 enemy-plate handoff size math (option 
+16|doc|<summary> / Builds root(scale) → face(local 2, width 100) and measures, passing the root
+47|line|Authored face: local scale 2 x width 100 → per-self-unit width 200; combat 0.8 / → 160, 
+52|line|The combat-scale floor clamps at 0.0001, so scale 0 lands at 200*0.0001 = 0.02 — / effec
+=== ExileEffectSelectorTests (8)
+10|doc|<summary> / EditMode tests for the ExileEffect selector path (plan Step 4). Parity locks
+145|line|Both minions gone — including the PASSIVE one: legacy Minion entries never excluded / pa
+197|trail|wire the legacy StringSO (a fresh component has none)
+198|trail|hostile config must be dead
+207|line|---------- Real-prefab flip ----------
+220|line|Round 1: legacy (StringSO = RIFT).
+226|line|Round 2: flip with the mirrored spec (cardTypeIDSO.value → typeIDFilter, §3.3 mapping).
+233|trail|WithTypeID legacy parity
+=== ExileEffectTests (0)
+=== FatigueWildcardReviveTests (5)
+4|doc|<summary> / EditMode tests for the fatigue revive wildcard (2026-09-16, / plans/plan-fat
+18|trail|index 0 = grave side
+37|trail|index 0 = grave side
+79|trail|index 0, grave side AND None type
+82|trail|top slot, excluded by IsCardAtTop
+=== ForcedConclusionSettleTests (11)
+7|doc|<summary> / The D1 fix end-to-end (plans/plan-forced-draw-reporting-2026-11-26.md §5.2/§
+24|line|Per-round and total caps disabled; the round cap at 1 is the trip under test.
+32|line|rig.Dispose destroys the rig's TestManager; GatherDecks reads the override seed via / Te
+43|doc|<summary>Plain effect-less decks + production GatherDecks (no Start Card prefab: the / s
+60|line|Mirror the facts StartCardShuffleEffect.ExecuteShuffleEffect leaves behind at the / roun
+75|doc|<summary>Trip + settle, the exact production sequence: reveal (trips, animation flag / s
+81|line|Round-start reveal: trips the round cap (1/1). Production's afterShuffle branch sets / i
+101|line|The animations finish; the very next RevealCards tick must settle with NO click / (Shoul
+108|line|The latch itself stays live until ExitCombat (PhaseManager resolves the outcome from it)
+123|line|ExitCombat (bound to onExitCombatPhase in the scene) must copy the facts out BEFORE / Re
+140|line|Next combat: EnterCombat only clears combatFinished; one RevealCards tick must NOT / for
+=== GameColorPaletteWiringTests (6)
+7|doc|<summary> / EditMode wiring guard for the GameColorPalette single-source mapping. / The 
+46|line|Reflection-driven so newly added palette fields are covered automatically.
+82|line|HP numerics/bars may share assets with other groups by design (hpNormalEnemy / shares Gr
+93|line|Value-based on purpose: two distinct assets with an identical value are as / unreadable 
+114|line|HP name plate (plan-hp-name-plate-2026-10-07): player/enemy plate faces, inks / and name
+128|line|Resolved statics follow the wired assets.
+=== HPAlterEffectTests (4)
+74|line|baseDmg 3 + Power 1 = 4 damage
+164|trail|lost 40 hp
+174|line|(100 - 60) / 2 = 20 extra damage
+200|line|2 infected cards = 2 extra damage
+=== HPNumericCounterTests (5)
+4|doc|<summary> / EditMode tests for HPNumericCounter. Golden values ported 1:1 from / docs/de
+13|line|Golden: step size is always 1 inside the ease-out tail (remaining <= 5).
+23|line|Golden: multi-point fast steps above the tail (fastSteps = floor(500/50) = 10).
+42|line|Golden: a full 100 -> 0 count follows this exact step-size sequence in the demo / (multi
+63|line|Golden: stretched tail delays = 50 + (5 + 1 - remaining) * 35.
+=== HeadlessCombatRigParityTests (5)
+4|doc|<summary> / Production-parity pins for HeadlessCombatRig's reveal primitives — the P5 ba
+35|line|Deck order: index 0 = bottom (last revealed), index Count-1 = top (revealed next).
+89|line|First put: the bounce consumes the last life, so the card lands above the Start Card.
+95|line|Second put: no life left -> grave (index 0), matching production.
+114|line|R13 (shuffle window): the Start Card is not in the deck, so no bounce target exists.
+=== HeadlessCombatTestFixture (31)
+12|doc|<summary> / Base fixture for headless combat unit tests. / Sets up a full combat logic e
+36|line|Shared dummy UI to avoid repeated TextMeshProUGUI creation (triggers TLS allocator warni
+38|doc|<summary>Long-lived preview scene holding the shared dummy UI (see SetupDummyUI).</summa
+41|line|<summary>
+42|doc|Isolated scene for everything this fixture creates. Building these objects in the ACTIVE
+57|line|Player statuses
+68|line|CombatManager
+81|line|Inject null visuals
+85|line|CardIDRetriever
+90|line|ValueTrackerManager
+121|line|GameEventStorage
+165|line|EffectChainManager
+176|line|DeckTester
+185|line|Components auto-added by CombatManager's [RequireComponent]
+199|line|Force-set private fields on CombatManager in case OnEnable didn't fire reliably in Edit 
+205|line|Force-set CombatFuncs._combatManager so ReturnPlayerCardScripts() doesn't NRE
+209|line|Dummy UI to prevent NullReferenceException in RefreshDeckInfo / ShowCardInfo
+212|line|Set phase to Combat so combat coroutines (e.g. PlayRecorderAnimationsAndWait) run normal
+219|line|Round tracking
+325|line|Move it out of the active scene right away; see _scene for why.
+369|doc|<summary> / Create a logical card with ownership setup. / </summary>
+386|doc|<summary> / Create a minion card. / </summary>
+396|doc|<summary> / Create a Start Card (neutral). / </summary>
+409|doc|<summary> / Create an effect component under a card and wire protected fields via reflec
+430|doc|<summary> / Create a CostNEffectContainer under a card. / </summary>
+447|line|Verify it was set
+451|line|Initialize UnityEvents (normally populated via Inspector)
+459|doc|<summary> / Move the top card of combinedDeckZone into revealZone. / </summary>
+475|doc|<summary> / Move the revealed card back to bottom of deck. / </summary>
+487|doc|<summary> / Trigger reveal events for the card currently in revealZone. / Simulates the 
+521|doc|<summary> / Register a temporary callback to a GameEvent for test assertion. / Adds a du
