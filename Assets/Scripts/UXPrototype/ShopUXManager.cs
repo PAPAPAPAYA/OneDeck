@@ -63,11 +63,13 @@ public class ShopUXManager : MonoBehaviour
 	public float emphasizeHalfDuration = 0.25f;
 	[Tooltip("Stagger between simultaneously triggering cards (seconds)")]
 	public float utilityFeedbackStagger = 0.1f;
-	[Tooltip("Entry playback: wait for the phase transition to end, capped at this many seconds (bypass path has no transition, so the cap doubles as the settle wait)")]
+	[Tooltip("Entry playback: always waits at least this long (the bypass path has no transition and the deck cards are still at zero scale on the spawn frame), then keeps waiting while the phase transition runs (backstop +3 s)")]
 	public float utilityRollFeedbackEntryDelay = 0.6f;
 	// Ticket that invalidates a pending playback coroutine whenever a newer one starts
 	// (entry call mid-stagger followed by a reroll must not keep playing stale outcomes).
 	private int _rollFeedbackTicket;
+	// Backstop for a transition latch that never clears (the shipped transDur is 0.8 s).
+	private const float EntryTransitionSafetyCap = 3f;
 
 	[Header("Duplicate Stacking")]
 	[Tooltip("Per-copy offset for stacked duplicate cards (negative x = left, positive y = up)")]
@@ -295,6 +297,9 @@ public class ShopUXManager : MonoBehaviour
 	
 	public void ClearSpawnedPlayerCards()
 	{
+		// The panel is leaving the shop either way: stop a pending entry/reroll ripple before
+		// its captured card references can go stale.
+		_rollFeedbackTicket++;
 		if (PhaseTransitionDriver.OwnsDeckCards) return;
 		foreach (var card in _spawnedPlayerCards)
 		{
@@ -1050,6 +1055,13 @@ public class ShopUXManager : MonoBehaviour
 			Destroy(purchasedCard);
 			return;
 		}
+
+		// Panel scale is applied at spawn only (SpawnDeckCardInstance), so a utility bought
+		// from the shelf would otherwise keep the shelf scale until the next shop entry.
+		if (!OccupiesSlot(cardScript) && purchasedCardPhys != null)
+		{
+			purchasedCardPhys.SetScaleImmediate(physCardSize * utilityPanelCardScale);
+		}
 		
 		// 3. Duplicate-slot rule: copies of an already-owned cardTypeID stack onto it.
 		// Grid slots no longer match list indices, so positions come from RelayoutPlayerDeckCards.
@@ -1481,8 +1493,13 @@ public class ShopUXManager : MonoBehaviour
 	{
 		if (fromEntry)
 		{
+			// Always settle at least the configured delay (the bypass path has no transition and
+			// the deck cards are still at zero scale on the spawn frame), then keep waiting
+			// while a phase transition runs, with a backstop for a latch that never clears.
+			float settle = Mathf.Max(0f, utilityRollFeedbackEntryDelay);
+			float safetyCap = settle + EntryTransitionSafetyCap;
 			float waited = 0f;
-			while (PhaseTransitionDriver.IsTransitioning && waited < utilityRollFeedbackEntryDelay)
+			while (waited < safetyCap && (waited < settle || PhaseTransitionDriver.IsTransitioning))
 			{
 				if (ticket != _rollFeedbackTicket) yield break;
 				waited += Time.deltaTime;
@@ -1515,6 +1532,8 @@ public class ShopUXManager : MonoBehaviour
 				plays.Add((card, outcome.fired));
 			}
 		}
+		// A sold/cleared card must not break the sort or the stagger below.
+		plays.RemoveAll(p => p.phys == null);
 		if (plays.Count == 0) yield break;
 
 		// Panel spatial order (top row first, left to right) so the stagger reads as a ripple.
@@ -1529,13 +1548,15 @@ public class ShopUXManager : MonoBehaviour
 		for (int i = 0; i < plays.Count; i++)
 		{
 			if (ticket != _rollFeedbackTicket) yield break;
+			GameObject cardObject = plays[i].phys;
+			if (cardObject == null) continue;
 			if (plays[i].fired)
 			{
-				PlayEmphasize(plays[i].phys);
+				PlayEmphasize(cardObject);
 			}
 			else
 			{
-				var physScript = plays[i].phys.GetComponent<CardPhysObjScript>();
+				var physScript = cardObject.GetComponent<CardPhysObjScript>();
 				if (physScript != null) physScript.PlayCustomShake();
 			}
 			if (i < plays.Count - 1 && utilityFeedbackStagger > 0f)

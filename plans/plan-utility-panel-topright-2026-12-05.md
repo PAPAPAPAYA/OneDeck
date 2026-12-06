@@ -1,6 +1,6 @@
 # 商店utility升级panel右上重排 + 发效反馈动效 — 总案(已审)
 
-状态:两步均已于 2026-12-06 提交并推送(233a84a2)。第 1 步 Play 已验(左移 -3 已烘焙:prefab 根 x=-2.9 + shopItemPos/playerDeckPos/双起飞 Transform x=-3);第 2 步 EditMode 900=899/0/1 零漂移,Play 待验(验收项见 §8)。第 2 步落地记:reserved 未中分支曾漏记录(测试抓到,已修——miss outcome 在统一记录点落),ReservedSlotFires 退役,回归行 172 = pulse 视觉修复 + 发效反馈,169 = 右列布局。计划文本与落地代码的偏差、已知缺口见 §10。
+状态:两步均已于 2026-12-06 提交并推送(233a84a2)。第 1 步 Play 已验(左移 -3 已烘焙:prefab 根 x=-2.9 + shopItemPos/playerDeckPos/双起飞 Transform x=-3);第 2 步 EditMode 900=899/0/1 零漂移,Play 待验(验收项见 §8)。第 2 步落地记:reserved 未中分支曾漏记录(测试抓到,已修——miss outcome 在统一记录点落),ReservedSlotFires 退役,回归行 172 = pulse 视觉修复 + 发效反馈,169 = 右列布局。计划文本与落地代码的偏差、已知缺口见 §10;其中 2/3/5 三条审计缺口已于 2026-12-06 修复(用户拍板跳过 EditMode,仅编译通过,Play 待验)。
 
 ## 1. 背景与目标
 
@@ -125,10 +125,10 @@
 本文档 §2-§5 保留立项时的设计原文;实施以提交 233a84a2 为准。以下逐条记录偏差与已知缺口,动代码前先读本节。
 
 1. **布局:右列矩形未建,左移为烘焙常数。** `ShopSectionPanels` 未被修改——`FitPanel` 从卡中心内容自适应,卡挪到右列后面板自动跟,不需要独立矩形(§4"红框列左移"与"右列 panel"两条的矩形部分因此作废)。左移没有做成 ShopUXManager 可调字段,而是烘焙进资产:prefab 根 x=-2.9、`shopItemPos`/`playerDeckPos`/双起飞 Transform x=-3、场景序列化 `utilityPanelPos (5.8,4.0)` / `Columns 2` / `XOffset 2.9` / `YOffset 4.4` / `CardScale 0.85`。
-2. **进店挂点语义与 §5.D 相反(待修)。** 落地为 `PlayUtilityRollFeedbackEntry`,协程内 `while (PhaseTransitionDriver.IsTransitioning && waited < utilityRollFeedbackEntryDelay)`(`ShopUXManager.cs:1485`)。出货 `PhaseTransitionConfigSO.transDur = 0.8`(`PhaseTransitionConfigSO.cs:25`)而 cap 为 0.6 → 正常路径在落地前 0.2s 起播;bypass 路径(IsTransitioning=false)完全不等待,反馈与发牌同帧——此刻 panel 卡刚 `SetScaleImmediate(0)`(`ShopUXManager.cs:782`),`PlayEmphasize` 以 `localScale`=0 为基准(`:1433`),会与 spawn 的 DOScale(`:783`)并行写同一属性并可能把卡留在 0 缩放。修法候选:等 IsTransitioning 结束(cap > transDur),bypass 真正补 settle 延迟。
-3. **panel 缩放只在 spawn 时生效(已知缺口)。** `utilityPanelCardScale` 在 `SpawnDeckCardInstance` 内乘一次(`ShopUXManager.cs:776-783`);本店从货架买入的卡走 `OnCardPurchased` → `RelayoutPlayerDeckCards` → `RetargetDeckCard`,只写 position(`:545-561`)→ 保留货架 `physCardSize`(场景 0.8),与进店卡的 0.8×0.85=0.68 不一致,直到下次进店。是否在插入/重排时补缩放待拍板。
+2. **进店挂点语义已修(2026-12-06,EditMode 未跑,Play 待验)。** 原实现 `while (PhaseTransitionDriver.IsTransitioning && waited < 0.6f)`(`PhaseTransitionConfigSO.transDur = 0.8` 时)在落地前 0.2s 起播,bypass 路径完全不等待,反馈与发牌同帧——此刻 panel 卡刚 `SetScaleImmediate(0)`,`PlayEmphasize` 以 scale=0 为基准。现改为:至少等 `utilityRollFeedbackEntryDelay`(bypass settle),再等 `!IsTransitioning`,安全上限 +3s(`EntryTransitionSafetyCap`),不再可能撞上 spawn 的 0 缩放帧。
+3. **panel 缩放已修(2026-12-06,EditMode 未跑,Play 待验)。** `utilityPanelCardScale` 原本只在 `SpawnDeckCardInstance` 内乘一次(`ShopUXManager.cs:776-783`),本店从货架买入的卡走 `OnCardPurchased` → `RelayoutPlayerDeckCards` → `RetargetDeckCard` 只写 position(`:545-561`)→ 保留货架 `physCardSize`(场景 0.8),与进店卡的 0.8×0.85=0.68 不一致。现 `OnCardPurchased` 在插入前对 `!occupiesDeckSlot` 卡 `SetScaleImmediate(physCardSize * utilityPanelCardScale)`,买入当场与 panel 一致。
 4. **RollOutcome.attempted 恒 true。** 记录规则只收有效概率 ∈ (0,100) 的真实掷点,六个构造点全部 `attempted=true`;§5.B"未 attempt 不动"与播放里的 `!attempted` 分支(`ShopUXManager.cs:1501`)不可达。字段保留作为播放契约(已知冗余);若要表达"creature 命中 → spell 未参与",需另记 un-attempted 条目。
-5. **播放期的取消面(已知缺口)。** 票号只停协程,不停已启动的 DOTween;卖卡/清卡也不 bump 票号,stagger 循环与排序(`ShopUXManager.cs:1521/1529`)对已销毁对象调 `GetComponent` 会抛 `MissingReferenceException`(fired 分支被 `PlayEmphasize` 的 `== null` 兜住,miss 分支没有)。
+5. **播放取消面已修(2026-12-06,EditMode 未跑,Play 待验)。** 票号只停协程、不停已启动的 DOTween;卖卡/清卡不 bump 票号时,stagger 循环与排序对已销毁对象调 `GetComponent` 会抛 `MissingReferenceException`(fired 分支被 `PlayEmphasize` 的 `== null` 兜住,miss 分支没有)。现:播放前 `RemoveAll` 掉已销毁卡、循环内逐张 null 守卫,`ClearSpawnedPlayerCards` 首行 bump 票号。
 6. **开关耦合。** `PulsePlayerCard` 同样受 `utilityRollFeedbackEnabled` 门控(`ShopUXManager.cs:1417`)→ 关闭发效反馈回滚时买入 pulse 一并关闭;§5.E 只把它定义为发效开关。
 7. **口径更正。** §8 原文"半价折扣划线价与 emphasize 同帧"不成立:折扣在 `GenerateShopItems→ApplyBoardDiscount` 内结算(`ShopManager.cs:409-410/549-550`),emphasize 在发牌落地或转场结束后才播;已改为"同一播放窗口内先后可见"。
 8. **落地测试与文档。** 新测试实际为 `UtilityPanelLayoutTests`(10)+`ShopRollOutcomeTests`(11,StubRandom 手算 draw 数钉 RNG 序);回归行 169(右列布局)、172(pulse+发效反馈);`docs/ShopSystems.md` 于 2026-12-06 补 "Utility Panel (Right Column) & Roll Feedback" 段。
