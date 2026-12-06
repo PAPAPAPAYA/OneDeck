@@ -18,7 +18,6 @@ public class NullCombatVisualsBehaviour : MonoBehaviour, ICombatVisuals
 	public int MoveCardToIndexCalls => _nullVisuals.moveCardToIndexCalls;
 	public int DestroyCardCalls => _nullVisuals.destroyCardCalls;
 	public int PlayAttackAnimCalls => _nullVisuals.playAttackAnimCalls;
-	public int SyncDeckCalls => _nullVisuals.syncDeckCalls;
 	public int UpdateTargetCalls => _nullVisuals.updateTargetCalls;
 	public int AddCardCalls => _nullVisuals.addCardCalls;
 	public int MoveCardToPopUpPositionCalls => _nullVisuals.moveCardToPopUpPositionCalls;
@@ -52,9 +51,6 @@ public class NullCombatVisualsBehaviour : MonoBehaviour, ICombatVisuals
 
 	public void RefreshCardAttackDisplay(CardScript targetCard)
 		=> _nullVisuals.RefreshCardAttackDisplay(targetCard);
-
-	public void SyncPhysicalCardsWithCombinedDeck()
-		=> _nullVisuals.SyncPhysicalCardsWithCombinedDeck();
 
 	public void UpdateAllPhysicalCardTargets()
 		=> _nullVisuals.UpdateAllPhysicalCardTargets();

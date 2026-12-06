@@ -15,7 +15,6 @@ public class NullCombatVisuals : ICombatVisuals
 	public int moveCardToIndexCalls = 0;
 	public int destroyCardCalls = 0;
 	public int playAttackAnimCalls = 0;
-	public int syncDeckCalls = 0;
 	public int updateTargetCalls = 0;
 	public int addCardCalls = 0;
 	public int popUpCardCalls = 0;
@@ -99,12 +98,6 @@ public class NullCombatVisuals : ICombatVisuals
 	public void RefreshCardAttackDisplay(CardScript targetCard)
 	{
 		callLog.Add("RefreshCardAttackDisplay: " + (targetCard?.name ?? "null"));
-	}
-
-	public void SyncPhysicalCardsWithCombinedDeck()
-	{
-		syncDeckCalls++;
-		callLog.Add("SyncPhysicalCardsWithCombinedDeck");
 	}
 
 	public void UpdateAllPhysicalCardTargets()

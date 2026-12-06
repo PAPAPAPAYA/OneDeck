@@ -296,62 +296,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 	#region Responsibility 1: Update physical card list based on logical zone
 
 	/// <summary>
-	/// Update physicalCardsInDeck order based on combined deck zone
-	/// Note: Cards in revealZone are not added to this list, managed separately by physicalCardInRevealZone
-	/// </summary>
-	public void SyncPhysicalCardsWithCombinedDeck()
-	{
-		if (physicalCardsInDeck.Count == 0 && physicalCardInRevealZone == null)
-		{
-			// Debug.Log("[CombatUXManager] SyncPhysicalCardsWithCombinedDeck SKIPPED (empty)");
-			return;
-		}
-
-		string deckBefore = "";
-		for (int i = 0; i < physicalCardsInDeck.Count; i++)
-		{
-			deckBefore += "[" + i + "]" + physicalCardsInDeck[i].name + " ";
-		}
-		TestManager.Log("[CombatUXManager] SyncPhysicalCardsWithCombinedDeck START deckBefore=" + deckBefore);
-
-		// Rebuild dictionary (includes cards from deck and reveal zone)
-		BuildCardScriptToPhysicalDictionary();
-
-		// Reorder physicalCardsInDeck based on combinedDeckZone
-		physicalCardsInDeck.Clear();
-		foreach (var logicalCard in combatManager.combinedDeckZone)
-		{
-			var cardScript = logicalCard.GetComponent<CardScript>();
-			if (cardScript != null && _cardScriptToPhysicalCache.TryGetValue(cardScript, out var physicalCard))
-			{
-				physicalCardsInDeck.Add(physicalCard);
-			}
-		}
-
-		// Note: Cards in reveal zone are not added to physicalCardsInDeck
-		// It is managed separately by physicalCardInRevealZone, position controlled by separate reveal logic
-
-		// FIX: If a card is in logical revealZone but not in physical reveal zone, sync it
-		// (e.g. StageEffect sets revealZone directly without notifying UXManager)
-		if (combatManager.revealZone != null)
-		{
-			var revealCardScript = combatManager.revealZone.GetComponent<CardScript>();
-			if (revealCardScript != null && _cardScriptToPhysicalCache.TryGetValue(revealCardScript, out var revealPhysicalCard))
-			{
-				physicalCardsInDeck.Remove(revealPhysicalCard);
-				physicalCardInRevealZone = revealPhysicalCard;
-			}
-		}
-
-		string deckList = "";
-		for (int i = 0; i < physicalCardsInDeck.Count; i++)
-		{
-			deckList += "[" + i + "]" + physicalCardsInDeck[i].name + " ";
-		}
-		TestManager.Log("[CombatUXManager] SyncPhysicalCardsWithCombinedDeck done. deckCount=" + physicalCardsInDeck.Count + " revealZone=" + (physicalCardInRevealZone != null ? physicalCardInRevealZone.name : "null") + " deck=" + deckList);
-	}
-
-	/// <summary>
 	/// Move card from deck to reveal zone
 	/// </summary>
 	public void MovePhysicalCardToRevealZone(GameObject physicalCard, Action onComplete = null)
@@ -2041,7 +1985,7 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			InvalidateCardScriptCache();
 		}
 
-		// Only update target positions, do not sort (sorting is handled by SyncPhysicalCardsWithCombinedDeck during shuffle)
+		// Only update target positions, do not sort (list order changes come from ApplyAnimationResult during the animation phase)
 		UpdateAllPhysicalCardTargets();
 	}
 
@@ -3434,7 +3378,7 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		BuildCardScriptToPhysicalDictionary();
 		var physicalCard = GetPhysicalCardFromLogicalCard(cardScript);
 
-		// Fallback: card may have been removed from deck by SyncPhysicalCardsWithCombinedDeck before animation phase
+		// Fallback: card may have been removed from the physical deck list before the animation phase reached it
 		if (physicalCard == null)
 		{
 			var allPhysScripts = UnityEngine.Object.FindObjectsByType<CardPhysObjScript>(FindObjectsSortMode.None);

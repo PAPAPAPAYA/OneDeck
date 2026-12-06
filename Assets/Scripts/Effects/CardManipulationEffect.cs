@@ -104,8 +104,19 @@ public class CardManipulationEffect : EffectScript
 
 		if (movedCount > 0)
 		{
-			// Sync physical card list
-			combatManager.visuals.SyncPhysicalCardsWithCombinedDeck();
+			// VISUAL-FIX(2026-12-06): Delay no longer syncs the physical deck in the logic phase
+			//   Cause:    SyncPhysicalCardsWithCombinedDeck rebuilt physicalCardsInDeck into the final
+			//             post-delay order during the logic phase, so ApplyAnimationResult for requests
+			//             captured EARLIER in the same chain (e.g. a consume effect's SlotInBatch)
+			//             executed on a wrong basis — the same root cause removed from Bury/Stage/Exile
+			//             in June 2026 (see their VISUAL-FIX blocks).
+			//   Fix:      Physical reordering is deferred to RecorderAnimationPlayer.ApplyAnimationResult,
+			//             which advances physicalCardsInDeck before each deck-move request; the now
+			//             zero-caller interface method was removed from ICombatVisuals entirely
+			//             (re-introducing a call is a compile error).
+			//   Affects:  CardManipulationEffect.ExecuteDelay, RecorderAnimationPlayer
+			//   Regress:  LogicPhaseSyncContractTests.DelayMyCards_DoesNotSyncPhysicalDeck
+			//             (victim ends at index 0; one MoveToIndex request captured).
 			
 			// Capture animation requests
 			var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
@@ -228,7 +239,7 @@ public class CardManipulationEffect : EffectScript
 		
 		string myColor = GetMyCardColorTag();
 		
-		// Remove from combined deck in logic phase so SyncPhysicalCards sees correct state
+		// Remove from combined deck in logic phase; physical removal is deferred to ApplyAnimationResult(Destroy)
 		for (int i = 0; i < amount; i++)
 		{
 			var minion = minions[i];
@@ -238,8 +249,15 @@ public class CardManipulationEffect : EffectScript
 			}
 		}
 		
-		// Sync physical card list order with logical deck
-		combatManager.visuals.SyncPhysicalCardsWithCombinedDeck();
+		// VISUAL-FIX(2026-12-06): DestroyMinions no longer syncs the physical deck in the logic phase
+		//   Cause:    Same root cause as the Delay fix above (and Bury/Stage/Exile, June 2026): a
+		//             logic-phase sync rebuilt physicalCardsInDeck into the final order, corrupting
+		//             the ApplyAnimationResult basis of requests captured earlier in the same chain.
+		//   Fix:      Physical removal is deferred to ApplyAnimationResult(Destroy); the last Destroy
+		//             request's onComplete still runs UpdateAllPhysicalCardTargets (Exile precedent).
+		//   Affects:  CardManipulationEffect.ExecuteDestroyMinions, RecorderAnimationPlayer
+		//   Regress:  LogicPhaseSyncContractTests.DestroyMyMinions_DoesNotSyncPhysicalDeck
+		//             (deck keeps only the destroyer; one Destroy request with onComplete).
 		
 		// Capture animation requests
 		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;

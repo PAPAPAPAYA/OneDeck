@@ -166,11 +166,6 @@ public interface ICombatVisuals
 	#region Deck Synchronization
 
 	/// <summary>
-	/// Rebuild physical card list order to match logical combinedDeckZone.
-	/// </summary>
-	void SyncPhysicalCardsWithCombinedDeck();
-
-	/// <summary>
 	/// Update all physical cards' target positions based on current list order.
 	/// </summary>
 	void UpdateAllPhysicalCardTargets();
