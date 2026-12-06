@@ -114,7 +114,7 @@ public class ShopHudBinder : MonoBehaviour
 		{
 			case HudActionBinding.ActionKey.LeaveShop:
 				if (_phaseManager == null) return;
-				// Phase transition driver (plan-phase-transition-world-camera-2026-09-21): the 离开商店
+				// Phase transition driver (plan-phase-transition-world-camera-2026-09-21): the exit-shop
 				// button is THE canonical shop->combat trigger (user ruling 2026-09-21); when the driver
 				// is available it wraps these calls in the camera travel, else the legacy hard cut runs.
 				// F1 busy guard (plan-phase-transition-audit-fixes-2026-10-02): defensive — the

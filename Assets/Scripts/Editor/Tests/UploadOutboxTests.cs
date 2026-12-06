@@ -87,7 +87,6 @@ public class UploadOutboxTests
 		Assert.AreEqual("/api/loop-reports", attempts[0]);
 	}
 
-	// ---------------------------------------------------------------- draw plan Step 5: required thinning + 413 fallback
 
 	/// <summary>Enabled config so UploadOutbox.Enqueue captures RunRecords (fresh SO per test).</summary>
 	private ServerConfig CreateEnabledConfig()

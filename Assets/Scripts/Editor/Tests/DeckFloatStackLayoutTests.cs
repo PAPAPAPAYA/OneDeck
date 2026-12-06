@@ -93,7 +93,6 @@ public class DeckFloatStackLayoutTests
 		var many = DeckFloatStackLayout.ComputeSlotOffset(29, 30, DefaultParams, PxToWorld);
 		Assert.IsFalse(float.IsNaN(many.x) || float.IsNaN(many.y), "deckCount 30 NaN");
 
-		// index clamping beyond the range
 		var clamped = DeckFloatStackLayout.ComputeSlotOffset(99, 8, DefaultParams, PxToWorld);
 		Assert.AreEqual(GoldenY[7], clamped.y, PosEpsilon, "index clamps to the top slot");
 	}

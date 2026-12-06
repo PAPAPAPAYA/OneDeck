@@ -71,7 +71,6 @@ public class InfinityPipelineTests
 		HeadlessCombatRig.DestroySharedResources();
 	}
 
-	// ---- attribution (§4 tri-run) ----
 
 	[Test]
 	public void Attribution_EnemyDeckLoopsAlone_IsFlagged()
@@ -115,7 +114,6 @@ public class InfinityPipelineTests
 		Assert.IsFalse(result.ShouldFlagEnemy);
 	}
 
-	// ---- minimization (§4 ddmin) ----
 
 	[Test]
 	public void Minimize_LoopingSpecimen_KeepsBothComboCards()
@@ -200,7 +198,6 @@ public class InfinityPipelineTests
 		}
 	}
 
-	// ---- seed contract + 1-minimality polarity (2026-09-20 review fixes) ----
 
 	[Test]
 	public void Minimize_NullOrEmptySeeds_Throws()
@@ -239,7 +236,6 @@ public class InfinityPipelineTests
 		Assert.IsFalse(result.Truncated, "a one-card set needs almost no budget");
 	}
 
-	// ---- combo entry (§4 schema) ----
 
 	[Test]
 	public void LoopReport_CarriesSchemaAndBindingEvidence()
@@ -275,7 +271,6 @@ public class InfinityPipelineTests
 		StringAssert.Contains("candidate", json);
 	}
 
-	// ---- fixtures ----
 
 	private DeckSO LoadSampleDeck(string assetName)
 	{

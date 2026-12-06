@@ -103,7 +103,6 @@ public class ConsumeStatusEffectTests : HeadlessCombatTestFixture
 	{
 		var consumer = CreateCard(true, "Consumer");
 		var enemy1 = CreateCard(false, "Enemy1");
-		// No Power status effect on enemy
 		CombatManager.combinedDeckZone.Add(enemy1);
 
 		var consume = CreateEffect<ConsumeStatusEffect>(consumer);

@@ -29,13 +29,13 @@ public class ThroneZoneTests : HeadlessCombatTestFixture
 	public void GetThroneZoneCards_ReturnsCardsDirectlyAboveStartCard()
 	{
 		var startCard = CreateStartCard();
-		CombatManager.combinedDeckZone.Add(startCard); // index 0
+		CombatManager.combinedDeckZone.Add(startCard);
 		var a = CreateCard(true, "A");
-		CombatManager.combinedDeckZone.Add(a); // index 1
+		CombatManager.combinedDeckZone.Add(a);
 		var b = CreateCard(true, "B");
-		CombatManager.combinedDeckZone.Add(b); // index 2
+		CombatManager.combinedDeckZone.Add(b);
 		var c = CreateCard(true, "C");
-		CombatManager.combinedDeckZone.Add(c); // index 3
+		CombatManager.combinedDeckZone.Add(c);
 
 		var zone = CombatManager.GetThroneZoneCards(2);
 		Assert.AreEqual(2, zone.Count, "Throne zone of size 2");
@@ -74,11 +74,11 @@ public class ThroneZoneTests : HeadlessCombatTestFixture
 	public void MoveCardToThroneZone_MovesCardFromAbove()
 	{
 		var startCard = CreateStartCard();
-		CombatManager.combinedDeckZone.Add(startCard); // 0
+		CombatManager.combinedDeckZone.Add(startCard);
 		var a = CreateCard(true, "A");
-		CombatManager.combinedDeckZone.Add(a); // 1
+		CombatManager.combinedDeckZone.Add(a);
 		var b = CreateCard(true, "B");
-		CombatManager.combinedDeckZone.Add(b); // 2
+		CombatManager.combinedDeckZone.Add(b);
 
 		CombatManager.MoveCardToThroneZone(b);
 
@@ -91,11 +91,11 @@ public class ThroneZoneTests : HeadlessCombatTestFixture
 	public void MoveCardToThroneZone_MovesCardFromGrave()
 	{
 		var buried = CreateCard(true, "Buried");
-		CombatManager.combinedDeckZone.Add(buried); // 0 (grave, below start card)
+		CombatManager.combinedDeckZone.Add(buried);
 		var startCard = CreateStartCard();
-		CombatManager.combinedDeckZone.Add(startCard); // 1
+		CombatManager.combinedDeckZone.Add(startCard);
 		var a = CreateCard(true, "A");
-		CombatManager.combinedDeckZone.Add(a); // 2
+		CombatManager.combinedDeckZone.Add(a);
 
 		CombatManager.MoveCardToThroneZone(buried);
 
@@ -108,9 +108,9 @@ public class ThroneZoneTests : HeadlessCombatTestFixture
 	public void MoveCardToThroneZone_NoOpWhenAlreadyInPlace()
 	{
 		var startCard = CreateStartCard();
-		CombatManager.combinedDeckZone.Add(startCard); // 0
+		CombatManager.combinedDeckZone.Add(startCard);
 		var a = CreateCard(true, "A");
-		CombatManager.combinedDeckZone.Add(a); // 1
+		CombatManager.combinedDeckZone.Add(a);
 
 		CombatManager.MoveCardToThroneZone(a);
 

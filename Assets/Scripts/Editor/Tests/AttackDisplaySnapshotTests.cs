@@ -43,10 +43,10 @@ public class AttackDisplaySnapshotTests : HeadlessCombatTestFixture
 		cs.ModifyAttack(2);
 		cs.SetDisplayBaseline(new System.Collections.Generic.List<EnumStorage.StatusEffect>(), 3);
 
-		cs.CommitAttackDisplayDelta(1); // first gain lands
+		cs.CommitAttackDisplayDelta(1);
 		Assert.AreEqual(4, cs.GetAttackForDisplay(), "Baseline + first delta");
 
-		cs.CommitAttackDisplayDelta(1); // reaction gain lands
+		cs.CommitAttackDisplayDelta(1);
 		Assert.AreEqual(5, cs.GetAttackForDisplay(), "Baseline + both deltas");
 	}
 
@@ -88,7 +88,7 @@ public class AttackDisplaySnapshotTests : HeadlessCombatTestFixture
 		var card = CreateCard(true, "Card");
 		var cs = card.GetComponent<CardScript>();
 		cs.printedAttack = 3;
-		cs.ModifyAttack(2); // now 5
+		cs.ModifyAttack(2);
 
 		// AttackChange path: the baseline computation freezes the pre-chain value.
 		cs.SetDisplayBaseline(new System.Collections.Generic.List<EnumStorage.StatusEffect>(), 5);
@@ -142,7 +142,7 @@ public class AttackDisplaySnapshotTests : HeadlessCombatTestFixture
 		var cs = card.GetComponent<CardScript>();
 
 		cs.SetDisplayBaseline(new System.Collections.Generic.List<EnumStorage.StatusEffect>(), null, 1);
-		cs.ModifyAttackTimesThisRound(1); // logic already at 2
+		cs.ModifyAttackTimesThisRound(1);
 
 		Assert.AreEqual(1, cs.GetAttackTimesForDisplay(), "Frozen at the pre-bump value during playback");
 

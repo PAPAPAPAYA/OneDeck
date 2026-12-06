@@ -245,7 +245,7 @@ public class DamageFloaterPresenter : MonoBehaviour
 	{
 		if (floaterLayer == null)
 		{
-			return; // Awake disabled the component for missing references.
+			return;
 		}
 		for (int i = 0; i < _active.Count; i++)
 		{
@@ -452,12 +452,10 @@ public class DamageFloaterPresenter : MonoBehaviour
 		float fade = k.totalTime - k.holdEndTime;
 
 		Sequence seq = DOTween.Sequence();
-		// Scale: punchScale (set at spawn) -> squash -> overshoot -> settle -> final.
 		seq.Insert(0f, rt.DOScale(squashScale, k.squashTime).SetEase(Ease.OutQuad));
 		seq.Insert(k.squashTime, rt.DOScale(overshootScale, k.overshootTime - k.squashTime).SetEase(Ease.OutQuad));
 		seq.Insert(k.overshootTime, rt.DOScale(1f, k.punchEndTime - k.overshootTime).SetEase(Ease.OutQuad));
 		seq.Insert(k.holdEndTime, rt.DOScale(finalScale, fade).SetEase(Ease.InQuad));
-		// Opacity: fade in over the first punch sub-step; fade out over the fade phase.
 		seq.Insert(0f, group.DOFade(1f, k.squashTime).SetEase(Ease.OutQuad));
 		seq.Insert(k.holdEndTime, group.DOFade(0f, fade).SetEase(Ease.InQuad));
 		// Y drift waypoints (demo px, up-positive): 8 / 14 / 18 / 22 / floatUpDist.

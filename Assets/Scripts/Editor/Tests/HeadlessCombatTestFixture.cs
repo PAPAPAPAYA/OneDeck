@@ -54,7 +54,6 @@ public abstract class HeadlessCombatTestFixture
 		CleanupSingletons();
 		_scene = EditorSceneManager.NewPreviewScene();
 
-		// Player statuses
 		OwnerStatus = CreateScriptableObject<PlayerStatusSO>();
 		OwnerStatus.hp = 100;
 		OwnerStatus.hpMax = 100;
@@ -65,7 +64,6 @@ public abstract class HeadlessCombatTestFixture
 		EnemyStatus.hpMax = 100;
 		EnemyStatus.shield = 0;
 
-		// CombatManager
 		var cmObj = CreateGameObject("TestCombatManager");
 		CombatManager = cmObj.AddComponent<CombatManager>();
 		CombatManager.Me = CombatManager;
@@ -78,16 +76,13 @@ public abstract class HeadlessCombatTestFixture
 		var edp = CreateGameObject("EnemyDeckParent");
 		CombatManager.enemyDeckParent = edp;
 
-		// Inject null visuals
 		NullVisuals = new NullCombatVisuals();
 		CombatManager.SetVisualsOverride(NullVisuals);
 
-		// CardIDRetriever
 		var cirObj = CreateGameObject("TestCardIDRetriever");
 		CardIDRetriever = cirObj.AddComponent<CardIDRetriever>();
 		CardIDRetriever.Me = CardIDRetriever;
 
-		// ValueTrackerManager
 		var vtmObj = CreateGameObject("TestValueTrackerManager");
 		ValueTrackerManager = vtmObj.AddComponent<ValueTrackerManager>();
 		global::ValueTrackerManager.me = ValueTrackerManager;
@@ -118,7 +113,6 @@ public abstract class HeadlessCombatTestFixture
 		ValueTrackerManager.lastAppliedStatusEffectRef = CreateScriptableObject<StatusEffectSO>();
 		ValueTrackerManager.lastAppliedStatusEffectAmountRef = CreateScriptableObject<IntSO>();
 
-		// GameEventStorage
 		var gesObj = CreateGameObject("TestGameEventStorage");
 		GameEventStorage = gesObj.AddComponent<GameEventStorage>();
 		global::GameEventStorage.me = GameEventStorage;
@@ -162,7 +156,6 @@ public abstract class HeadlessCombatTestFixture
 		GameEventStorage.onThisTagResolverAttached = CreateScriptableObject<GameEvent>();
 		GameEventStorage.curseCardTypeID = CreateScriptableObject<StringSO>();
 
-		// EffectChainManager
 		var ecmObj = CreateGameObject("TestEffectChainManager");
 		EffectChainManager = ecmObj.AddComponent<EffectChainManager>();
 		global::EffectChainManager.Me = EffectChainManager;
@@ -173,7 +166,6 @@ public abstract class HeadlessCombatTestFixture
 		EffectChainManager.effectRecorderPrefab = recPrefab;
 		EffectChainManager.sessionNumberRef = CreateScriptableObject<IntSO>();
 
-		// DeckTester
 		var dtObj = CreateGameObject("TestDeckTester");
 		DeckTester = dtObj.AddComponent<DeckTester>();
 		DefaultNamespace.Managers.DeckTester.me = DeckTester;
@@ -182,7 +174,6 @@ public abstract class HeadlessCombatTestFixture
 		DeckTester.deckBDmgOutputs_ToOpp = new List<float>();
 		DeckTester.deckBDmgOutputs_ToSelf = new List<float>();
 
-		// Components auto-added by CombatManager's [RequireComponent]
 		CombatLog = CombatManager.GetComponent<CombatLog>();
 		global::CombatLog.me = CombatLog;
 
@@ -216,7 +207,6 @@ public abstract class HeadlessCombatTestFixture
 		CombatManager.currentGamePhaseRef = gamePhaseSo;
 		InfoDisplayer.gamePhase = gamePhaseSo;
 
-		// Round tracking
 		CombatManager.roundNumRef = CreateScriptableObject<IntSO>();
 		CombatManager.combatFinished = CreateScriptableObject<BoolSO>();
 	}
@@ -366,9 +356,6 @@ public abstract class HeadlessCombatTestFixture
 
 	#region Combat Helpers
 
-	/// <summary>
-	/// Create a logical card with ownership setup.
-	/// </summary>
 	protected GameObject CreateCard(bool isOwner, string name = null, string cardTypeID = null)
 	{
 		var cardName = name ?? (isOwner ? "FriendlyCard" : "EnemyCard");
@@ -383,9 +370,6 @@ public abstract class HeadlessCombatTestFixture
 		return card;
 	}
 
-	/// <summary>
-	/// Create a minion card.
-	/// </summary>
 	protected GameObject CreateMinion(bool isOwner, string name = null, string cardTypeID = null)
 	{
 		var card = CreateCard(isOwner, name, cardTypeID);
@@ -393,9 +377,6 @@ public abstract class HeadlessCombatTestFixture
 		return card;
 	}
 
-	/// <summary>
-	/// Create a Start Card (neutral).
-	/// </summary>
 	protected GameObject CreateStartCard()
 	{
 		var card = CreateGameObject("StartCard");
@@ -406,9 +387,6 @@ public abstract class HeadlessCombatTestFixture
 		return card;
 	}
 
-	/// <summary>
-	/// Create an effect component under a card and wire protected fields via reflection.
-	/// </summary>
 	protected T CreateEffect<T>(GameObject parentCard) where T : EffectScript
 	{
 		var effectObj = CreateGameObject(typeof(T).Name);
@@ -427,9 +405,6 @@ public abstract class HeadlessCombatTestFixture
 		return effect;
 	}
 
-	/// <summary>
-	/// Create a CostNEffectContainer under a card.
-	/// </summary>
 	protected CostNEffectContainer CreateCostContainer(GameObject parentCard)
 	{
 		var containerObj = CreateGameObject("CostNEffectContainer");
@@ -444,7 +419,6 @@ public abstract class HeadlessCombatTestFixture
 		Assert.IsNotNull(myCardScriptField, "Reflection should find _myCardScript field");
 		myCardScriptField.SetValue(cnt, cs);
 
-		// Verify it was set
 		var verify = myCardScriptField.GetValue(cnt) as CardScript;
 		Assert.IsNotNull(verify, "_myCardScript must be set after reflection injection");
 
@@ -456,9 +430,6 @@ public abstract class HeadlessCombatTestFixture
 		return cnt;
 	}
 
-	/// <summary>
-	/// Move the top card of combinedDeckZone into revealZone.
-	/// </summary>
 	protected CardScript RevealTopCard()
 	{
 		if (CombatManager.combinedDeckZone.Count == 0)
@@ -472,9 +443,6 @@ public abstract class HeadlessCombatTestFixture
 		return cardObj.GetComponent<CardScript>();
 	}
 
-	/// <summary>
-	/// Move the revealed card back to bottom of deck.
-	/// </summary>
 	protected void PutRevealedCardToBottom()
 	{
 		if (CombatManager.revealZone == null) return;
@@ -484,10 +452,6 @@ public abstract class HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Insert(0, cardToBottom);
 	}
 
-	/// <summary>
-	/// Trigger reveal events for the card currently in revealZone.
-	/// Simulates the second click (effect trigger phase).
-	/// </summary>
 	protected void TriggerRevealedCard()
 	{
 		if (CombatManager.revealZone == null) return;

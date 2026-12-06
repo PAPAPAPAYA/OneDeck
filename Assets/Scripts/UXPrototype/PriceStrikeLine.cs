@@ -75,7 +75,6 @@ public class PriceStrikeLine : MonoBehaviour
 
 		ApplyColorIfChanged();
 
-		// Inset the region before computing the diagonal.
 		float insetX = (maxX - minX) * insetRatio;
 		float insetY = (maxY - minY) * insetRatio;
 		Vector2 topLeft = new Vector2(minX + insetX, maxY - insetY);

@@ -74,7 +74,6 @@ public class PaletteTint : MonoBehaviour
 		Apply();
 	}
 
-	/// <summary>Paints the resolved slot color onto the local SpriteRenderer and/or TMP_Text (whichever exist).</summary>
 	public void Apply()
 	{
 		Color c = Resolve(slot);

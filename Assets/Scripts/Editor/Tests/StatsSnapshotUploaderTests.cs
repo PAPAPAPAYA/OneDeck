@@ -122,12 +122,10 @@ public class StatsSnapshotUploaderTests
 		StatsSnapshotUploader.MarkDirty();
 		Assert.IsTrue(StatsSnapshotUploader.Dirty);
 
-		// Master switch off: UploadIfDirty must bail before touching any network object.
 		config.enabled = false;
 		StatsSnapshotUploader.UploadIfDirty();
 		Assert.IsTrue(StatsSnapshotUploader.Dirty);
 
-		// Per-kind switch off: same.
 		config.enabled = true;
 		config.uploadStatsSnapshots = false;
 		StatsSnapshotUploader.UploadIfDirty();

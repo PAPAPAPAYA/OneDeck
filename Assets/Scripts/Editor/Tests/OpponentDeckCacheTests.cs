@@ -134,12 +134,10 @@ public class OpponentDeckCacheTests
 	[Test]
 	public void MergeResponse_FlaggedDeckIds_PurgesCachedCopies()
 	{
-		// Prefetched before the flag existed: three ghosts are already in the disk cache...
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 3));
 		OpponentDeckCache.InjectForTests(MakeDeck(2, 3));
 		OpponentDeckCache.InjectForTests(MakeDeck(3, 3));
 
-		// ...then a later prefetch reports deck 2 as flagged (plan §20.3) and brings a fresh ghost.
 		OpponentDecksResponse response = new OpponentDecksResponse
 		{
 			decks = new List<OpponentDeckEntry> { MakeDeck(4, 3) },
@@ -160,8 +158,6 @@ public class OpponentDeckCacheTests
 	[Test]
 	public void MergeResponse_FlagListAbsent_KeepsCacheIntact()
 	{
-		// An older server sends no flaggedDeckIds field at all: the purge must not throw or
-		// empty the cache (JsonUtility leaves the list null for a response without the key).
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 3));
 		OpponentDeckCache.MergeResponse(new OpponentDecksResponse { decks = new List<OpponentDeckEntry>() });
 		Assert.AreEqual(1, OpponentDeckCache.TakeCandidate(3).deckId);
@@ -170,12 +166,10 @@ public class OpponentDeckCacheTests
 	[Test]
 	public void MergeResponse_BlockedCombos_PurgesCachedDecksThatContainThem()
 	{
-		// Cached earlier: one ghost embeds the proven pair, two hold only half of it each.
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 3, null, new List<string> { "A", "B", "X", "Y" }));
 		OpponentDeckCache.InjectForTests(MakeDeck(2, 3, null, new List<string> { "A", "X", "Y" }));
 		OpponentDeckCache.InjectForTests(MakeDeck(3, 3, null, new List<string> { "B", "X", "Y" }));
 
-		// The server registers A+B as a proven combo (plan §21) and pushes it with the fetch.
 		OpponentDeckCache.MergeResponse(new OpponentDecksResponse
 		{
 			decks = new List<OpponentDeckEntry>(),
@@ -266,7 +260,7 @@ public class OpponentDeckCacheTests
 		OpponentDeckCache.OnRunStarted();
 
 		Assert.IsNull(OpponentDeckCache.Current);
-		Assert.IsNotNull(OpponentDeckCache.TakeCandidate(3));  // dedup reset: usable again
+		Assert.IsNotNull(OpponentDeckCache.TakeCandidate(3));
 	}
 
 	[Test]
@@ -298,7 +292,7 @@ public class OpponentDeckCacheTests
 		OpponentDeckCache.RecordEnemySource(OpponentDeckCache.SourceServer);
 		OpponentDeckCache.RecordEnemySource(OpponentDeckCache.SourcePool);
 
-		OpponentDeckCache.ResetCacheForTests();  // next read must come from disk
+		OpponentDeckCache.ResetCacheForTests();
 
 		OpponentDeckCache.EnemySourceCounters counters = OpponentDeckCache.SourceCounters;
 		Assert.AreEqual(2, counters.server);
@@ -348,7 +342,6 @@ public class OpponentDeckCacheTests
 		Assert.IsNull(OpponentDeckCache.TakeCandidate(1));
 	}
 
-	// ------------------------------------------------------------------ select-page flow (plan-opponent-select-page-2026-10-06 §4.1)
 
 	[Test]
 	public void PeekCandidates_ReturnsUpToN_WithoutMarkingUsed()
@@ -371,7 +364,7 @@ public class OpponentDeckCacheTests
 	{
 		Assume.That(PlayerIdentity.HasIdentity, "ownership filter tests need a local identity");
 		string selfName = PlayerIdentity.Username;
-		OpponentDeckCache.InjectForTests(MakeDeck(1, 2));  // wrong session
+		OpponentDeckCache.InjectForTests(MakeDeck(1, 2));
 		OpponentDeckCache.InjectForTests(MakeDeck(2, 3, "someoneElse"));
 		OpponentDeckCache.InjectForTests(MakeDeck(3, 3, selfName));
 		OpponentDeckCache.OnlyOwnDecks = true;
@@ -424,7 +417,7 @@ public class OpponentDeckCacheTests
 	{
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 3));
 		OpponentDeckCache.ConsumeCandidate(3, 1);
-		OpponentDeckCache.ConsumeCandidate(3, 1);  // double tap on the same panel
+		OpponentDeckCache.ConsumeCandidate(3, 1);
 
 		// The reservation and Current survive the second consume intact, and the only
 		// deck in the pool stays consumed exactly once (take drains to empty, not to a
@@ -464,18 +457,18 @@ public class OpponentDeckCacheTests
 	public void ConsumeCandidate_UnknownOrForeignSessionDeck_IsIgnored()
 	{
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 3));
-		OpponentDeckCache.ConsumeCandidate(4, 1);  // session mismatch
-		OpponentDeckCache.ConsumeCandidate(3, 99);  // unknown deckId
+		OpponentDeckCache.ConsumeCandidate(4, 1);
+		OpponentDeckCache.ConsumeCandidate(3, 99);
 
 		Assert.IsFalse(OpponentDeckCache.HasReservedEntry);
 		Assert.IsNull(OpponentDeckCache.Current);
-		Assert.IsNotNull(OpponentDeckCache.TakeCandidate(3));  // deck 1 untouched
+		Assert.IsNotNull(OpponentDeckCache.TakeCandidate(3));
 	}
 
 	[Test]
 	public void OnRunStarted_ClearsReservation()
 	{
-		config.enabled = false;  // keep OnRunStarted's prefetch offline
+		config.enabled = false;
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 3));
 		OpponentDeckCache.ConsumeCandidate(3, 1);
 		Assert.IsTrue(OpponentDeckCache.HasReservedEntry);

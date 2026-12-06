@@ -352,7 +352,6 @@ public class ArrangementCycleDetectorTests : HeadlessCombatTestFixture
 			+ " conclude=" + guard.ConcludeRequested;
 	}
 
-	// ---- test wiring ----
 
 	private CombatArrangementCycleDetector CreateDetector()
 	{
@@ -511,7 +510,6 @@ public class ArrangementCycleDetectorTests : HeadlessCombatTestFixture
 		return iterations;
 	}
 
-	// ---- Edit Mode bridge helpers ----
 
 	private readonly HashSet<GameObject> _bridged = new HashSet<GameObject>();
 

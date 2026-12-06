@@ -62,10 +62,9 @@ public class Batch3ResolverTermTests : HeadlessCombatTestFixture
 		startCard.GetComponent<CardScript>().isStartCard = true;
 		var grave1 = AddDeckCard(true, "G1", "A", 0);
 		var grave2 = AddDeckCard(true, "G2", "B", 0);
-		AddDeckCard(false, "E1", "C", 0); // enemy in grave region must not count
-		AddDeckCard(true, "Live", "D", 0); // friendly above start card must not count
+		AddDeckCard(false, "E1", "C", 0);
+		AddDeckCard(true, "Live", "D", 0);
 
-		// deck order (index 0 = bottom): [grave1, grave2, enemy, startCard, live]
 		CombatManager.combinedDeckZone.Clear();
 		CombatManager.combinedDeckZone.Add(grave1);
 		CombatManager.combinedDeckZone.Add(grave2);
@@ -88,8 +87,8 @@ public class Batch3ResolverTermTests : HeadlessCombatTestFixture
 		GameEventStorage.curseCardTypeID.value = "JU_ON";
 		var curse1 = AddDeckCard(false, "Curse1", "JU_ON", 4);
 		var curse2 = AddDeckCard(false, "Curse2", "JU_ON", 3);
-		AddDeckCard(false, "Other", "OTHER", 50); // enemy non-curse must not count
-		AddDeckCard(true, "MyCurse", "JU_ON", 10); // own-side curse must not count
+		AddDeckCard(false, "Other", "OTHER", 50);
+		AddDeckCard(true, "MyCurse", "JU_ON", 10);
 
 		var eater = CreateCard(true, "Eater");
 		var resolver = eater.AddComponent<AttackResolverSource>();

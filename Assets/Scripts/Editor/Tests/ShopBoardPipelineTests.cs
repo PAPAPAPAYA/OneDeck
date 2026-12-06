@@ -129,7 +129,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 
 		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 0f, 1, 0, false, false, NewRng());
 		Assert.IsFalse(board.isUtilityBoard);
-		Assert.AreEqual(1, board.cards.Count); // generic roll only
+		Assert.AreEqual(1, board.cards.Count);
 		Assert.AreEqual("PLAIN", board.cards[0].GetComponent<CardScript>().cardTypeID);
 	}
 
@@ -268,7 +268,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 
 		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 0f, 1, 0, false, false, NewRng());
 		Assert.IsFalse(board.isUtilityBoard);
-		Assert.AreEqual(2, board.cards.Count); // 1 generic + 1 reserved
+		Assert.AreEqual(2, board.cards.Count);
 		Assert.IsFalse(board.cards.Exists(c => c.GetComponent<CardScript>().cardTypeID == "UTIL_U"),
 			"combat-board reserved slots must draw from the combat pool only");
 	}
@@ -305,7 +305,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 	public void Reserved_CombatBoard_NoMatch_SkipsNoFallback()
 	{
 		MakeCard(EnumStorage.UtilityKind.Income, EnumStorage.Rarity.Rare, typeId: "UTIL_R");
-		MakeCard(rarity: EnumStorage.Rarity.Common, typeId: "COMBAT_C"); // combat pool has no R
+		MakeCard(rarity: EnumStorage.Rarity.Common, typeId: "COMBAT_C");
 		var bonus = new UtilityShopBonus.Bonus();
 		bonus.reservedSlots.Add(RaritySpec(EnumStorage.UtilityKind.RaritySlotR, 100, false));
 
@@ -318,8 +318,8 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 	[Test]
 	public void UtilityPoolExhausted_NeverUtilityBoard()
 	{
-		MakeCard(EnumStorage.UtilityKind.Income, EnumStorage.Rarity.Uncommon, typeId: "OWNED_INC"); // owned -> deduped
-		MakeCard(withDeckSizeEffect: true, typeId: "SLOT_CARD"); // at ceiling -> excluded
+		MakeCard(EnumStorage.UtilityKind.Income, EnumStorage.Rarity.Uncommon, typeId: "OWNED_INC");
+		MakeCard(withDeckSizeEffect: true, typeId: "SLOT_CARD");
 		var plain = MakeCard(typeId: "PLAIN");
 		var bonus = new UtilityShopBonus.Bonus();
 		bonus.ownedUtilityTypeIds.Add("OWNED_INC");
@@ -451,7 +451,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 	[Test]
 	public void Wave_DoesNotAffectUtilityBoard()
 	{
-		MakeCard(EnumStorage.UtilityKind.Income, typeId: "INC"); // non-creature utility card
+		MakeCard(EnumStorage.UtilityKind.Income, typeId: "INC");
 		var bonus = new UtilityShopBonus.Bonus { creatureWaveChancePercent = 100f, spellWaveChancePercent = 100f };
 
 		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 100f, 0, 2, false, false, NewRng());
@@ -483,7 +483,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 		bonus.reservedSlots.Add(RaritySpec(EnumStorage.UtilityKind.RaritySlotU, 100, true));
 
 		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 0f, 2, 0, false, false, NewRng());
-		Assert.AreEqual(3, board.cards.Count); // 2 generic + 1 reserved
+		Assert.AreEqual(3, board.cards.Count);
 	}
 
 	[Test]
@@ -558,9 +558,6 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 		Assert.Less(oddsPicks, runs * 65 / 100, "ODDS share far above 1/2: the merge likely doubled the exempt card");
 	}
 
-	// ------------------------------------------------------------------
-	// ShopOptionChance: per-board chance roll grows the generic slot count
-	// (plans/plan-utility-option-p1-chance-board-2026-09-14.md).
 
 	[Test]
 	public void ChanceExtraSlots_Chance100_AddsSlotsOnCombatBoard()
@@ -570,7 +567,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 
 		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 0f, 2, 0, false, false, NewRng());
 		Assert.IsFalse(board.isUtilityBoard);
-		Assert.AreEqual(3, board.cards.Count); // 2 generic + 1 chance extra
+		Assert.AreEqual(3, board.cards.Count);
 	}
 
 	[Test]
@@ -581,7 +578,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 
 		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 100f, 0, 2, false, false, NewRng());
 		Assert.IsTrue(board.isUtilityBoard);
-		Assert.AreEqual(3, board.cards.Count); // 2 generic + 1 chance extra, all utility-pool rolls
+		Assert.AreEqual(3, board.cards.Count);
 		Assert.IsTrue(board.cards.TrueForAll(c => c.GetComponent<CardScript>().cardTypeID == "INC"));
 	}
 
@@ -613,7 +610,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 		var bonus = new UtilityShopBonus.Bonus { extraBoardSlots = 2, extraBoardSlotsChancePercent = 100 };
 
 		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 0f, 1, 0, false, false, NewRng());
-		Assert.AreEqual(3, board.cards.Count); // 1 generic + 2 chance extra
+		Assert.AreEqual(3, board.cards.Count);
 	}
 
 	[Test]
@@ -644,7 +641,7 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 		bonus.reservedSlots.Add(RaritySpec(EnumStorage.UtilityKind.RaritySlotU, 100, true));
 
 		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, bonus, 0, 0f, 1, 0, false, false, NewRng());
-		Assert.AreEqual(3, board.cards.Count); // 1 generic + 1 chance extra + 1 reserved
+		Assert.AreEqual(3, board.cards.Count);
 		Assert.IsTrue(board.cards.Exists(c => c.GetComponent<CardScript>().cardTypeID == "U_TARGET"));
 	}
 }

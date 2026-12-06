@@ -35,7 +35,6 @@ public class HudTextBinding : MonoBehaviour
 	private string _lastArg1;
 	private bool _hasApplied;
 
-	/// <summary>Formats and pushes the text; no-op while both args are unchanged (diff guard).</summary>
 	public void Apply(string arg0, string arg1)
 	{
 		if (target == null) return;

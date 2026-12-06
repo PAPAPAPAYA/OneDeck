@@ -93,12 +93,10 @@ public class StatusEffectTests : HeadlessCombatTestFixture
 	public void EnhanceCurse_SpawnsCardWhenNoneExists()
 	{
 		var curseCard = CreateCard(true, "Curser");
-		// No target card in deck
 
 		var curse = CreateEffect<CurseEffect>(curseCard);
 		curse.cardTypeID = CreateScriptableObject<StringSO>();
 		curse.cardTypeID.value = "curse_target";
-		// Provide a simple prefab for spawning
 		curse.cardPrefab = CreateCard(false, "SpawnedCursedCard");
 		curse.cardPrefab.GetComponent<CardScript>().cardTypeID = "curse_target";
 
@@ -110,7 +108,6 @@ public class StatusEffectTests : HeadlessCombatTestFixture
 
 		Assert.Greater(CombatManager.combinedDeckZone.Count, deckCountBefore, "Should spawn a new card into deck");
 
-		// Verify the spawned card gained attack
 		bool foundAttack = false;
 		foreach (var card in CombatManager.combinedDeckZone)
 		{

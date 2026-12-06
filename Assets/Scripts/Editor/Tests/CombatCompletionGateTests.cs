@@ -83,11 +83,9 @@ public class CombatCompletionGateTests
 		CombatCompletionGate.MarkCompleted();
 		Assert.IsTrue(CombatCompletionGate.HasCompletedCombatThisRun);
 
-		// New run (scene start / ResetRun): the gate closes again.
 		CombatCompletionGate.OnRunStarted();
 		Assert.IsFalse(CombatCompletionGate.HasCompletedCombatThisRun);
 
-		// And the new run arms independently.
 		CombatCompletionGate.MarkCompleted();
 		Assert.IsTrue(CombatCompletionGate.HasCompletedCombatThisRun);
 	}
@@ -98,12 +96,10 @@ public class CombatCompletionGateTests
 		InstallHermeticIdentity();
 		InstallPoolScaffold();
 
-		// Gate closed: MaybeUpload is a no-op - nothing queued, no version stamped.
 		CardCatalogUploader.MaybeUpload();
 		Assert.IsFalse(File.Exists(CatalogVersionPath));
 		Assert.AreEqual(0, UploadOutbox.PendingCount);
 
-		// First completed combat opens the run's gate and backfills the catalog.
 		CombatCompletionGate.MarkCompleted();
 		Assert.IsTrue(File.Exists(CatalogVersionPath));
 		Assert.AreEqual(1, UploadOutbox.PendingCount);
@@ -130,17 +126,14 @@ public class CombatCompletionGateTests
 	{
 		string baseline = CardCatalogUploader.ComputeFingerprint(SampleEntries());
 
-		// Same entries, different list order: order-insensitive.
 		List<CatalogCardEntry> reordered = SampleEntries();
 		reordered.Reverse();
 		Assert.AreEqual(baseline, CardCatalogUploader.ComputeFingerprint(reordered));
 
-		// Same tags, different serialization order: still order-insensitive.
 		List<CatalogCardEntry> tagsReordered = SampleEntries();
 		tagsReordered[0].tags.Reverse();
 		Assert.AreEqual(baseline, CardCatalogUploader.ComputeFingerprint(tagsReordered));
 
-		// Any single field mutation changes the fingerprint.
 		Assert.AreNotEqual(baseline, CardCatalogUploader.ComputeFingerprint(
 			MutateEntry(0, entry => entry.name = "owl_renamed")), "name drift must change the fingerprint");
 		Assert.AreNotEqual(baseline, CardCatalogUploader.ComputeFingerprint(
@@ -150,7 +143,6 @@ public class CombatCompletionGateTests
 		Assert.AreNotEqual(baseline, CardCatalogUploader.ComputeFingerprint(
 			MutateEntry(1, entry => entry.cost += 1)), "cost drift must change the fingerprint");
 
-		// Pool membership changes (add / remove) change the fingerprint.
 		List<CatalogCardEntry> withExtra = SampleEntries();
 		withExtra.Add(new CatalogCardEntry { cardTypeID = "boar", name = "boar_name", tags = new List<string>(), rarity = "Common", cost = 2 });
 		Assert.AreNotEqual(baseline, CardCatalogUploader.ComputeFingerprint(withExtra));
@@ -195,7 +187,6 @@ public class CombatCompletionGateTests
 		CombatCompletionGate.MarkCompleted();
 		Assert.AreEqual(2, UploadOutbox.PendingCount);
 
-		// Re-stamped after the re-upload: quiet again.
 		CombatCompletionGate.MarkCompleted();
 		Assert.AreEqual(2, UploadOutbox.PendingCount);
 	}
@@ -206,18 +197,14 @@ public class CombatCompletionGateTests
 		InstallHermeticIdentity();
 		InstallDeckSaverScaffold();
 
-		// Opening deck of a fresh run: deferred, not uploaded.
 		DeckSaver.Me.SavePlayerDeckSnapshot();
 		Assert.AreEqual(0, UploadOutbox.PendingCount);
 
-		// First completed combat opens the gate; the next snapshot (the second shop
-		// exit) carries the deferred opening deck plus the current deck, in order.
 		CombatCompletionGate.MarkCompleted();
 		DeckSaver.Me.SavePlayerDeckSnapshot();
 		Assert.AreEqual(2, UploadOutbox.PendingCount);
 		Assert.AreEqual(NetUploadKind.DeckSnapshot.ToString(), ReadOutboxKind());
 
-		// New run: blocked again - snapshots defer instead of uploading.
 		CombatCompletionGate.OnRunStarted();
 		DeckSaver.Me.SavePlayerDeckSnapshot();
 		Assert.AreEqual(2, UploadOutbox.PendingCount);
@@ -229,9 +216,7 @@ public class CombatCompletionGateTests
 		InstallHermeticIdentity();
 		InstallDeckSaverScaffold();
 
-		// Run 1 defers its opening deck, then ends before the gate ever opens.
 		DeckSaver.Me.SavePlayerDeckSnapshot();
-		// Run-start cleanup (PhaseManager pairs ClearDeferredSnapshot with OnRunStarted).
 		DeckSaver.Me.ClearDeferredSnapshot();
 		CombatCompletionGate.OnRunStarted();
 
@@ -249,13 +234,10 @@ public class CombatCompletionGateTests
 			InstallDeckSaverScaffold();
 			CombatCompletionGate.MarkCompleted();
 
-			// Fully empty deck: dropped outright, nothing enqueued.
 			DeckSaver.Me.playerDeck.deck.Clear();
 			DeckSaver.Me.SavePlayerDeckSnapshot();
 			Assert.AreEqual(0, UploadOutbox.PendingCount);
 
-			// Raw entries present but none survive sanitization (no CardScript ->
-			// no cardTypeID) sanitizes down to the same empty upload.
 			DeckSaver.Me.playerDeck.deck.Add(CreateScaffoldObject("cardless"));
 			DeckSaver.Me.SavePlayerDeckSnapshot();
 			Assert.AreEqual(0, UploadOutbox.PendingCount);
@@ -267,8 +249,6 @@ public class CombatCompletionGateTests
 			InstallHermeticIdentity();
 			InstallDeckSaverScaffold();
 
-			// Gate closed: an empty snapshot must be dropped, not parked in the
-			// deferred slot.
 			DeckSaver.Me.playerDeck.deck.Clear();
 			DeckSaver.Me.SavePlayerDeckSnapshot();
 			Assert.AreEqual(0, UploadOutbox.PendingCount);
@@ -281,7 +261,6 @@ public class CombatCompletionGateTests
 			Assert.AreEqual(1, UploadOutbox.PendingCount);
 		}
 
-		// ------------------------------------------------------------------ scaffolding
 
 	/// <summary>Fresh fingerprint fixtures per call: mutations in one test never leak into another.</summary>
 	private static List<CatalogCardEntry> SampleEntries()
@@ -302,8 +281,6 @@ public class CombatCompletionGateTests
 
 	private void InstallHermeticIdentity()
 	{
-		// A hand-written identity file flips HasIdentity true with no network call
-		// (PlayerIdentity reads this exact file shape).
 		File.WriteAllText(Path.Combine(tempDir, "player_identity.json"),
 			"{\"playerId\":\"pid-1\",\"username\":\"tester\"}");
 		PlayerIdentity.OverrideDirectoryForTests = tempDir;

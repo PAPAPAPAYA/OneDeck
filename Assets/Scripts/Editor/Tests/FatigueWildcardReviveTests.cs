@@ -15,7 +15,7 @@ public class FatigueWildcardReviveTests : HeadlessCombatTestFixture
 	{
 		var fatigue = CreateCard(true, "FatigueCarrier");
 		fatigue.GetComponent<CardScript>().wildcardTypeFilter = true;
-		CombatManager.combinedDeckZone.Add(fatigue); // index 0 = grave side
+		CombatManager.combinedDeckZone.Add(fatigue);
 		CombatManager.combinedDeckZone.Add(CreateStartCard());
 
 		var reviverCard = CreateCard(true, "Reviver");
@@ -34,7 +34,7 @@ public class FatigueWildcardReviveTests : HeadlessCombatTestFixture
 	public void FatigueWithoutFlag_StillExcluded()
 	{
 		var fatigue = CreateCard(true, "FatigueNoFlag");
-		CombatManager.combinedDeckZone.Add(fatigue); // index 0 = grave side
+		CombatManager.combinedDeckZone.Add(fatigue);
 		CombatManager.combinedDeckZone.Add(CreateStartCard());
 
 		var reviverCard = CreateCard(true, "Reviver");

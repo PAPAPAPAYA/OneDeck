@@ -21,7 +21,6 @@ public class InfinityBatchScanTests
 		HeadlessCombatRig.DestroySharedResources();
 	}
 
-	// ------------------------------------------------------------------ core verdicts
 
 	[Test]
 	public void Scan_LeapingDeck_IsReportedInfiniteWithAProvenMinimum()
@@ -143,7 +142,6 @@ public class InfinityBatchScanTests
 		Assert.IsTrue(report.decks[0].unbounded, "the re-measurement carries the criterion v2 verdict");
 	}
 
-	// ------------------------------------------------------------------ report shape
 
 	[Test]
 	public void Scan_WritesAReportThatSurvivesSerialization()
@@ -189,7 +187,6 @@ public class InfinityBatchScanTests
 			"two copies are not one");
 	}
 
-	// ------------------------------------------------------------------ ring traces
 
 	[Test]
 	public void FindTailPeriod_FindsTheShortestRepeatingWindow()
@@ -303,7 +300,6 @@ public class InfinityBatchScanTests
 			"the synthetic infinity specimen must resolve too — this map is the positive control's proving ground (plan-infinity-specimen-synthetic §2.3)");
 	}
 
-	// ------------------------------------------------------------------ helpers
 
 	private static InfinityBatchScan.Candidate CandidateFromSampleDeck(string assetName, int deckId,
 		int limit = 0, string label = null)

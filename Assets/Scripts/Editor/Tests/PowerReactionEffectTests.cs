@@ -80,7 +80,6 @@ public class PowerReactionEffectTests : HeadlessCombatTestFixture
 		powerReaction.GivePowerToCardThatGotPower();
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// Should not throw and should do nothing
 		Assert.Pass();
 	}
 
@@ -113,7 +112,6 @@ public class PowerReactionEffectTests : HeadlessCombatTestFixture
 		ls.myTags = new System.Collections.Generic.List<EnumStorage.Tag>();
 		GameEventStorage.onAnyCardGotPower.RegisterListener(listener);
 
-		// Trigger the event manually
 		GameEventStorage.onAnyCardGotPower.Raise();
 		EffectChainManager.Me.CloseOpenedChain();
 
@@ -151,7 +149,6 @@ public class PowerReactionEffectTests : HeadlessCombatTestFixture
 		ls.myTags = new System.Collections.Generic.List<EnumStorage.Tag>();
 		GameEventStorage.onAnyCardGotPower.RegisterListener(listener);
 
-		// Trigger the event manually
 		GameEventStorage.onAnyCardGotPower.Raise();
 		EffectChainManager.Me.CloseOpenedChain();
 

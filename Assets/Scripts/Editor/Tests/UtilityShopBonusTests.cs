@@ -231,13 +231,10 @@ public class UtilityShopBonusTests : HeadlessCombatTestFixture
 	[Test]
 	public void GoldOffForPercent_HalfPriceRoundsUp()
 	{
-		// Half price rounds up: 3 -> pay 2, 5 -> pay 3, 4 -> pay 2
 		Assert.AreEqual(1, UtilityShopBonus.GoldOffForPercent(3, 50));
 		Assert.AreEqual(2, UtilityShopBonus.GoldOffForPercent(5, 50));
 		Assert.AreEqual(2, UtilityShopBonus.GoldOffForPercent(4, 50));
-		// 100% off -> free
 		Assert.AreEqual(12, UtilityShopBonus.GoldOffForPercent(12, 100));
-		// Defensive edges
 		Assert.AreEqual(0, UtilityShopBonus.GoldOffForPercent(4, 0));
 		Assert.AreEqual(0, UtilityShopBonus.GoldOffForPercent(4, -10));
 		Assert.AreEqual(0, UtilityShopBonus.GoldOffForPercent(0, 50));
@@ -295,7 +292,6 @@ public class UtilityShopBonusTests : HeadlessCombatTestFixture
 	[Test]
 	public void DeckSize_ClampsToCeilingAndFloor()
 	{
-		// 3 + 1*2 + 14 = 19 -> ceiling 16
 		Assert.AreEqual(16, UtilityShopBonus.ComputeDeckSize(3, 2, 1, 1, 14, 16));
 		// negative purchases are defensively treated as 0, not as shrinkage
 		Assert.AreEqual(3, UtilityShopBonus.ComputeDeckSize(3, 0, 0, 1, -50, 16));
@@ -306,7 +302,6 @@ public class UtilityShopBonusTests : HeadlessCombatTestFixture
 	[Test]
 	public void DeckSize_IntervalGrowthStillClamped()
 	{
-		// growth 1 / interval 2: session 4 = 2 steps -> 3 + 2 = 5
 		Assert.AreEqual(5, UtilityShopBonus.ComputeDeckSize(3, 4, 1, 2, 0, 16));
 		// interval growth still respects the ceiling: 3 + 2 + 14 -> 16
 		Assert.AreEqual(16, UtilityShopBonus.ComputeDeckSize(3, 4, 1, 2, 14, 16));

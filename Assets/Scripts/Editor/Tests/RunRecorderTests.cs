@@ -152,7 +152,6 @@ public class RunRecorderTests
 		StringAssert.Contains("\"result\":\"defeat\"", ReadHeadPayload());
 	}
 
-	// ---------------------------------------------------------------- no-combat-run exclusion
 
 	[Test]
 	public void Recovery_ZeroCombatRun_IsNotUploaded()
@@ -175,7 +174,6 @@ public class RunRecorderTests
 		Assert.AreEqual(0, UploadOutbox.PendingCount, "defensive: a zero-combat finished run must not enqueue");
 	}
 
-	// ---------------------------------------------------------------- combat series
 
 	/// <summary>SaveSnapshot appends full-run lines, so assertions must target the newest one.</summary>
 	private string LastJournalSnapshot()
@@ -271,7 +269,6 @@ public class RunRecorderTests
 		Assert.IsFalse(LastJournalSnapshot().Contains("\"series\":[{"), "series off: no sample objects may be captured");
 	}
 
-	// ---------------------------------------------------------------- draw accounting (2026-11-26 draw plan Step 2)
 
 	[Test]
 	public void DrawEntries_CarryKindReasonFields_AndForcedReasonOnlyOnForced()

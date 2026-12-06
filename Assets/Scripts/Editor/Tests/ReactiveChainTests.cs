@@ -19,7 +19,6 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		var buryEffect = CreateEffect<BuryEffect>(burier);
 		var stageEffect = CreateEffect<StageEffect>(target);
 
-		// Listener on target card reacts to onMeBuried by staging self
 		var listenerObj = CreateGameObject("BuryListener");
 		listenerObj.transform.SetParent(target.transform);
 		var listener = listenerObj.AddComponent<GameEventListener>();
@@ -39,7 +38,6 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		buryEffect.BuryTheirCards(1);
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// Verify recorder tree: root (bury) -> child (stage)
 		Assert.AreEqual(2, EffectChainManager.Me.closedEffectRecorders.Count, "Should have 2 recorders (root + child)");
 		var rootGo = EffectChainManager.Me.closedEffectRecorders[0];
 		Assert.AreEqual(1, rootGo.transform.childCount, "Root should have 1 child recorder");
@@ -50,7 +48,6 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		Assert.AreEqual(AnimationRequestType.MoveToBottomBatch, root.animationRequests[1].type, "Root should have MoveToBottomBatch request");
 		Assert.AreEqual(AnimationRequestType.MoveToTopPopUpBatch, child.animationRequests[0].type, "Child should have MoveToTopPopUpBatch request");
 
-		// Verify final deck: target was buried then staged back to top
 		Assert.AreEqual(target, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1], "Target should end up at top after reactive stage");
 	}
 
@@ -67,13 +64,11 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(card2);
 		CombatManager.combinedDeckZone.Add(card3);
 
-		// Card1: CurseEffect grants attack to Card2
 		var curse = CreateEffect<CurseEffect>(card1);
 		curse.cardTypeID = CreateScriptableObject<StringSO>();
 		curse.cardTypeID.value = "power_target_type";
 		card2.GetComponent<CardScript>().cardTypeID = "power_target_type";
 
-		// Card2: HPAlterEffect triggered by onMeGainedAttack
 		var hpa2 = CreateEffect<HPAlterEffect>(card2);
 		hpa2.baseDmg = CreateScriptableObject<IntSO>();
 		hpa2.baseDmg.value = 3;
@@ -96,7 +91,6 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		ls2.myTags = new List<EnumStorage.Tag>();
 		GameEventStorage.onMeGainedAttack.RegisterListener(listener2);
 
-		// Card3: HPAlterEffect triggered by onTheirPlayerTookDmg (from Card2)
 		var hpa3 = CreateEffect<HPAlterEffect>(card3);
 		hpa3.baseDmg = CreateScriptableObject<IntSO>();
 		hpa3.baseDmg.value = 4;
@@ -119,12 +113,10 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		ls3.myTags = new List<EnumStorage.Tag>();
 		GameEventStorage.onTheirPlayerTookDmg.RegisterListener(listener3);
 
-		// Execute: Card1 grants attack to Card2
 		EffectChainManager.MakeANewEffectRecorder(card1, curse.gameObject);
 		curse.EnhanceCurse(1);
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// Verify damage: 3 (hpa2) + 4 (hpa3) = 7
 		Assert.AreEqual(93, EnemyStatus.hp, "Total damage should be 3+4=7");
 
 		// Verify recorder tree depth: root -> child -> grandchild
@@ -152,12 +144,11 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		listener.@event = GameEventStorage.onTheirPlayerTookDmg;
 		listener.response.AddListener(() => {
 			listenerCallCount++;
-			// Attempt to invoke same card+effect again (should be blocked)
 			EffectChainManager.MakeANewEffectRecorder(card, hpa.gameObject);
 			bool canInvoke = EffectChainManager.Me.EffectCanBeInvoked("same_hp_effect");
 			if (canInvoke)
 			{
-				hpa.DecreaseTheirHp(); // Should NOT execute
+				hpa.DecreaseTheirHp();
 			}
 			EffectChainManager.Me.PopCurrentRecorder();
 		});
@@ -175,7 +166,6 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		EffectChainManager.Me.PopCurrentRecorder();
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// Enemy should only take 5 damage once, not twice
 		Assert.AreEqual(95, EnemyStatus.hp, "Enemy should only take damage once (loop guard blocks second invoke)");
 		Assert.AreEqual(1, listenerCallCount, "Listener should be called once");
 	}
@@ -192,7 +182,6 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 
 		var hpaHeal = CreateEffect<HPAlterEffect>(healer);
 
-		// Healer reacts to enemy taking damage by healing owner
 		var listenerObj = CreateGameObject("HealListener");
 		listenerObj.transform.SetParent(healer.transform);
 		var listener = listenerObj.AddComponent<GameEventListener>();
@@ -230,14 +219,13 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 
 		var stageEffect = CreateEffect<StageEffect>(card);
 
-		// Listener on card reacts to onMeStaged by calling StageSelf again
 		var listenerObj = CreateGameObject("StageListener");
 		listenerObj.transform.SetParent(card.transform);
 		var listener = listenerObj.AddComponent<GameEventListener>();
 		listener.@event = GameEventStorage.onMeStaged;
 		listener.response.AddListener(() => {
 			EffectChainManager.MakeANewEffectRecorder(card, stageEffect.gameObject);
-			stageEffect.StageSelf(); // Should be no-op because card is already at top
+			stageEffect.StageSelf();
 			EffectChainManager.Me.PopCurrentRecorder();
 		});
 		var ls = listenerObj.AddComponent<CardScript>();
@@ -273,13 +261,11 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(curseTarget);
 		CombatManager.combinedDeckZone.Add(reactor);
 
-		// Curser enhances curse target
 		var curse = CreateEffect<CurseEffect>(curser);
 		curse.cardTypeID = CreateScriptableObject<StringSO>();
 		curse.cardTypeID.value = "curse_type";
 		curseTarget.GetComponent<CardScript>().cardTypeID = "curse_type";
 
-		// Reactor attacks when any card gets Power
 		var hpa = CreateEffect<HPAlterEffect>(reactor);
 		hpa.baseDmg = CreateScriptableObject<IntSO>();
 		hpa.baseDmg.value = 7;
@@ -306,7 +292,6 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		curse.EnhanceCurse(2);
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// Curse target gets 2 Power, then reactor deals 7 damage
 		Assert.AreEqual(93, EnemyStatus.hp, "Enemy should take 7 reactive damage");
 		Assert.AreEqual(2, curseTarget.GetComponent<CardScript>().GetAttack(), "Curse target should have 2 attack");
 	}
@@ -324,14 +309,12 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		var slime = CreateCard(true, "Slime");
 		var startCard = CreateStartCard();
 
-		// Deck: [startCard, slime], gravePunch in reveal zone
 		CombatManager.combinedDeckZone.Add(startCard);
 		CombatManager.combinedDeckZone.Add(slime);
 		CombatManager.revealZone = gravePunch;
 
 		var buryEffect = CreateEffect<BuryEffect>(gravePunch);
 
-		// Slime has two different effects that will trigger on onMeBuried
 		var counterEffect = CreateEffect<StatusEffectGiverEffect>(slime);
 		var copyEffect = CreateEffect<AddTempCard>(slime);
 
@@ -344,12 +327,9 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		var listener = listenerObj.AddComponent<GameEventListener>();
 		listener.@event = GameEventStorage.onMeBuried;
 		listener.response.AddListener(() => {
-			// Step 1: counter effect creates recorder (still leaves it in openedEffectRecorders)
 			EffectChainManager.MakeANewEffectRecorder(slime, counterEffect.gameObject);
 			EffectChainManager.Me.PopCurrentRecorder();
 
-			// Step 2: copy effect sees same card (slime) with different effect object
-			// in openedEffectRecorders, triggering CloseOpenedChain
 			EffectChainManager.CheckShouldIStartANewChain(slime, copyEffect.gameObject);
 		});
 		var ls = listenerObj.AddComponent<CardScript>();
@@ -358,20 +338,17 @@ public class ReactiveChainTests : HeadlessCombatTestFixture
 		ls.myTags = new List<EnumStorage.Tag>();
 		GameEventStorage.onMeBuried.RegisterListener(listener);
 
-		// Execute: BuryNextXCards should bury slime
 		EffectChainManager.MakeANewEffectRecorder(gravePunch, buryEffect.gameObject);
 		buryEffect.BuryNextXCards(1);
 		EffectChainManager.Me.PopCurrentRecorder();
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// Assert: bury recorder was closed but already had its animation requests
 		Assert.AreEqual(2, EffectChainManager.Me.closedEffectRecorders.Count, "Should have 2 recorders: bury + counter");
 		var root = EffectChainManager.Me.closedEffectRecorders[0].GetComponent<EffectRecorder>();
 		Assert.AreEqual(2, root.animationRequests.Count, "Bury recorder should have 2 animation requests captured before reactive CloseOpenedChain");
 		Assert.AreEqual(AnimationRequestType.PopUpBatch, root.animationRequests[0].type, "First request should be PopUpBatch");
 		Assert.AreEqual(AnimationRequestType.MoveToBottomBatch, root.animationRequests[1].type, "Second request should be MoveToBottomBatch");
 
-		// Assert: slime is at bottom
 		Assert.AreEqual(slime, CombatManager.combinedDeckZone[0], "Slime should be at deck bottom");
 	}
 }

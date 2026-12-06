@@ -34,7 +34,6 @@ public class NetClientBatchATests
 		if (config != null) UnityEngine.Object.DestroyImmediate(config);
 	}
 
-	// --- DTO round-trips ---
 
 	[Test]
 	public void DeckUploadRequest_RoundTrip_KeepsFieldsAndCasing()
@@ -113,7 +112,6 @@ public class NetClientBatchATests
 		StringAssert.Contains("\"enemySource\":{\"server\":6,\"local\":2,\"pool\":1}", json);
 	}
 
-	// --- ServerConfig ---
 
 	[Test]
 	public void BaseUrl_FollowsEnvironmentAndTrimsTrailingSlash()
@@ -127,7 +125,6 @@ public class NetClientBatchATests
 		Assert.AreEqual("http://8.153.150.197", config.BaseUrl);
 	}
 
-	// --- Switch matrix: a disabled kind is never captured (plan §3.1) ---
 
 	[Test]
 	public void Enqueue_MasterSwitchOff_NeverQueues()
@@ -165,7 +162,6 @@ public class NetClientBatchATests
 		Assert.AreEqual("/api/runs", UploadOutbox.EndpointFor(NetUploadKind.RunRecord));
 	}
 
-	// --- Outbox queue semantics (plan §2.3) ---
 
 	[Test]
 	public void Enqueue_PersistsAcrossReload()
@@ -198,7 +194,6 @@ public class NetClientBatchATests
 		Assert.IsFalse(File.Exists(outboxPath));
 	}
 
-	// --- PlayerIdentity ---
 
 	[Test]
 	public void Register_UsernameTooShort_FailsSynchronouslyWithoutNetwork()

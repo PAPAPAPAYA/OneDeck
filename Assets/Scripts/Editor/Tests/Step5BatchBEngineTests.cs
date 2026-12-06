@@ -68,7 +68,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		AddCard(true, "B", "B", 0, false);
 		AddCard(true, "C", "C", 0, false);
 		AddCard(true, "D", "D", 0, false);
-		CombatManager.combinedDeckZone.Add(mill); // source card at the deck top; startIndex = millIndex - 1
+		CombatManager.combinedDeckZone.Add(mill);
 
 		var bury = CreateEffect<BuryEffect>(mill);
 		EffectChainManager.MakeANewEffectRecorder(mill, bury.gameObject);
@@ -87,9 +87,9 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		AddCard(true, "F3", "C", 1, true);
 		AddCard(true, "F4", "D", 1, true);
 		AddCard(true, "F5", "E", 1, true);
-		CombatManager.combinedDeckZone.Add(CreateCard(false, "EnemyTopFiller")); // enemy: never in the friendly bury pool
-		ValueTrackerManager.ownerCardsBuriedCountRef.value = 1; // my cards buried
-		ValueTrackerManager.enemyCardsBuriedCountRef.value = 2; // enemy cards buried (any burier): must NOT drain
+		CombatManager.combinedDeckZone.Add(CreateCard(false, "EnemyTopFiller"));
+		ValueTrackerManager.ownerCardsBuriedCountRef.value = 1;
+		ValueTrackerManager.enemyCardsBuriedCountRef.value = 2;
 
 		var bury = CreateEffect<BuryEffect>(decimation);
 		EffectChainManager.MakeANewEffectRecorder(decimation, bury.gameObject);
@@ -446,9 +446,9 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		var puppeteer = CreateCard(true, "Puppeteer");
 		var startCard = CreateCard(true, "StartCard");
 		startCard.GetComponent<CardScript>().isStartCard = true;
-		var nonCreature = AddCard(true, "CurseOnly", "J", 0, false); // grave: no creature, so no attack
+		var nonCreature = AddCard(true, "CurseOnly", "J", 0, false);
 		CombatManager.combinedDeckZone.Add(startCard);
-		var deathrattleCard = AddCard(true, "DeathrattleGuy", "D", 0, false); // living zone, carries the 遗言 tag
+		var deathrattleCard = AddCard(true, "DeathrattleGuy", "D", 0, false);
 		deathrattleCard.GetComponent<CardScript>().myTags.Add(EnumStorage.Tag.DeathRattle);
 
 		var effect = CreateEffect<GravePuppeteerEffect>(puppeteer);
@@ -513,7 +513,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		AddCard(true, "G2", "B", 0, false);
 		CombatManager.combinedDeckZone.Add(startCard);
 		var enemyCurse = CreateCard(false, "Curse", "JU_ON");
-		enemyCurse.GetComponent<CardScript>().attackGrowth = 5; // prior enhancements
+		enemyCurse.GetComponent<CardScript>().attackGrowth = 5;
 		CombatManager.combinedDeckZone.Add(enemyCurse);
 
 		ValueTrackerManager.curseAttackOverrideOwnerThisRoundRef.value = 1;
@@ -564,7 +564,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(startCard);
 		AddCard(true, "F1", "A", 1, true);
 		AddCard(true, "F2", "B", 1, true);
-		AddCard(false, "Enemy", "E", 1, true); // enemy must not be buried
+		AddCard(false, "Enemy", "E", 1, true);
 
 		var effect = CreateEffect<MassSacrificeEffect>(sacrificeCard);
 		effect.buryEngine = CreateEffect<BuryEffect>(sacrificeCard);

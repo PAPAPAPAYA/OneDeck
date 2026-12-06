@@ -15,12 +15,10 @@ using System.Text;
 [System.Serializable]
 public class BudgetTripReport
 {
-	// ---- identity / reproduction ----
 	public string DeckA = "";
 	public string DeckB = "";
 	public int Seed;
 
-	// ---- loop evidence: the flag criterion ----
 	public bool ArrangementCycleTripped;
 	public uint TripHash;
 	public int TripCount;
@@ -39,12 +37,10 @@ public class BudgetTripReport
 	/// <summary>Criterion v2 (§26): combined-deck size captured at the tripping round's start.</summary>
 	public int TripRoundStartPool;
 
-	// ---- engine budget evidence (L0 "can't finish") ----
 	public bool RoundForceClearUsed;
 	public bool BudgetCapConcluded;
 	public int PeakCascadeDepth;
 
-	// ---- shape ----
 	public int Iterations;
 	public int TotalReveals;
 	public int Rounds;
@@ -52,7 +48,6 @@ public class BudgetTripReport
 	public int PeakRevealsInOneRound;
 	public int PeakPoolSize;
 
-	// ---- outcome ----
 	public bool EnemyDied;
 	public bool OwnerDied;
 	public int OwnerHpFinal;

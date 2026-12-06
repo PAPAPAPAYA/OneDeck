@@ -126,7 +126,6 @@ public class PhaseFlightPlannerTests
 		// Back down: combat anchor world -> shop page home (plane 12.12 above shop origin).
 		var atShop = PhaseFlightPlanner.HudHomeAtPage(new Vector3(0f, 24.24f, 0f), 0f, 12.12f);
 		Assert.AreEqual(12.12f, atShop.y, Tol);
-		// Plane already at the page: identity.
 		var identity = PhaseFlightPlanner.HudHomeAtPage(new Vector3(5f, 6f, 7f), 12.12f, 12.12f);
 		Assert.AreEqual(6f, identity.y, Tol);
 	}
@@ -136,10 +135,10 @@ public class PhaseFlightPlannerTests
 	{
 		// 2026-11-29 entrance spawn clamp (above group: enemy tail + Start Card). The bound
 		// is evaluated per spawn against the CURRENT rig Y — staggered spawns fire mid-flight.
-		float margin = PhaseFlightPlanner.PxToWorld(200f, PageH); // default spawnViewportMarginDemoPx
+		float margin = PhaseFlightPlanner.PxToWorld(200f, PageH);
 		// Factory slides (1200 px ≈ 19.65 wu) already clear the landing viewport top
 		// (24.24 + 6.06): the clamp is a no-op and must not move the spawn.
-		float deep = 19.49f + PhaseFlightPlanner.PxToWorld(1200f, PageH); // lowest enemy tail slot + factory slide
+		float deep = 19.49f + PhaseFlightPlanner.PxToWorld(1200f, PageH);
 		Assert.AreEqual(deep, PhaseFlightPlanner.ClampSpawnYAbove(deep, 24.24f, Ortho, margin), 1e-3f);
 		// Small-slide config (400 px ≈ 6.55 wu): the low-tail spawn (26.04) sits INSIDE the
 		// landing viewport top (33.58 with margin) -> clamped to rigTop + margin.

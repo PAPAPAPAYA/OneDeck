@@ -210,7 +210,6 @@ public class TransferStatusEffectEffectTests : HeadlessCombatTestFixture
 	{
 		var sourceCard = CreateCard(true, "Transferer");
 		var friendly1 = CreateCard(true, "Friendly1");
-		// No Power on friendly
 		CombatManager.combinedDeckZone.Add(friendly1);
 
 		var transfer = CreateEffect<TransferStatusEffectEffect>(sourceCard);

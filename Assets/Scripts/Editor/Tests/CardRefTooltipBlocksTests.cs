@@ -102,7 +102,6 @@ public class CardRefTooltipBlocksTests
 		_transient.Clear();
 	}
 
-	// ---------- helpers ----------
 
 	private static GameObject LoadPrefab(string path)
 	{
@@ -300,7 +299,6 @@ public class CardRefTooltipBlocksTests
 		return new UnityEngine.Object[] { riftPrefab, riftTypeId };
 	}
 
-	// ---------- 1-3: the pure resolution rule ----------
 
 	[Test]
 	public void DescReferencesCard_BareName_Matches()
@@ -331,7 +329,6 @@ public class CardRefTooltipBlocksTests
 		Assert.IsFalse(CardRefTooltipBlocks.DescReferencesCard("生成信徒", string.Empty));
 	}
 
-	// ---------- 4-6: database + text builders ----------
 
 	[Test]
 	public void Database_Singleton_LoadsRiftAndCurseEntries()
@@ -378,7 +375,6 @@ public class CardRefTooltipBlocksTests
 		CardScript rift = RiftScript();
 		CardScript hive = LoadCardScript(RelicHivePath);
 
-		// titleFormat wraps the bare display name.
 		var formatDb = ScriptableObject.CreateInstance<CardTooltipDatabaseSO>();
 		_transient.Add(formatDb);
 		formatDb.entries.Add(new CardTooltipDatabaseSO.Entry { cardPrefab = rift.gameObject });
@@ -389,7 +385,6 @@ public class CardRefTooltipBlocksTests
 		Assert.AreEqual("<b>[信徒]</b>\n" + rift.cardDesc, CardRefTooltipBlocks.BuildCardRefText(hive, formatDb), "titleFormat");
 		Assert.AreEqual(BelieverName, CardRefTooltipBlocks.GetTitle(null, formatDb.entries[0]), "null db still yields the bare name");
 
-		// bodyColor wraps the body text.
 		var colorDb = ScriptableObject.CreateInstance<CardTooltipDatabaseSO>();
 		_transient.Add(colorDb);
 		colorDb.entries.Add(new CardTooltipDatabaseSO.Entry { cardPrefab = rift.gameObject });
@@ -400,14 +395,12 @@ public class CardRefTooltipBlocksTests
 		Assert.AreEqual("<b>" + BelieverName + "</b>\n" + bodyColor.OpenTag + rift.cardDesc + "</color>",
 			CardRefTooltipBlocks.BuildCardRefText(hive, colorDb), "bodyColor");
 
-		// descriptionOverride replaces the body.
 		colorDb.entries[0].descriptionOverride = ScriptableObject.CreateInstance<StringSO>();
 		_transient.Add(colorDb.entries[0].descriptionOverride);
 		colorDb.entries[0].descriptionOverride.value = "override";
 		Assert.AreEqual("<b>" + BelieverName + "</b>\n" + bodyColor.OpenTag + "override</color>",
 			CardRefTooltipBlocks.BuildCardRefText(hive, colorDb), "descriptionOverride");
 
-		// Null guards: Resolve with null card / null db, and an entry with null cardPrefab.
 		Assert.IsEmpty(CardRefTooltipBlocks.Resolve(null, colorDb), "null card");
 		Assert.IsEmpty(CardRefTooltipBlocks.Resolve(hive, null), "null db");
 		var brokenDb = ScriptableObject.CreateInstance<CardTooltipDatabaseSO>();
@@ -417,7 +410,6 @@ public class CardRefTooltipBlocksTests
 		Assert.IsEmpty(CardRefTooltipBlocks.BuildCardRefText(hive, brokenDb), "null cardPrefab entry yields no block");
 	}
 
-	// ---------- 7-9: gold + wiring over the real 4.0 pool ----------
 
 	[Test]
 	public void Resolve_CardPool_ExactHitSet()
@@ -536,7 +528,6 @@ public class CardRefTooltipBlocksTests
 		}
 	}
 
-	// ---------- 10-11: TooltipContent composition ----------
 
 	[Test]
 	public void TooltipContent_CardRefTextMatchesComposition_AllPool()
@@ -583,7 +574,6 @@ public class CardRefTooltipBlocksTests
 		Assert.IsEmpty(ContentField(tokenContent, "CardRefText"), "the RIFT token does not reference itself");
 	}
 
-	// ---------- 13-17: real two-label layout ----------
 
 	[Test]
 	public void ApplyContent_BothTexts_ShowsBothLabelsAndPositiveGap()

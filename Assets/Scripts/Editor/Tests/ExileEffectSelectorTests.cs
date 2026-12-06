@@ -195,7 +195,7 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		var riftSO = CreateScriptableObject<StringSO>();
 		riftSO.value = "RIFT";
 		effect.cardTypeIDSO = riftSO; // wire the legacy StringSO (a fresh component has none)
-		effect.targetSelector.typeIDFilter = "OTHER"; // hostile config must be dead
+		effect.targetSelector.typeIDFilter = "OTHER";
 		effect.targetSelector.side = CardSelector.SelectorSide.Enemy;
 
 		effect.ExileMyCardsWithTypeID(1);
@@ -204,7 +204,6 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 			"legacy path reads the StringSO (RIFT), not the serialized spec");
 	}
 
-	// ---------- Real-prefab flip ----------
 
 	[Test]
 	public void PrefabFlip_RIFT_MONSTER_ExileMyCardsWithTypeID()
@@ -217,13 +216,11 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		var rift = FriendlyCard("Rift", "RIFT");
 		var other = FriendlyCard("Other", "OTHER");
 
-		// Round 1: legacy (StringSO = RIFT).
 		CombatManager.combinedDeckZone = new List<GameObject> { start, rift, other };
 		effect.ExileMyCardsWithTypeID(1);
 		CollectionAssert.AreEquivalent(new[] { "StartCard", "Other" }, CombatManager.combinedDeckZone.Select(c => c.name).ToList(),
 			"legacy: the RIFT card is exiled");
 
-		// Round 2: flip with the mirrored spec (cardTypeIDSO.value → typeIDFilter, §3.3 mapping).
 		CombatManager.combinedDeckZone = new List<GameObject> { start, rift, other };
 		effect.useTargetSelector = true;
 		var spec = new CardSelector();

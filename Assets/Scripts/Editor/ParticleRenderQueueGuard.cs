@@ -17,7 +17,6 @@ class ParticleRenderQueueGuard : AssetPostprocessor
 	const int RequiredQueue = 3050;
 	const float RequiredQueueOffset = 600f;
 
-	/// <summary>Protected material names (without extension).</summary>
 	static readonly HashSet<string> GuardedMaterials = new HashSet<string>
 	{
 		"Mat_Wisp",

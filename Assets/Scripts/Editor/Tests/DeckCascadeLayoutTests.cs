@@ -128,7 +128,6 @@ public class DeckCascadeLayoutTests
 			layoutParams = DefaultParams
 		};
 
-		// Front card (unity index count-1, cascadeIndex 0) sits exactly at the anchor.
 		Vector3 front = DeckPositionCalculator.CalculatePositionAtIndex(count - 1, count, basePos, 0.1f, 0.05f, 0.01f, config);
 		Assert.AreEqual(basePos.x, front.x, PosEpsilon, "front x at anchor");
 		Assert.AreEqual(basePos.y, front.y, PosEpsilon, "front y at anchor");
@@ -138,14 +137,12 @@ public class DeckCascadeLayoutTests
 		Assert.Less(deep.x, basePos.x, "default direction sweeps left");
 		Assert.Greater(deep.y, basePos.y, "default direction sweeps up (Y-flip applied, never upside-down)");
 
-		// Flipping direction.x mirrors X exactly; Y unchanged.
 		config.direction = new Vector2(1f, 1f);
 		Vector3 mirrored = DeckPositionCalculator.CalculatePositionAtIndex(0, count, basePos, 0.1f, 0.05f, 0.01f, config);
 		Assert.AreEqual(2f * basePos.x - deep.x, mirrored.x, PosEpsilon, "direction.x mirror");
 		Assert.AreEqual(deep.y, mirrored.y, PosEpsilon, "direction.x mirror keeps y");
 		Assert.Greater(mirrored.x, basePos.x, "mirrored direction sweeps right");
 
-		// Z formula is unchanged: basePos.z - zOffset * index.
 		Assert.AreEqual(basePos.z, deep.z, PosEpsilon, "z at index 0");
 		Assert.AreEqual(basePos.z - 0.01f * (count - 1), front.z, PosEpsilon, "z at top index");
 	}
@@ -215,7 +212,6 @@ public class DeckCascadeLayoutTests
 	{
 		var offsets = DeckCascadeLayout.ComputeOffsets(20, DefaultParams, PxToWorld);
 
-		// t=0 pins the front card, t=1 pins the deepest card.
 		Assert.AreEqual(offsets[0], DeckCascadeLayout.ComputeOffsetAtCurveT(20, 0f, DefaultParams, PxToWorld), "t=0");
 		Assert.AreEqual(offsets[19], DeckCascadeLayout.ComputeOffsetAtCurveT(20, 1f, DefaultParams, PxToWorld), "t=1");
 
@@ -225,7 +221,6 @@ public class DeckCascadeLayoutTests
 		Assert.AreEqual(expectedMid.x, actualMid.x, ScaleEpsilon, "t=0.5 x");
 		Assert.AreEqual(expectedMid.y, actualMid.y, ScaleEpsilon, "t=0.5 y");
 
-		// Out-of-range t clamps to the walk ends.
 		Assert.AreEqual(offsets[0], DeckCascadeLayout.ComputeOffsetAtCurveT(20, -0.5f, DefaultParams, PxToWorld), "t<0 clamps");
 		Assert.AreEqual(offsets[19], DeckCascadeLayout.ComputeOffsetAtCurveT(20, 1.5f, DefaultParams, PxToWorld), "t>1 clamps");
 	}

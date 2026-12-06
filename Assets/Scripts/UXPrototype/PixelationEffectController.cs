@@ -38,7 +38,6 @@ public class PixelationEffectController : MonoBehaviour
 		_me = this;
 	}
 
-	/// <summary>Enable/disable the pixelation pass on every renderer that has it.</summary>
 	public void SetEnabled(bool value)
 	{
 		_enabled = value;

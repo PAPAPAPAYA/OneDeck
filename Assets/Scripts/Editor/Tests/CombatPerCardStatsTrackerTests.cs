@@ -206,7 +206,7 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 	[Test]
 	public void EmptyCardTypeID_FallsBackToGameObjectName()
 	{
-		var card = CreateCard(true, "NamelessCard").GetComponent<CardScript>(); // cardTypeID stays empty
+		var card = CreateCard(true, "NamelessCard").GetComponent<CardScript>();
 
 		_tracker.RecordTrigger(card);
 
@@ -255,7 +255,7 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 		var copyA = CreateCard(true, "FireImp A", "fire_imp");
 		var copyB = CreateCard(true, "FireImp B", "fire_imp");
 		var enemyCard = CreateCard(false, "Spider", "spider");
-		var startCard = CreateStartCard(); // neutral: no row even with pre-creation
+		var startCard = CreateStartCard();
 
 		_tracker.RegisterDeckComposition(new List<GameObject> { copyA, copyB, enemyCard, startCard });
 
@@ -406,7 +406,6 @@ public class ResultStatsPanelTests : HeadlessCombatTestFixture
 		Assert.AreEqual(1, playerContent.childCount, "Player half holds the player-created row");
 		Assert.AreEqual(1, enemyContent.childCount, "Enemy half holds the enemy-created row");
 
-		// Header: Card + one cell per registry column
 		var header = root.transform.Find("Body/Halves/Half_Player/Header");
 		Assert.IsNotNull(header);
 		Assert.AreEqual(1 + CombatStatRegistry.GetColumnsSorted().Count, header.childCount);
@@ -456,7 +455,6 @@ public class ResultStatsPanelTests : HeadlessCombatTestFixture
 		var playerContent = FindPanelContent("Half_Player");
 		Assert.IsNotNull(playerContent);
 
-		// Cell order per row: 0=Card, 1=damage column
 		var bigNameCell = playerContent.GetChild(0).GetChild(0).GetComponentInChildren<TMPro.TextMeshProUGUI>();
 		Assert.AreEqual("Big (2)", bigNameCell.text, "2+ initial-deck copies show the count suffix");
 		var bigDmgCell = playerContent.GetChild(0).GetChild(1).GetComponentInChildren<TMPro.TextMeshProUGUI>();

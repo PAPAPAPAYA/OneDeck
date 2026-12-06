@@ -150,7 +150,6 @@ public static class CardRefTooltipBlocks
 		return sb.ToString();
 	}
 
-	/// <summary>Overload using the Resources singleton CardTooltipDatabaseSO.Me.</summary>
 	public static string BuildCardRefText(CardScript card)
 	{
 		return BuildCardRefText(card, CardTooltipDatabaseSO.Me);

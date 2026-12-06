@@ -23,8 +23,6 @@ public class CombatInfoDisplayerDeltaCommitTests : HeadlessCombatTestFixture
 		InfoDisplayer.onHpDisplayCommitted += (isOwner, hpLoss, newDisplayed) =>
 			committed.Add((isOwner ? "player" : "enemy") + ":" + hpLoss + "->" + newDisplayed);
 
-		// Hit 1 (parent, on reveal): preHit 25 -> hp 23. Snapshot then immediate commit
-		// (its animation played before the second click).
 		InfoDisplayer.SnapshotHpDisplay(EnemyStatus, 25);
 		EnemyStatus.hp = 23;
 		InfoDisplayer.CommitHpDisplay(EnemyStatus, 2);
@@ -32,17 +30,17 @@ public class CombatInfoDisplayerDeltaCommitTests : HeadlessCombatTestFixture
 
 		// Chain 2 logic order: ghost reactive hit (23->22) snapshots BEFORE the
 		// parent's second hit (22->20), but playback order is parent first.
-		InfoDisplayer.SnapshotHpDisplay(EnemyStatus, 23); // ghost, logic order first
+		InfoDisplayer.SnapshotHpDisplay(EnemyStatus, 23);
 		EnemyStatus.hp = 22;
-		InfoDisplayer.SnapshotHpDisplay(EnemyStatus, 22); // parent hit 2
+		InfoDisplayer.SnapshotHpDisplay(EnemyStatus, 22);
 		EnemyStatus.hp = 20;
 
 		Assert.IsTrue(InfoDisplayer.HasPendingHpDisplay(false), "Display frozen while hits pending");
 		Assert.AreEqual(23, InfoDisplayer.GetDisplayedEnemyHp(), "Frozen on preHit of the batch");
 
-		InfoDisplayer.CommitHpDisplay(EnemyStatus, 2); // parent's animation lands first
+		InfoDisplayer.CommitHpDisplay(EnemyStatus, 2);
 		Assert.AreEqual(21, InfoDisplayer.GetDisplayedEnemyHp(), "Parent hit commits its own 2, not the ghost's 1");
-		InfoDisplayer.CommitHpDisplay(EnemyStatus, 1); // ghost's animation lands second
+		InfoDisplayer.CommitHpDisplay(EnemyStatus, 1);
 		Assert.AreEqual(20, InfoDisplayer.GetDisplayedEnemyHp(), "Ghost hit commits its own 1");
 
 		Assert.IsFalse(InfoDisplayer.HasPendingHpDisplay(false), "All hits committed");
@@ -79,7 +77,7 @@ public class CombatInfoDisplayerDeltaCommitTests : HeadlessCombatTestFixture
 
 		InfoDisplayer.SnapshotHpDisplay(OwnerStatus, 50);
 		InfoDisplayer.SnapshotHpDisplay(EnemyStatus, 50);
-		EnemyStatus.hp = 46; // logic-phase damage resolves immediately
+		EnemyStatus.hp = 46;
 		InfoDisplayer.CommitHpDisplay(EnemyStatus, 4);
 
 		Assert.AreEqual(46, InfoDisplayer.GetDisplayedEnemyHp(), "Enemy commit applied");
@@ -142,7 +140,7 @@ public class CombatInfoDisplayerDeltaCommitTests : HeadlessCombatTestFixture
 		}, OwnerStatus);
 
 		EffectChainManager.MakeANewEffectRecorder(cardA, hpaA.gameObject);
-		hpaA.DecreaseTheirHp(); // outer hit 2 (25->23), nested ghost hit 1 (23->22)
+		hpaA.DecreaseTheirHp();
 
 		Assert.AreEqual(22, EnemyStatus.hp, "Outer 2 + nested 1 resolved in logic");
 		Assert.AreEqual(25, InfoDisplayer.GetDisplayedEnemyHp(),

@@ -2,21 +2,15 @@ using System;
 using DG.Tweening;
 using UnityEngine;
 
-/// <summary>
-/// Card Move Type
-/// </summary>
 public enum CardMoveType
 {
-	ToTop,          // Move to top of deck (last card)
-	ToBottom,       // Move to bottom of deck (first card)
-	ToIndex,        // Move to specified index
-	ToPosition,     // Move to specified world position
-	ToGrave,        // Move to graveyard (destroy position)
+	ToTop,
+	ToBottom,
+	ToIndex,
+	ToPosition,
+	ToGrave,
 }
 
-/// <summary>
-/// Card Move Config
-/// </summary>
 [Serializable]
 public class CardMoveConfig
 {
@@ -24,17 +18,16 @@ public class CardMoveConfig
 	public int targetIndex;                    // Used when ToIndex
 	public Vector3? customTarget;              // Used when ToPosition
 	public bool useArc = true;                 // Whether to use arc trajectory
-	public Transform arcMidpoint;              // Arc midpoint (use showPos if null)
-	public float duration = 0.5f;              // Animation duration
-	public Ease ease = Ease.InOutQuad;         // Ease type
-	public bool destroyAfterMove = false;      // Whether to destroy after move
-	public Action onComplete;                  // Animation complete callback
+	public Transform arcMidpoint;
+	public float duration = 0.5f;
+	public Ease ease = Ease.InOutQuad;
+	public bool destroyAfterMove = false;
+	public Action onComplete;
 	public Action onStart;                     // Animation start callback
-	public Vector3? targetScaleOverride;       // Optional landing scale override (e.g. cascade scale for ToPosition moves); null = default by moveType
-	public float apexZOffset = 0f;             // Extra z added to the arc apex so batch cards keep a strict z order there (VISUAL-FIX 2026-08-29)
-	public float startDelay = 0f;               // Seconds before the move sequence starts; staggers batch launches (VISUAL-FIX 2026-08-29)
+	public Vector3? targetScaleOverride;
+	public float apexZOffset = 0f;
+	public float startDelay = 0f;
 	
-	// Convenient constructors
 	public static CardMoveConfig ToTop(float duration = 0.5f, bool useArc = true, Action onComplete = null)
 	{
 		return new CardMoveConfig 

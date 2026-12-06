@@ -57,9 +57,6 @@ public class CardTriggerOrderTests
 	[Test]
 	public void BuildInstantiationOrder_ConfiguredCardsInstantiateAfterUnconfigured_InDescendingTriggerOrder()
 	{
-		// Deck order: TRAINER(0), FILLER(1), BANNER(2). BANNER has the bigger triggerOrder so it
-		// must instantiate earlier than TRAINER (later instantiation triggers earlier), and both
-		// must instantiate after the unconfigured FILLER.
 		var deck = new List<GameObject>
 		{
 			CreateDeckCard("RELIC_TRAINER"),
@@ -83,7 +80,6 @@ public class CardTriggerOrderTests
 		};
 		var config = CreateConfig(("OTHER_CARD", 20), ("SOME_CARD", 10));
 
-		// FILLER first; then OTHER_CARD(20) before the two SOME_CARD copies (tie keeps deck order).
 		CollectionAssert.AreEqual(new[] { 2, 3, 0, 1 }, CardTriggerOrderManager.BuildInstantiationOrder(deck, config));
 	}
 

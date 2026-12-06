@@ -47,7 +47,6 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 		return cs;
 	}
 
-	// ---------- write gates ----------
 
 	[Test]
 	public void ModifyAttack_GatedOnMaskedCards_LeavesLedgerZero()
@@ -76,7 +75,6 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 		Assert.AreEqual(4, cs.GetAttack(), "Plain settlement absorbs the buff");
 	}
 
-	// ---------- ApplyAttackCore gate ----------
 
 	[Test]
 	public void ApplyAttackCore_OnMaskedTarget_IsLoggedImmuneNoOp()
@@ -137,7 +135,6 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 		Assert.IsTrue(log.GetRenderedText().Contains("给予"), "Grant line logged");
 	}
 
-	// ---------- grant pool pre-exclusion ----------
 
 	[Test]
 	public void GiveAttackToXFriendly_PreExcludesMaskedCards()
@@ -158,7 +155,6 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 		Assert.AreEqual(2, plain.attackGrowth, "Plain card receives the grant");
 	}
 
-	// ---------- drain pool pre-exclusion ----------
 
 	[Test]
 	public void ConsumeRandomEnemyCardsAttack_PreExcludesMaskedCards()
@@ -177,7 +173,6 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 		Assert.AreEqual(0, masked.attackGrowth, "Masked ledger still 0");
 	}
 
-	// ---------- GRAVE_ROBBER snapshot ledger clear ----------
 
 	[Test]
 	public void GraveRobberSnapshot_ClearsPreSnapshotLedger()

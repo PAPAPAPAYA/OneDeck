@@ -113,7 +113,6 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		return card;
 	}
 
-	// ---------- Selector path goldens ----------
 
 	[Test]
 	public void SelectorPath_ReviveMyCards_GraveSideFactionParity()
@@ -147,7 +146,6 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		Assert.AreSame(tagged, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1],
 			"*WithTag entries pass the serialized tagFilter through");
 
-		// Same deck reset; the plain entry strips tags — the only grave card qualifies anyway.
 		CombatManager.combinedDeckZone = new List<GameObject> { tagged, start };
 		effect.ReviveMyCards(1);
 		Assert.AreSame(tagged, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1],
@@ -277,7 +275,6 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var source = CreateCard(true, "Source");
 		var effect = CreateReviverOn(source, useSelector: false);
 		effect.sortBy = ReviveEffect.ReviveSortBy.MaxAttack;
-		// Hostile selector config must be dead while the switch is off:
 		effect.targetSelector.sort = CardSelector.SelectorSort.MinAttack;
 		effect.targetSelector.side = CardSelector.SelectorSide.Enemy;
 
@@ -287,7 +284,6 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 			"legacy path reads sortBy (max attack, friendly) and ignores targetSelector entirely");
 	}
 
-	// ---------- Real-prefab parity ----------
 
 	[Test]
 	public void PrefabFlip_ELITE_REVIVER_BehaviorParity()
@@ -298,13 +294,11 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var strong = CreatureCard("Strong", 1, 2);
 		var start = CreateStartCard();
 
-		// Round 1: legacy path (creature + onlyEnhanced → only Strong is revivable).
 		CombatManager.combinedDeckZone = new List<GameObject> { weak, strong, start };
 		effect.ReviveMyCards(1);
 		Assert.AreSame(strong, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1],
 			"legacy: only the enhanced creature is revivable");
 
-		// Round 2: flip the switch with a mirrored spec; bump the round to reopen oncePerRound.
 		CombatManager.combinedDeckZone = new List<GameObject> { weak, strong, start };
 		CombatManager.roundNumRef.value++;
 		effect.useTargetSelector = true;

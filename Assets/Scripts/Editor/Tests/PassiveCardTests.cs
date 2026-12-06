@@ -84,7 +84,6 @@ public class PassiveCardTests : HeadlessCombatTestFixture
 		var deck = RunShuffle(new List<GameObject> { passive, live });
 		Assert.AreSame(passive, deck[0]);
 
-		// Round 2: the Start Card gets revealed again (move it back to the reveal zone)
 		deck.Remove(_start);
 		CombatManager.revealZone = _start;
 		EffectChainManager.MakeANewEffectRecorder(_start, _shuffle.gameObject);
@@ -103,7 +102,6 @@ public class PassiveCardTests : HeadlessCombatTestFixture
 
 		var deck = RunShuffle(new List<GameObject> { live1, passive, live2 });
 
-		// Simulate reveal cycles: pop the top card, put it back at index 0 (the reveal flow)
 		for (int i = 0; i < 8; i++)
 		{
 			var top = deck[deck.Count - 1];
@@ -215,7 +213,7 @@ public class PassiveCardTests : HeadlessCombatTestFixture
 		listener.@event = GameEventStorage.onAnyCardBuried;
 		listener.response = new UnityEvent();
 		listener.response.AddListener(() => fired++);
-		GameEventStorage.onAnyCardBuried.RegisterListener(listener); // Edit Mode skips OnEnable
+		GameEventStorage.onAnyCardBuried.RegisterListener(listener);
 
 		GameEventStorage.onAnyCardBuried.Raise();
 		GameEventStorage.onAnyCardBuried.Raise();
@@ -242,10 +240,8 @@ public class PassiveCardTests : HeadlessCombatTestFixture
 		listener.@event = GameEventStorage.onFriendlyCardBuried;
 		listener.response = new UnityEvent();
 		listener.response.AddListener(container.InvokeEffectEventVoid);
-		GameEventStorage.onFriendlyCardBuried.RegisterListener(listener); // Edit Mode skips OnEnable
+		GameEventStorage.onFriendlyCardBuried.RegisterListener(listener);
 
-		// UnityEventTools defaults to RuntimeOnly, which UnityEvent.Invoke skips in Edit Mode
-		// tests. EditorAndRuntime exercises the same path here and still fires in play mode.
 		container.effectEvent.SetPersistentListenerState(0, UnityEngine.Events.UnityEventCallState.EditorAndRuntime);
 
 		// No pre-opened recorder here: pre-opening one with the container GO would trip the

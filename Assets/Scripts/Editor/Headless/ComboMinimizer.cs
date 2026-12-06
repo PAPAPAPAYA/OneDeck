@@ -68,14 +68,6 @@ public static class ComboMinimizer
 {
 	public const int DefaultMaxRuns = 400;
 
-	/// <summary>
-	/// Minimize a deck to a 1-minimal looping subset.
-	/// </summary>
-	/// <exception cref="System.ArgumentException">
-	/// Thrown when <paramref name="seeds"/> is null or empty. Seed 0 is the no-override sentinel,
-	/// so falling back to it would derive the combat seed from UnityEngine.Random via Rng.RunSeed
-	/// and make the multi-seed stability predicate nondeterministic.
-	/// </exception>
 	public static MinimizeResult Minimize(DeckSO deck, IList<int> seeds, int dummySize, int dummyHp,
 		RunBudgetSim.Options options = null, int maxRuns = DefaultMaxRuns)
 	{

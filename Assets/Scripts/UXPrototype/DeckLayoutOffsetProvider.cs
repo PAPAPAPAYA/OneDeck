@@ -14,9 +14,6 @@ public class DeckLayoutOffsetProvider
 	public Vector3 PositionOffsetRange { get; set; }
 	public Vector3 RotationOffsetRange { get; set; }
 
-	/// <summary>
-	/// Generate and store a new random offset for the given card.
-	/// </summary>
 	public void AssignOffset(CardPhysObjScript card)
 	{
 		if (card == null) return;
@@ -33,9 +30,6 @@ public class DeckLayoutOffsetProvider
 			Random.Range(-RotationOffsetRange.z, RotationOffsetRange.z)
 		);	}
 
-	/// <summary>
-	/// Get the cached position offset for a card, generating one if missing.
-	/// </summary>
 	public Vector3 GetPositionOffset(CardPhysObjScript card)
 	{
 		if (card == null) return Vector3.zero;
@@ -46,9 +40,6 @@ public class DeckLayoutOffsetProvider
 		return _positionOffsets[card];
 	}
 
-	/// <summary>
-	/// Get the cached rotation offset for a card, generating one if missing.
-	/// </summary>
 	public Quaternion GetRotationOffset(CardPhysObjScript card)
 	{
 		if (card == null) return Quaternion.identity;
@@ -59,9 +50,6 @@ public class DeckLayoutOffsetProvider
 		return Quaternion.Euler(_rotationOffsets[card]);
 	}
 
-	/// <summary>
-	/// Re-randomize offsets for all provided cards.
-	/// </summary>
 	public void RandomizeAll(IEnumerable<CardPhysObjScript> cards)
 	{
 		foreach (var card in cards)
@@ -70,9 +58,6 @@ public class DeckLayoutOffsetProvider
 		}
 	}
 
-	/// <summary>
-	/// Remove a single card's offset (e.g. when the physical card is destroyed).
-	/// </summary>
 	public void RemoveOffset(CardPhysObjScript card)
 	{
 		if (card == null) return;
@@ -80,9 +65,6 @@ public class DeckLayoutOffsetProvider
 		_rotationOffsets.Remove(card);
 	}
 
-	/// <summary>
-	/// Clear all stored offsets.
-	/// </summary>
 	public void Clear()
 	{
 		_positionOffsets.Clear();

@@ -112,7 +112,7 @@ public class OpponentSelectReservationTests
 		OpponentDeckCache.ConsumeCandidate(3, 1);
 		saver.PopulateEnemyDeckBySessionNumber();
 
-		saver.PopulateEnemyDeckBySessionNumber();  // the idempotent second pass
+		saver.PopulateEnemyDeckBySessionNumber();
 
 		Assert.AreEqual(1, enemyDeck.deck.Count);
 		Assert.AreEqual(fakeCard, enemyDeck.deck[0]);

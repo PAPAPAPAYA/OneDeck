@@ -71,7 +71,6 @@ public class HPAlterEffectTests : HeadlessCombatTestFixture
 		hpa.DecreaseTheirHp();
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// baseDmg 3 + Power 1 = 4 damage
 		Assert.AreEqual(96, EnemyStatus.hp, "Power should add +1 damage");
 	}
 
@@ -161,7 +160,7 @@ public class HPAlterEffectTests : HeadlessCombatTestFixture
 	[Test]
 	public void DecreaseTheirHp_BasedOnLostHp_CalculatesCorrectly()
 	{
-		OwnerStatus.hp = 60; // lost 40 hp
+		OwnerStatus.hp = 60;
 		var card = CreateCard(true, "Attacker");
 		var hpa = CreateEffect<HPAlterEffect>(card);
 		hpa.baseDmg = CreateScriptableObject<IntSO>();
@@ -171,7 +170,6 @@ public class HPAlterEffectTests : HeadlessCombatTestFixture
 		hpa.DecreaseTheirHp_BasedOnLostHp(0);
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// (100 - 60) / 2 = 20 extra damage
 		Assert.AreEqual(80, EnemyStatus.hp, "Damage should be based on lost HP / 2");
 	}
 
@@ -197,7 +195,6 @@ public class HPAlterEffectTests : HeadlessCombatTestFixture
 		hpa.DecreaseTheirHp_BasedOnInfectedCardsOwned(0);
 		EffectChainManager.Me.CloseOpenedChain();
 
-		// 2 infected cards = 2 extra damage
 		Assert.AreEqual(98, EnemyStatus.hp, "Should deal damage equal to infected card count");
 	}
 

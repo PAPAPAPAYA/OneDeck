@@ -43,11 +43,11 @@ public class DamageFloaterTimelineTests
 	{
 		float[,] combos =
 		{
-			{ 0.38f, 0.45f, 0.36f }, // demo defaults
-			{ 0.1f, 0f, 0.1f },      // slider minimums
-			{ 1f, 2f, 2f },          // slider maximums
-			{ 0f, 0f, 0f },          // degenerate
-			{ 0.5f, 0f, 0.25f },     // no hold
+			{ 0.38f, 0.45f, 0.36f },
+			{ 0.1f, 0f, 0.1f },
+			{ 1f, 2f, 2f },
+			{ 0f, 0f, 0f },
+			{ 0.5f, 0f, 0.25f },
 		};
 		for (int i = 0; i < combos.GetLength(0); i++)
 		{

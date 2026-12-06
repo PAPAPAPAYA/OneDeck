@@ -8,7 +8,6 @@ public class ShopCardView : MonoBehaviour
 {
 	private CardPhysObjScript _cardPhysObj;
 
-	// Card enlarge related
 	private Vector3 _originalPosition;
 	private Vector3 _originalScale;
 	private bool _isEnlarged = false;
@@ -29,7 +28,7 @@ public class ShopCardView : MonoBehaviour
 	private Collider2D _hoverCollider;
 	private Camera _hoverCamera;
 
-	// Grounded-element pinning (完全分离, 2026-10-01): while the face is off its rest spot
+	// Grounded-element pinning (full separation, 2026-10-01): while the face is off its rest spot
 	// for a face-only reason, grounded elements stay world-pinned at their rest spots (the
 	// button's own "hit target never moves" invariant, extended to the card). The price
 	// button pins through BOTH the hover lift AND the enlarge preview — the tag is a table
@@ -93,9 +92,6 @@ public class ShopCardView : MonoBehaviour
 	[Tooltip("Hide the price print (set for stacked duplicate copies; only the base card of a stack shows price)")]
 	public bool suppressPriceDisplay = false;
 
-	/// <summary>
-	/// Update price display, only shown in Shop Phase.
-	/// </summary>
 	private void UpdatePriceDisplay()
 	{
 		// Start cards / face-less prefabs never build a FlipRoot — no price button there.
@@ -486,7 +482,7 @@ public class ShopCardView : MonoBehaviour
 	/// tested against the REST-pose retention rect every frame instead. Two release flavors:
 	/// another owner took the target (enlarge / manager gone) → silent release, the pinned
 	/// elements reattach and ride; transient gates or the cursor leaving (incl. the price
-	/// button claiming the cursor — 完全分离: hovering the tag drops the card) → settle home.
+	/// button claiming the cursor — full separation: hovering the tag drops the card) → settle home.
 	/// </summary>
 	private void UpdateHoverLift()
 	{
@@ -514,7 +510,7 @@ public class ShopCardView : MonoBehaviour
 		ReassertLiftedPose();
 	}
 
-	/// <summary>True while the cursor is on the price button — the tag owns the interaction and the card settles back home (完全分离).</summary>
+	/// <summary>True while the cursor is on the price button — the tag owns the interaction and the card settles back home (full separation).</summary>
 	private bool PriceButtonOwnsCursor()
 	{
 		return _priceButton != null && _priceButton.gameObject.activeInHierarchy && _priceButton.IsPointerOver;
@@ -700,9 +696,6 @@ public class ShopCardView : MonoBehaviour
 		_hoverBase = newSlotPosition;
 	}
 
-	/// <summary>
-	/// Enlarge card.
-	/// </summary>
 	private void EnlargeCard()
 	{
 		if (_enlargeCooldown > 0) return;
@@ -766,9 +759,6 @@ public class ShopCardView : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Restore card to original state.
-	/// </summary>
 	public void RestoreCard()
 	{
 		if (!_isEnlarged) return;
@@ -784,7 +774,6 @@ public class ShopCardView : MonoBehaviour
 		// Take the pinned preview tooltip down with the modal (no-op when the card had no
 		// type/tag info and nothing was pinned).
 		CardTagTooltip.UnpinFor(_cardPhysObj);
-		// Debug.Log("[ShopCardView] Card restored: " + (_cardPhysObj.cardImRepresenting != null ? _cardPhysObj.cardImRepresenting.gameObject.name : "null"));
 	}
 
 	/// <summary>
@@ -833,9 +822,6 @@ public class ShopCardView : MonoBehaviour
 
 	#endregion
 
-	/// <summary>
-	/// Try to purchase this card.
-	/// </summary>
 	private void TryPurchase()
 	{
 		if (ShopManager.me != null)
@@ -844,9 +830,6 @@ public class ShopCardView : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Try to sell this card.
-	/// </summary>
 	private void TrySell()
 	{
 		if (ShopManager.me == null || _cardPhysObj.cardImRepresenting == null) return;
@@ -858,9 +841,6 @@ public class ShopCardView : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Get the index of this card in player deck.
-	/// </summary>
 	private int GetPlayerCardIndex()
 	{
 		if (ShopManager.me == null || _cardPhysObj.cardImRepresenting == null) return -1;

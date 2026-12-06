@@ -86,7 +86,6 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		return card;
 	}
 
-	// ---------- Bury selector path ----------
 
 	[Test]
 	public void BurySelector_MyCards_IncludePassives_LiveDeckOnly()
@@ -99,7 +98,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var source = CreateCard(true, "Source");
 		var effect = CreateBuryOn(source, useSelector: true);
 
-		effect.BuryMyCards(3); // bury the whole friendly live pool
+		effect.BuryMyCards(3);
 
 		var deck = CombatManager.combinedDeckZone;
 		Assert.AreEqual(4, deck.Count);
@@ -267,7 +266,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		var l1 = CreatureCard("L1", 1);
 		var l2 = CreatureCard("L2", 1);
-		var source = CreatureCard("Source", 2); // attack = 2 → amount 2
+		var source = CreatureCard("Source", 2);
 		var l3 = CreatureCard("L3", 1);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { g1, start, l1, l2, source, l3 });
 		var effect = CreateBuryOn(source, useSelector: true);
@@ -290,7 +289,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, f1, e1 });
 		var source = CreateCard(true, "Source");
 		var effect = CreateBuryOn(source, useSelector: false);
-		effect.targetSelector.side = CardSelector.SelectorSide.Enemy; // hostile config must be dead
+		effect.targetSelector.side = CardSelector.SelectorSide.Enemy;
 
 		effect.BuryMyCards(1);
 
@@ -301,7 +300,6 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 			"legacy path reads legacy filters only (random friendly pick)");
 	}
 
-	// ---------- Stage selector path ----------
 
 	[Test]
 	public void StageSelector_MyCards_TopExcluded()
@@ -336,13 +334,11 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		Assert.That(topAfterTokens.GetComponent<CardScript>().isMinion, Is.True,
 			"StageMyTokens = minionMode Only: the staged card must be a minion (random pick among the two, so assert the kind)");
 
-		// StageAllFriendlyMinion with a typeID param: only the RIFT minion is staged (KeepOrder).
 		CombatManager.combinedDeckZone = new List<GameObject> { start, minionRift, minionOther, normal };
 		effect.StageAllFriendlyMinion("RIFT");
 		var deck = CombatManager.combinedDeckZone;
 		Assert.AreSame(minionRift, deck[3], "typeID param narrows to the RIFT minion");
 
-		// Empty param = no typeID filter: both minions staged in pool order.
 		CombatManager.combinedDeckZone = new List<GameObject> { start, minionRift, minionOther, normal };
 		effect.StageAllFriendlyMinion("");
 		deck = CombatManager.combinedDeckZone;
@@ -402,14 +398,13 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, a, b });
 		var source = CreateCard(true, "Source");
 		var effect = CreateStageOn(source, useSelector: false);
-		effect.targetSelector.minionMode = CardSelector.SelectorMinion.Only; // hostile config must be dead
+		effect.targetSelector.minionMode = CardSelector.SelectorMinion.Only;
 
 		effect.StageMyCards(1);
 
 		Assert.AreSame(a, CombatManager.combinedDeckZone[2], "legacy path stages the non-top friendly card");
 	}
 
-	// ---------- Real-prefab flips ----------
 
 	[Test]
 	public void PrefabFlip_RIFT_GUIDE_4_0_BuryMyCards()
@@ -422,12 +417,10 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var creature = CreatureCard("Creature", 1);
 		var phenomenon = CreatureCard("Phenomenon", 1, EnumStorage.CardType.None);
 
-		// Round 1: legacy.
 		CombatManager.combinedDeckZone = new List<GameObject> { start, creature, phenomenon };
 		effect.BuryMyCards(1);
 		Assert.AreSame(phenomenon, CombatManager.combinedDeckZone[0], "legacy: only the phenomenon card qualifies");
 
-		// Round 2: flip with the mirrored spec.
 		CombatManager.combinedDeckZone = new List<GameObject> { start, creature, phenomenon };
 		effect.useTargetSelector = true;
 		effect.targetSelector = MirrorBurySpec(effect, CardSelector.SelectorSide.Friendly,
@@ -446,7 +439,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		var eLow = CreateCard(false, "ELow"); eLow.GetComponent<CardScript>().printedAttack = 1;
 		var eHigh = CreateCard(false, "EHigh"); eHigh.GetComponent<CardScript>().printedAttack = 3;
-		var fX = CreatureCard("FX", 9); // friendly high attack must be ignored (enemy side)
+		var fX = CreatureCard("FX", 9);
 
 		CombatManager.combinedDeckZone = new List<GameObject> { start, eLow, eHigh, fX };
 		effect.BuryCardWithMaxAttack();
@@ -495,7 +488,6 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		Assert.AreSame(fLow, CombatManager.combinedDeckZone[3], "flipped: same card staged");
 	}
 
-	// ---------- helpers ----------
 
 	private BuryEffect CreateBuryOn(GameObject sourceCard, bool useSelector)
 	{

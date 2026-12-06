@@ -13,7 +13,6 @@ public static class OpponentKeyCardSelector
 {
 	public const int KeyCardCount = 3;
 
-	/// <summary>Pure selection over resolved card scripts; returns display order.</summary>
 	public static List<CardScript> Select(List<CardScript> deckCards, int count = KeyCardCount)
 	{
 		var result = new List<CardScript>();

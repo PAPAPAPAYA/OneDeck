@@ -3,17 +3,6 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>
-/// Pins RunBudgetSim (plans/plan-infinity-detection-2026-09-17.md §2, §10 P1) against the
-/// sample decks the plan's §13/§15 acceptance work already characterised, plus the property the
-/// abstraction exists for: reproducibility under a fixed seed (attribution replays the same
-/// pairing and isolates it against a dummy, which is only meaningful if the seed pins the run).
-/// Independent cross-check: ArrangementCycleDetectorTests and InfiniteDeckTerminationTests run
-/// the same specimens through the test fixture's own driver. Two implementations agreeing is
-/// the point — do not "unify" them without keeping one as the other's check.
-/// Deliberately NOT derived from HeadlessCombatTestFixture: the whole purpose of the rig is to
-/// work outside that fixture, so deriving here would hide exactly the failure this guards.
-/// </summary>
 public class RunBudgetSimTests
 {
 	private const string DeckFolder = "Assets/SORefs/Decks/test decks/chain tests/4.0";
@@ -132,7 +121,6 @@ public class RunBudgetSimTests
 			"repeat-count evidence must be present: " + report.Summary);
 	}
 
-	// ---- fixtures ----
 
 	private DeckSO LoadSampleDeck(string assetName)
 	{
@@ -141,7 +129,6 @@ public class RunBudgetSimTests
 		return deck;
 	}
 
-	//// <summary>
 	/// A real enemy deck carrying ONE JU_ON - the reachable maximum (plan §17). Lives only for
 	/// the test, hence a runtime-created DeckSO rather than an asset.
 	/// </summary>

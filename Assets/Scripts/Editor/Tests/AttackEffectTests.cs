@@ -14,7 +14,7 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		var card = CreateCard(true, "Attacker");
 		var cs = card.GetComponent<CardScript>();
 		cs.printedAttack = 3;
-		cs.extraAttackTimes = 1; // 2 segments total
+		cs.extraAttackTimes = 1;
 		var atk = CreateEffect<AttackEffect>(card);
 
 		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
@@ -140,7 +140,7 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		var card = CreateCard(true, "Attacker");
 		var cs = card.GetComponent<CardScript>();
 		cs.printedAttack = 2;
-		cs.extraAttackTimes = 1; // 2 segments
+		cs.extraAttackTimes = 1;
 		var atk = CreateEffect<AttackEffect>(card);
 
 		int attackCount = 0;
@@ -175,7 +175,7 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		var card = CreateCard(true, "SelfAttacker");
 		var cs = card.GetComponent<CardScript>();
 		cs.printedAttack = 3;
-		cs.extraAttackTimes = 1; // 2 segments
+		cs.extraAttackTimes = 1;
 		var atk = CreateEffect<AttackEffect>(card);
 
 		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
@@ -204,7 +204,7 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		var card = CreateCard(true, "Attacker");
 		var cs = card.GetComponent<CardScript>();
 		cs.printedAttack = 2;
-		cs.extraAttackTimes = 1; // 2 segments
+		cs.extraAttackTimes = 1;
 		var atk = CreateEffect<AttackEffect>(card);
 
 		int attackCount = 0;
@@ -226,7 +226,7 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		var attacker = CreateCard(true, "Attacker");
 		var cs = attacker.GetComponent<CardScript>();
 		cs.printedAttack = 2;
-		cs.extraAttackTimes = 1; // 2 segments
+		cs.extraAttackTimes = 1;
 		var atk = CreateEffect<AttackEffect>(attacker);
 
 		var reactor = CreateCard(true, "Reactor");

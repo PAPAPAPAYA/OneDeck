@@ -11,7 +11,6 @@ public class VisualsCallTests : HeadlessCombatTestFixture
 		var card = CreateCard(true, "StageCard");
 		var other = CreateCard(true, "OtherCard");
 		var target = CreateCard(true, "TargetCard");
-		// Target must NOT be at top (index != Count-1) to be eligible for staging
 		CombatManager.combinedDeckZone.Add(other);
 		CombatManager.combinedDeckZone.Add(target);
 
@@ -33,7 +32,6 @@ public class VisualsCallTests : HeadlessCombatTestFixture
 		var card = CreateCard(true, "BuryCard");
 		var other = CreateCard(false, "OtherCard");
 		var target = CreateCard(false, "TargetCard");
-		// Target must NOT be at bottom (index != 0) to be eligible for burying
 		CombatManager.combinedDeckZone.Add(target);
 		CombatManager.combinedDeckZone.Add(other);
 

@@ -41,7 +41,7 @@ public class OpponentKeyCardSelectorTests
 	public void DedupesByTypeId_KeepingHighestDisplayPriority()
 	{
 		CardScript rareA = MakeCard("A", EnumStorage.Rarity.Rare);
-		MakeCard("A", EnumStorage.Rarity.Uncommon);  // duplicate typeID: one slot only
+		MakeCard("A", EnumStorage.Rarity.Uncommon);
 		CardScript commonB = MakeCard("B", EnumStorage.Rarity.Common);
 
 		List<CardScript> picked = OpponentKeyCardSelector.Select(
@@ -51,7 +51,7 @@ public class OpponentKeyCardSelectorTests
 		Assert.AreEqual("A", picked[0].cardTypeID);
 		Assert.AreEqual("B", picked[1].cardTypeID);
 		Assert.AreEqual(EnumStorage.Rarity.Rare, picked[0].rarity);
-		Assert.AreSame(rareA, picked[0]);  // the rare copy wins the display slot
+		Assert.AreSame(rareA, picked[0]);
 	}
 
 	[Test]

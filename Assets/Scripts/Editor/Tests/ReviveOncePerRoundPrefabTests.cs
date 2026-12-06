@@ -107,7 +107,6 @@ public class ReviveOncePerRoundPrefabTests
 			"攻击;每回合一次,复活 <b>1</b> 张tag为[<tag:Believer>]的友方卡");
 	}
 
-	// ------------------------------------------------ 2026-09-20 second wave
 
 	[Test]
 	public void SpiritCaller_Gated2()

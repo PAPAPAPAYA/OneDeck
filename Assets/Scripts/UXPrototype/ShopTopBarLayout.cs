@@ -25,7 +25,6 @@ public static class ShopTopBarLayout
 	private const float FallbackHpDisplayViewportY = 0.81f;
 	public const float FallbackHpDisplayShopScale = 0.74f;
 
-	/// <summary>Camera.main's ortho size with the shipping fallback (canvas-side reads).</summary>
 	public static float MainOrthoSize
 	{
 		get

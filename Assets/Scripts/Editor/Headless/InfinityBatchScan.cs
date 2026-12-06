@@ -55,7 +55,6 @@ public static class InfinityBatchScan
 	public const int ScanGuardTotal = 400;
 	public const int ScanMinimizerMaxRuns = 120;
 
-	// ------------------------------------------------------------------ inputs
 
 	[Serializable]
 	public class DumpedDeck
@@ -89,7 +88,6 @@ public static class InfinityBatchScan
 		public bool AlreadyFlagged;
 	}
 
-	// ------------------------------------------------------------------ output
 
 	[Serializable]
 	public class DeckResult
@@ -147,7 +145,6 @@ public static class InfinityBatchScan
 		public List<DeckResult> decks = new List<DeckResult>();
 	}
 
-	// ------------------------------------------------------------------ entry points
 
 	/// <summary>
 	/// Interactive entry point. Report only — it never posts anything; run
@@ -201,7 +198,6 @@ public static class InfinityBatchScan
 		}
 	}
 
-	// ------------------------------------------------------------------ core
 
 	/// <summary>
 	/// Scans the candidates (null = both default sources). Pure computation plus a report file;
@@ -378,7 +374,6 @@ public static class InfinityBatchScan
 		}
 	}
 
-	// ------------------------------------------------------------------ sources
 
 	/// <summary>Server dump first, then the local recorded decks. Missing inputs are warnings, not failures.</summary>
 	public static List<Candidate> LoadDefaultCandidates(List<string> warnings)
@@ -471,7 +466,6 @@ public static class InfinityBatchScan
 		return candidates;
 	}
 
-	// ------------------------------------------------------------------ card prefab map
 
 	/// <summary>
 	/// cardTypeID -> prefab, scanning every card prefab in the project. There is no reusable
@@ -502,7 +496,6 @@ public static class InfinityBatchScan
 		return map;
 	}
 
-	// ------------------------------------------------------------------ report output
 
 	private static string ProjectRoot()
 	{
@@ -618,7 +611,6 @@ public static class InfinityBatchScan
 		return string.Join("|", sorted.ToArray());
 	}
 
-	// ------------------------------------------------------------------ ring traces
 
 	/// <summary>
 	/// One deck's loop made readable: the minimal set, the reveal sequence, and the shortest

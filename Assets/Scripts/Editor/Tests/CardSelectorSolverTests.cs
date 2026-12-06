@@ -35,7 +35,6 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		CollectionAssert.AreEqual(expected, pool.Select(c => c.name).ToList(), "pool order: " + string.Join(",", pool.Select(c => c.name)));
 	}
 
-	// ---------- Zone membership / Start Card boundary ----------
 
 	[Test]
 	public void Zone_GraveSide_And_DeckSide_SplitAtStartCard()
@@ -95,7 +94,7 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		var live = CreateCard(true, "Live");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, live });
-		RevealTopCard(); // pops Live into revealZone — deck-external candidate (IndexOf == -1)
+		RevealTopCard();
 
 		int sci;
 		var graveSpec = Spec(); graveSpec.zone = CardSelector.SelectorZone.GraveSide;
@@ -108,7 +107,6 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		AssertPool(new[] { "Live" }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, includeSpec, out sci));
 	}
 
-	// ---------- Fixed exclusion block ----------
 
 	[Test]
 	public void ExcludeNeutral_TogglesStartCardInOut()
@@ -185,7 +183,6 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		AssertPool(new[] { "Source", "Other" }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec, out sci));
 	}
 
-	// ---------- Faction ----------
 
 	[Test]
 	public void Side_Friendly_Enemy_Both()
@@ -205,7 +202,6 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		AssertPool(new[] { "My", "Their" }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec, out sci));
 	}
 
-	// ---------- Predicates ----------
 
 	[Test]
 	public void CreatureFilter_FourCardTypeBuckets()
@@ -309,7 +305,6 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		AssertPool(new[] { "Tagged", "Untagged" }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec, out sci));
 	}
 
-	// ---------- Sort ----------
 
 	[Test]
 	public void Sort_MaxAttack_MinAttack_KeepOrder()
@@ -359,7 +354,6 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		AssertOrder(new List<string> { "Low", "High" }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec, out sci));
 	}
 
-	// ---------- includeRevealZone ----------
 
 	[Test]
 	public void IncludeRevealZone_AppendsWithDedup_AndAppliesFilters()
@@ -367,7 +361,7 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		var live = CreateCard(true, "Live");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, live });
-		RevealTopCard(); // pops Live into revealZone
+		RevealTopCard();
 
 		var spec = Spec(); spec.zone = CardSelector.SelectorZone.Anywhere; spec.includeRevealZone = true;
 		int sci;
@@ -440,7 +434,7 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		var l1 = CreateCard(true, "L1");
 		var l2 = CreateCard(true, "L2");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, l1, l2 });
-		var revealed = RevealTopCard(); // pops L2; walk must start at the new top (L1)
+		var revealed = RevealTopCard();
 
 		var spec = Spec();
 		var pool = CardSelectorSolver.WalkFromSource(CombatManager.combinedDeckZone, revealed, spec, 5, 0, passiveSourceStartsFromTop: false);

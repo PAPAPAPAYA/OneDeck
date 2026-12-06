@@ -302,7 +302,6 @@ public class ResultStatsPanel : MonoBehaviour
 		titleElement.flexibleHeight = 0f;
 		CreateText(titleGo.transform, FactionLabel(faction), FactionColor(faction), TextAlignmentOptions.Center, true);
 
-		// Header row: Card + one cell per registry column
 		var headerGo = new GameObject("Header", typeof(RectTransform));
 		headerGo.transform.SetParent(halfGo.transform, false);
 		var headerElement = headerGo.AddComponent<LayoutElement>();
@@ -311,7 +310,6 @@ public class ResultStatsPanel : MonoBehaviour
 		ConfigureRowLayout(headerGo);
 		BuildRowCells(headerGo.transform, "Card", null, true, null);
 
-		// Scroll view below the header, taking the half's remaining height
 		var scrollGo = new GameObject("ScrollView", typeof(RectTransform));
 		scrollGo.transform.SetParent(halfGo.transform, false);
 		var scrollElement = scrollGo.AddComponent<LayoutElement>();

@@ -370,12 +370,12 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		//   world pill, and the shop -> combat flight lost its start point
 		//   Cause:    The player side was visible in every settled shop, and the old
 		//             ExitVisiblePhase always restored the COMBAT anchor — so the canvas copy
-		//             hovered over ShopPageHud, and when 离开商店 flipped the phase the glide
+		//             hovered over ShopPageHud, and when exit-shop flipped the phase the glide
 		//             started already home instead of from the shop top bar.
 		//   Affects:  HPNumericDisplayHorizontal player side (shop phase + shop->combat glide).
 		//   Regress:  Result -> Shop landing: canvas pill hides on the landing poll (the world
 		//             pill is the only one visible); it stays parked at the SHOP anchor while
-		//             hidden. 离开商店 / Space from a settled shop: canvas pill glides shop
+		//             hidden. exit-shop / Space from a settled shop: canvas pill glides shop
 		//             anchor -> combat anchor. Buy/sell HP utility in a settled shop: the WORLD
 		//             pill counts up/down; combat odometer/shake/pop untouched. Driver bypass
 		//             (config off / headless): same-frame hard cut, no glide.
@@ -517,7 +517,6 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 	}
 #endif
 
-	// ------------------------------------------------------------------ phases
 
 	// Silent sync to the current displayed values on entering a visible phase: no
 	// tweens, no effects, so the first frame never plays a phantom damage/heal.
@@ -545,7 +544,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		KillTween(ref _placementScaleTween);
 		displayRoot.gameObject.SetActive(false);
 		// 2026-09-21 world-scroll handoff: hiding in a SETTLED shop parks the pill at the SHOP
-		// anchor (not the combat anchor), so the next 离开商店 trigger finds the shared-element
+		// anchor (not the combat anchor), so the next exit-shop trigger finds the shared-element
 		// flight's start point at the shop top bar. Any other exit (combat end) keeps the
 		// combat-anchor restore, so the next combat entry finds the transform untouched even
 		// if a phase is skipped.
@@ -654,7 +653,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 					//   Cause:    SnapToCombatAnchor wrote the combat scale instantly while the
 					//             replaced mirror renders at ShopMirrorScale.canvasShopScale.
 					//   Affects:  HPNumericDisplayHorizontal.OnTravelEdge (player, both travels)
-					//   Regress:  离开商店: the pill starts at the mirror's size and grows into
+					//   Regress:  exit-shop: the pill starts at the mirror's size and grows into
 					//             the combat scale over the opening window — no size pop at the
 					//             band; Result->Shop: symmetric shrink into the band.
 					//   Related:  docs/PhaseTransition.md (HUD world flights), ShopMirrorScale
@@ -679,7 +678,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 					// Entrance (fix 2): slide DOWN in from enemySlide above; the world position
 					// keeps the pill outside the viewport until the camera's arrival, like the demo.
 					Vector3 to = PhaseFlightPlanner.HudHomeAtPage(SnapToCombatAnchor(), PhaseTransitionDriver.LandingPageY, CanvasPlaneY);
-					_selfRt.localScale = _combatScale; // was SnapToCombatAnchor's job before 2026-10-03
+					_selfRt.localScale = _combatScale;
 					_flight = EnsureFlight();
 					_flight.Begin(to + Vector3.up * SlideWorld(cfg), to, cfg.transDur, cfg);
 				}
@@ -811,7 +810,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 	{
 		if (currentRoot == null)
 		{
-			return; // Awake disabled the component for missing references.
+			return;
 		}
 		KillTween(ref _popTween);
 		KillTween(ref _rowGlideTween);
@@ -827,7 +826,6 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		_max.counting = false;
 	}
 
-	// ------------------------------------------------------------------ layout
 
 	// Row: [HP label] gap [current digits] gap [/] gap [max digits], centered on the
 	// displayRoot pivot (0.5, 0.5). Each digit group is a top-pivot box whose single
@@ -960,7 +958,6 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		return digits;
 	}
 
-	// ------------------------------------------------------------------ polling
 
 	// Per-side normal color from the palette ("HP Bar / Numeric" group).
 	private Color NormalColorValue => side == Side.Player ? GameColorPalette.HpNormalPlayerColor : GameColorPalette.HpNormalEnemyColor;
@@ -1037,7 +1034,6 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		return status != null ? Mathf.Max(1, status.hpMax) : 1;
 	}
 
-	// ------------------------------------------------------------------ counter
 
 	private void SetCounterTarget(CounterState counter, bool isCurrent, int value)
 	{
@@ -1115,7 +1111,6 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		return isCurrent ? _currentDigitStrips : _maxDigitStrips;
 	}
 
-	// ------------------------------------------------------------------ digit roll
 
 	private static int Canonical(int digit)
 	{
@@ -1340,7 +1335,6 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		}
 	}
 
-	// ------------------------------------------------------------------ effects
 
 	private void PlayShake(int damage)
 	{
@@ -1422,7 +1416,6 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		_rowGlideTween = ApplySpeed(glide);
 	}
 
-	// ------------------------------------------------------------------ helpers
 
 	private static void KillTween(ref Tween tween)
 	{
@@ -1442,7 +1435,6 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		return tween;
 	}
 
-	// ------------------------------------------------------------------ edit mode preview
 
 	// Edit Mode preview: mirrors the Awake layout math (same constants, same seam)
 	// and writes sample values so the real arrangement and digit sizes are visible

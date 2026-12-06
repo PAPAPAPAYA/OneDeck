@@ -42,7 +42,6 @@ public class AfterShuffleTimingTests : HeadlessCombatTestFixture
 		base.TearDown();
 	}
 
-	// Helper: invoke private RevealCards via reflection
 	private void InvokeRevealCards()
 	{
 		var method = typeof(CombatManager).GetMethod("RevealCards", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -50,7 +49,6 @@ public class AfterShuffleTimingTests : HeadlessCombatTestFixture
 		method.Invoke(CombatManager, null);
 	}
 
-	// Helper: setup post-shuffle state so Round Start path executes
 	private void SetupPostShuffleState()
 	{
 		CombatManager.revealZone = null;
@@ -72,12 +70,10 @@ public class AfterShuffleTimingTests : HeadlessCombatTestFixture
 		CombatManager.startCardPrefab = startCard;
 		CombatManager.GatherDecks();
 
-		// Simulate Start Card shuffle completion
 		SetupPostShuffleState();
 		CombatManager.SetRaiseAfterShuffleOnNextReveal(true);
 		CombatManager.captureStartCardRevealRoutineForTesting = true;
 
-		// Register afterShuffle listener
 		RegisterEventCallback(GameEventStorage.afterShuffle, () => _afterShuffleRaised = true);
 
 		InvokeRevealCards();
@@ -133,7 +129,6 @@ public class AfterShuffleTimingTests : HeadlessCombatTestFixture
 		Assert.IsTrue(_afterShuffleRaised, "afterShuffle should have been raised once the reveal boundary completes");
 		Assert.IsNotNull(CombatManager.pendingRecorderAutoPlay, "Auto-play enumerator should have been captured");
 
-		// Drive the captured coroutine to completion via the test runner
 		yield return CombatManager.pendingRecorderAutoPlay;
 
 		Assert.IsFalse(CombatManager.isPlayingEffectAnimations, "Flag should be false after auto-play completes");

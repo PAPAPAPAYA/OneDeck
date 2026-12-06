@@ -78,10 +78,10 @@ public class AttackResolverSourceTests : HeadlessCombatTestFixture
 		// Deck layout: index 0 = bottom (buried grave), start card at index 1,
 		// further cards above it — only cards BELOW the start card count as the grave.
 		CombatManager.combinedDeckZone.Clear();
-		AddDeckCard(true, "Buried", "A", 0);   // index 0 = below the start card (grave)
-		CombatManager.combinedDeckZone.Add(startCard); // index 1
-		AddDeckCard(true, "Top", "B", 0);      // index 2 — above the start card
-		AddDeckCard(false, "EnemyBuried", "C", 0); // index 3
+		AddDeckCard(true, "Buried", "A", 0);
+		CombatManager.combinedDeckZone.Add(startCard);
+		AddDeckCard(true, "Top", "B", 0);
+		AddDeckCard(false, "EnemyBuried", "C", 0);
 
 		var card = CreateCard(true, "Carrier");
 		var resolver = card.AddComponent<AttackResolverSource>();
@@ -97,7 +97,7 @@ public class AttackResolverSourceTests : HeadlessCombatTestFixture
 		AddDeckCard(true, "Rift1", "RIFT", 0);
 		AddDeckCard(true, "Rift2", "RIFT", 0);
 		AddDeckCard(true, "Other", "NOT_RIFT", 0);
-		AddDeckCard(false, "EnemyRift", "RIFT", 0); // enemy rift must not count
+		AddDeckCard(false, "EnemyRift", "RIFT", 0);
 
 		var card = CreateCard(true, "Carrier");
 		var resolver = card.AddComponent<AttackResolverSource>();
@@ -112,8 +112,8 @@ public class AttackResolverSourceTests : HeadlessCombatTestFixture
 	{
 		AddDeckCard(false, "Curse1", "JU_ON", 2);
 		AddDeckCard(false, "Curse2", "JU_ON", 3);
-		AddDeckCard(false, "Other", "X", 9); // non-curse enemy attack must not count
-		AddDeckCard(true, "MyCurse", "JU_ON", 8); // friendly curse must not count
+		AddDeckCard(false, "Other", "X", 9);
+		AddDeckCard(true, "MyCurse", "JU_ON", 8);
 
 		var card = CreateCard(true, "Carrier");
 		var resolver = card.AddComponent<AttackResolverSource>();
@@ -143,11 +143,11 @@ public class AttackResolverSourceTests : HeadlessCombatTestFixture
 		// ALMIGHTY: 墓地友方卡数 + 友方[次元裂缝]数 + 敌方[负面]攻击力总和
 		var startCard = CreateStartCard();
 		CombatManager.combinedDeckZone.Clear();
-		AddDeckCard(true, "Buried", "A", 0);    // grave friendly -> 1
+		AddDeckCard(true, "Buried", "A", 0);
 		CombatManager.combinedDeckZone.Add(startCard);
-		AddDeckCard(true, "Rift1", "RIFT", 0);  // rift -> 1
-		AddDeckCard(true, "Rift2", "RIFT", 0);  // rift -> 1
-		AddDeckCard(false, "Curse", "JU_ON", 3); // enemy negative -> 3
+		AddDeckCard(true, "Rift1", "RIFT", 0);
+		AddDeckCard(true, "Rift2", "RIFT", 0);
+		AddDeckCard(false, "Curse", "JU_ON", 3);
 
 		var card = CreateCard(true, "Almighty");
 		var resolver = card.AddComponent<AttackResolverSource>();

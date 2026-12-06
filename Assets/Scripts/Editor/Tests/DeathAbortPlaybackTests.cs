@@ -74,7 +74,6 @@ public class DeathAbortPlaybackTests : HeadlessCombatTestFixture
 		Assert.IsFalse(CombatManager.IsDeathVisuallyLanded,
 			"Logic HP 0 with displayed HP still 4 must NOT count as visually landed");
 
-		// The lethal hit's animation lands (its onHit commit) -> displayed HP hits 0.
 		InfoDisplayer.CommitHpDisplay(EnemyStatus, 4);
 		Assert.IsTrue(CombatManager.IsDeathVisuallyLanded,
 			"Displayed HP 0 after the lethal commit must count as visually landed");
@@ -140,8 +139,6 @@ public class DeathAbortPlaybackTests : HeadlessCombatTestFixture
 	{
 		var attacker = CreateCard(true, "Attacker");
 
-		// Two hits land on the frozen display (10 -> 8 -> 6); displayed HP stays above
-		// zero, so no checkpoint may cut anything and no lock clear may fire.
 		EnemyStatus.hp = 6;
 		InfoDisplayer.SnapshotHpDisplay(EnemyStatus, 10);
 		InfoDisplayer.SnapshotHpDisplay(EnemyStatus, 10);
@@ -181,8 +178,6 @@ public class DeathAbortPlaybackTests : HeadlessCombatTestFixture
 			var attacker = CreateCard(true, "Attacker");
 			var player = CreatePlayer();
 
-			// Dead enemy (logic HP 0): the root-loop checkpoint cuts the batch before
-			// the first yield, so the wrapper completes on the very first MoveNext.
 			EnemyStatus.hp = 0;
 			var deadRecorder = CreateGameObject("DeadRecorder").AddComponent<EffectRecorder>();
 			deadRecorder.animationRequests.Add(new AnimationRequest
@@ -203,7 +198,6 @@ public class DeathAbortPlaybackTests : HeadlessCombatTestFixture
 			Assert.AreEqual(attacksBefore, NullVisuals.playAttackAnimCalls,
 				"Logic-HP death (no display layer) must abort before any request plays");
 
-			// Alive enemy: the same setup plays through normally.
 			EnemyStatus.hp = 5;
 			var aliveRecorder = CreateGameObject("AliveRecorder").AddComponent<EffectRecorder>();
 			aliveRecorder.animationRequests.Add(new AnimationRequest

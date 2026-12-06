@@ -55,12 +55,10 @@ public class EffectChainTests : HeadlessCombatTestFixture
 		var effectB = CreateGameObject("EffectB");
 		effectB.transform.SetParent(card.transform);
 
-		// Open first chain
 		EffectChainManager.CheckShouldIStartANewChain(card, effectA);
 		EffectChainManager.MakeANewEffectRecorder(card, effectA);
 		Assert.AreEqual(1, EffectChainManager.openedEffectRecorders.Count, "First chain should be opened");
 
-		// Same card, different effect object -> should close old chain and start new
 		EffectChainManager.CheckShouldIStartANewChain(card, effectB);
 		Assert.AreEqual(0, EffectChainManager.openedEffectRecorders.Count, "Old chain should be closed");
 	}
@@ -76,7 +74,6 @@ public class EffectChainTests : HeadlessCombatTestFixture
 		EffectChainManager.MakeANewEffectRecorder(card, effectA);
 		Assert.AreEqual(1, EffectChainManager.openedEffectRecorders.Count, "First chain should be opened");
 
-		// Same card, same effect object -> should NOT close chain
 		EffectChainManager.CheckShouldIStartANewChain(card, effectA);
 		Assert.AreEqual(1, EffectChainManager.openedEffectRecorders.Count, "Chain should remain open for same effect object");
 	}

@@ -10,9 +10,9 @@ using UnityEngine.UI;
 /// wiring needed), anchors to the hovered card (right side by default, left
 /// side when the right would overflow the screen, vertically centered and
 /// clamped), and force-hides on phase change, card flip to face-down, or card
-/// destroy. First block is the card type — "[实体]/可攻击" or "[现象]/不可攻击"
+/// destroy. First block is the card type — "[creature]/attackable" or "[phenomenon]/non-attackable"
 /// — resolved via CardTypeTooltipDatabaseSO; types without a database entry
-/// (Token 衍生物) and the Start Card show no type block. Each visible tag then
+/// (token derivatives) and the Start Card show no type block. Each visible tag then
 /// gets a bold "[Tag]" title line followed by its explanation on the next
 /// line, from TagTooltipDatabaseSO (StringSO per tag); tags without a
 /// configured explanation show the title only. Last comes the card-reference
@@ -63,7 +63,7 @@ public class CardTagTooltip : MonoBehaviour
 
 	/// <summary>
 	/// Show the tooltip for the given card and PIN it: it stays visible (following the card)
-	/// until UnpinFor, even through hover end / cursor离开. Used by the enlarge preview modal.
+	/// until UnpinFor, even through hover end / cursor leave. Used by the enlarge preview modal.
 	/// No-op when the card has no content (no type block, no visible tag and no card-reference
 	/// block).
 	/// </summary>
@@ -138,13 +138,11 @@ public class CardTagTooltip : MonoBehaviour
 		return hasTypeBlock || hasVisibleTag ? sb.ToString() : string.Empty;
 	}
 
-	/// <summary>Null-safe overload resolving the hovered physical card to its CardScript.</summary>
 	private static string BuildTooltipText(CardPhysObjScript card)
 	{
 		return card != null ? BuildTooltipText(card.cardImRepresenting) : string.Empty;
 	}
 
-	/// <summary>Null-safe overload resolving the hovered physical card to its CardScript.</summary>
 	private static TooltipContent BuildTooltipContent(CardPhysObjScript card)
 	{
 		if (card == null) return default(TooltipContent);
@@ -166,7 +164,7 @@ public class CardTagTooltip : MonoBehaviour
 	/// <summary>
 	/// Type block for the hovered card: bold "[Name]" title from
 	/// CardTypeTooltipDatabaseSO, explanation on the next line. Skipped for the
-	/// Start Card and for card types without a database entry (Token 衍生物 —
+	/// Start Card and for card types without a database entry (token derivatives —
 	/// data-driven exclusion, 2026-09-14).
 	/// </summary>
 	private static bool TryAppendTypeBlock(CardScript card, StringBuilder sb)

@@ -47,7 +47,7 @@ public class AttackTimesGiverEffectTests : HeadlessCombatTestFixture
 		creature1.GetComponent<CardScript>().cardType = EnumStorage.CardType.Creature;
 		Assert.AreEqual(1, creature1.GetComponent<CardScript>().GetAttackTimes());
 
-		aura.value = 1; // BATTLE_HORN bump
+		aura.value = 1;
 		Assert.AreEqual(2, creature1.GetComponent<CardScript>().GetAttackTimes());
 
 		// Retroactive coverage: a creature created after the bump reads the same aura.
@@ -169,7 +169,7 @@ public class AttackTimesGiverEffectTests : HeadlessCombatTestFixture
 	[Test]
 	public void GiveRandomFriendlyCreatureAttackTimes_FizzlesOnEmptyPool()
 	{
-		var granter = CreateCard(true, "Granter"); // non-creature: the pool only holds creatures
+		var granter = CreateCard(true, "Granter");
 		var giver = CreateEffect<DefaultNamespace.Effects.AttackTimesGiverEffect>(granter);
 
 		Assert.DoesNotThrow(() => giver.GiveRandomFriendlyCreatureAttackTimes(1));

@@ -42,9 +42,6 @@ public static class BuildConfigValidator
 	public const string PlayerDefaultDeckRefPath = "Assets/SORefs/PlayerRefs/PlayerDefaultDeckRef.asset";
 	public const string SkipEnvVar = "ONEDECK_SKIP_CONFIG_CHECK";
 
-	/// <summary>
-	/// Runs every check and returns the full result list (passing and failing).
-	/// </summary>
 	public static List<CheckResult> RunAllChecks()
 	{
 		List<CheckResult> results = new List<CheckResult>();

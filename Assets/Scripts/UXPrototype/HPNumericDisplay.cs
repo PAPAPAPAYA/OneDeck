@@ -367,7 +367,6 @@ public class HPNumericDisplay : MonoBehaviour
 	}
 #endif
 
-	// ------------------------------------------------------------------ phases
 
 	// Silent sync to the current displayed values on combat entry: no tweens, no
 	// effects, so the first frame never plays a phantom damage/heal from defaults.
@@ -395,7 +394,7 @@ public class HPNumericDisplay : MonoBehaviour
 	{
 		if (currentRoot == null)
 		{
-			return; // Awake disabled the component for missing references.
+			return;
 		}
 		_zeroActive = false;
 		_lowPulsing = false;
@@ -424,7 +423,6 @@ public class HPNumericDisplay : MonoBehaviour
 		_max.counting = false;
 	}
 
-	// ------------------------------------------------------------------ layout
 
 	private void LayoutRoots()
 	{
@@ -466,7 +464,6 @@ public class HPNumericDisplay : MonoBehaviour
 		return digits;
 	}
 
-	// ------------------------------------------------------------------ polling
 
 	// Per-side normal color from the palette ("HP Bar / Numeric" group).
 	private Color NormalColorValue => side == Side.Player ? GameColorPalette.HpNormalPlayerColor : GameColorPalette.HpNormalEnemyColor;
@@ -498,7 +495,6 @@ public class HPNumericDisplay : MonoBehaviour
 		return status != null ? Mathf.Max(1, status.hpMax) : 1;
 	}
 
-	// ------------------------------------------------------------------ counter
 
 	private void SetCounterTarget(CounterState counter, bool isCurrent, int value)
 	{
@@ -600,7 +596,6 @@ public class HPNumericDisplay : MonoBehaviour
 		return isCurrent ? _currentDigitStrips : _maxDigitStrips;
 	}
 
-	// ------------------------------------------------------------------ digit roll
 
 	private static int Canonical(int digit)
 	{
@@ -820,7 +815,6 @@ public class HPNumericDisplay : MonoBehaviour
 		SetStripY(entry, entry.idx);
 	}
 
-	// ------------------------------------------------------------------ effects
 
 	private void PlayShake(int damage)
 	{
@@ -880,7 +874,6 @@ public class HPNumericDisplay : MonoBehaviour
 		}
 		divider.DOKill();
 		ApplySpeed(divider.DOColor(GameColorPalette.HpZeroGrayColor, stateColorFadeDuration));
-		// Drop through the divider while fading and shrinking.
 		_zeroDropSequence = DOTween.Sequence();
 		_zeroDropSequence.Append(currentRoot.DOAnchorPosY(_currentRootBasePos.y - zeroDropEm * _em, zeroDropDuration).SetEase(Ease.InCubic));
 		_zeroDropSequence.Join(_currentCanvasGroup.DOFade(0f, zeroDropDuration).SetEase(Ease.InCubic));
@@ -891,8 +884,6 @@ public class HPNumericDisplay : MonoBehaviour
 			{
 				return;
 			}
-			// Release the drop (snap back to the natural slot), then settle the gray
-			// "0" back in from slightly above.
 			currentRoot.localScale = Vector3.one;
 			currentRoot.anchoredPosition = _currentRootBasePos + new Vector2(0f, zeroSettleEm * _em);
 			_currentCanvasGroup.alpha = 0f;
@@ -900,7 +891,6 @@ public class HPNumericDisplay : MonoBehaviour
 			ApplySpeed(_currentCanvasGroup.DOFade(1f, zeroSettleDuration).SetEase(Ease.OutQuad));
 		});
 		ApplySpeed(_zeroDropSequence);
-		// Divider snap-flash x2.
 		float seg = zeroFlashDuration / 4f;
 		ApplySpeed(DOTween.Sequence()
 			.Append(divider.DOFade(0.15f, seg))
@@ -1020,7 +1010,6 @@ public class HPNumericDisplay : MonoBehaviour
 		ApplySpeed(divider.DOFade(1f, dividerGlideDuration).SetEase(Ease.OutQuad));
 	}
 
-	// ------------------------------------------------------------------ helpers
 
 	private static void KillTween(ref Tween tween)
 	{

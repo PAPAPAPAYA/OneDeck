@@ -255,7 +255,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 	[Tooltip("Enable PeelDeck focus animation during attack")]
 	public bool enablePeelDeck = true;
 
-	// Physical card list (synced with combined deck zone updates)
 	public List<GameObject> physicalCardsInDeck = new();
 	
 	// Physical card in reveal zone (stored separately to avoid confusion with deck)
@@ -265,7 +264,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 	private Dictionary<CardScript, GameObject> _cardScriptToPhysicalCache = new();
 	private bool _cardScriptCacheDirty = true;
 
-	// Deck focus runtime state
 	private bool _isDeckFocused = false;
 	private CardScript _currentFocusCard = null;
 	// Focused segment count (0 = not focused). While peel-focused, the layout seams
@@ -295,23 +293,16 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 	#region Responsibility 1: Update physical card list based on logical zone
 
-	/// <summary>
-	/// Move card from deck to reveal zone
-	/// </summary>
 	public void MovePhysicalCardToRevealZone(GameObject physicalCard, Action onComplete = null)
 	{
 		var physScript = physicalCard != null ? physicalCard.GetComponent<CardPhysObjScript>() : null;
 
-		// Debug.Log("[CombatUXManager] MovePhysicalCardToRevealZone physical=" + (physicalCard != null ? physicalCard.name : "null") + " deckCountBefore=" + physicalCardsInDeck.Count);
 		
-		// Remove from deck
 		physicalCardsInDeck.Remove(physicalCard);
 		InvalidateCardScriptCache();
 
-		// Store to reveal zone
 		physicalCardInRevealZone = physicalCard;
 
-		// Set reveal position
 		if (physScript != null)
 		{
 			// If card is playing special animation, set pending reveal zone move
@@ -377,13 +368,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		{
 			onComplete?.Invoke();
 		}
-		// Update positions of remaining cards in deck
 		UpdateAllPhysicalCardTargets();
 	}
 
-	/// <summary>
-	/// Wait for special animation to finish, then move card to reveal zone
-	/// </summary>
 	private System.Collections.IEnumerator MoveToRevealZoneWhenReady(CardPhysObjScript physScript)
 	{
 		float timeout = 2f;
@@ -435,7 +422,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		var physForFlip = physicalCard.GetComponent<CardPhysObjScript>();
 		if (physForFlip != null) physForFlip.SetFaceUp(false, true);
 
-		// Clear reveal zone reference
 		if (physicalCardInRevealZone == physicalCard)
 		{
 			physicalCardInRevealZone = null;
@@ -472,7 +458,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		physicalCardsInDeck.Remove(physicalCard);
 		physicalCardsInDeck.Insert(Mathf.Clamp(index, 0, physicalCardsInDeck.Count), physicalCard);
 		InvalidateCardScriptCache();
-		// Debug.Log("[CombatUXManager] MoveRevealedCardToBottom inserted " + physicalCard.name + " at index 0 deckCount=" + physicalCardsInDeck.Count);
 
 		var physScript = physicalCard.GetComponent<CardPhysObjScript>();
 
@@ -528,7 +513,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			Vector3 targetPos = DeckPositionCalculator.CalculatePositionAtIndex(
 				index, effectiveCount, physicalCardDeckPos.position, xOffset, yOffset, zOffset, BuildCascadeConfig(), BuildArcLoopConfig(), BuildFloatStackConfig());
 
-			// Apply per-card layout offset (scaled down for deep cascade cards)
 			if (physScript != null)
 			{
 				if (randomizeOffsetOnReturnFromReveal)
@@ -593,15 +577,11 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 		else
 		{
-			// showPos not configured, use normal animation
 			UpdateAllPhysicalCardTargets();
 			onComplete?.Invoke();
 		}
 	}
 
-	/// <summary>
-	/// Move the card currently in reveal zone back to bottom of deck.
-	/// </summary>
 	public void MoveRevealedCardToBottom(GameObject card, Action onComplete = null)
 	{
 		MoveRevealedCardToIndex(card, 0, onComplete);
@@ -631,11 +611,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 	#region Universal card move animation system
 
-	/// <summary>
-	/// Universal card move method - move card based on configuration
-	/// </summary>
-	/// <param name="logicalCard">Logical card GameObject</param>
-	/// <param name="config">Move config</param>
 	public void MoveCardWithAnimation(GameObject logicalCard, CardMoveConfig config)
 	{
 		if (logicalCard == null || config == null) return;
@@ -643,12 +618,10 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		var cardScript = logicalCard.GetComponent<CardScript>();
 		if (cardScript == null) return;
 
-		// Get physical card
 		BuildCardScriptToPhysicalDictionary();
 		var physicalCard = GetPhysicalCardFromLogicalCard(cardScript);
 		if (physicalCard == null)
 		{
-			// Debug.LogWarning("[CombatUXManager] MoveCardWithAnimation physicalCard NOT FOUND for " + logicalCard.name);
 			return;
 		}
 
@@ -669,12 +642,10 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		// Kill existing tweens from UpdateAllPhysicalCardTargets to prevent conflict with special animation
 		physScript.KillTweens();
 
-		// Calculate target position
 		Vector3 targetPosition;
 		switch (config.moveType)
 		{
 			case CardMoveType.ToTop:
-				// if reveal zone is me, move to reveal zone instead of deck top
 				if (combatManager.revealZone == physScript.cardImRepresenting.gameObject)
 				{
 					targetPosition = GetRevealZonePosition();
@@ -728,13 +699,10 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			arcMidpoint.z += config.apexZOffset;
 		}
 
-		// Callback: Animation start
 		config.onStart?.Invoke();
 
-		// Mark that special animation is playing
 		physScript.BeginSpecialAnimation(true);
 
-		// Block input during effect animation
 		BlockInput(this);
 
 		AnimationStateTracker.me?.RegisterAnimation();
@@ -742,7 +710,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		int actualPhysIndex = physicalCardsInDeck.IndexOf(physicalCard);
 		TestManager.Log("[CombatUXManager] MoveCardWithAnimation START logical=" + logicalCard.name + " moveType=" + config.moveType + " targetIndex=" + config.targetIndex + " targetPos=" + targetPosition + " physical=" + physicalCard.name + " actualPhysIndex=" + actualPhysIndex + " deckCount=" + physicalCardsInDeck.Count + " physCurrentPos=" + physicalCard.transform.position + " isPending=" + physScript.isPendingSlotIn);
 
-		// Create animation sequence
 		Sequence moveSequence = DOTween.Sequence();
 		float scaledDuration = CombatAnimationSpeed.ScaleDuration(config.duration);
 
@@ -763,7 +730,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 		else
 		{
-			// Straight trajectory
 			moveSequence.Append(
 				physicalCard.transform.DOMove(targetPosition, scaledDuration).SetEase(config.ease)
 			);
@@ -793,7 +759,7 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			case CardMoveType.ToIndex:
 				targetScale = GetDeckScaleAtIndex(config.targetIndex);
 				break;
-			default: // ToPosition
+			default:
 				targetScale = config.targetScaleOverride ?? physicalCardDeckSize;
 				break;
 		}
@@ -836,7 +802,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			{
 				physScript.SetTargetPosition(targetPosition);
 				physScript.SetTargetScale(targetScale);
-				// Apply deck layout rotation only when landing back in the deck
 				bool landingInRevealZone = combatManager.revealZone == physScript.cardImRepresenting.gameObject;
 				if (config.moveType != CardMoveType.ToGrave
 				    && config.moveType != CardMoveType.ToPosition
@@ -871,28 +836,18 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		moveSequence.Play();
 	}
 
-	/// <summary>
-	/// Move card to top of deck
-	/// </summary>
 	public void MoveCardToTop(GameObject logicalCard, float duration = 0.5f, bool useArc = true, Action onComplete = null)
 	{
 		MoveCardWithAnimation(logicalCard, CardMoveConfig.ToTop(duration, useArc, onComplete));
 	}
 
-	/// <summary>
-	/// Move card to bottom of deck
-	/// </summary>
 	public void MoveCardToBottom(GameObject logicalCard, float duration = 0.5f, bool useArc = true, Action onComplete = null)
 	{
 		MoveCardWithAnimation(logicalCard, CardMoveConfig.ToBottom(duration, useArc, onComplete));
 	}
 
-	/// <summary>
-	/// Move card to specified index position
-	/// </summary>
 	public void MoveCardToIndex(GameObject logicalCard, int index, float duration = 0.5f, bool useArc = true, Action onComplete = null, float apexZOffset = 0f, float startDelay = 0f)
 	{
-		// Debug.Log("[CombatUXManager] MoveCardToIndex called logical=" + (logicalCard != null ? logicalCard.name : "null") + " requestedIndex=" + index + " deckCount=" + physicalCardsInDeck.Count);
 		MoveCardWithAnimation(logicalCard, CardMoveConfig.ToIndex(index, duration, useArc, onComplete, apexZOffset, startDelay));
 	}
 
@@ -1078,7 +1033,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 		float scaledLaunchStagger = CombatAnimationSpeed.ScaleDuration(batchMoveStagger);
 
-		// Phase 1: Arc to pop-up peak (parallel)
 		for (int i = 0; i < totalCount; i++)
 		{
 			var logicalCard = logicalCards[i];
@@ -1106,7 +1060,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			peakPos.z += popUpZBoost;
 			Vector3 peakScale = GetPopUpPeakScale(physScript);
 
-			// Arc via the dynamic cascade midpoint (or legacy showPos fallback)
 			Sequence arcSeq = DOTween.Sequence();
 			float scaledDuration = CombatAnimationSpeed.ScaleDuration(duration);
 			float halfDuration = scaledDuration * 0.5f;
@@ -1124,11 +1077,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			}
 			else
 			{
-				// No arc midpoint source: straight line to peak
 				arcSeq.Append(physicalCard.transform.DOMove(peakPos, scaledDuration).SetEase(Ease.OutQuad));
 			}
 
-			// Dynamic arc: two-phase scale (current -> mid-arc display scale -> peak scale).
 			if (dynamicArc && arcMidScaleEnabled)
 			{
 				arcSeq.Insert(0f, physicalCard.transform.DOScale(GetArcMidScale(), halfDuration).SetEase(Ease.OutQuad));
@@ -1144,7 +1095,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 				phase1Done++;
 				if (phase1Done >= totalCount)
 				{
-					// All cards reached peak — start Phase 2
 					StartSlotInPhase();
 				}
 			});
@@ -1638,9 +1588,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 
 
-	/// <summary>
-	/// Re-randomize layout offsets for every card currently in the deck.
-	/// </summary>
 	private void RandomizeDeckLayoutOffsetsForAllCards()
 	{
 		for (int i = 0; i < physicalCardsInDeck.Count; i++)
@@ -1667,9 +1614,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			physScript.SetTargetRotation(GetFinalDeckRotationForCard(physScript));
 		}
 	}
-	/// <summary>
-	/// Get the final deck rotation for a specific card, including its layout offset.
-	/// </summary>
 	private Quaternion GetFinalDeckRotationForCard(CardPhysObjScript physScript)
 	{
 		if (physScript == null) return Quaternion.identity;
@@ -1697,7 +1641,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 	public void PlayStartCardShuffleAnimation(GameObject startCard, List<GameObject> shuffledCards, Action onComplete)
 	{
-		// Block player input
 		BlockInput(this);
 		TestManager.Log("[CombatUXManager] PlayStartCardShuffleAnimation START cards=" + (shuffledCards != null ? shuffledCards.Count : -1) + " time=" + Time.time);
 		// VISUAL-FIX(2026-08-16): suspend + reset hover state around the shuffle — the flight
@@ -1705,11 +1648,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		// them after the shuffle (see ResetAllCombatHovers in CardPhysObjScript).
 		CardPhysObjScript.ResetAllCombatHovers(true);
 			
-		// Get Start Card physical card
 		BuildCardScriptToPhysicalDictionary();
 		var startPhysicalCard = GetPhysicalCardFromLogicalCard(startCard.GetComponent<CardScript>());
 		
-		// Remove Start Card from reveal zone
 		if (physicalCardInRevealZone == startPhysicalCard)
 		{
 			physicalCardInRevealZone = null;
@@ -1728,18 +1669,12 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		//             (slot 0) after the Start Card lands in the deck.
 		ReleaseDrivenBigShadow(false);
 
-		// 1. Calculate target position for each card (based on known shuffle result)
 		var shuffleTargets = CalculateShuffleTargets(shuffledCards, out var shuffleIndices);
 
-		// 2. Play move animations for all cards simultaneously
-		// Start Card flies from Reveal Zone directly to new position
-		// Other cards fly from current position to new position
 		PlayShuffleAnimationInternal(shuffleTargets, shuffleIndices, () =>
 		{
-			// 3. After animation completes, rebuild physical card list to match logical order
 			RebuildPhysicalDeckFromShuffledList(shuffledCards);
 
-			// Re-randomize messy-deck offsets if configured, then sync rotations
 			if (randomizeOffsetOnShuffle)
 			{
 				RandomizeDeckLayoutOffsetsForAllCards();
@@ -1747,7 +1682,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			ApplyDeckLayoutRotationToAllCards();
 			UpdateAllPhysicalCardTargets();
 
-			// Restore player input
 			UnblockInput(this);
 			// Resume hover: the deck has fully re-laid out; no pending hover may survive
 			// (VISUAL-FIX 2026-08-16, see ResetAllCombatHovers in CardPhysObjScript).
@@ -1757,9 +1691,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		});
 	}
 
-	/// <summary>
-	/// Rebuild physical card list based on shuffled logical list
-	/// </summary>
 	private void RebuildPhysicalDeckFromShuffledList(List<GameObject> shuffledCards)
 	{
 		physicalCardsInDeck.Clear();
@@ -1804,12 +1735,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		return targets;
 	}
 
-	/// <summary>
-	/// Internal method: Play Shuffle move animation
-	/// </summary>
-	/// <param name="shuffleTargets">Target position for each physical card</param>
-	/// <param name="shuffleIndices">Shuffled deck index per physical card (for cascade scale)</param>
-	/// <param name="onComplete">Callback after animation completes</param>
 	private void PlayShuffleAnimationInternal(Dictionary<GameObject, Vector3> shuffleTargets, Dictionary<GameObject, int> shuffleIndices, Action onComplete)
 	{
 		if (shuffleTargets.Count == 0)
@@ -1822,10 +1747,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 		int completedCount = 0;
 		int totalCount = shuffleTargets.Count;
-		float shuffleDuration = CombatAnimationSpeed.ScaleDuration(0.5f); // Shuffle Animation duration
+		float shuffleDuration = CombatAnimationSpeed.ScaleDuration(0.5f);
 		float scaledShuffleStaggerMaxDelay = CombatAnimationSpeed.ScaleDuration(shuffleStaggerMaxDelay);
 
-		// Generate random delay time for each card
 		var cardDelays = new Dictionary<GameObject, float>();
 		foreach (var kvp in shuffleTargets)
 		{
@@ -1853,10 +1777,8 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 				physScript.BeginSpecialAnimation(true);
 			}
 
-			// Use arc trajectory or direct move
 			Sequence moveSequence = DOTween.Sequence();
 
-			// Add random delay (if using staggered animation)
 			if (delay > 0)
 			{
 				moveSequence.AppendInterval(delay);
@@ -1877,18 +1799,14 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			}
 			else
 			{
-				// Direct move
 				moveSequence.Append(
 					physicalCard.transform.DOMove(targetPos, shuffleDuration).SetEase(Ease.InOutQuad)
 				);
 			}
 
-			// Sync scale: cascade mode tweens each card to its own depth scale (uniform when disabled)
 			Vector3 targetScale = (shuffleIndices != null && shuffleIndices.TryGetValue(physicalCard, out int deckIndex))
 				? GetDeckScaleAtIndex(deckIndex)
 				: physicalCardDeckSize;
-			// Dynamic arc: two-phase scale (current -> mid-arc display scale -> depth scale).
-			// Insert times are absolute, so include the stagger delay.
 			if (dynamicArc && arcMidScaleEnabled)
 			{
 				moveSequence.Insert(delay, physicalCard.transform.DOScale(GetArcMidScale(), shuffleDuration * 0.5f).SetEase(Ease.OutQuad));
@@ -1977,7 +1895,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 	/// </summary>
 	public void ReviveAllPhysicalCards()
 	{
-		// If any card is still in reveal zone, first move back to bottom of deck (index 0)
 		if (physicalCardInRevealZone != null)
 		{
 			physicalCardsInDeck.Insert(0, physicalCardInRevealZone);
@@ -2012,7 +1929,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			}
 		}
 
-		// Include card in reveal zone
 		if (physicalCardInRevealZone != null)
 		{
 			var physCardScript = physicalCardInRevealZone.GetComponent<CardPhysObjScript>();
@@ -2611,9 +2527,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 	}
 
-	/// <summary>
-	/// Update all cards' target positions based on physicalCardsInDeck order
-	/// </summary>
 	public void UpdateAllPhysicalCardTargets()
 	{
 		// Guard: skip update when deck is focused to prevent interference
@@ -2622,14 +2535,12 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			return;
 		}
 		TestManager.Log("[CombatUXManager] UpdateAllPhysicalCardTargets START deckCount=" + physicalCardsInDeck.Count + " layoutCount=" + GetLayoutDeckCount());
-		// Update card positions in deck
 		for (int i = 0; i < physicalCardsInDeck.Count; i++)
 		{
 			var card = physicalCardsInDeck[i];
 			var physScript = card.GetComponent<CardPhysObjScript>();
 			if (physScript == null) continue;
 
-			// Calculate target position including per-card layout offset
 			Vector3 targetPos = GetFinalDeckPositionForCard(physScript, i);
 			Quaternion targetRot = GetFinalDeckRotationForCard(physScript);
 
@@ -2701,11 +2612,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 							insertIndex = i + 1;
 						}
 						physicalCardsInDeck.Insert(insertIndex, phys);
-						// Debug.Log("[CombatUXManager] ApplyAnimationResult MoveToBottomBatch inserted " + phys.name + " at index=" + insertIndex + " (skipped " + insertIndex + " pending cards)");
 					}
 					else
 					{
-						// Debug.LogWarning("[CombatUXManager] ApplyAnimationResult MoveToBottomBatch physical not found for " + card.name);
 					}
 				}
 				break;
@@ -2740,11 +2649,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 							}
 						}
 						physicalCardsInDeck.Insert(appendIndex, phys);
-						// Debug.Log("[CombatUXManager] ApplyAnimationResult MoveToTopBatch inserted " + phys.name + " at index=" + appendIndex + " (skipped " + (physicalCardsInDeck.Count - 1 - appendIndex) + " pending cards)");
 					}
 					else
 					{
-						// Debug.LogWarning("[CombatUXManager] ApplyAnimationResult MoveToTopBatch physical not found for " + card.name);
 					}
 				}
 				break;
@@ -2799,7 +2706,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 							insertIndex = i + 1;
 						}
 						physicalCardsInDeck.Insert(insertIndex, phys);
-						// Debug.Log("[CombatUXManager] ApplyAnimationResult MoveToBottom inserted " + phys.name + " at index=" + insertIndex);
 					}
 				}
 				break;
@@ -2828,7 +2734,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 							}
 						}
 						physicalCardsInDeck.Insert(appendIndex, phys);
-						// Debug.Log("[CombatUXManager] ApplyAnimationResult MoveToTop inserted " + phys.name + " at index=" + appendIndex);
 					}
 				}
 				break;
@@ -2841,7 +2746,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 						physicalCardsInDeck.Remove(phys);
 						int idx = Mathf.Clamp(request.targetIndex, 0, physicalCardsInDeck.Count);
 						physicalCardsInDeck.Insert(idx, phys);
-						// Debug.Log("[CombatUXManager] ApplyAnimationResult MoveToIndex inserted " + phys.name + " at index=" + idx + " requested=" + request.targetIndex);
 					}
 				}
 				break;
@@ -2852,7 +2756,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 					if (phys != null)
 					{
 						physicalCardsInDeck.Remove(phys);
-						// Debug.Log("[CombatUXManager] ApplyAnimationResult Destroy removed " + phys.name);
 					}
 				}
 				break;
@@ -2895,12 +2798,10 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			yield break;
 		}
 
-		// Get physical card
 		BuildCardScriptToPhysicalDictionary();
 		GameObject physicalCard = GetPhysicalCardFromLogicalCard(targetCard);
 		if (physicalCard == null)
 		{
-			// Debug.LogWarning("[CombatUXManager] FocusOnCardCoroutine: No physical card found for " + targetCard.name);
 			yield break;
 		}
 
@@ -2911,7 +2812,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			yield break;
 		}
 
-		// Already focused on this card
 		if (_isDeckFocused && _currentFocusCard == targetCard)
 		{
 
@@ -2923,18 +2823,15 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		if (!_isDeckFocused)
 		{
 
-			// Start new peel
 			yield return StartCoroutine(StartPeelCoroutine(targetIndex));
 		}
 		else
 		{
-			// Transition focus to different card
 			GameObject currentPhysical = GetPhysicalCardFromLogicalCard(_currentFocusCard);
 			int currentIndex = currentPhysical != null ? GetPhysicalCardDeckIndex(currentPhysical) : -1;
 
 			if (currentIndex < 0)
 			{
-				// Current focus card no longer in deck, start fresh
 
 				yield return StartCoroutine(StartPeelCoroutine(targetIndex));
 			}
@@ -2952,13 +2849,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 	}
 
-	/// <summary>
-	/// Start peeling deck to expose target card at specified index.
-	/// Cards in front (index > targetIndex) slide down off-screen from their CURRENT
-	/// positions; the remaining segment [0..targetIndex] re-layouts through the cascade
-	/// seam with _focusSegmentCount = targetIndex + 1, so the focus card lands on the
-	/// cascade front slot (physicalCardDeckPos anchor, maximum cascade scale).
-	/// </summary>
 	private IEnumerator StartPeelCoroutine(int targetIndex)
 	{
 
@@ -2977,11 +2867,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 		AnimationStateTracker.me?.RegisterAnimation();
 
-		// Animate all cards to their final positions (parallel) including reveal zone exit
 		int animCompletedCount = 0;
 		int animTotalCount = 0;
 
-		// Move reveal zone card out of screen downward
 		if (physicalCardInRevealZone != null)
 		{
 
@@ -3088,7 +2976,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		// Recompute the focused segment count; the layout seams pick it up immediately.
 		_focusSegmentCount = newTargetIndex + 1;
 
-		// Determine which cards should be peeled at the end
 		var shouldBePeeled = new HashSet<GameObject>();
 		for (int i = newTargetIndex + 1; i < count; i++)
 		{
@@ -3096,7 +2983,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 				shouldBePeeled.Add(physicalCardsInDeck[i]);
 		}
 
-		// Animate all cards to their final positions (parallel)
 		int animCompletedCount = 0;
 		int animTotalCount = 0;
 
@@ -3164,18 +3050,11 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 		AnimationStateTracker.me?.CompleteAnimation();
 
-		// Update peeled state
 		_peeledCards = newPeeledCards;
 
 		TestManager.Log("[CombatUXManager] TransitionFocusCoroutine END newIndex=" + newTargetIndex + " currentIndex=" + currentTargetIndex + " time=" + Time.time);
 	}
 
-	/// <summary>
-	/// Restore deck focus: return all peeled cards and re-layout the full cascade.
-	/// Clears the focused segment count first so the layout seams hand out full-deck
-	/// cascade positions/scales, then tweens every card (position AND scale) to that
-	/// layout; peeled cards return from below with stagger.
-	/// </summary>
 	public IEnumerator RestoreDeckFocusCoroutine()
 	{
 		if (!enablePeelDeck)
@@ -3193,7 +3072,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		int completedCount = 0;
 		int totalCount = 0;
 
-		// Animate all deck cards to their final normal positions in parallel
 		for (int i = 0; i < physicalCardsInDeck.Count; i++)
 		{
 			var card = physicalCardsInDeck[i];
@@ -3210,7 +3088,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 			if (_peeledCards.Contains(card))
 			{
-				// Peeled card: return from peel position with stagger
 				float delay = CombatAnimationSpeed.ScaleDuration(i * peelStaggerDelay);
 				totalCount++;
 				card.transform.DOMove(finalPos, CombatAnimationSpeed.ScaleDuration(peelCardDuration))
@@ -3227,7 +3104,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			}
 			else
 			{
-				// Normal card: shift back to normal position
 				totalCount++;
 				card.transform.DOMove(finalPos, CombatAnimationSpeed.ScaleDuration(deckShiftDuration))
 					.SetEase(Ease.OutQuad)
@@ -3292,18 +3168,13 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 		AnimationStateTracker.me?.CompleteAnimation();
 
-		// Clear focus state
 		_isDeckFocused = false;
 		_currentFocusCard = null;
 		_peeledCards.Clear();
 
-		// Update all physical card targets to ensure they are in sync
 		UpdateAllPhysicalCardTargets();
 	}
 
-	/// <summary>
-	/// Get index of physical card in physicalCardsInDeck, or -1
-	/// </summary>
 	public int GetPhysicalCardDeckIndex(GameObject physicalCard)
 	{
 		if (physicalCard == null)
@@ -3315,19 +3186,14 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 	#region Cleanup
 
-	/// <summary>
-	/// Destroy all physical cards and clear lists
-	/// </summary>
 	public void ClearAllPhysicalCards()
 	{
 		// Float Stack: restore any driven big shadow to its card first so it is
 		// destroyed together with the card below (it is re-parented away while driven).
 		ReleaseDrivenBigShadow(true);
 
-		// Stop all special animations that may be playing
 		StopAllSpecialAnimations();
 		
-		// Destroy physical cards in deck
 		foreach (var physicalCard in physicalCardsInDeck)
 		{
 			if (physicalCard != null)
@@ -3337,25 +3203,17 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 		physicalCardsInDeck.Clear();
 
-		// Destroy physical cards in reveal zone
 		if (physicalCardInRevealZone != null)
 		{
 			Destroy(physicalCardInRevealZone);
 			physicalCardInRevealZone = null;
 		}
 
-		// Clear dictionary cache
 		_cardScriptToPhysicalCache.Clear();
 
-		// Clear deck layout offsets
 		_deckOffsetProvider?.Clear();
 	}
 
-	/// <summary>
-	/// Uniformly destroy card (with animation): move to gravePosition and shrink, then destroy physical and logical card
-	/// </summary>
-	/// <param name="logicalCard">Logical card GameObject</param>
-	/// <param name="onComplete">Animation complete callback</param>
 	public void DestroyCardWithAnimation(GameObject logicalCard, System.Action onComplete = null)
 	{
 		if (logicalCard == null)
@@ -3364,17 +3222,14 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			return;
 		}
 
-		// Get CardScript
 		var cardScript = logicalCard.GetComponent<CardScript>();
 		if (cardScript == null)
 		{
-			// No CardScript, destroy logical card directly
 			Destroy(logicalCard);
 			onComplete?.Invoke();
 			return;
 		}
 
-		// Get corresponding physical card
 		BuildCardScriptToPhysicalDictionary();
 		var physicalCard = GetPhysicalCardFromLogicalCard(cardScript);
 
@@ -3392,18 +3247,14 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			}
 		}
 
-		// Debug.Log("[CombatUXManager] DestroyCardWithAnimation logical=" + logicalCard.name + " physicalFound=" + (physicalCard != null ? physicalCard.name : "NULL") + " inDeck=" + physicalCardsInDeck.Contains(physicalCard) + " inReveal=" + (physicalCardInRevealZone == physicalCard));
 		
-		// Remove logical card from combined deck
 		if (combatManager != null && combatManager.combinedDeckZone.Contains(logicalCard))
 		{
 			combatManager.combinedDeckZone.Remove(logicalCard);
 		}
 
-		// If no physical card, destroy logical card directly
 		if (physicalCard == null)
 		{
-			// Debug.LogWarning("[CombatUXManager] DestroyCardWithAnimation: no physical card found for " + logicalCard.name + ", destroying immediately");
 			Destroy(logicalCard);
 			onComplete?.Invoke();
 			return;
@@ -3413,7 +3264,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		physicalCardsInDeck.Remove(physicalCard);
 		_cardScriptToPhysicalCache.Remove(cardScript);
 
-		// Clear reveal zone reference if this card is currently revealed
 		if (physicalCardInRevealZone == physicalCard)
 		{
 			physicalCardInRevealZone = null;
@@ -3426,11 +3276,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 		AnimationStateTracker.me?.RegisterAnimation();
 
-		// Create exit animation
 		Sequence destroySequence = DOTween.Sequence();
 		float scaledDestroyDuration = CombatAnimationSpeed.ScaleDuration(cardDestroyAnimDuration);
 
-		// Move to grave position (if set)
 		if (gravePosition != null)
 		{
 			destroySequence.Append(
@@ -3439,13 +3287,11 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			);
 		}
 
-		// Shrink
 		destroySequence.Join(
 			physicalCard.transform.DOScale(cardDestroyTargetSize, scaledDestroyDuration)
 				.SetEase(Ease.InQuad)
 		);
 
-		// Destroy after animation completes
 		destroySequence.OnComplete(() =>
 		{
 			AnimationStateTracker.me?.CompleteAnimation();
@@ -3455,15 +3301,10 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		});
 	}
 
-	/// <summary>
-	/// Stop all special animations on physical cards
-	/// </summary>
 	public void StopAllSpecialAnimations()
 	{
-		// Stop all DOTween delayed calls belonging to this object
 		DOTween.Kill(this);
 		
-		// Restore player input
 		combatManager?.ResetInputBlock();
 		
 		foreach (var physicalCard in physicalCardsInDeck)
@@ -3479,14 +3320,10 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 	#endregion
 	
 
-	/// <summary>
-	/// Create corresponding physical card for logical card and insert into deck
-	/// </summary>
 	public void AddPhysicalCardToDeck(GameObject logicalCard)
 	{
 		CardScript cardScript = logicalCard.GetComponent<CardScript>();
 
-		// Choose prefab based on card type
 		GameObject prefabToUse = physicalCardPrefab;
 		if (cardScript != null)
 		{
@@ -3494,7 +3331,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 				prefabToUse = minionPhysicalPrefab;
 		}
 
-		// Create physical card
 		GameObject newPhysicalCard = Instantiate(prefabToUse);
 		CardPhysObjScript physScript = newPhysicalCard.GetComponent<CardPhysObjScript>();
 		newPhysicalCard.AddComponent<CombatCardView>();
@@ -3507,17 +3343,14 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		// Face-down rule: mid-combat additions enter covered; their PopUp/SlotIn requests flip them up/down
 		physScript.SetFaceUp(false, false);
 
-		// Set initial scale
 		physScript.SetScaleImmediate(physicalCardDeckSize);
 
 		// Assign deck layout offset so SlotIn lands with the correct messy-deck pose
 		_deckOffsetProvider.AssignOffset(physScript);
 
-		// Insert into physical card list
 		physicalCardsInDeck.Insert(0, newPhysicalCard);
 		InvalidateCardScriptCache();
 
-		// Set initial position (new card appears at physical card new temp card pos)
 		Vector3 startPos = physicalCardNewTempCardPos.position;
 
 		// z is smaller towards the camera (front), larger away from camera (back).
@@ -3543,7 +3376,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			+ " spawnZ=" + startPos.z
 			+ " deckCount(afterInsert)=" + physicalCardsInDeck.Count
 			+ " revealCard=" + (physicalCardInRevealZone != null ? physicalCardInRevealZone.name : "null"));
-		// set initial size
 		Vector3 startSize = physicalCardNewTempCardSize;
 		physScript.SetScaleImmediate(startSize);
 
@@ -3552,7 +3384,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		{
 			deckAfterInsert += "[" + i + "]" + physicalCardsInDeck[i].name + " pos=" + physicalCardsInDeck[i].transform.position + " ";
 		}
-		// Debug.Log("[CombatUXManager] AddPhysicalCardToDeck logical=" + logicalCard.name + " deckCountAfterInsert=" + physicalCardsInDeck.Count + " insertedAtIndex=0 deck=" + deckAfterInsert);
 
 		// VISUAL-FIX(2026-05-17): AddPhysicalCardToDeck pre-moves existing cards causing distance-zero tweens
 		//   Cause:    UpdateAllPhysicalCardTargets in logic phase starts tweens for all existing cards.
@@ -3582,13 +3413,9 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 					cardPhys.SetTargetPosition(targetPos);
 					cardPhys.SetTargetScale(GetDeckScaleAtIndex(i));
 					cardPhys.SetTargetRotation(targetRot);
-					// Debug.Log("[CombatUXManager] AddPhysicalCardToDeck new card tween START card=" + cardAtIndex.name + " index=" + i + " targetPos=" + targetPos);
 				}
 				else
 				{
-					// Debug.Log("[CombatUXManager] AddPhysicalCardToDeck new card inside effect chain, skipping auto-tween card=" + cardAtIndex.name);
-					// Prevent UpdateAllPhysicalCardTargets from prematurely tweening this card into the deck
-					// before its MoveToPopUpPosition + SlotIn recorder animation plays.
 					cardPhys.BeginSpecialAnimation(true);
 					cardPhys.isPendingSlotIn = true;
 
@@ -3596,7 +3423,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			}
 			else
 			{
-				// Existing card: keep its messy-deck rotation in sync
 				cardPhys.SetTargetPosition(targetPos);
 				cardPhys.SetTargetRotation(targetRot);
 			}
@@ -3621,9 +3447,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 	#region Initialization
 
-	/// <summary>
-	/// Instantiate all physical cards (including Start Card)
-	/// </summary>
 	public void InstantiateAllPhysicalCards()
 	{
 		if (physicalCardsInDeck.Count > 0) return;
@@ -3632,7 +3455,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		{
 			CardScript cardScript = card.GetComponent<CardScript>();
 			
-			// Choose prefab based on card type
 			GameObject prefabToUse = physicalCardPrefab;
 			if (cardScript != null)
 			{
@@ -3649,14 +3471,12 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			physScript.cardImRepresenting = cardScript;
 			newPhysicalCard.name = card.name + "'s physical card";
 			
-			// Normal cards: set name and description
 			if (cardScript != null && !cardScript.isStartCard)
 			{
 				physScript.cardNamePrint.text = cardScript != null ? cardScript.GetDisplayName() : card.name;
 				physScript.cardDescPrint.text = cardScript.GetCardDescForDisplay();
 			}
 
-			// Set initial position and scale immediately
 			physScript.SetScaleImmediate(physicalCardDeckSize);
 
 			// Face-down rule: combat deck cards enter covered; the Start Card keeps its face (no hidden info)
@@ -3669,7 +3489,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 		InvalidateCardScriptCache();
 
-		// Set initial position and rotation, including per-card layout offset
 		for (int i = 0; i < physicalCardsInDeck.Count; i++)
 		{
 			var physScript = physicalCardsInDeck[i].GetComponent<CardPhysObjScript>();
@@ -3683,7 +3502,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			physScript.SetScaleImmediate(GetDeckScaleAtIndex(i));
 		}
 
-		// Rebuild dictionary mapping
 		BuildCardScriptToPhysicalDictionary();
 	}
 
@@ -3728,7 +3546,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			return;
 		}
 
-		// Get physical card positions
 		BuildCardScriptToPhysicalDictionary();
 
 		Vector3 startPos = GetCardWorldPosition(giverCard) + projectileStartOffset;
@@ -3889,7 +3706,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 					SpawnProjectile(startPos, endPos, () =>
 					{
-						// Single effect complete, execute effect for this target
 						onEachComplete?.Invoke(capturedTarget);
 
 						completedCount++;
@@ -4014,28 +3830,23 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		TestManager.Log("[CombatUXManager] SpawnProjectile START startPos=" + startPos + " endPos=" + endPos + " distance=" + Vector3.Distance(startPos, endPos));
 		GameObject projectile = Instantiate(statusEffectProjectilePrefab, startPos, Quaternion.identity);
 
-		// Calculate parabolic midpoint
 		Vector3 midPoint = Vector3.Lerp(startPos, endPos, 0.5f) + Vector3.up * projectileArcHeight;
 
 		AnimationStateTracker.me?.RegisterAnimation();
 
-		// Create parabolic animation
 		Sequence projectileSequence = DOTween.Sequence();
 		float scaledProjectileDuration = CombatAnimationSpeed.ScaleDuration(projectileDuration);
 
-		// Phase 1: From start to midpoint (ascending)
 		projectileSequence.Append(
 			projectile.transform.DOMove(midPoint, scaledProjectileDuration * 0.5f)
 				.SetEase(Ease.OutQuad)
 		);
 
-		// Phase 2: From midpoint to end (descending)
 		projectileSequence.Append(
 			projectile.transform.DOMove(endPos, scaledProjectileDuration * 0.5f)
 				.SetEase(Ease.InQuad)
 		);
 
-		// Sync rotation: keep effect facing target
 		projectile.transform.LookAt(endPos);
 
 		// Safety kill: if the projectile GameObject is destroyed externally before the tween finishes,
@@ -4048,7 +3859,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 			}
 		});
 
-		// Animation complete: destroy effect and execute callback
 		projectileSequence.OnComplete(() =>
 		{
 			TestManager.Log("[CombatUXManager] SpawnProjectile COMPLETE startPos=" + startPos + " endPos=" + endPos);
@@ -4060,18 +3870,12 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		projectileSequence.Play();
 	}
 
-	/// <summary>
-	/// Returns a random XY offset in the given range. Z is always 0.
-	/// </summary>
 	private Vector3 GetRandomProjectileStartOffset(Vector2 range)
 	{
 		if (range == Vector2.zero) return Vector3.zero;
 		return new Vector3(UnityEngine.Random.Range(-range.x, range.x), UnityEngine.Random.Range(-range.y, range.y), 0f);
 	}
 
-	/// <summary>
-	/// Get actual world position of card (prefer physical card)
-	/// </summary>
 	private Vector3 GetCardWorldPosition(GameObject card)
 	{
 		var cardScript = card.GetComponent<CardScript>();
@@ -4090,9 +3894,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 
 	#region ICombatVisuals Implementation
 
-	/// <summary>
-	/// ICombatVisuals: Get physical card from logical card GameObject.
-	/// </summary>
 	public GameObject GetPhysicalCard(GameObject logicalCard)
 	{
 		if (logicalCard == null) return null;
@@ -4102,9 +3903,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		return GetPhysicalCardFromLogicalCard(cardScript);
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Refresh the attack-attribute print on the physical card face.
-	/// </summary>
 	public void RefreshCardAttackDisplay(CardScript targetCard)
 	{
 		if (targetCard == null) return;
@@ -4115,9 +3913,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		if (physScript != null) physScript.RefreshAttackDisplay();
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Move logical card to reveal zone.
-	/// </summary>
 	public void MoveCardToRevealZone(GameObject logicalCard, Action onComplete = null)
 	{
 		if (logicalCard == null)
@@ -4160,33 +3955,21 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Stop all playing and pending animations immediately.
-	/// </summary>
 	public void StopAllAnimations()
 	{
 		AttackAnimationManager.me?.StopAllAttackAnimations();
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Check if an attack animation is currently playing.
-	/// </summary>
 	public bool IsPlayingAttackAnimation()
 	{
 		return AttackAnimationManager.me != null && AttackAnimationManager.me.isPlayingAttackAnimation;
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Check if there are pending animations in the queue.
-	/// </summary>
 	public bool HasPendingAnimations()
 	{
 		return AttackAnimationManager.me != null && AttackAnimationManager.me.HasPendingAnimations();
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Apply status effect tint to the target card.
-	/// </summary>
 	public void ApplyStatusTint(CardScript targetCard, EnumStorage.StatusEffect effect)
 	{
 		if (effect != EnumStorage.StatusEffect.Infected && effect != EnumStorage.StatusEffect.Power) return;
@@ -4199,9 +3982,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Play particle effect for a status effect applied to a card.
-	/// </summary>
 	public void PlayStatusEffectParticle(CardScript targetCard, ParticleSystem particlePrefab, float particleYOffset, int amount)
 	{
 		if (particlePrefab == null || targetCard == null) return;
@@ -4216,26 +3996,16 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		}
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Add physical card for a logical card inserted mid-combat.
-	/// </summary>
 	public void AddCardToDeckVisual(GameObject logicalCard)
 	{
 		AddPhysicalCardToDeck(logicalCard);
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Play Start Card shuffle animation.
-	/// </summary>
 	public void PlayShuffleAnimation(GameObject startCard, List<GameObject> shuffledCards, Action onComplete)
 	{
 		PlayStartCardShuffleAnimation(startCard, shuffledCards, onComplete);
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Pop Up a card from its current position so the player can see it clearly.
-	/// Sets isPlayingSpecialAnimation=true and isPoppedUp=true. Card remains at peak until SlotIn is called.
-	/// </summary>
 	public void PopUpCard(GameObject logicalCard, Action onComplete = null)
 	{
 		if (logicalCard == null) { onComplete?.Invoke(); return; }
@@ -4268,7 +4038,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		// Interrupt a still-running SlotInCard seq on this card (VISUAL-FIX 2026-07-31).
 		bool interrupted = InterruptActivePopUpSlotIn(physScript, "PopUpCard");
 		physScript.popUpFollowsDeckSlot = false; // follow re-arms when this pop's flight lands
-		// Kill existing tweens to prevent conflicts
 		physScript.KillTweens();
 		// Face-down rule: popping a card up shows its face
 		physScript.SetFaceUp(true, true);
@@ -4370,10 +4139,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		return true;
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Slot In a card from its pop-up position back to its correct deck position.
-	/// Clears isPlayingSpecialAnimation/isPoppedUp and syncs target position/scale.
-	/// </summary>
 	public void SlotInCard(GameObject logicalCard, Action onComplete = null)
 	{
 		if (logicalCard == null) { onComplete?.Invoke(); return; }
@@ -4396,7 +4161,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		// Face-down rule: returning to the static deck covers the card (skipped for ever-revealed cards)
 		physScript.SetFaceUp(false, true);
 
-		// Find current deck index
 		int deckIndex = physicalCardsInDeck.IndexOf(physicalCard);
 		if (deckIndex < 0)
 		{
@@ -4532,10 +4296,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		return tween.SetEase(slotInEase);
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Move card from its current spawn position to the pop-up peak position
-	/// calculated from the specified deck index. Used for new cards entering the deck.
-	/// </summary>
 	public void MoveCardToPopUpPosition(GameObject logicalCard, int deckIndex, Action onComplete = null)
 	{
 		if (logicalCard == null) { onComplete?.Invoke(); return; }
@@ -4576,7 +4336,6 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		float scaledFlyInDuration = CombatAnimationSpeed.ScaleDuration(newCardFlyInDuration);
 		float scaledPopUpHoldDuration = CombatAnimationSpeed.ScaleDuration(popUpHoldDuration);
 
-		// Straight line move to peak position, scaling to peak scale
 		Sequence seq = DOTween.Sequence();
 		seq.Append(physicalCard.transform.DOMove(peakPos, scaledFlyInDuration).SetEase(popUpEase, popUpOvershoot));
 		seq.Join(physicalCard.transform.DOScale(peakScale, scaledFlyInDuration).SetEase(popUpEase, popUpOvershoot));
@@ -4591,17 +4350,11 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 		seq.Play();
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Request to block player input.
-	/// </summary>
 	public void BlockInput(object requester)
 	{
 		combatManager?.BlockInput(requester);
 	}
 
-	/// <summary>
-	/// ICombatVisuals: Request to unblock player input.
-	/// </summary>
 	public void UnblockInput(object requester)
 	{
 		combatManager?.UnblockInput(requester);

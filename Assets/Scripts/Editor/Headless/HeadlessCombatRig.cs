@@ -51,7 +51,6 @@ public class HeadlessCombatRig : System.IDisposable
 	public CombatBudgetGuard Guard { get; private set; }
 	public CombatArrangementCycleDetector Detector { get; private set; }
 
-	// ---- lifecycle ----
 
 	public static HeadlessCombatRig Create(int guardPerRound = 200, int guardTotal = 1500, int guardRounds = 60)
 	{
@@ -231,7 +230,6 @@ public class HeadlessCombatRig : System.IDisposable
 		if (TestManager.Me != null) TestManager.Me = null;
 	}
 
-	// ---- environment builders (ordered to satisfy the fixture's dependency graph) ----
 
 	private ValueTrackerManager BuildValueTrackerManager()
 	{
@@ -347,7 +345,6 @@ public class HeadlessCombatRig : System.IDisposable
 		info.enemyDeckDisplay = _sharedDummyText;
 	}
 
-	// ---- factories ----
 
 	public GameObject CreateGameObject(string name)
 	{
@@ -409,7 +406,6 @@ public class HeadlessCombatRig : System.IDisposable
 		foreach (var card in CombatManager.combinedDeckZone) BridgeCard(card);
 	}
 
-	// ---- reveal primitives (mirror HeadlessCombatTestFixture) ----
 
 	public CardScript RevealTopCard()
 	{
@@ -471,7 +467,6 @@ public class HeadlessCombatRig : System.IDisposable
 			?.Invoke(CombatManager.Me, null);
 	}
 
-	// ---- trigger bridge ----
 
 	/// <summary>
 	/// Edit Mode never runs Awake/OnEnable and skips RuntimeOnly persistent UnityEvent calls

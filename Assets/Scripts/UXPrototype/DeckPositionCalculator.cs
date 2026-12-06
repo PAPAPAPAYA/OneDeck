@@ -6,9 +6,6 @@ using UnityEngine;
 /// </summary>
 public enum DeckLayoutMode { Linear, Cascade, ArcLoop, FloatStack }
 
-/// <summary>
-/// Pure static helper for calculating card positions in the deck layout.
-/// </summary>
 public static class DeckPositionCalculator
 {
 	/// <summary>
@@ -45,18 +42,6 @@ public static class DeckPositionCalculator
 		public float pxToWorld;
 	}
 
-	/// <summary>
-	/// Calculate position coordinates at specified index.
-	/// </summary>
-	/// <param name="index">Card index in deck (0 = bottom)</param>
-	/// <param name="deckCount">Total number of cards in deck</param>
-	/// <param name="basePos">Base deck position (including any focus offset)</param>
-	/// <param name="xOffset">Horizontal offset per card (legacy linear path)</param>
-	/// <param name="yOffset">Vertical offset per card (legacy linear path)</param>
-	/// <param name="zOffset">Depth offset per card</param>
-	/// <param name="cascade">Cascade layout config; null or disabled = legacy linear fan</param>
-	/// <param name="arcLoop">Arc Loop layout config; null or disabled = cascade/legacy paths</param>
-	/// <param name="floatStack">Float Stack layout config; null or disabled = arc/cascade/legacy paths</param>
 	public static Vector3 CalculatePositionAtIndex(
 		int index,
 		int deckCount,
