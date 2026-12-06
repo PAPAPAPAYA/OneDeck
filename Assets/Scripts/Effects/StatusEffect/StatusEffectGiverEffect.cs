@@ -70,7 +70,7 @@ namespace DefaultNamespace.Effects
 		protected bool PassesDamageFilter(CardScript cardScript)
 		{
 			if (!onlyTargetEnemyDamagingCards) return true;
-			// "Damaging" = damage capability, not card type (2026-09-02 type split): creatures
+			// "Damaging" = damage capability, not card type: creatures
 			// always qualify; Status-type curse tokens qualify once they actually hold attack
 			// (EnhanceCurse growth) — a freshly spawned 0-attack curse deals no damage yet.
 			return cardScript.IsCreature || cardScript.HasAttackAttribute;
@@ -172,7 +172,6 @@ namespace DefaultNamespace.Effects
 		{
 			if (statusEffectToGive == EnumStorage.StatusEffect.None) return;
 
-			// --- 1. Target selection (unchanged) ---
 			var cardsToGiveTag = new List<GameObject>();
 			UtilityFuncManagerScript.CopyGameObjectList(combatManager.combinedDeckZone, cardsToGiveTag, true);
 			if (includeSelf) cardsToGiveTag.Add(myCard);
@@ -200,7 +199,6 @@ namespace DefaultNamespace.Effects
 			if (cardsToGiveTag.Count <= 0) return;
 			if (spreadEvenly) amount = Mathf.Clamp(amount, 0, cardsToGiveTag.Count);
 
-			// --- 2. Synchronous logic execution ---
 			var targetCards = new List<CardScript>();
 			for (var i = 0; i < amount; i++)
 			{
@@ -216,10 +214,8 @@ namespace DefaultNamespace.Effects
 					myStatusEffectResolverScript, statusEffectParticlePrefab, particleYOffset, 1, 1);
 			}
 
-			// --- 3. Refresh display (synchronous) ---
 			CombatInfoDisplayer.me?.RefreshDeckInfo();
 
-			// --- 4. Capture batch projectile animation ---
 			CaptureBatchStatusEffectAnimation(targetCards, 1);
 		}
 
@@ -262,12 +258,6 @@ namespace DefaultNamespace.Effects
 			CaptureBatchStatusEffectAnimation(targetCards, amount);
 		}
 
-		/// <summary>
-		/// Gives status effects to the last X cards in the combined deck (cards before this card in deck order).
-		/// Iterates backwards from the current card's position and applies statusEffectLayerCount layers of statusEffectToGive to each valid target.
-		/// Skips cards that should be ignored or cannot receive the status effect.
-		/// If this card is in the reveal zone, starts from the bottom of the deck instead.
-		/// </summary>
 		public virtual void GiveStatusEffectToLastXCards()
 		{
 			if (statusEffectToGive == EnumStorage.StatusEffect.None) return;
@@ -338,12 +328,6 @@ namespace DefaultNamespace.Effects
 			CaptureBatchStatusEffectAnimation(targetCards, yFriendlyLayerCount);
 		}
 
-		/// <summary>
-		/// Based on ownerIntSO/enemyIntSO, repeat N times (where N is the IntSO value):
-		/// each iteration gives 1 layer of the status effect to one random friendly card.
-		/// The same card may be chosen multiple times.
-		/// Uses ownerIntSO when this card belongs to the owner, otherwise enemyIntSO.
-		/// </summary>
 		public virtual void GiveStatusEffectToXFriendly_BasedOnIntSO()
 		{
 			IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
@@ -388,12 +372,6 @@ namespace DefaultNamespace.Effects
 			CaptureBatchStatusEffectAnimation(uniqueTargets, 1, projectileCountsPerTarget);
 		}
 
-		/// <summary>
-		/// Gives status effects to X random friendly cards based on ValueTrackerManager staged values.
-		/// If this card belongs to the owner, X is stagedOwnerRef value; otherwise X is stagedEnemyRef value.
-		/// Each selected friendly card receives the specified number of layers.
-		/// </summary>
-		/// <param name="layerCount">Number of status effect layers to apply to each friendly card</param>
 		public virtual void GiveStatusEffectToXFriendly_BasedOnStaged(int layerCount)
 		{
 			if (statusEffectToGive == EnumStorage.StatusEffect.None) return;

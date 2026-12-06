@@ -14,14 +14,10 @@ namespace DefaultNamespace.Effects
 	/// plays while the attack PRINT stays put — only the xN badge steps (RecorderAnimationPlayer
 	/// defers flagged commits to projectile completion and routes them through
 	/// CommitAttackTimesDisplayDelta; VISUAL-FIX(2026-09-12)). No attack-gain events are raised
-	/// here: the value did not change, so 被强化 reactions must not fire.
+	/// here: the value did not change, so enhanced-gain reactions must not fire.
 	/// </summary>
 	public class AttackTimesGiverEffect : AttackGiverEffect
 	{
-		/// <summary>
-		/// Give +N attack times to this card itself for this round
-		/// (COMBO_STARTER 被强化反应 on onMeGainedAttack; EXILE_BERSERKER on onCardExiledByOwnSide).
-		/// </summary>
 		public virtual void GiveSelfAttackTimes(int times)
 		{
 			if (times <= 0) return;
@@ -32,7 +28,7 @@ namespace DefaultNamespace.Effects
 
 		/// <summary>
 		/// Permanently give +N attack times to this card itself (REVIVING_STRIKER
-		/// "攻击次数+1,复活自身": the grant rides the card instance and survives round
+		/// "+1 attack times, revive itself": the grant rides the card instance and survives round
 		/// resets — same permanence class as GiveRevealedCurseAttackTimes).
 		/// </summary>
 		public virtual void GiveSelfAttackTimesPermanent(int times)
@@ -44,7 +40,7 @@ namespace DefaultNamespace.Effects
 		}
 
 		/// <summary>
-		/// EXILE_BERSERKER "本回合每放逐过3友方,攻击次数+1": reads the per-side self-exile
+		/// EXILE_BERSERKER "this round, every 3 friendly cards self-exiled: +1 attack times": reads the per-side self-exile
 		/// counter (every exiled friendly card counts, batch exiles included) and grants +1
 		/// attack time whenever the running total lands on a multiple of cardsPerBonus. Fires
 		/// on every processed exile raise (batch guard), so crossing a multiple grants once.
@@ -63,7 +59,7 @@ namespace DefaultNamespace.Effects
 
 		/// <summary>
 		/// Give +N attack times to 1 random friendly creature for this round (COMBO_GRANTER
-		/// "本回合1友方实体攻击次数+1"). Self is eligible (文案无排除); ties of the random
+		/// "this round 1 friendly creature gains +1 attack times"). Self is eligible (the card text has no exclusion); ties of the random
 		/// pool follow the shuffled order.
 		/// </summary>
 		public virtual void GiveRandomFriendlyCreatureAttackTimes(int times)
@@ -79,7 +75,7 @@ namespace DefaultNamespace.Effects
 
 		/// <summary>
 		/// Bump the faction's per-round creature attack-times aura (BATTLE_HORN
-		/// "本回合友方实体攻击次数+1", 4.0 E7). Aura lives on ValueTrackerManager, is reset at
+		/// "this round, friendly creatures gain +1 attack times", 4.0 E7). Aura lives on ValueTrackerManager, is reset at
 		/// every round start, and is read by CardScript.GetAttackTimes for Creature-type cards —
 		/// creatures generated later in the same round are covered automatically. The batch
 		/// animation runs over the creatures present at grant time (current beneficiaries).
@@ -112,7 +108,7 @@ namespace DefaultNamespace.Effects
 
 		/// <summary>
 		/// Permanently give +N attack times to the currently revealed enemy curse card
-		/// (RELIC_CURSE_HASTE 被动, bound to onEnemyCurseCardRevealed — the revealed card is in
+		/// (RELIC_CURSE_HASTE passive, bound to onEnemyCurseCardRevealed — the revealed card is in
 		/// the reveal zone when the event fires). The grant rides the curse card instance, which
 		/// persists across rounds; the passive carrier never leaves play, so no revoke is needed.
 		/// </summary>
@@ -138,8 +134,6 @@ namespace DefaultNamespace.Effects
 
 		private List<CardScript> CollectFriendlyCreatures()
 		{
-			// CollectFriendlyCards applies ShouldSkipCard + faction + PassesDamageFilter and
-			// covers deck + reveal zone; narrow to creatures here.
 			var cards = CollectFriendlyCards(filterCanReceive: false, includeSelf: true);
 			cards.RemoveAll(c => c == null || !c.IsCreature);
 			return cards;

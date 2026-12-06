@@ -22,19 +22,16 @@ namespace DefaultNamespace.Effects
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(cardToAdd, myCardScript.myStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
 			}
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef) // if this card belongs to player
+			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 			{
 				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.friendly.OpenTag + "你</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.friendly.OpenTag + cardToAdd.name + "</color>]");
 			}
-			else // if this card belong to enemy
+			else
 			{
 				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.enemy.OpenTag + cardToAdd.name + "</color>]");
 			}
 		}
 
-		/// <summary>
-		/// Add one card per point of this card's current attack (SWARM_QUEEN "每有1攻击力，生成1信徒").
-		/// </summary>
 		public void AddCardToMe_BasedOnAttack(GameObject cardToAdd)
 		{
 			int count = myCardScript != null ? myCardScript.GetAttack() : 0;
@@ -52,11 +49,11 @@ namespace DefaultNamespace.Effects
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(cardToAdd, myCardScript.theirStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
 			}
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef) // if this card belongs to player
+			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 			{
 				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.enemy.OpenTag + cardToAdd.name + "</color>]");
 			}
-			else // if this card belong to enemy
+			else
 			{
 				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.friendly.OpenTag + "你</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.friendly.OpenTag + cardToAdd.name + "</color>]");
 			}
@@ -69,11 +66,11 @@ namespace DefaultNamespace.Effects
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(myCard, myCardScript.myStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
 			}
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef) // if this card belongs to player
+			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 			{
 				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.friendly.OpenTag + "你</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]");
 			}
-			else // if this card belong to enemy
+			else
 			{
 				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]");
 			}
@@ -86,19 +83,16 @@ namespace DefaultNamespace.Effects
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(myCard, myCardScript.theirStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
 			}
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef) // if this card belongs to player
+			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 			{
 				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]");
 			}
-			else // if this card belong to enemy
+			else
 			{
 				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.friendly.OpenTag + "你</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]");
 			}
 		}
 
-		/// <summary>
-		/// Capture PopUp + SlotIn animation requests for a newly added card.
-		/// </summary>
 		private void CapturePopUpSlotInForNewCard(GameObject newCard)
 		{
 			if (newCard == null) return;
@@ -122,48 +116,33 @@ namespace DefaultNamespace.Effects
 			});
 		}
 		
-		/// <summary>
-		/// Copy an enemy card matching curseCardTypeID to the effect triggerer's opponent.
-		/// If multiple enemy cards match, randomly select one.
-		/// Copies will retain all original status effects.
-		/// </summary>
 		public void CopyEnemyCurseCardToThem()
 		{
-			// If curseCardTypeID is empty, do not execute
 			if (curseCardTypeID == null || string.IsNullOrEmpty(curseCardTypeID.value))
 			{
-				// Debug.LogWarning($"[{myCard.name}] CopyEnemyCurseCardToThem: curseCardTypeID is empty or null");
 				return;
 			}
 			
-			// Get all enemy cards
 			List<CardScript> enemyCards = CombatFuncs.me.ReturnEnemyCardScripts();
 			
-			// Filter cards matching curseCardTypeID
 			List<CardScript> matchingCards = enemyCards
 				.Where(card => card.cardTypeID == curseCardTypeID?.value)
 				.ToList();
 			
-			// If no matching cards, do not execute
 			if (matchingCards.Count == 0)
 			{
-				// Debug.Log($"[{myCard.name}] CopyEnemyCurseCardToThem: no enemy card with typeID '{curseCardTypeID?.value}' found");
 				return;
 			}
 			
-			// Randomly select one matching card
 			CardScript selectedCard = matchingCards[Rng.Next(RngChannel.Target, matchingCards.Count)];
 			GameObject cardPrefab = selectedCard.gameObject;
 			
-			// Save original card's status effects
 			List<EnumStorage.StatusEffect> originalStatusEffects = selectedCard.myStatusEffects;
 			
-			// Copy selected card to the triggerer's opponent and copy status effects
 			for (int i = 0; i < cardCount; i++)
 			{
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(cardPrefab, myCardScript.theirStatusRef, myCardScript);
 				
-				// Copy status effects to new card
 				if (newCard != null)
 				{
 					CardScript newCardScript = newCard.GetComponent<CardScript>();
@@ -174,7 +153,6 @@ namespace DefaultNamespace.Effects
 				}
 			}
 			
-			// Log result
 			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 			{
 				AppendLog($"// [{GameColorPalette.Me.friendly.OpenTag}{myCard.name}</color>]从敌方复制了{GameColorPalette.Me.highlight.OpenTag}{cardCount}</color>张[{GameColorPalette.Me.enemy.OpenTag}{cardPrefab.name}</color>]给{GameColorPalette.Me.enemy.OpenTag}敌人</color>");

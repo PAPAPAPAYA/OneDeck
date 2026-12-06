@@ -58,7 +58,6 @@ public class AttackAnimationManager : MonoBehaviour
 	[Tooltip("Whether attack animation is currently playing")]
 	public bool isPlayingAttackAnimation = false;
 
-	// Animation queue
 	private Queue<AttackAnimData> _attackQueue = new();
 	private bool _isProcessingQueue = false;
 	private bool _queueStartPending = false;
@@ -101,13 +100,6 @@ public void ReleaseDeckFocus()
 		}
 	}
 
-	/// <summary>
-	/// Request attack animation playback (add to queue)
-	/// </summary>
-	/// <param name="attackerCard">Attacker card (logical card)</param>
-	/// <param name="isAttackingEnemy">true=attack enemy, false=attack self</param>
-	/// <param name="onHit">Triggered during pause at target position (phase 4), used for damage resolution</param>
-	/// <param name="onComplete">Triggered when animation fully ends</param>
 	public void RequestAttackAnimation(GameObject attackerCard, bool isAttackingEnemy, Action onHit = null, Action onComplete = null)
 	{
 		var data = new AttackAnimData
@@ -181,18 +173,15 @@ public void ReleaseDeckFocus()
 	{
 		isPlayingAttackAnimation = true;
 
-		// Get physical card
 		CardScript cardScript = data.attackerLogicalCard.GetComponent<CardScript>();
 
 		TestManager.Log("[RecorderAnimationPlayer] PlayAttackAnimationCoroutine START attacker=" + (cardScript != null ? cardScript.name : "null") + " isInRevealZone=" + (_combatManager != null && _combatManager.revealZone == data.attackerLogicalCard) + " time=" + Time.time);
 		
-		// Block player input
 		if (_combatManager != null)
 		{
 			_combatManager.visuals.BlockInput(this);
 		}
 
-		// Get physical card
 		if (cardScript == null)
 		{
 
@@ -231,7 +220,6 @@ public void ReleaseDeckFocus()
 			yield break;
 		}
 
-		// Determine target position
 		Transform targetTransform = data.isAttackingEnemy ? enemyTargetPos : playerTargetPos;
 		if (targetTransform == null)
 		{
@@ -242,7 +230,6 @@ public void ReleaseDeckFocus()
 			yield break;
 		}
 
-		// Determine if attacker is in reveal zone
 		bool isInRevealZone = _combatManager != null && _combatManager.revealZone == data.attackerLogicalCard;
 
 
@@ -300,7 +287,6 @@ public void ReleaseDeckFocus()
 			// ========== Phase 4: Pause at target pos, trigger damage resolution and screen shake ==========
 			data.onHit?.Invoke();
 			
-			// Trigger screen shake (camera only)
 			if (cameraShaker != null && hitShakePreset != null)
 			{
 				cameraShaker.Shake(hitShakePreset);
@@ -393,15 +379,12 @@ public void ReleaseDeckFocus()
 			}
 		}
 
-		// Mark animation complete
 		isPlayingAttackAnimation = false;
 
 		TestManager.Log("[RecorderAnimationPlayer] PlayAttackAnimationCoroutine END attacker=" + (cardScript != null ? cardScript.name : "null") + " time=" + Time.time);
 		
-		// Restore player input
 		ReleasePlayerInput();
 
-		// Trigger callback (let card continue to bottom)
 		data.onComplete?.Invoke();
 	}
 
@@ -412,7 +395,6 @@ public void ReleaseDeckFocus()
 	{
 		bool completed = false;
 		
-		// Calculate angle towards target
 		float targetAngle = CalculateRotationTowardsTarget(physicalCard.transform.position, targetPos);
 		
 		// Use longer duration to ensure rotation covers the whole process
@@ -420,7 +402,6 @@ public void ReleaseDeckFocus()
 		float scaledWindUpDuration = CombatAnimationSpeed.ScaleDuration(windUpDuration);
 		float rotationDuration = Mathf.Max(scaledScaleUpDuration, scaledWindUpDuration);
 		
-		// Create sequence: scale up + rotate + wind up (simultaneous)
 		Sequence sequence = DOTween.Sequence();
 		
 		sequence.Append(
@@ -448,7 +429,6 @@ public void ReleaseDeckFocus()
 	/// </summary>
 	private float CalculateRotationTowardsTarget(Vector3 cardPos, Vector3 targetPos)
 	{
-		// Calculate direction from card to target
 		Vector3 direction = targetPos - cardPos;
 		
 		// Use Atan2 to calculate angle (radians to degrees)
@@ -458,9 +438,6 @@ public void ReleaseDeckFocus()
 		return angle;
 	}
 
-	/// <summary>
-	/// Calculate wind-up position (ignores z-axis, works in xy-plane only)
-	/// </summary>
 	private Vector3 CalculateWindUpPosition(Vector3 startPos, Vector3 targetPos)
 	{
 		Vector2 direction2D = (new Vector2(targetPos.x, targetPos.y) - new Vector2(startPos.x, startPos.y)).normalized;
@@ -471,9 +448,6 @@ public void ReleaseDeckFocus()
 		);
 	}
 
-	/// <summary>
-	/// Calculate overshoot position (continue past target, ignores z-axis)
-	/// </summary>
 	private Vector3 CalculateOvershootPosition(Vector3 targetPos, Vector3 startPos)
 	{
 		Vector2 direction2D = (new Vector2(targetPos.x, targetPos.y) - new Vector2(startPos.x, startPos.y)).normalized;
@@ -491,10 +465,8 @@ public void ReleaseDeckFocus()
 	{
 		bool completed = false;
 
-		// Calculate scale target during charge
 		Vector3 chargeTargetScale = originalScale * chargeScaleMultiplier;
 
-		// Create sequence: move + scale down
 		Sequence chargeSequence = DOTween.Sequence();
 		
 		float scaledChargeDuration = CombatAnimationSpeed.ScaleDuration(chargeDuration);
@@ -535,7 +507,6 @@ public void ReleaseDeckFocus()
 	{
 		bool completed = false;
 		
-		// Create sequence: move to reveal position + restore reveal size + zero rotation (sync with move)
 		Sequence returnSequence = DOTween.Sequence();
 		
 		float scaledReturnDuration = CombatAnimationSpeed.ScaleDuration(returnToRevealDuration);
@@ -561,9 +532,6 @@ public void ReleaseDeckFocus()
 		yield return new WaitUntil(() => completed);
 	}
 
-	/// <summary>
-	/// Return from overshoot position to deck position animation, restore original scale and zero rotation
-	/// </summary>
 	private IEnumerator ReturnToDeckFromOvershootAnimation(GameObject physicalCard, Vector3 deckPos, Vector3 originalScale)
 	{
 		bool completed = false;
@@ -592,9 +560,6 @@ public void ReleaseDeckFocus()
 		yield return new WaitUntil(() => completed);
 	}
 
-	/// <summary>
-	/// Release player input
-	/// </summary>
 	private void ReleasePlayerInput()
 	{
 		if (_combatManager != null)
@@ -603,9 +568,6 @@ public void ReleaseDeckFocus()
 		}
 	}
 
-	/// <summary>
-	/// Stop all attack animations (used for combat end or phase transition)
-	/// </summary>
 	public void StopAllAttackAnimations()
 	{
 		StopAllCoroutines();
@@ -623,7 +585,6 @@ public void ReleaseDeckFocus()
 			StartCoroutine(_combatUXManager.RestoreDeckFocusCoroutine());
 		}
 		
-		// Restore player input
 		if (_combatManager != null)
 		{
 			_combatManager.visuals.UnblockInput(this);
@@ -639,13 +600,10 @@ public void ReleaseDeckFocus()
 	}
 }
 
-/// <summary>
-/// Attack animation data
-/// </summary>
 public struct AttackAnimData
 {
 	public GameObject attackerLogicalCard;
-	public bool isAttackingEnemy; // true=attack enemy, false=attack self
-	public Action onHit; // Triggered during pause at target position (phase 4), used for damage resolution
-	public Action onComplete; // Triggered when animation fully ends
+	public bool isAttackingEnemy;
+	public Action onHit;
+	public Action onComplete;
 }

@@ -7,24 +7,19 @@ using UnityEngine;
 
 namespace DefaultNamespace.Managers
 {
-	/// <summary>
-	/// Stats for a single card in the shop
-	/// </summary>
 	[Serializable]
 	public class CardShopStats
 	{
-		public string cardTypeID;      // Unique identifier (preferred)
-		public string cardName;        // Display name
-		public int appearCount;        // Appear count
-		public int boughtCount;        // Bought count
-		public int utilityBoardAppearCount; // Appear count on utility boards
-		public int utilityBoardBoughtCount; // Bought count on utility boards
+		public string cardTypeID;
+		public string cardName;
+		public int appearCount;
+		public int boughtCount;
+		public int utilityBoardAppearCount;
+		public int utilityBoardBoughtCount;
 
 
-		// Calculate purchase rate (0-1)
 		public float PurchaseRate => appearCount > 0 ? (float)boughtCount / appearCount : 0f;
 		
-		// Formatted output
 		public override string ToString()
 		{
 			return $"[{cardTypeID}] {cardName}: Purchase Rate {PurchaseRate:P1} ({boughtCount} bought/{appearCount} appeared)";
@@ -46,9 +41,6 @@ namespace DefaultNamespace.Managers
 		public int utilBought;
 	}
 
-	/// <summary>
-	/// Shop stats data container (for JSON serialization)
-	/// </summary>
 	[Serializable]
 	public class ShopStatsData
 	{
@@ -90,12 +82,10 @@ namespace DefaultNamespace.Managers
 		[Header("Debug")]
 		[SerializeField] private bool printOnSave = true;
 
-		// Local data
 		private ShopStatsData _statsData;
 		private string _jsonPath;
 		private string _csvPath;
 
-		// Pending save flag
 		private bool _pendingSave = false;
 
 		/// <summary>Test seam: when set, overrides the persistentDataPath directory for the stats JSON/CSV files.</summary>
@@ -144,9 +134,6 @@ namespace DefaultNamespace.Managers
 			_initialized = true;
 		}
 
-		/// <summary>
-		/// Record card appeared in shop (staged; committed on shop exit)
-		/// </summary>
 		public void RecordCardAppeared(string cardTypeID, string cardName = "", bool onUtilityBoard = false)
 		{
 			if (!enableStats) return;
@@ -157,9 +144,6 @@ namespace DefaultNamespace.Managers
 			if (onUtilityBoard) stat.utilAppear++;
 		}
 
-		/// <summary>
-		/// Record card bought (staged; committed on shop exit)
-		/// </summary>
 		public void RecordCardBought(string cardTypeID, string cardName = "", bool onUtilityBoard = false)
 		{
 			if (!enableStats) return;
@@ -170,9 +154,6 @@ namespace DefaultNamespace.Managers
 			if (onUtilityBoard) stat.utilBought++;
 		}
 
-		/// <summary>
-		/// Record shop visit count (staged; committed on shop exit)
-		/// </summary>
 		public void RecordShopVisit()
 		{
 			if (!enableStats) return;
@@ -181,9 +162,6 @@ namespace DefaultNamespace.Managers
 			_stagedVisit = true;
 		}
 
-		/// <summary>
-		/// Record reroll count (staged; committed on shop exit)
-		/// </summary>
 		public void RecordReroll()
 		{
 			if (!enableStats) return;
@@ -192,11 +170,6 @@ namespace DefaultNamespace.Managers
 			_stagedRerolls++;
 		}
 
-		/// <summary>
-		/// Merge the staged visit into the lifetime counters. Called by PhaseManager at
-		/// the combat settlement point, so every committed visit's combat actually
-		/// finished and a run that abandons its fights contributes nothing.
-		/// </summary>
 		public void CommitStagedVisit()
 		{
 			EnsureInitialized();
@@ -245,9 +218,6 @@ namespace DefaultNamespace.Managers
 			StatsSnapshotUploader.MarkDirty();
 		}
 
-		/// <summary>
-		/// Save immediately (call at appropriate times, such as when leaving shop)
-		/// </summary>
 		public void Flush()
 		{
 			EnsureInitialized();
@@ -258,9 +228,6 @@ namespace DefaultNamespace.Managers
 			}
 		}
 
-		/// <summary>
-		/// Get or create card stats
-		/// </summary>
 		private CardShopStats GetOrCreateCardStat(string cardTypeID, string cardName = "")
 		{
 			var stat = _statsData.cardStats.Find(s => s.cardTypeID == cardTypeID);
@@ -275,7 +242,6 @@ namespace DefaultNamespace.Managers
 				};
 				_statsData.cardStats.Add(stat);
 			}
-			// Update card name (if previously empty)
 			else if (string.IsNullOrEmpty(stat.cardName) && !string.IsNullOrEmpty(cardName))
 			{
 				stat.cardName = cardName;
@@ -283,9 +249,6 @@ namespace DefaultNamespace.Managers
 			return stat;
 		}
 
-		/// <summary>
-		/// Get or create a card entry in the per-visit staging buffer.
-		/// </summary>
 		private StagedCardStats GetOrCreateStagedStat(string cardTypeID, string cardName = "")
 		{
 			var stat = _stagedCards.Find(s => s.cardTypeID == cardTypeID);
@@ -305,27 +268,18 @@ namespace DefaultNamespace.Managers
 			return stat;
 		}
 
-		/// <summary>
-		/// Get stats for specified card
-		/// </summary>
 		public CardShopStats GetCardStats(string cardTypeID)
 		{
 			EnsureInitialized();
 			return _statsData.cardStats.Find(s => s.cardTypeID == cardTypeID);
 		}
 
-		/// <summary>
-		/// Per-session buckets for the stats snapshot upload (plan §2.7).
-		/// </summary>
 		public List<ShopSessionStats> GetSessionStatsForUpload()
 		{
 			EnsureInitialized();
 			return _statsData.sessionCardStats;
 		}
 
-		/// <summary>
-		/// Lifetime meta counters for the stats snapshot upload (plan §2.7).
-		/// </summary>
 		public int GetTotalShopVisitsForUpload()
 		{
 			EnsureInitialized();
@@ -338,9 +292,6 @@ namespace DefaultNamespace.Managers
 			return _statsData.totalRerolls;
 		}
 
-		/// <summary>
-		/// Calculate purchase rate
-		/// </summary>
 		public float GetPurchaseRate(string cardTypeID)
 		{
 			EnsureInitialized();
@@ -351,9 +302,6 @@ namespace DefaultNamespace.Managers
 
 		#region Data Persistence
 
-		/// <summary>
-		/// Save stats to JSON
-		/// </summary>
 		public void SaveStats()
 		{
 			if (!enableStats) return;
@@ -369,18 +317,13 @@ namespace DefaultNamespace.Managers
 				
 				if (printOnSave)
 				{
-					// Debug.Log($"[ShopStatsManager] Stats saved: {_jsonPath}");
 				}
 			}
 			catch (Exception e)
 			{
-				// Debug.LogError($"[ShopStatsManager] Failed to save stats: {e.Message}");
 			}
 		}
 
-		/// <summary>
-		/// Load stats from JSON
-		/// </summary>
 		public void LoadStats()
 		{
 			if (File.Exists(_jsonPath))
@@ -405,7 +348,6 @@ namespace DefaultNamespace.Managers
 				}
 				catch (Exception e)
 				{
-					// Debug.LogError($"[ShopStatsManager] Failed to load stats: {e.Message}");
 					_statsData = new ShopStatsData();
 				}
 			}
@@ -419,24 +361,18 @@ namespace DefaultNamespace.Managers
 
 		#region CSV Export
 
-		/// <summary>
-		/// Export stats to CSV file
-		/// </summary>
 		public void ExportToCSV()
 		{
 			EnsureInitialized();
 			if (_statsData.cardStats.Count == 0)
 			{
-				// Debug.LogWarning("[ShopStatsManager] No data to export");
 				return;
 			}
 
 			var sb = new StringBuilder();
 			
-			// CSV header
 			sb.AppendLine("CardTypeID,CardName,AppearCount,BoughtCount,PurchaseRate,UtilityBoardAppear,UtilityBoardBought,LastUpdated");
 			
-			// Sort by purchase rate
 			var sortedStats = _statsData.cardStats
 				.OrderByDescending(s => s.PurchaseRate)
 				.ThenByDescending(s => s.appearCount)
@@ -450,11 +386,9 @@ namespace DefaultNamespace.Managers
 			try
 			{
 				File.WriteAllText(_csvPath, sb.ToString(), Encoding.UTF8);
-				// Debug.Log($"[ShopStatsManager] CSV exported: {_csvPath}");
 			}
 			catch (Exception e)
 			{
-				// Debug.LogError($"[ShopStatsManager] CSV export failed: {e.Message}");
 			}
 		}
 
@@ -462,23 +396,14 @@ namespace DefaultNamespace.Managers
 
 		#region Query Interface
 
-		/// <summary>
-		/// Print all stats report to console
-		/// </summary>
 		public void PrintReport()
 		{
 			EnsureInitialized();
 			if (_statsData.cardStats.Count == 0)
 			{
-				// Debug.Log("[ShopStatsManager] No data yet");
 				return;
 			}
 
-			// Debug.Log("========== Shop Card Statistics Report ==========");
-			// Debug.Log($"Total shop visits: {_statsData.totalShopVisits}");
-			// Debug.Log($"Total rerolls: {_statsData.totalRerolls}");
-			// Debug.Log($"Card types tracked: {_statsData.cardStats.Count}");
-			// Debug.Log("");
 			
 			var sortedStats = _statsData.cardStats
 				.OrderByDescending(s => s.PurchaseRate)
@@ -487,16 +412,10 @@ namespace DefaultNamespace.Managers
 
 			foreach (var stat in sortedStats)
 			{
-				// Debug.Log(stat.ToString());
 			}
 			
-			// Debug.Log($"Last updated: {_statsData.lastUpdated}");
-			// Debug.Log("======================================");
 		}
 
-		/// <summary>
-		/// Reset all stats
-		/// </summary>
 		public void ResetStats()
 		{
 			EnsureInitialized();
@@ -515,12 +434,8 @@ namespace DefaultNamespace.Managers
 				File.Delete(_csvPath);
 			}
 			
-			// Debug.Log("[ShopStatsManager] Stats reset");
 		}
 
-		/// <summary>
-		/// Build a human-readable report of all tracked shop card stats.
-		/// </summary>
 		public string GetAllStatsReportString()
 		{
 			if (_statsData == null || _statsData.cardStats.Count == 0)
@@ -558,19 +473,16 @@ namespace DefaultNamespace.Managers
 
 		private void Update()
 		{
-			// Ctrl + Shift + P: Print report
 			if (Input.GetKeyDown(KeyCode.P) && Input.GetKey(KeyCode.LeftShift) && Input.GetKey(KeyCode.LeftControl))
 			{
 				PrintReport();
 			}
 			
-			// Ctrl + Shift + E: Export CSV
 			if (Input.GetKeyDown(KeyCode.E) && Input.GetKey(KeyCode.LeftShift) && Input.GetKey(KeyCode.LeftControl))
 			{
 				ExportToCSV();
 			}
 			
-			// Ctrl + Shift + R: Reset data
 			if (Input.GetKeyDown(KeyCode.R) && Input.GetKey(KeyCode.LeftShift) && Input.GetKey(KeyCode.LeftControl))
 			{
 				ResetStats();

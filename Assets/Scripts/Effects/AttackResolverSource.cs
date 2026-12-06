@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Dynamic attack source for "attack = Y (常态结算)" cards: ALL_FOR_ONE, FLESH_COMBINATION,
-/// ALMIGHTY, and future 镜面诅咒 / 咒蚀之眠 / 战争英雄 / 王牌.
+/// Dynamic attack source for "attack = Y (static settlement)" cards: ALL_FOR_ONE, FLESH_COMBINATION,
+/// ALMIGHTY, and future cards (see the Notion DB).
 /// Injects a live resolver into CardScript.SetAttackResolver; the resolver sums the
 /// configured terms every time GetAttack() is called, so the card face display and the
 /// damage settlement share the same entry point. Terms may read enemy-side aggregates
-/// (enemy negative/curse attack), which is what makes enemy-side 常态结算 possible.
+/// (enemy negative/curse attack), which is what makes enemy-side static settlement possible.
 ///
 /// Aggregation semantics: sum/highest terms never include the carrier itself (the exclusion
 /// lives at the GetAttack()-calling aggregating sites, not in card collection, so count
@@ -18,21 +18,21 @@ public class AttackResolverSource : MonoBehaviour
 {
 	public enum Source
 	{
-		/// <summary>Sum of all friendly cards' attack (人人为我).</summary>
+		/// <summary>Sum of all friendly cards' attack (ALL_FOR_ONE).</summary>
 		FriendlyCardTotal,
-		/// <summary>Number of friendly cards (血肉聚集体).</summary>
+		/// <summary>Number of friendly cards (FLESH_COMBINATION).</summary>
 		FriendlyCardCount,
-		/// <summary>Friendly cards below the start card, i.e. the buried "graveyard" (全能人 / 尸眠).</summary>
+		/// <summary>Friendly cards below the start card, i.e. the buried "graveyard" (ALMIGHTY / Corpse Sleep).</summary>
 		GraveyardFriendlyCount,
-		/// <summary>Friendly cards with the rift cardTypeID (全能人 友方[次元裂缝]数).</summary>
+		/// <summary>Friendly cards with the rift cardTypeID (ALMIGHTY friendly [rift] count).</summary>
 		FriendlyRiftCount,
-		/// <summary>Sum of attack on enemy cards with the negative/curse cardTypeID (镜面诅咒 / 全能人).</summary>
+		/// <summary>Sum of attack on enemy cards with the negative/curse cardTypeID (Mirror Curse / ALMIGHTY).</summary>
 		EnemyNegativeTotal,
-		/// <summary>Highest attack among enemy cards with the negative/curse cardTypeID (咒蚀之眠).</summary>
+		/// <summary>Highest attack among enemy cards with the negative/curse cardTypeID (Curse-Etch Sleep).</summary>
 		EnemyNegativeHighest,
-		/// <summary>Highest attack among friendly cards, carrier excluded (MIMIC_BLADE 攻击力=友方最高攻击力).</summary>
+		/// <summary>Highest attack among friendly cards, carrier excluded (MIMIC_BLADE attack = highest friendly attack).</summary>
 		FriendlyHighest,
-		/// <summary>This round's friendly revives (REANIMATOR 攻击力=本回合复活友方数).</summary>
+		/// <summary>This round's friendly revives (REANIMATOR attack = friendly revives this round).</summary>
 		RevivedFriendlyThisRoundCount,
 	}
 
@@ -71,9 +71,6 @@ public class AttackResolverSource : MonoBehaviour
 		_cardScript.SetAttackResolver(Resolve);
 	}
 
-	/// <summary>
-	/// Unbind the live resolver. Called by OnDisable; also callable to simulate it.
-	/// </summary>
 	public void ClearAttackResolver()
 	{
 		if (_cardScript != null)
@@ -142,10 +139,6 @@ public class AttackResolverSource : MonoBehaviour
 		return total;
 	}
 
-	/// <summary>
-	/// Count deck + reveal cards of the requested faction (relative to this card's owner),
-	/// optionally restricted to a cardTypeID. Neutral/start cards are skipped.
-	/// </summary>
 	private int CountCards(bool myCardFaction, string typeID)
 	{
 		return CollectCards(myCardFaction, typeID).Count;
@@ -226,10 +219,6 @@ public class AttackResolverSource : MonoBehaviour
 		return count;
 	}
 
-	/// <summary>
-	/// Highest GetAttack() among enemy cards of the given cardTypeID (0 when none eligible).
-	/// The carrier itself is never a candidate (it is friendly for these terms anyway).
-	/// </summary>
 	private int HighestAttack(bool myCardFaction, string typeID)
 	{
 		int highest = 0;
@@ -242,9 +231,6 @@ public class AttackResolverSource : MonoBehaviour
 		return highest;
 	}
 
-	/// <summary>
-	/// This round's friendly revive count, read from ValueTrackerManager (REANIMATOR).
-	/// </summary>
 	private int RevivedFriendlyCount()
 	{
 		var tracker = ValueTrackerManager.me;

@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// GRAVE_PUPPETEER engine (4.0 step-5): "让墓地1友方实体攻击；墓地无友方则埋葬1友方遗言卡".
-/// Ruling 2026-08-30: A variant — the picked graveyard creature strikes WITHOUT leaving the
+/// GRAVE_PUPPETEER engine (4.0 step-5): "the graveyard's 1 friendly creature attacks; if there is none, bury 1 friendly deathrattle-tagged card".
+/// Ruling: A variant — the picked graveyard creature strikes WITHOUT leaving the
 /// grave (uses its own AttackEffect via PerformAttackAs); random 1 target; creatures only.
-/// When the grave holds no friendly creature, falls back to burying 1 friendly 遗言-tagged card.
+/// When the grave holds no friendly creature, falls back to burying 1 friendly deathrattle-tagged card.
 /// Graveyard membership = index below the start card. The fallback runs through the
 /// referenced BuryEffect so its pools/animation capture stay canonical.
 /// </summary>
@@ -53,7 +53,7 @@ public class GravePuppeteerEffect : EffectScript
 			return;
 		}
 
-		// Fallback: no friendly creature in the grave — bury 1 friendly 遗言 card.
+		// Fallback: no friendly creature in the grave — bury 1 friendly deathrattle-tagged card.
 		if (fallbackBurier != null)
 		{
 			fallbackBurier.BuryMyCardsWithTag(1);

@@ -51,22 +51,22 @@ namespace TestWriteRead
 		#endregion
 
 		[Header("Deck Info Refs")]
-		public DeckSO playerDeck; // Player deck reference
-		public IntSO winAmount; // Current win count
-		public IntSO heartLeft; // Current hearts
-		public IntSO sessionNumber; // Current session number
-		public DeckSO enemyDeckToPopulate; // Enemy deck reference (for population)
+		public DeckSO playerDeck;
+		public IntSO winAmount;
+		public IntSO heartLeft;
+		public IntSO sessionNumber;
+		public DeckSO enemyDeckToPopulate;
 
 		[Header("Status Refs")]
-		public PlayerStatusSO playerStatusRef; // Player status reference (for hpMax)
-		public PlayerStatusSO enemyStatusRef; // Enemy status reference (for setting hpMax)
+		public PlayerStatusSO playerStatusRef;
+		public PlayerStatusSO enemyStatusRef;
 
 		[Header("Card Database")]
 		[Tooltip("Shop card pool, used to build card database (automatically reads all available cards from it)")]
-		public DeckSO shopPoolRef; // Shop card pool reference
+		public DeckSO shopPoolRef;
 
 		[Tooltip("Additional card prefabs (optional, for cards not in shop pool)")]
-		public List<GameObject> additionalCardPrefabs; // Additional cards (optional)
+		public List<GameObject> additionalCardPrefabs;
 
 		[Header("Debug Enemy Deck")]
 		[Tooltip("When enabled, enemy deck always uses Debug Enemy Deck, bypassing ghost fetch and default pool")]
@@ -80,7 +80,7 @@ namespace TestWriteRead
 
 		[Header("Default Enemy Deck Pools")]
 		[Tooltip("Each entry corresponds to a session; one DeckSO is randomly selected from that session's pool")]
-		public List<EnemyDeckPoolEntry> defaultEnemyDeckPool = new List<EnemyDeckPoolEntry>(); // Default enemy deck pool configuration
+		public List<EnemyDeckPoolEntry> defaultEnemyDeckPool = new List<EnemyDeckPoolEntry>();
 
 		[Header("Enemy Deck HP Bonus")]
 		[Tooltip("Detect specific cardTypeIDs in the enemy deck and increase enemy HP/HPMax based on count")]
@@ -89,7 +89,6 @@ namespace TestWriteRead
 		[Header("Debug")]
 		[SerializeField] private bool printOnSave = true;
 
-	// Card type ID to prefab mapping cache
 	private Dictionary<string, GameObject> _cardTypeToPrefabCache;
 
 	// Opening-deck snapshot deferred by the per-run upload gate (see UploadDeckSnapshot)
@@ -100,14 +99,10 @@ namespace TestWriteRead
 			BuildCardDatabaseCache();
 		}
 
-		/// <summary>
-		/// Build card type ID to prefab mapping cache
-		/// </summary>
 		private void BuildCardDatabaseCache()
 		{
 			_cardTypeToPrefabCache = new Dictionary<string, GameObject>();
 
-			// Read cards from shop pool
 			if (shopPoolRef != null && shopPoolRef.deck != null)
 			{
 				foreach (var cardPrefab in shopPoolRef.deck)
@@ -117,10 +112,8 @@ namespace TestWriteRead
 			}
 			else
 			{
-				// Debug.LogWarning("[DeckSaver] ShopPoolRef is not set or empty, card database will be empty");
 			}
 
-			// Add additional cards (if any)
 			if (additionalCardPrefabs != null)
 			{
 				foreach (var cardPrefab in additionalCardPrefabs)
@@ -131,7 +124,6 @@ namespace TestWriteRead
 
 			if (printOnSave)
 			{
-				// Debug.Log($"[DeckSaver] Card database built, total {_cardTypeToPrefabCache.Count} cards");
 			}
 		}
 
@@ -150,31 +142,21 @@ namespace TestWriteRead
 
 			if (_cardTypeToPrefabCache.ContainsKey(typeID))
 			{
-				// Debug.LogWarning($"[DeckSaver] Duplicate cardTypeID: {typeID}, card: {cardPrefab.name}");
 				return;
 			}
 			_cardTypeToPrefabCache[typeID] = cardPrefab;
 		}
 
-		/// <summary>
-		/// Get stable card type ID from CardScript
-		/// </summary>
 		private string GetCardTypeID(CardScript cardScript)
 		{
-			// Prefer configured cardTypeID
 			if (!string.IsNullOrEmpty(cardScript.cardTypeID))
 			{
 				return cardScript.cardTypeID;
 			}
 
-			// If not configured, use card name and warn
-			// Debug.LogWarning($"[DeckSaver] Card {cardScript.name} has no cardTypeID configured, using card name as identifier");
 			return cardScript.name;
 		}
 
-		/// <summary>
-		/// Find card prefab by cardTypeID
-		/// </summary>
 		private GameObject FindCardPrefabByTypeID(string cardTypeID)
 		{
 			if (_cardTypeToPrefabCache == null || _cardTypeToPrefabCache.Count == 0)
@@ -187,21 +169,14 @@ namespace TestWriteRead
 				return prefab;
 			}
 
-			// Debug.LogError($"[DeckSaver] Cannot find card prefab with cardTypeID {cardTypeID}");
 			return null;
 		}
 
-		/// <summary>
-		/// Public getter for card prefab by cardTypeID. Used by EnemyDeckRecorder.
-		/// </summary>
 		public GameObject GetCardPrefabByTypeID(string cardTypeID)
 		{
 			return FindCardPrefabByTypeID(cardTypeID);
 		}
 
-		/// <summary>
-		/// Calculate total HP bonus from a list of card prefabs.
-		/// </summary>
 		private int CalculateHpBonus(List<GameObject> deck)
 		{
 			int bonus = 0;
@@ -226,9 +201,6 @@ namespace TestWriteRead
 			return bonus;
 		}
 
-		/// <summary>
-		/// Calculate total HP bonus from a list of card type IDs.
-		/// </summary>
 		private int CalculateHpBonus(List<string> cardTypeIDs)
 		{
 			int bonus = 0;
@@ -247,9 +219,6 @@ namespace TestWriteRead
 			return bonus;
 		}
 
-		/// <summary>
-		/// Apply calculated HP bonus to enemy status.
-		/// </summary>
 		private void ApplyEnemyHpBonus(int bonus)
 		{
 			if (enemyStatusRef == null || bonus <= 0) return;
@@ -257,14 +226,10 @@ namespace TestWriteRead
 			enemyStatusRef.hpMax += bonus;
 			enemyStatusRef.hp += bonus;
 
-			// Debug.Log($"[DeckSaver] Enemy deck bonus applied: +{bonus} HP/HPMax");
 		}
 
 		#region Deck Operations
 
-		/// <summary>
-		/// Snapshot the current player deck to the async-PvP server (plan §2.5)
-		/// </summary>
 		public void SavePlayerDeckSnapshot()
 		{
 			// Tutorial combat: never persist the tutorial deck as the player deck.
@@ -274,20 +239,11 @@ namespace TestWriteRead
 			UploadDeckSnapshot(CreateDeckSaveEntry());
 		}
 
-		/// <summary>Run-start cleanup: drop any deferred opening-deck snapshot.</summary>
 		public void ClearDeferredSnapshot()
 		{
 			gateBlockedSnapshot = null;
 		}
 
-		/// <summary>
-		/// Enqueue the just-saved player deck as a ghost-deck snapshot (plan §2.5).
-		/// Gate closed (no completed combat yet this run): the snapshot is deferred,
-		/// not dropped - the opening deck rides out with the first post-combat snapshot
-		/// (the next shop exit). Gate open: any deferred snapshot flushes first, then
-		/// the current one, preserving deck order. Capture does not require identity;
-		/// enqueue does.
-		/// </summary>
 		private void UploadDeckSnapshot(DeckSaveEntry deckEntry)
 		{
 			// Empty decks are never uploaded: the server rejects them (invalid_card_list)
@@ -315,10 +271,6 @@ namespace TestWriteRead
 			EnqueueSnapshot(deckEntry);
 		}
 
-		/// <summary>
-		/// Build and enqueue one ghost-deck snapshot. False when identity is not
-		/// registered yet (nothing was enqueued).
-		/// </summary>
 		private bool EnqueueSnapshot(DeckSaveEntry deckEntry)
 		{
 			if (!PlayerIdentity.HasIdentity) return false;
@@ -337,9 +289,6 @@ namespace TestWriteRead
 			return true;
 		}
 
-		/// <summary>
-		/// Create save entry from current player deck
-		/// </summary>
 		private DeckSaveEntry CreateDeckSaveEntry()
 		{
 			var cardTypeIDs = new List<string>();
@@ -368,10 +317,6 @@ namespace TestWriteRead
 			};
 		}
 
-		/// <summary>
-		/// Populate enemy deck by current session number.
-		/// Priority: debug > server ghost > default pool (plan §2.5).
-		/// </summary>
 		public void PopulateEnemyDeckBySessionNumber()
 		{
 			// Tutorial combat: the enemy deck is provided by TutorialManager.
@@ -489,19 +434,15 @@ namespace TestWriteRead
 			}
 			if (!allKnown) return false;
 
-			// Populate enemy deck
 			enemyDeckToPopulate.deck.Clear();
 			enemyDeckToPopulate.deck.AddRange(cardPrefabs);
 
-			// Apply the ghost's saved hpMax (same rule as the JSON branch) and keep
-			// hp synced so the ghost always enters combat at full HP.
 			if (enemyStatusRef != null)
 			{
 				enemyStatusRef.hpMax = candidate.hpMax > 0 ? candidate.hpMax : 20;
 				enemyStatusRef.hp = enemyStatusRef.hpMax;
 			}
 
-			// Apply HP bonus for specific cardTypeIDs in the ghost deck
 			ApplyEnemyHpBonus(CalculateHpBonus(candidate.cardTypeIDs));
 
 			// Stash for the VS display and the match report (plan §2.5)
@@ -509,12 +450,6 @@ namespace TestWriteRead
 			return true;
 		}
 
-		/// <summary>
-		/// Idempotency guard (plan §4.2): refill from Current when it belongs to the session
-		/// being populated. Today's one-populate-per-combat flow never hits this (Current's
-		/// session differs by then); it exists for the select-page flow where populate runs
-		/// once at pick (reservation) and again at EnterCombatPhase.
-		/// </summary>
 		private bool TryFillFromCurrentIfSameSession()
 		{
 			var current = OpponentDeckCache.Current;
@@ -523,23 +458,14 @@ namespace TestWriteRead
 			return entry != null && entry.sessionNum == sessionNumber.value && TryFillFromCandidate(entry);
 		}
 
-		/// <summary>
-		/// Select corresponding deck pool from default enemy deck pools by current session number,
-		/// then randomly pick one DeckSO from that pool to populate the enemy deck.
-		/// session 0 -> pool[0], session 1 -> pool[1], and so on.
-		/// If session number exceeds pool range, use last pool.
-		/// </summary>
 		private void PopulateFromDefaultDecks()
 		{
 			if (defaultEnemyDeckPool == null || defaultEnemyDeckPool.Count == 0)
 			{
-				// Debug.LogWarning($"[DeckSaver] Session {sessionNumber.value}: No JSON record and default deck pool is empty, cannot populate enemy deck");
 				return;
 			}
 
-			// Use session number directly as pool index (session 0 -> pool[0], session 1 -> pool[1])
 			int poolIndex = sessionNumber.value;
-			// If out of range, use last pool
 			if (poolIndex >= defaultEnemyDeckPool.Count)
 			{
 				poolIndex = defaultEnemyDeckPool.Count - 1;
@@ -548,39 +474,29 @@ namespace TestWriteRead
 
 			if (selectedPool == null || selectedPool.decks == null || selectedPool.decks.Count == 0)
 			{
-				// Debug.LogWarning($"[DeckSaver] Session {sessionNumber.value}: Selected default deck pool is empty, cannot populate enemy deck");
 				return;
 			}
 
-			// Randomly select one deck from the pool
 			var selectedDeck = selectedPool.decks[Rng.Next(RngChannel.Setup, selectedPool.decks.Count)];
 
-			// Use utility function to copy deck
 			UtilityFuncManagerScript.CopyGameObjectList(selectedDeck.deck, enemyDeckToPopulate.deck, true);
-			// Debug.Log($"[DeckSaver] Session {sessionNumber.value}: Loaded enemy deck from default pool: {selectedDeck.name}");
 
-			// Apply HP bonus for specific cardTypeIDs in the selected deck
 			ApplyEnemyHpBonus(CalculateHpBonus(enemyDeckToPopulate.deck));
 		}
 
 		#endregion
 
 		#region Debug Hotkeys
-		// Hotkey instructions (must be active in Game view):
-		// Ctrl + S: Snapshot current player deck to the server
-		// Ctrl + L: Load deck to enemy deck
 
 		private void Update()
 		{
 			if (!Input.GetKey(KeyCode.LeftControl)) return;
 
-			// Ctrl + S: Save
 			if (Input.GetKeyDown(KeyCode.S) && !Input.GetKey(KeyCode.LeftShift))
 			{
 				SavePlayerDeckSnapshot();
 			}
 
-			// Ctrl + L: Load
 			if (Input.GetKeyDown(KeyCode.L))
 			{
 				PopulateEnemyDeckBySessionNumber();

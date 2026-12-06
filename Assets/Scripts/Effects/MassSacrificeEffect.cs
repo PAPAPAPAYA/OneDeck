@@ -1,10 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// MASS_SACRIFICE engine (4.0 step-5): "埋葬所有友方；每埋葬1友方，生成1信徒".
-/// Ruling 2026-08-31: the generated believers are NOT delay-revived — they land in the
+/// MASS_SACRIFICE engine (4.0 step-5): "bury all friendly cards; each friendly card buried spawns 1 believer".
+/// Ruling: the generated believers are NOT delay-revived — they land in the
 /// graveyard side (default AddCard placement), so the card is a pure grave-filler /
-/// 信徒 mass-producer with its cost being the burial itself. Reads
+/// believer mass-producer with its cost being the burial itself. Reads
 /// BuryEffect.lastSuccessfulBuryCount after BuryAllMyCards and spawns exactly that many
 /// RIFT tokens via the referenced AddTempCard (its normal reveal path is on the token).
 /// </summary>

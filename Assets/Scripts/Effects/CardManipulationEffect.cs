@@ -19,18 +19,12 @@ public class CardManipulationEffect : EffectScript
 	[Tooltip("IntSO used when this card belongs to the enemy")]
 	public IntSO enemyIntSO;
 
-	/// <summary>
-	/// Get card owner's color tag (delegates to base palette-aware helper)
-	/// </summary>
 	private string GetCardColorTag(GameObject card)
 	{
 		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
 		return GetCardOwnerColor(cardStatus);
 	}
 
-	/// <summary>
-	/// Get current card's color tag
-	/// </summary>
 	private string GetMyCardColorTag()
 	{
 		return GetMyCardOwnerColor();
@@ -59,11 +53,9 @@ public class CardManipulationEffect : EffectScript
 		{
 			var card = _combinedDeck[i];
 			var cardScript = card.GetComponent<CardScript>();
-			// Skip neutral cards, Start Card and 4.0 passive cards (immovable)
 			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) continue;
 			if (cardScript.isPassive) continue;
 			bool isOwner = cardScript.myStatusRef == myCardScript.myStatusRef;
-			// Only return cards with correct ownership and index > 0 (cards at index 0 cannot be delayed)
 			if (isOwner == isMyCards && i > 0)
 			{
 				result.Add(card);
@@ -140,18 +132,12 @@ public class CardManipulationEffect : EffectScript
 	#endregion
 
 	#region DESTROY MINION
-	/// <summary>
-	/// Destroy specified number of own Minion cards
-	/// </summary>
 	public void DestroyMyMinions(int amount)
 	{
 		var minions = GetMinionsByOwner(isMyMinions: true);
 		ExecuteDestroyMinions(minions, amount);
 	}
 	
-	/// <summary>
-	/// Destroy specified number of enemy Minion cards
-	/// </summary>
 	public void DestroyTheirMinions(int amount)
 	{
 		var minions = GetMinionsByOwner(isMyMinions: false);
@@ -239,7 +225,6 @@ public class CardManipulationEffect : EffectScript
 		
 		string myColor = GetMyCardColorTag();
 		
-		// Remove from combined deck in logic phase; physical removal is deferred to ApplyAnimationResult(Destroy)
 		for (int i = 0; i < amount; i++)
 		{
 			var minion = minions[i];
@@ -286,10 +271,6 @@ public class CardManipulationEffect : EffectScript
 
 	#region IntSO Based Effects
 
-	/// <summary>
-	/// Based on ownerIntSO/enemyIntSO, destroy enemy Minion cards.
-	/// Uses ownerIntSO when this card belongs to the owner, otherwise enemyIntSO.
-	/// </summary>
 	public virtual void DestroyTheirMinions_BasedOnIntSO()
 	{
 		IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
@@ -299,10 +280,6 @@ public class CardManipulationEffect : EffectScript
 		DestroyTheirMinions(intSO.value);
 	}
 
-	/// <summary>
-	/// Based on ownerIntSO/enemyIntSO, destroy friendly Minion cards.
-	/// Uses ownerIntSO when this card belongs to the owner, otherwise enemyIntSO.
-	/// </summary>
 	public virtual void DestroyMyMinions_BasedOnIntSO()
 	{
 		IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);

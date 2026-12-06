@@ -1,10 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Presenter responsible for displaying cost-check failures.
-/// Logic layer (CostNEffectContainer) returns CostCheckResult;
-/// this presenter decides how and when to render it.
-/// </summary>
 public class CostResultPresenter : MonoBehaviour
 {
 	public static CostResultPresenter me;

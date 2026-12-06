@@ -8,7 +8,6 @@ using UnityEngine;
 [RequireComponent(typeof(CombatFuncs))]
 [RequireComponent(typeof(CardFactory))]
 [RequireComponent(typeof(CombatLog))]
-// this script functions as a variable storage in combat
 public class CombatManager : MonoBehaviour
 {
 	#region SINGLETON
@@ -39,10 +38,6 @@ public class CombatManager : MonoBehaviour
 	}
 	private ICombatVisuals _visuals;
 
-	/// <summary>
-	/// Test-only helper to inject a custom ICombatVisuals implementation.
-	/// Clears the cached visuals reference so the new one takes effect immediately.
-	/// </summary>
 	public void SetVisualsOverride(ICombatVisuals visuals)
 	{
 		_visuals = visuals;
@@ -53,21 +48,18 @@ public class CombatManager : MonoBehaviour
 		Me = this;
 		CombatAnimationSpeed.SpeedScale = combatAnimationSpeedScale;
 		
-		// Ensure RecorderAnimationPlayer singleton exists for effect-recorder-driven animation
 		if (RecorderAnimationPlayer.me == null)
 		{
 			var go = new GameObject("RecorderAnimationPlayer");
 			go.AddComponent<RecorderAnimationPlayer>();
 		}
 
-		// Ensure CostResultPresenter singleton exists for cost-failure feedback (shake + combat log)
 		if (CostResultPresenter.me == null)
 		{
 			var go = new GameObject("CostResultPresenter");
 			go.AddComponent<CostResultPresenter>();
 		}
 
-		// Ensure CombatPerCardStatsTracker singleton exists for the Result screen per-card stats
 		if (CombatPerCardStatsTracker.Me == null)
 		{
 			var go = new GameObject("CombatPerCardStatsTracker");
@@ -111,7 +103,7 @@ public class CombatManager : MonoBehaviour
 	public GameObject enemyDeckParent;
 
 	[Header("START CARD")]
-	public GameObject startCardPrefab; // Start Card prefab
+	public GameObject startCardPrefab;
 
 	[Header("TRIGGER ORDER")]
 	[SerializeField][Tooltip("Optional config that fixes the GameEvent trigger order of specific cardTypeIDs by reordering deck instantiation in GatherDecks. Smaller triggerOrder triggers earlier. Null = default deck-order instantiation.")]
@@ -123,8 +115,8 @@ public class CombatManager : MonoBehaviour
 
 	[Header("FLOW")]
 	public bool awaitingRevealConfirm = true;
-	public BoolSO combatFinished; // identify if this session of combat is finished
-	public int cardsRevealedThisRound; // tracks how many cards have been revealed this round (for display numbering)
+	public BoolSO combatFinished;
+	public int cardsRevealedThisRound;
 	[Tooltip("Block player input when playing Stage/Bury animation")]
 	public bool IsInputBlocked { get; private set; }
 	private int _inputBlockCount = 0;
@@ -246,12 +238,9 @@ public class CombatManager : MonoBehaviour
 	{
 		ResetInputBlock();
 		
-		// Stop all attack animations
 		visuals?.StopAllAnimations();
 		
-		// clean up ui
 		_infoDisplayer.ClearInfo();
-		// clean up combined deck
 		foreach (var cardInstance in combinedDeckZone)
 		{
 			Destroy(cardInstance);
@@ -261,7 +250,6 @@ public class CombatManager : MonoBehaviour
 		Destroy(revealZone);
 		revealZone = null;
 		
-		// clean up start card
 		var startCard = FindStartCardInstance();
 		if (startCard != null)
 			Destroy(startCard);
@@ -282,7 +270,6 @@ public class CombatManager : MonoBehaviour
 		if (CombatBudgetGuard.Me != null) CombatBudgetGuard.Me.ResetState();
 		if (CombatArrangementCycleDetector.Me != null) CombatArrangementCycleDetector.Me.ResetState();
 		
-		// clean up effect recorders
 		if (EffectChainManager.Me != null)
 		{
 			for (int i = EffectChainManager.Me.transform.childCount - 1; i >= 0; i--)
@@ -320,7 +307,7 @@ public class CombatManager : MonoBehaviour
 		}
 	}
 
-	public void GatherDecks() // collect player and enemy decks and instantiate cards
+	public void GatherDecks()
 	{
 		combinedDeckZone.Clear();
 
@@ -339,18 +326,15 @@ public class CombatManager : MonoBehaviour
 			+ " playerDeck=" + (playerDeck != null ? playerDeck.name : "null")
 			+ " enemyDeck=" + (enemyDeck != null ? enemyDeck.name : "null"));
 
-		// Use CardFactory for consistent logical card creation
 		var factory = CardFactory.me;
 		if (factory == null)
 		{
-			// Debug.LogError("[CombatManager] CardFactory is not available!");
 			return;
 		}
 
 		InstantiateDeckSide(factory, playerDeck.deck, ownerPlayerStatusRef, enemyPlayerStatusRef, playerDeckParent.transform);
 		InstantiateDeckSide(factory, enemyDeck.deck, enemyPlayerStatusRef, ownerPlayerStatusRef, enemyDeckParent.transform);
 
-		// Instantiate Start Card and add to the bottom of deck
 		var startCardInstance = factory.CreateStartCard(startCardPrefab, playerDeckParent.transform);
 		if (startCardInstance != null)
 			combinedDeckZone.Add(startCardInstance);
@@ -378,12 +362,10 @@ public class CombatManager : MonoBehaviour
 			TestWriteRead.CardWinRateTracker.Me?.RecordEnemyDeckSnapshot(enemyDeck.deck);
 		}
 
-		// Start a fresh per-card stats session for this combat (Result screen reads this store)
 		CombatPerCardStatsTracker.Me?.BeginSession();
-		// Snapshot the initial deck: creator side + copy counts for the Result screen rows
 		CombatPerCardStatsTracker.Me?.RegisterDeckComposition(combinedDeckZone);
 
-		currentCombatState = EnumStorage.CombatState.Reveal; // change state to reveal
+		currentCombatState = EnumStorage.CombatState.Reveal;
 	}
 
 	// Instantiates one side's deck. Instantiation sequence follows cardTriggerOrderConfig
@@ -430,22 +412,17 @@ public class CombatManager : MonoBehaviour
 		if (roundNumRef.value <= overtimeRoundThreshold) return;
 		
 		var msg = $"{GameColorPalette.Me.damage.OpenTag}疲劳!</color> 回合{roundNumRef.value} > {overtimeRoundThreshold}";
-		// print(msg);
 		CombatLog.me?.Append(msg);
 		AddFatigueCards();
 	}
 	
 	private void CheckFatigueByRevealCount()
 	{
-		// Reveal count-based fatigue check (called each reveal)
-		// disabled when threshold
 		if (fatigueRevealThreshold <= 0) return;
 		if (totalCardsRevealed < fatigueRevealThreshold) return;
-		// Only trigger when revealed card count equals threshold exactly (to avoid duplicate triggers)
 		if (totalCardsRevealed != fatigueRevealThreshold) return;
 		
 		var msg = $"{GameColorPalette.Me.damage.OpenTag}疲劳!</color> 已揭示{totalCardsRevealed}张卡牌";
-		// print(msg);
 		CombatLog.me?.Append(msg);
 		AddFatigueCards();
 	}
@@ -465,14 +442,12 @@ public class CombatManager : MonoBehaviour
 		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 
-		// add fatigue to owner side
 		for (var i = 0; i < fatigueAmount; i++)
 		{
 			var newCard = _combatFuncs.AddCardInTheMiddleOfCombat(cardToAddWhenOvertime, true);
 			CaptureFatigueCardAnimation(newCard, recorder);
 		}
 
-		// add fatigue to enemy side
 		for (var i = 0; i < fatigueAmount; i++)
 		{
 			var newCard = _combatFuncs.AddCardInTheMiddleOfCombat(cardToAddWhenOvertime, false);
@@ -533,15 +508,10 @@ public class CombatManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Get the count of cards that actually participate in effect calculation in the deck (excluding Start Card)
-	/// </summary>
-	/// <summary>
 	/// Find Start Card instance in combinedDeckZone (or revealZone) by isStartCard flag.
-	/// Replaces the removed _startCardInstance cached reference.
 	/// </summary>
 	public GameObject FindStartCardInstance()
 	{
-		// Check revealZone first (Start Card might be there during combat)
 		if (revealZone != null)
 		{
 			var cs = revealZone.GetComponent<CardScript>();
@@ -563,7 +533,7 @@ public class CombatManager : MonoBehaviour
 	/// <summary>
 	/// Index of the Start Card in combinedDeckZone (-1 when absent). The throne zone is the
 	/// N cards directly above it: indices startCardIndex+1 .. startCardIndex+N — the deck
-	/// tail revealed last, the late-game scheduling zone (王座区).
+	/// tail revealed last, the late-game scheduling zone .
 	/// </summary>
 	public int GetStartCardIndex()
 	{
@@ -572,10 +542,6 @@ public class CombatManager : MonoBehaviour
 		return combinedDeckZone.IndexOf(startCard);
 	}
 
-	/// <summary>
-	/// The N cards in the throne zone (Start Card 前 N 张), in deck order (index ascending).
-	/// Returns fewer than N when the zone is short (start card absent -> empty).
-	/// </summary>
 	public List<GameObject> GetThroneZoneCards(int count)
 	{
 		var result = new List<GameObject>();
@@ -588,9 +554,6 @@ public class CombatManager : MonoBehaviour
 		return result;
 	}
 
-	/// <summary>
-	/// Whether a card is currently in the throne zone (Start Card 前 N 张).
-	/// </summary>
 	public bool IsCardInThroneZone(GameObject card, int count)
 	{
 		if (card == null) return false;
@@ -623,6 +586,7 @@ public class CombatManager : MonoBehaviour
 
 	#endregion
 
+	/// <summary>Get the count of cards that actually participate in effect calculation in the deck (excluding Start Card).</summary>
 	public int GetEffectiveDeckSize()
 	{
 		int count = 0;
@@ -642,27 +606,19 @@ public class CombatManager : MonoBehaviour
 		cardsRevealedThisRound = 0;
 	}
 
-	/// <summary>
-	/// Wait for attack animation to complete before revealing next
-	/// </summary>
 	private System.Collections.IEnumerator WaitForAttackAnimationsBeforeNextReveal()
 	{
-		// If there are pending attack animations, wait
 		while (visuals != null && visuals.HasPendingAnimations())
 		{
 			yield return null;
 		}
 	}
 
-	/// <summary>
-	/// Wait for active animation batches to idle, close the effect chain, then play captured recorder animations.
-	/// </summary>
 	private System.Collections.IEnumerator PlayRecorderAnimationsAndWait()
 	{
 		isPlayingEffectAnimations = true;
 		TestManager.Log("[CombatManager] PlayRecorderAnimationsAndWait STARTED");
 
-		// 1. Safety wait for active animation batches
 		while (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch)
 		{
 			if (this == null || gameObject == null)
@@ -688,7 +644,6 @@ public class CombatManager : MonoBehaviour
 
 		try
 		{
-			// 3. Collect root recorders and play animations
 			if (RecorderAnimationPlayer.me != null)
 			{
 				var roots = new List<GameObject>();
@@ -740,7 +695,6 @@ public class CombatManager : MonoBehaviour
 				}
 			}
 
-			// Ensure input blocking is released
 			ResetInputBlock();
 			// NOTE: isPlayingEffectAnimations is reset AFTER UpdateAllPhysicalCardTargets below
 		}
@@ -752,10 +706,8 @@ public class CombatManager : MonoBehaviour
 			yield break;
 		}
 
-		// Wait for attack animations to finish before next reveal
 		yield return WaitForAttackAnimationsBeforeNextReveal();
 
-		// Ensure all physical cards tween to their final positions after recorder animations complete.
 		if (visuals != null)
 		{
 			visuals.UpdateAllPhysicalCardTargets();
@@ -776,7 +728,6 @@ public class CombatManager : MonoBehaviour
 					deckList += "[" + i + "]" + card.name + " pos=" + card.transform.position + " ";
 				}
 			}
-			// Debug.Log("[CombatManager] Final deck state: " + deckList);
 		}
 	}
 
@@ -814,7 +765,6 @@ public class CombatManager : MonoBehaviour
 	{
 		if (IsInputBlocked) return;
 
-		// If attack animation is playing, wait
 		if (visuals != null && visuals.IsPlayingAttackAnimation())
 		{
 			return;
@@ -837,10 +787,8 @@ public class CombatManager : MonoBehaviour
 
 		_infoDisplayer.RefreshDeckInfo();
 
-		// ========== Round start: automatically reveal Start Card (player sees it directly) ==========
 		if (revealZone == null && cardsRevealedThisRound == 0)
 		{
-			// Guard: don't auto-reveal Start Card while effect recorder animations are playing
 			if (isPlayingEffectAnimations)
 			{
 				return;
@@ -873,7 +821,6 @@ public class CombatManager : MonoBehaviour
 
 			visuals.InstantiateAllPhysicalCards();
 			
-			// Reveal Start Card (it's at the bottom of the list but top of the actual deck)
 			if (combinedDeckZone.Count > 0)
 			{
 				// If afterShuffle is pending, wait for reveal-zone movement to finish before raising it.
@@ -910,11 +857,10 @@ public class CombatManager : MonoBehaviour
 				{
 					RevealNextCard();
 				}
-				awaitingRevealConfirm = false; // Enter Start Card effect trigger phase
+				awaitingRevealConfirm = false;
 			}
 			else if (_raiseAfterShuffleOnNextReveal)
 			{
-				// Edge case: no cards left to reveal but afterShuffle is pending
 				_raiseAfterShuffleOnNextReveal = false;
 				GameEventStorage.me.afterShuffle.Raise();
 				StartRecorderAutoPlay();
@@ -923,16 +869,13 @@ public class CombatManager : MonoBehaviour
 			return;
 		}
 
-		// ========== Phase 1: Wait to process current card and reveal next ==========
 		if (awaitingRevealConfirm)
 		{
-			// Guard: don't advance state while effect recorder animations are playing
 			if (isPlayingEffectAnimations)
 			{
 				return;
 			}
 
-			// Auto-reveal next card if current revealed card was removed from game (exiled/destroyed)
 			if (revealZone == null && combinedDeckZone.Count > 0)
 			{
 				RevealNextCard();
@@ -952,28 +895,24 @@ public class CombatManager : MonoBehaviour
 				return;
 			}
 
-			// Combat end check
 			if (ownerPlayerStatusRef.hp <= 0 || enemyPlayerStatusRef.hp <= 0)
 			{
 				HandleCombatFinished();
 				return;
 			}
 
-			// Prompt text
 			_infoDisplayer.combatTipsDisplay.text = "TAP / SPACE to reveal next card";
 			
 			visuals.InstantiateAllPhysicalCards();
 			if (!ShouldAutoConfirm()) return;
 			CombatLog.me?.Clear();
 
-			// 1. Put current card back to bottom of deck
 			PutRevealedCardToBottom();
 
-			// 2. Reveal next card (if any)
 			if (combinedDeckZone.Count > 0)
 			{
 				RevealNextCard();
-				awaitingRevealConfirm = false; // Enter effect trigger phase
+				awaitingRevealConfirm = false;
 			}
 
 			// 3. Trigger delayed afterShuffle event if pending
@@ -1004,7 +943,6 @@ public class CombatManager : MonoBehaviour
 				return;
 			}
 
-			// Check if current card is valid
 			if (revealZone == null)
 			{
 				awaitingRevealConfirm = true;
@@ -1014,7 +952,6 @@ public class CombatManager : MonoBehaviour
 			_infoDisplayer.combatTipsDisplay.text = "TAP / SPACE to trigger effect";
 			if (!ShouldAutoConfirm()) return;
 
-			// Start Card special handling: trigger effect = shuffle + new round
 			if (IsRevealedCardStartCard())
 			{
 				// Start Card does NOT trigger onMeRevealed/onAnyCardRevealed/onHostileCardRevealed.
@@ -1025,14 +962,12 @@ public class CombatManager : MonoBehaviour
 			}
 			else
 			{
-				// Normal card triggers effect
 				TriggerRevealedCardEffect();
 			}
 			
 			awaitingRevealConfirm = true;
 
 			
-			// Wait for all attack animations to complete before allowing next operation
 			StartRecorderAutoPlay();
 		}
 	}
@@ -1051,7 +986,6 @@ public class CombatManager : MonoBehaviour
 		RevealCards();
 	}
 
-	// ========== Helper Methods ==========
 
 	private void RevealNextCard(Action onMoveToRevealZoneComplete = null)
 	{
@@ -1101,31 +1035,21 @@ public class CombatManager : MonoBehaviour
 		// Determinism ledger: fold the reveal sequence (card + ownership) into the combat digest
 		DeterminismTracker.RecordReveal(cardRevealed.cardTypeID, cardRevealed.myStatusRef == ownerPlayerStatusRef);
 
-		// Physical movement: from deck to reveal zone
 		visuals.MoveCardToRevealZone(cardRevealed.gameObject, onMoveToRevealZoneComplete);
 
-		// Display info (don't trigger effect)
 		cardsRevealedThisRound++;
 		totalCardsRevealed++;
 		_infoDisplayer.ShowCardInfo(cardRevealed, cardsRevealedThisRound, cardRevealed.myStatusRef == ownerPlayerStatusRef);
 		_infoDisplayer.RefreshDeckInfo();
 		
-		// Check fatigue (based on reveal card count)
 		CheckFatigueByRevealCount();
 
 		// L0 hard stop (2026-09-17): per-round / global fuses + passive budget telemetry
 		CombatBudgetGuard.Me?.NotifyReveal(cardsRevealedThisRound, totalCardsRevealed, combinedDeckZone.Count, roundNumRef.value);
 
-		// Record combat stats
 		GetComponent<CombatStatsLogger>()?.OnCardRevealed(cardRevealed);
 		RunRecorder.OnCombatCardRevealed(cardRevealed);
 
-		// afterShuffle raising removed from here — moved to RevealCards Phase 1
-		// if (_raiseAfterShuffleOnNextReveal)
-		// {
-		// 	_raiseAfterShuffleOnNextReveal = false;
-		// 	GameEventStorage.me.afterShuffle.Raise();
-		// }
 	}
 
 	private void TriggerRevealedCardEffect()
@@ -1148,7 +1072,6 @@ public class CombatManager : MonoBehaviour
 		GameEventStorage.me.onAnyCardRevealed.Raise();
 		GameEventStorage.me.onMeRevealed.RaiseSpecific(revealZone);
 		
-		// Check if it's an enemy curse card
 		if (GameEventStorage.me.curseCardTypeID != null &&
 			    !string.IsNullOrEmpty(GameEventStorage.me.curseCardTypeID.value) &&
 		    cardScript.cardTypeID == GameEventStorage.me.curseCardTypeID.value)
@@ -1163,12 +1086,11 @@ public class CombatManager : MonoBehaviour
 			}
 		}
 
-		// Check if it's a hostile card
-		if (cardScript.myStatusRef == enemyPlayerStatusRef) // card belongs to enemy
+		if (cardScript.myStatusRef == enemyPlayerStatusRef)
 		{
 			GameEventStorage.me.onHostileCardRevealed.RaiseOwner();
 		}
-		else // card belongs to session owner (player)
+		else
 		{
 			GameEventStorage.me.onHostileCardRevealed.RaiseOpponent();
 		}
@@ -1195,7 +1117,6 @@ public class CombatManager : MonoBehaviour
 			return;
 		}
 
-		// Put back to bottom of deck (index 0)
 		combinedDeckZone.Insert(0, cardToBottom);
 		visuals.MoveRevealedCardToBottom(cardToBottom);
 	}
@@ -1247,7 +1168,6 @@ public class CombatManager : MonoBehaviour
 		// L0 per-round reveal cap cumulative across rounds (2026-09-18).
 		cardsRevealedThisRound = 0;
 
-		// Physical card reset
 		visuals.ReviveAllPhysicalCards();
 
 		// R4: life resets at the start of every round
@@ -1288,7 +1208,6 @@ public class CombatManager : MonoBehaviour
 			if (ValueTrackerManager.me.riftOverrideEnemyThisRoundRef != null) ValueTrackerManager.me.riftOverrideEnemyThisRoundRef.value = 0;
 		}
 
-		// Round start event
 		GameEventStorage.me.beforeRoundStart.Raise();
 	}
 
@@ -1384,10 +1303,6 @@ public class CombatManager : MonoBehaviour
 		visuals.ClearAllPhysicalCards();
 	}
 
-	/// <summary>
-	/// Check if the combat should auto-confirm the current player input.
-	/// Respects both the dedicated autoReveal flag and the legacy DeckTester.autoSpace flag.
-	/// </summary>
 	private bool ShouldAutoConfirm()
 	{
 		return Input.GetKeyDown(KeyCode.Space)
@@ -1443,7 +1358,6 @@ public class CombatManager : MonoBehaviour
 			}
 		}
 
-		// Collect unmatched cards preserving original relative order
 		var unmatched = new List<GameObject>();
 		foreach (var card in currentDeck)
 		{
@@ -1451,8 +1365,6 @@ public class CombatManager : MonoBehaviour
 				unmatched.Add(card);
 		}
 
-		// Reverse matched list: reveal order [first->last] -> deck order [bottom->top]
-		// combinedDeckZone: index 0 = bottom (last revealed), [^1] = top (first revealed)
 		var matchedInDeckOrder = new List<GameObject>(matchedInRevealOrder);
 		matchedInDeckOrder.Reverse();
 
@@ -1468,15 +1380,12 @@ public class CombatManager : MonoBehaviour
 	/// </summary>
 	private bool CardMatchesPrefab(CardScript prefabCs, CardScript instanceCs, GameObject prefab, GameObject instance)
 	{
-		// Start Card matching
 		if (prefabCs.isStartCard && instanceCs.isStartCard)
 			return true;
 
-		// cardTypeID matching (primary)
 		if (!string.IsNullOrEmpty(prefabCs.cardTypeID) && !string.IsNullOrEmpty(instanceCs.cardTypeID))
 			return prefabCs.cardTypeID == instanceCs.cardTypeID;
 
-		// Fallback: displayName or GameObject name
 		string prefabName = !string.IsNullOrEmpty(prefabCs.displayName) ? prefabCs.displayName : prefab.name;
 		string instanceName = !string.IsNullOrEmpty(instanceCs.displayName) ? instanceCs.displayName : instance.name;
 

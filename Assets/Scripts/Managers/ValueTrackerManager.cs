@@ -76,9 +76,6 @@ public class ValueTrackerManager : MonoBehaviour
 		me = this;
 	}
 
-	/// <summary>
-	/// Refresh all tracked values before effect execution
-	/// </summary>
 	public void UpdateAllTrackers()
 	{
 		UpdateOwnerInGraveAmount();
@@ -90,10 +87,6 @@ public class ValueTrackerManager : MonoBehaviour
 		UpdateEnemyCardCountInDeck();
 	}
 
-	/// <summary>
-	/// Update OwnerInGraveAmount: count owner cards in combinedDeckZone below the Start Card (smaller index).
-	/// These cards will be revealed after the Start Card and are considered in the "graveyard".
-	/// </summary>
 	private void UpdateOwnerInGraveAmount()
 	{
 		if (ownerInGraveAmountRef == null || CombatManager.Me == null) return;
@@ -101,7 +94,6 @@ public class ValueTrackerManager : MonoBehaviour
 		var deck = CombatManager.Me.combinedDeckZone;
 		int startCardIndex = -1;
 
-		// Find the Start Card's index
 		for (int i = 0; i < deck.Count; i++)
 		{
 			var cardScript = deck[i].GetComponent<CardScript>();
@@ -112,14 +104,12 @@ public class ValueTrackerManager : MonoBehaviour
 			}
 		}
 
-		// If Start Card is not found, count is 0
 		if (startCardIndex < 0)
 		{
 			ownerInGraveAmountRef.value = 0;
 			return;
 		}
 
-		// Count owner cards with index smaller than Start Card
 		int count = 0;
 		var ownerStatus = CombatManager.Me.ownerPlayerStatusRef;
 		for (int i = 0; i < startCardIndex; i++)
@@ -134,10 +124,6 @@ public class ValueTrackerManager : MonoBehaviour
 		ownerInGraveAmountRef.value = count;
 	}
 
-	/// <summary>
-	/// Update EnemyInGraveAmount: count enemy cards in combinedDeckZone below the Start Card (smaller index).
-	/// These cards will be revealed after the Start Card and are considered in the "graveyard".
-	/// </summary>
 	private void UpdateEnemyInGraveAmount()
 	{
 		if (enemyInGraveAmountRef == null || CombatManager.Me == null) return;
@@ -145,7 +131,6 @@ public class ValueTrackerManager : MonoBehaviour
 		var deck = CombatManager.Me.combinedDeckZone;
 		int startCardIndex = -1;
 
-		// Find the Start Card's index
 		for (int i = 0; i < deck.Count; i++)
 		{
 			var cardScript = deck[i].GetComponent<CardScript>();
@@ -156,14 +141,12 @@ public class ValueTrackerManager : MonoBehaviour
 			}
 		}
 
-		// If Start Card is not found, count is 0
 		if (startCardIndex < 0)
 		{
 			enemyInGraveAmountRef.value = 0;
 			return;
 		}
 
-		// Count enemy cards with index smaller than Start Card
 		int count = 0;
 		var enemyStatus = CombatManager.Me.enemyPlayerStatusRef;
 		for (int i = 0; i < startCardIndex; i++)
@@ -178,15 +161,10 @@ public class ValueTrackerManager : MonoBehaviour
 		enemyInGraveAmountRef.value = count;
 	}
 
-	/// <summary>
-	/// Update EnemyCursePowerCount: sum of permanent attack on enemy cards with card type id matching curseCardTypeId
-	/// (attack-attribute redesign; formerly Power status effect stacks).
-	/// </summary>
 	private void UpdateEnemyCursePowerCount()
 	{
 		if (enemyCursePowerCount == null || CombatManager.Me == null) return;
 
-		// If Cursed card type ID is not set, count is 0
 		if (curseCardTypeId == null || string.IsNullOrEmpty(curseCardTypeId.value))
 		{
 			enemyCursePowerCount.value = 0;
@@ -202,7 +180,6 @@ public class ValueTrackerManager : MonoBehaviour
 			var cardScript = cardObj.GetComponent<CardScript>();
 			if (cardScript == null) continue;
 
-			// Check if it's an enemy card and card type id matches
 			bool isEnemyCard = cardScript.myStatusRef == enemyStatus;
 			bool isMatchingType = cardScript.cardTypeID == curseCardTypeId?.value;
 
@@ -212,7 +189,6 @@ public class ValueTrackerManager : MonoBehaviour
 			}
 		}
 
-		// Include revealZone
 		var revealZone = CombatManager.Me.revealZone;
 		if (revealZone != null)
 		{
@@ -232,15 +208,10 @@ public class ValueTrackerManager : MonoBehaviour
 		enemyCursePowerCount.value = totalAttack;
 	}
 
-	/// <summary>
-	/// Update OwnerCursePowerCount: sum of permanent attack on owner cards with card type id matching curseCardTypeId
-	/// (attack-attribute redesign; formerly Power status effect stacks).
-	/// </summary>
 	private void UpdateOwnerCursePowerCount()
 	{
 		if (ownerCursePowerCount == null || CombatManager.Me == null) return;
 
-		// If Cursed card type ID is not set, count is 0
 		if (curseCardTypeId == null || string.IsNullOrEmpty(curseCardTypeId.value))
 		{
 			ownerCursePowerCount.value = 0;
@@ -256,7 +227,6 @@ public class ValueTrackerManager : MonoBehaviour
 			var cardScript = cardObj.GetComponent<CardScript>();
 			if (cardScript == null) continue;
 
-			// Check if it's an owner card and card type id matches
 			bool isOwnerCard = cardScript.myStatusRef == ownerStatus;
 			bool isMatchingType = cardScript.cardTypeID == curseCardTypeId?.value;
 
@@ -266,7 +236,6 @@ public class ValueTrackerManager : MonoBehaviour
 			}
 		}
 
-		// Include revealZone
 		var revealZone = CombatManager.Me.revealZone;
 		if (revealZone != null)
 		{
@@ -286,10 +255,6 @@ public class ValueTrackerManager : MonoBehaviour
 		ownerCursePowerCount.value = totalAttack;
 	}
 
-	/// <summary>
-	/// Updates TotalPowerCountInDeck: sums up all permanent attack on every card in combinedDeckZone
-	/// (attack-attribute redesign; formerly Power status effect stacks).
-	/// </summary>
 	private void UpdateTotalPowerCountInDeck()
 	{
 		if (totalPowerCountInDeckRef == null || CombatManager.Me == null) return;
@@ -305,7 +270,6 @@ public class ValueTrackerManager : MonoBehaviour
 			totalAttack += cardScript.GetAttack();
 		}
 
-		// Include revealZone
 		var revealZone = CombatManager.Me.revealZone;
 		if (revealZone != null)
 		{
@@ -319,9 +283,6 @@ public class ValueTrackerManager : MonoBehaviour
 		totalPowerCountInDeckRef.value = totalAttack;
 	}
 
-	/// <summary>
-	/// Updates OwnerCardCountInDeck: counts all cards in combinedDeckZone that belong to the owner player.
-	/// </summary>
 	private void UpdateOwnerCardCountInDeck()
 	{
 		if (ownerCardCountInDeckRef == null || CombatManager.Me == null) return;
@@ -339,7 +300,6 @@ public class ValueTrackerManager : MonoBehaviour
 			}
 		}
 
-		// Include revealZone
 		var revealZone = CombatManager.Me.revealZone;
 		if (revealZone != null)
 		{
@@ -353,9 +313,6 @@ public class ValueTrackerManager : MonoBehaviour
 		ownerCardCountInDeckRef.value = count;
 	}
 
-	/// <summary>
-	/// Updates EnemyCardCountInDeck: counts all cards in combinedDeckZone that belong to the enemy player.
-	/// </summary>
 	private void UpdateEnemyCardCountInDeck()
 	{
 		if (enemyCardCountInDeckRef == null || CombatManager.Me == null) return;
@@ -373,7 +330,6 @@ public class ValueTrackerManager : MonoBehaviour
 			}
 		}
 
-		// Include revealZone
 		var revealZone = CombatManager.Me.revealZone;
 		if (revealZone != null)
 		{

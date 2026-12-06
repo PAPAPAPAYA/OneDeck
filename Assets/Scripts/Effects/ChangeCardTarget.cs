@@ -6,13 +6,13 @@ namespace DefaultNamespace.Effects
 	{
 		public void ChangeCardTargetPlayerStatus()
 		{
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef) // if this card is originally player's
+			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 			{
 				myCardScript.myStatusRef = combatManager.enemyPlayerStatusRef;
 				myCardScript.theirStatusRef = combatManager.ownerPlayerStatusRef;
 				myCardScript.transform.parent = combatManager.enemyDeckParent.transform;
 			}
-			else // if this card is originally enemy's
+			else
 			{
 				myCardScript.myStatusRef = combatManager.ownerPlayerStatusRef;
 				myCardScript.theirStatusRef = combatManager.enemyPlayerStatusRef;

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Deathrattle chaining engine (4.0 step-5, LAST_RITES "遗言：触发所有在墓地友方的遗言").
+/// Deathrattle chaining engine (4.0 step-5, LAST_RITES "deathrattle: trigger all graveyard friendly deathrattles").
 /// Re-raises onMeBuried on each friendly card resting in the graveyard (index below the
 /// start card), excluding self, passive cards and neutral/minion cards.
 /// Round-trip protection comes free from the effect-chain loop guard: the re-raised

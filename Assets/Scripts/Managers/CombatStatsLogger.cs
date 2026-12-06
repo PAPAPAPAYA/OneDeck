@@ -33,7 +33,6 @@ namespace DefaultNamespace.Managers
 		[Header("Data")]
 		public List<CombatStatsRecord> records = new List<CombatStatsRecord>();
 		
-		// Card reveal stats: cardTypeID -> list of reveal indices
 		private Dictionary<string, List<int>> _cardRevealStats = new Dictionary<string, List<int>>();
 
 		[Header("Output Settings")]
@@ -92,7 +91,6 @@ namespace DefaultNamespace.Managers
 
 			records.Add(record);
 			
-			// Record card reveal stats
 			if (cardRevealed != null && !string.IsNullOrEmpty(cardRevealed.cardTypeID))
 			{
 				string cardTypeID = cardRevealed.cardTypeID;
@@ -105,27 +103,17 @@ namespace DefaultNamespace.Managers
 			
 			if (printToConsole)
 			{
-				// Debug.Log($"[CombatStatsLogger] {record}");
 			}
 		}
 
 		private void PrintCombatResults()
 		{
-			// Debug.Log("========== COMBAT STATS REPORT ==========");
-			// Debug.Log($"Total reveals: {records.Count}");
-			// Debug.Log($"Final Owner HP: {CombatManager.Me.ownerPlayerStatusRef?.hp ?? 0}");
-			// Debug.Log($"Final Enemy HP: {CombatManager.Me.enemyPlayerStatusRef?.hp ?? 0}");
-			// Debug.Log("------------------------------------------");
 			
 			foreach (var record in records)
 			{
-				// Debug.Log(record.ToString());
 			}
 			
-			// Debug.Log("========== END OF COMBAT STATS ==========");
 			
-			// Print card reveal stats (total reveals / card reveal count)
-			// Debug.Log("========== CARD REVEAL STATS ==========");
 			int totalReveals = records.Count;
 			foreach (var kvp in _cardRevealStats)
 			{
@@ -133,39 +121,31 @@ namespace DefaultNamespace.Managers
 				List<int> revealIndices = kvp.Value;
 				int cardRevealCount = revealIndices.Count;
 				float interval = totalReveals / (float)cardRevealCount;
-				// Debug.Log($"Card {cardTypeID}: revealed {cardRevealCount} times, interval (total/card): {interval:F2}");
 			}
-			// Debug.Log("========== END OF CARD REVEAL STATS ==========");
 		}
 
 		private void ExportToCSV()
 		{
 			if (records.Count == 0)
 			{
-				// Debug.LogWarning("[CombatStatsLogger] No records to export.");
 				return;
 			}
 
 			try
 			{
-				// Build export path
 				string projectRoot = Directory.GetParent(Application.dataPath).FullName;
 				string exportDir = Path.Combine(projectRoot, outputDirectory);
 				
-				// Ensure directory exists
 				if (!Directory.Exists(exportDir))
 				{
 					Directory.CreateDirectory(exportDir);
 				}
 
-				// Generate file name: CombatLog_20260101_143052.csv
 				string fileName = $"CombatLog_{_currentSessionId}.csv";
 				string filePath = Path.Combine(exportDir, fileName);
 
-				// Build CSV content
 				StringBuilder csv = new StringBuilder();
 				
-				// Write header
 				csv.AppendLine("Combat Log Export");
 				csv.AppendLine($"Export Time,{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 				csv.AppendLine($"Total Reveals,{records.Count}");
@@ -174,16 +154,13 @@ namespace DefaultNamespace.Managers
 				csv.AppendLine($"Total Rounds,{GetMaxRoundNum()}");
 				csv.AppendLine();
 				
-				// Write detailed data header
 				csv.AppendLine("Reveal Index,Round,Owner HP,Enemy HP,Owner Deck,Enemy Deck");
 				
-				// Write detailed data
 				foreach (var record in records)
 				{
 					csv.AppendLine($"{record.revealIndex},{record.roundNum},{record.ownerHP},{record.enemyHP},{record.ownerDeckSize},{record.enemyDeckSize}");
 				}
 				
-				// Write card reveal stats (total reveals / card reveal count)
 				csv.AppendLine();
 				csv.AppendLine("Card Type,Reveal Count,Interval(Total/Card)");
 				int totalRevealsForCSV = records.Count;
@@ -196,20 +173,14 @@ namespace DefaultNamespace.Managers
 					csv.AppendLine($"{cardTypeID},{cardRevealCount},{interval:F2}");
 				}
 
-				// Write to file
 				File.WriteAllText(filePath, csv.ToString(), Encoding.UTF8);
 
-				// Debug.Log($"[CombatStatsLogger] Combat log exported to: {filePath}");
 			}
 			catch (Exception ex)
 			{
-				// Debug.LogError($"[CombatStatsLogger] CSV export failed: {ex.Message}");
 			}
 		}
 
-		/// <summary>
-		/// Get effective deck size (excluding neutral cards like Start Card)
-		/// </summary>
 		private int GetEffectiveDeckSize(bool isOwner)
 		{
 			if (CombatManager.Me?.combinedDeckZone == null) return 0;
@@ -222,7 +193,6 @@ namespace DefaultNamespace.Managers
 				if (card == null) continue;
 				var cardScript = card.GetComponent<CardScript>();
 				if (cardScript == null) continue;
-				// Skip neutral cards, only count cards belonging to the specified player
 				if (!CombatManager.ShouldSkipEffectProcessing(cardScript) && cardScript.myStatusRef == targetStatusRef)
 				{
 					count++;

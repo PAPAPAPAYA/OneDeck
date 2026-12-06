@@ -2,9 +2,6 @@ using UnityEngine;
 
 namespace DefaultNamespace.Effects
 {
-    /// <summary>
-    /// Effect to add custom text to the combat log.
-    /// </summary>
     public class AddTextEffect : EffectScript
     {
         [Tooltip("Text content to add to the combat log")]
@@ -12,9 +9,6 @@ namespace DefaultNamespace.Effects
         public string textToAdd = "";
 
 
-        /// <summary>
-        /// Add text to the combat log
-        /// </summary>
         public void AddText()
         {
             if (string.IsNullOrEmpty(textToAdd))
@@ -23,9 +17,6 @@ namespace DefaultNamespace.Effects
             AppendLog(textToAdd);
         }
         
-        /// <summary>
-        /// Add text with card name prefix (automatically colored based on card ownership)
-        /// </summary>
         public void AddTextWithCardPrefix()
         {
             if (string.IsNullOrEmpty(textToAdd))
@@ -35,9 +26,6 @@ namespace DefaultNamespace.Effects
             AppendLog($"// [<color={myColor}>" + myCard.name + $"</color>] {textToAdd}");
         }
         
-        /// <summary>
-        /// Dynamically set and add text
-        /// </summary>
         public void AddTextDynamic(string dynamicText)
         {
             if (string.IsNullOrEmpty(dynamicText))

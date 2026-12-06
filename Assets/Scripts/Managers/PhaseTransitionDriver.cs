@@ -243,7 +243,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Shop -> Combat entry point (离开商店 button in ShopChrome, Space shortcut in PhaseManager).
+	/// Shop -> Combat entry point (exit-shop button in ShopChrome, Space shortcut in PhaseManager).
 	/// Returns true when the driver took over; false = caller runs the legacy direct phase calls.
 	/// </summary>
 	public static bool RequestShopToCombat(PhaseManager pm)
@@ -266,7 +266,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Shop -> Selection entry point (离开商店 with the select page on, plan
+	/// Shop -> Selection entry point (exit-shop with the select page on, plan
 	/// plan-opponent-select-page-2026-10-06 §4.4): leg1 flies the camera up ONE page; the
 	/// candidate panels are fixed world content at the selection plane, revealed by the
 	/// travel. The caller passes the SAME peeked list its bypass decision used
@@ -731,7 +731,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		float dur = cfg != null ? Mathf.Max(0.05f, cfg.transDur) : 0.8f;
 		float stagger = cfg != null ? cfg.cardStagger : 0.07f;
 		Track(ApplyCfgEase(cfg, _rig.DOMoveY(_combatPageY, dur).SetUpdate(UpdateType.Normal, true)));
-		// Part C full-dummy coverage (user request 2026-10-04 "出现的时机和友方卡一样"): the
+		// Part C full-dummy coverage (user request 2026-10-04 "same appear timing as friendly cards"): the
 		// enemy cards + Start Card used to pop in at the landing — presentation clones fly
 		// their slots on the SAME stagger schedule. Part D v2 (2026-10-04 plan): the WHOLE
 		// schedule (player dummies + clones) is created only once combinedDeckZone exists —

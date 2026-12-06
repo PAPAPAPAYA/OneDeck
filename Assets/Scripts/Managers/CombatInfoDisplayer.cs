@@ -5,7 +5,6 @@ using DefaultNamespace.SOScripts;
 using UnityEngine;
 using TMPro;
 
-// a required component of combat manager, responsible for temporarily show combat info
 public class CombatInfoDisplayer : MonoBehaviour
 {
 	#region Singleton
@@ -219,12 +218,11 @@ public class CombatInfoDisplayer : MonoBehaviour
 	public void ShowCardInfo(CardScript cardRevealed, int cardNumber, bool ownersCard)
 	{
 		if (!showRevealedCardName) return;
-		// Card name color: blue for player, orange for enemy
 		string cardNameColor = ownersCard ? GameColorPalette.Me.friendly.Hex : GameColorPalette.Me.enemy.Hex;
-		revealZoneDisplay.text = "#" + cardNumber + "\n" +// card num
-		                         ProcessStatusEffectInfo(cardRevealed) + // tags
-		                         "<color=" + cardNameColor + ">" + cardRevealed.GetDisplayName() + "</color>:" + // card name with color
-		                         "\n" + cardRevealed.GetCardDescForDisplay(); // card description
+		revealZoneDisplay.text = "#" + cardNumber + "\n" +
+		                         ProcessStatusEffectInfo(cardRevealed) +
+		                         "<color=" + cardNameColor + ">" + cardRevealed.GetDisplayName() + "</color>:" +
+		                         "\n" + cardRevealed.GetCardDescForDisplay();
 	}
 
 	public void ShowStartCardInfo(int cardNumber)
@@ -242,7 +240,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 	{
 		var lines = new System.Collections.Generic.List<string>();
 
-		// show rest status effect
 		if (statusEffects.Contains(EnumStorage.StatusEffect.Rest))
 		{
 			var amount = 0;
@@ -257,7 +254,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 			lines.Add("[" + amount + " Rest Needed]");
 		}
 
-		// show infected status effect
 		if (statusEffects.Contains(EnumStorage.StatusEffect.Infected))
 		{
 			var infectedAmount = 0;
@@ -272,7 +268,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 			lines.Add("[" + infectedAmount + " Infected]");
 		}
 
-		// show mana status effect
 		if (statusEffects.Contains(EnumStorage.StatusEffect.Mana))
 		{
 			var manaAmount = 0;
@@ -287,7 +282,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 			lines.Add("[" + manaAmount + " Mana]");
 		}
 
-		// show heart changed status effect
 		if (statusEffects.Contains(EnumStorage.StatusEffect.HeartChanged))
 		{
 			var heartChangeAmount = 0;
@@ -302,7 +296,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 			lines.Add("[" + heartChangeAmount + " Heart-Changed]");
 		}
 
-		// show power status effect
 		if (statusEffects.Contains(EnumStorage.StatusEffect.Power))
 		{
 			var powerAmount = 0;
@@ -317,7 +310,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 			lines.Add("[" + powerAmount + " Power]");
 		}
 
-		// show counter status effect
 		if (statusEffects.Contains(EnumStorage.StatusEffect.Counter))
 		{
 			var counterAmount = 0;
@@ -361,7 +353,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 		var playerDeckString = "";
 		foreach (var cardScript in CombatFuncs.me.ReturnPlayerCardScripts())
 		{
-			// Skip Start Card
 			if (cardScript.isStartCard) continue;
 			
 			var statusEffectText = ProcessStatusEffectInfo(cardScript).Replace("\n", " ");
@@ -374,7 +365,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 		var enemyDeckString = "";
 		foreach (var cardScript in CombatFuncs.me.ReturnEnemyCardScripts())
 		{
-			// Skip Start Card
 			if (cardScript.isStartCard) continue;
 			
 			var statusEffectText = ProcessStatusEffectInfo(cardScript).Replace("\n", " ");

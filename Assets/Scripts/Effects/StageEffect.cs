@@ -36,45 +36,29 @@ public class StageEffect : EffectScript
 	[Tooltip("IntSO used when this card belongs to the enemy")]
 	public IntSO enemyIntSO;
 
-	/// <summary>
-	/// Get card owner's color tag (delegates to base palette-aware helper)
-	/// </summary>
 	private string GetCardColorTag(GameObject card)
 	{
 		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
 		return GetCardOwnerColor(cardStatus);
 	}
 
-	/// <summary>
-	/// Get current card's color tag
-	/// </summary>
 	private string GetMyCardColorTag()
 	{
 		return GetMyCardOwnerColor();
 	}
 
-	/// <summary>
-	/// Get card's index in combinedDeck
-	/// </summary>
 	private int GetCardIndexInCombinedDeck(GameObject card)
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
 		return _combinedDeck.IndexOf(card);
 	}
 
-	/// <summary>
-	/// Check if card is at top of deck (index = count - 1)
-	/// </summary>
 	private bool IsCardAtTop(GameObject card)
 	{
 		int index = GetCardIndexInCombinedDeck(card);
 		return index >= 0 && index == _combinedDeck.Count - 1;
 	}
 
-	/// <summary>
-	/// Find the current index of the Start Card in combinedDeck.
-	/// Returns -1 if no Start Card is present.
-	/// </summary>
 	private int GetStartCardIndex()
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
@@ -87,13 +71,6 @@ public class StageEffect : EffectScript
 		return -1;
 	}
 
-	/// <summary>
-	/// Check if card is below the Start Card in deck order (index < startCardIndex).
-	/// The grave-side region is revive-only: stage is a live-deck scheduler and must not
-	/// pull consumed cards back to the top (closes the stage-from-grave loop shape,
-	/// plans/plan-infinity-detection-2026-09-17.md). Always returns false when no Start
-	/// Card is found.
-	/// </summary>
 	private bool IsCardBelowStartCard(GameObject card)
 	{
 		int startCardIndex = GetStartCardIndex();
@@ -101,10 +78,9 @@ public class StageEffect : EffectScript
 		return GetCardIndexInCombinedDeck(card) < startCardIndex;
 	}
 
-	public void StageSelf() // put self on top of the deck
+	public void StageSelf()
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
-		// If already at top, no need to stage
 		if (IsCardAtTop(myCard)) return;
 		var cardsToStage = new List<GameObject> { myCard };
 		StageChosenCards(cardsToStage, 1);
@@ -117,7 +93,6 @@ public class StageEffect : EffectScript
 		var cardsWithTag = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
 
-		// Filter cards that have the specified tag and are not at the top
 		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
 		{
 			var card = cardsWithTag[i];
@@ -139,7 +114,6 @@ public class StageEffect : EffectScript
 		var myCards = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, myCards, true);
 
-		// Filter cards that belong to this card's owner and are not at the top
 		for (int i = myCards.Count - 1; i >= 0; i--)
 		{
 			var card = myCards[i];
@@ -161,7 +135,6 @@ public class StageEffect : EffectScript
 		var myTokens = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, myTokens, true);
 
-		// Filter: own Minion cards, not at the top
 		for (int i = myTokens.Count - 1; i >= 0; i--)
 		{
 			var card = myTokens[i];
@@ -183,7 +156,6 @@ public class StageEffect : EffectScript
 		var cardsWithTag = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
 
-		// Filter cards that have the specified tag, belong to this card's owner, and are not at the top
 		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
 		{
 			var card = cardsWithTag[i];
@@ -205,7 +177,6 @@ public class StageEffect : EffectScript
 		var cardsWithTag = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
 
-		// Filter cards that have the specified tag, belong to the opponent, and are not at the top
 		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
 		{
 			var card = cardsWithTag[i];
@@ -220,10 +191,6 @@ public class StageEffect : EffectScript
 		StageChosenCards(cardsWithTag, amount);
 	}
 
-	/// <summary>
-	/// Stage all eligible friendly Minion cards
-	/// </summary>
-	/// <param name="targetCardTypeID">Target card type ID, empty string matches all friendly Minion cards</param>
 	public void StageAllFriendlyMinion(string targetCardTypeID)
 	{
 		if (useTargetSelector) { StageAllFriendlyMinionViaSelector(targetCardTypeID); return; }
@@ -231,13 +198,11 @@ public class StageEffect : EffectScript
 		var friendlyMinions = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, friendlyMinions, true);
 
-		// Filter: own Minion cards, not at the top
 		for (int i = friendlyMinions.Count - 1; i >= 0; i--)
 		{
 			var card = friendlyMinions[i];
 			var cardScript = card.GetComponent<CardScript>();
 			
-			// Exclude non-Minion cards, non-own cards, cards already at top, and cards to skip
 			if (!cardScript.isMinion ||
 			    CombatManager.ShouldSkipEffectProcessing(cardScript) ||
 			    cardScript.isPassive ||
@@ -249,7 +214,6 @@ public class StageEffect : EffectScript
 				continue;
 			}
 			
-			// If card type id is specified, only match cards of that type
 			if (!string.IsNullOrEmpty(targetCardTypeID) && cardScript.cardTypeID != targetCardTypeID)
 			{
 				friendlyMinions.RemoveAt(i);
@@ -269,10 +233,6 @@ public class StageEffect : EffectScript
 		StageMyCards(intSO.value);
 	}
 
-	/// <summary>
-	/// Stage a random card matching specified Card Type ID from enemy deck to top
-	/// </summary>
-	/// <param name="targetCardTypeID">Target card type ID</param>
 	public void StageTheirSpecificCard(string targetCardTypeID)
 	{
 		if (useTargetSelector) { StageTheirSpecificCardViaSelector(targetCardTypeID); return; }
@@ -280,7 +240,6 @@ public class StageEffect : EffectScript
 		var matchingCards = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, matchingCards, true);
 
-		// Filter: Enemy cards, matching specified cardTypeID, not at top, not Minion, don't skip effect processing
 		for (int i = matchingCards.Count - 1; i >= 0; i--)
 		{
 			var card = matchingCards[i];
@@ -296,7 +255,6 @@ public class StageEffect : EffectScript
 			}
 		}
 
-		// If no eligible cards, display failure message
 		if (matchingCards.Count == 0)
 		{
 			string myColor = GetMyCardColorTag();
@@ -304,24 +262,16 @@ public class StageEffect : EffectScript
 			return;
 		}
 
-		// Randomly select one to stage to top
 		matchingCards = UtilityFuncManagerScript.ShuffleList(matchingCards);
 		StageChosenCards(matchingCards, 1);
 	}
 
-	/// <summary>
-	/// Stage 1 card with the most target status effects.
-	/// The candidate pool is controlled by <see cref="targetFriendly"/>:
-	/// when <see cref="targetFriendly"/> is true, only friendly cards (cards sharing
-	/// this card's owner) are considered. Ties are broken randomly.
-	/// </summary>
 	public void StageCardWithMostStatusEffect()
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
 		var eligibleCards = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, eligibleCards, true);
 
-		// Filter: matching owner per targetFriendly, not at top, not Minion, don't skip effect processing
 		for (int i = eligibleCards.Count - 1; i >= 0; i--)
 		{
 			var card = eligibleCards[i];
@@ -341,7 +291,6 @@ public class StageEffect : EffectScript
 
 		if (eligibleCards.Count == 0) return;
 
-		// Find the maximum count of the target status effect
 		int maxCount = -1;
 		foreach (var card in eligibleCards)
 		{
@@ -353,7 +302,6 @@ public class StageEffect : EffectScript
 			}
 		}
 
-		// Collect all cards that have the max count
 		var topCards = new List<GameObject>();
 		foreach (var card in eligibleCards)
 		{
@@ -365,7 +313,6 @@ public class StageEffect : EffectScript
 			}
 		}
 
-		// Randomly select one and stage it
 		topCards = UtilityFuncManagerScript.ShuffleList(topCards);
 		StageChosenCards(topCards, 1);
 	}
@@ -378,14 +325,6 @@ public class StageEffect : EffectScript
 		return true;
 	}
 
-	/// <summary>
-	/// Stage 1 card with the highest current attack (位置谓词 "(最高攻击力)",
-	/// THE_FOOL "置顶攻击力最多的敌方卡").
-	/// The candidate pool is controlled by <see cref="targetFriendly"/>: when
-	/// <see cref="targetFriendly"/> is true, only friendly cards (cards sharing this
-	/// card's owner) are considered. <see cref="creatureOnly"/> narrows the pool to
-	/// creatures. Ties are broken randomly.
-	/// </summary>
 	public void StageCardWithMaxAttack()
 	{
 		if (useTargetSelector) { StageCardWithMaxAttackViaSelector(); return; }
@@ -393,7 +332,6 @@ public class StageEffect : EffectScript
 		var eligibleCards = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, eligibleCards, true);
 
-		// Filter: matching owner per targetFriendly, not at top, not Minion, don't skip effect processing
 		for (int i = eligibleCards.Count - 1; i >= 0; i--)
 		{
 			var card = eligibleCards[i];
@@ -453,7 +391,7 @@ public class StageEffect : EffectScript
 		spec.minionMode = CardSelector.SelectorMinion.Exclude;
 		spec.excludePassive = true;
 		spec.tagFilter = null;
-		StageChosenCards(SelectStagePool(spec), amount); // creatureFilter + excludeSelf from the serialized spec
+		StageChosenCards(SelectStagePool(spec), amount);
 	}
 
 	private void StageMyTokensViaSelector(int amount)
@@ -553,7 +491,7 @@ public class StageEffect : EffectScript
 
 	private void StageChosenCards(List<GameObject> cardsToStage, int amount)
 	{
-		// Grave-side exclusion (2026-09-17): single choke point for every stage path
+		// Grave-side exclusion: single choke point for every stage path
 		// (pools, StageSelf, future methods). Cards below the Start Card — including
 		// cards not in the deck at all (reveal zone / exiled, IndexOf == -1) — are out
 		// of reach; revive remains the only grave-side channel. The max-picking pools
@@ -572,10 +510,9 @@ public class StageEffect : EffectScript
 			if (_combinedDeck.Contains(targetCard))
 			{
 				_combinedDeck.Remove(targetCard);
-				_combinedDeck.Add(targetCard);  // add to bottom of list, top of deck
+				_combinedDeck.Add(targetCard);
 				stagedCards.Add(targetCard);
 
-				// Track staged counts
 				if (ValueTrackerManager.me != null)
 				{
 					if (targetCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
@@ -630,11 +567,9 @@ public class StageEffect : EffectScript
 		// 2. Trigger card staged event (already in logic phase)
 		foreach (var card in stagedCards)
 		{
-			// Trigger specific card staged event
 			GameEventStorage.me.onMeStaged.RaiseSpecific(card);
 		}
 
-		// 3. Capture animation request
 		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		string recorderInfo = recorder != null ? "chain#" + recorder.chainID + "[" + recorder.cardObject.name + "]" : "null";
@@ -642,7 +577,6 @@ public class StageEffect : EffectScript
 		TestManager.Log("[StageEffect] Capture request to recorder=" + recorderInfo + " " + reqInfo);
 		if (recorder != null)
 		{
-			// Arc via showPos to pop-up peak, then slot in to top
 			recorder.animationRequests.Add(new AnimationRequest {
 				type = AnimationRequestType.MoveToTopPopUpBatch,
 				targetCards = stagedCards,

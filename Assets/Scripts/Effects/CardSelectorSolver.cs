@@ -25,10 +25,6 @@ using UnityEngine;
 /// </summary>
 public static class CardSelectorSolver
 {
-	/// <summary>
-	/// Build the target pool for spec. Returns the ordered pool (caller takes the first N).
-	/// startCardIndex reports the Start Card position (-1 when absent) for caller-side logic.
-	/// </summary>
 	public static List<GameObject> Select(List<GameObject> combinedDeck, CardScript source,
 		CardSelector spec, out int startCardIndex)
 	{
@@ -92,7 +88,7 @@ public static class CardSelectorSolver
 		else
 		{
 			int currentIndex = combinedDeck.IndexOf(source.gameObject);
-			if (currentIndex < 0) return result; // deck-external, non-reveal source → fizzle
+			if (currentIndex < 0) return result;
 			startIndex = currentIndex - 1;
 		}
 
@@ -234,7 +230,7 @@ public static class CardSelectorSolver
 			case CardSelector.SelectorSort.MaxExtraAttackTimes:
 				return UtilityFuncManagerScript.ShuffleList(pool)
 					.OrderByDescending(c => c.GetComponent<CardScript>().extraAttackTimes).ToList();
-			default: // Random
+			default:
 				return UtilityFuncManagerScript.ShuffleList(pool);
 		}
 	}

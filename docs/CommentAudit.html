@@ -87,7 +87,7 @@
 <div class="wrap">
 	<h1>OneDeck 注释必要性审计</h1>
 	<div class="meta">建立于 2026-12-05 · 基线提交 <code class="i">aec45524</code>(行号以此为准)· 范围:<code class="i">Assets/Scripts</code> + <code class="i">Assets/DevLog.cs</code> 共 276 个第一方脚本(DOTween / MilkShake / TutorialInfo 不在内)</div>
-	<div class="meta">审计只读;第一批(SOScripts + Card,基线 aec45524 口径)已按 12-05 裁决落地并过 EditMode 857=856/0/1,后续批次仍只读。</div>
+	<div class="meta">审计只读;第一批(SOScripts + Card)已按 12-05 裁决落地并过 EditMode 857=856/0/1;Effects 批(40 文件)与 Managers 批(47 文件,clean 20)已按 12-06 用户「修改代码」落地:共 60 文件 886 块删除 + 52 处改写,k/VISUAL-FIX 块未动;EditMode 全量 862=861/0/1 零漂移。</div>
 
 	<details class="advice" open>
 		<summary>裁决记录(2026-12-05,四条已拍板,口径按此执行)</summary>
@@ -153,7 +153,7 @@
 </div>
 
 <script type="application/json" id="inventory">
-/*INVENTORY-BEGIN*/[["Assets/DevLog.cs",722,655,0,29,0,0,2,2,0,0,5,6,0,0],["Assets/Scripts/Card/CardEventTrigger.cs",30,1,4,5,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Card/CardScript.cs",1064,276,0,65,52,0,6,7,0,0,3,7,0,0],["Assets/Scripts/Card/CostNEffectContainer.cs",469,103,15,68,11,0,1,2,0,1,0,0,0,0],["Assets/Scripts/Editor/AddADividerToCostNEffectScript.cs",12,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/BuildConfigValidator.cs",409,24,0,5,5,0,0,0,0,0,0,1,0,1],["Assets/Scripts/Editor/BuildIsolatedDataDir.cs",62,9,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/CardTypeIDValidator.cs",57,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/DamageFloaterPresenterEditor.cs",146,20,0,4,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Headless/BudgetTripReport.cs",127,39,0,19,14,0,0,1,0,0,7,0,0,0],["Assets/Scripts/Editor/Headless/ComboMinimizer.cs",250,50,0,16,11,0,1,2,0,0,2,0,0,0],["Assets/Scripts/Editor/Headless/HeadlessCombatRig.cs",580,86,0,27,12,0,1,3,0,0,1,0,0,0],["Assets/Scripts/Editor/Headless/InfinityAttribution.cs",123,28,0,5,5,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Headless/InfinityAttributionProcessor.cs",126,32,0,9,6,0,0,2,0,0,5,1,0,0],["Assets/Scripts/Editor/Headless/InfinityBatchScan.cs",909,134,0,45,28,0,0,4,0,0,11,2,0,4],["Assets/Scripts/Editor/Headless/LoopReport.cs",247,70,0,20,18,0,0,2,0,0,7,1,0,0],["Assets/Scripts/Editor/Headless/RunBudgetSim.cs",329,77,0,21,11,0,2,2,0,0,5,0,0,0],["Assets/Scripts/Editor/Headless/TestManagerLogSilencer.cs",83,13,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/ParticleRenderQueueGuard.cs",79,13,0,4,2,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/RaiseGameEventButton.cs",19,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AddTempCardTests.cs",208,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AfterShuffleTimingTests.cs",216,22,0,14,1,0,0,1,0,0,0,1,0,0],["Assets/Scripts/Editor/Tests/ArrangementCycleDetectorTests.cs",597,105,2,23,6,0,1,4,0,0,8,2,0,0],["Assets/Scripts/Editor/Tests/AttackAttributeConsistencyTests.cs",169,13,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackBuffConsistencyTests.cs",204,16,0,7,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackDisplayMaskedCardTests.cs",158,22,5,14,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackDisplaySnapshotTests.cs",152,12,5,11,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackEffectTests.cs",358,10,5,9,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackResolverSourceTests.cs",300,9,12,16,1,0,2,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackTimesGiverEffectTests.cs",274,9,2,6,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/Batch3ResolverTermTests.cs",102,7,6,8,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/BuryStageSelectorTests.cs",513,25,11,25,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardDescDisplayKeyTests.cs",104,6,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardManipulationTests.cs",114,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardRefTooltipBlocksTests.cs",686,53,1,21,8,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardSelectorSolverTests.cs",480,24,5,23,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CardTriggerOrderTests.cs",123,11,0,5,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardWinRateDrawTests.cs",203,11,0,3,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatBudgetHardStopTests.cs",91,8,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatCompletionGateTests.cs",379,44,0,28,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatFlowTests.cs",128,4,0,2,0,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Editor/Tests/CombatInfoDisplayerDeltaCommitTests.cs",166,33,7,17,1,0,0,2,0,2,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatIntegrationTests.cs",191,23,0,20,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CombatOutcomeTests.cs",67,6,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatPerCardStatsTrackerTests.cs",495,20,7,17,3,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ConsumeStatusEffectTests.cs",276,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CostCheckTests.cs",145,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CostResultPresenterTests.cs",48,4,0,2,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CurseSummonerPrefabSmokeTests.cs",152,19,0,3,3,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DamageFloaterTimelineTests.cs",75,12,5,10,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeathAbortPlaybackTests.cs",269,41,0,14,1,0,0,1,0,1,0,0,0,1],["Assets/Scripts/Editor/Tests/DeckArcLoopLayoutTests.cs",211,20,1,10,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeckCascadeLayoutTests.cs",245,34,1,23,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeckFloatStackLayoutTests.cs",227,32,1,22,1,0,0,1,0,0,1,2,0,0],["Assets/Scripts/Editor/Tests/DeckSlotMeterTests.cs",65,6,1,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DuplicateSlotCountTests.cs",146,8,0,3,1,0,0,1,0,0,0,1,0,0],["Assets/Scripts/Editor/Tests/EffectChainTests.cs",205,8,0,6,0,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/EnemyDamagingTargetFilterTests.cs",140,8,1,3,1,0,1,2,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/EnemyPlateHandoffTests.cs",62,16,0,4,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ExileEffectSelectorTests.cs",241,12,3,8,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ExileEffectTests.cs",206,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/FatigueWildcardReviveTests.cs",97,7,4,5,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ForcedConclusionSettleTests.cs",149,28,0,11,3,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/GameColorPaletteWiringTests.cs",163,27,0,6,1,0,0,2,0,0,0,2,0,1],["Assets/Scripts/Editor/Tests/HPAlterEffectTests.cs",293,3,1,4,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HPNumericCounterTests.cs",82,12,0,5,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/HeadlessCombatRigParityTests.cs",134,15,0,5,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HeadlessCombatTestFixture.cs",541,62,0,31,12,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HpMaxMeterTests.cs",79,5,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/InfiniteDeckTerminationTests.cs",421,119,1,25,9,0,1,3,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/InfinityBatchScanTests.cs",334,23,0,14,1,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/InfinityPipelineTests.cs",330,49,0,17,5,0,0,4,0,0,7,0,0,0],["Assets/Scripts/Editor/Tests/InfinityRingReproducerTests.cs",97,17,0,3,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/InfinitySpecimenTests.cs",50,9,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/InfinityTripJournalTests.cs",146,12,0,4,2,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/IntSOBasedEffectFactionTests.cs",576,5,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/LingerAutomatonTests.cs",50,7,0,2,1,0,2,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/LoopReportUploaderTests.cs",172,15,0,5,1,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/NetClientBatchATests.cs",235,10,2,8,1,0,0,0,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/OpponentDeckCacheTests.cs",487,40,10,34,2,0,1,1,0,0,4,0,0,0],["Assets/Scripts/Editor/Tests/OpponentKeyCardSelectorTests.cs",170,13,2,6,1,0,1,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectPageDwellTests.cs",121,19,0,3,1,0,0,3,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectPageKeyCardTests.cs",99,8,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectReservationTests.cs",143,11,1,4,1,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/PassiveCardTests.cs",277,30,3,15,2,0,1,2,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/PhaseFlightPlannerTests.cs",181,51,3,29,1,0,0,6,0,1,2,0,0,0],["Assets/Scripts/Editor/Tests/PhaseManagerOutcomeTests.cs",186,13,1,5,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/PowerReactionEffectTests.cs",162,3,2,5,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ReactiveChainTests.cs",377,41,2,30,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/RecorderAnimationPlayerTests.cs",368,8,0,2,0,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Editor/Tests/ReviveEffectSelectorTests.cs",367,25,2,14,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ReviveEffectTests.cs",239,14,0,4,2,0,0,2,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ReviveOncePerRoundGateTests.cs",323,25,3,15,2,0,1,2,0,0,5,0,0,0],["Assets/Scripts/Editor/Tests/ReviveOncePerRoundPrefabTests.cs",174,13,0,3,1,0,1,3,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/RngDeterminismTests.cs",137,7,1,4,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/RoundEndAndBurialCountersTests.cs",226,15,1,4,1,0,0,2,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/RunBudgetSimTests.cs",158,36,0,8,2,0,0,3,0,0,4,1,0,0],["Assets/Scripts/Editor/Tests/RunRecorderTests.cs",332,18,0,13,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ShieldAlterTests.cs",55,2,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ShopBoardPipelineTests.cs",650,41,22,42,1,0,0,3,0,0,2,0,1,0],["Assets/Scripts/Editor/Tests/ShopRarityWeightSOTests.cs",64,4,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ShopSectionPanelsTests.cs",138,15,0,4,1,0,0,2,0,2,1,0,0,0],["Assets/Scripts/Editor/Tests/ShopStatsManagerTests.cs",107,7,0,2,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/StatsSnapshotUploaderTests.cs",154,14,0,7,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/StatusEffectTests.cs",320,3,0,3,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/Step5BatchBEngineTests.cs",702,26,14,32,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ThroneZoneTests.cs",120,4,12,13,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/TransferStatusEffectEffectTests.cs",273,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/UpgradeCapMeterTests.cs",82,5,1,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UpgradeSlotCountTests.cs",118,9,0,4,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UploadOutboxTests.cs",259,15,0,4,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/UsernameRegistrationPanelTests.cs",26,5,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UtilityShopBonusTests.cs",349,27,0,24,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ValueTrackerEffectTests.cs",221,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/VisualsCallTests.cs",91,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/AddTempCard.cs",188,22,8,22,3,0,1,0,0,0,0,2,0,0],["Assets/Scripts/Effects/AddTextEffect.cs",49,12,0,4,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/AttackEffect.cs",210,64,0,13,10,0,3,3,0,0,1,1,0,0],["Assets/Scripts/Effects/AttackResolverSource.cs",257,51,0,16,16,0,9,0,0,0,0,0,0,1],["Assets/Scripts/Effects/AttackTimesGiverEffect.cs",188,61,0,12,8,0,7,1,0,1,0,0,0,0],["Assets/Scripts/Effects/BuriedCreatureAttackEffect.cs",30,13,0,3,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/BuryEffect.cs",771,132,22,64,13,0,5,10,0,3,0,1,0,0],["Assets/Scripts/Effects/CardManipulationEffect.cs",298,40,0,18,10,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/CardSelector.cs",76,16,4,7,2,0,0,1,0,0,2,2,0,0],["Assets/Scripts/Effects/CardSelectorSolver.cs",241,48,4,9,4,0,0,2,0,0,1,0,0,2],["Assets/Scripts/Effects/ChangeCardTarget.cs",24,0,2,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/ChangeHpAlterAmountEffect.cs",21,2,1,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/CurseEffect.cs",591,129,0,61,15,0,3,3,0,2,0,9,0,0],["Assets/Scripts/Effects/DeathrattleTriggerEffect.cs",71,16,1,4,2,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/EffectScript.cs",658,147,0,42,10,0,1,7,0,5,1,2,0,0],["Assets/Scripts/Effects/ExileEffect.cs",474,64,5,33,6,0,1,1,0,1,1,2,0,0],["Assets/Scripts/Effects/GravePuppeteerEffect.cs",62,9,0,2,1,0,2,1,0,0,0,0,0,0],["Assets/Scripts/Effects/GraveRobberEffect.cs",31,10,1,3,1,0,1,2,0,0,0,0,0,0],["Assets/Scripts/Effects/HPAlterEffect.cs",735,183,24,76,30,0,0,4,0,2,0,1,0,0],["Assets/Scripts/Effects/MassSacrificeEffect.cs",29,8,0,1,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/PrintEffect.cs",12,1,0,1,0,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Effects/ReviveEffect.cs",450,93,9,36,16,0,3,3,0,0,3,0,0,0],["Assets/Scripts/Effects/RiftOverrideAwareReviveEffect.cs",43,13,0,3,2,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/ShieldAlterEffect.cs",50,4,6,7,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StageEffect.cs",656,97,18,56,11,0,1,4,0,2,1,1,0,0],["Assets/Scripts/Effects/StartCardShuffleEffect.cs",128,25,0,15,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/AttackGainReactionEffect.cs",60,17,0,3,3,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs",379,75,3,22,13,0,11,7,0,0,0,1,0,0],["Assets/Scripts/Effects/StatusEffect/ConsumeStatusEffect.cs",332,58,7,37,4,0,3,5,0,2,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/HeartChangeEffect.cs",10,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/InfectionEffect.cs",10,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/ManaAlterEffect.cs",31,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/PowerReactionEffect.cs",30,4,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/StatusEffectAmplifierEffect.cs",40,9,0,2,1,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/StatusEffectGiverEffect.cs",427,31,0,9,3,0,0,2,0,1,0,0,0,0],["Assets/Scripts/Effects/TransferStatusEffectEffect.cs",636,95,3,67,11,0,2,0,0,0,0,4,0,0],["Assets/Scripts/Effects/ValueSetterEffect.cs",23,6,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/shop/DeckSizeIncreaseEffect.cs",31,9,0,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Effects/shop/HpMaxIncreaseEffect.cs",32,8,1,3,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/shop/UpgradeCapIncreaseEffect.cs",30,9,0,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/AnimationRequest.cs",145,73,2,16,11,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Managers/AnimationStateTracker.cs",135,23,0,9,4,1,0,0,0,0,0,2,0,0],["Assets/Scripts/Managers/AttackAnimationManager.cs",651,132,4,66,19,0,0,5,0,4,0,1,0,0],["Assets/Scripts/Managers/CardFactory.cs",179,54,0,15,5,0,0,0,0,0,0,5,0,1],["Assets/Scripts/Managers/CardIDRetriever.cs",29,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CardTriggerOrderManager.cs",88,14,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatAnimationSpeed.cs",22,10,0,3,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatArrangementCycleDetector.cs",253,67,0,19,18,0,0,2,0,0,5,0,0,0],["Assets/Scripts/Managers/CombatBudgetGuard.cs",191,43,0,15,13,0,0,1,0,0,1,2,0,0],["Assets/Scripts/Managers/CombatFuncs.cs",77,3,0,3,0,0,0,0,0,0,0,2,0,0],["Assets/Scripts/Managers/CombatInfoDisplayer.cs",387,70,4,25,8,0,0,1,0,2,1,2,0,0],["Assets/Scripts/Managers/CombatLog.cs",52,13,0,4,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatManager.cs",1487,338,12,149,30,0,3,16,0,8,7,10,0,1],["Assets/Scripts/Managers/CombatOutcome.cs",52,23,0,6,6,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/CombatStartCardGiver.cs",108,23,0,16,3,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/CombatStatsLogger.cs",248,31,0,24,1,0,0,0,0,0,0,14,0,0],["Assets/Scripts/Managers/CostResultPresenter.cs",39,13,0,4,2,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Managers/DeckTester.cs",107,4,0,1,0,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/EffectChainManager.cs",378,69,10,31,5,0,0,6,0,0,2,0,0,0],["Assets/Scripts/Managers/EffectRecorder.cs",37,14,0,3,3,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Managers/EnumStorage.cs",126,13,2,6,0,0,1,4,0,0,2,0,0,0],["Assets/Scripts/Managers/GameEventListener.cs",34,1,0,1,0,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Managers/GameEventStorage.cs",75,2,30,32,0,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/ICombatVisuals.cs",267,132,0,32,32,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Managers/InfinityTripJournal.cs",108,29,0,9,9,0,0,2,0,0,4,0,0,0],["Assets/Scripts/Managers/NullCombatVisuals.cs",226,5,1,3,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/NullCombatVisualsBehaviour.cs",119,5,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/PhaseManager.cs",646,119,5,64,5,0,1,12,0,0,19,2,0,0],["Assets/Scripts/Managers/PhaseTransitionDriver.cs",1230,413,3,86,31,0,4,28,0,8,15,7,0,2],["Assets/Scripts/Managers/RecorderAnimationPlayer.cs",1671,353,3,82,17,0,0,18,0,18,0,7,0,0],["Assets/Scripts/Managers/RngService.cs",312,54,5,29,20,0,0,2,0,0,1,1,0,0],["Assets/Scripts/Managers/ShopBoardPipeline.cs",317,84,2,20,8,0,1,4,0,0,1,5,0,0],["Assets/Scripts/Managers/ShopManager.cs",729,165,22,75,17,1,0,7,0,0,7,46,0,1],["Assets/Scripts/Managers/ShopStatsManager.cs",592,115,6,55,23,0,0,1,0,0,5,16,0,1],["Assets/Scripts/Managers/ShuffleOrderOverride.cs",21,4,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/StartingCardManager.cs",99,24,0,13,4,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/TestManager.cs",494,51,0,16,5,0,0,3,0,0,3,1,0,0],["Assets/Scripts/Managers/TutorialManager.cs",132,21,0,5,5,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/UtilityFuncManagerScript.cs",152,38,1,11,5,0,0,1,0,0,1,4,0,1],["Assets/Scripts/Managers/UtilityShopBonus.cs",274,62,0,21,17,0,0,3,0,0,2,5,0,0],["Assets/Scripts/Managers/ValueTrackerManager.cs",389,44,4,27,8,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/WriteRead/CardWinRateData.cs",65,16,0,9,7,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Managers/WriteRead/CardWinRateTracker.cs",455,90,0,40,14,1,0,0,0,0,3,15,0,1],["Assets/Scripts/Managers/WriteRead/CombatPerCardStatsTracker.cs",360,93,3,34,30,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/WriteRead/DeckData.cs",36,10,0,7,7,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/WriteRead/DeckSaver.cs",592,142,10,73,21,0,0,1,0,0,12,11,0,0],["Assets/Scripts/Managers/WriteRead/EnemyDeckRecorder.cs",235,9,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Net/CardCatalogUploader.cs",180,26,0,7,5,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Net/CombatCompletionGate.cs",45,18,0,5,5,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Net/DeckNetworkClient.cs",127,10,0,5,5,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Net/LoopReportUploader.cs",44,18,0,3,3,0,0,1,0,0,1,0,0,1],["Assets/Scripts/Net/NetDtos.cs",305,49,0,26,26,0,0,0,0,0,6,0,0,0],["Assets/Scripts/Net/NetTime.cs",16,7,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Net/OpponentDeckCache.cs",500,91,0,35,25,0,0,1,0,0,9,0,0,0],["Assets/Scripts/Net/PlayerIdentity.cs",140,22,0,9,8,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Net/RunRecorder.cs",424,51,2,32,13,0,0,0,0,0,2,1,0,0],["Assets/Scripts/Net/ServerConfig.cs",117,20,0,6,5,0,0,1,0,0,4,0,0,0],["Assets/Scripts/Net/StatsSnapshotUploader.cs",125,16,0,6,5,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Net/UploadOutbox.cs",340,55,0,17,13,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Net/UsernameRegistrationPanel.cs",300,26,1,13,6,0,0,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/BoolSO.cs",22,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTooltipDatabaseSO.cs",67,14,0,2,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTriggerOrderConfig.cs",27,8,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTypeTooltipDatabaseSO.cs",84,18,0,4,4,0,1,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/ColorSO.cs",44,12,0,5,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CostCheckResult.cs",45,21,0,6,6,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/DeckSO.cs",33,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/GameColorPalette.cs",184,30,23,36,3,0,0,5,0,0,2,1,0,0],["Assets/Scripts/SOScripts/GameEvent.cs",123,7,1,8,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/GamePhaseSO.cs",18,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/IntSO.cs",23,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/PhaseTransitionConfigSO.cs",97,10,0,3,3,0,0,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/PlayerStatusSO.cs",32,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/ShopRarityWeightSO.cs",57,8,0,2,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/StatusEffectSO.cs",16,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/StringSO.cs",17,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/TagTooltipDatabaseSO.cs",92,21,0,5,5,0,0,0,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/BigShadowFollower.cs",130,47,12,20,3,0,0,3,0,1,2,3,0,0],["Assets/Scripts/UXPrototype/CardMoveConfig.cs",97,7,17,20,2,0,0,2,0,2,0,0,0,0],["Assets/Scripts/UXPrototype/CardPhysObjScript.cs",2358,777,11,191,70,0,1,56,0,46,10,19,0,0],["Assets/Scripts/UXPrototype/CardRefTooltipBlocks.cs",167,39,0,9,9,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/CardTagTooltip.cs",484,121,3,32,16,0,4,3,0,1,1,0,0,0],["Assets/Scripts/UXPrototype/CombatCardView.cs",74,39,0,2,1,0,0,2,0,2,0,0,0,0],["Assets/Scripts/UXPrototype/CombatHPBarPresenter.cs",689,104,2,29,3,0,1,7,0,5,2,4,0,0],["Assets/Scripts/UXPrototype/CombatUXManager.cs",4693,1216,13,396,99,0,0,57,0,54,5,34,0,0],["Assets/Scripts/UXPrototype/DamageFloaterPresenter.cs",487,91,1,22,1,0,0,3,0,3,1,1,0,0],["Assets/Scripts/UXPrototype/DamageFloaterTimeline.cs",61,23,0,10,8,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/DeckArcLoopLayout.cs",286,49,14,33,5,0,0,1,0,0,1,1,0,1],["Assets/Scripts/UXPrototype/DeckCascadeLayout.cs",191,48,14,29,5,0,0,0,0,0,1,1,0,1],["Assets/Scripts/UXPrototype/DeckFloatStackLayout.cs",116,47,13,20,7,0,0,1,0,0,1,0,0,1],["Assets/Scripts/UXPrototype/DeckLayoutOffsetProvider.cs",91,23,0,7,7,0,0,0,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/DeckPositionCalculator.cs",125,44,1,12,6,0,0,1,0,1,0,1,0,0],["Assets/Scripts/UXPrototype/HPNumericCounter.cs",43,15,0,3,3,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HPNumericDisplay.cs",1042,75,4,36,1,0,0,2,0,0,1,1,0,2],["Assets/Scripts/UXPrototype/HPNumericDisplayHorizontal.cs",1543,302,9,88,10,0,3,21,0,9,12,5,0,4],["Assets/Scripts/UXPrototype/HudActionBinding.cs",19,6,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HudChip.cs",51,13,0,4,2,0,0,2,0,1,2,2,0,0],["Assets/Scripts/UXPrototype/HudCountBinding.cs",83,12,0,4,2,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HudTextBinding.cs",48,10,0,3,2,0,0,0,0,0,2,2,0,0],["Assets/Scripts/UXPrototype/HudViewportPin.cs",185,73,1,9,0,0,1,4,0,1,1,0,0,1],["Assets/Scripts/UXPrototype/OpponentKeyCardSelector.cs",59,18,0,5,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/OpponentSelectPage.cs",408,139,2,28,15,0,0,11,0,3,8,0,0,0],["Assets/Scripts/UXPrototype/OpponentSelectPanel.cs",35,15,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/PaletteTint.cs",114,20,0,7,3,0,0,4,0,0,1,1,0,0],["Assets/Scripts/UXPrototype/PhaseFlightPlanner.cs",126,56,0,14,14,0,0,6,0,1,2,0,0,0],["Assets/Scripts/UXPrototype/PhaseHudFlight.cs",133,41,0,11,7,0,0,5,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/PhysButton.cs",418,92,3,25,11,0,0,3,0,2,3,3,0,3],["Assets/Scripts/UXPrototype/PixelationEffectController.cs",98,9,0,4,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/PriceStrikeLine.cs",187,20,0,4,3,0,0,2,0,0,0,1,0,0],["Assets/Scripts/UXPrototype/ResultStatsPanel.cs",484,131,4,30,9,0,0,9,0,9,1,1,0,2],["Assets/Scripts/UXPrototype/ShopCardView.cs",880,252,5,70,29,0,3,13,0,4,6,4,0,0],["Assets/Scripts/UXPrototype/ShopChrome.cs",220,78,4,18,7,0,0,7,0,1,3,1,0,1],["Assets/Scripts/UXPrototype/ShopHudBinder.cs",142,31,1,10,4,0,1,2,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopHudPage.cs",59,21,0,4,3,0,0,2,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopInputGate.cs",23,5,0,1,0,0,0,1,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/ShopMirrorScale.cs",14,7,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopSectionPanels.cs",547,133,2,36,9,0,0,15,0,3,5,2,0,0],["Assets/Scripts/UXPrototype/ShopTopBarLayout.cs",85,30,0,7,5,0,0,3,0,0,2,0,0,0],["Assets/Scripts/UXPrototype/ShopUXManager.cs",1479,425,3,162,41,0,1,28,0,9,3,23,0,0],["Assets/Scripts/UXPrototype/ShopWorldWidgets.cs",131,31,0,6,4,0,0,2,0,1,1,3,0,0],["Assets/Scripts/UXPrototype/WorldTopoBackground.cs",142,56,0,7,1,0,1,4,0,1,1,1,0,0]]/*INVENTORY-END*/
+/*INVENTORY-BEGIN*/[["Assets/DevLog.cs",722,655,0,29,0,0,2,2,0,0,5,6,0,0],["Assets/Scripts/Card/CardScript.cs",927,139,0,30,26,0,0,4,0,0,2,3,0,0],["Assets/Scripts/Card/CostNEffectContainer.cs",395,28,1,10,5,0,0,2,0,1,0,0,0,0],["Assets/Scripts/Editor/AddADividerToCostNEffectScript.cs",12,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/BuildConfigValidator.cs",409,24,0,5,5,0,0,0,0,0,0,1,0,1],["Assets/Scripts/Editor/BuildIsolatedDataDir.cs",62,9,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/CardTypeIDValidator.cs",57,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/DamageFloaterPresenterEditor.cs",146,20,0,4,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Headless/BudgetTripReport.cs",127,39,0,19,14,0,0,1,0,0,7,0,0,0],["Assets/Scripts/Editor/Headless/ComboMinimizer.cs",250,50,0,16,11,0,1,2,0,0,2,0,0,0],["Assets/Scripts/Editor/Headless/HeadlessCombatRig.cs",580,86,0,27,12,0,1,3,0,0,1,0,0,0],["Assets/Scripts/Editor/Headless/InfinityAttribution.cs",123,28,0,5,5,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Headless/InfinityAttributionProcessor.cs",126,32,0,9,6,0,0,2,0,0,5,1,0,0],["Assets/Scripts/Editor/Headless/InfinityBatchScan.cs",909,134,0,45,28,0,0,4,0,0,11,2,0,4],["Assets/Scripts/Editor/Headless/LoopReport.cs",247,70,0,20,18,0,0,2,0,0,7,1,0,0],["Assets/Scripts/Editor/Headless/RunBudgetSim.cs",329,77,0,21,11,0,2,2,0,0,5,0,0,0],["Assets/Scripts/Editor/Headless/TestManagerLogSilencer.cs",83,13,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/ParticleRenderQueueGuard.cs",79,13,0,4,2,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/RaiseGameEventButton.cs",19,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AddTempCardTests.cs",208,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AfterShuffleTimingTests.cs",216,22,0,14,1,0,0,1,0,0,0,1,0,0],["Assets/Scripts/Editor/Tests/ArrangementCycleDetectorTests.cs",597,105,2,23,6,0,1,4,0,0,8,2,0,0],["Assets/Scripts/Editor/Tests/AttackAttributeConsistencyTests.cs",169,13,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackBuffConsistencyTests.cs",204,16,0,7,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackDisplayMaskedCardTests.cs",158,22,5,14,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackDisplaySnapshotTests.cs",152,12,5,11,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackEffectTests.cs",358,10,5,9,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackResolverSourceTests.cs",300,9,12,16,1,0,2,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/AttackTimesGiverEffectTests.cs",274,9,2,6,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/Batch3ResolverTermTests.cs",102,7,6,8,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/BuryStageSelectorTests.cs",513,25,11,25,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardDescDisplayKeyTests.cs",104,6,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardManipulationTests.cs",114,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardRefTooltipBlocksTests.cs",686,53,1,21,8,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardSelectorSolverTests.cs",480,24,5,23,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CardTriggerOrderTests.cs",123,11,0,5,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CardWinRateDrawTests.cs",203,11,0,3,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatBudgetHardStopTests.cs",91,8,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatCompletionGateTests.cs",379,44,0,28,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatFlowTests.cs",128,4,0,2,0,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Editor/Tests/CombatInfoDisplayerDeltaCommitTests.cs",166,33,7,17,1,0,0,2,0,2,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatIntegrationTests.cs",191,23,0,20,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CombatOutcomeTests.cs",67,6,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/CombatPerCardStatsTrackerTests.cs",495,20,7,17,3,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ConsumeStatusEffectTests.cs",276,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CostCheckTests.cs",145,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CostResultPresenterTests.cs",48,4,0,2,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/CurseSummonerPrefabSmokeTests.cs",152,19,0,3,3,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DamageFloaterTimelineTests.cs",75,12,5,10,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeathAbortPlaybackTests.cs",269,41,0,14,1,0,0,1,0,1,0,0,0,1],["Assets/Scripts/Editor/Tests/DeckArcLoopLayoutTests.cs",211,20,1,10,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeckCascadeLayoutTests.cs",245,34,1,23,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DeckFloatStackLayoutTests.cs",227,32,1,22,1,0,0,1,0,0,1,2,0,0],["Assets/Scripts/Editor/Tests/DeckSlotMeterTests.cs",65,6,1,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/DuplicateSlotCountTests.cs",146,8,0,3,1,0,0,1,0,0,0,1,0,0],["Assets/Scripts/Editor/Tests/EffectChainTests.cs",205,8,0,6,0,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/EnemyDamagingTargetFilterTests.cs",140,8,1,3,1,0,1,2,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/EnemyPlateHandoffTests.cs",62,16,0,4,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ExileEffectSelectorTests.cs",241,12,3,8,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ExileEffectTests.cs",206,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/FatigueWildcardReviveTests.cs",97,7,4,5,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ForcedConclusionSettleTests.cs",149,28,0,11,3,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/GameColorPaletteWiringTests.cs",163,27,0,6,1,0,0,2,0,0,0,2,0,1],["Assets/Scripts/Editor/Tests/HPAlterEffectTests.cs",293,3,1,4,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HPNumericCounterTests.cs",82,12,0,5,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/HeadlessCombatRigParityTests.cs",134,15,0,5,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HeadlessCombatTestFixture.cs",541,62,0,31,12,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/HpMaxMeterTests.cs",79,5,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/InfiniteDeckTerminationTests.cs",421,119,1,25,9,0,1,3,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/InfinityBatchScanTests.cs",334,23,0,14,1,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/InfinityPipelineTests.cs",330,49,0,17,5,0,0,4,0,0,7,0,0,0],["Assets/Scripts/Editor/Tests/InfinityRingReproducerTests.cs",97,17,0,3,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/InfinitySpecimenTests.cs",50,9,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/InfinityTripJournalTests.cs",146,12,0,4,2,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/IntSOBasedEffectFactionTests.cs",576,5,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/LingerAutomatonTests.cs",50,7,0,2,1,0,2,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/LogicPhaseSyncContractTests.cs",117,12,0,1,1,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Editor/Tests/LoopReportUploaderTests.cs",172,15,0,5,1,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/NetClientBatchATests.cs",235,10,2,8,1,0,0,0,0,0,3,0,0,0],["Assets/Scripts/Editor/Tests/OpponentDeckCacheTests.cs",487,40,10,34,2,0,1,1,0,0,4,0,0,0],["Assets/Scripts/Editor/Tests/OpponentKeyCardSelectorTests.cs",170,13,2,6,1,0,1,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectPageDwellTests.cs",121,19,0,3,1,0,0,3,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectPageKeyCardTests.cs",99,8,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/OpponentSelectReservationTests.cs",143,11,1,4,1,0,0,1,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/PassiveCardTests.cs",277,30,3,15,2,0,1,2,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/PhaseFlightPlannerTests.cs",181,51,3,29,1,0,0,6,0,1,2,0,0,0],["Assets/Scripts/Editor/Tests/PhaseManagerOutcomeTests.cs",186,13,1,5,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/PowerReactionEffectTests.cs",162,3,2,5,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ReactiveChainTests.cs",377,41,2,30,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/RecorderAnimationPlayerTests.cs",368,8,0,2,0,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Editor/Tests/ReviveEffectSelectorTests.cs",367,25,2,14,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ReviveEffectTests.cs",239,14,0,4,2,0,0,2,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ReviveOncePerRoundGateTests.cs",323,25,3,15,2,0,1,2,0,0,5,0,0,0],["Assets/Scripts/Editor/Tests/ReviveOncePerRoundPrefabTests.cs",174,13,0,3,1,0,1,3,0,0,2,0,0,0],["Assets/Scripts/Editor/Tests/RngDeterminismTests.cs",137,7,1,4,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/RoundEndAndBurialCountersTests.cs",226,15,1,4,1,0,0,2,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/RunBudgetSimTests.cs",158,36,0,8,2,0,0,3,0,0,4,1,0,0],["Assets/Scripts/Editor/Tests/RunRecorderTests.cs",332,18,0,13,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ShieldAlterTests.cs",55,2,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ShopBoardPipelineTests.cs",650,41,22,42,1,0,0,3,0,0,2,0,1,0],["Assets/Scripts/Editor/Tests/ShopRarityWeightSOTests.cs",64,4,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ShopSectionPanelsTests.cs",138,15,0,4,1,0,0,2,0,2,1,0,0,0],["Assets/Scripts/Editor/Tests/ShopStatsManagerTests.cs",107,7,0,2,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/StatsSnapshotUploaderTests.cs",154,14,0,7,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/StatusEffectTests.cs",320,3,0,3,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/Step5BatchBEngineTests.cs",702,26,14,32,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/ThroneZoneTests.cs",120,4,12,13,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/TransferStatusEffectEffectTests.cs",273,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/UpgradeCapMeterTests.cs",82,5,1,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UpgradeSlotCountTests.cs",118,9,0,4,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UploadOutboxTests.cs",259,15,0,4,2,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/UsernameRegistrationPanelTests.cs",26,5,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/UtilityShopBonusTests.cs",349,27,0,24,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Editor/Tests/ValueTrackerEffectTests.cs",221,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Editor/Tests/VisualsCallTests.cs",91,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/AddTempCard.cs",188,22,8,22,3,0,1,0,0,0,0,2,0,0],["Assets/Scripts/Effects/AddTextEffect.cs",49,12,0,4,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/AttackEffect.cs",210,64,0,13,10,0,3,3,0,0,1,1,0,0],["Assets/Scripts/Effects/AttackResolverSource.cs",257,51,0,16,16,0,9,0,0,0,0,0,0,1],["Assets/Scripts/Effects/AttackTimesGiverEffect.cs",188,61,0,12,8,0,7,1,0,1,0,0,0,0],["Assets/Scripts/Effects/BuriedCreatureAttackEffect.cs",30,13,0,3,1,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/BuryEffect.cs",771,132,22,64,13,0,5,10,0,3,0,1,0,0],["Assets/Scripts/Effects/CardManipulationEffect.cs",316,60,0,18,10,0,0,2,0,2,0,0,0,0],["Assets/Scripts/Effects/CardSelector.cs",76,16,4,7,2,0,0,1,0,0,2,2,0,0],["Assets/Scripts/Effects/CardSelectorSolver.cs",241,48,4,9,4,0,0,2,0,0,1,0,0,2],["Assets/Scripts/Effects/ChangeCardTarget.cs",24,0,2,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/ChangeHpAlterAmountEffect.cs",21,2,1,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/CurseEffect.cs",591,129,0,61,15,0,3,3,0,2,0,9,0,0],["Assets/Scripts/Effects/DeathrattleTriggerEffect.cs",71,16,1,4,2,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/EffectScript.cs",658,147,0,42,10,0,1,7,0,5,1,2,0,0],["Assets/Scripts/Effects/ExileEffect.cs",474,64,5,33,6,0,1,1,0,1,1,2,0,0],["Assets/Scripts/Effects/GravePuppeteerEffect.cs",62,9,0,2,1,0,2,1,0,0,0,0,0,0],["Assets/Scripts/Effects/GraveRobberEffect.cs",31,10,1,3,1,0,1,2,0,0,0,0,0,0],["Assets/Scripts/Effects/HPAlterEffect.cs",735,183,24,76,30,0,0,4,0,2,0,1,0,0],["Assets/Scripts/Effects/MassSacrificeEffect.cs",29,8,0,1,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/PrintEffect.cs",12,1,0,1,0,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Effects/ReviveEffect.cs",450,93,9,36,16,0,3,3,0,0,3,0,0,0],["Assets/Scripts/Effects/RiftOverrideAwareReviveEffect.cs",43,13,0,3,2,0,1,0,0,0,0,0,0,0],["Assets/Scripts/Effects/ShieldAlterEffect.cs",50,4,6,7,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StageEffect.cs",656,97,18,56,11,0,1,4,0,2,1,1,0,0],["Assets/Scripts/Effects/StartCardShuffleEffect.cs",128,25,0,15,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/AttackGainReactionEffect.cs",60,17,0,3,3,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs",379,75,3,22,13,0,11,7,0,0,0,1,0,0],["Assets/Scripts/Effects/StatusEffect/ConsumeStatusEffect.cs",332,58,7,37,4,0,3,5,0,2,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/HeartChangeEffect.cs",10,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/InfectionEffect.cs",10,1,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/ManaAlterEffect.cs",31,2,0,2,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/PowerReactionEffect.cs",30,4,0,1,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/StatusEffectAmplifierEffect.cs",40,9,0,2,1,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Effects/StatusEffect/StatusEffectGiverEffect.cs",427,31,0,9,3,0,0,2,0,1,0,0,0,0],["Assets/Scripts/Effects/TransferStatusEffectEffect.cs",636,95,3,67,11,0,2,0,0,0,0,4,0,0],["Assets/Scripts/Effects/ValueSetterEffect.cs",23,6,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Effects/shop/DeckSizeIncreaseEffect.cs",31,9,0,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Effects/shop/HpMaxIncreaseEffect.cs",32,8,1,3,1,0,1,1,0,0,0,0,0,0],["Assets/Scripts/Effects/shop/UpgradeCapIncreaseEffect.cs",30,9,0,2,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/AnimationRequest.cs",145,73,2,16,11,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Managers/AnimationStateTracker.cs",135,23,0,9,4,1,0,0,0,0,0,2,0,0],["Assets/Scripts/Managers/AttackAnimationManager.cs",651,132,4,66,19,0,0,5,0,4,0,1,0,0],["Assets/Scripts/Managers/CardFactory.cs",179,54,0,15,5,0,0,0,0,0,0,5,0,1],["Assets/Scripts/Managers/CardIDRetriever.cs",29,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CardTriggerOrderManager.cs",88,14,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatAnimationSpeed.cs",22,10,0,3,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatArrangementCycleDetector.cs",253,67,0,19,18,0,0,2,0,0,5,0,0,0],["Assets/Scripts/Managers/CombatBudgetGuard.cs",191,43,0,15,13,0,0,1,0,0,1,2,0,0],["Assets/Scripts/Managers/CombatFuncs.cs",77,3,0,3,0,0,0,0,0,0,0,2,0,0],["Assets/Scripts/Managers/CombatInfoDisplayer.cs",387,70,4,25,8,0,0,1,0,2,1,2,0,0],["Assets/Scripts/Managers/CombatLog.cs",52,13,0,4,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/CombatManager.cs",1487,338,12,149,30,0,3,16,0,8,7,10,0,1],["Assets/Scripts/Managers/CombatOutcome.cs",52,23,0,6,6,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/CombatStartCardGiver.cs",108,23,0,16,3,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/CombatStatsLogger.cs",248,31,0,24,1,0,0,0,0,0,0,14,0,0],["Assets/Scripts/Managers/CostResultPresenter.cs",39,13,0,4,2,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Managers/DeckTester.cs",107,4,0,1,0,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/EffectChainManager.cs",383,74,10,32,6,0,0,6,0,0,2,0,0,0],["Assets/Scripts/Managers/EffectRecorder.cs",37,14,0,3,3,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Managers/EnumStorage.cs",126,13,2,6,0,0,1,4,0,0,2,0,0,0],["Assets/Scripts/Managers/GameEventListener.cs",34,1,0,1,0,0,0,0,0,0,0,1,0,0],["Assets/Scripts/Managers/GameEventStorage.cs",75,2,30,32,0,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/ICombatVisuals.cs",262,129,0,31,31,0,0,1,0,1,0,0,0,0],["Assets/Scripts/Managers/InfinityTripJournal.cs",108,29,0,9,9,0,0,2,0,0,4,0,0,0],["Assets/Scripts/Managers/NullCombatVisuals.cs",219,5,1,3,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/NullCombatVisualsBehaviour.cs",115,5,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/PhaseManager.cs",646,119,5,64,5,0,1,12,0,0,19,2,0,0],["Assets/Scripts/Managers/PhaseTransitionDriver.cs",1230,413,3,86,31,0,4,28,0,8,15,7,0,2],["Assets/Scripts/Managers/RecorderAnimationPlayer.cs",1671,353,3,82,17,0,0,18,0,18,0,7,0,0],["Assets/Scripts/Managers/RngService.cs",312,54,5,29,20,0,0,2,0,0,1,1,0,0],["Assets/Scripts/Managers/ShopBoardPipeline.cs",317,84,2,20,8,0,1,4,0,0,1,5,0,0],["Assets/Scripts/Managers/ShopManager.cs",729,165,22,75,17,1,0,7,0,0,7,46,0,1],["Assets/Scripts/Managers/ShopStatsManager.cs",592,115,6,55,23,0,0,1,0,0,5,16,0,1],["Assets/Scripts/Managers/ShuffleOrderOverride.cs",21,4,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/StartingCardManager.cs",99,24,0,13,4,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/TestManager.cs",494,51,0,16,5,0,0,3,0,0,3,1,0,0],["Assets/Scripts/Managers/TutorialManager.cs",132,21,0,5,5,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Managers/UtilityFuncManagerScript.cs",152,38,1,11,5,0,0,1,0,0,1,4,0,1],["Assets/Scripts/Managers/UtilityShopBonus.cs",274,62,0,21,17,0,0,3,0,0,2,5,0,0],["Assets/Scripts/Managers/ValueTrackerManager.cs",389,44,4,27,8,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/WriteRead/CardWinRateData.cs",65,16,0,9,7,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Managers/WriteRead/CardWinRateTracker.cs",455,90,0,40,14,1,0,0,0,0,3,15,0,1],["Assets/Scripts/Managers/WriteRead/CombatPerCardStatsTracker.cs",360,93,3,34,30,0,0,0,0,0,0,4,0,0],["Assets/Scripts/Managers/WriteRead/DeckData.cs",36,10,0,7,7,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Managers/WriteRead/DeckSaver.cs",592,142,10,73,21,0,0,1,0,0,12,11,0,0],["Assets/Scripts/Managers/WriteRead/EnemyDeckRecorder.cs",235,9,0,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/Net/CardCatalogUploader.cs",180,26,0,7,5,0,0,1,0,0,3,0,0,0],["Assets/Scripts/Net/CombatCompletionGate.cs",45,18,0,5,5,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Net/DeckNetworkClient.cs",127,10,0,5,5,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Net/LoopReportUploader.cs",44,18,0,3,3,0,0,1,0,0,1,0,0,1],["Assets/Scripts/Net/NetDtos.cs",305,49,0,26,26,0,0,0,0,0,6,0,0,0],["Assets/Scripts/Net/NetTime.cs",16,7,0,1,1,0,0,1,0,0,0,0,0,0],["Assets/Scripts/Net/OpponentDeckCache.cs",500,91,0,35,25,0,0,1,0,0,9,0,0,0],["Assets/Scripts/Net/PlayerIdentity.cs",140,22,0,9,8,0,0,0,0,0,2,0,0,0],["Assets/Scripts/Net/RunRecorder.cs",424,51,2,32,13,0,0,0,0,0,2,1,0,0],["Assets/Scripts/Net/ServerConfig.cs",117,20,0,6,5,0,0,1,0,0,4,0,0,0],["Assets/Scripts/Net/StatsSnapshotUploader.cs",125,16,0,6,5,0,0,0,0,0,1,0,0,0],["Assets/Scripts/Net/UploadOutbox.cs",340,55,0,17,13,0,0,1,0,0,1,0,0,0],["Assets/Scripts/Net/UsernameRegistrationPanel.cs",300,26,1,13,6,0,0,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/BoolSO.cs",22,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTooltipDatabaseSO.cs",58,5,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTriggerOrderConfig.cs",27,8,0,1,1,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CardTypeTooltipDatabaseSO.cs",83,17,0,2,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/ColorSO.cs",44,12,0,5,4,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/CostCheckResult.cs",33,9,0,2,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/DeckSO.cs",32,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/GameColorPalette.cs",176,22,7,16,1,0,0,2,0,0,2,0,0,0],["Assets/Scripts/SOScripts/GameEvent.cs",117,2,1,3,2,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/GamePhaseSO.cs",18,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/IntSO.cs",22,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/PhaseTransitionConfigSO.cs",95,8,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/SOScripts/PlayerStatusSO.cs",31,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/ShopRarityWeightSO.cs",49,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/StatusEffectSO.cs",16,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/StringSO.cs",17,0,0,0,0,0,0,0,0,0,0,0,0,0],["Assets/Scripts/SOScripts/TagTooltipDatabaseSO.cs",79,8,0,1,1,0,0,0,0,0,0,1,0,0],["Assets/Scripts/UXPrototype/BigShadowFollower.cs",130,47,12,20,3,0,0,3,0,1,2,3,0,0],["Assets/Scripts/UXPrototype/CardMoveConfig.cs",97,7,17,20,2,0,0,2,0,2,0,0,0,0],["Assets/Scripts/UXPrototype/CardPhysObjScript.cs",2358,777,11,191,70,0,1,56,0,46,10,19,0,0],["Assets/Scripts/UXPrototype/CardRefTooltipBlocks.cs",167,39,0,9,9,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/CardTagTooltip.cs",484,121,3,32,16,0,4,3,0,1,1,0,0,0],["Assets/Scripts/UXPrototype/CombatCardView.cs",74,39,0,2,1,0,0,2,0,2,0,0,0,0],["Assets/Scripts/UXPrototype/CombatHPBarPresenter.cs",689,104,2,29,3,0,1,7,0,5,2,4,0,0],["Assets/Scripts/UXPrototype/CombatUXManager.cs",4637,1205,13,390,98,0,0,57,0,54,5,33,0,0],["Assets/Scripts/UXPrototype/DamageFloaterPresenter.cs",487,91,1,22,1,0,0,3,0,3,1,1,0,0],["Assets/Scripts/UXPrototype/DamageFloaterTimeline.cs",61,23,0,10,8,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/DeckArcLoopLayout.cs",286,49,14,33,5,0,0,1,0,0,1,1,0,1],["Assets/Scripts/UXPrototype/DeckCascadeLayout.cs",191,48,14,29,5,0,0,0,0,0,1,1,0,1],["Assets/Scripts/UXPrototype/DeckFloatStackLayout.cs",116,47,13,20,7,0,0,1,0,0,1,0,0,1],["Assets/Scripts/UXPrototype/DeckLayoutOffsetProvider.cs",91,23,0,7,7,0,0,0,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/DeckPositionCalculator.cs",125,44,1,12,6,0,0,1,0,1,0,1,0,0],["Assets/Scripts/UXPrototype/HPNumericCounter.cs",43,15,0,3,3,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HPNumericDisplay.cs",1042,75,4,36,1,0,0,2,0,0,1,1,0,2],["Assets/Scripts/UXPrototype/HPNumericDisplayHorizontal.cs",1543,302,9,88,10,0,3,21,0,9,12,5,0,4],["Assets/Scripts/UXPrototype/HudActionBinding.cs",19,6,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HudChip.cs",51,13,0,4,2,0,0,2,0,1,2,2,0,0],["Assets/Scripts/UXPrototype/HudCountBinding.cs",83,12,0,4,2,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/HudTextBinding.cs",48,10,0,3,2,0,0,0,0,0,2,2,0,0],["Assets/Scripts/UXPrototype/HudViewportPin.cs",185,73,1,9,0,0,1,4,0,1,1,0,0,1],["Assets/Scripts/UXPrototype/OpponentKeyCardSelector.cs",59,18,0,5,2,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/OpponentSelectPage.cs",408,139,2,28,15,0,0,11,0,3,8,0,0,0],["Assets/Scripts/UXPrototype/OpponentSelectPanel.cs",35,15,0,1,1,0,0,1,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/PaletteTint.cs",114,20,0,7,3,0,0,4,0,0,1,1,0,0],["Assets/Scripts/UXPrototype/PhaseFlightPlanner.cs",126,56,0,14,14,0,0,6,0,1,2,0,0,0],["Assets/Scripts/UXPrototype/PhaseHudFlight.cs",133,41,0,11,7,0,0,5,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/PhysButton.cs",418,92,3,25,11,0,0,3,0,2,3,3,0,3],["Assets/Scripts/UXPrototype/PixelationEffectController.cs",98,9,0,4,3,0,0,0,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/PriceStrikeLine.cs",187,20,0,4,3,0,0,2,0,0,0,1,0,0],["Assets/Scripts/UXPrototype/ResultStatsPanel.cs",484,131,4,30,9,0,0,9,0,9,1,1,0,2],["Assets/Scripts/UXPrototype/ShopCardView.cs",880,252,5,70,29,0,3,13,0,4,6,4,0,0],["Assets/Scripts/UXPrototype/ShopChrome.cs",220,78,4,18,7,0,0,7,0,1,3,1,0,1],["Assets/Scripts/UXPrototype/ShopHudBinder.cs",142,31,1,10,4,0,1,2,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopHudPage.cs",59,21,0,4,3,0,0,2,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopInputGate.cs",23,5,0,1,0,0,0,1,0,0,0,0,0,0],["Assets/Scripts/UXPrototype/ShopMirrorScale.cs",14,7,0,1,1,0,0,0,0,0,1,0,0,0],["Assets/Scripts/UXPrototype/ShopSectionPanels.cs",547,133,2,36,9,0,0,15,0,3,5,2,0,0],["Assets/Scripts/UXPrototype/ShopTopBarLayout.cs",85,30,0,7,5,0,0,3,0,0,2,0,0,0],["Assets/Scripts/UXPrototype/ShopUXManager.cs",1479,425,3,162,41,0,1,28,0,9,3,23,0,0],["Assets/Scripts/UXPrototype/ShopWorldWidgets.cs",131,31,0,6,4,0,0,2,0,1,1,3,0,0],["Assets/Scripts/UXPrototype/WorldTopoBackground.cs",142,56,0,7,1,0,1,4,0,1,1,1,0,0]]/*INVENTORY-END*/
 </script>
 
 <script type="application/json" id="audit">
@@ -1446,7 +1446,7 @@
 	},
 	"Assets/Scripts/Effects/AttackEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "三条核心契约(分段结算、血 pact、事件投递)写得很好;另一侧 8 块是复述签名与含中文引文的文档。",
 		"c": {
 			"k": 4,
@@ -1550,7 +1550,7 @@
 	},
 	"Assets/Scripts/Effects/StatusEffect/AttackGainReactionEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "两处改写(中文引文/日期戳),一处必要契约保留。",
 		"c": {
 			"k": 1,
@@ -1587,7 +1587,7 @@
 	},
 	"Assets/Scripts/Effects/StatusEffect/AttackGiverEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "掩码卡守卫注释族贯穿全文件——内容必要但多带日期戳;9 块复述文档;一处缩进错位。",
 		"c": {
 			"k": 3,
@@ -1755,7 +1755,7 @@
 	},
 	"Assets/Scripts/Effects/AttackResolverSource.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "聚合语义与绑定时机 gotcha 是高质量 why;8 条枚举文档全是中文俗名标注,按英文规约转写。",
 		"c": {
 			"k": 3,
@@ -1840,7 +1840,7 @@
 	},
 	"Assets/Scripts/Effects/AttackTimesGiverEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "契约密度高(xN 冻结、光环、防改名),但大部分块含中文引文需英文化;3 块复述删除。",
 		"c": {
 			"k": 4,
@@ -1937,7 +1937,7 @@
 	},
 	"Assets/Scripts/Effects/AddTempCard.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "22 块全是复述(8 条条件尾注、3 条签名文档、9 条旁白、2 条注释掉的调试行),无保留项。",
 		"c": {
 			"k": 0,
@@ -2020,7 +2020,7 @@
 	},
 	"Assets/Scripts/Effects/AddTextEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "4 条文档全是复述签名。",
 		"c": {
 			"k": 0,
@@ -2048,7 +2048,7 @@
 	},
 	"Assets/Scripts/Effects/BuryEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "selector 通道的 legacy-parity 注释族(16 条)与防误读护栏是价值所在;26 块复述删除;TEST-ONLY 日期戳修剪。",
 		"c": {
 			"k": 32,
@@ -2295,7 +2295,7 @@
 	},
 	"Assets/Scripts/Effects/BuriedCreatureAttackEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "归因契约(含中文引文)改写保留;一条防误读护栏保留;一条尾注复述删除。",
 		"c": {
 			"k": 1,
@@ -2331,7 +2331,7 @@
 	},
 	"Assets/Scripts/Effects/CardManipulationEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "16 块复述(含 DestroyMinions 家族全部文档);两条真护栏保留。",
 		"c": {
 			"k": 2,
@@ -2450,7 +2450,7 @@
 	},
 	"Assets/Scripts/Effects/CardSelectorSolver.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "9 块里 6 块是核心契约(区域校准、-1 陷阱、走法语义);只删 3 条复述。",
 		"c": {
 			"k": 6,
@@ -2513,7 +2513,7 @@
 	},
 	"Assets/Scripts/Effects/ChangeCardTarget.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "两条尾注都是复述 if 条件。",
 		"c": {
 			"k": 0,
@@ -2539,7 +2539,7 @@
 	},
 	"Assets/Scripts/Effects/ChangeHpAlterAmountEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "两块都是复述。",
 		"c": {
 			"k": 0,
@@ -2570,7 +2570,7 @@
 	},
 	"Assets/Scripts/Effects/StatusEffect/ConsumeStatusEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "两个 VISUAL-FIX、DestroySelf 警告、快照排序是价值;26 块复述删除;掩码免疫三条修剪日期。",
 		"c": {
 			"k": 8,
@@ -2702,7 +2702,7 @@
 	},
 	"Assets/Scripts/Effects/CurseEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "9 条注释掉的 Debug + 13 条复述文档 + 30 条逐步旁白;防合并优化护栏与弹道时序契约保留。",
 		"c": {
 			"k": 8,
@@ -2832,7 +2832,7 @@
 	},
 	"Assets/Scripts/Effects/DeathrattleTriggerEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "循环守卫契约极佳但类摘要含中文引文,英文化保留;其余 3 块必要。",
 		"c": {
 			"k": 3,
@@ -2869,7 +2869,7 @@
 	},
 	"Assets/Scripts/Effects/EffectScript.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "全 Effects 共享核心:枚举语义、混合不变量、快照排序、5 个 VISUAL-FIX 与 ApplyAttackCore 返回契约必要;29 块复述删除。",
 		"c": {
 			"k": 11,
@@ -3012,7 +3012,7 @@
 	},
 	"Assets/Scripts/Effects/ExileEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "revealZone 清空、self-side 事件投递、parity 锁与 VISUAL-FIX 必要;20 块复述删除。",
 		"c": {
 			"k": 12,
@@ -3151,7 +3151,7 @@
 	},
 	"Assets/Scripts/Effects/GravePuppeteerEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "两块都是类/回退语义,含中文(遗言)与日期,英文化保留。",
 		"c": {
 			"k": 0,
@@ -3182,7 +3182,7 @@
 	},
 	"Assets/Scripts/Effects/GraveRobberEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "快照裁决与清账不变量必要;类摘要含中文引文,尾注带日期,均改写。",
 		"c": {
 			"k": 1,
@@ -3219,7 +3219,7 @@
 	},
 	"Assets/Scripts/Effects/HPAlterEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "类摘要双倍伤害警告与两个 VISUAL-FIX+冻结排序块是价值;68 块复述删除(含 16 条 // timepoint)。",
 		"c": {
 			"k": 5,
@@ -3605,7 +3605,7 @@
 	},
 	"Assets/Scripts/Effects/StatusEffect/ManaAlterEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "一条复述、一条快照契约。",
 		"c": {
 			"k": 1,
@@ -3633,7 +3633,7 @@
 	},
 	"Assets/Scripts/Effects/MassSacrificeEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "唯一注释是\"生成的信徒不延迟复活\"裁决,含中文引文,英文化保留。",
 		"c": {
 			"k": 0,
@@ -3657,7 +3657,7 @@
 	},
 	"Assets/Scripts/Effects/PrintEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "唯一注释是被注释掉的 print;TestPrint 空方法疑似遗留。",
 		"c": {
 			"k": 0,
@@ -3682,7 +3682,7 @@
 	},
 	"Assets/Scripts/Effects/ReviveEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "引擎级契约密度高:苏醒唯一来源、每轮闸门、fatigue wildcard、frozen legacy 路径必要;19 块复述删除,三处含中文英文化。",
 		"c": {
 			"k": 14,
@@ -3880,7 +3880,7 @@
 	},
 	"Assets/Scripts/Effects/RiftOverrideAwareReviveEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "拦截设计与双模式契约必要;类摘要含中文引文;一条复述删除。",
 		"c": {
 			"k": 1,
@@ -3917,7 +3917,7 @@
 	},
 	"Assets/Scripts/Effects/ShieldAlterEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "7 块全是复述(1 文档+2 条件尾注+4 条 timepoint)。",
 		"c": {
 			"k": 0,
@@ -3963,7 +3963,7 @@
 	},
 	"Assets/Scripts/Effects/StageEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "grave-side choke、zone=Anywhere 故意不预滤、legacy parity 族与 VISUAL-FIX 是价值;32 块复述删除;一条尾注引用已废弃的 showPos。",
 		"c": {
 			"k": 23,
@@ -4168,7 +4168,7 @@
 	},
 	"Assets/Scripts/Effects/StartCardShuffleEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "防重入 Clamp、passive 重钉、逆序插入保序是价值;类摘要是变更史,余为旁白。",
 		"c": {
 			"k": 3,
@@ -4275,7 +4275,7 @@
 	},
 	"Assets/Scripts/Effects/StatusEffect/StatusEffectGiverEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "伤害能力谓词的 0 攻诅咒例子与 VISUAL-FIX 保留(前者去日期);步骤横幅与复述文档删除。",
 		"c": {
 			"k": 1,
@@ -4340,7 +4340,7 @@
 	},
 	"Assets/Scripts/Effects/TransferStatusEffectEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "传输动画顺序契约、快照排序、自斥理由是价值;58 块复述——含 4 条注释掉的 Debug 行与一块装错的文档。",
 		"c": {
 			"k": 9,
@@ -4480,7 +4480,7 @@
 	},
 	"Assets/Scripts/Effects/shop/HpMaxIncreaseEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "meter 契约、懒解析理由、商店满血不变量全必要;类摘要含中文卡名与日期。",
 		"c": {
 			"k": 2,
@@ -4513,7 +4513,7 @@
 	},
 	"Assets/Scripts/Effects/shop/DeckSizeIncreaseEffect.cs": {
 		"d": "2026-12-05",
-		"st": "audited",
+		"st": "applied",
 		"n": "类摘要是文档化例外声明,必要;一条旁白删。",
 		"c": {
 			"k": 1,
@@ -4537,6 +4537,4786 @@
 				"meter 契约 + shop-bonus 重算纯度的唯一文档化例外声明。"
 			]
 		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatManager.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "状态机+回合边界核心:VISUAL-FIX x4、draw-plan 捕获契约、每轮重置墙标签保留;77 块复述(守卫旁白/步骤横幅/字段尾注/注释掉的打印)删;一处堆叠孤儿文档(L535 起)判改写。",
+		"c": {
+			"k": 71,
+			"d": 75,
+			"r": 3,
+			"x": 1,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 11,
+				"q": "this script functions as a variable storage in com…",
+				"w": "类定位尾注,复述类名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 42,
+				"q": "Test-only helper to inject a custom ICombatVisuals…",
+				"w": "字段尾注,复述字段名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 114,
+				"q": "Start Card prefab",
+				"w": "字段尾注(Start Card prefab),配置本体在场景引用。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 126,
+				"q": "identify if this session of combat is finished",
+				"w": "字段尾注,复述 bool 名(totalRevealed 判终局)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 127,
+				"q": "tracks how many cards have been revealed this roun…",
+				"w": "字段尾注,复述字段名(reveal 计数)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 56,
+				"q": "Ensure RecorderAnimationPlayer singleton exists fo…",
+				"w": "Awake 确保单例旁白,复述惯用法。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 63,
+				"q": "Ensure CostResultPresenter singleton exists for co…",
+				"w": "Awake 旁白续。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 70,
+				"q": "Ensure CombatPerCardStatsTracker singleton exists …",
+				"w": "Awake 旁白续(复述赋值)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 249,
+				"q": "Stop all attack animations",
+				"w": "ExitCombat 清理旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 252,
+				"q": "clean up ui",
+				"w": "ExitCombat 清理旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 254,
+				"q": "clean up combined deck",
+				"w": "ExitCombat 清理旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 264,
+				"q": "clean up start card",
+				"w": "ExitCombat 清理旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 285,
+				"q": "clean up effect recorders",
+				"w": "ExitCombat 清理旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 323,
+				"q": "collect player and enemy decks and instantiate car…",
+				"w": "GatherDecks 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 342,
+				"q": "Use CardFactory for consistent logical card creati…",
+				"w": "实例化步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 346,
+				"q": "Debug.LogError(\"[CombatManager] CardFactory is not…",
+				"w": "注释掉的 LogError,墓碑(git 有历史)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 353,
+				"q": "Instantiate Start Card and add to the bottom of de…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 381,
+				"q": "Start a fresh per-card stats session for this comb…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 383,
+				"q": "Snapshot the initial deck: creator side + copy cou…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 386,
+				"q": "change state to reveal",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 433,
+				"q": "print(msg);",
+				"w": "疲劳守卫旁白,复述 if 条件。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 440,
+				"q": "Reveal count-based fatigue check (called each reve…",
+				"w": "疲劳计数旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 444,
+				"q": "Only trigger when revealed card count equals thres…",
+				"w": "复述阈值判断(本方法可见)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 448,
+				"q": "print(msg);",
+				"w": "疲劳旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 468,
+				"q": "add fatigue to owner side",
+				"w": "helper 文档复述。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 475,
+				"q": "add fatigue to enemy side",
+				"w": "helper 文档复述。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 544,
+				"q": "Check revealZone first (Start Card might be there …",
+				"w": "复述条件(FindStartCardInstance 内分支)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 575,
+				"q": "The N cards in the throne zone (Start Card 前 N 张),…",
+				"w": "GetThroneZoneCards 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 591,
+				"q": "Whether a card is currently in the throne zone (St…",
+				"w": "IsCardInThroneZone 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 645,
+				"q": "Wait for attack animation to complete before revea…",
+				"w": "协程步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 650,
+				"q": "If there are pending attack animations, wait",
+				"w": "复述条件(本方法可见)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 657,
+				"q": "Wait for active animation batches to idle, close t…",
+				"w": "等待旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 665,
+				"q": "1. Safety wait for active animation batches",
+				"w": "步骤旁白(编号注释)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 691,
+				"q": "3. Collect root recorders and play animations",
+				"w": "回底旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 743,
+				"q": "Ensure input blocking is released",
+				"w": "输入释放旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 755,
+				"q": "Wait for attack animations to finish before next r…",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 758,
+				"q": "Ensure all physical cards tween to their final pos…",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 779,
+				"q": "Debug.Log(\"[CombatManager] Final deck state: \" + d…",
+				"w": "注释掉的 Debug.Log(Final deck state),墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 817,
+				"q": "If attack animation is playing, wait",
+				"w": "守卫旁白,复述 if。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 840,
+				"q": "========== Round start: automatically reveal Start…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 843,
+				"q": "Guard: don't auto-reveal Start Card while effect r…",
+				"w": "守卫旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 876,
+				"q": "Reveal Start Card (it's at the bottom of the list …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 913,
+				"q": "Enter Start Card effect trigger phase",
+				"w": "分区横幅。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 917,
+				"q": "Edge case: no cards left to reveal but afterShuffl…",
+				"w": "守卫旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 926,
+				"q": "========== Phase 1: Wait to process current card a…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 929,
+				"q": "Guard: don't advance state while effect recorder a…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 935,
+				"q": "Auto-reveal next card if current revealed card was…",
+				"w": "守卫旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 955,
+				"q": "Combat end check",
+				"w": "守卫旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 962,
+				"q": "Prompt text",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 969,
+				"q": "1. Put current card back to bottom of deck",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 972,
+				"q": "2. Reveal next card (if any)",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 976,
+				"q": "Enter effect trigger phase",
+				"w": "复述调用(Enter effect trigger phase)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1007,
+				"q": "Check if current card is valid",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1017,
+				"q": "Start Card special handling: trigger effect = shuf…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1028,
+				"q": "Normal card triggers effect",
+				"w": "分区横幅。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1035,
+				"q": "Wait for all attack animations to complete before …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1054,
+				"q": "========== Helper Methods ==========",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1104,
+				"q": "Physical movement: from deck to reveal zone",
+				"w": "回合边界旁白(卡组耗尽分支)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1107,
+				"q": "Display info (don't trigger effect)",
+				"w": "回合边界旁白(敌方耗尽分支)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1113,
+				"q": "Check fatigue (based on reveal card count)",
+				"w": "回合边界旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1119,
+				"q": "Record combat stats",
+				"w": "回合边界旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1123,
+				"q": "afterShuffle raising removed from here — moved to …",
+				"w": "注释掉的 afterShuffle 块,墓碑(重入修复史,git 有)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1151,
+				"q": "Check if it's an enemy curse card",
+				"w": "敌方判定尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1166,
+				"q": "Check if it's a hostile card",
+				"w": "敌方判定尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1167,
+				"q": "card belongs to enemy",
+				"w": "敌方判定尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1171,
+				"q": "card belongs to session owner (player)",
+				"w": "敌方判定尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1198,
+				"q": "Put back to bottom of deck (index 0)",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1250,
+				"q": "Physical card reset",
+				"w": "物理卡重置旁白,重置墙标签的复述部分。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1291,
+				"q": "Round start event",
+				"w": "回合事件旁白,复述 Raise 调用。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1387,
+				"q": "Check if the combat should auto-confirm the curren…",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1446,
+				"q": "Collect unmatched cards preserving original relati…",
+				"w": "洗牌应用旁白(复制)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1454,
+				"q": "Reverse matched list: reveal order [first->last] -…",
+				"w": "洗牌应用旁白(洗牌)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1471,
+				"q": "Start Card matching",
+				"w": "洗牌应用旁白(写回)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1475,
+				"q": "cardTypeID matching (primary)",
+				"w": "洗牌应用旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1479,
+				"q": "Fallback: displayName or GameObject name",
+				"w": "洗牌应用旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 535,
+				"q": "Get the count of cards that actually participate i…",
+				"w": "堆叠孤儿文档:属于 GetEffectiveDeckSize 的计数说明却挂在 FindStartCardInstance 头上,且含 Replaces the removed... 变更史。",
+				"f": "拆开:计数文档移至 GetEffectiveDeckSize 上,FindStartCardInstance 只留 find-by-flag 一句,删变更史。"
+			},
+			{
+				"v": "r",
+				"l": 563,
+				"q": "Index of the Start Card in combinedDeckZone (-1 wh…",
+				"w": "王座区中文括注,重复英文定义。",
+				"f": "王座区 → throne zone,删中文括注。"
+			},
+			{
+				"v": "r",
+				"l": 600,
+				"q": "Move a card into the throne zone: insert it direct…",
+				"w": "含中文短语(前 N 张),重复英文。",
+				"f": "前 N 张 → N cards,删中文。"
+			}
+		],
+		"k": [
+			[
+				"22",
+				"visuals 抽象契约(接口/Null 实现/注入三级回退)。"
+			],
+			[
+				"147",
+				"BlockInput 引用计数契约(请求者配对,Unblock 必须成对)。"
+			],
+			[
+				"185",
+				"动画捕获时机契约(先捕获后播,卡移动类效果在捕获期快照 targetIndices)。"
+			],
+			[
+				"327",
+				"确定性 RNG 通道契约(逻辑路径禁 UnityEngine.Random)。"
+			],
+			[
+				"389",
+				"InstantiateDeckSide 实例化顺序语义(顺序=触发顺序)。"
+			],
+			[
+				"415",
+				"CardTriggerOrderManager 重排挂钩说明。"
+			],
+			[
+				"616",
+				"重入保护+子计数同步说明。"
+			],
+			[
+				"849",
+				"bury→stage 级联 VISUAL-FIX 块。"
+			],
+			[
+				"890",
+				"afterShuffle 等待 VISUAL-FIX 块。"
+			],
+			[
+				"994",
+				"reveal 卡不参与布局 VISUAL-FIX 块。"
+			],
+			[
+				"1264",
+				"每轮重置墙(物理/计数/guard 重置标签族,阅读锚点)。"
+			],
+			[
+				"1316",
+				"draw 计划闭环契约(计划→补发→latch)。"
+			],
+			[
+				"783",
+				"测试缝注入说明(test hooks,非生产语义)。"
+			]
+		],
+		"x": [
+			"L429 调用时序注释(before Start Card shuffle)与 L1245-1247 意见型注释保留;VISUAL-FIX 块按用户裁决不判。"
+		]
+	},
+	"Assets/Scripts/Managers/RecorderAnimationPlayer.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "全库注释质量天花板:50+ 块机制契约(VF 块/批量动画时序/源卡弹出/翻背/基线合并)全保留;24 块复述(小 helper 文档/步骤旁白/注释掉的 Debug)删。",
+		"c": {
+			"k": 58,
+			"d": 24,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 308,
+				"q": "Pre-scan to mark StatusEffectChange requests that …",
+				"w": "prescan 递减旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 372,
+				"q": "Decrement pending count for this recorder's source…",
+				"w": "pending 计数旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 397,
+				"q": "Helper to get the CardPhysObjScript for a logical …",
+				"w": "GetPhysicalCardScript 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 410,
+				"q": "Return true if the recorder contains an Attack ani…",
+				"w": "HasAttackRequest 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 459,
+				"q": "Play emphasize animation (scale up then back to or…",
+				"w": "PlayEmphasize 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 573,
+				"q": "Slot the source card back into the deck after its …",
+				"w": "SlotInSource 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 590,
+				"q": "Pre-scan a recorder's animation requests to mark S…",
+				"w": "MarkDeferred 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 628,
+				"q": "Mark StatusEffectChange requests whose target will…",
+				"w": "标记完成旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 683,
+				"q": "Collect all cards involved in this projectile requ…",
+				"w": "收集卡列表旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 853,
+				"q": "Recursively collect all EffectRecorders in the rec…",
+				"w": "CollectAll 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 870,
+				"q": "Pre-scan the entire recorder tree and count how ma…",
+				"w": "ComputeSource 文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 948,
+				"q": "Diagnostic log: report whether key referenced obje…",
+				"w": "诊断打印旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1002,
+				"q": "Debug.Log(\"[RecorderAnimationPlayer] MoveToBottomB…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1017,
+				"q": "Debug.Log(\"[RecorderAnimationPlayer] MoveToBottomB…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1092,
+				"q": "Debug.Log(\"[RecorderAnimationPlayer] MoveToBottomB…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1109,
+				"q": "Debug.Log(\"[RecorderAnimationPlayer] MoveToTopBatc…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1122,
+				"q": "Debug.Log(\"[RecorderAnimationPlayer] MoveToTopBatc…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1337,
+				"q": "Refresh the attack print so the card face shows th…",
+				"w": "刷新打印旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1353,
+				"q": "Consume/transfer source cards update display as so…",
+				"w": "消耗 spawn 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1414,
+				"q": "Single-source projectile to a custom world positio…",
+				"w": "单源分支标签。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1426,
+				"q": "After projectile completes, apply deferred display…",
+				"w": "弹道后步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1488,
+				"q": "Build target list: prefer batch list, fall back to…",
+				"w": "构建目标列表旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1528,
+				"q": "After projectile completes, apply deferred display…",
+				"w": "全弹道后步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 1641,
+				"q": "Sync physical deck order before animation starts",
+				"w": "洗牌前同步旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"16",
+				"held-source-cards 捕获窗口契约(先 pop 后收集,顺序敏感)。"
+			],
+			[
+				"57",
+				"death-abort VISUAL-FIX 块(HP 归零中止动画队列)。"
+			],
+			[
+				"112",
+				"death-abort 三检查点契约(逻辑/动画/录制层)。"
+			],
+			[
+				"157",
+				"源卡弹出集中化 VISUAL-FIX(per-card 作用域,非 per-recorder)。"
+			],
+			[
+				"215",
+				"never-cover 翻背 VISUAL-FIX(force 语义)。"
+			],
+			[
+				"237",
+				"peel-focus 等待 VISUAL-FIX(kill 竞态)。"
+			],
+			[
+				"638",
+				"deferred AttackChange VISUAL-FIX(弹道中面板延迟)。"
+			],
+			[
+				"735",
+				"spawn-delta VISUAL-FIX(真实落点+起飞即生成)。"
+			],
+			[
+				"751",
+				"per-projectile 交错 VISUAL-FIX。"
+			],
+			[
+				"816",
+				"baseline 三池合并契约(队列/lockstep/fallback)。"
+			],
+			[
+				"1045",
+				"Bury 绝对底部契约(actualPhysIndex 读时机 NOTE,防误读)。"
+			],
+			[
+				"1080",
+				"apex z 按最终 index 排序契约。"
+			],
+			[
+				"1210",
+				"MoveToTopPopUpBatch finalIndices NOTE(动画结果推进时机)。"
+			],
+			[
+				"1477",
+				"deferred display deltas 只在目标卡落地后应用的顺序契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/PhaseTransitionDriver.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "转场编排核心:plan 衍生契约、leg2 探针、页面挂载语义与 8 个 VISUAL-FIX 块全为契约/防误读注释,86 块全保留,clean。",
+		"c": {
+			"k": 86,
+			"d": 0,
+			"r": 0,
+			"x": 1,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"35",
+				"Part D entrance v2 飞行等待计算契约(plan 衍生)。"
+			],
+			[
+				"42",
+				"转场进行中 gate 契约(gates shop scroll)。"
+			],
+			[
+				"44",
+				"camera flight only gate 契约。"
+			],
+			[
+				"96",
+				"场景 Awake/OnEnable 后创建时序契约。"
+			],
+			[
+				"308",
+				"shop 页下挂/combat 页不组装 语义契约。"
+			],
+			[
+				"378",
+				"selection leg2 VISUAL-FIX(2026-11-26)块。"
+			],
+			[
+				"744",
+				"deck tails 弹入 VISUAL-FIX(2026-10-02)块。"
+			],
+			[
+				"896",
+				"rim shadow VISUAL-FIX(2026-10-04)块。"
+			],
+			[
+				"932",
+				"demo rot 公式注释(泛化说明)。"
+			],
+			[
+				"937",
+				"shared ease VISUAL-FIX(2026-10-02)块。"
+			],
+			[
+				"1027",
+				"no deck to target 退化分支 why 注释。"
+			],
+			[
+				"1061",
+				"Part C clones VISUAL-FIX(2026-10-05)块。"
+			],
+			[
+				"1113",
+				"entrance clones VISUAL-FIX(2026-11-29)块。"
+			],
+			[
+				"1134",
+				"leg2 flight VISUAL-FIX(2026-11-29)块。"
+			]
+		],
+		"x": [
+			"初判的 8 个 d(83/308/311/366/427/473/760/1027)复核全文后均为契约语义,全改保留。"
+		]
+	},
+	"Assets/Scripts/Managers/ShopManager.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "meter 卡三兄弟守卫/自放逐契约、概率模型与 Async-PvP 时点指针保留;33 块复述(买卖守卫旁白/注释掉的旧按键块)删。",
+		"c": {
+			"k": 42,
+			"d": 33,
+			"r": 0,
+			"x": 1,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 46,
+				"q": "True when the duplicate-copies-share-slot rule is …",
+				"w": "复述属性(duplicateCopiesShareSlotRef)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 140,
+				"q": "Resolves the active rarity weight table based on t…",
+				"w": "复述属性文档。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 213,
+				"q": "Upgrade-slot meter cards override the rarity price…",
+				"w": "复述方法职责。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 259,
+				"q": "toggle sell/buy mode",
+				"w": "reroll 步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 262,
+				"q": "sellMode = !sellMode;",
+				"w": "reroll 步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 265,
+				"q": "reroll",
+				"w": "reroll 步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 268,
+				"q": "Reroll();",
+				"w": "注释掉的行,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 271,
+				"q": "if (!sellMode) // buy mode TEMP",
+				"w": "注释掉的旧按键块(ShopInputGate 取代前),墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 330,
+				"q": "check if item index valid",
+				"w": "Buy 守卫旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 331,
+				"q": "store card player tyring to buy",
+				"w": "Buy 守卫旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 363,
+				"q": "if card player trying to buy consumes a deckSize s…",
+				"w": "Buy 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 365,
+				"q": "Duplicate-slot rule: a copy of an already-owned ca…",
+				"w": "Buy 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 372,
+				"q": "check if player deck not full",
+				"w": "Buy 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 376,
+				"q": "check if affordable",
+				"w": "Sell 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 377,
+				"q": "pay the price",
+				"w": "Sell 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 399,
+				"q": "Add to list, destroy uniformly when exiting shop",
+				"w": "Sell 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 401,
+				"q": "record card bought (board type = the board the off…",
+				"w": "Sell 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 423,
+				"q": "Notify ShopUXManager to handle visual updates afte…",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 428,
+				"q": "check if card index valid",
+				"w": "扣钱旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 429,
+				"q": "store card player tyring to sell",
+				"w": "加卡旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 431,
+				"q": "non-physical cards cannot be sold",
+				"w": "刷新旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 432,
+				"q": "get the money",
+				"w": "刷新旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 433,
+				"q": "remove it from player deck",
+				"w": "刷新旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 437,
+				"q": "Notify ShopUXManager to handle sell animation",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 469,
+				"q": "process shop items and display",
+				"w": "复述调用。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 475,
+				"q": "record shop visit",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 487,
+				"q": "Ensure statistics are saved",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 493,
+				"q": "Destroy all cards instantiated during purchase",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 520,
+				"q": "first board of the visit = 0",
+				"w": "清空旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 563,
+				"q": "record card appeared (board type feeds the stats u…",
+				"w": "旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 607,
+				"q": "First generate new shop item data",
+				"w": "重掷旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 610,
+				"q": "record reroll",
+				"w": "重掷旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 618,
+				"q": "Notify ShopUXManager to handle reroll animation an…",
+				"w": "旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"179",
+				"GetUtilityBoardChancePercent 反序列化 gotcha(缺 key 兜底,防误读)。"
+			],
+			[
+				"334",
+				"meter 三兄弟守卫契约(容量满/上限满/重复判据)。"
+			],
+			[
+				"379",
+				"自放逐计量卡契约(购买即效果+临时实例)。"
+			],
+			[
+				"462",
+				"payday 排序契约(utility 先重算)。"
+			],
+			[
+				"463",
+				"Async-PvP goldEnter 快照时点指针。"
+			],
+			[
+				"480",
+				"flush 时机 NOTE(退出商店才 Flush)。"
+			],
+			[
+				"503",
+				"chrome 停用契约(2026-10-02 re-audit fix 4a)。"
+			],
+			[
+				"543",
+				"reroll 全管线重跑契约(概率重掷)。"
+			],
+			[
+				"595",
+				"免费重掷先扣+仍计折扣契约。"
+			],
+			[
+				"667",
+				"商店满血不变量(shop phase always full HP)。"
+			],
+			[
+				"688",
+				"board discount 价格模型契约。"
+			]
+		],
+		"x": [
+			"L271 旧按键墓碑(ShopInputGate 替代史)——git 可查,判删。"
+		]
+	},
+	"Assets/Scripts/Managers/AttackAnimationManager.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "攻击动画队列编排:先扣血后动画/队列串行/回调续埋契约保留;26 块复述(小 helper 文档/步骤旁白/结构尾注)删。",
+		"c": {
+			"k": 40,
+			"d": 26,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 61,
+				"q": "Animation queue",
+				"w": "字段尾注,复述字段名(队列)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 184,
+				"q": "Get physical card",
+				"w": "获取物理卡旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 189,
+				"q": "Block player input",
+				"w": "阻断输入旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 195,
+				"q": "Get physical card",
+				"w": "获取物理卡旁白(重复)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 234,
+				"q": "Determine target position",
+				"w": "目标位置旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 245,
+				"q": "Determine if attacker is in reveal zone",
+				"w": "复述条件(攻击者在 reveal 区)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 303,
+				"q": "Trigger screen shake (camera only)",
+				"w": "屏震旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 396,
+				"q": "Mark animation complete",
+				"w": "标记完成旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 401,
+				"q": "Restore player input",
+				"w": "恢复输入旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 404,
+				"q": "Trigger callback (let card continue to bottom)",
+				"w": "回调续埋旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 415,
+				"q": "Calculate angle towards target",
+				"w": "角度计算旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 423,
+				"q": "Create sequence: scale up + rotate + wind up (simu…",
+				"w": "序列构建旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 451,
+				"q": "Calculate direction from card to target",
+				"w": "方向计算旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 461,
+				"q": "Calculate wind-up position (ignores z-axis, works …",
+				"w": "wind-up 位置多行文档,复述签名(xy 平面已在本方法可见)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 474,
+				"q": "Calculate overshoot position (continue past target…",
+				"w": "overshoot 序列多行文档,复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 494,
+				"q": "Calculate scale target during charge",
+				"w": "缩放目标旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 497,
+				"q": "Create sequence: move + scale down",
+				"w": "序列构建旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 538,
+				"q": "Create sequence: move to reveal position + restore…",
+				"w": "回位序列旁白,复述序列内容。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 564,
+				"q": "Return from overshoot position to deck position an…",
+				"w": "回卡组多行文档,复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 595,
+				"q": "Release player input",
+				"w": "释放输入多行文档,复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 606,
+				"q": "Stop all attack animations (used for combat end or…",
+				"w": "停止全部动画多行文档,复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 626,
+				"q": "Restore player input",
+				"w": "恢复输入旁白(重复)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 642,
+				"q": "Attack animation data",
+				"w": "动画数据结构类文档,复述字段。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 648,
+				"ls": [
+					649,
+					650
+				],
+				"q": "true=attack enemy, false=attack self",
+				"w": "动画数据字段尾注(3 条),复述字段语义。",
+				"f": "3 条全删。"
+			}
+		],
+		"k": [
+			[
+				"9",
+				"动画请求类型契约(哪些请求会带攻击动画)。"
+			],
+			[
+				"69",
+				"deck focus hold 计数契约。"
+			],
+			[
+				"272",
+				"攻击保持攻击者当前 z 平面契约。"
+			],
+			[
+				"278",
+				"popup peak 捕获契约(峰值保持)。"
+			],
+			[
+				"360",
+				"异常安全契约(lift offset 不得残留)。"
+			],
+			[
+				"370",
+				"z-clamped reveal VISUAL-FIX(2026-07-18)块。"
+			],
+			[
+				"379",
+				"目标保持 popup peak 以衔接 SlotIn 契约。"
+			],
+			[
+				"418",
+				"时长盖满旋转过程契约。"
+			],
+			[
+				"553",
+				"零旋转与移动同步契约。"
+			],
+			[
+				"616",
+				"取消时释放 HP 显示挂起契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/PhaseManager.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "阶段机+胜负判定:阶段间事件契约与 quit 守卫保留;11 块复述(阶段横幅/if 旁白)删。",
+		"c": {
+			"k": 53,
+			"d": 11,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 9,
+				"q": "control the overall flow of one session, currently…",
+				"w": "复述类定位。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 124,
+				"q": "Press ESC to quit game",
+				"w": "复述分支(ESC 退出)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 133,
+				"q": "if in shop phase",
+				"w": "if 横幅(shop 阶段)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 159,
+				"q": "if in combat phase",
+				"w": "if 横幅(combat 阶段)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 201,
+				"q": "Record player card loss",
+				"w": "胜负记录旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 213,
+				"q": "Record player card win",
+				"w": "胜负记录旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 229,
+				"q": "Abnormal: no bookkeeping at all (Step 0).",
+				"w": "复述分支(异常终局无簿记)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 286,
+				"q": "if in result phase",
+				"w": "if 横幅(result 阶段)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 502,
+				"q": "change phase",
+				"w": "change phase 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 524,
+				"q": "change phase",
+				"w": "change phase 旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 624,
+				"q": "change phase",
+				"w": "change phase 旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"16",
+				"胜场数/心数胜负规则尾注。"
+			],
+			[
+				"37",
+				"Run-ending state 标签。"
+			],
+			[
+				"99",
+				"per-run ghost dedup 时点契约。"
+			],
+			[
+				"135",
+				"Space 快捷键移除判例(user ruling 2026-10-02)。"
+			],
+			[
+				"162",
+				"动画未完禁止退出 combat 守卫契约。"
+			],
+			[
+				"186",
+				"Unreachable by construction 说明(防误读)。"
+			],
+			[
+				"218",
+				"平局簿记契约(draw plan Step 0)。"
+			],
+			[
+				"319",
+				"roundNumRef 由 ExitCombat 重置的跨文件契约。"
+			],
+			[
+				"504",
+				"deck snapshots 在事件入队时点指针。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/WriteRead/DeckSaver.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "存档/上传编排:upload gate/ghost 快照/idempotency/池选择契约保留;49 块复述(字段尾注/步骤旁白/复述文档/注释掉的日志)删。",
+		"c": {
+			"k": 24,
+			"d": 49,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 54,
+				"ls": [
+					55,
+					56,
+					57,
+					58,
+					61,
+					62
+				],
+				"q": "Player deck reference",
+				"w": "字段尾注家族(7 条),复述字段名。",
+				"f": "7 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 66,
+				"ls": [
+					69,
+					83
+				],
+				"q": "Shop card pool reference",
+				"w": "字段尾注家族(3 条),复述字段名。",
+				"f": "3 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 92,
+				"q": "Card type ID to prefab mapping cache",
+				"w": "映射缓存字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 103,
+				"q": "Build card type ID to prefab mapping cache",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 110,
+				"ls": [
+					120,
+					123
+				],
+				"q": "Read cards from shop pool",
+				"w": "步骤旁白家族(3 条)。",
+				"f": "3 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 134,
+				"q": "Debug.Log($\"[DeckSaver] Card database built, total…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 153,
+				"q": "Debug.LogWarning($\"[DeckSaver] Duplicate cardTypeI…",
+				"w": "注释掉的 LogWarning,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 159,
+				"q": "Get stable card type ID from CardScript",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 164,
+				"ls": [
+					170,
+					175
+				],
+				"q": "Prefer configured cardTypeID",
+				"w": "步骤旁白家族(3 条)。",
+				"f": "3 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 190,
+				"q": "Debug.LogError($\"[DeckSaver] Cannot find card pref…",
+				"w": "注释掉的 LogError,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 194,
+				"q": "Public getter for card prefab by cardTypeID. Used …",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 202,
+				"q": "Calculate total HP bonus from a list of card prefa…",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 229,
+				"q": "Calculate total HP bonus from a list of card type …",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 250,
+				"q": "Apply calculated HP bonus to enemy status.",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 260,
+				"q": "Debug.Log($\"[DeckSaver] Enemy deck bonus applied: …",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 265,
+				"q": "Snapshot the current player deck to the async-PvP …",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 277,
+				"q": "<summary>Run-start cleanup: drop any deferred open…",
+				"w": "文档复述方法名(Run-start cleanup)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 283,
+				"q": "Enqueue the just-saved player deck as a ghost-deck…",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 318,
+				"q": "Build and enqueue one ghost-deck snapshot. False w…",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 340,
+				"q": "Create save entry from current player deck",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 371,
+				"q": "Populate enemy deck by current session number.",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 492,
+				"q": "Populate enemy deck",
+				"w": "步骤旁白(Populate enemy deck)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 496,
+				"q": "Apply the ghost's saved hpMax (same rule as the JS…",
+				"w": "复述调用(Apply ghost hpMax)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 504,
+				"q": "Apply HP bonus for specific cardTypeIDs in the gho…",
+				"w": "复述调用(Apply HP bonus)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 512,
+				"q": "Idempotency guard (plan §4.2): refill from Current…",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 526,
+				"q": "Select corresponding deck pool from default enemy …",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 536,
+				"q": "Debug.LogWarning($\"[DeckSaver] Session {sessionNum…",
+				"w": "注释掉的 LogWarning,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 540,
+				"ls": [
+					542
+				],
+				"q": "Use session number directly as pool index (session…",
+				"w": "池索引映射旁白(2 条,本方法可见)。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 551,
+				"q": "Debug.LogWarning($\"[DeckSaver] Session {sessionNum…",
+				"w": "注释掉的 LogWarning,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 555,
+				"ls": [
+					558
+				],
+				"q": "Randomly select one deck from the pool",
+				"w": "池选择旁白(2 条)。",
+				"f": "2 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 560,
+				"q": "Debug.Log($\"[DeckSaver] Session {sessionNumber.val…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 562,
+				"q": "Apply HP bonus for specific cardTypeIDs in the sel…",
+				"w": "复述调用(Apply HP bonus)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 569,
+				"q": "Hotkey instructions (must be active in Game view):",
+				"w": "热键说明横幅。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 577,
+				"ls": [
+					583
+				],
+				"q": "Ctrl + S: Save",
+				"w": "Ctrl+S/L 尾注(2 条)。",
+				"f": "2 条全删。"
+			}
+		],
+		"k": [
+			[
+				"95",
+				"opening-deck 快照延迟到 upload gate 契约。"
+			],
+			[
+				"270",
+				"教程战斗不落盘契约。"
+			],
+			[
+				"293",
+				"空卡组不上传契约(服务端拒绝)。"
+			],
+			[
+				"302",
+				"per-run upload gate 语义契约。"
+			],
+			[
+				"403",
+				"idempotency guard 契约(plan §4.2)。"
+			],
+			[
+				"432",
+				"ghost-only 测试模式封默认池契约。"
+			],
+			[
+				"462",
+				"whole-deck discard 规则(一张未知卡=不可玩 ghost)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/ShopStatsManager.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "商店统计聚合:staged 写入/Test seam/legacy JSON 兼容/口径契约保留;47 块删(字段尾注/Get* 复述/注释掉的 Debug 墙/热键尾注)。",
+		"c": {
+			"k": 8,
+			"d": 47,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 10,
+				"q": "Stats for a single card in the shop",
+				"w": "结构文档复述字段。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 16,
+				"ls": [
+					17,
+					18,
+					19,
+					20,
+					21
+				],
+				"q": "Unique identifier (preferred)",
+				"w": "字段尾注家族(6 条),复述字段名。",
+				"f": "6 条全删。"
+			},
+			{
+				"v": "d",
+				"l": 24,
+				"q": "Calculate purchase rate (0-1)",
+				"w": "复述计算(purchase rate)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 27,
+				"q": "Formatted output",
+				"w": "复述计算(格式化)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 49,
+				"q": "Shop stats data container (for JSON serialization)",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 93,
+				"q": "Local data",
+				"w": "步骤旁白(Local data)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 98,
+				"q": "Pending save flag",
+				"w": "字段尾注(Pending save flag)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 147,
+				"q": "Record card appeared in shop (staged; committed on…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 160,
+				"q": "Record card bought (staged; committed on shop exit…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 173,
+				"q": "Record shop visit count (staged; committed on shop…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 184,
+				"q": "Record reroll count (staged; committed on shop exi…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 195,
+				"q": "Merge the staged visit into the lifetime counters.…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 248,
+				"q": "Save immediately (call at appropriate times, such …",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 261,
+				"q": "Get or create card stats",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 278,
+				"q": "Update card name (if previously empty)",
+				"w": "复述条件(Update card name if empty)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 286,
+				"q": "Get or create a card entry in the per-visit stagin…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 308,
+				"q": "Get stats for specified card",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 317,
+				"q": "Per-session buckets for the stats snapshot upload …",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 326,
+				"q": "Lifetime meta counters for the stats snapshot uplo…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 341,
+				"q": "Calculate purchase rate",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 354,
+				"q": "Save stats to JSON",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 372,
+				"q": "Debug.Log($\"[ShopStatsManager] Stats saved: {_json…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 377,
+				"q": "Debug.LogError($\"[ShopStatsManager] Failed to save…",
+				"w": "注释掉的 LogError,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 381,
+				"q": "Load stats from JSON",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 408,
+				"q": "Debug.LogError($\"[ShopStatsManager] Failed to load…",
+				"w": "注释掉的 LogError,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 422,
+				"q": "Export stats to CSV file",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 430,
+				"q": "Debug.LogWarning(\"[ShopStatsManager] No data to ex…",
+				"w": "注释掉的 LogWarning,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 436,
+				"q": "CSV header",
+				"w": "步骤旁白(CSV header)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 439,
+				"q": "Sort by purchase rate",
+				"w": "步骤旁白(Sort)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 453,
+				"q": "Debug.Log($\"[ShopStatsManager] CSV exported: {_csv…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 457,
+				"q": "Debug.LogError($\"[ShopStatsManager] CSV export fai…",
+				"w": "注释掉的 LogError,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 465,
+				"q": "Print all stats report to console",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 473,
+				"q": "Debug.Log(\"[ShopStatsManager] No data yet\");",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 477,
+				"q": "Debug.Log(\"========== Shop Card Statistics Report …",
+				"w": "注释掉的 Debug 墙,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 490,
+				"q": "Debug.Log(stat.ToString());",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 493,
+				"q": "Debug.Log($\"Last updated: {_statsData.lastUpdated}…",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 497,
+				"q": "Reset all stats",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 518,
+				"q": "Debug.Log(\"[ShopStatsManager] Stats reset\");",
+				"w": "注释掉的 Debug.Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 521,
+				"q": "Build a human-readable report of all tracked shop …",
+				"w": "文档复述方法名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 561,
+				"ls": [
+					567,
+					573
+				],
+				"q": "Ctrl + Shift + P: Print report",
+				"w": "热键尾注家族(3 条),复述按键。",
+				"f": "3 条全删。"
+			}
+		],
+		"k": [
+			[
+				"101",
+				"Test seam 契约(覆写 persistentDataPath)。"
+			],
+			[
+				"104",
+				"per-visit staging buffer 契约(战斗结束才落账)。"
+			],
+			[
+				"133",
+				"Lazy init 契约(EditMode AddComponent 不跑 Awake)。"
+			],
+			[
+				"209",
+				"flat totals=CSV source of truth 口径契约。"
+			],
+			[
+				"216",
+				"per-(card,session) bucket 口径契约(stats snapshot 上传用)。"
+			],
+			[
+				"399",
+				"legacy JSON 兼容契约(旧文件无 session 字段)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/TestManager.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "编辑器测试开关面板:16 块全是开关/静音门控/探针指针契约,0 删。",
+		"c": {
+			"k": 16,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"19",
+				"测试运行期总静音契约。"
+			],
+			[
+				"102",
+				"开关默认全 false 判例(2026-10-02 Play-mode defaults)。"
+			],
+			[
+				"172",
+				"toggle 即时同步契约。"
+			],
+			[
+				"237",
+				"fightOwnGhostsOnly 组合契约。"
+			],
+			[
+				"323",
+				"错误日志保持可见契约。"
+			],
+			[
+				"377",
+				"RevealZDiag 临时探针指针。"
+			],
+			[
+				"397",
+				"seed/digest 日志分类契约。"
+			],
+			[
+				"403",
+				"转场入场探针指针。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/WriteRead/CardWinRateTracker.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "胜率统计:hotkey 注册/分桶口径/取反语义 4 块保留;36 块 Get*/步骤复述删。",
+		"c": {
+			"k": 4,
+			"d": 36,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 11,
+				"q": "Single card win rate tracker",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 49,
+				"q": "Local data",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 54,
+				"q": "Current combat deck snapshot (recorded at combat s…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 58,
+				"q": "Called at combat start, records cards in current p…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 74,
+				"q": "Use cardTypeID as identifier, if none then use car…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 82,
+				"q": "Deduplicate (multiple cards of same type may exist…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 86,
+				"q": "Called at combat start, records cards in current e…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 147,
+				"q": "Debug.Log($\"[CardWinRateTracker] Recorded combat r…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 152,
+				"q": "Get or create card statistics record",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 171,
+				"q": "Update single card statistics",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 219,
+				"q": "Per-session buckets for the stats snapshot upload …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 227,
+				"q": "Get stable card type ID from CardScript",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 232,
+				"q": "Prefer configured cardTypeID",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 238,
+				"q": "If not configured, use card name and warn",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 259,
+				"q": "Ensure list is not null",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 266,
+				"q": "Debug.LogError($\"[CardWinRateTracker] Failed to re…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 288,
+				"q": "Debug.Log($\"[CardWinRateTracker] Statistics saved:…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 293,
+				"q": "Debug.LogError($\"[CardWinRateTracker] Save data fa…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 301,
+				"q": "Export win rate data to CSV file",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 308,
+				"q": "Debug.LogWarning(\"[CardWinRateTracker] No data to …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 314,
+				"q": "CSV header",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 319,
+				"q": "Sort by win rate",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 333,
+				"q": "Debug.Log($\"[CardWinRateTracker] CSV exported to: …",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 337,
+				"q": "Debug.LogError($\"[CardWinRateTracker] CSV export f…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 345,
+				"q": "Get single card statistics",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 353,
+				"q": "Print all cards' win rate report to console",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 360,
+				"q": "Debug.Log(\"[CardWinRateTracker] No data yet\");",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 364,
+				"q": "Debug.Log(\"========== CARD WIN RATE REPORT =======…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 373,
+				"q": "Debug.Log(stat.ToString());",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 376,
+				"q": "Debug.Log($\"Total {_data.allCardStats.Count} cards…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 380,
+				"q": "Clear all statistics data",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 394,
+				"q": "Debug.Log(\"[CardWinRateTracker] All statistics dat…",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 397,
+				"q": "Build a human-readable report of all tracked card …",
+				"w": "Get* 复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 434,
+				"q": "Ctrl + Shift + P: Print report",
+				"w": "复述。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 440,
+				"q": "Ctrl + Shift + E: Export CSV",
+				"w": "复述。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 446,
+				"q": "Ctrl + Shift + C: Clear data",
+				"w": "复述。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"126",
+				"取反语义 NOTE(invert 非直观,防误读)。"
+			],
+			[
+				"188",
+				"分桶口径契约(胜/负/平计数)。"
+			],
+			[
+				"427",
+				"hotkey 注册契约(编辑器快捷键)。"
+			],
+			[
+				"112",
+				"文件落盘路径契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/ValueTrackerManager.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "数值追踪:counter-scope 轨迹尾注(累计 vs 每轮重置)4 块保留;23 块 Get*/步骤复述删。",
+		"c": {
+			"k": 4,
+			"d": 23,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 79,
+				"q": "Refresh all tracked values before effect execution",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 93,
+				"q": "Update OwnerInGraveAmount: count owner cards in co…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 104,
+				"q": "Find the Start Card's index",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 115,
+				"q": "If Start Card is not found, count is 0",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 122,
+				"q": "Count owner cards with index smaller than Start Ca…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 137,
+				"q": "Update EnemyInGraveAmount: count enemy cards in co…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 148,
+				"q": "Find the Start Card's index",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 159,
+				"q": "If Start Card is not found, count is 0",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 166,
+				"q": "Count enemy cards with index smaller than Start Ca…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 181,
+				"q": "Update EnemyCursePowerCount: sum of permanent atta…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 189,
+				"q": "If Cursed card type ID is not set, count is 0",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 205,
+				"q": "Check if it's an enemy card and card type id match…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 215,
+				"q": "Include revealZone",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 235,
+				"q": "Update OwnerCursePowerCount: sum of permanent atta…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 243,
+				"q": "If Cursed card type ID is not set, count is 0",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 259,
+				"q": "Check if it's an owner card and card type id match…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 269,
+				"q": "Include revealZone",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 289,
+				"q": "Updates TotalPowerCountInDeck: sums up all permane…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 308,
+				"q": "Include revealZone",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 322,
+				"q": "Updates OwnerCardCountInDeck: counts all cards in …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 342,
+				"q": "Include revealZone",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 356,
+				"q": "Updates EnemyCardCountInDeck: counts all cards in …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 376,
+				"q": "Include revealZone",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"26",
+				"counter-scope 尾注契约(cumulative across combat)。"
+			],
+			[
+				"28",
+				"reset 时机尾注契约(HandleNewRoundStart 指针)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatInfoDisplayer.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "HP/信息显示:freeze 语义/VF 块/事件订阅/低血脉冲契约 11 块保留;14 块步骤旁白删。",
+		"c": {
+			"k": 11,
+			"d": 14,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 8,
+				"q": "a required component of combat manager, responsibl…",
+				"w": "复述类定位。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 222,
+				"q": "Card name color: blue for player, orange for enemy",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 224,
+				"q": "card num",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 225,
+				"q": "tags",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 226,
+				"q": "card name with color",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 227,
+				"q": "card description",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 245,
+				"q": "show rest status effect",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 260,
+				"q": "show infected status effect",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 275,
+				"q": "show mana status effect",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 290,
+				"q": "show heart changed status effect",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 305,
+				"q": "show power status effect",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 320,
+				"q": "show counter status effect",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 364,
+				"q": "Skip Start Card",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 377,
+				"q": "Skip Start Card",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"32",
+				"freeze 语义契约(冻结期间不更新)。"
+			],
+			[
+				"43",
+				"显示遮卡排序 VISUAL-FIX 块。"
+			],
+			[
+				"49",
+				"纵向 HP 条 VISUAL-FIX 块。"
+			],
+			[
+				"75",
+				"事件订阅契约(HP 变化事件)。"
+			],
+			[
+				"106",
+				"队列冻结契约(低血脉冲期间)。"
+			],
+			[
+				"119",
+				"低血脉冲参数契约。"
+			],
+			[
+				"155",
+				"ghost 条契约。"
+			],
+			[
+				"167",
+				"对比条 share 口径(<0.xx 阈值判例)。"
+			],
+			[
+				"179",
+				"颜色来源契约(palette 单源)。"
+			],
+			[
+				"189",
+				"数值格式契约(cur/max)。"
+			],
+			[
+				"349",
+				"显示谓词契约(IsDeathVisuallyLanded)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/EffectChainManager.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "效果链核心:链创建/守卫历史/代际重置契约 28 块全保留;4 块旁白删。",
+		"c": {
+			"k": 28,
+			"d": 4,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 88,
+				"q": "check if opened chain contains same card, differen…",
+				"w": "复述条件(链内同卡异效果检查)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 99,
+				"q": "same card, different effect",
+				"w": "复述条件尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 155,
+				"q": "loop check: same CARD INSTANCE + same EFFECT OBJEC…",
+				"w": "复述守卫(loop check 条件)。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 192,
+				"q": "same card instance + effect already invoked in thi…",
+				"w": "复述守卫尾注。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"33",
+				"chainDepth=99 原始栈保险丝判例。"
+			],
+			[
+				"38",
+				"Generation-scoped 守卫历史契约(per PASSING effect)。"
+			],
+			[
+				"53",
+				"嵌套 recorder 栈契约。"
+			],
+			[
+				"110",
+				"chainDepth 不在此重置契约(跨嵌套累计)。"
+			],
+			[
+				"120",
+				"source 是否当前 reveal 卡的快照契约。"
+			],
+			[
+				"141",
+				"reactive effects 挂到创建者 recorder 契约。"
+			],
+			[
+				"160",
+				"batch-reaction 粒度判例(2026-09-10)。"
+			],
+			[
+				"174",
+				"GameObject 引用去重判例(非 effectID 字符串)。"
+			],
+			[
+				"188",
+				"gate 值诊断日志(静默拦截可见化)。"
+			],
+			[
+				"262",
+				"销毁对象守卫契约。"
+			],
+			[
+				"277",
+				"清 last effect object 的 after-shuffle why 守卫。"
+			],
+			[
+				"278",
+				"chainDepth 刻意不重置判例(2026-09-17)。"
+			],
+			[
+				"296",
+				"L0 telemetry 时点契约。"
+			],
+			[
+				"307",
+				"segment scope LIFO 栈契约。"
+			],
+			[
+				"345",
+				"segment scope 重臂持久守卫尾注。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/WriteRead/CombatPerCardStatsTracker.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "结算页逐卡统计:8 个统计列语义文档/行键/排除/creator 口径契约 34 块全保留,clean。",
+		"c": {
+			"k": 34,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"16",
+				"统计列语义文档族(permanent attack/buried/revive 列定义)。"
+			],
+			[
+				"60",
+				"列隐藏开关语义契约。"
+			],
+			[
+				"63",
+				"列颜色来源契约(palette hex)。"
+			],
+			[
+				"152",
+				"初始卡组拷贝计数口径契约。"
+			],
+			[
+				"158",
+				"GatherDecks 调用点指针契约。"
+			],
+			[
+				"265",
+				"neutral victims 不计双方口径尾注。"
+			],
+			[
+				"332",
+				"creator side 定义契约(注册值优先)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/ShopBoardPipeline.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "货架生成纯函数:管线阶段/槽位/权重/utility 概率模型契约 18 块保留;1 块尾注删;1 块中文括注改写。",
+		"c": {
+			"k": 18,
+			"d": 1,
+			"r": 1,
+			"x": 1,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 298,
+				"q": "misconfigured tag slot",
+				"w": "复述分支(misconfigured tag slot)。",
+				"f": "删除。"
+			},
+			{
+				"v": "r",
+				"l": 239,
+				"q": "Spell wave = 现象 pool: CardType.None only; tokens (…",
+				"w": "现象 中文括注,重复英文谓词。",
+				"f": "现象 → phenomenon,删中文括注。"
+			}
+		],
+		"k": [
+			[
+				"6",
+				"纯函数契约(注入 Random,无全局态)。"
+			],
+			[
+				"66",
+				"split-mode wave filters 契约。"
+			],
+			[
+				"79",
+				"utility board 需非空池判据。"
+			],
+			[
+				"111",
+				"guarantee slots 末尾追加契约(不打乱显示序)。"
+			],
+			[
+				"127",
+				"utility drought 判例(小池)。"
+			],
+			[
+				"186",
+				"deck-size effect 可在子物体契约。"
+			],
+			[
+				"268",
+				"浮点精度容差意图注释(防误读)。"
+			]
+		],
+		"x": [
+			"L268 初判 d 复核为防误读护栏,改保留。"
+		]
+	},
+	"Assets/Scripts/Managers/RngService.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "RNG 服务:四通道契约/种子注入/digest 落盘契约 29 块全保留,clean。",
+		"c": {
+			"k": 29,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"16",
+				"四通道职责尾注族(Deck/Target/Shop/Setup)。"
+			],
+			[
+				"33",
+				"seed=0 未生成哨兵契约。"
+			],
+			[
+				"60",
+				"combat seed 重播种契约。"
+			],
+			[
+				"102",
+				"Fisher-Yates in-place 契约。"
+			],
+			[
+				"135",
+				"FNV-1a 组合哈希契约。"
+			],
+			[
+				"207",
+				"GatherDecks 调用点指针。"
+			],
+			[
+				"228",
+				"digest 逐 reveal 折叠契约。"
+			],
+			[
+				"261",
+				"排序防字典序泄漏契约。"
+			],
+			[
+				"298",
+				"Play-mode-only gate 契约。"
+			],
+			[
+				"302",
+				"CSV 同目录落盘约定。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/UtilityShopBonus.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "被动加成重算:无累积监听(每次从卡组重算)契约与 baseline growth 契约 21 块全保留,clean。",
+		"c": {
+			"k": 21,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"123",
+				"utilityValue2 深层形态哨兵契约(首次购买重掷)。"
+			],
+			[
+				"161",
+				"utilityValue/utilityValue2 字段语义契约。"
+			],
+			[
+				"175",
+				"保底稀有度来自 KIND 契约。"
+			],
+			[
+				"180",
+				"utilityValue2 携带 per-board 概率契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/ICombatVisuals.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "视觉抽象接口:三级回退契约与多行设计说明保留;24 块复述签名删。",
+		"c": {
+			"k": 7,
+			"d": 24,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 15,
+				"q": "Move logical card to top of deck (last index) with…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 20,
+				"q": "Move logical card to bottom of deck (index 0) with…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 25,
+				"q": "Move logical card to specific deck index with anim…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 37,
+				"q": "Destroy card with graveyard animation, then destro…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 46,
+				"q": "Request attack animation playback (queued).",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 53,
+				"q": "Pop Up a card from its current position so the pla…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 59,
+				"q": "Slot In a card from its pop-up position back to it…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 65,
+				"q": "Move card from its current spawn position to the p…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 89,
+				"q": "Stop all playing and pending animations immediatel…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 94,
+				"q": "Check if an attack animation is currently playing.",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 99,
+				"q": "Check if there are pending animations in the queue…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 131,
+				"q": "Play status effect projectile(s) from giver card t…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 146,
+				"q": "Apply visual tint for a status effect (Infected/Po…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 151,
+				"q": "Play particle effect for a status effect applied t…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 157,
+				"q": "Refresh the attack-attribute print on the physical…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 168,
+				"q": "Update all physical cards' target positions based …",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 184,
+				"q": "Get physical card GameObject from logical card Gam…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 194,
+				"q": "Move the physical card corresponding to the logica…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 199,
+				"q": "Move the card currently in reveal zone back to bot…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 214,
+				"q": "Instantiate physical cards for all cards currently…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 219,
+				"q": "Destroy all physical cards and clear internal list…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 224,
+				"q": "Reset physical cards for new round (move reveal zo…",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 233,
+				"q": "Play Start Card shuffle animation.",
+				"w": "复述签名。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 242,
+				"q": "Create and add a physical card for a logical card …",
+				"w": "复述签名。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"6",
+				"接口定位契约(视觉抽象层)。"
+			],
+			[
+				"72",
+				"三级回退契约(visualsOverride → CombatUXManager → Null)。"
+			],
+			[
+				"108",
+				"Null 实现用途契约(无头测试)。"
+			],
+			[
+				"173",
+				"批量动画接口契约。"
+			],
+			[
+				"204",
+				"弹道接口契约。"
+			],
+			[
+				"251",
+				"翻背接口契约。"
+			],
+			[
+				"256",
+				"接口方法与 RAP 请求类型对应关系。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatArrangementCycleDetector.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "无限循环 L1 探测器:证据字段语义/仅编辑器归因契约 19 块全保留,clean。",
+		"c": {
+			"k": 19,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"6",
+				"探测器定位契约。"
+			],
+			[
+				"61",
+				"sticky trip latch 契约。"
+			],
+			[
+				"94",
+				"P2 attribution hook 指针(plan §3)。"
+			],
+			[
+				"211",
+				"P2 hook 延后判例(user ruling 2026-09-19)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatStatsLogger.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "战斗统计日志:CSV 列口径契约保留;23 块步骤旁白删。",
+		"c": {
+			"k": 1,
+			"d": 23,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 36,
+				"q": "Card reveal stats: cardTypeID -> list of reveal in…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 95,
+				"q": "Record card reveal stats",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 108,
+				"q": "Debug.Log($\"[CombatStatsLogger] {record}\");",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 114,
+				"q": "Debug.Log(\"========== COMBAT STATS REPORT ========…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 122,
+				"q": "Debug.Log(record.ToString());",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 125,
+				"q": "Debug.Log(\"========== END OF COMBAT STATS ========…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 127,
+				"q": "Print card reveal stats (total reveals / card reve…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 136,
+				"q": "Debug.Log($\"Card {cardTypeID}: revealed {cardRevea…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 138,
+				"q": "Debug.Log(\"========== END OF CARD REVEAL STATS ===…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 145,
+				"q": "Debug.LogWarning(\"[CombatStatsLogger] No records t…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 151,
+				"q": "Build export path",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 155,
+				"q": "Ensure directory exists",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 161,
+				"q": "Generate file name: CombatLog_20260101_143052.csv",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 165,
+				"q": "Build CSV content",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 168,
+				"q": "Write header",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 177,
+				"q": "Write detailed data header",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 180,
+				"q": "Write detailed data",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 186,
+				"q": "Write card reveal stats (total reveals / card reve…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 199,
+				"q": "Write to file",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 202,
+				"q": "Debug.Log($\"[CombatStatsLogger] Combat log exporte…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 206,
+				"q": "Debug.LogError($\"[CombatStatsLogger] CSV export fa…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 210,
+				"q": "Get effective deck size (excluding neutral cards l…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 225,
+				"q": "Skip neutral cards, only count cards belonging to …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"76",
+				"CSV 列口径契约(列序=消费方约定)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/WriteRead/EnemyDeckRecorder.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "敌方卡组录制:类定位/接口契约 3 块全保留,clean。",
+		"c": {
+			"k": 3,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"14",
+				"录制器定位契约。"
+			],
+			[
+				"86",
+				"跳过 Start Card 契约(CombatManager 自动补)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/NullCombatVisuals.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "Null 视觉实现:类定位与无头用途说明保留;1 块旁白删。",
+		"c": {
+			"k": 2,
+			"d": 1,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 117,
+				"q": "No physical card in headless mode",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"6",
+				"Null 实现定位契约(无头测试)。"
+			],
+			[
+				"49",
+				"类职责说明。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatBudgetGuard.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "L0 硬终止闸门:预算参数/强制结论字段语义/上界契约 15 块全保留,clean。",
+		"c": {
+			"k": 15,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"4",
+				"forced_reason 字段语义契约(服务端列值)。"
+			],
+			[
+				"35",
+				"forced_reason 取值枚举契约。"
+			],
+			[
+				"93",
+				"per-round cap 触发语义契约。"
+			],
+			[
+				"96",
+				"global cap 一次性消费契约。"
+			],
+			[
+				"107",
+				"trip 帧事实锁存契约。"
+			],
+			[
+				"146",
+				"global caps 优先于 per-round clear 契约。"
+			],
+			[
+				"153",
+				"draw plan Step 1a 锁存时点契约。"
+			],
+			[
+				"177",
+				"test/play hook 消费契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CardFactory.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "卡实例工厂:实例化时序/触发顺序挂钩契约保留;8 块删(5 条注释掉的 Log+3 条步骤旁白)。",
+		"c": {
+			"k": 7,
+			"d": 8,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 51,
+				"q": "Debug.LogError(\"[CardFactory] prefab is null!\");",
+				"w": "注释掉的 LogError,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 68,
+				"q": "Debug.LogWarning(\"[CardFactory] Instantiated card …",
+				"w": "注释掉的 LogWarning,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 102,
+				"q": "1. Create logical card",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 106,
+				"q": "2. Add to combined deck",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 113,
+				"q": "Debug.LogError(\"[CardFactory] combatManager is nul…",
+				"w": "注释掉的 Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 124,
+				"q": "Debug.LogWarning(\"[CardFactory] visuals is null — …",
+				"w": "注释掉的 Log,墓碑。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 127,
+				"q": "4. Trigger minion event",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 154,
+				"q": "Debug.LogError(\"[CardFactory] combatManager is nul…",
+				"w": "注释掉的 Log,墓碑。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"3",
+				"工厂定位契约(唯一实例化入口)。"
+			],
+			[
+				"36",
+				"mid-combat spawn 时机契约(生成卡总是先触发)。"
+			],
+			[
+				"63",
+				"prefab 结构契约(容器/效果挂点)。"
+			],
+			[
+				"74",
+				"cardTypeID 归属契约。"
+			],
+			[
+				"88",
+				"触发顺序重排挂钩(CardTriggerOrderManager)。"
+			],
+			[
+				"117",
+				"faction 归属契约。"
+			],
+			[
+				"140",
+				"physicalDeckCard 实例化契约(takeUpSpace=false 不实例化)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/UtilityFuncManagerScript.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "utility 函数脚本:RNG 确定性与去重保证契约保留;9 块步骤旁白删。",
+		"c": {
+			"k": 2,
+			"d": 9,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 14,
+				"q": "public static UtilityFuncManagerScript me;",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 36,
+				"q": "copy game object list",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 46,
+				"q": "Count how many cards in a DeckSO occupy a deck-siz…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 54,
+				"q": "Count how many cards in a DeckSO occupy a deck-siz…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 82,
+				"q": "Count upgrade cards (utility passives) in a DeckSO…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 102,
+				"q": "Check whether a DeckSO contains any card with the …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 121,
+				"q": "copy generic type list",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 131,
+				"q": "Generates a random number following Gaussian (norm…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 143,
+				"q": "get a random point on a circle",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"28",
+				"RNG 确定性契约(读 Rng 服务,禁 UnityEngine.Random)。"
+			],
+			[
+				"75",
+				"去重保证契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/AnimationRequest.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "动画请求数据结构:请求类型语义/字段契约 16 块全保留,clean。",
+		"c": {
+			"k": 16,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"42",
+				"MoveToIndex 对批量移动 semi-deprecated 契约。"
+			],
+			[
+				"47",
+				"historical deck size 调试字段尾注。"
+			],
+			[
+				"101",
+				"status effect 弹道 VISUAL-FIX(2026-06-12)块。"
+			],
+			[
+				"52",
+				"请求结构 summary 文档。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/AnimationStateTracker.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "动画状态追踪:互斥/批次/输入阻断联动契约 7 块保留;2 块旁白删。",
+		"c": {
+			"k": 7,
+			"d": 2,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 75,
+				"q": "Executing immediately",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 103,
+				"q": "Debug.Log(\"[FLUSH] Executing | remaining=\" + _dela…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"6",
+				"追踪器定位契约。"
+			],
+			[
+				"30",
+				"状态查询谓词契约。"
+			],
+			[
+				"44",
+				"攻击动画互斥契约。"
+			],
+			[
+				"62",
+				"reveal 期间判定契约。"
+			],
+			[
+				"107",
+				"批次计数契约。"
+			],
+			[
+				"124",
+				"输入阻断联动契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/TutorialManager.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "教程管理:5 块全是流程契约,clean。",
+		"c": {
+			"k": 5,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Managers/EnumStorage.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "枚举单源:枚举定义与 append-only 约定 6 块全保留,clean。",
+		"c": {
+			"k": 6,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"21",
+				"owner/opponent 尾注(阵营语义)。"
+			],
+			[
+				"34",
+				"废弃枚举判例(2026-08-29 4.0 revive 引擎,槽位保留不重排)。"
+			],
+			[
+				"47",
+				"4.0 keyword tags Notion 指针契约。"
+			],
+			[
+				"61",
+				"card type taxonomy plan 指针契约。"
+			],
+			[
+				"81",
+				"utility 分类 plan 指针契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/NullCombatVisualsBehaviour.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "Null 视觉 Behaviour 转发壳:1 块定位说明保留,clean。",
+		"c": {
+			"k": 1,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Managers/InfinityTripJournal.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "无限局日志:criterion v2 证据字段/队列语义契约 9 块全保留,clean。",
+		"c": {
+			"k": 9,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"22",
+				"arrangement hash 语义契约。"
+			],
+			[
+				"26",
+				"criterion v2 证据契约(cycle repetitions)。"
+			],
+			[
+				"31",
+				"seed=复现键契约(headless 复现)。"
+			],
+			[
+				"67",
+				"只读队列视图契约。"
+			],
+			[
+				"96",
+				"批量取出(handoff)契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatStartCardGiver.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "起始卡发放:16 块全删(步骤横幅/复述签名,发放规则本体在 GameEvent 绑定与 StartingCardManager 侧)。",
+		"c": {
+			"k": 0,
+			"d": 16,
+			"r": 0,
+			"x": 1,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 6,
+				"q": "Randomly gives cards to player from specified pool…",
+				"w": "复述类定位。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 35,
+				"q": "Internal state: whether cards have already been gi…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 40,
+				"q": "Reset state to ensure it can trigger every time th…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 44,
+				"q": "Randomly select cards from reward pool and add to …",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 50,
+				"q": "Check if only first time",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 56,
+				"q": "Validate source pool",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 59,
+				"q": "Debug.LogWarning(\"[CombatStartCardGiver] Reward po…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 63,
+				"q": "Validate target deck",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 66,
+				"q": "Debug.LogError(\"[CombatStartCardGiver] Player deck…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 70,
+				"q": "Mark as triggered",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 75,
+				"q": "Check capacity limit",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 81,
+				"q": "Debug.Log(\"[CombatStartCardGiver] Deck is full, st…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 86,
+				"q": "Randomly select card",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 90,
+				"q": "Add to player deck",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 95,
+				"q": "Debug.Log($\"[CombatStartCardGiver] Added card: {ca…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 100,
+				"q": "Reset trigger state (for testing or restarting gam…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [],
+		"x": [
+			"全文件 0 块保留:纯发放流程旁白,规则契约在 GameEvent 绑定与 StartingCardManager。"
+		]
+	},
+	"Assets/Scripts/Managers/DeckTester.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "测试驱动器:1 块注释掉的 print 删。",
+		"c": {
+			"k": 0,
+			"d": 1,
+			"r": 0,
+			"x": 1,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 99,
+				"q": "print(\"win rates: \" + deckAWinRate * 100 + \"% vs \"…",
+				"w": "注释掉的 print,墓碑。",
+				"f": "删除。"
+			}
+		],
+		"k": [],
+		"x": [
+			"autoSpace 全局自动确认语义靠字段名自明。"
+		]
+	},
+	"Assets/Scripts/Managers/StartingCardManager.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "起始卡装载:13 块步骤旁白全删(配置契约在 DeckSO/卡组资产侧)。",
+		"c": {
+			"k": 0,
+			"d": 13,
+			"r": 0,
+			"x": 1,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 5,
+				"q": "Manages starting cards for player each run.",
+				"w": "复述类定位。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 23,
+				"q": "Flag whether starting card has been given this run",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 28,
+				"q": "Reset flag when game starts",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 32,
+				"q": "Try to give player starting card.",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 39,
+				"q": "Only execute on first time this run and only if it…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 52,
+				"q": "Debug.LogWarning(\"[StartingCardManager] Starting c…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 58,
+				"q": "Debug.LogWarning(\"[StartingCardManager] Player dec…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 62,
+				"q": "Randomly select one card from pool",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 66,
+				"q": "Debug.LogWarning(\"[StartingCardManager] Starting c…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 70,
+				"q": "Add to player deck",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 74,
+				"q": "Debug.Log($\"[StartingCardManager] Added starting c…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 77,
+				"q": "Randomly select one card from starting card pool",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 91,
+				"q": "Reset flag for new game",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [],
+		"x": [
+			"卡组 SO 侧起始卡配置契约在 DeckSO 与卡组资产,本文件纯装载流程。"
+		]
+	},
+	"Assets/Scripts/Managers/CardTriggerOrderManager.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "触发顺序管理器:3 块全是重排契约(smaller triggerOrder=earlier),clean。",
+		"c": {
+			"k": 3,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatFuncs.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "战斗函数集合:门禁哨兵契约保留;2 块步骤旁白删。",
+		"c": {
+			"k": 1,
+			"d": 2,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 30,
+				"q": "Debug.LogError(\"[CombatFuncs] CardFactory is not a…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 43,
+				"q": "Debug.LogError(\"[CombatFuncs] CardFactory is not a…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"49",
+				"门禁哨兵契约(CombatCompletionGate)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/GameEventStorage.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "全局事件存储:32 块全是事件接线契约(哪个事件谁 Raise 谁听/RaiseSpecific 指针),全保留,clean。",
+		"c": {
+			"k": 32,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"13",
+				"RaiseSpecific 使用指针契约。"
+			],
+			[
+				"20",
+				"Raise 使用指针契约。"
+			],
+			[
+				"32",
+				"4.0 E3 回合边界时点契约。"
+			],
+			[
+				"34",
+				"per-attack-segment 重定义判例(2026-09-05)。"
+			],
+			[
+				"50",
+				"revive 事件仅单点 raise 契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/WriteRead/CardWinRateData.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "胜率数据行:行结构/口径/持久化契约 5 块保留;4 块字段尾注删。",
+		"c": {
+			"k": 5,
+			"d": 4,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 7,
+				"q": "Single card statistics data",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 22,
+				"q": "Calculate win rate (0-1)",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 25,
+				"q": "Formatted output",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 50,
+				"q": "Card win rate data container (for JSON serializati…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"17",
+				"数据行结构契约。"
+			],
+			[
+				"19",
+				"胜负口径字段契约。"
+			],
+			[
+				"32",
+				"持久化路径契约。"
+			],
+			[
+				"44",
+				"会话聚合契约。"
+			],
+			[
+				"46",
+				"与 tracker 的分工契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatOutcome.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "战斗结果数据:6 块口径文档全保留,clean。",
+		"c": {
+			"k": 6,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatLog.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "日志单源:palette OpenTag 颜色契约保留;2 块旁白删。",
+		"c": {
+			"k": 2,
+			"d": 2,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 29,
+				"q": "Render all log entries into a single display strin…",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 45,
+				"q": "Clear all log entries.",
+				"w": "步骤旁白。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"5",
+				"日志单源契约(CombatLog.me)。"
+			],
+			[
+				"20",
+				"颜色 tag 契约(palette OpenTag,禁硬编码 hex)。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CostResultPresenter.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "成本结果呈现:失败文案来源(SetCostNotMet)与呈现时机契约保留;1 块旁白删。",
+		"c": {
+			"k": 3,
+			"d": 1,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 3,
+				"q": "Presenter responsible for displaying cost-check fa…",
+				"w": "复述类定位。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"17",
+				"成本检查结果呈现契约。"
+			],
+			[
+				"26",
+				"失败文案来源契约(SetCostNotMet 消息)。"
+			],
+			[
+				"35",
+				"呈现时机契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/EffectRecorder.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "动画请求录制容器:树结构契约 3 块全保留,clean。",
+		"c": {
+			"k": 3,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Managers/WriteRead/DeckData.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "DeckSO↔DeckData 映射契约保留;6 块字段尾注删。",
+		"c": {
+			"k": 1,
+			"d": 6,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 13,
+				"q": "<summary>List of all card type IDs in the deck</su…",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 16,
+				"q": "<summary>Win count when saved</summary>",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 19,
+				"q": "<summary>Hearts when saved</summary>",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 22,
+				"q": "<summary>Session number when saved</summary>",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 25,
+				"q": "<summary>Max HP when saved</summary>",
+				"w": "字段尾注。",
+				"f": "删除。"
+			},
+			{
+				"v": "d",
+				"l": 28,
+				"q": "<summary>Save timestamp</summary>",
+				"w": "字段尾注。",
+				"f": "删除。"
+			}
+		],
+		"k": [
+			[
+				"6",
+				"DeckSO↔DeckData 映射契约。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/GameEventListener.cs": {
+		"d": "2026-12-06",
+		"st": "applied",
+		"n": "监听器骨架:1 块注释掉的 error 删(事件接线契约在 GameEventStorage)。",
+		"c": {
+			"k": 0,
+			"d": 1,
+			"r": 0,
+			"x": 1,
+			"a": 0
+		},
+		"f": [
+			{
+				"v": "d",
+				"l": 18,
+				"q": "Debug.LogError(\"Assign Game Event to GameEventList…",
+				"w": "注释掉的 error,墓碑。",
+				"f": "删除。"
+			}
+		],
+		"k": [],
+		"x": [
+			"事件接线契约在 GameEventStorage;本类为监听器骨架。"
+		]
+	},
+	"Assets/Scripts/Managers/CardIDRetriever.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "0 注释块,纯查找工具,clean。",
+		"c": {
+			"k": 0,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [],
+		"x": []
+	},
+	"Assets/Scripts/Managers/CombatAnimationSpeed.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "战斗动画速度:SpeedScale 只缩战斗期的契约 3 块全保留,clean。",
+		"c": {
+			"k": 3,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [
+			[
+				"1",
+				"类定位契约。"
+			],
+			[
+				"7",
+				"SpeedScale 作用域契约(战斗期 only,shop 正常速度)。"
+			],
+			[
+				"12",
+				"配置用法文档。"
+			]
+		],
+		"x": []
+	},
+	"Assets/Scripts/Managers/ShuffleOrderOverride.cs": {
+		"d": "2026-12-06",
+		"st": "clean",
+		"n": "洗牌顺序覆写:1 块契约保留,clean。",
+		"c": {
+			"k": 1,
+			"d": 0,
+			"r": 0,
+			"x": 0,
+			"a": 0
+		},
+		"f": [],
+		"k": [],
 		"x": []
 	}
 }

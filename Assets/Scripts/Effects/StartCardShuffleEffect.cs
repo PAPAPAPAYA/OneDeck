@@ -3,11 +3,6 @@ using DefaultNamespace;
 using DefaultNamespace.Managers;
 using UnityEngine;
 
-/// <summary>
-/// Encapsulates the shuffle logic that is triggered when the Start Card is revealed.
-/// Previously hard-coded in CombatManager.TriggerStartCardEffect(), now unified into
-/// the EffectRecorder -> RecorderAnimationPlayer pipeline via CostNEffectContainer.
-/// </summary>
 public class StartCardShuffleEffect : MonoBehaviour
 {
 	[Tooltip("Standard deviation factor relative to deck size for Start Card placement. " +
@@ -27,13 +22,11 @@ public class StartCardShuffleEffect : MonoBehaviour
 	{
 		var cm = CombatManager.Me;
 
-		// Round number increment (moved from HandleNewRoundStart so fatigue and shuffle
-		// share the same EffectRecorder animation phase)
+		// Round increment lives here so fatigue and shuffle share one recorder animation phase.
 		cm.roundNumRef.value++;
 		cm.cardsRevealedThisRound = 0;
 		cm.GetComponent<CombatInfoDisplayer>()?.ClearInfo();
 
-		// Overtime fatigue check: add fatigue cards and capture their popup/slot-in animations
 		cm.CheckFatigueNAddFatigue();
 
 		var startCard = cm.revealZone;
@@ -42,7 +35,6 @@ public class StartCardShuffleEffect : MonoBehaviour
 		// Logic: return Start Card to deck
 		cm.combinedDeckZone.Add(startCard);
 
-		// Logic: shuffle (with Custom Shuffle Order support)
 		var shuffleOverride = cm.GetComponent<ShuffleOrderOverride>();
 		if (shuffleOverride != null && shuffleOverride.useCustomOrder
 		    && shuffleOverride.customOrderPrefabs != null
@@ -62,16 +54,13 @@ public class StartCardShuffleEffect : MonoBehaviour
 			}
 			otherCards = UtilityFuncManagerScript.ShuffleList(otherCards, RngChannel.Deck);
 
-			// Determine Start Card position
 			int targetIndex;
 			if (startCardPlacement == StartCardPlacement.AlwaysBottom)
 			{
-				// Fixed at deck bottom (index 0 = revealed last)
 				targetIndex = 0;
 			}
 			else
 			{
-				// Gaussian distribution centered on deck middle
 				int totalSize = otherCards.Count + 1;
 				float mean = (totalSize - 1) / 2.0f;
 				float stdDev = Mathf.Max(1f, totalSize * startCardPositionStdDevFactor);
@@ -81,7 +70,6 @@ public class StartCardShuffleEffect : MonoBehaviour
 				targetIndex = Mathf.Clamp(targetIndex, 0, Mathf.Max(0, totalSize - 2));
 			}
 
-			// Insert Start Card at the computed position
 			otherCards.Insert(targetIndex, startCard);
 			cm.combinedDeckZone = otherCards;
 		}
@@ -107,11 +95,9 @@ public class StartCardShuffleEffect : MonoBehaviour
 				cm.combinedDeckZone.Insert(0, passiveCards[i]);
 		}
 
-		// Logic: set post-shuffle flags (moved from TriggerStartCardEffect callback)
 		cm.SetRaiseAfterShuffleOnNextReveal(true);
 		cm.ResetShuffleTrackersPublic();
 
-		// Capture animation request into current EffectRecorder
 		var recorderGo = EffectChainManager.Me.currentEffectRecorder;
 		if (recorderGo != null)
 		{

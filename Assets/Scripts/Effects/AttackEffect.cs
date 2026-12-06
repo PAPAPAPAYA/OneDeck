@@ -12,9 +12,6 @@ using UnityEngine;
 /// </summary>
 public class AttackEffect : HPAlterEffect
 {
-	/// <summary>
-	/// Attack damage comes from the card's attack attribute, not baseDmg + Power layers.
-	/// </summary>
 	protected override int ComputeTotalDamage()
 	{
 		return (myCardScript != null ? myCardScript.GetAttack() : 0) + extraDmg;
@@ -62,7 +59,6 @@ public class AttackEffect : HPAlterEffect
 			{
 				DecreaseTheirHp();
 			}
-			// Attack-action timepoint, raised once PER SEGMENT.
 			RaiseAttackEvents(false);
 			if (scopeActive)
 			{
@@ -71,9 +67,6 @@ public class AttackEffect : HPAlterEffect
 		}
 	}
 
-	/// <summary>
-	/// Curse engine used by the blood-pact conversion (configured on the same child GO).
-	/// </summary>
 	[Tooltip("CurseEffect that receives the blood-pact enhancement (same child GO)")]
 	public DefaultNamespace.Effects.CurseEffect curseEngine;
 
@@ -95,21 +88,12 @@ public class AttackEffect : HPAlterEffect
 		curseEngine.EnhanceCurse(amount);
 	}
 
-	/// <summary>
-	/// Self-attack: the card's attack resolves against its own player (attack self-damage).
-	/// Same segment rules as Attack().
-	/// </summary>
 	public void AttackSelf()
 	{
 		if (myCardScript == null) return;
 		AttackSelfTimes(myCardScript.GetAttackTimes());
 	}
 
-	/// <summary>
-	/// Self-attack with an explicit segment count (e.g. a woken card attacking itself once).
-	/// No-ops when the card has no attack to resolve (0 or negative).
-	/// Same per-segment scope rules as AttackTimes: the attack event fires once per segment.
-	/// </summary>
 	public void AttackSelfTimes(int times)
 	{
 		if (myCardScript == null || times <= 0 || myCardScript.GetAttack() <= 0) return;
@@ -135,7 +119,7 @@ public class AttackEffect : HPAlterEffect
 
 	/// <summary>
 	/// Attack with one segment per opponent-buried-count tracker value
-	/// (BONE_COMBINATION "攻击 ×本回合被埋葬的敌方数量"). Each hit deals the card's attack.
+	/// (BONE_COMBINATION "attack x enemy cards buried this round"). Each hit deals the card's attack.
 	/// </summary>
 	public void AttackTimesBasedOnOpponentBuriedCount()
 	{
@@ -162,7 +146,7 @@ public class AttackEffect : HPAlterEffect
 
 	/// <summary>
 	/// Attack with one segment per ownerIntSO/enemyIntSO value
-	/// (BODY_CANON "墓地每有 1 张友方卡:攻击").
+	/// (BODY_CANON "attack per friendly card in the grave").
 	/// </summary>
 	public virtual void AttackTimesBasedOnIntSO()
 	{
@@ -172,7 +156,7 @@ public class AttackEffect : HPAlterEffect
 	}
 
 	/// <summary>
-	/// Attack-action timepoint (once per SEGMENT, 2026-09-05 per-segment redesign — the caller
+	/// Attack-action timepoint (once per SEGMENT, per-segment redesign — the caller
 	/// wraps each segment in its own chain scope via BeginAttackSegmentScope/EndAttackSegmentScope,
 	/// so a same-card reactor fires on every segment instead of being blocked by the chain pair guard).
 	/// onAnyCardAttacked covers every attack action (self-attacks included);
@@ -180,7 +164,7 @@ public class AttackEffect : HPAlterEffect
 	/// Both are delivered to the attacking card's faction: a friendly attacker raises
 	/// RaiseOwner() (friendly-side listeners hear "a friendly card attacked"), an enemy
 	/// attacker raises RaiseOpponent() — so an enemy card's self-damage never reaches
-	/// friendly listeners (e.g. 战旗 "友方[攻击者]攻击时").
+	/// friendly listeners (e.g. BATTLE_HORN "when a friendly [attacker] attacks").
 	/// </summary>
 	private void RaiseAttackEvents(bool isSelf)
 	{

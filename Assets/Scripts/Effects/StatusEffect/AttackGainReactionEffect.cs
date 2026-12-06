@@ -7,9 +7,9 @@ namespace DefaultNamespace.Effects
 	/// Attack-gain reaction (attack-attribute redesign; supersedes PowerReactionEffect and
 	/// StatusEffectAmplifierEffect). Reacts to the attack-gain event family:
 	/// - GiveAttackToCardThatGainedAttack: give attack to the card that just gained attack
-	///   (WEAPON_SPIRIT "每当友方获得攻击力:额外 +1").
+	/// (WEAPON_SPIRIT "whenever a friendly card gains attack: +1 more").
 	/// - AmplifyAttackGain: re-gain attack on self when this card gained attack
-	///   (POWER_CRAVER "获得攻击力时:获得 2 倍攻击力").
+	/// (POWER_CRAVER "when gaining attack: gain twice that much").
 	/// </summary>
 	public class AttackGainReactionEffect : AttackGiverEffect
 	{
@@ -24,7 +24,7 @@ namespace DefaultNamespace.Effects
 		/// <summary>
 		/// Give attack to the card that just gained attack (listener on onAnyCardGainedAttack).
 		/// Masked target (IgnoresAttackBuffs): ApplyAttackCore logs the immune line and returns
-		/// false — no reaction capture plays (2026-11-26).
+		/// false — no reaction capture plays.
 		/// </summary>
 		public void GiveAttackToCardThatGainedAttack()
 		{

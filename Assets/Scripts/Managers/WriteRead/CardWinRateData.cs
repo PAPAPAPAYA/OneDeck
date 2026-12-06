@@ -4,9 +4,6 @@ using UnityEngine;
 
 namespace TestWriteRead
 {
-	/// <summary>
-	/// Single card statistics data
-	/// </summary>
 	[System.Serializable]
 	public class CardStats
 	{
@@ -19,10 +16,8 @@ namespace TestWriteRead
 		/// <summary>Draws forced by an L0 budget-cap conclusion (draw plan Step 2; legacy JSON loads as 0).</summary>
 		public int drawsForced;
 
-		// Calculate win rate (0-1)
 		public float WinRate => totalCombats > 0 ? (float)wins / totalCombats : 0f;
 
-		// Formatted output
 		public override string ToString()
 		{
 			return $"[{cardTypeID}] : Win Rate {WinRate:P1} ({wins}W/{losses}L/{drawsNatural}DN/{drawsForced}DF/{totalCombats}G)";
@@ -47,9 +42,6 @@ namespace TestWriteRead
 		public int drawsForced;
 	}
 
-	/// <summary>
-	/// Card win rate data container (for JSON serialization)
-	/// </summary>
 	[System.Serializable]
 	public class CardWinRateData
 	{

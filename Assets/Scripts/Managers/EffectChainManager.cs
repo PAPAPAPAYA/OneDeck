@@ -85,7 +85,6 @@ public class EffectChainManager : MonoBehaviour
 		}
 	}
 	
-	// check if opened chain contains same card, different effect object
 	private bool SameCardDifferentObject(GameObject myCard, GameObject myEffectInst)
 	{
 		foreach (var chain in openedEffectRecorders)
@@ -96,7 +95,7 @@ public class EffectChainManager : MonoBehaviour
 			bool sameCard = openedChainScript.cardObject.Equals(myCard);
 			bool sameEffect = openedChainScript.effectObject.Equals(myEffectInst);
 
-			if (sameCard && !sameEffect) // same card, different effect
+			if (sameCard && !sameEffect)
 			{
 				TestManager.Log("[EffectChainManager] SameCardDifferentObject hit card=[" + myCard.name + "] newEffect=[" + myEffectInst.name + "] closing chain#" + openedChainScript.chainID + "[" + openedChainScript.effectObject.name + "] (recorder grouping only; loop guard persists)");
 				return true;
@@ -152,7 +151,6 @@ public class EffectChainManager : MonoBehaviour
 
 	public bool EffectCanBeInvoked(string effectID)
 	{
-		// loop check: same CARD INSTANCE + same EFFECT OBJECT already processed in opened chains
 		var currentRec = currentEffectRecorder.GetComponent<EffectRecorder>();
 		var myCard = currentRec.cardObject;
 		var myEffect = currentRec.effectObject;
@@ -189,7 +187,7 @@ public class EffectChainManager : MonoBehaviour
 		// no effect) can be attributed to invokedTimes / openChains / chainDepth.
 		TestManager.Log("[EffectChainManager] EffectCanBeInvoked effectID=[" + effectID + "] invokedTimes=" + invokedTimes + " openChains=" + openedEffectRecorders.Count + " chainDepth=" + chainDepth + " canInvoke=" + canInvoke);
 
-		if (invokedTimes > 0 || openedEffectRecorders.Count == 0) // same card instance + effect already invoked in this chain generation
+		if (invokedTimes > 0 || openedEffectRecorders.Count == 0)
 		{
 			return false;
 		}

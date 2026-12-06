@@ -5,22 +5,14 @@ using DefaultNamespace.Managers;
 using DefaultNamespace.SOScripts;
 using UnityEngine;
 
-/// <summary>
-/// 4.0 revive/awaken engine (plans/plan-4.0-revive-awaken-2026-08-29.md).
-/// Revive = grave -> deck top (or Start Card tail for delayed revive); raises the awaken
-/// event family. Selection is grave-only: index < startCardIndex, excluding neutral cards,
-/// minions, passive cards (isPassive) and the reveal-zone card. Empty grave = fizzle.
-/// 苏醒 semantics: onMeRevived is raised ONLY from ReviveChosenCards — Stage / bounce / R2
-/// never trigger the awaken family.
-/// </summary>
 public class ReviveEffect : EffectScript
 {
 	public enum ReviveTargetSide { MyCards, TheirCards }
 	// Append-only: prefabs serialize this as ints - inserting or reordering corrupts existing assets.
-	// Creature selects CardType.Creature; Phenomenon (2026-09-15, renamed from NonCreature)
+	// Creature selects CardType.Creature; Phenomenon (renamed from NonCreature)
 	// selects CardType.None ONLY - tokens are a third bucket matched by neither side.
-	// Token (2026-09-02 as Status, renamed 2026-09-14): selects CardType.Token cards
-	// (token衍生物: 信徒 RIFT + 诅咒 JU_ON), never creatures.
+	// Token (renamed from Status): selects CardType.Token cards
+	// (tokens: RIFT believers + JU_ON curses), never creatures.
 	public enum CreatureFilter { Any, Creature, Phenomenon, Token }
 	public enum ReviveSortBy { None, MaxAttack, MaxExtraAttackTimes }
 	public enum ReviveRarityFilter { Any, Common, Uncommon, Rare }
@@ -69,11 +61,6 @@ public class ReviveEffect : EffectScript
 	private int _oncePerRoundSuccesses;
 	private int _oncePerRoundRoundStamp = -1;
 
-	/// <summary>
-	/// Per-round gate: true when this component instance has already spent this round's
-	/// charges (oncePerRound = N per round). Lazy stamp off CombatManager.roundNumRef —
-	/// a changed round number reopens the gate.
-	/// </summary>
 	private bool OncePerRoundSpent()
 	{
 		if (oncePerRound <= 0) return false;
@@ -95,36 +82,23 @@ public class ReviveEffect : EffectScript
 		return OncePerRoundSpent();
 	}
 
-	/// <summary>
-	/// Get card owner's color tag (delegates to base palette-aware helper)
-	/// </summary>
 	private string GetCardColorTag(GameObject card)
 	{
 		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
 		return GetCardOwnerColor(cardStatus);
 	}
 
-	/// <summary>
-	/// Get current card's color tag
-	/// </summary>
 	private string GetMyCardColorTag()
 	{
 		return GetMyCardOwnerColor();
 	}
 
-	/// <summary>
-	/// Get card's index in combinedDeck
-	/// </summary>
 	private int GetCardIndexInCombinedDeck(GameObject card)
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
 		return _combinedDeck.IndexOf(card);
 	}
 
-	/// <summary>
-	/// Find the current index of the Start Card in combinedDeck.
-	/// Returns -1 if no Start Card is present.
-	/// </summary>
 	private int GetStartCardIndex()
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
@@ -137,9 +111,6 @@ public class ReviveEffect : EffectScript
 		return -1;
 	}
 
-	/// <summary>
-	/// Check if card's tags intersect with tagsToCheck list
-	/// </summary>
 	private bool CardHasAnyMatchingTag(CardScript cardScript)
 	{
 		if (tagsToCheck == null) return false;
@@ -150,14 +121,8 @@ public class ReviveEffect : EffectScript
 		return false;
 	}
 
-	/// <summary>
-	/// Predicate filters other than faction and tags: creature, cardTypeID, rarity.
-	/// </summary>
 	private bool PassesPredicateFilters(CardScript cardScript)
 	{
-		// Fatigue wildcard (2026-09-16, plans/plan-fatigue-revive-wildcard-2026-09-16.md):
-		// bypass ONLY the type lines so revive loops keep surfacing fatigue cards as
-		// self-recycling ammo; enhancement/ID/rarity gates still apply.
 		if (!cardScript.wildcardTypeFilter)
 		{
 			if (creatureFilter == CreatureFilter.Creature && !cardScript.IsCreature) return false;
@@ -176,11 +141,6 @@ public class ReviveEffect : EffectScript
 		return true;
 	}
 
-	/// <summary>
-	/// Build the revivable pool: grave side only (index < startCardIndex), excluding neutral
-	/// cards, minions, passive cards, the reveal-zone card and (optionally) the source card.
-	/// Returns an empty list (fizzle) when no Start Card is present.
-	/// </summary>
 	private List<GameObject> BuildRevivePool(bool friendly, bool useTags = false)
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
@@ -196,11 +156,11 @@ public class ReviveEffect : EffectScript
 			var cardScript = card.GetComponent<CardScript>();
 			int index = _combinedDeck.IndexOf(card);
 
-			if (index < 0 || index >= startCardIndex) { pool.RemoveAt(i); continue; } // grave-only
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) { pool.RemoveAt(i); continue; } // neutral / start card
-			if (cardScript.isPassive) { pool.RemoveAt(i); continue; } // 4.0 passive cards are never revivable
+			if (index < 0 || index >= startCardIndex) { pool.RemoveAt(i); continue; }
+			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) { pool.RemoveAt(i); continue; }
+			if (cardScript.isPassive) { pool.RemoveAt(i); continue; }
 			if (cardScript.isMinion) { pool.RemoveAt(i); continue; }
-			if (card == combatManager.revealZone) { pool.RemoveAt(i); continue; } // the reveal-zone card can never be revived
+			if (card == combatManager.revealZone) { pool.RemoveAt(i); continue; }
 			if (friendly != (cardScript.myStatusRef == myCardScript.myStatusRef)) { pool.RemoveAt(i); continue; }
 			if (useTags && !CardHasAnyMatchingTag(cardScript)) { pool.RemoveAt(i); continue; }
 			if (excludeSelf && card == myCard) { pool.RemoveAt(i); continue; }
@@ -228,7 +188,7 @@ public class ReviveEffect : EffectScript
 		int startCardIndex = GetStartCardIndex();
 		if (startCardIndex < 0) return;
 		int idx = GetCardIndexInCombinedDeck(myCard);
-		if (idx < 0 || idx >= startCardIndex) return; // exiled/destroyed or not in the grave
+		if (idx < 0 || idx >= startCardIndex) return;
 		ReviveChosenCards(new List<GameObject> { myCard }, 1);
 	}
 
@@ -303,10 +263,6 @@ public class ReviveEffect : EffectScript
 		roundEndReviveArmed = true;
 	}
 
-	/// <summary>
-	/// Executor-side consume, fired from the BeforeStartCardReveal listener. No-op unless the
-	/// deathrattle armed it. Uses this component's selection config (sortBy / creatureFilter).
-	/// </summary>
 	public void ReviveMyCardsIfArmed()
 	{
 		if (!roundEndReviveArmed) return;
@@ -332,7 +288,7 @@ public class ReviveEffect : EffectScript
 			var targetCard = cardsToRevive[i];
 			var targetCardScript = targetCard.GetComponent<CardScript>();
 
-			if (!_combinedDeck.Contains(targetCard)) continue; // exiled/destroyed meanwhile
+			if (!_combinedDeck.Contains(targetCard)) continue;
 			if (targetCard == combatManager.revealZone) continue; // defensive re-check at move time
 
 			if (delayedRevive)
@@ -344,11 +300,10 @@ public class ReviveEffect : EffectScript
 			else
 			{
 				_combinedDeck.Remove(targetCard);
-				_combinedDeck.Add(targetCard);  // add to bottom of list, top of deck
+				_combinedDeck.Add(targetCard);
 			}
 			revivedCards.Add(targetCard);
 
-			// Track revive counts (cumulative + per-round)
 			if (ValueTrackerManager.me != null)
 			{
 				if (targetCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
@@ -367,7 +322,6 @@ public class ReviveEffect : EffectScript
 				}
 				}
 
-				// Per-card result stats: victim TimesRevived + source RevivesTriggered (any victim owner)
 				CombatPerCardStatsTracker.Me?.RecordRevive(myCardScript, targetCardScript);
 
 				string myColor = GetMyCardColorTag();
@@ -379,9 +333,9 @@ public class ReviveEffect : EffectScript
 		if (oncePerRound > 0) _oncePerRoundSuccesses++; // charge spent only on an actual revive; empty-grave fizzles keep it
 
 		// 2. Snapshot post-move indices BEFORE raising awaken events: reactive chains
-		//    (苏醒 -> effects) may modify deck order before animation playback.
-		//    Physical reordering stays deferred to RecorderAnimationPlayer.ApplyAnimationResult
-		//    (same invariant as BuryEffect/StageEffect).
+		// (awaken -> effects) may modify deck order before animation playback.
+		// Physical reordering stays deferred to RecorderAnimationPlayer.ApplyAnimationResult
+		// (same invariant as BuryEffect/StageEffect).
 		var revivedTargetIndices = new List<int>();
 		foreach (var card in revivedCards)
 		{
@@ -414,7 +368,6 @@ public class ReviveEffect : EffectScript
 			}
 			else
 			{
-				// Same shape as StageEffect: arc via pop-up peak, then slot in at the deck top.
 				recorder.animationRequests.Add(new AnimationRequest {
 					type = AnimationRequestType.MoveToTopPopUpBatch,
 					targetCards = new List<GameObject>(revivedCards),

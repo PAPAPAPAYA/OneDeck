@@ -3,9 +3,6 @@ using Random = UnityEngine.Random;
 
 namespace DefaultNamespace.Managers
 {
-	/// <summary>
-	/// Randomly gives cards to player from specified pool before combat starts
-	/// </summary>
 	public class CombatStartCardGiver : MonoBehaviour
 	{
 		[Header("Pool Config")]
@@ -32,74 +29,54 @@ namespace DefaultNamespace.Managers
 		[Header("Debug")]
 		public bool logAddedCard = true;
 
-		// Internal state: whether cards have already been given
 		private bool _hasGivenCard = false;
 
 		private void OnEnable()
 		{
-			// Reset state to ensure it can trigger every time the game runs
 			_hasGivenCard = false;
 		}
 
-		/// <summary>
-		/// Randomly select cards from reward pool and add to player deck.
-		/// Can be bound to onEnterShopPhase event.
-		/// </summary>
 		public void GiveRandomCardFromPool()
 		{
-			// Check if only first time
 			if (onlyFirstTime && _hasGivenCard)
 			{
 				return;
 			}
 			
-			// Validate source pool
 			if (rewardPoolDeck == null || rewardPoolDeck.deck.Count == 0)
 			{
-				// Debug.LogWarning("[CombatStartCardGiver] Reward pool is empty or not configured");
 				return;
 			}
 			
-			// Validate target deck
 			if (playerDeck == null)
 			{
-				// Debug.LogError("[CombatStartCardGiver] Player deck is not configured");
 				return;
 			}
 			
-			// Mark as triggered
 			_hasGivenCard = true;
 			
 			for (int i = 0; i < cardsToGive; i++)
 			{
-				// Check capacity limit
 				if (checkDeckSizeLimit && deckSizeLimit != null)
 				{
 					int currentSize = UtilityFuncManagerScript.CountSlotOccupyingCards(playerDeck);
 					if (currentSize >= deckSizeLimit.value)
 					{
-						// Debug.Log("[CombatStartCardGiver] Deck is full, stop adding");
 						return;
 					}
 				}
 				
-				// Randomly select card
 				int randomIndex = Rng.Next(RngChannel.Setup, rewardPoolDeck.deck.Count);
 				GameObject cardToAdd = rewardPoolDeck.deck[randomIndex];
 				
-				// Add to player deck
 				playerDeck.deck.Add(cardToAdd);
 				
 				if (logAddedCard)
 				{
-					// Debug.Log($"[CombatStartCardGiver] Added card: {cardToAdd.name}");
 				}
 			}
 		}
 		
-		/// <summary>
-		/// Reset trigger state (for testing or restarting game)
-		/// </summary>
 		public void ResetTriggerState()
 		{
 			_hasGivenCard = false;

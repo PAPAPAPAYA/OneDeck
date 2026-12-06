@@ -27,7 +27,6 @@ namespace DefaultNamespace.Managers
 			var factory = CardFactory.me;
 			if (factory == null)
 			{
-				// Debug.LogError("[CombatFuncs] CardFactory is not available!");
 				return null;
 			}
 
@@ -40,7 +39,6 @@ namespace DefaultNamespace.Managers
 			var factory = CardFactory.me;
 			if (factory == null)
 			{
-				// Debug.LogError("[CombatFuncs] CardFactory is not available!");
 				return null;
 			}
 

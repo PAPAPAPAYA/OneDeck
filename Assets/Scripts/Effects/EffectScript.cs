@@ -10,11 +10,11 @@ public class EffectScript : MonoBehaviour
 	/// Creature membership filter for movement-effect pools (4.0 step-5): BuryEffect and
 	/// StageEffect use this; ReviveEffect keeps its own nested CreatureFilter enum.
 	/// Append-only: effects serialize this as ints - inserting or reordering corrupts existing assets.
-	/// Creature selects CardType.Creature; Phenomenon (2026-09-15, renamed from NonCreature)
+	/// Creature selects CardType.Creature; Phenomenon (renamed from NonCreature)
 	/// selects CardType.None ONLY - tokens are a third bucket matched by neither side.
-	/// Token (2026-09-02 as Status, renamed 2026-09-14): selects CardType.Token cards
-	/// (token衍生物: 信徒 RIFT + 诅咒 JU_ON), never creatures.
-	/// Damager (2026-10-06, plan-card-selector-targeting §3.1/A.5): damage-capability
+	/// Token (renamed from Status): selects CardType.Token cards
+	/// (tokens: RIFT believers + JU_ON curses), never creatures.
+	/// Damager (plan-card-selector-targeting §3.1/A.5): damage-capability
 	/// predicate (IsCreature || HasAttackAttribute) — the Giver-family filter
 	/// (StatusEffectGiverEffect.PassesDamageFilter). Read by CardSelectorSolver only;
 	/// legacy PassesCreatureFilter implementations deliberately do not handle it (a
@@ -54,10 +54,6 @@ public class EffectScript : MonoBehaviour
 		return GetCardOwnerColor(myCardScript.myStatusRef);
 	}
 
-	/// <summary>
-	/// Selects the IntSO that matches this card's owner faction.
-	/// Returns ownerIntSO if the card belongs to the owner/player, otherwise enemyIntSO.
-	/// </summary>
 	protected IntSO GetIntSOForOwner(IntSO ownerIntSO, IntSO enemyIntSO)
 	{
 		if (myCardScript == null || combatManager == null) return null;
@@ -82,7 +78,6 @@ public class EffectScript : MonoBehaviour
 		if (effect == EnumStorage.StatusEffect.None) return;
 		int actualLogAmount = logAmount ?? amount;
 
-		// Update last applied status effect tracking
 		if (ValueTrackerManager.me != null)
 		{
 			if (ValueTrackerManager.me.lastAppliedStatusEffectRef != null)
@@ -91,15 +86,11 @@ public class EffectScript : MonoBehaviour
 				ValueTrackerManager.me.lastAppliedStatusEffectAmountRef.value = actualLogAmount;
 		}
 
-		// Raise status effect events
 		combatManager.lastCardGotStatusEffect = targetCardScript;
 		GameEventStorage.me?.onMeGotStatusEffect?.RaiseSpecific(targetCardScript.gameObject);
 
-		// Raise Power-related events when a card gains Power
 		if (effect == EnumStorage.StatusEffect.Power)
 		{
-			// Per-card combat stats: Power stacks granted (by this effect's card) and received (by target).
-			// Transfers via TransferStatusEffectEffect also pass through here and count (locked decision 2026-07-23).
 			CombatPerCardStatsTracker.Me?.RecordPowerGiven(myCardScript, amount);
 			CombatPerCardStatsTracker.Me?.RecordPowerReceived(targetCardScript, amount);
 
@@ -141,7 +132,6 @@ public class EffectScript : MonoBehaviour
 			targetCardScript.myStatusEffects.Add(effect);
 		}
 
-		// Create status effect resolvers
 		if (resolverPrefab != null)
 		{
 			for (int i = 0; i < resolverCount; i++)
@@ -151,7 +141,6 @@ public class EffectScript : MonoBehaviour
 			}
 		}
 
-		// Capture status effect change into AnimationRequest when recorder system is available
 		recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
 		recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder != null)
@@ -175,12 +164,6 @@ public class EffectScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Apply permanent attack to a target card (attack-attribute redesign; supersedes the
-	/// Power branch of ApplyStatusEffectCore). Modifies the attack attribute, raises the
-	/// attack-gain event family (RaiseOwner/RaiseOpponent by the gaining card's faction),
-	/// records per-card combat stats and captures an AttackChange animation request.
-	/// </summary>
 	// VISUAL-FIX(2026-11-26): masked-attack cards (IgnoresAttackBuffs) still played the grant
 	//   projectile after the display guard — the face never moved, but a projectile flew and
 	//   the log/stats claimed a grant the settlement never deals.
@@ -192,14 +175,6 @@ public class EffectScript : MonoBehaviour
 	//   Regress:  Deterministic grant onto a masked card (override-armed curse enhancement,
 	//             masked self-gain): NO projectile/particle, face unchanged, log shows the
 	//             immune line; grants onto normal cards and the attack-times axis unchanged.
-	/// <summary>
-	/// Apply a permanent attack gain. Returns false (and logs the immune line) when the
-	/// target is a masked card (IgnoresAttackBuffs): those never absorb growth in
-	/// settlement, so the grant is an honest no-op — no stats, no events, no ledger write,
-	/// no AttackChange capture (callers branch on the return value to skip their batch
-	/// captures). The immune line intentionally ignores suppressLog: that flag only
-	/// suppresses the standard "granted N attack" line, not the correction.
-	/// </summary>
 	protected bool ApplyAttackCore(
 		CardScript targetCardScript,
 		int amount,
@@ -218,11 +193,9 @@ public class EffectScript : MonoBehaviour
 
 		int actualLogAmount = logAmount ?? amount;
 
-		// Per-card combat stats: attack granted (by this effect's card) and received (by target).
 		CombatPerCardStatsTracker.Me?.RecordAttackGiven(myCardScript, amount);
 		CombatPerCardStatsTracker.Me?.RecordAttackReceived(targetCardScript, amount);
 
-		// Attack-gain event family.
 		combatManager.lastCardGainedAttack = targetCardScript;
 		combatManager.lastAttackGainedAmount = amount;
 		GameEventStorage.me?.onAnyCardGainedAttack?.Raise();
@@ -238,10 +211,8 @@ public class EffectScript : MonoBehaviour
 			GameEventStorage.me?.onEnemyCardGainedAttack?.RaiseOwner();
 		}
 
-		// Mutate the attack attribute (single settlement entry point).
 		targetCardScript.ModifyAttack(amount);
 
-		// Capture attack change into AnimationRequest when the recorder system is available.
 		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder != null)
@@ -263,9 +234,6 @@ public class EffectScript : MonoBehaviour
 		return true;
 	}
 
-	/// <summary>
-	/// Append an attack-gain line to the combat log (attack-attribute redesign).
-	/// </summary>
 	protected void LogAttackGiven(CardScript targetCardScript, int amount)
 	{
 		string targetCardOwnerString = GetCardOwnerPrefix(targetCardScript.myStatusRef);
@@ -280,11 +248,6 @@ public class EffectScript : MonoBehaviour
 			GameColorPalette.Me.highlight.OpenTag + amount + "</color>点攻击力");
 	}
 
-	/// <summary>
-	/// Append the immune line for a masked-card grant (IgnoresAttackBuffs): the effect
-	/// resolved onto a card whose settlement never absorbs attack growth, so the log
-	/// corrects the attempt instead of claiming a grant. Not bound by suppressLog.
-	/// </summary>
 	protected void LogAttackImmune(CardScript targetCardScript, int amount)
 	{
 		string targetCardOwnerString = GetCardOwnerPrefix(targetCardScript.myStatusRef);
@@ -339,9 +302,6 @@ public class EffectScript : MonoBehaviour
 		CombatManager.Me?.visuals?.ApplyStatusTint(targetCard, effect);
 	}
 
-	/// <summary>
-	/// Capture a status effect change (give or consume) into the current EffectRecorder as an AnimationRequest.
-	/// </summary>
 	protected void CaptureStatusEffectChangeAnimationRequest(GameObject targetCard, EnumStorage.StatusEffect effect, int amount)
 	{
 		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
@@ -367,24 +327,18 @@ public class EffectScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Capture PopUp -> StatusEffectChange -> SlotIn sequence for status effect consumption.
-	/// Used when the target card is in the deck and should visibly pop up during the effect.
-	/// </summary>
 	protected void CapturePopUpStatusEffectChangeSlotIn(GameObject targetCard, EnumStorage.StatusEffect effect, int amount)
 	{
 		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder == null) return;
 
-		// 1. Pop Up
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUp,
 			targetCard = targetCard
 		});
 
-		// 2. Status Effect Change (tint + particles)
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.StatusEffectChange,
@@ -394,7 +348,6 @@ public class EffectScript : MonoBehaviour
 			statusEffectDelta = amount
 		});
 
-		// 3. Slot In
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotIn,
@@ -404,14 +357,6 @@ public class EffectScript : MonoBehaviour
 	#endregion
 
 
-	// VISUAL-FIX(2026-06-13): ConsumeRandomEnemyCardsStatusEffect has no projectile and queues PopUp/SlotIn per target
-	//   Cause:    ConsumeRandomEnemyCardsStatusEffect called CapturePopUpStatusEffectChangeSlotIn once per target,
-	//             so multiple targets played PopUp/SlotIn sequentially with no StatusEffectProjectile,
-	//             and projectiles flew source->target instead of target->source for an absorb effect.
-	//   Affects:  ConsumeStatusEffect, EffectScript, RecorderAnimationPlayer, CombatUXManager
-	//   Regress:  Reveal POWER_TRANSFER with multiple enemy cards carrying Power
-	//             Check: all target cards pop up together, projectiles fly from each target back to source in parallel,
-	//             status text updates after projectiles land, then all targets slot back in together.
 	protected void CaptureBatchStatusEffectConsumeAnimation(
 		GameObject sourceCard,
 		List<CardScript> targetCards,
@@ -447,7 +392,6 @@ public class EffectScript : MonoBehaviour
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder == null || targetCards == null || targetCards.Count == 0) return;
 
-		// Build filtered lists so targets with zero consumed amount do not animate.
 		var targetGameObjects = new List<GameObject>();
 		var filteredAmounts = new List<int>();
 		for (int i = 0; i < targetCards.Count; i++)
@@ -461,7 +405,6 @@ public class EffectScript : MonoBehaviour
 		}
 		if (targetGameObjects.Count == 0) return;
 
-		// 1. Status Effect Change (consume source cards update display when projectile spawns)
 		for (int i = 0; i < targetGameObjects.Count; i++)
 		{
 			recorder.animationRequests.Add(new AnimationRequest
@@ -476,14 +419,12 @@ public class EffectScript : MonoBehaviour
 			});
 		}
 
-		// 2. Pop Up all targets in parallel
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUpBatch,
 			targetCards = new List<GameObject>(targetGameObjects)
 		});
 
-		// 3. Projectile flies from all targets back to source/custom position in parallel (absorb)
 		int maxProjectileCount = 1;
 		foreach (var amount in filteredAmounts)
 		{
@@ -501,7 +442,6 @@ public class EffectScript : MonoBehaviour
 			customProjectileEndPosition = customProjectileEndPosition
 		});
 
-		// 4. Slot In all targets in parallel
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotInBatch,
@@ -530,7 +470,6 @@ public class EffectScript : MonoBehaviour
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder == null || sourceCards == null || sourceCards.Count == 0 || targetCard == null) return;
 
-		// Build filtered lists so sources with zero transferred amount do not animate.
 		var sourceGameObjects = new List<GameObject>();
 		var filteredAmounts = new List<int>();
 		for (int i = 0; i < sourceCards.Count; i++)
@@ -544,23 +483,18 @@ public class EffectScript : MonoBehaviour
 		}
 		if (sourceGameObjects.Count == 0) return;
 
-		// 1. Source cards pop up in parallel
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUpBatch,
 			targetCards = new List<GameObject>(sourceGameObjects)
 		});
 
-		// 2. Target card pops up so the player sees where the status effects are going
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUp,
 			targetCard = targetCard.gameObject
 		});
 
-		// 3. Projectiles fly from all source cards to the target card in parallel.
-		//    We use reverseProjectile semantics: giverCard = target, targetCards = sources,
-		//    so projectiles fly from each source back to the target (the actual receiver).
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.StatusEffectProjectile,
@@ -570,21 +504,18 @@ public class EffectScript : MonoBehaviour
 			reverseProjectile = true
 		});
 
-		// 4. Source cards slot back in in parallel
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotInBatch,
 			targetCards = new List<GameObject>(sourceGameObjects)
 		});
 
-		// 5. Target card slots back in
 		recorder.animationRequests.Add(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotIn,
 			targetCard = targetCard.gameObject
 		});
 
-		// 6. Status effect change on source cards (transfer source cards update display when projectile spawns)
 		for (int i = 0; i < sourceGameObjects.Count; i++)
 		{
 			recorder.animationRequests.Add(new AnimationRequest
@@ -600,13 +531,6 @@ public class EffectScript : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Run the given card's OWN attack (DEATHBED_GRANT buried-strike / GRAVE_PUPPETEER
-	/// graveyard strike). Uses the card's AttackEffect instance bound to its reveal container,
-	/// so damage events, animation capture and per-card stats attribute to that card. Opens
-	/// a recorder on the attack so the effect-chain loop guard still applies.
-	/// No-op when the card has no AttackEffect (non-attacking cards).
-	/// </summary>
 	protected void PerformAttackAs(CardScript attackerCard)
 	{
 		if (attackerCard == null) return;
@@ -624,23 +548,6 @@ public class EffectScript : MonoBehaviour
 		}
 	}
 
-	// VISUAL-FIX(2026-09-17): Proxy-strike driver cards triggered with no visual feedback
-	//   Cause:    The strike's Attack request is captured on the ATTACKED creature's segment
-	//             recorder (per-segment attack events, 2026-09-05), so the driver card's own
-	//             invocation recorder stays at reqs=0. Playback's off-reveal source-card popup
-	//             is keyed on animationRequests.Count > 0 (RecorderAnimationPlayer), so the
-	//             driver (DEATHBED_GRANT / GRAVE_PUPPETEER) animated nothing while only the
-	//             victim's attack played.
-	//   Fix:      Before the attack recorder opens, capture a self PopUp request for the
-	//             driver card into the still-current invocation recorder. That flips the
-	//             playback sourceNeedsPopup path: the driver pops + emphasizes, stays at peak
-	//             while the victim's attack segment plays underneath, and slots back in when
-	//             the last recorder holding it finishes. The captured PopUp request itself is
-	//             dedup-skipped at playback (target already popped by the auto path).
-	//   Affects:  EffectScript.PerformAttackAs (DEATHBED_GRANT buried-strike, GRAVE_PUPPETEER graveyard strike)
-	//   Regress:  Driver card pops + emphasizes while the buried creature strikes, then slots
-	//             back in; revealed-card drivers (source in reveal zone) must not pop; no
-	//             double-pop on the driver when it is already held by an earlier recorder.
 	private void CaptureDriverPopUpForStrikeFeedback()
 	{
 		if (myCardScript == null || CombatManager.Me == null) return;

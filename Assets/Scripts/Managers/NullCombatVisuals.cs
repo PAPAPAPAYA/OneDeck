@@ -114,7 +114,7 @@ public class NullCombatVisuals : ICombatVisuals
 	public GameObject GetPhysicalCard(GameObject logicalCard)
 	{
 		callLog.Add("GetPhysicalCard: " + (logicalCard?.name ?? "null"));
-		return null; // No physical card in headless mode
+		return null;
 	}
 
 	public void MoveCardToRevealZone(GameObject logicalCard, Action onComplete = null)

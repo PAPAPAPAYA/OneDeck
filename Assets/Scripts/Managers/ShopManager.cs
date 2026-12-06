@@ -43,9 +43,6 @@ public class ShopManager : MonoBehaviour
 	public BoolSO duplicateCopiesShareSlotRef;
 	public IntSO purse;
 
-	/// <summary>
-	/// True when the duplicate-copies-share-slot rule is enabled (null-safe).
-	/// </summary>
 	public bool DuplicateCopiesShareSlot
 	{
 		get { return duplicateCopiesShareSlotRef != null && duplicateCopiesShareSlotRef.value; }
@@ -137,10 +134,6 @@ public class ShopManager : MonoBehaviour
 	[Tooltip("Store instantiated cards when purchased, destroy uniformly when exiting shop")]
 	private List<GameObject> _boughtCardInstances = new List<GameObject>();
 
-	/// <summary>
-	/// Resolves the active rarity weight table based on the current session number.
-	/// Returns the matching session override if available; otherwise falls back to rarityWeightRef.
-	/// </summary>
 	private ShopRarityWeightSO GetActiveRarityWeightRef()
 	{
 		if (sessionRarityWeights != null && sessionRarityWeights.Count > 0 && sessionNum != null)
@@ -210,8 +203,6 @@ public class ShopManager : MonoBehaviour
 	/// </summary>
 	public int GetCardPrice(CardScript cardScript)
 	{
-		// Upgrade-slot meter cards override the rarity price with their own escalating meter
-		// price, exactly like the deck-slot meter below.
 		if (cardScript != null && cardScript.GetComponentInChildren<UpgradeCapIncreaseEffect>(true) != null)
 		{
 			int upgradePurchases = upgradeSlotPurchasesRef != null ? upgradeSlotPurchasesRef.value : 0;
@@ -256,79 +247,20 @@ public class ShopManager : MonoBehaviour
 	{
 		if (gamePhaseRef.currentGamePhase != EnumStorage.GamePhase.Shop) return;
 
-		// toggle sell/buy mode
 		if (Input.GetKeyDown(KeyCode.S))
 		{
-			//sellMode = !sellMode;
 		}
 
-		// reroll
 		if (Input.GetKeyDown(KeyCode.R))
 		{
-			//Reroll();
 		}
 
-		/*
-		if (!sellMode) // buy mode TEMP
-		{
-			if (Input.GetKeyDown(KeyCode.Alpha1))
-			{
-				BuyFunc(0);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha2))
-			{
-				BuyFunc(1);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha3))
-			{
-				BuyFunc(2);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha4))
-			{
-				BuyFunc(3);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha5))
-			{
-				BuyFunc(4);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha6))
-			{
-				BuyFunc(5);
-			}
-		}
-		else // sell mode TEMP
-		{
-			if (Input.GetKeyDown(KeyCode.Alpha1))
-			{
-				SellFunc(0);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha2))
-			{
-				SellFunc(1);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha3))
-			{
-				SellFunc(2);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha4))
-			{
-				SellFunc(3);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha5))
-			{
-				SellFunc(4);
-			}
-			else if (Input.GetKeyDown(KeyCode.Alpha6))
-			{
-				SellFunc(5);
-			}
-		}*/
 	}
 
 	public void BuyFunc(int itemIndex)
 	{
-		if (currentShopItemDeckRef.deck.Count - 1 < itemIndex) return; // check if item index valid
-		var cardToBuy = currentShopItemDeckRef.deck[itemIndex]; // store card player tyring to buy
+		if (currentShopItemDeckRef.deck.Count - 1 < itemIndex) return;
+		var cardToBuy = currentShopItemDeckRef.deck[itemIndex];
 		var cardToBuyScript = cardToBuy.GetComponent<CardScript>();
 
 		// Deck-slot meter card (v2): ceiling reached = stop selling (pipeline stops offering too;
@@ -360,21 +292,20 @@ public class ShopManager : MonoBehaviour
 			return;
 		}
 
-		if (cardToBuyScript.occupiesDeckSlot) // if card player trying to buy consumes a deckSize slot
+		if (cardToBuyScript.occupiesDeckSlot)
 		{
-			// Duplicate-slot rule: a copy of an already-owned cardTypeID costs no slot
 			bool isFreeDuplicate = DuplicateCopiesShareSlot
 				&& !string.IsNullOrEmpty(cardToBuyScript.cardTypeID)
 				&& UtilityFuncManagerScript.DeckContainsCardType(playerDeckRef, cardToBuyScript.cardTypeID);
 			if (!isFreeDuplicate)
 			{
 				int actualSize = UtilityFuncManagerScript.CountSlotOccupyingCards(playerDeckRef, DuplicateCopiesShareSlot);
-				if (actualSize >= deckSize.value) return; // check if player deck not full
+				if (actualSize >= deckSize.value) return;
 			}
 		}
 		int buyPrice = GetEffectiveBuyPrice(cardToBuyScript);
-		if (purse.value < buyPrice) return; // check if affordable
-		purse.value -= buyPrice; // pay the price
+		if (purse.value < buyPrice) return;
+		purse.value -= buyPrice;
 
 		// Deck-slot meter card never enters the deck (self-exile): its onMeBought effect bumps the
 		// run purchase counter + deckSize; the shop-entry formula reproduces the same deck size.
@@ -396,9 +327,8 @@ public class ShopManager : MonoBehaviour
 		var cardToBuyInst = Instantiate(cardToBuy, transform);
 		cardToBuyInst.GetComponent<CardScript>().myStatusRef = CombatManager.Me.ownerPlayerStatusRef;
 		GameEventStorage.me?.onMeBought?.RaiseSpecific(cardToBuyInst); // buy timepoint: instantiate so it register as a listener
-		_boughtCardInstances.Add(cardToBuyInst); // Add to list, destroy uniformly when exiting shop
+		_boughtCardInstances.Add(cardToBuyInst);
 
-		// record card bought (board type = the board the offer is sitting on)
 		if (ShopStatsManager.Me != null)
 		{
 			var cardScript = cardToBuy.GetComponent<CardScript>();
@@ -420,21 +350,19 @@ public class ShopManager : MonoBehaviour
 			ShopUXManager.Instance?.PulsePlayerCard(cardToBuyScript);
 		}
 
-		// Notify ShopUXManager to handle visual updates after purchase
 		ShopUXManager.Instance?.OnCardPurchased(itemIndex);
 	}
 	public void SellFunc(int cardIndex, GameObject physicalCardInstance = null)
 	{
-		if (playerDeckRef.deck.Count - 1 < cardIndex) return; // check if card index valid
-		var cardToSell = playerDeckRef.deck[cardIndex]; // store card player tyring to sell
+		if (playerDeckRef.deck.Count - 1 < cardIndex) return;
+		var cardToSell = playerDeckRef.deck[cardIndex];
 		var cardScript = cardToSell.GetComponent<CardScript>();
-		if (!cardScript.physicalDeckCard) return; // non-physical cards cannot be sold
-		purse.value += GetCardPrice(cardScript) / 2; // get the money
-		playerDeckRef.deck.Remove(cardToSell); // remove it from player deck
+		if (!cardScript.physicalDeckCard) return;
+		purse.value += GetCardPrice(cardScript) / 2;
+		playerDeckRef.deck.Remove(cardToSell);
 		RefreshUtilityBonus();
 		ApplyHpMaxFromDeck();
 		
-		// Notify ShopUXManager to handle sell animation
 		if (physicalCardInstance != null)
 		{
 			ShopUXManager.Instance?.OnCardSold(physicalCardInstance, cardIndex);
@@ -466,13 +394,11 @@ public class ShopManager : MonoBehaviour
 		ApplyBaselineGrowth();
 		purse.value += GetCurrentPayday();
 		RunRecorder.OnPayday(purse.value); // Async-PvP: goldAfterPayday snapshot before spending (plan §2.6)
-		// process shop items and display
 		GenerateShopItems();
 		ApplyBoardDiscount(); // initial board rolls discounts too (2026-09-11 probability rework)
 		// show + refresh the world chrome (payday / baseline growth are final by here)
 		ShopChrome.ShowIfActive();
 		ShopSectionPanels.ShowIfActive();
-		// record shop visit
 		if (ShopStatsManager.Me != null)
 		{
 			ShopStatsManager.Me.RecordShopVisit();
@@ -484,13 +410,11 @@ public class ShopManager : MonoBehaviour
 	{
 		// DIAG-LOG(2026-08-08): tracing why the shop Exit button may appear dead
 		TestManager.Log("[ShopButton] ExitShop() called. phase=" + (gamePhaseRef != null ? gamePhaseRef.currentGamePhase.ToString() : "null"));
-		// Ensure statistics are saved
 		if (ShopStatsManager.Me != null)
 		{
 			ShopStatsManager.Me.Flush();
 		}
 
-		// Destroy all cards instantiated during purchase
 		foreach (var cardInst in _boughtCardInstances)
 		{
 			if (cardInst != null)
@@ -517,7 +441,7 @@ public class ShopManager : MonoBehaviour
 	{
 		currentShopItemDeckRef.deck.Clear();
 		_boardsGeneratedThisVisit++;
-		int boardIndex = _boardsGeneratedThisVisit - 1; // first board of the visit = 0
+		int boardIndex = _boardsGeneratedThisVisit - 1;
 
 		var bonus = _utilityBonus;
 		var activeRarityWeightRef = GetActiveRarityWeightRef();
@@ -560,7 +484,6 @@ public class ShopManager : MonoBehaviour
 		foreach (var card in board.cards)
 		{
 			currentShopItemDeckRef.deck.Add(card);
-			// record card appeared (board type feeds the stats utility-board share)
 			if (ShopStatsManager.Me != null)
 			{
 				var cardScript = card.GetComponent<CardScript>();
@@ -604,10 +527,8 @@ public class ShopManager : MonoBehaviour
 		ShopChrome.RefreshIfActive();
 		ShopSectionPanels.RefreshIfActive();
 
-		// First generate new shop item data
 		GenerateShopItems();
 		ApplyBoardDiscount();
-		// record reroll
 		if (ShopStatsManager.Me != null)
 		{
 			ShopStatsManager.Me.RecordReroll();
@@ -615,7 +536,6 @@ public class ShopManager : MonoBehaviour
 		RunRecorder.OnReroll(); // Async-PvP run journal (plan §2.6)
 		TestManager.Log("[ShopButton] Reroll() succeeded (free=" + isFree + "). shopItems=" + (currentShopItemDeckRef != null ? currentShopItemDeckRef.deck.Count : -1) + " ShopUXManager.Instance=" + (ShopUXManager.Instance != null ? "exists" : "NULL"));
 
-		// Notify ShopUXManager to handle reroll animation and regenerate physical cards
 		ShopUXManager.Instance?.OnReroll();
 	}
 

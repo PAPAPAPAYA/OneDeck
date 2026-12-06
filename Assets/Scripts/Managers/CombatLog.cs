@@ -26,9 +26,6 @@ public class CombatLog : MonoBehaviour
 		_entries.Add(entry);
 	}
 
-	/// <summary>
-	/// Render all log entries into a single display string.
-	/// </summary>
 	public string GetRenderedText()
 	{
 		if (_entries.Count == 0) return "";
@@ -42,9 +39,6 @@ public class CombatLog : MonoBehaviour
 		return sb.ToString();
 	}
 
-	/// <summary>
-	/// Clear all log entries.
-	/// </summary>
 	public void Clear()
 	{
 		_entries.Clear();

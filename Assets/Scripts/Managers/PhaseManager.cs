@@ -6,7 +6,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 
-// control the overall flow of one session, currently dictating current phase is shop or combat
 public class PhaseManager : MonoBehaviour
 {
 	[Header("Flow Refs")]
@@ -121,7 +120,6 @@ public class PhaseManager : MonoBehaviour
 
 	private void Update()
 	{
-		// Press ESC to quit game
 		if (Input.GetKeyDown(KeyCode.Escape))
 		{
 			Application.Quit();
@@ -130,9 +128,9 @@ public class PhaseManager : MonoBehaviour
 #endif
 		}
 
-		if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Shop) // if in shop phase
+		if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Shop)
 		{
-			// User ruling 2026-10-02: the Space shortcut is removed — the 离开商店 button
+			// User ruling 2026-10-02: the Space shortcut is removed — the exit-shop button
 			// (ShopHudBinder LeaveShop) is the only player-facing shop->combat trigger, and it
 			// is ShopInputGate-gated so an open enlarge preview blocks it. DeckTester.autoSpace
 			// still drives this branch for full-run automation.
@@ -156,7 +154,7 @@ public class PhaseManager : MonoBehaviour
 			ExitingShopPhase();
 			EnteringCombatPhase();
 		}
-		else if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Combat) // if in combat phase
+		else if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Combat)
 		{
 			if (!combatFinished.value) return;
 			// Guard: don't exit combat while effect recorder animations are still playing.
@@ -198,7 +196,6 @@ public class PhaseManager : MonoBehaviour
 				DeckTester.me.deckAHPs.Add(CombatManager.Me.ownerPlayerStatusRef.hp);
 				DeckTester.me.deckBHPs.Add(CombatManager.Me.enemyPlayerStatusRef.hp);
 				DeckTester.me.CalculateSessionAveDmg();
-				// Record player card loss
 				TestWriteRead.CardWinRateTracker.Me?.RecordCombatResult(outcome, sessionNum.value);
 			}
 			else if (outcome == CombatOutcome.Win)
@@ -210,7 +207,6 @@ public class PhaseManager : MonoBehaviour
 				DeckTester.me.deckAHPs.Add(CombatManager.Me.ownerPlayerStatusRef.hp);
 				DeckTester.me.deckBHPs.Add(CombatManager.Me.enemyPlayerStatusRef.hp);
 				DeckTester.me.CalculateSessionAveDmg();
-				// Record player card win
 				TestWriteRead.CardWinRateTracker.Me?.RecordCombatResult(outcome, sessionNum.value);
 			}
 			else if (outcome == CombatOutcome.DrawNatural || outcome == CombatOutcome.DrawForced)
@@ -226,8 +222,6 @@ public class PhaseManager : MonoBehaviour
 				DeckTester.me.CalculateSessionAveDmg();
 				TestWriteRead.CardWinRateTracker.Me?.RecordCombatResult(outcome, sessionNum.value);
 			}
-			// Abnormal: no bookkeeping at all (Step 0).
-			// Check run-ending conditions after this combat's result is applied
 			if (hearts.value <= 0)
 			{
 				_isRunEnded = true;
@@ -283,7 +277,7 @@ public class PhaseManager : MonoBehaviour
 
 			EnteringResultPhase();
 		}
-		else if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Result) // if in result phase
+		else if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Result)
 		{
 			ShowResult();
 			if (!Input.GetKeyDown(KeyCode.Space) && !DeckTester.me.autoSpace && !Input.GetMouseButtonDown(0)) return;
@@ -499,7 +493,6 @@ public class PhaseManager : MonoBehaviour
 		// Async-PvP: fresh per-combat series boundary (RunRecorder)
 		RunRecorder.OnCombatStart();
 		InvokeEnterCombatPhaseEvent();
-		// change phase
 		currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Combat;
 		// Async-PvP: deck snapshots enqueue in the event above (the shop-exit flush at
 		// ExitingShopPhase runs earlier); flush here so deferred + current decks leave
@@ -521,7 +514,6 @@ public class PhaseManager : MonoBehaviour
 		// Build the per-card combat stats panel once on phase entry (never per frame)
 		ShowStatsPanel();
 
-		// change phase
 		currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Result;
 	}
 
@@ -621,7 +613,6 @@ public class PhaseManager : MonoBehaviour
 		// Async-PvP: retry username registration if the player deferred the first prompt (plan: plans/plan-username-registration-panel-2026-09-04.md)
 		UsernameRegistrationPanel.RaiseIfNeeded();
 		
-		// change phase
 		currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Shop;
 	}
 

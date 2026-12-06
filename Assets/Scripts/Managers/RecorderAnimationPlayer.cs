@@ -305,8 +305,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 			}
 		}
 
-		// Pre-scan to mark StatusEffectChange requests that should defer display commit
-		// until their corresponding StatusEffectProjectile animation completes
 		MarkDeferredDisplayCommits(recorder);
 
 		// Play all remaining requests of this effect instance sequentially.
@@ -369,8 +367,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 			}
 		}
 
-		// Decrement pending count for this recorder's source card. When the last recorder
-		// for a held source card finishes, slot the card back in.
 		if (recorder.cardObject != null && _sourceCardPendingCounts.ContainsKey(recorder.cardObject))
 		{
 			_sourceCardPendingCounts[recorder.cardObject]--;
@@ -394,9 +390,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 		_currentRecorder = previousRecorder;
 	}
 
-	/// <summary>
-	/// Helper to get the CardPhysObjScript for a logical card via the current visuals.
-	/// </summary>
 	private CardPhysObjScript GetPhysicalCardScript(GameObject logicalCard)
 	{
 		if (logicalCard == null || CombatManager.Me == null) return null;
@@ -407,9 +400,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 		return physicalCard.GetComponent<CardPhysObjScript>();
 	}
 
-	/// <summary>
-	/// Return true if the recorder contains an Attack animation request.
-	/// </summary>
 	private bool HasAttackRequest(EffectRecorder recorder)
 	{
 		if (recorder == null || recorder.animationRequests == null) return false;
@@ -456,9 +446,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 	}
 
 
-	/// <summary>
-	/// Play emphasize animation (scale up then back to original) on the card that triggered the effect.
-	/// </summary>
 	private IEnumerator PlayEmphasizeAnimation(GameObject logicalCard)
 	{		if (logicalCard == null) yield break;
 		if (CombatManager.Me == null) yield break;
@@ -570,10 +557,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 		TestManager.Log("[RecorderAnimationPlayer] PlayOffRevealPopupCoroutine END card=" + logicalCard.name + " time=" + Time.time);
 	}
 
-	/// <summary>
-	/// Slot the source card back into the deck after its popup feedback (emphasize/shake) has
-	/// finished playing.
-	/// </summary>
 	private IEnumerator SlotInSourceCardCoroutine(GameObject logicalCard)
 	{
 		if (logicalCard == null) yield break;
@@ -587,11 +570,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 		yield return new WaitUntil(() => slotInDone);
 	}
 
-	/// <summary>
-	/// Pre-scan a recorder's animation requests to mark StatusEffectChange requests
-	/// that should defer their display commit until the corresponding
-	/// StatusEffectProjectile animation completes.
-	/// </summary>
 	private void MarkDeferredDisplayCommits(EffectRecorder recorder)
 	{
 		if (recorder == null || recorder.animationRequests == null) return;
@@ -625,7 +603,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 
 		if (projectileTargets.Count == 0) return;
 
-		// Mark StatusEffectChange requests whose target will receive a projectile
 		foreach (var req in recorder.animationRequests)
 		{
 			if (req == null || req.type != AnimationRequestType.StatusEffectChange) continue;
@@ -680,7 +657,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 	{
 		if (recorder == null || recorder.animationRequests == null || projectileRequest == null) return;
 
-		// Collect all cards involved in this projectile request.
 		var involvedCards = new HashSet<GameObject>();
 		if (projectileRequest.attackerCard != null)
 			involvedCards.Add(projectileRequest.attackerCard);
@@ -850,9 +826,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 		}
 	}
 
-	/// <summary>
-	/// Recursively collect all EffectRecorders in the recorder tree (depth-first).
-	/// </summary>
 	private void CollectAllRecorders(EffectRecorder recorder, List<EffectRecorder> result)
 	{
 		if (recorder == null) return;
@@ -867,11 +840,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 		}
 	}
 
-	/// <summary>
-	/// Pre-scan the entire recorder tree and count how many recorders reference each
-	/// source card. This lets slot-in be deferred until the last recorder for that card
-	/// finishes, keeping the card at the popup peak across multiple recorders.
-	/// </summary>
 	private void ComputeSourceCardPendingCounts(List<GameObject> rootRecorders)
 	{
 		_sourceCardPendingCounts.Clear();
@@ -945,7 +913,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 		var visuals = CombatManager.Me.visuals;
 		if (visuals == null) yield break;
 
-		// Diagnostic log: report whether key referenced objects are alive before playing this request.
 		string targetState = "n/a";
 		if (request.targetCard != null) targetState = request.targetCard.name + "(alive)";
 		else if (request.targetCards != null) targetState = "batch[" + request.targetCards.Count + "]";
@@ -999,7 +966,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 			}
 			case AnimationRequestType.MoveToBottomBatch:
 			{
-				// Debug.Log("[RecorderAnimationPlayer] MoveToBottomBatch START targetCards=" + (request.targetCards != null ? request.targetCards.Count : 0) + " snapshot=" + (request.targetIndices != null ? string.Join(",", request.targetIndices) : "null") + " snapshotDeckSize=" + request.snapshotDeckSize);
 				visuals.ApplyAnimationResult(request);
 				visuals.UpdateAllPhysicalCardTargets();
 				int completedCount = 0;
@@ -1014,19 +980,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 				int currentCount = CombatManager.Me != null ? CombatManager.Me.combinedDeckZone.Count : 0;
 				var combatUX = visuals as CombatUXManager;
 				int physCount = combatUX != null ? combatUX.physicalCardsInDeck.Count : 0;
-				// Debug.Log("[RecorderAnimationPlayer] MoveToBottomBatch deckCounts combined=" + currentCount + " physical=" + physCount);
-				// VISUAL-FIX(2026-08-29): Batch cards bleed text through each other at the shared arc apex
-				//   Cause:    Every batch card launched MoveCardToIndex at the same moment. With the
-				//             legacy showPos arc (shared x/y, z = (start.z + target.z) / 2), two batch
-				//             cards whose relative deck order reverses reach the apex at the SAME z,
-				//             fully overlap there, and the back card's text bleeds through the front card.
-				//   Fix:      Resolve every target index up front, then launch each card with (1) an
-				//             apex z offset ordered by final deck index (zOffset step per rank) and
-				//             (2) a per-card launch delay (CombatUXManager.batchMoveStagger).
-				//   Affects:  MoveToBottomBatch, MoveToTopBatch, CombatUXManager.MoveCardWithAnimation
-				//   Regress:  Bury 2+ cards in one batch (e.g. BuryNextXCards); mid-arc the batch cards
-				//             must stay strictly z-ordered with no text bleed-through, still land at
-				//             their actualPhysIndex deck slots, and complete exactly once per card.
 				int[] batchCorrectedIndex = new int[totalCount];
 				int[] batchActualPhysIndex = new int[totalCount];
 				int[] batchTargetIndex = new int[totalCount];
@@ -1089,7 +1042,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					}, apexZOffset, startDelay);
 				}
 				yield return new WaitUntil(() => completedCount >= filteredCount);
-				// Debug.Log("[RecorderAnimationPlayer] MoveToBottomBatch DONE");
 				break;
 			}
 			case AnimationRequestType.MoveToTop:
@@ -1106,7 +1058,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 			{
 				visuals.ApplyAnimationResult(request);
 				visuals.UpdateAllPhysicalCardTargets();
-				// Debug.Log("[RecorderAnimationPlayer] MoveToTopBatch START targetCards=" + (request.targetCards != null ? request.targetCards.Count : 0) + " snapshotDeckSize=" + request.snapshotDeckSize);
 				int completedCount = 0;
 				int totalCount = request.targetCards != null ? request.targetCards.Count : 0;
 				if (totalCount == 0) break;
@@ -1119,18 +1070,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 				int currentCount = CombatManager.Me != null ? CombatManager.Me.combinedDeckZone.Count : 0;
 				var combatUX = visuals as CombatUXManager;
 				int physCount = combatUX != null ? combatUX.physicalCardsInDeck.Count : 0;
-				// Debug.Log("[RecorderAnimationPlayer] MoveToTopBatch deckCounts combined=" + currentCount + " physical=" + physCount);
-				// VISUAL-FIX(2026-08-29): Batch cards bleed text through each other at the shared arc apex
-				//   Cause:    Same as MoveToBottomBatch: simultaneous launches converge on the shared
-				//             showPos apex with z = (start.z + target.z) / 2; order-reversing pairs
-				//             tie there and the back card's text bleeds through the front card.
-				//   Fix:      Resolve every target index up front, then launch each card with an apex
-				//             z offset ordered by final deck index + a per-card launch delay
-				//             (CombatUXManager.batchMoveStagger).
-				//   Affects:  MoveToTopBatch, CombatUXManager.MoveCardWithAnimation
-				//   Regress:  Stage 2+ cards in one batch; mid-arc the batch cards must stay strictly
-				//             z-ordered with no text bleed-through, still land at their actualPhysIndex
-				//             deck slots, and complete exactly once per card.
 				int[] batchCorrectedIndex = new int[totalCount];
 				int[] batchActualPhysIndex = new int[totalCount];
 				int[] batchTargetIndex = new int[totalCount];
@@ -1193,7 +1132,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					}, apexZOffset, startDelay);
 				}
 				yield return new WaitUntil(() => completedCount >= filteredCount);
-				// Debug.Log("[RecorderAnimationPlayer] MoveToTopBatch DONE");
 				break;
 			}
 			case AnimationRequestType.MoveToTopPopUpBatch:
@@ -1334,7 +1272,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					}
 					request.displayDeltaApplied = true;
 
-					// Refresh the attack print so the card face shows the committed value.
 					visuals.RefreshCardAttackDisplay(targetCardScript);
 				}
 
@@ -1350,7 +1287,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					break;
 				}
 
-				// Consume/transfer source cards update display as soon as the projectile spawns.
 				ApplySpawnDeltasForProjectile(_currentRecorder, request);
 
 				// VISUAL-FIX(2026-06-12): Support projectile flying to a custom world position
@@ -1411,7 +1347,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 						break;
 					}
 
-					// Single-source projectile to a custom world position.
 					bool customDone = false;
 					visuals.PlayStatusEffectProjectileToPosition(
 						request.attackerCard,
@@ -1423,7 +1358,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					);
 					yield return new WaitUntil(() => customDone);
 
-					// After projectile completes, apply deferred display deltas for the source/target card.
 					if (request.targetCard != null)
 					{
 						var targetCardScript = request.targetCard.GetComponent<CardScript>();
@@ -1485,7 +1419,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 				}
 
 				TestManager.Log("[RecorderAnimationPlayer] StatusEffectProjectile taking standard multi-target branch");
-				// Build target list: prefer batch list, fall back to single targetCard
 				var targetCardScripts = new List<CardScript>();
 				if (request.targetCards != null && request.targetCards.Count > 0)
 				{
@@ -1525,7 +1458,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 				);
 				yield return new WaitUntil(() => done);
 
-				// After projectile completes, apply deferred display deltas for all targets.
 				foreach (var targetCardScript in targetCardScripts)
 				{
 					if (targetCardScript != null)
@@ -1638,7 +1570,6 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 			}
 			case AnimationRequestType.Shuffle:
 			{
-				// Sync physical deck order before animation starts
 				visuals.ApplyAnimationResult(request);
 
 				bool done = false;

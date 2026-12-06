@@ -19,10 +19,6 @@ namespace DefaultNamespace.Effects
 			CheckShieldUpTarget_UppingSelfShield(amount);
 		}
 
-		/// <summary>
-		/// Based on ownerIntSO/enemyIntSO, increase own shield.
-		/// Uses ownerIntSO when this card belongs to the owner, otherwise enemyIntSO.
-		/// </summary>
 		public virtual void UpMyShield_BasedOnIntSO()
 		{
 			IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
@@ -33,17 +29,17 @@ namespace DefaultNamespace.Effects
 		}
 		private void CheckShieldUpTarget_UppingSelfShield(int shieldAmount)
 		{
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef) // player gave shield to player
+			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 			{
 				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]为" + GameColorPalette.Me.friendly.OpenTag + "你</color>提供了[" + GameColorPalette.Me.shield.OpenTag + (shieldAmount + shieldUpAmountAlter) + "</color>]层护盾");
-				GameEventStorage.me.onMyPlayerShieldUpped?.RaiseOwner(); // timepoint
-				GameEventStorage.me.onTheirPlayerShieldUpped?.RaiseOpponent(); // timepoint
+				GameEventStorage.me.onMyPlayerShieldUpped?.RaiseOwner();
+				GameEventStorage.me.onTheirPlayerShieldUpped?.RaiseOpponent();
 			}
-			else // enemy gave shield to enemy
+			else
 			{
 				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]为" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>提供了[" + GameColorPalette.Me.shield.OpenTag + (shieldAmount + shieldUpAmountAlter) + "</color>]层护盾");
-				GameEventStorage.me.onTheirPlayerShieldUpped?.RaiseOwner(); // timepoint
-				GameEventStorage.me.onMyPlayerShieldUpped?.RaiseOpponent(); // timepoint
+				GameEventStorage.me.onTheirPlayerShieldUpped?.RaiseOwner();
+				GameEventStorage.me.onMyPlayerShieldUpped?.RaiseOpponent();
 			}
 		}
 	}

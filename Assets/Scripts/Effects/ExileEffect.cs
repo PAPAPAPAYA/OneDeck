@@ -28,24 +28,18 @@ public class ExileEffect : EffectScript
 	[Tooltip("Serialized selector spec for selector mode. Parity locks forced per entry (appendix A.2): legacy Exile has NO minion filter, NO self exclusion and NO zone limits, so the base spec forces minionMode=Any + excludeSelf=false + zone=Anywhere; excludePassive is only true on the main/tag entries (Minion/WithTypeID entries never excluded passives). Predicate upgrades (creatureFilter/rarity/enhanced) read from the spec — neutral defaults equal legacy. ExileMyCardsWithTypeID's StringSO maps to typeIDFilter at flip time per §3.3.")]
 	public CardSelector targetSelector = new CardSelector();
 
-	/// <summary>
-	/// Get card owner's color tag (delegates to base palette-aware helper)
-	/// </summary>
 	private string GetCardColorTag(GameObject card)
 	{
 		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
 		return GetCardOwnerColor(cardStatus);
 	}
 
-	/// <summary>
-	/// Get current card's color tag
-	/// </summary>
 	private string GetMyCardColorTag()
 	{
 		return GetMyCardOwnerColor();
 	}
 
-	public void ExileSelf() // exile self from the deck
+	public void ExileSelf()
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
 		var cardsToExile = new List<GameObject> { myCard };
@@ -59,7 +53,6 @@ public class ExileEffect : EffectScript
 		var cardsToExile = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
 
-		// Filter: Own cards, exclude cards to skip
 		for (int i = cardsToExile.Count - 1; i >= 0; i--)
 		{
 			var card = cardsToExile[i];
@@ -81,7 +74,6 @@ public class ExileEffect : EffectScript
 		var cardsToExile = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
 
-		// Filter: Enemy cards, exclude cards to skip
 		for (int i = cardsToExile.Count - 1; i >= 0; i--)
 		{
 			var card = cardsToExile[i];
@@ -103,7 +95,6 @@ public class ExileEffect : EffectScript
 		var cardsToExile = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
 
-		// Filter: Exclude cards to skip
 		for (int i = cardsToExile.Count - 1; i >= 0; i--)
 		{
 			var card = cardsToExile[i];
@@ -125,7 +116,6 @@ public class ExileEffect : EffectScript
 		var cardsToExile = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
 
-		// Filter: Own cards with specified tag, exclude cards to skip
 		for (int i = cardsToExile.Count - 1; i >= 0; i--)
 		{
 			var card = cardsToExile[i];
@@ -150,7 +140,6 @@ public class ExileEffect : EffectScript
 		var cardsToExile = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
 
-		// Filter: Enemy cards with specified tag, exclude cards to skip
 		for (int i = cardsToExile.Count - 1; i >= 0; i--)
 		{
 			var card = cardsToExile[i];
@@ -175,7 +164,6 @@ public class ExileEffect : EffectScript
 		var cardsToExile = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
 
-		// Filter: With specified tag, exclude cards to skip
 		for (int i = cardsToExile.Count - 1; i >= 0; i--)
 		{
 			var card = cardsToExile[i];
@@ -196,7 +184,6 @@ public class ExileEffect : EffectScript
 		_combinedDeck = combatManager.combinedDeckZone;
 		var minions = new List<GameObject>();
 
-		// Filter: Own Minion cards
 		foreach (var card in _combinedDeck)
 		{
 			if (card == null) continue;
@@ -219,7 +206,6 @@ public class ExileEffect : EffectScript
 		_combinedDeck = combatManager.combinedDeckZone;
 		var minions = new List<GameObject>();
 
-		// Filter: Enemy Minion cards
 		foreach (var card in _combinedDeck)
 		{
 			if (card == null) continue;
@@ -236,10 +222,6 @@ public class ExileEffect : EffectScript
 		ExileChosenCards(minions, amount);
 	}
 
-	/// <summary>
-	/// Exile friendly cards matching the specified cardTypeID from cardTypeIDSO field.
-	/// </summary>
-	/// <param name="amount">Number of cards to exile</param>
 	public void ExileMyCardsWithTypeID(int amount)
 	{
 		if (useTargetSelector) { ExileCardsWithTypeIDViaSelector(amount); return; }
@@ -247,7 +229,6 @@ public class ExileEffect : EffectScript
 		var cardsToExile = new List<GameObject>();
 		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
 
-		// Filter: Own cards with matching cardTypeID, exclude cards to skip
 		for (int i = cardsToExile.Count - 1; i >= 0; i--)
 		{
 			var card = cardsToExile[i];
@@ -265,10 +246,6 @@ public class ExileEffect : EffectScript
 		ExileChosenCards(cardsToExile, amount);
 	}
 
-	/// <summary>
-	/// Based on ownerIntSO/enemyIntSO, exile friendly cards.
-	/// Uses ownerIntSO when this card belongs to the owner, otherwise enemyIntSO.
-	/// </summary>
 	public virtual void ExileMyCards_BasedOnIntSO()
 	{
 		IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
@@ -278,10 +255,6 @@ public class ExileEffect : EffectScript
 		ExileMyCards(intSO.value);
 	}
 
-	/// <summary>
-	/// Based on ownerIntSO/enemyIntSO, exile enemy cards.
-	/// Uses ownerIntSO when this card belongs to the owner, otherwise enemyIntSO.
-	/// </summary>
 	public virtual void ExileTheirCards_BasedOnIntSO()
 	{
 		IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
@@ -304,8 +277,8 @@ public class ExileEffect : EffectScript
 	{
 		var spec = targetSelector != null ? targetSelector.Clone() : new CardSelector();
 		spec.zone = CardSelector.SelectorZone.Anywhere;
-		spec.excludeSelf = false;      // legacy parity: no Exile entry ever excludes the source
-		spec.minionMode = CardSelector.SelectorMinion.Any; // legacy parity: main entries have no minion filter
+		spec.excludeSelf = false;
+		spec.minionMode = CardSelector.SelectorMinion.Any;
 		spec.excludeBottomSlot = false;
 		spec.excludeTopSlot = false;
 		spec.includeRevealZone = false;
@@ -359,7 +332,6 @@ public class ExileEffect : EffectScript
 
 		string myColor = GetMyCardColorTag();
 		var exiledCards = new List<GameObject>();
-		// Debug.Log("[ExileEffect] ExileChosenCards START. revealZone=" + (combatManager.revealZone != null ? combatManager.revealZone.name : "null") + " combinedDeckCount=" + combatManager.combinedDeckZone.Count);
 
 		for (var i = 0; i < amount; i++)
 		{
@@ -375,7 +347,6 @@ public class ExileEffect : EffectScript
 			// (prevents the card from being put back into the deck on next click)
 			if (combatManager.revealZone == targetCard)
 			{
-				// Debug.Log("[ExileEffect] Setting revealZone to NULL because exiling revealed card " + targetCard.name);
 				combatManager.revealZone = null;
 			}
 
@@ -405,7 +376,6 @@ public class ExileEffect : EffectScript
 				// raises so every exile event sees the card it fires for.
 				combatManager.lastCardExiled = cardScript;
 
-				// 4.0 step-5: self-side exile count by causer side (RIFT_REAPER "每放逐1友方").
 				if (ValueTrackerManager.me != null)
 				{
 					if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
@@ -445,7 +415,6 @@ public class ExileEffect : EffectScript
 		//             GiveStatusEffect -> Exile on the same target.
 		//   Related:  PRD exile-effect-sync-removal-2026-06-19
 
-		// Capture animation requests
 		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder != null && exiledCards.Count > 0)
@@ -454,14 +423,12 @@ public class ExileEffect : EffectScript
 			{
 				bool isLast = (i == exiledCards.Count - 1);
 
-				// 1. Pop Up so player sees the card
 				recorder.animationRequests.Add(new AnimationRequest
 				{
 					type = AnimationRequestType.PopUp,
 					targetCard = exiledCards[i]
 				});
 
-				// 2. Destroy from the elevated position
 				recorder.animationRequests.Add(new AnimationRequest
 				{
 					type = AnimationRequestType.Destroy,

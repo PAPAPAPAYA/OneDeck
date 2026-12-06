@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// RELIC_RIFT_OVERRIDE engine (4.0 step-5): "被动：友方[信徒]效果变为：复活1敌方[诅咒]；放逐自身".
+/// RELIC_RIFT_OVERRIDE engine (4.0 step-5): "passive: friendly [believer] effects become: revive 1 enemy [curse]; exile itself".
 /// The believer token's reveal effect (original: ExileSelf + ReviveMyCards(1)) is intercepted
 /// here on the REVIVE half only: while the side's rift-override flag is armed (set by the
 /// passive card each shuffle) and the token belongs to that side, the token instead revives
@@ -10,9 +10,6 @@ using UnityEngine;
 /// </summary>
 public class RiftOverrideAwareReviveEffect : ReviveEffect
 {
-	/// <summary>
-	/// Replacement binding for the believer token's revive container: override-aware.
-	/// </summary>
 	public void FriendRiftRevealOrOverride()
 	{
 		if (IsSideOverrideActive())

@@ -48,7 +48,6 @@ public class CardFactory : MonoBehaviour
 	{
 		if (prefab == null)
 		{
-			// Debug.LogError("[CardFactory] prefab is null!");
 			return null;
 		}
 
@@ -65,7 +64,6 @@ public class CardFactory : MonoBehaviour
 		}
 		else
 		{
-			// Debug.LogWarning("[CardFactory] Instantiated card has no CardScript component: " + prefab.name);
 		}
 
 		return instance;
@@ -99,18 +97,15 @@ public class CardFactory : MonoBehaviour
 	public GameObject SpawnCardToDeck(GameObject prefab, PlayerStatusSO myStatus, PlayerStatusSO theirStatus,
 		Transform parent, int deckIndex = 0, bool triggerMinionEvent = false)
 	{
-		// 1. Create logical card
 		var cardInstance = CreateLogicalCard(prefab, myStatus, theirStatus, parent);
 		if (cardInstance == null) return null;
 
-		// 2. Add to combined deck
 		if (combatManager != null)
 		{
 			combatManager.combinedDeckZone.Insert(deckIndex, cardInstance);
 		}
 		else
 		{
-			// Debug.LogError("[CardFactory] combatManager is null — cannot add card to deck!");
 			return cardInstance;
 		}
 
@@ -121,10 +116,8 @@ public class CardFactory : MonoBehaviour
 		}
 		else
 		{
-			// Debug.LogWarning("[CardFactory] visuals is null — physical card was not created for " + cardInstance.name);
 		}
 
-		// 4. Trigger minion event
 		if (triggerMinionEvent)
 		{
 			var cardScript = cardInstance.GetComponent<CardScript>();
@@ -151,7 +144,6 @@ public class CardFactory : MonoBehaviour
 	{
 		if (combatManager == null)
 		{
-			// Debug.LogError("[CardFactory] combatManager is null!");
 			return null;
 		}
 

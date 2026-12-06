@@ -25,7 +25,6 @@ public class DeckSizeIncreaseEffect : EffectScript
 		myDeckSize.value += amount;
 		myDeckSize.value = Mathf.Clamp(myDeckSize.value, 1, maxDeckSize.value);
 
-		// Notify ShopUXManager to spawn new placeholder cards
 		ShopUXManager.Instance?.SpawnAdditionalEmptySpaces();
 	}
 }

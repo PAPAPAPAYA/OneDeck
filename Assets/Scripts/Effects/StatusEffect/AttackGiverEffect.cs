@@ -13,7 +13,7 @@ namespace DefaultNamespace.Effects
 	{
 		/// <summary>
 		/// Attack granting has no status-effect receive restrictions (no stacking limit and no
-		/// statusEffectToGive gate): any card may receive permanent attack. The 强化 target pool
+		/// statusEffectToGive gate): any card may receive permanent attack. The enhancement target pool
 		/// is shaped by PassesDamageFilter (IsCreature || HasAttackAttribute) / the target predicate, not by
 		/// CanReceiveStatusEffect — which would otherwise always reject cards when
 		/// statusEffectToGive is None (the field is meaningless for attack granting).
@@ -23,14 +23,11 @@ namespace DefaultNamespace.Effects
 			return true;
 		}
 
-		/// <summary>
-		/// Give permanent attack to this card itself.
-		/// </summary>
 		public virtual void GiveSelfAttack(int amount)
 		{
 			if (amount <= 0) return;
 			// Masked self (IgnoresAttackBuffs): ApplyAttackCore logs the immune line and
-			// returns false — skip the batch capture so nothing plays (2026-11-26).
+			// returns false — skip the batch capture so nothing plays.
 			if (ApplyAttackCore(myCardScript, amount, statusEffectParticlePrefab, particleYOffset))
 			{
 				CaptureBatchStatusEffectAnimation(new List<CardScript> { myCardScript }, amount);
@@ -38,10 +35,6 @@ namespace DefaultNamespace.Effects
 			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
-		/// <summary>
-		/// Double this card's own attack (e.g. UNFINISHED_ROBOT "翻倍自身攻击力").
-		/// Gains equal to its current attack, so later changes scale up too.
-		/// </summary>
 		public virtual void DoubleOwnAttack()
 		{
 			int currentAttack = myCardScript.GetAttack();
@@ -76,7 +69,7 @@ namespace DefaultNamespace.Effects
 				var targetCardScript = cardsToGiveTag[i].GetComponent<CardScript>();
 				if (ShouldSkipCard(targetCardScript) || !MatchesTargetFilter(targetCardScript, target) ||
 				    !PassesDamageFilter(targetCardScript) ||
-				    targetCardScript.IgnoresAttackBuffs) // masked cards are never grant targets (2026-11-26)
+				    targetCardScript.IgnoresAttackBuffs) // masked cards are never grant targets
 					cardsToGiveTag.RemoveAt(i);
 			}
 			if (cardsToGiveTag.Count <= 0) return;
@@ -100,9 +93,6 @@ namespace DefaultNamespace.Effects
 			CaptureBatchStatusEffectAnimation(targetCards, 1);
 		}
 
-		/// <summary>
-		/// Give permanent attack to all friendly cards (MARTYR "被埋葬:所有友方卡 +1 攻击力").
-		/// </summary>
 		public virtual void GiveAllFriendlyAttack(int amount)
 		{
 			if (amount <= 0) return;
@@ -123,7 +113,7 @@ namespace DefaultNamespace.Effects
 
 		/// <summary>
 		/// Give permanent attack to the friendly card with the lowest attack
-		/// (POWER_TRANSFER "给予 1 张友方[攻击者](最低攻击力)1 攻击力").
+		/// (POWER_TRANSFER "give 1 attack to the lowest-attack friendly [attacker]").
 		/// Only friendly cards with positive attack are eligible; ties are broken randomly.
 		/// </summary>
 		public virtual void GiveFriendlyCardWithMinAttack(int amount)
@@ -138,7 +128,7 @@ namespace DefaultNamespace.Effects
 				     PassesDamageFilter(c) &&
 				     c.myStatusRef == myCardScript.myStatusRef &&
 				     c.GetAttack() > 0 &&
-				     !c.IgnoresAttackBuffs && // masked cards are never grant targets (2026-11-26)
+				     !c.IgnoresAttackBuffs && // masked cards are never grant targets
 				     (includeSelf || c != myCardScript));
 			if (target == null) return;
 
@@ -147,10 +137,6 @@ namespace DefaultNamespace.Effects
 			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
-		/// <summary>
-		/// Give permanent attack to the last X cards in the combined deck (MAD_SCIENTIST,
-		/// CURSE_THIRST_ARCH_SUMMONER). Reads lastXCardsCount / statusEffectLayerCount.
-		/// </summary>
 		public virtual void GiveAttackToLastXCards()
 		{
 			if (lastXCardsCount <= 0 || statusEffectLayerCount <= 0) return;
@@ -182,7 +168,7 @@ namespace DefaultNamespace.Effects
 				var targetCardScript = targetCard.GetComponent<CardScript>();
 				if (ShouldSkipCard(targetCardScript)) continue;
 				if (!PassesDamageFilter(targetCardScript)) continue;
-				if (targetCardScript.IgnoresAttackBuffs) continue; // masked cards are never grant targets (2026-11-26)
+				if (targetCardScript.IgnoresAttackBuffs) continue; // masked cards are never grant targets
 				targetCards.Add(targetCardScript);
 				cardsGiven++;
 			}
@@ -197,20 +183,13 @@ namespace DefaultNamespace.Effects
 			CaptureBatchStatusEffectAnimation(targetCards, statusEffectLayerCount);
 		}
 
-		/// <summary>
-		/// Give permanent attack to X random friendly CREATURES (WAR_TRAINER, BLACKSMITH,
-		/// POWER_SURGE, SACRIFICIAL_SWORD — printed 强化N友方实体). Reads xFriendlyCount /
-		/// yFriendlyLayerCount. Creature-only: attack-holding Status curses are excluded
-		/// (2026-09-04 ruling).
-		/// </summary>
 		public virtual void GiveAttackToXFriendly()
 		{
 			if (xFriendlyCount <= 0 || yFriendlyLayerCount <= 0) return;
 
 			var friendlyCards = CollectFriendlyCards(filterCanReceive: true, includeSelf: includeSelf);
-			// Printed text is 强化N友方实体: a Status-type curse that already holds attack passes
-			// PassesDamageFilter's HasAttackAttribute branch but is not a 实体 (2026-09-02 type
-			// split) — the enhance pool must judge pure IsCreature (2026-09-04 ruling).
+			// Printed text is "Enhance N friendly creatures": a Status-type curse that already holds attack passes
+			// PassesDamageFilter's HasAttackAttribute branch but is not a creature — the enhance pool must judge pure IsCreature.
 			friendlyCards.RemoveAll(c => c == null || !c.IsCreature);
 			// Masked cards never receive attack growth — exclude them from the grant pool.
 			friendlyCards.RemoveAll(c => c.IgnoresAttackBuffs);
@@ -231,11 +210,6 @@ namespace DefaultNamespace.Effects
 			CaptureBatchStatusEffectAnimation(targetCards, yFriendlyLayerCount);
 		}
 
-		/// <summary>
-		/// Based on ownerIntSO/enemyIntSO, repeat N times: give 1 attack to one random
-		/// friendly creature (RIFT_REAPER 友方实体, CURSE_THIRST_SHAMAN) — reads the enemy
-		/// curse attack aggregate. Creature-only pool, same as GiveAttackToXFriendly.
-		/// </summary>
 		public virtual void GiveAttackToXFriendly_BasedOnIntSO()
 		{
 			IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
@@ -247,7 +221,7 @@ namespace DefaultNamespace.Effects
 			for (int i = 0; i < intSO.value; i++)
 			{
 				var friendlyCards = CollectFriendlyCards(filterCanReceive: true, includeSelf: includeSelf);
-				// Same creature-only enhance pool as GiveAttackToXFriendly (RIFT_REAPER 友方实体).
+				// Same creature-only enhance pool as GiveAttackToXFriendly (RIFT_REAPER friendly creatures).
 				friendlyCards.RemoveAll(c => c == null || !c.IsCreature);
 			// Masked cards never receive attack growth — exclude them from the grant pool.
 			friendlyCards.RemoveAll(c => c.IgnoresAttackBuffs);
@@ -285,7 +259,7 @@ namespace DefaultNamespace.Effects
 
 		/// <summary>
 		/// Give permanent attack to the card that most recently gained attack (WEAPON_SPIRIT
-		/// "被动：友方实体被强化时：强化1该实体" — the enhanced creature gets amplified).
+		/// "passive: when a friendly creature is enhanced: enhance that creature by 1" — the enhanced creature gets amplified).
 		/// Creatures only; the effect-chain loop guard blocks amplification re-triggers within
 		/// the same chain, so each external enhancement reaction fires exactly once.
 		/// </summary>
@@ -310,10 +284,6 @@ namespace DefaultNamespace.Effects
 			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
-		/// <summary>
-		/// Give attack to X random friendly cards based on ValueTrackerManager staged values
-		/// (ELDER_SORCERER — "本回合每置顶 1 张友方卡:给予 1 张友方卡 1 攻击力").
-		/// </summary>
 		public virtual void GiveAttackToXFriendly_BasedOnStaged(int layerCount)		{
 			if (layerCount <= 0) return;
 			if (ValueTrackerManager.me == null) return;
@@ -343,9 +313,9 @@ namespace DefaultNamespace.Effects
 
 		/// <summary>
 		/// Apply a THIS-ROUND attack modifier to every creature on both sides (WEAKENING_FIELD
-		/// "所有实体本回合攻击力-1"). Status-type curse cards are skipped naturally — they are not
-		/// creatures (2026-09-02 type split replaced the former curse-typeID exclusion). Uses
-		/// CardScript.ModifyAttackThisRound — this is not a 强化 grant, so no attack-gain events
+		/// "all creatures lose 1 attack this round"). Status-type curse cards are skipped naturally — they are not
+		/// creatures (the type system replaced the former curse-typeID exclusion). Uses
+		/// CardScript.ModifyAttackThisRound — this is not an enhancement grant, so no attack-gain events
 		/// fire (the round reset clears it). Method name kept: WEAKENING_FIELD.prefab binds it by
 		/// name via a serialized UnityEvent call.
 		/// </summary>

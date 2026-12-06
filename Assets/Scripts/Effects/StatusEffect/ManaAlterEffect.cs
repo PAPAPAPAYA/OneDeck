@@ -4,7 +4,6 @@ using DefaultNamespace.Effects;
 using DefaultNamespace.SOScripts;
 using UnityEngine;
 
-// mana: positive tag that can be stacked
 public class ManaAlterEffect : StatusEffectGiverEffect
 {
 	public void ConsumeMana(int amount)

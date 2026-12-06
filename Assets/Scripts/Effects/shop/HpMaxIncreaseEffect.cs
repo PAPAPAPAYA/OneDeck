@@ -1,11 +1,11 @@
 using UnityEngine;
 
 /// <summary>
-/// HP-max meter card effect (2026-12-05): each purchase adds <c>amount</c> max HP AND the same
+/// HP-max meter card effect: each purchase adds <c>amount</c> max HP AND the same
 /// amount to a run-persistent purchase-bonus counter, so the shop-entry formula
 /// (hpMaxOg + per-session growth + deck HP passives + purchases) reproduces the live max on
 /// every recompute. The card never enters the player deck: ShopManager.BuyFunc treats it as a
-/// self-exile meter card (no ceiling, repeatable, same family as 长夜 / 添龛).
+/// self-exile meter card (no ceiling, repeatable, same family as the other meter cards (deck-size / upgrade-cap)).
 /// </summary>
 public class HpMaxIncreaseEffect : EffectScript
 {
