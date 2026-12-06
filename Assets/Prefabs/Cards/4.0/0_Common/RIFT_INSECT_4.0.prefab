@@ -221,6 +221,8 @@ MonoBehaviour:
   cardDesc: "\u653B\u51FB;\u751F\u6210 <b>1</b> \u4FE1\u5F92"
   rarity: 0
   shopRollWeightMultiplier: 1
+  ownerCardFaceSprite: {fileID: 21300000, guid: fd248fc4f53c4e6aa0898683f659ff74, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: 97fd75ba82f540dcbdbbb5d84c2faa66, type: 3}
   takeUpSpace: 1
   isStartCard: 0
   isMinion: 0

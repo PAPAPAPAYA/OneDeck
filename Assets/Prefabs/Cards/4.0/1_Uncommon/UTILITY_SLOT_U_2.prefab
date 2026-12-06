@@ -51,6 +51,8 @@ MonoBehaviour:
     <b>1</b> \u5F20\u2726\u2726\u5361 "
   rarity: 1
   shopRollWeightMultiplier: 1
+  ownerCardFaceSprite: {fileID: 21300000, guid: 202fd8ba9f4b412f96c7fd91122acf15, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: da4893a3dcb14b90b280f0b14b39cc98, type: 3}
   physicalDeckCard: 1
   occupiesDeckSlot: 0
   isStartCard: 0

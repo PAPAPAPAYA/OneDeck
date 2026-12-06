@@ -55,6 +55,8 @@ MonoBehaviour:
     \u53CB\u65B9"
   rarity: 1
   shopRollWeightMultiplier: 1
+  ownerCardFaceSprite: {fileID: 21300000, guid: 464e5e9a8bc245afa36bff647c062357, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: 35e3e3a702d14758a8a89994e75eb2c9, type: 3}
   takeUpSpace: 1
   isStartCard: 0
   isMinion: 0

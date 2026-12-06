@@ -226,8 +226,8 @@ MonoBehaviour:
   cardDesc: "\u653B\u51FB;\u9057\u8A00:\u590D\u5236\u81EA\u8EAB"
   rarity: 2
   shopRollWeightMultiplier: 1
-  ownerCardFaceSprite: {fileID: 0}
-  opponentCardFaceSprite: {fileID: 21300000, guid: 6b6c13efdae9b004bb59dddd551ae0ab, type: 3}
+  ownerCardFaceSprite: {fileID: 21300000, guid: bfd91187526f4bc49fb359258ffbed71, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: 2da686c9746744e5a27720a4f8143461, type: 3}
   physicalDeckCard: 1
   occupiesDeckSlot: 1
   isStartCard: 0

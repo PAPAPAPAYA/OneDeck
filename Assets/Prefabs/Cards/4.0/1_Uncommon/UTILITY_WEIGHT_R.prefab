@@ -51,8 +51,8 @@ MonoBehaviour:
     <b>\xD72</b> "
   rarity: 1
   shopRollWeightMultiplier: 1
-  ownerCardFaceSprite: {fileID: 21300000, guid: c98706575b5f83b4198113a30d0df236, type: 3}
-  opponentCardFaceSprite: {fileID: 21300000, guid: 7806c1476b42898448844965558e3c18, type: 3}
+  ownerCardFaceSprite: {fileID: 21300000, guid: a429776a96d149078af353885999e260, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: fa7a647a411f47b29e91a4e1227897f6, type: 3}
   physicalDeckCard: 1
   occupiesDeckSlot: 0
   isStartCard: 0

@@ -229,6 +229,8 @@ MonoBehaviour:
     <b>1</b> \u53CB\u65B9\u5B9E\u4F53"
   rarity: 2
   shopRollWeightMultiplier: 1
+  ownerCardFaceSprite: {fileID: 21300000, guid: 39032e5f604842f4a7b2f9d6fe3d4487, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: 8164ed0de232458d8788d4c0027833fb, type: 3}
   takeUpSpace: 1
   isStartCard: 0
   isMinion: 0

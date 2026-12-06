@@ -238,6 +238,8 @@ MonoBehaviour:
     <b>+1</b>"
   rarity: 1
   shopRollWeightMultiplier: 1
+  ownerCardFaceSprite: {fileID: 21300000, guid: 38519520590e41308b8633efa81513aa, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: 254dbc5ba4ee4a68a5a4db448accb00a, type: 3}
   takeUpSpace: 1
   isStartCard: 0
   isMinion: 0

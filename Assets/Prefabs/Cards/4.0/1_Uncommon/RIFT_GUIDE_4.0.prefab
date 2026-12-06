@@ -180,6 +180,8 @@ MonoBehaviour:
     \u654C\u65B9\u73B0\u8C61"
   rarity: 1
   shopRollWeightMultiplier: 1
+  ownerCardFaceSprite: {fileID: 21300000, guid: 494da3ed3a534770a9350f566a0ff3a0, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: 3ac81b8459454e7b960173b577a3c509, type: 3}
   physicalDeckCard: 1
   occupiesDeckSlot: 1
   isStartCard: 0

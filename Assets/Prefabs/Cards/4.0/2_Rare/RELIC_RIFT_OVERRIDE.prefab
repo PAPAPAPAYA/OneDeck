@@ -134,8 +134,8 @@ MonoBehaviour:
     <b>1</b> \u654C\u65B9\u8BC5\u5492;\u653E\u9010\u81EA\u8EAB"
   rarity: 2
   shopRollWeightMultiplier: 1
-  ownerCardFaceSprite: {fileID: 21300000, guid: e984aebe99e95194fb1dea306c8329d4, type: 3}
-  opponentCardFaceSprite: {fileID: 21300000, guid: ab57141e9d45fa942b3a015975367db8, type: 3}
+  ownerCardFaceSprite: {fileID: 21300000, guid: 60014bbd762a472a9086d6b479f65f08, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: baddf755d4c54a6a958d056ceb993226, type: 3}
   physicalDeckCard: 1
   occupiesDeckSlot: 1
   isStartCard: 0

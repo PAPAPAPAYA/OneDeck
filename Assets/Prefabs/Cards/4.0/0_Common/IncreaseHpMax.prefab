@@ -130,6 +130,8 @@ MonoBehaviour:
   cardDesc: "\u8D2D\u4E70: \u751F\u547D\u503C\u4E0A\u9650 <b>+8</b>, \u653E\u9010\u81EA\u8EAB"
   rarity: 0
   shopRollWeightMultiplier: 1.5
+  ownerCardFaceSprite: {fileID: 21300000, guid: b54030d183844b6eb1f857136ed294e4, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: 052ffe5a2c924a4aa16bbda33e9781ab, type: 3}
   takeUpSpace: 0
   occupiesDeckSlot: 0
   isStartCard: 0

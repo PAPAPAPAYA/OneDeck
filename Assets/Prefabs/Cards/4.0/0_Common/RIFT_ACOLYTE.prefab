@@ -307,6 +307,8 @@ MonoBehaviour:
     \u4FE1\u5F92"
   rarity: 0
   shopRollWeightMultiplier: 1
+  ownerCardFaceSprite: {fileID: 21300000, guid: 1d5ffaf584054aefa9b3a4bbd756b004, type: 3}
+  opponentCardFaceSprite: {fileID: 21300000, guid: aef40583199c49898211be139f38de8c, type: 3}
   physicalDeckCard: 1
   occupiesDeckSlot: 1
   isStartCard: 0
