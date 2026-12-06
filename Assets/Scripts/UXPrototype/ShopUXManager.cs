@@ -42,6 +42,33 @@ public class ShopUXManager : MonoBehaviour
 	public Vector3 playerDeckPos;
 	public Transform playerDeckStartPos;
 
+	[Header("Utility Panel (right column)")]
+	[Tooltip("Origin slot (top-left card center) of the utility panel grid. The Upgrades panel sprite auto-fits around the spawned utility cards (ShopSectionPanels.FitPanel), so only this grid needs configuring. plans/plan-utility-panel-topright-2026-12-05.md")]
+	public Vector3 utilityPanelPos = new Vector3(5.8f, 4.0f, 0f);
+	[Tooltip("Grid columns inside the utility panel; rows wrap downward")]
+	public int utilityPanelColumns = 2;
+	[Tooltip("Column pitch inside the utility panel (world units)")]
+	public float utilityPanelXOffset = 2.9f;
+	[Tooltip("Row pitch inside the utility panel (world units)")]
+	public float utilityPanelYOffset = 4.4f;
+	[Tooltip("Uniform scale multiplier for utility cards inside the panel (capacity knob; 1 = full card size). Applied on spawn; retune in Play and re-enter the shop to rescale.")]
+	public float utilityPanelCardScale = 0.85f;
+
+	[Header("Utility Roll Feedback")]
+	[Tooltip("Master switch for the shop roll-feedback animations (plans/plan-utility-panel-topright-2026-12-05.md step 2): hit = emphasize, miss = combat-style custom shake, staggered per card.")]
+	public bool utilityRollFeedbackEnabled = true;
+	[Tooltip("Emphasize peak scale (combat PlayEmphasizeAnimation uses 1.2)")]
+	public float emphasizeScale = 1.2f;
+	[Tooltip("Emphasize half duration in seconds up AND down (combat uses 0.25 OutQuad each; shop plays unscaled)")]
+	public float emphasizeHalfDuration = 0.25f;
+	[Tooltip("Stagger between simultaneously triggering cards (seconds)")]
+	public float utilityFeedbackStagger = 0.1f;
+	[Tooltip("Entry playback: wait for the phase transition to end, capped at this many seconds (bypass path has no transition, so the cap doubles as the settle wait)")]
+	public float utilityRollFeedbackEntryDelay = 0.6f;
+	// Ticket that invalidates a pending playback coroutine whenever a newer one starts
+	// (entry call mid-stagger followed by a reroll must not keep playing stale outcomes).
+	private int _rollFeedbackTicket;
+
 	[Header("Duplicate Stacking")]
 	[Tooltip("Per-copy offset for stacked duplicate cards (negative x = left, positive y = up)")]
 	public Vector3 duplicateStackOffset = new Vector3(-0.12f, 0.12f, -0.02f);
@@ -144,11 +171,10 @@ public class ShopUXManager : MonoBehaviour
 		public TMP_FontAsset boldFont;
 	}
 
-	// Store instantiated physical cards for cleanup
 	private List<GameObject> _spawnedShopCards = new List<GameObject>();
 	private List<GameObject> _spawnedPlayerCards = new List<GameObject>();
-	// Owned utility passives (occupiesDeckSlot = false) rendered in the Upgrades panel row
-	// below the deck band (plan-shop-panels-port-2026-09-18 Task 5).
+	// Owned utility passives (occupiesDeckSlot = false) rendered in the right-column
+	// utility panel (ex deck-band trailing row, plans/plan-utility-panel-topright-2026-12-05.md).
 	private List<GameObject> _spawnedUtilityCards = new List<GameObject>();
 	// Persistent empty slots, one per deckSize grid slot, rendered behind the cards.
 	// Never consumed by buy/sell; only created on shop entry and deckSize increase.
@@ -166,60 +192,45 @@ public class ShopUXManager : MonoBehaviour
 	// per-frame by MilkShake Shaker, which would clobber any offset written directly.
 	private Transform _scrollTarget;
 
-	/// <summary>
-	/// Called when PhaseManager enters Shop Phase
-	/// Instantiate physical card prefab based on shopItems DeckSO
-	/// </summary>
 	public void InstantiateShopPhysCards()
 	{
-		// Clean up previously instantiated shop cards
 		ClearSpawnedShopCards();
 		
-		// Check if shopItems is empty
 		if (shopItems == null || shopItems.deck == null || shopItems.deck.Count == 0)
 		{
-			// Debug.LogWarning("[ShopUXManager] shopItems is empty or null!");
 			return;
 		}
 		
-		// Check if physicalCardPrefab is set
 		if (physicalCardPrefab == null)
 		{
-			// Debug.LogError("[ShopUXManager] physicalCardPrefab is not assigned!");
 			return;
 		}
 		
-		// Iterate through shopItems.deck to instantiate physical cards
 		for (int i = 0; i < shopItems.deck.Count; i++)
 		{
 			GameObject cardPrefab = shopItems.deck[i];
 			if (cardPrefab == null)
 			{
-				// Debug.LogWarning($"[ShopUXManager] Shop item at index {i} is null, skipping.");
 				continue;
 			}
 			
-			// Get CardScript component
 			CardScript cardScript = cardPrefab.GetComponent<CardScript>();
 			if (cardScript == null)
 			{
-				// Debug.LogWarning($"[ShopUXManager] Card prefab at index {i} does not have CardScript component!");
 				continue;
 			}
 			
 			Vector3 spawnPosition = GetShopItemSlotPosition(i);
 			
-			// Instantiate physical card (from start position, trigger DOTween entry animation)
 			Vector3 initialPosition = shopItemStartPos.position;
 			GameObject physicalCard = Instantiate(physicalCardPrefab, initialPosition, Quaternion.identity, spawnParent);
 			
-			// Get CardPhysObjScript and set cardImRepresenting and target position/scale
 			CardPhysObjScript physObjScript = physicalCard.GetComponent<CardPhysObjScript>();
 			physicalCard.AddComponent<ShopCardView>();
 			if (physObjScript != null)
 			{
 				physObjScript.cardImRepresenting = cardScript;
-				physObjScript.shopItemIndex = i; // Set shop item index
+				physObjScript.shopItemIndex = i;
 				physObjScript.SetPositionImmediate(initialPosition);
 				physObjScript.SetTargetPosition(spawnPosition);
 				physObjScript.SetScaleImmediate(Vector3.zero);
@@ -239,7 +250,6 @@ public class ShopUXManager : MonoBehaviour
 				physicalCard.transform.localScale = physCardSize;
 			}
 			
-			// Record instantiated card
 			_spawnedShopCards.Add(physicalCard);
 		}
 
@@ -268,9 +278,6 @@ public class ShopUXManager : MonoBehaviour
 		TestManager.Log("[ShopBoard] physical shelf=[" + string.Join(", ", ids) + "]");
 	}
 	
-	/// <summary>
-	/// Clean up all instantiated shop cards
-	/// </summary>
 	public void ClearSpawnedShopCards()
 	{
 		// The transition driver keeps the whole shop page alive while the camera travels away
@@ -286,9 +293,6 @@ public class ShopUXManager : MonoBehaviour
 		_spawnedShopCards.Clear();
 	}
 	
-	/// <summary>
-	/// Clean up all instantiated player deck cards
-	/// </summary>
 	public void ClearSpawnedPlayerCards()
 	{
 		if (PhaseTransitionDriver.OwnsDeckCards) return;
@@ -330,18 +334,12 @@ public class ShopUXManager : MonoBehaviour
 		return copy;
 	}
 	
-	/// <summary>
-	/// Clean up all instantiated physical cards (shop + player deck)
-	/// </summary>
 	public void ClearSpawnedCards()
 	{
 		ClearSpawnedShopCards();
 		ClearSpawnedPlayerCards();
 	}
 
-	/// <summary>
-	/// True when the duplicate-copies-share-slot rule is enabled (null-safe).
-	/// </summary>
 	private bool DuplicateStackingEnabled
 	{
 		get { return ShopManager.me != null && ShopManager.me.DuplicateCopiesShareSlot; }
@@ -349,7 +347,7 @@ public class ShopUXManager : MonoBehaviour
 
 	/// <summary>
 	/// Deck-grid membership of a card: slot-free cards (utility passives) render in the
-	/// Upgrades panel row; everything else occupies the deck grid. Null defaults to
+	/// right-column utility panel; everything else occupies the deck grid. Null defaults to
 	/// occupying (matches the pre-split behavior for unbound cards).
 	/// </summary>
 	private static bool OccupiesSlot(CardScript cardScript)
@@ -368,20 +366,53 @@ public class ShopUXManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// First grid index of the slot-free (utility) track. Utility passives do not consume
-	/// deck slots and render in the Upgrades panel row BELOW the deck band (2026-09-18
-	/// panels port), so their track starts on the first grid slot after the deck band
-	/// (the row after the last deckSize slot). Defensive fallback when deckSize is
-	/// unavailable: the end of the occupying track assigned so far.
+	/// Grid position for a utility panel slot index (right column, N-column wrap downward;
+	/// plans/plan-utility-panel-topright-2026-12-05.md step 1). Independent anchor - the
+	/// panel grid no longer trails the deck band, so the Upgrades panel sprite (auto-fitted
+	/// around these card centers by ShopSectionPanels.FitPanel) lives beside the shelf,
+	/// visible at shop entry and reroll when the roll feedback plays.
 	/// </summary>
-	private int GetUtilityZoneBaseSlot(int occupyingTrackEndSlot)
+	private Vector3 GetUtilityPanelSlotPosition(int slotIndex)
 	{
-		if (ShopManager.me != null && ShopManager.me.deckSize != null)
+		return ComputeUtilityPanelSlotPosition(utilityPanelPos, utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, slotIndex);
+	}
+
+	/// <summary>Pure panel-grid math (public for the EditMode tests; mirrors the DeckCascadeLayout testability precedent).</summary>
+	public static Vector3 ComputeUtilityPanelSlotPosition(Vector3 origin, int columns, float xOffset, float yOffset, int slotIndex)
+	{
+		int colCount = Mathf.Max(1, columns);
+		int row = slotIndex / colCount;
+		int col = slotIndex % colCount;
+		return origin + new Vector3(col * xOffset, -row * yOffset, 0f);
+	}
+
+	/// <summary>
+	/// Stable capable-first partition for the utility panel feed: cards that can play the
+	/// roll-feedback animation (UtilityShopBonus.IsRollFeedbackCapable) take the front slots
+	/// in original order, everything else keeps its original order behind them - so the
+	/// always-visible front of the panel holds exactly the cards the feedback animates, and
+	/// deterministic passives sink into the (accepted-overflow) back rows. Public for the
+	/// EditMode tests (no asmdef).
+	/// </summary>
+	public static List<GameObject> OrderUtilityCapableFirst(List<GameObject> cards)
+	{
+		List<GameObject> capable = new List<GameObject>();
+		List<GameObject> rest = new List<GameObject>();
+		foreach (GameObject card in cards)
 		{
-			int perRow = Mathf.Max(1, objPerRow);
-			return Mathf.CeilToInt((float)ShopManager.me.deckSize.value / perRow) * perRow;
+			if (card == null) continue;
+			var script = card.GetComponent<CardScript>();
+			if (script != null && UtilityShopBonus.IsRollFeedbackCapable(script))
+			{
+				capable.Add(card);
+			}
+			else
+			{
+				rest.Add(card);
+			}
 		}
-		return occupyingTrackEndSlot;
+		capable.AddRange(rest);
+		return capable;
 	}
 
 	// VISUAL-FIX(2026-09-10): The 4th shelf card (初魇 RaritySlotU first-board guarantee) fell off the
@@ -448,32 +479,40 @@ public class ShopUXManager : MonoBehaviour
 		public Vector3 Assign(string cardTypeID, bool occupiesDeckSlot, out bool isStackedCopy)
 		{
 			Track track = occupiesDeckSlot ? _occupyingTrack : _utilityTrack;
-			int baseSlot = occupiesDeckSlot ? 0 : _owner.GetUtilityZoneBaseSlot(_occupyingTrack.NextSlot);
 			isStackedCopy = false;
 			if (!_owner.DuplicateStackingEnabled || string.IsNullOrEmpty(cardTypeID))
 			{
-				return _owner.GetPlayerDeckSlotPosition(baseSlot + track.NextSlot++);
+				return SlotPosition(occupiesDeckSlot, track.NextSlot++);
 			}
 			int slot;
 			if (!track.SlotByType.TryGetValue(cardTypeID, out slot))
 			{
-				slot = baseSlot + track.NextSlot++;
+				slot = track.NextSlot++;
 				track.SlotByType[cardTypeID] = slot;
 				track.CopyCountByType[cardTypeID] = 0;
-				return _owner.GetPlayerDeckSlotPosition(slot);
+				return SlotPosition(occupiesDeckSlot, slot);
 			}
 			int copyIndex = Mathf.Min(track.CopyCountByType[cardTypeID] + 1, _owner.duplicateStackMaxOffsetCount);
 			track.CopyCountByType[cardTypeID] = copyIndex;
 			isStackedCopy = true;
-			return _owner.GetPlayerDeckSlotPosition(slot) + _owner.duplicateStackOffset * copyIndex;
+			return SlotPosition(occupiesDeckSlot, slot) + _owner.duplicateStackOffset * copyIndex;
+		}
+
+		/// <summary>Deck grid for occupying cards, right-column utility panel grid for slot-free ones.</summary>
+		private Vector3 SlotPosition(bool occupiesDeckSlot, int slotIndex)
+		{
+			return occupiesDeckSlot
+				? _owner.GetPlayerDeckSlotPosition(slotIndex)
+				: _owner.GetUtilityPanelSlotPosition(slotIndex);
 		}
 	}
 
 	/// <summary>
 	/// Recompute target positions for every player-deck card:
 	/// unique cardTypeIDs take grid slots, duplicates stack upper-left.
-	/// Slot-free cards (occupiesDeckSlot = false) land on the utility track in the
-	/// Upgrades panel row below the deck band (see StackSlotAssigner).
+	/// Slot-free cards (occupiesDeckSlot = false) land on the right-column utility panel
+	/// grid (see StackSlotAssigner), fed capable-first so feedback-animating cards own the
+	/// always-visible front slots (plans/plan-utility-panel-topright-2026-12-05.md).
 	/// Empty slots are persistent background objects and never move.
 	/// Ends with a ShopSectionPanels refit (single choke point for panel layout).
 	/// </summary>
@@ -484,9 +523,10 @@ public class ShopUXManager : MonoBehaviour
 		{
 			RetargetDeckCard(card, assigner);
 		}
-		// Slot-free utility passives live in the Upgrades panel row (below the deck band);
-		// the shared assigner routes them to the utility track via occupiesDeckSlot = false.
-		foreach (var card in _spawnedUtilityCards)
+		// Slot-free utility passives live in the right-column utility panel; the shared
+		// assigner routes them to the utility track via occupiesDeckSlot = false, fed
+		// capable-first (stable) so the panel front slots hold the animating cards.
+		foreach (var card in OrderUtilityCapableFirst(_spawnedUtilityCards))
 		{
 			RetargetDeckCard(card, assigner);
 		}
@@ -660,108 +700,111 @@ public class ShopUXManager : MonoBehaviour
 		RelayoutDeckBand();
 	}
 
-	/// <summary>
-	/// Instantiate physical cards in player deck
-	/// Auto-wrap based on objPerRow, use yOffset for vertical offset per row
-	/// </summary>
 	public void InstantiatePlayerDeckPhysCards()
 	{
-		// Cleanup previously instantiated player deck cards
 		ClearSpawnedPlayerCards();
-		
-		// Check if playerDeck is null
+
 		if (playerDeck == null || playerDeck.deck == null)
 		{
-			// Debug.LogWarning("[ShopUXManager] playerDeck is null!");
 			return;
 		}
-		
-		// Check if physicalCardPrefab is set
+
 		if (physicalCardPrefab == null)
 		{
-			// Debug.LogError("[ShopUXManager] physicalCardPrefab is not assigned!");
+			// Debug.LogWarning("[ShopUXManager] physicalCardPrefab is not assigned!");
 			return;
 		}
-		
-		// Iterate through playerDeck.deck to instantiate physical cards
+
+		// Two passes over the deck: the assigner's tracks allocate independently, so pass
+		// order is cosmetic for the deck grid; the utility pass feeds its cards capable-first
+		// and the utility track allocates in feed order - the feed order IS the slot order.
 		var slotAssigner = new StackSlotAssigner(this);
 		for (int i = 0; i < playerDeck.deck.Count; i++)
 		{
 			GameObject cardPrefab = playerDeck.deck[i];
-			if (cardPrefab == null)
+			CardScript cardScript = cardPrefab != null ? cardPrefab.GetComponent<CardScript>() : null;
+			if (cardScript != null && cardScript.physicalDeckCard && cardScript.occupiesDeckSlot)
 			{
-				// Debug.LogWarning($"[ShopUXManager] Player deck card at index {i} is null, skipping.");
-				continue;
-			}
-			
-			// Get CardScript component
-			CardScript cardScript = cardPrefab.GetComponent<CardScript>();
-			if (cardScript == null)
-			{
-				// Debug.LogWarning($"[ShopUXManager] Card prefab at index {i} does not have CardScript component!");
-				continue;
-			}
-			
-			// Do not instantiate cards that are not physical deck cards
-			if (!cardScript.physicalDeckCard)
-			{
-				continue;
-			}
-			
-			// Calculate position: grid slot per unique cardTypeID (slot-free cards take the
-			// trailing utility track), duplicates stack upper-left when the toggle is on
-			Vector3 spawnPosition = slotAssigner.Assign(cardScript.cardTypeID, cardScript.occupiesDeckSlot, out bool isStackedCopy);
-			
-			// Instantiate physical card
-			Vector3 initialPosition = playerDeckStartPos != null ? playerDeckStartPos.position : CurrentDeckPos();
-			GameObject physicalCard = Instantiate(physicalCardPrefab, initialPosition, Quaternion.identity, spawnParent);
-			
-			// Get CardPhysObjScript and setup
-			CardPhysObjScript physObjScript = physicalCard.GetComponent<CardPhysObjScript>();
-			physicalCard.AddComponent<ShopCardView>();
-			// Stacked duplicate copies hide their price; only the base card of a stack shows it
-			SetPriceSuppressed(physicalCard, isStackedCopy);
-			if (physObjScript != null)
-			{
-				physObjScript.cardImRepresenting = cardScript;
-				physObjScript.SetPositionImmediate(initialPosition);
-				physObjScript.SetTargetPosition(spawnPosition);
-				physObjScript.SetScaleImmediate(Vector3.zero);
-				physObjScript.SetTargetScale(physCardSize);
-				
-				// VISUAL-FIX(2026-06-30): Shop cards show raw <dmg> placeholders instead of damage numbers
-				//   Cause:    ShopUXManager initialized cardDescPrint.text with raw cardDesc,
-				//             bypassing CardScript.GetCardDescForDisplay() used in combat
-				//   Affects:  ShopUXManager, CardPhysObjScript, CardScript
-				//   Regress:  Enter Shop phase and check that cards with <dmg> show numeric damage
-				//   Related:  GOBLIN_CHARGE_TEAM, any card with <dmg> or <dmg:key>
-				SetShopCardDescription(physObjScript, cardScript);
-			}
-			else
-			{
-				// Debug.LogWarning($"[ShopUXManager] Physical card prefab does not have CardPhysObjScript component!");
-				physicalCard.transform.localScale = physCardSize;
-			}
-			
-			// Record instantiated card: slot-free utility passives render in the Upgrades
-			// panel row below the deck band, not inside the deck grid.
-			if (cardScript.occupiesDeckSlot)
-			{
-				_spawnedPlayerCards.Add(physicalCard);
-			}
-			else
-			{
-				_spawnedUtilityCards.Add(physicalCard);
+				SpawnDeckCardInstance(cardPrefab, cardScript, slotAssigner);
 			}
 		}
-		
-		// Spawn persistent empty slots behind every grid slot (cards sit on top of them)
+
+		List<GameObject> utilityPrefabs = new List<GameObject>();
+		for (int i = 0; i < playerDeck.deck.Count; i++)
+		{
+			GameObject cardPrefab = playerDeck.deck[i];
+			CardScript cardScript = cardPrefab != null ? cardPrefab.GetComponent<CardScript>() : null;
+			if (cardScript != null && cardScript.physicalDeckCard && !cardScript.occupiesDeckSlot)
+			{
+				utilityPrefabs.Add(cardPrefab);
+			}
+		}
+		foreach (GameObject cardPrefab in OrderUtilityCapableFirst(utilityPrefabs))
+		{
+			SpawnDeckCardInstance(cardPrefab, cardPrefab.GetComponent<CardScript>(), slotAssigner);
+		}
+
 		if (ShopManager.me != null && ShopManager.me.deckSize != null && emptyCardSpacePrefab != null)
 		{
 			SpawnEmptySlots(_spawnedEmptySlots.Count, ShopManager.me.deckSize.value - _spawnedEmptySlots.Count, true);
 		}
+
+		// Entry roll feedback (plan-utility-panel-topright step 2): GenerateShopItems ran
+		// before this spawn (scene event order), so LastRollOutcomes is current; the coroutine
+		// waits out the phase transition (capped) before the staggered playback.
+		PlayUtilityRollFeedbackEntry(ShopManager.me != null ? ShopManager.me.LastRollOutcomes : null);
 	}
-	
+
+	/// <summary>
+	/// One deck-grid / utility-panel card instance: slot assignment, spawn flight from the
+	/// deck start position, price suppression for stacked duplicates, panel scale for
+	/// slot-free cards. Guards (null prefab / missing CardScript / non-physical) skip.
+	/// </summary>
+	private void SpawnDeckCardInstance(GameObject cardPrefab, CardScript cardScript, StackSlotAssigner assigner)
+	{
+		if (cardPrefab == null || cardScript == null || !cardScript.physicalDeckCard) return;
+
+		Vector3 spawnPosition = assigner.Assign(cardScript.cardTypeID, cardScript.occupiesDeckSlot, out bool isStackedCopy);
+
+		Vector3 initialPosition = playerDeckStartPos != null ? playerDeckStartPos.position : CurrentDeckPos();
+		GameObject physicalCard = Instantiate(physicalCardPrefab, initialPosition, Quaternion.identity, spawnParent);
+
+		CardPhysObjScript physObjScript = physicalCard.GetComponent<CardPhysObjScript>();
+		physicalCard.AddComponent<ShopCardView>();
+		// Stacked duplicate copies hide their price; only the base card of a stack shows it
+		SetPriceSuppressed(physicalCard, isStackedCopy);
+		Vector3 targetScale = physCardSize * (cardScript.occupiesDeckSlot ? 1f : utilityPanelCardScale);
+		if (physObjScript != null)
+		{
+			physObjScript.cardImRepresenting = cardScript;
+			physObjScript.SetPositionImmediate(initialPosition);
+			physObjScript.SetTargetPosition(spawnPosition);
+			physObjScript.SetScaleImmediate(Vector3.zero);
+			physObjScript.SetTargetScale(targetScale);
+
+			// VISUAL-FIX(2026-06-30): Shop cards show raw <dmg> placeholders instead of damage numbers
+			//   Cause:    ShopUXManager initialized cardDescPrint.text with raw cardDesc,
+			//             bypassing CardScript.GetCardDescForDisplay() used in combat
+			//   Affects:  ShopUXManager, CardPhysObjScript, CardScript
+			//   Regress:  Enter Shop phase and check that cards with <dmg> show numeric damage
+			//   Related:  GOBLIN_CHARGE_TEAM, any card with <dmg> or <dmg:key>
+			SetShopCardDescription(physObjScript, cardScript);
+		}
+		else
+		{
+			physicalCard.transform.localScale = targetScale;
+		}
+
+		if (cardScript.occupiesDeckSlot)
+		{
+			_spawnedPlayerCards.Add(physicalCard);
+		}
+		else
+		{
+			_spawnedUtilityCards.Add(physicalCard);
+		}
+	}
+
 	private void Start()
 	{
 		ShopChrome.Bootstrap(hudPagePrefab);
@@ -863,9 +906,6 @@ public class ShopUXManager : MonoBehaviour
 		return lowestY;
 	}
 
-	/// <summary>
-	/// Handle mouse wheel control of camera up/down movement
-	/// </summary>
 	private void HandleCameraScroll()
 	{
 		if (!enableCameraScroll || _mainCamera == null || _scrollTarget == null)
@@ -903,7 +943,6 @@ public class ShopUXManager : MonoBehaviour
 		if (_enlargedScrollScratch.Count > 0 && blockScrollWhileEnlarged)
 			return;
 		
-		// Calculate new Y position
 		float minYOffset = useDynamicScrollBounds ? ComputeDynamicMinY() : cameraMinY;
 		Vector3 cameraPos = _scrollTarget.position;
 		// Wheel up (positive input) moves the camera up toward the shop row; wheel down dives into the deck
@@ -924,9 +963,6 @@ public class ShopUXManager : MonoBehaviour
 		_scrollTarget.position = cameraPos;
 	}
 	
-	/// <summary>
-	/// Reset camera position to initial Y
-	/// </summary>
 	public void ResetCameraPosition()
 	{
 		if (_scrollTarget == null) return;
@@ -993,19 +1029,10 @@ public class ShopUXManager : MonoBehaviour
 		}
 	}
 	
-	/// <summary>
-	/// Call this method after player purchases a card
-	/// 1. Move the purchased card to the next free player-deck grid slot
-	/// 2. Update _spawnedShopCards and _spawnedPlayerCards
-	/// (empty slots are persistent background objects and are not consumed)
-	/// </summary>
-	/// <param name="purchasedCardIndex">Index of purchased shop card in _spawnedShopCards</param>
 	public void OnCardPurchased(int purchasedCardIndex)
 	{
-		// 1. Get purchased card
 		if (purchasedCardIndex < 0 || purchasedCardIndex >= _spawnedShopCards.Count)
 		{
-			// Debug.LogWarning($"[ShopUXManager] Invalid purchased card index: {purchasedCardIndex}");
 			return;
 		}
 		
@@ -1017,13 +1044,10 @@ public class ShopUXManager : MonoBehaviour
 		// the target from here — end the lift without writing the target back.
 		purchasedCard.GetComponent<ShopCardView>()?.NotifyTargetTaken();
 		
-		// 2. Check if card is a physical deck card
 		if (cardScript != null && !cardScript.physicalDeckCard)
 		{
-			// If not physical, remove directly from _spawnedShopCards and destroy
 			RemoveFromShopCards(purchasedCardIndex);
 			Destroy(purchasedCard);
-			// Debug.Log($"[ShopUXManager] Card purchased (non-physical), destroyed immediately");
 			return;
 		}
 		
@@ -1034,32 +1058,25 @@ public class ShopUXManager : MonoBehaviour
 			RemoveFromShopCards(purchasedCardIndex);
 			if (purchasedCardPhys != null)
 			{
-				// Clear shopItemIndex, mark as no longer a shop item
 				purchasedCardPhys.shopItemIndex = -1;
 			}
 
-			// Utility passives (slot-free) join the Upgrades row instead of the deck grid.
 			List<GameObject> targetList = OccupiesSlot(cardScript) ? _spawnedPlayerCards : _spawnedUtilityCards;
 			int lastCopyIndex = FindLastPlayerCardIndexOfType(cardScript.cardTypeID);
 			if (lastCopyIndex >= 0)
 			{
-				// Stack onto the existing copies
 				targetList.Insert(lastCopyIndex + 1, purchasedCard);
 			}
 			else
 			{
-				// First copy of its type: takes the next free grid slot via RelayoutPlayerDeckCards
 				targetList.Add(purchasedCard);
 			}
 			RelayoutPlayerDeckCards();
 			return;
 		}
 
-		// 4. Remove from _spawnedShopCards
 		RemoveFromShopCards(purchasedCardIndex);
 
-		// 5. Add to player deck; the next free grid slot comes from RelayoutPlayerDeckCards
-		// (empty slots are persistent background objects, nothing to consume)
 		if (OccupiesSlot(cardScript))
 		{
 			_spawnedPlayerCards.Add(purchasedCard);
@@ -1069,7 +1086,6 @@ public class ShopUXManager : MonoBehaviour
 			_spawnedUtilityCards.Add(purchasedCard);
 		}
 
-		// Clear shopItemIndex, mark as no longer a shop item
 		if (purchasedCardPhys != null)
 		{
 			purchasedCardPhys.shopItemIndex = -1;
@@ -1078,20 +1094,10 @@ public class ShopUXManager : MonoBehaviour
 		RelayoutPlayerDeckCards();
 	}
 	
-	/// <summary>
-	/// Call this method after player sells a card
-	/// 1. Move sold card to shop start position
-	/// 2. Destroy after card reaches target position
-	/// 3. Compact remaining cards toward the first grid slots
-	/// (empty slots are persistent background objects, nothing to respawn)
-	/// </summary>
-	/// <param name="soldCardInstance">Sold physical card instance</param>
-	/// <param name="cardIndex">Original index of sold card in player deck</param>
 	public void OnCardSold(GameObject soldCardInstance, int cardIndex)
 	{
 		if (soldCardInstance == null) return;
 
-		// 1. Find the sold card: deck grid first, then the Upgrades row (utility passives).
 		int spawnedIndex = _spawnedPlayerCards.IndexOf(soldCardInstance);
 		List<GameObject> ownerList = _spawnedPlayerCards;
 		if (spawnedIndex < 0)
@@ -1101,8 +1107,6 @@ public class ShopUXManager : MonoBehaviour
 		}
 		if (spawnedIndex < 0)
 		{
-			// Debug.Log($"[ShopUXManager] Sold card not found in spawned card lists");
-			// Destroy directly
 			Destroy(soldCardInstance);
 			return;
 		}
@@ -1111,7 +1115,6 @@ public class ShopUXManager : MonoBehaviour
 		// target from here — end the lift without writing the target back.
 		soldCardInstance.GetComponent<ShopCardView>()?.NotifyTargetTaken();
 
-		// 2. Duplicate-slot rule: empty slots are persistent, so nothing is respawned
 		CardPhysObjScript soldCardPhys = soldCardInstance.GetComponent<CardPhysObjScript>();
 		if (DuplicateStackingEnabled)
 		{
@@ -1119,44 +1122,35 @@ public class ShopUXManager : MonoBehaviour
 
 			if (soldCardPhys != null)
 			{
-				// Set target position to shop start position (play sell animation)
 				Vector3 shopStartPosition = shopItemStartPos != null ? shopItemStartPos.position : shopItemPos;
 				soldCardPhys.SetTargetPosition(shopStartPosition);
-				soldCardPhys.SetTargetScale(Vector3.zero); // Scale down simultaneously
+				soldCardPhys.SetTargetScale(Vector3.zero);
 
-				// Start coroutine to destroy card after animation
 				StartCoroutine(DestroySoldCardAfterAnimation(soldCardInstance));
 			}
 			else
 			{
-				// If no CardPhysObjScript, destroy directly
 				Destroy(soldCardInstance);
 			}
 			RelayoutPlayerDeckCards();
 			return;
 		}
 
-		// 3. Remove from its owner list
 		ownerList.RemoveAt(spawnedIndex);
 
-		// 4. Set sold card's target position to shop start position (play sell animation)
 		if (soldCardPhys != null)
 		{
-			// Set target position to shop start position
 			Vector3 shopStartPosition = shopItemStartPos != null ? shopItemStartPos.position : shopItemPos;
 			soldCardPhys.SetTargetPosition(shopStartPosition);
-			soldCardPhys.SetTargetScale(Vector3.zero); // Scale down simultaneously
+			soldCardPhys.SetTargetScale(Vector3.zero);
 
-			// Start coroutine to destroy card after animation
 			StartCoroutine(DestroySoldCardAfterAnimation(soldCardInstance));
 		}
 		else
 		{
-			// If no CardPhysObjScript, destroy directly
 			Destroy(soldCardInstance);
 		}
 
-		// 5. Compact remaining cards toward the first grid slots
 		RelayoutPlayerDeckCards();
 	}
 	
@@ -1166,7 +1160,6 @@ public class ShopUXManager : MonoBehaviour
 	/// </summary>
 	private System.Collections.IEnumerator DestroySoldCardAfterAnimation(GameObject soldCard)
 	{
-		// Wait for animation to complete (using CardPhysObjScript's moveDuration, default 0.3s, add a buffer)
 		float waitTime = 0.35f;
 		if (soldCard != null)
 		{
@@ -1178,16 +1171,12 @@ public class ShopUXManager : MonoBehaviour
 		}
 		yield return new WaitForSeconds(waitTime);
 
-		// Destroy sold card
 		if (soldCard != null)
 		{
 			Destroy(soldCard);
 		}
 	}
 
-	/// <summary>
-	/// Called when deckSize increases: spawn persistent empty slots for the new grid slots.
-	/// </summary>
 	public void SpawnAdditionalEmptySpaces()
 	{
 		if (emptyCardSpacePrefab == null || ShopManager.me == null || ShopManager.me.deckSize == null)
@@ -1199,12 +1188,6 @@ public class ShopUXManager : MonoBehaviour
 		RelayoutPlayerDeckCards();
 	}
 
-	/// <summary>
-	/// Spawn persistent empty slots at grid slots [fromSlot, fromSlot + count), placed behind
-	/// the cards (emptySlotZOffset). With animate = true, each slot pops in place:
-	/// scale 0 -> overshoot -> normal size (Ease.OutBack), staggered per slot.
-	/// Slots never move and are never consumed by buy/sell.
-	/// </summary>
 	private void SpawnEmptySlots(int fromSlot, int count, bool animate)
 	{
 		if (emptyCardSpacePrefab == null || count <= 0) return;
@@ -1238,12 +1221,6 @@ public class ShopUXManager : MonoBehaviour
 		}
 	}
 
-	/// <summary>
-	/// Call this method when shop rerolls
-	/// 1. Existing shop cards flip face-down in place (plan-shop-reroll-flip-2026-09-30)
-	/// 2. Swap the board after the flip-down lands, spawn new cards face-down in place,
-	///    then flip them face-up staggered
-	/// </summary>
 	public void OnReroll()
 	{
 		// DIAG-LOG(2026-08-08): tracing why the shop Reroll button may appear dead
@@ -1252,10 +1229,8 @@ public class ShopUXManager : MonoBehaviour
 		// reroll button until the new board has spawned — a queued second click can't roll twice.
 		ShopInputGate.Block();
 		ShopSectionPanels.SetRerollRolling(true);
-		// 1. Flip existing shop cards face-down in place (no flight, no scale)
 		FlipShopCardsFaceDown();
 		
-		// 2. Start coroutine, wait for the flip-down to land then swap the board
 		StartCoroutine(SpawnNewShopCardsAfterDelay());
 	}
 	
@@ -1289,16 +1264,10 @@ public class ShopUXManager : MonoBehaviour
 		}
 	}
 	
-	/// <summary>
-	/// Coroutine: wait for the face-down flip to complete, destroy old cards, spawn the new
-	/// board face-down in place, then flip the new cards face-up staggered. Input stays
-	/// blocked until the last flip lands.
-	/// </summary>
 	private System.Collections.IEnumerator SpawnNewShopCardsAfterDelay()
 	{
 		// DIAG-LOG(2026-08-08): probe 1 - coroutine entered
 		TestManager.Log("[ShopButton] Coroutine entered. waitTime=" + ((_spawnedShopCards.Count > 0 && _spawnedShopCards[0] != null && _spawnedShopCards[0].GetComponent<CardPhysObjScript>() != null) ? rerollFlipDuration + rerollFlipHold : rerollFlipHold) + " timeScale=" + Time.timeScale);
-		// Wait for the face-down flip to land (skipped when the shelf was empty), plus the hold beat.
 		float waitTime = rerollFlipHold;
 		if (_spawnedShopCards.Count > 0 && _spawnedShopCards[0] != null
 			&& _spawnedShopCards[0].GetComponent<CardPhysObjScript>() != null)
@@ -1309,7 +1278,6 @@ public class ShopUXManager : MonoBehaviour
 		// DIAG-LOG(2026-08-08): probe 2 - past the wait
 		TestManager.Log("[ShopButton] Coroutine past WaitForSeconds. elapsed=" + Time.time);
 		
-		// Destroy old shop cards
 		foreach (var card in _spawnedShopCards)
 		{
 			if (card != null)
@@ -1319,13 +1287,15 @@ public class ShopUXManager : MonoBehaviour
 		}
 		_spawnedShopCards.Clear();
 		
-		// Generate new shop physical cards (face-down, born in place on their slots)
 		SpawnShopCardsInternal();
 		// DIAG-LOG(2026-08-08): tracing whether the reroll visual refresh completed
 		TestManager.Log("[ShopButton] Reroll visual refresh done. newCards=" + _spawnedShopCards.Count);
 		
 		// Flip the new cards face-up one by one; unblock only after the last flip lands.
 		yield return FlipSpawnedCardsFaceUpStaggered();
+		// Roll feedback lands with the new board (plan-utility-panel-topright step 2): the
+		// utility panel plays its hit/miss ripple right before input unblocks.
+		PlayUtilityRollFeedback(ShopManager.me != null ? ShopManager.me.LastRollOutcomes : null);
 		ShopInputGate.Unblock();
 		ShopSectionPanels.SetRerollRolling(false);
 	}
@@ -1353,42 +1323,29 @@ public class ShopUXManager : MonoBehaviour
 		yield return new WaitForSeconds(rerollFlipDuration);
 	}
 	
-	/// <summary>
-	/// Internal method: Generate shop physical cards based on current shopItems, born
-	/// face-down in place on their slots (reroll flip reveal, plan-shop-reroll-flip-2026-09-30)
-	/// (Don't clean list because it was cleaned before calling)
-	/// </summary>
 	private void SpawnShopCardsInternal()
 	{
-		// Check if shopItems is empty
 		if (shopItems == null || shopItems.deck == null || shopItems.deck.Count == 0)
 		{
-			// Debug.LogWarning("[ShopUXManager] shopItems is empty or null, cannot spawn new cards!");
 			return;
 		}
 		
-		// Check if physicalCardPrefab is set
 		if (physicalCardPrefab == null)
 		{
-			// Debug.LogError("[ShopUXManager] physicalCardPrefab is not assigned!");
 			return;
 		}
 		
-		// Iterate through shopItems.deck to instantiate physical cards
 		for (int i = 0; i < shopItems.deck.Count; i++)
 		{
 			GameObject cardPrefab = shopItems.deck[i];
 			if (cardPrefab == null)
 			{
-				// Debug.LogWarning($"[ShopUXManager] Shop item at index {i} is null, skipping.");
 				continue;
 			}
 			
-			// Get CardScript component
 			CardScript cardScript = cardPrefab.GetComponent<CardScript>();
 			if (cardScript == null)
 			{
-				// Debug.LogWarning($"[ShopUXManager] Card prefab at index {i} does not have CardScript component!");
 				continue;
 			}
 			
@@ -1398,7 +1355,6 @@ public class ShopUXManager : MonoBehaviour
 			// flight); the staggered face-up flip is driven by FlipSpawnedCardsFaceUpStaggered.
 			GameObject physicalCard = Instantiate(physicalCardPrefab, spawnPosition, Quaternion.identity, spawnParent);
 			
-			// Get CardPhysObjScript and setup
 			CardPhysObjScript physObjScript = physicalCard.GetComponent<CardPhysObjScript>();
 			physicalCard.AddComponent<ShopCardView>();
 			if (physObjScript != null)
@@ -1420,11 +1376,9 @@ public class ShopUXManager : MonoBehaviour
 			}
 			else
 			{
-				// Debug.LogWarning($"[ShopUXManager] Physical card prefab does not have CardPhysObjScript component!");
 				physicalCard.transform.localScale = physCardSize;
 			}
 			
-			// Record instantiated card
 			_spawnedShopCards.Add(physicalCard);
 		}
 		
@@ -1435,45 +1389,159 @@ public class ShopUXManager : MonoBehaviour
 		RelayoutDeckBand();
 		// Layout contract (plan-world-entity-shop-chrome): the shelf must stay below the chrome band.
 		ShopChrome.CheckShelfClearance(_spawnedShopCards);
-		// Debug.Log($"[ShopUXManager] Reroll complete, spawned {_spawnedShopCards.Count} new shop cards.");
 	}
 
-	/// <summary>
-	/// Sets the card description on a shop physical card, resolving dynamic &lt;dmg&gt; placeholders.
-	/// Centralizes the description initialization for all shop spawn paths.
-	/// </summary>
 	private void SetShopCardDescription(CardPhysObjScript physObjScript, CardScript cardScript)
 	{
 		if (physObjScript == null || physObjScript.cardDescPrint == null || cardScript == null) return;
 		physObjScript.cardDescPrint.text = cardScript.GetCardDescForDisplay();
 	}
 
-	/// <summary>
-	/// Plan step 5: emphasize pulse (combat-style 1.2x OutBack) on the player-deck physical
-	/// instance of a card, fired when a utility passive's effect (re)applies via the shop
-	/// recompute (buy). Payday-time application happens before deck instances exist, so there
-	/// is intentionally no pulse on shop entry.
-	/// </summary>
+	// VISUAL-FIX(2026-12-06): the buy-time utility pulse never played - two stacked causes.
+	//   Cause:    (1) PulseMatchingCard drove the motion through two SetTargetScale calls;
+	//             StartScaleTween (CardPhysObjScript.cs) KILLS the previous scale tween at
+	//             scheduling time, so the second call (back-to-base) killed the first
+	//             (scale-up) within the same frame and the card never moved. (2) BuyFunc
+	//             called PulsePlayerCard BEFORE OnCardPurchased, so the bought instance was
+	//             not yet in _spawnedUtilityCards and the cardImRepresenting scan found
+	//             nothing - utility passives are own-once, so there is no second-buy path
+	//             that could ever have had a target.
+	//   Affects:  ShopUXManager.PulsePlayerCard (rewrite: bare transform DOScale sequence in
+	//             combat-emphasize motion; call site moved after OnCardPurchased in BuyFunc);
+	//             PulseMatchingCard deleted.
+	//   Regress:  Buy a utility passive: its panel instance pops 1.2x OutQuad up+down (0.25s
+	//             per half, tunable); deterministic passives pulse on every purchase.
+	//   Related:  plans/plan-utility-panel-topright-2026-12-05.md step 2 (P1-4 audit fix)
 	public void PulsePlayerCard(CardScript cardScript)
 	{
-		if (cardScript == null) return;
-		if (PulseMatchingCard(_spawnedPlayerCards, cardScript)) return;
-		PulseMatchingCard(_spawnedUtilityCards, cardScript);
+		if (!utilityRollFeedbackEnabled || cardScript == null) return;
+		GameObject instance = ResolvePanelInstance(_spawnedUtilityCards, cardScript);
+		if (instance == null) instance = ResolvePanelInstance(_spawnedPlayerCards, cardScript);
+		if (instance == null) return;
+		PlayEmphasize(instance);
 	}
 
-	private static bool PulseMatchingCard(List<GameObject> cards, CardScript cardScript)
+	/// <summary>
+	/// Combat-identical emphasize motion (RecorderAnimationPlayer.PlayEmphasizeAnimation:
+	/// scale-only x1.2 OutQuad up + down; shop phase plays at authored speed). Bare transform
+	/// tween - TargetScale stays untouched, so an enlarge/restore captured mid-pulse keeps
+	/// its own base scale.
+	/// </summary>
+	private void PlayEmphasize(GameObject physicalCard)
 	{
-		foreach (var card in cards)
+		if (physicalCard == null) return;
+		Vector3 original = physicalCard.transform.localScale;
+		DG.Tweening.Sequence seq = DG.Tweening.DOTween.Sequence();
+		seq.Append(physicalCard.transform.DOScale(original * emphasizeScale, emphasizeHalfDuration).SetEase(DG.Tweening.Ease.OutQuad));
+		seq.Append(physicalCard.transform.DOScale(original, emphasizeHalfDuration).SetEase(DG.Tweening.Ease.OutQuad));
+	}
+
+	/// <summary>
+	/// Newest-instance resolver: scans BACK to front because freshly inserted/bought cards
+	/// are appended at the tail, so a duplicate purchase resolves to the card that actually
+	/// moved (12-06 audit P3). One contract for the buy pulse and the roll feedback.
+	/// </summary>
+	private static GameObject ResolvePanelInstance(List<GameObject> cards, CardScript cardScript)
+	{
+		if (cardScript == null) return null;
+		for (int i = cards.Count - 1; i >= 0; i--)
 		{
+			GameObject card = cards[i];
 			if (card == null) continue;
 			var phys = card.GetComponent<CardPhysObjScript>();
-			if (phys == null || phys.cardImRepresenting != cardScript) continue;
-
-			Vector3 baseScale = phys.TargetScale;
-			phys.SetTargetScale(baseScale * 1.2f, DG.Tweening.Ease.OutBack, 0.12f);
-			phys.SetTargetScale(baseScale, DG.Tweening.Ease.OutQuad, 0.13f, 0.13f);
-			return true;
+			if (phys != null && phys.cardImRepresenting == cardScript) return card;
 		}
-		return false;
+		return null;
+	}
+
+	/// <summary>Reroll playback hook: called as the new board lands (reroll coroutine, before input unblocks).</summary>
+	public void PlayUtilityRollFeedback(List<ShopBoardPipeline.RollOutcome> outcomes)
+	{
+		StartRollFeedback(outcomes, false);
+	}
+
+	/// <summary>
+	/// Shop-entry playback hook: waits for the phase transition to end, capped by
+	/// utilityRollFeedbackEntryDelay (the bypass path has no transition, so the cap doubles
+	/// as the settle wait) before the staggered playback starts.
+	/// </summary>
+	public void PlayUtilityRollFeedbackEntry(List<ShopBoardPipeline.RollOutcome> outcomes)
+	{
+		StartRollFeedback(outcomes, true);
+	}
+
+	private void StartRollFeedback(List<ShopBoardPipeline.RollOutcome> outcomes, bool fromEntry)
+	{
+		if (!utilityRollFeedbackEnabled || outcomes == null || outcomes.Count == 0) return;
+		_rollFeedbackTicket++;
+		StartCoroutine(PlayRollFeedbackRoutine(_rollFeedbackTicket, outcomes, fromEntry));
+	}
+
+	private System.Collections.IEnumerator PlayRollFeedbackRoutine(int ticket, List<ShopBoardPipeline.RollOutcome> outcomes, bool fromEntry)
+	{
+		if (fromEntry)
+		{
+			float waited = 0f;
+			while (PhaseTransitionDriver.IsTransitioning && waited < utilityRollFeedbackEntryDelay)
+			{
+				if (ticket != _rollFeedbackTicket) yield break;
+				waited += Time.deltaTime;
+				yield return null;
+			}
+		}
+
+		// Resolve outcome -> owned panel instance(s). Per-card outcomes (reserved/discount)
+		// match by sourceCardTypeId; per-kind sums (waves, extra slots) match every owned
+		// passive of the kind - they jointly own the one combined roll. The same instance
+		// resolving for two outcomes is deduped.
+		var plays = new List<(GameObject phys, bool fired)>();
+		var seen = new HashSet<GameObject>();
+		foreach (var outcome in outcomes)
+		{
+			if (outcome == null || !outcome.attempted) continue;
+			foreach (var card in _spawnedUtilityCards)
+			{
+				if (card == null) continue;
+				var phys = card.GetComponent<CardPhysObjScript>();
+				var script = phys != null ? phys.cardImRepresenting : null;
+				if (script == null) continue;
+				bool matches = outcome.sourceCardTypeId != null
+					? script.cardTypeID == outcome.sourceCardTypeId
+					: script.utilityKind == outcome.kind;
+				if (!matches) continue;
+				if (!seen.Add(card)) continue;
+				var view = card.GetComponent<ShopCardView>();
+				if (view != null && view.IsEnlarged) continue;
+				plays.Add((card, outcome.fired));
+			}
+		}
+		if (plays.Count == 0) yield break;
+
+		// Panel spatial order (top row first, left to right) so the stagger reads as a ripple.
+		plays.Sort((x, y) =>
+		{
+			Vector3 px = x.phys.GetComponent<CardPhysObjScript>().TargetPosition;
+			Vector3 py = y.phys.GetComponent<CardPhysObjScript>().TargetPosition;
+			int byY = py.y.CompareTo(px.y);
+			return byY != 0 ? byY : px.x.CompareTo(py.x);
+		});
+
+		for (int i = 0; i < plays.Count; i++)
+		{
+			if (ticket != _rollFeedbackTicket) yield break;
+			if (plays[i].fired)
+			{
+				PlayEmphasize(plays[i].phys);
+			}
+			else
+			{
+				var physScript = plays[i].phys.GetComponent<CardPhysObjScript>();
+				if (physScript != null) physScript.PlayCustomShake();
+			}
+			if (i < plays.Count - 1 && utilityFeedbackStagger > 0f)
+			{
+				yield return new WaitForSeconds(utilityFeedbackStagger);
+			}
+		}
 	}
 }

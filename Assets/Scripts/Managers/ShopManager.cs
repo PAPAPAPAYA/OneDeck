@@ -134,6 +134,14 @@ public class ShopManager : MonoBehaviour
 	/// <summary>True when the most recently generated board is a utility board (shop UX visual marker reads this).</summary>
 	public bool CurrentBoardIsUtility => _currentBoardIsUtility;
 
+	/// <summary>
+	/// Roll attempts/resolves of the most recently generated board (pipeline waves/extra
+	/// slots/reserved + the board discounts appended by ApplyBoardDiscount). Read by the
+	/// shop UX roll feedback at its two playback hooks (shop entry + reroll landing);
+	/// plans/plan-utility-panel-topright-2026-12-05.md step 2.
+	/// </summary>
+	public List<ShopBoardPipeline.RollOutcome> LastRollOutcomes { get; private set; } = new List<ShopBoardPipeline.RollOutcome>();
+
 	[Tooltip("Store instantiated cards when purchased, destroy uniformly when exiting shop")]
 	private List<GameObject> _boughtCardInstances = new List<GameObject>();
 
@@ -345,15 +353,16 @@ public class ShopManager : MonoBehaviour
 		ShopChrome.RefreshIfActive();
 		ShopSectionPanels.RefreshIfActive();
 
-		// Plan step 5: emphasize pulse on the bought card's deck instance when a utility
-		// passive's effect (re)applies via the recompute (payday-time application happens
-		// before deck instances exist, so the pulse only fires on buy/sell).
+		// Utility passives: the panel instance only exists after OnCardPurchased inserts it,
+		// so the emphasize pulse must run AFTER that (the pre-insertion call was a no-op and
+		// its double SetTargetScale pattern self-killed the tween - see ShopUXManager
+		// PulsePlayerCard VISUAL-FIX). Deterministic passives pulse here on every (re)apply;
+		// probabilistic ones get the roll feedback instead.
+		ShopUXManager.Instance?.OnCardPurchased(itemIndex);
 		if (cardToBuyScript.isPassive && cardToBuyScript.utilityKind != EnumStorage.UtilityKind.None)
 		{
 			ShopUXManager.Instance?.PulsePlayerCard(cardToBuyScript);
 		}
-
-		ShopUXManager.Instance?.OnCardPurchased(itemIndex);
 	}
 	public void SellFunc(int cardIndex, GameObject physicalCardInstance = null)
 	{
@@ -483,6 +492,7 @@ public class ShopManager : MonoBehaviour
 			Rng.Channel(RngChannel.Shop),
 			upgradeCapAtCeiling);
 		_currentBoardIsUtility = board.isUtilityBoard;
+		LastRollOutcomes = board.rollOutcomes;
 
 		foreach (var card in board.cards)
 		{
@@ -626,7 +636,10 @@ public class ShopManager : MonoBehaviour
 	{
 		_boardDiscounts.Clear();
 		if (_utilityBonus == null || currentShopItemDeckRef == null) return;
-		int percentOff = UtilityShopBonus.RollBoardDiscountOffPercent(_utilityBonus, Rng.Channel(RngChannel.Shop));
+		// Discount outcomes join the pipeline's list so the shop roll feedback sees one
+		// merged attempt record per board (plan-utility-panel-topright step 2).
+		if (LastRollOutcomes == null) LastRollOutcomes = new List<ShopBoardPipeline.RollOutcome>();
+		int percentOff = UtilityShopBonus.RollBoardDiscountOffPercent(_utilityBonus, Rng.Channel(RngChannel.Shop), LastRollOutcomes);
 		if (percentOff <= 0 || currentShopItemDeckRef.deck.Count == 0) return;
 		int index = Rng.Next(RngChannel.Shop, currentShopItemDeckRef.deck.Count);
 		var script = currentShopItemDeckRef.deck[index] != null ? currentShopItemDeckRef.deck[index].GetComponent<CardScript>() : null;

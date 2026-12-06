@@ -954,6 +954,7 @@ MonoBehaviour:
   shopItemAmount: 3
   payCheck: {fileID: 11400000, guid: fe5315966a51f1645bb27607137ec573, type: 2}
   RerollPriceRef: {fileID: 11400000, guid: 089c6b4c114df4345af8c9fe57fccb57, type: 2}
+  rerollPriceStep: 1
   CommonPriceRef: {fileID: 11400000, guid: c113456951addca44a8d86642dffd44e, type: 2}
   UncommonPriceRef: {fileID: 11400000, guid: b7cd10ed5ca1ffe4da00c2590ace062e, type: 2}
   RarePriceRef: {fileID: 11400000, guid: e57676058a6a9344883c99c068362e4f, type: 2}
@@ -2642,11 +2643,21 @@ MonoBehaviour:
   physCardSize: {x: 0.8, y: 0.8, z: 0.8}
   spawnParent: {fileID: 423783302}
   shopItems: {fileID: 11400000, guid: 17439637f3a767d449065efc84c6e6ca, type: 2}
-  shopItemPos: {x: 0, y: -0.2, z: 0}
+  shopItemPos: {x: -3, y: -0.2, z: 0}
   shopItemStartPos: {fileID: 1870616910}
   playerDeck: {fileID: 11400000, guid: 1848b5e0c0f17294083067ba8feb5f94, type: 2}
-  playerDeckPos: {x: 0, y: -6.3, z: 0}
+  playerDeckPos: {x: -3, y: -6.3, z: 0}
   playerDeckStartPos: {fileID: 478120492}
+  utilityPanelPos: {x: 5.8, y: 4, z: 0}
+  utilityPanelColumns: 2
+  utilityPanelXOffset: 2.9
+  utilityPanelYOffset: 4.4
+  utilityPanelCardScale: 0.85
+  utilityRollFeedbackEnabled: 1
+  emphasizeScale: 1.2
+  emphasizeHalfDuration: 0.25
+  utilityFeedbackStagger: 0.1
+  utilityRollFeedbackEntryDelay: 0.6
   duplicateStackOffset: {x: -0.1, y: 0.1, z: 0.02}
   duplicateStackMaxOffsetCount: 5
   emptySlotZOffset: 0.1
@@ -3236,7 +3247,7 @@ Transform:
   m_GameObject: {fileID: 478120491}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -6, z: 0}
+  m_LocalPosition: {x: -3, y: -6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7786,6 +7797,7 @@ MonoBehaviour:
   pulseTargetAlpha: 0.55
   pulseHalfDuration: 0.45
   ghostMinDelta: 0.004
+  fillSettleOvershoot: 1
   shadowOffset: {x: 20, y: -20}
   shadowPadding: 0
   editModePreview: 1
@@ -9671,7 +9683,7 @@ Transform:
   m_GameObject: {fileID: 1870616909}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 6, z: 0}
+  m_LocalPosition: {x: -3, y: 6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

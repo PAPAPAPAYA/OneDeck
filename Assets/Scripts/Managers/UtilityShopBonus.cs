@@ -53,6 +53,8 @@ public static class UtilityShopBonus
 		public int chancePercent;
 		/// <summary>Percent of the card's price taken off; half price = 50. Sibling specs stack, clamped at 100.</summary>
 		public int percentOff;
+		/// <summary>Owned card this spec came from (one spec per owned card); feeds the roll-feedback outcome attribution.</summary>
+		public string sourceCardTypeId;
 	}
 
 	/// <summary>Fallback roll chance when a spec's chancePercent is unconfigured (0 or less).</summary>
@@ -73,6 +75,8 @@ public static class UtilityShopBonus
 		public bool wantsUtilityCard;
 		public int chancePercent;
 		public bool firstBoardOnly;
+		/// <summary>Owned card this spec came from (one spec per owned card); feeds the roll-feedback outcome attribution.</summary>
+		public string sourceCardTypeId;
 	}
 
 	/// <summary>
@@ -117,6 +121,7 @@ public static class UtilityShopBonus
 					{
 						chancePercent = script.utilityValue2,
 						percentOff = script.utilityValue,
+						sourceCardTypeId = script.cardTypeID,
 					});
 					break;
 				case EnumStorage.UtilityKind.OddsUtility:
@@ -131,6 +136,7 @@ public static class UtilityShopBonus
 							wantsUtilityCard = true,
 							chancePercent = 100,
 							firstBoardOnly = true,
+							sourceCardTypeId = script.cardTypeID,
 						});
 					}
 					else
@@ -140,6 +146,7 @@ public static class UtilityShopBonus
 							kind = EnumStorage.UtilityKind.OddsUtility,
 							wantsUtilityCard = true,
 							chancePercent = script.utilityValue,
+							sourceCardTypeId = script.cardTypeID,
 						});
 					}
 					break;
@@ -149,6 +156,7 @@ public static class UtilityShopBonus
 						kind = EnumStorage.UtilityKind.ReservedTag,
 						tag = script.reservedTag,
 						chancePercent = script.utilityValue2,
+						sourceCardTypeId = script.cardTypeID,
 					});
 					break;
 				case EnumStorage.UtilityKind.RerollCreatureWave:
@@ -180,6 +188,7 @@ public static class UtilityShopBonus
 			// utilityValue2 carries the per-board roll chance; unconfigured (0 or less, legacy
 			// cadence values included) falls back to the default at fire time.
 			chancePercent = script.utilityValue2,
+			sourceCardTypeId = script.cardTypeID,
 		};
 	}
 
@@ -206,14 +215,34 @@ public static class UtilityShopBonus
 	/// reroll) and returns the summed percent-off, clamped to [0, 100]. Pure: pass the injected
 	/// System.Random for determinism.
 	/// </summary>
-	public static int RollBoardDiscountOffPercent(Bonus bonus, System.Random rng)
+	/// <summary>
+	/// Rolls every board discount spec once (per generated board - initial board and every
+	/// reroll) and returns the summed percent-off, clamped to [0, 100]. Pure: pass the injected
+	/// System.Random for determinism. When <paramref name="outcomes"/> is non-null, each spec
+	/// with a genuinely probabilistic chance (effective in (0,100)) appends a
+	/// ShopBoardPipeline.RollOutcome (attempted=true, fired=hit) for the shop roll feedback -
+	/// the draws themselves are unchanged either way.
+	/// </summary>
+	public static int RollBoardDiscountOffPercent(Bonus bonus, System.Random rng, List<ShopBoardPipeline.RollOutcome> outcomes = null)
 	{
 		if (bonus == null || bonus.boardDiscounts == null || bonus.boardDiscounts.Count == 0 || rng == null) return 0;
 		int total = 0;
 		foreach (var spec in bonus.boardDiscounts)
 		{
 			if (spec == null) continue;
-			if (rng.NextDouble() * 100.0 < ChanceOrPercent(spec.chancePercent))
+			int effective = ChanceOrPercent(spec.chancePercent);
+			bool hit = rng.NextDouble() * 100.0 < effective;
+			if (outcomes != null && effective > 0 && effective < 100)
+			{
+				outcomes.Add(new ShopBoardPipeline.RollOutcome
+				{
+					kind = EnumStorage.UtilityKind.RerollDiscount,
+					sourceCardTypeId = spec.sourceCardTypeId,
+					attempted = true,
+					fired = hit,
+				});
+			}
+			if (hit)
 			{
 				total += Mathf.Clamp(spec.percentOff, 0, 100);
 			}
@@ -282,4 +311,51 @@ public static class UtilityShopBonus
 		return GetDeckSlotPrice(basePrice, priceStepPerPurchase, paidRerollsThisVisit);
 	}
 
+	/// <summary>
+	/// True when this utility passive can ever play the shop roll-feedback animation
+	/// (plans/plan-utility-panel-topright-2026-12-05.md step 1): the card carries a genuinely
+	/// probabilistic roll parameter, effective chance in (0,100). Judged PER CARD on purpose -
+	/// same-kind cards may differ (UTILITY_SLOT_U_1 at 25% animates, UTILITY_SLOT_U_2 at 100%
+	/// never does), so the panel sort puts every "can animate" card in the front slots.
+	/// Known per-card approximation of the summed per-kind rolls: two same-kind cards at
+	/// 60%+60% clamp to a guaranteed hit (never recorded, never animates) while both still
+	/// sort as capable - accepted, the front-slot patch prefers "can animate" over "will
+	/// animate". Parameter mapping mirrors Compute's consumption exactly:
+	/// - RerollCreatureWave / RerollSpellWave: raw utilityValue (wave sums clamp at the roll
+	///   site; no ChanceOrPercent fallback applies per card).
+	/// - ShopOptionChance: utilityValue > 0 required (zero granted slots never roll,
+	///   ShopBoardPipeline chanceExtraSlots gate) plus ChanceOrPercent(utilityValue2).
+	/// - OddsUtility: utilityValue2 > 0 marks the deep form (board-0 guaranteed hit, no
+	///   per-board roll) -> false; the chance form reads UTILITY VALUE, not value2
+	///   (2026-12-06 audit), via ChanceOrPercent.
+	/// - ReservedTag / RaritySlotU / RaritySlotR / RerollDiscount: ChanceOrPercent(utilityValue2).
+	/// - Deterministic kinds (Income, FreeReroll, RarityWeight, HpMax, ShopOption, None): false.
+	/// </summary>
+	public static bool IsRollFeedbackCapable(CardScript script)
+	{
+		if (script == null || !script.isPassive) return false;
+		switch (script.utilityKind)
+		{
+			case EnumStorage.UtilityKind.RerollCreatureWave:
+			case EnumStorage.UtilityKind.RerollSpellWave:
+				return InRollRange(script.utilityValue);
+			case EnumStorage.UtilityKind.ShopOptionChance:
+				return script.utilityValue > 0 && InRollRange(ChanceOrPercent(script.utilityValue2));
+			case EnumStorage.UtilityKind.OddsUtility:
+				return script.utilityValue2 <= 0 && InRollRange(ChanceOrPercent(script.utilityValue));
+			case EnumStorage.UtilityKind.ReservedTag:
+			case EnumStorage.UtilityKind.RaritySlotU:
+			case EnumStorage.UtilityKind.RaritySlotR:
+			case EnumStorage.UtilityKind.RerollDiscount:
+				return InRollRange(ChanceOrPercent(script.utilityValue2));
+			default:
+				return false;
+		}
+	}
+
+	/// <summary>Genuinely probabilistic band shared by IsRollFeedbackCapable: exclusive of both ends.</summary>
+	private static bool InRollRange(int chancePercent)
+	{
+		return chancePercent > 0 && chancePercent < 100;
+	}
 }

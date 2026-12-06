@@ -36,6 +36,20 @@ public static class ShopBoardPipeline
 	{
 		public List<GameObject> cards = new List<GameObject>();
 		public bool isUtilityBoard;
+		/// <summary>Per-roll attempt/resolve record for the shop roll feedback (step 2 of
+		/// plan-utility-panel-topright-2026-12-05). Only genuinely probabilistic rolls appear
+		/// here (effective chance in (0,100)); the RNG draw sequence itself is unchanged.</summary>
+		public List<RollOutcome> rollOutcomes = new List<RollOutcome>();
+	}
+
+	/// <summary>One roll-site attempt. Per-card rolls (reserved/discount) carry
+	/// sourceCardTypeId; per-kind sums (waves, extra slots) leave it null.</summary>
+	public class RollOutcome
+	{
+		public EnumStorage.UtilityKind kind;
+		public string sourceCardTypeId;
+		public bool attempted;
+		public bool fired;
 	}
 
 	/// <param name="stagedChancePercent">Session-table utility board chance; negative = no config, use DefaultUtilityBoardChancePercent. Ignored in mixed mode.</param>
@@ -70,7 +84,7 @@ public static class ShopBoardPipeline
 		if (mixedPool)
 		{
 			mergedPool = MergePools(combatPool, utilityPool);
-			genericPool = bonus != null ? ApplyWaveFilters(mergedPool, bonus, rng) : mergedPool;
+			genericPool = bonus != null ? ApplyWaveFilters(mergedPool, bonus, rng, result.rollOutcomes) : mergedPool;
 		}
 		else
 		{
@@ -85,18 +99,27 @@ public static class ShopBoardPipeline
 			genericPool = result.isUtilityBoard ? utilityPool : combatPool;
 			if (!result.isUtilityBoard && bonus != null)
 			{
-				genericPool = ApplyWaveFilters(genericPool, bonus, rng);
+				genericPool = ApplyWaveFilters(genericPool, bonus, rng, result.rollOutcomes);
 			}
 		}
 
 		// Chance extra slots (ShopOptionChance): independent per-board roll - both board types,
 		// both modes - same probability model as reserved slots (no cadence, no pity; unconfigured
-		// chance 0 or less falls back to the default).
+		// chance 0 or less falls back to the default). Short-circuit preserved: zero granted
+		// slots means NO draw at all, hence no outcome either.
 		int chanceExtraSlots = 0;
-		if (bonus != null && bonus.extraBoardSlots > 0
-			&& rng.NextDouble() * 100.0 < UtilityShopBonus.ChanceOrPercent(bonus.extraBoardSlotsChancePercent))
+		if (bonus != null && bonus.extraBoardSlots > 0)
 		{
-			chanceExtraSlots = bonus.extraBoardSlots;
+			int extraChance = UtilityShopBonus.ChanceOrPercent(bonus.extraBoardSlotsChancePercent);
+			bool extraHit = rng.NextDouble() * 100.0 < extraChance;
+			if (extraChance > 0 && extraChance < 100)
+			{
+				result.rollOutcomes.Add(new RollOutcome { kind = EnumStorage.UtilityKind.ShopOptionChance, attempted = true, fired = extraHit });
+			}
+			if (extraHit)
+			{
+				chanceExtraSlots = bonus.extraBoardSlots;
+			}
 		}
 
 		// Weighted generic rolls. An empty pool yields fewer cards, never a crash.
@@ -111,27 +134,57 @@ public static class ShopBoardPipeline
 		// Reserved guarantee slots, appended last so they never displace generic slots.
 		// Rarity/tag candidates come from the CLASSIFIED board pool (board purity, 2026-09-02
 		// ruling); utility-card promises (ODDS forms) always draw from the utility pool; mixed
-		// mode draws everything from the merged pool.
+		// mode draws everything from the merged pool. RNG contract unchanged: one chance draw
+		// per non-firstBoardOnly spec (regardless of the chance value), zero draws for
+		// firstBoardOnly specs; the candidate pipeline runs only on a chance hit (or the
+		// board-0 guarantee). Outcomes recorded only for genuinely probabilistic specs.
 		if (bonus != null && bonus.reservedSlots != null)
 		{
 			foreach (var spec in bonus.reservedSlots)
 			{
-				if (spec == null || !ReservedSlotFires(spec, boardIndex, rng)) continue;
-				// Utility-card promises (ODDS forms) draw from the utility pool on any board -
-				// the combat pool only holds OddsUtility-kind cards, which would starve the
-				// guarantee. Everything else keeps the classified board pool (board purity).
-				List<GameObject> specPool = mixedPool
-					? mergedPool
-					: (spec.wantsUtilityCard ? utilityPool : (result.isUtilityBoard ? utilityPool : combatPool));
-				var candidate = RollReservedCandidate(specPool, spec, rng);
-				// Utility-board drought (small pool; utility passives are own-once): don't force
-				// the rarity/tag - fall back to a normal weighted roll of any utility card.
-				// Combat and mixed boards keep skip-on-empty (no utility board to backfill from).
-				if (candidate == null && !mixedPool && result.isUtilityBoard)
+				if (spec == null) continue;
+				bool chanceHit;
+				bool recordable = false;
+				if (spec.firstBoardOnly)
 				{
-					candidate = RollWeighted(utilityPool, weightOf, rng);
+					chanceHit = boardIndex == 0;
 				}
-				if (candidate != null) result.cards.Add(candidate);
+				else
+				{
+					int effective = UtilityShopBonus.ChanceOrPercent(spec.chancePercent);
+					chanceHit = rng.NextDouble() * 100.0 < effective;
+					recordable = effective > 0 && effective < 100;
+				}
+				GameObject candidate = null;
+				if (chanceHit)
+				{
+					// Utility-card promises (ODDS forms) draw from the utility pool on any board -
+					// the combat pool only holds OddsUtility-kind cards, which would starve the
+					// guarantee. Everything else keeps the classified board pool (board purity).
+					List<GameObject> specPool = mixedPool
+						? mergedPool
+						: (spec.wantsUtilityCard ? utilityPool : (result.isUtilityBoard ? utilityPool : combatPool));
+					candidate = RollReservedCandidate(specPool, spec, rng);
+					// Utility-board drought (small pool; utility passives are own-once): don't force
+					// the rarity/tag - fall back to a normal weighted roll of any utility card.
+					// Combat and mixed boards keep skip-on-empty (no utility board to backfill from).
+					if (candidate == null && !mixedPool && result.isUtilityBoard)
+					{
+						candidate = RollWeighted(utilityPool, weightOf, rng);
+					}
+					if (candidate != null) result.cards.Add(candidate);
+				}
+				// Misses record too - the missed attempt is exactly what the feedback shake plays.
+				if (recordable)
+				{
+					result.rollOutcomes.Add(new RollOutcome
+					{
+						kind = spec.kind,
+						sourceCardTypeId = spec.sourceCardTypeId,
+						attempted = true,
+						fired = candidate != null,
+					});
+				}
 			}
 		}
 
@@ -223,20 +276,35 @@ public static class ShopBoardPipeline
 
 	/// <summary>
 	/// Creature/spell wave roll. Both families held: creature is judged first and wins on a hit;
-	/// the spell wave is only rolled on a creature miss. An empty filtered pool falls back to the
-	/// unfiltered pool so a wave can never blank the shop.
+	/// the spell wave is only rolled on a creature miss (so a creature hit leaves the spell wave
+	/// UNATTEMPTED - no outcome, no shake). An empty filtered pool falls back to the unfiltered
+	/// pool so a wave can never blank the shop. Draws are unconditional per family (RNG sequence
+	/// preserved); outcomes are recorded only when the effective chance is genuinely
+	/// probabilistic, in (0,100).
 	/// </summary>
-	private static List<GameObject> ApplyWaveFilters(List<GameObject> combatPool, UtilityShopBonus.Bonus bonus, System.Random rng)
+	private static List<GameObject> ApplyWaveFilters(List<GameObject> combatPool, UtilityShopBonus.Bonus bonus, System.Random rng, List<RollOutcome> outcomes)
 	{
 		if (combatPool.Count == 0) return combatPool;
-		if (rng.NextDouble() * 100.0 < Mathf.Clamp(bonus.creatureWaveChancePercent, 0f, 100f))
+		float creatureChance = Mathf.Clamp(bonus.creatureWaveChancePercent, 0f, 100f);
+		bool creatureHit = rng.NextDouble() * 100.0 < creatureChance;
+		if (creatureChance > 0f && creatureChance < 100f)
+		{
+			outcomes.Add(new RollOutcome { kind = EnumStorage.UtilityKind.RerollCreatureWave, attempted = true, fired = creatureHit });
+		}
+		if (creatureHit)
 		{
 			var creatures = combatPool.FindAll(c => c.GetComponent<CardScript>().IsCreature);
 			return creatures.Count > 0 ? creatures : combatPool;
 		}
-		if (rng.NextDouble() * 100.0 < Mathf.Clamp(bonus.spellWaveChancePercent, 0f, 100f))
+		float spellChance = Mathf.Clamp(bonus.spellWaveChancePercent, 0f, 100f);
+		bool spellHit = rng.NextDouble() * 100.0 < spellChance;
+		if (spellChance > 0f && spellChance < 100f)
 		{
-			// Spell wave = phenomenon pool: CardType.None only; tokens (RIFT/JU_ON) excluded.
+			outcomes.Add(new RollOutcome { kind = EnumStorage.UtilityKind.RerollSpellWave, attempted = true, fired = spellHit });
+		}
+		if (spellHit)
+		{
+			// Spell wave = 现象 pool: CardType.None only; tokens (RIFT/JU_ON) excluded (2026-09-15).
 			var nonCreatures = combatPool.FindAll(c => c.GetComponent<CardScript>().cardType == EnumStorage.CardType.None);
 			return nonCreatures.Count > 0 ? nonCreatures : combatPool;
 		}
@@ -273,17 +341,6 @@ public static class ShopBoardPipeline
 		var script = card.GetComponent<CardScript>();
 		if (script == null) return 0f;
 		return weightOf != null ? weightOf(script) : 1f;
-	}
-
-	/// <summary>
-	/// Probability model (matches UtilityShopBonus.ReservedSlotSpec docs): every generated board
-	/// rolls chancePercent once, independently - no cadence, no pity. firstBoardOnly fires on
-	/// board 0 only and skips the roll (ODDS deep form).
-	/// </summary>
-	private static bool ReservedSlotFires(UtilityShopBonus.ReservedSlotSpec spec, int boardIndex, System.Random rng)
-	{
-		if (spec.firstBoardOnly) return boardIndex == 0;
-		return rng.NextDouble() * 100.0 < UtilityShopBonus.ChanceOrPercent(spec.chancePercent);
 	}
 
 	/// <summary>
