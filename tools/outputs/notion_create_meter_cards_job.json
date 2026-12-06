@@ -1,0 +1,29 @@
+{
+	"updates": [],
+	"creates": [
+		{
+			"properties": {
+				"CARD_TYPE_ID": "SYSTEM_INCREASE_DECK_SIZE",
+				"中文名": "卡位增加 <中>",
+				"rarity": "uncommon",
+				"生物": "非生物",
+				"card desc": "购买: 卡位 +2, 放逐自身",
+				"Unity 配置状态": "已配置",
+				"utility": "__NO__",
+				"userDefined:ID": 145
+			}
+		},
+		{
+			"properties": {
+				"CARD_TYPE_ID": "SYSTEM_INCREASE_DECK_SIZE_PRO",
+				"中文名": "卡位增加 <大>",
+				"rarity": "rare",
+				"生物": "非生物",
+				"card desc": "购买: 卡位 +3, 放逐自身",
+				"Unity 配置状态": "已配置",
+				"utility": "__NO__",
+				"userDefined:ID": 146
+			}
+		}
+	]
+}
