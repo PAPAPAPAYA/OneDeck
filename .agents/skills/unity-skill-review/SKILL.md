@@ -53,6 +53,7 @@ Fixed sections (see `references/skill-review-template.md`):
 | Skill | Live verification hook |
 |-------|------------------------|
 | `unity-card-playmode-test` | Run `.agents/skills/unity-card-playmode-test/references/avenger-smoke-test.cs` via `execute_code` in Play Mode at combat start; expect `[TEST PASS]` for AVENGER-1 and AVENGER-2, zero console errors |
+| `unity-playmode-verify` | Run `.agents/skills/unity-playmode-verify/references/shop-roll-feedback-probe.cs` in a settled shop session; expect `[PROBE DONE]` with pass >= 1 and the coverage line, then run one real phase-entry (T1) pass for item 3 |
 | `unity-read-prefab-serialized` | Run one template against a known prefab; diff console output against the prefab YAML values |
 | `unity-card-design-documenter` | Run the batch-inspect template on a small prefab folder; parse the log and verify the documented parsing pitfalls still hold |
 | `unity-card-listener-check` | Run the extraction snippet + matcher on the current card set; spot-check 3 cards' report entries against their actual listener bindings |

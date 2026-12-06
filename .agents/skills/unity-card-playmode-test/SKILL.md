@@ -25,7 +25,8 @@ The project has `com.unity.test-framework` installed and a large EditMode suite 
 |------|------|
 | Logic / numeric validation (damage formula, cost checks, deck-order math) | EditMode NUnit on `HeadlessCombatTestFixture` — repeatable, CI-able, TearDown-safe (drive via the `run_tests` MCP tool) |
 | Prefab serialized-binding audits (which listener invokes which container) | `execute_code` in Edit Mode — see the `unity-read-prefab-serialized` skill |
-| `RecorderAnimationPlayer` animation-queue behavior, UX / visual verification, end-to-end event wiring in the real scene | **Strategy B** (this skill) |
+| `RecorderAnimationPlayer` animation-queue behavior, combat card UX / visual verification, end-to-end event wiring in the real scene | **Strategy B** (this skill) |
+| Shop UI / feedback / tween timing, phase-transition paths, HUD state, tunable-flag silence | `unity-playmode-verify` (general Play Mode harness) |
 
 ## 2. Preconditions & Safety
 
@@ -469,6 +470,7 @@ Prefab bindings (verified 2026-12-06): listener `event` = `OnFriendlyCardExiled.
 
 ## 13. Related
 
+- **General Play Mode verification** (shop feedback, tweens, entry/transition paths, flags, silence): `unity-playmode-verify` — use it instead of this skill when the subject is not a card effect.
 - **Recorded deck artifacts** (`Assets/SORefs/Decks/Recorded/**`): commit guidance lives with the deck-recording workflow — see the `check-default-enemy-deck-pool` skill.
 - **Prefab serialized-binding audits** (Edit Mode, no Play Mode needed): `unity-read-prefab-serialized` skill.
 - **Headless logic tests**: `Assets/Scripts/Editor/Tests/` (`HeadlessCombatTestFixture` + `NullCombatVisuals`), driven via the `run_tests` MCP tool.
