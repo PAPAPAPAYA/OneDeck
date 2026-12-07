@@ -96,9 +96,9 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 		<tbody>
 			<tr><td>G1</td><td>定向解锁:10 种定向包上线;出现概率 p 基础 <b>0.75</b></td><td>投放</td></tr>
 			<tr><td>G2</td><td><b>金包上线</b>(常规容量、保底 1 张 Rare 的独立种类)</td><td>投放</td></tr>
-			<tr><td>G4</td><td>卡位 2→3;卡组上限 10→11</td><td>强度</td></tr>
+			<tr><td>G4</td><td>卡位 2→3;卡组上限 10→11;<b>局制 3/2→4/3</b>(提案)</td><td>强度</td></tr>
 			<tr><td>G6</td><td>卡组上限 →12</td><td>强度</td></tr>
-			<tr><td>G8</td><td>卡位 3→4;<b>敌卡组包上线</b>(需先存敌卡组;存敌卡组 G1 起可用)</td><td>投放</td></tr>
+			<tr><td>G8</td><td>卡位 3→4;<b>敌卡组包上线</b>(需先存敌卡组;存敌卡组 G1 起可用);<b>局制 4/3→6/4</b>(提案)</td><td>投放</td></tr>
 			<tr><td>G10</td><td>卡组上限 →13</td><td>强度</td></tr>
 			<tr><td>G20</td><td>卡组上限 →14(双选已删,领取改经验条)</td><td>强度</td></tr>
 			<tr><td>~G28</td><td>毕业:全部包型退场(状态而非解锁;总案表值 60% 中位 28)</td><td>终点</td></tr>
@@ -125,14 +125,33 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 				<option value="fixed6">固定 6 战(对照口径)</option>
 			</select>
 		</div>
-		<label class="chk"><input type="checkbox" id="in-endless"> 无尽模式行(6 胜后[继续],胜率每场 −6 点,下限 20%)</label>
+		<div class="ctl"><div class="row"><label for="in-tilt">胜率倾斜(玩家向)</label><output id="out-tilt">+0 pt</output></div><input type="range" id="in-tilt" min="0" max="15" step="1" value="0"></div>
+		<div class="ctl"><div class="row"><label for="in-shapemode">局制阶梯(随卡位解锁)</label></div>
+			<select id="in-shapemode">
+				<option value="ramp64" selected>3/2 → 4/3 → 6/4(G4/G8 卡位解锁,建议)</option>
+				<option value="ramp63">3/2 → 4/3 → 6/3(现行终局)</option>
+				<option value="flat63">全程 6/3(文档口径)</option>
+				<option value="flat64">全程 6/4</option>
+				<option value="fix">固定局数:4/7/10 战 · 目标 3/4/6 胜 · 达标后对手转强 −6/场(提案)</option>
+			</select>
+		</div>
+		<div class="ctl"><div class="row"><label for="in-xpup">经验获得升级(提案)</label></div>
+			<select id="in-xpup">
+				<option value="0" selected>关闭</option>
+				<option value="1.5">中期一次:第 10 局起胜场经验 ×1.5</option>
+				<option value="2">中期一次:第 10 局起胜场经验 ×2</option>
+			</select>
+		</div>
+		<label class="chk"><input type="checkbox" id="in-endless"> 无尽行(仅终局档 6 胜后[继续],胜率每场 −6 点,下限 20%)</label>
+		<label class="chk"><input type="checkbox" id="in-perfxp"> <span id="lbl-perfxp">表现分档 XP(提案 12-07:满胜局经验 ×2 / 未满胜局 ×0.5,以方差破锁步)</span></label>
 	</div>
 	<div class="grid" style="margin-top:10px">
 		<div class="card"><div class="k">总领取</div><div class="v" id="chip-n">29</div><div class="s" id="chip-cards">前5×2 + 24×3 = 82 ≥ 81</div></div>
 		<div class="card"><div class="k">总经验</div><div class="v" id="chip-xp">120 XP</div><div class="s" id="chip-formula">need(n)=1+⌊0.25(n−1)⌋</div></div>
-		<div class="card"><div class="k">毕业中位(60% 停)</div><div class="v" id="chip-grad">28 局</div><div class="s" id="chip-grad-r">p10 25 – p90 31</div></div>
-		<div class="card"><div class="k">无包局占比(60% 停)</div><div class="v" id="chip-nopack">25%</div><div class="s">结算页须显示经验条(plan S1)</div></div>
-		<div class="card"><div class="k">首局领取(60% 停)</div><div class="v" id="chip-first">2.5</div><div class="s">开局阈值低,一局连跨数档</div></div>
+		<div class="card"><div class="k" id="chip-grad-k">毕业中位(60% 停)</div><div class="v" id="chip-grad">28 局</div><div class="s" id="chip-grad-r">p10 25 – p90 31</div></div>
+		<div class="card"><div class="k" id="chip-nopack-k">无包局占比(60% 停)</div><div class="v" id="chip-nopack">25%</div><div class="s">结算页须显示经验条(plan S1)</div></div>
+		<div class="card"><div class="k" id="chip-first-k">首局领取(60% 停)</div><div class="v" id="chip-first">2.5</div><div class="s">开局阈值低,一局连跨数档</div></div>
+		<div class="card"><div class="k" id="chip-mid-k">中后期节奏 · 1包局(60% 停)</div><div class="v" id="chip-mid">—</div><div class="s" id="chip-mid-s">第12局–毕业 · 锁步判定:1包局占比越低越好</div></div>
 	</div>
 	<div class="legend">
 		<span><span class="sw" style="background:var(--s1)"></span>累计经验阈值(领取 n 所需)</span>
@@ -142,13 +161,13 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 	<div id="chart-xp" class="chart"></div>
 	<p class="warn-text">⚠ 总案 §6.2 行内示例阈值「1,2,3,4,5,7,9,11」与公式 need(n)=1+⌊0.25(n−1)⌋ 不符 — 公式给「1,2,3,4,6,8,10,12,15,…」,且总 120 XP 只在斜率 0.25 下成立。修文档时更正;本页始终按公式计算。</p>
 
-	<h2>③ 每局领取节奏(60% 停 · 模拟均值)</h2>
+	<h2>③ 每局领取节奏(<span id="hd-s60">60% 停</span> · 模拟均值)</h2>
 	<div id="chart-pacing" class="chart"></div>
-	<p class="note">柱 = 本页模拟该局平均领取数(随参数联动);竖线 = 毕业中位。</p>
+	<p class="note">柱 = 本页模拟该局平均领取数(随参数联动);竖线 = 毕业中位;局制阶梯局(G1–3 为 3/2、G4–7 为 4/3、G8+ 为 6/4)前期结算更快、终局单局经验更多。锁步判定看②下方「中后期节奏」卡(0/1/≥2包占比)— 柱高恒 ≈1 即锁步。</p>
 
 	<h2>④ 毕业局数分布 与 无包局占比 <span style="font-size:12px;color:var(--muted-fg)">条 = p10–p90,点 = 中位</span></h2>
 	<div id="chart-grad" class="chart"></div>
-	<p class="note">模拟口径:1200 试/场景,固定种子;按 §6.2/§6.3 文字规则(胜场经验 + 败场经验,6 胜 / 3 心结束,无尽 6 胜后胜率每场 −6 点、下限 20%、胜场 ×倍率)。默认参数下复现 §15.2 表值(毕业 28 / 25–31 · 首局 2.5 · 无包局 ≈25%),口径核验通过;「固定 6 战」仅为对照口径,该脚本虽未入库(16.17),规则已可复算。</p>
+	<p class="note">模拟口径:1200 试/场景,固定种子;按 §6.2/§6.3 文字规则(胜场经验 + 败场经验,按局制目标结束,无尽终局档 6 胜后胜率每场 −6 点、下限 20%、胜场 ×倍率)。<b>胜率倾斜</b> = 玩家向百分点,叠加到全部场景的每场胜率(默认 0 = 文档口径);现实对应:匹配侧不对称引力 K_win &lt; K_loss → 均衡胜率 65%(总案 §13)、target_winrate 60–70% 带 — 即「60% 档」玩家实感约 65% ≈ 倾斜 +5pt。<b>局制阶梯</b>(早停档 3/2→4/3→6/4 随 G4/G8 卡位解锁;固定局数档 4/7/10 战·目标 3/4/6 胜 — 无心数、打满即结算,达标后对手转强 −6/场=无尽拉前,XP 不×倍率;固定局数下阶梯的轴从「过关所需胜场」变为「单局成绩区间宽度」,溢出空间 1/3/4 场逐档放开)、<b>经验获得升级</b>(第 10 局起胜场 ×1.5/×2,未建模其领取代价)、<b>表现分档 XP</b>(早停档:满胜局 ×2 / 未满胜局 ×0.5;固定局数档:溢出胜场 ≥目标+2 ×2 / 达标 ×1 / 未达标 ×0.5)为本页提案(12-07 试调反馈);平台期阈值已评估被否(12-07,见⑦)。局制=全程 6/3 + 阈值线性 + 倾斜 0 即复现 §15.2 表值(毕业 28 / 25–31 · 首局 3.3 · 无包局 ≈25%),口径核验通过;「固定 6 战」仅为对照口径,该脚本虽未入库(16.17),规则已可复算。</p>
 
 	<h2>⑤ 定向包 10 种 · 池构成 <span class="badge">已拍板 12-05</span></h2>
 	<div class="tile-grid" id="kinds-grid"></div>
@@ -191,7 +210,11 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 		<li>meta 购买占 1 次领取:后期一次 ≈+1~3 局(15.2);是否改为不占领取待定(16.12)。本页未建模 meta 购买与 XP 升级卡。</li>
 		<li>包标签(种类名+✦ vs 仅 ✦)、里程碑「解锁牌」呈现、无尽分期均未确认。</li>
 		<li>小型 Rare 密集包(遗言 4/7 ✦✦✦、被动 8/17)是廉价 Rare 冲刺通道 — Play 观察项(16.16)。</li>
-		<li>匹配 target_winrate 与经验条耦合:毕业速度受匹配目标胜率牵动,须连动调参(16.15)。</li>
+		<li>匹配 target_winrate 与经验条耦合:毕业速度受匹配目标胜率牵动,须连动调参(16.15)。本页「胜率倾斜」旋钮(玩家向百分点)即该耦合的粗模型 — 默认 0 保持文档口径;设计均衡 65% ≈ 60% 档 +5pt(总案 §13 不对称引力),调倾斜与调 XP 曲线应连动看④图。</li>
+		<li><b>局制阶梯(12-07 二轮试调方向,提案待拍板)</b>:早停档 3/2 → 4/3 → 6/4,随 G4/G8 卡位解锁;固定局数档对应 4战/目标3 → 7战/目标4 → 10战/目标6 — 阶梯的轴变为「单局成绩区间宽度」:溢出空间(战斗数−目标)1/3/4 场逐档放开,后期上下限最开;若要后期再开可加宽至 12战/目标6(溢出 6 场),代价是终局单局时长。</li>
+		<li><b>中后期锁步(12-07)</b>:线性阈值 × 近恒定单局经验 → 必有锁步带;抬经验只移动/压缩不消除(一轮数据:胜场 ×1.5 锁步率 71%→66%)。<b>固定局数单局胜场区间虽开(2–10),但阈值银行会把运气抹平</b>——实测仍 1包局 82–85%;要让上下限到达玩家手里须动兑换级:败场经验 0(保住下限尾)、溢出胜场加成(放大上限)、加粗 need 步长。方差化提案开关可对比:经验获得升级(购买点后短暂跑赢阈值增长)、表现分档 XP(早停=满胜×2/未满×0.5;固定局数=溢出×2/达标×1/未达标×0.5);无尽(早停档终局 6 胜后继续)为天然方差源 — 看「中后期节奏」卡 0/1/≥2包占比。</li>
+		<li><b>平台期阈值已否(12-07 用户拍板)</b>:1/2/4/6/8 单调分带的 burst 全落前 10 局,中后期窗口 1包局 79% ≈ 线性(80%)— 单调分带只与单局经验交叉一次;分带要破锁步须锯齿振荡,不再 pursuing。</li>
+		<li><b>刷败场通道(12-07 讨论,待拍板)</b>:早停制 + 败场经验&gt;0 联合打开「故意耗心换经验」— 6/4 下最优刷法=输 3 保 1 再 6 连胜:+0.75 XP/局(+12.5%),战斗时长 +50%;若上表现分档,刷法仍算满胜局、收益翻倍至 +1.5。三个修法:①<b>败场经验→0</b>(一行参数;0.25 本为 16.9 未拍板建议值;实测毕业 25→28、无包局 18%、1包局 80%→75%;代价=弱势玩家失去参与奖地板);②<b>固定局数</b> 4/7/10 战·目标 3/4/6 胜(本页 select 可选;无心数=无尽拉前:打满即结算、达标后对手转强 −6/场,XP 不×倍率、勾选「无尽行」不适用;心不可兑换→刷法死,胜场数成干净局评级,[继续]停手陷阱随之消失;代价=hopeless 局拖满需[认输]出口、E[XP]/局升须重调 need);③<b>败场经验仅败局结算</b>(胜局不给败场经验 — 想拿败场经验须真输掉整局,严格亏;参与奖地板保留给本来要输的局;未建模,拍板后加入 sim)。</li>
 	</ul>
 
 	<footer>
@@ -203,7 +226,15 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 'use strict';
 const NS='http://www.w3.org/2000/svg';
 const POOL=81;
-const P={winXp:1, lossXp:0.25, slope:0.25, endlessMult:1.5, packMode:'A', runShape:'early', endless:false};
+const P={winXp:1, lossXp:0.25, slope:0.25, endlessMult:1.5, packMode:'A', runShape:'early', endless:false, tilt:0, shapeMode:'ramp64', xpUp:0, perfXp:false};
+function shapeAt(r){
+	if(P.shapeMode==='flat63') return [6,3];
+	if(P.shapeMode==='flat64') return [6,4];
+	if(P.shapeMode==='fix') return [6,4];
+	if(r<=3) return [3,2];
+	if(r<=7) return [4,3];
+	return P.shapeMode==='ramp63'?[6,3]:[6,4];
+}
 let TH=[], NEED=[], SIZES=[], N=29;
 
 /* ---------- svg helpers ---------- */
@@ -304,31 +335,47 @@ function mulberry32(a){
 }
 function simulate(){
 	const TRIALS=1200, MAXRUNS=100;
-	const scen=[{p:0.5,label:'50% 停'},{p:0.6,label:'60% 停'},{p:0.7,label:'70% 停'}];
-	if(P.endless) scen.push({p:0.6,label:'60% 无尽',endless:true},{p:0.7,label:'70% 无尽',endless:true});
+	const tl=P.tilt/100, eff=p=>Math.min(0.95,p+tl);
+	const lbl=(base,effP,suffix)=>(base*100)+(P.tilt>0?'→'+Math.round(effP*100):'')+'% '+suffix;
+	const scen=[0.5,0.6,0.7].map(v=>({p:eff(v),label:lbl(v,eff(v),'停')}));
+	if(P.endless && P.shapeMode!=='fix') scen.push({p:eff(0.6),label:lbl(0.6,eff(0.6),'无尽'),endless:true},
+		{p:eff(0.7),label:lbl(0.7,eff(0.7),'无尽'),endless:true});
 	const fixed6 = P.runShape==='fixed6';
 	const rows = scen.map(s=>{
 		const rnd=mulberry32(20261205);
 		const grads=[]; const runSum={}, runCnt={};
-		let ends=0, noPack=0, firstSum=0;
+		let ends=0, noPack=0, firstSum=0, mid0=0, mid1=0, mid2=0;
 		for(let t=0;t<TRIALS;t++){
 			let bank=0, next=1, cards=0, run=0;
+			const grantsByRun=[];
 			while(run<MAXRUNS && cards<POOL){
 				run++;
 				let wins=0, losses=0, xp=0;
+				const sh=shapeAt(run), wN=sh[0], lC=sh[1];
+				const isFix=P.shapeMode==='fix';
+				const fixB=isFix?(run<=3?4:run<=7?7:10):0;
+				const fullW=isFix?(run<=3?3:run<=7?4:6):wN;
+				const wMult=(P.xpUp>0&&run>=10)?P.xpUp:1;
 				if(fixed6 && !s.endless){
 					for(let c=0;c<6;c++){ if(rnd()<s.p){wins++;xp+=P.winXp;} else {losses++;xp+=P.lossXp;} }
+				}else if(isFix){
+					let curP=s.p, tail=0;
+					for(let c=0;c<fixB;c++){
+						if(rnd()<curP){wins++;xp+=P.winXp*wMult;} else {losses++;xp+=P.lossXp;}
+						if(wins>=fullW){ tail++; if(tail>1) curP=Math.max(0.2,curP-0.06); }
+					}
 				}else{
-					while(wins<6 && losses<3){ if(rnd()<s.p){wins++;xp+=P.winXp;} else {losses++;xp+=P.lossXp;} }
-					if(s.endless && wins>=6){
+					while(wins<wN && losses<lC){ if(rnd()<s.p){wins++;xp+=P.winXp*wMult;} else {losses++;xp+=P.lossXp;} }
+					if(s.endless && wins>=wN && wN>=6){
 						let cur=s.p;
-						while(losses<3){
-							if(rnd()<cur){wins++;xp+=P.winXp*P.endlessMult;}
+						while(losses<lC){
+							if(rnd()<cur){wins++;xp+=P.winXp*P.endlessMult*wMult;}
 							else {losses++;xp+=P.lossXp;}
 							cur=Math.max(0.2,cur-0.06);
 						}
 					}
 				}
+				if(P.perfXp) xp*=(isFix?(wins>=fullW+2?2:wins>=fullW?1:0.5):(wins>=fullW?2:0.5));
 				bank+=xp;
 				let granted=0;
 				while(next<=N && bank>=TH[next-1]){ granted++; next++; }
@@ -337,6 +384,11 @@ function simulate(){
 				runSum[run]=(runSum[run]||0)+granted;
 				runCnt[run]=(runCnt[run]||0)+1;
 				if(run===1) firstSum+=granted;
+				grantsByRun.push(granted);
+			}
+			for(let r=12;r<grantsByRun.length;r++){
+				const g=grantsByRun[r];
+				if(g===0) mid0++; else if(g===1) mid1++; else mid2++;
 			}
 			grads.push(run);
 		}
@@ -344,11 +396,13 @@ function simulate(){
 		const q=qv=>grads[Math.min(grads.length-1,Math.floor(qv*(grads.length-1)))];
 		const means=[];
 		for(let r=1;r<=32;r++){ if(runCnt[r]) means.push(runSum[r]/runCnt[r]); else break; }
+		const midN=mid0+mid1+mid2;
 		return {
 			label:s.label+(fixed6&&!s.endless?' ·固定6战':''),
 			p10:q(0.1), med:q(0.5), p90:q(0.9),
 			nopack:Math.round(noPack/ends*100),
-			means, firstRun:firstSum/TRIALS
+			means, firstRun:firstSum/TRIALS,
+			mid:midN?{zero:Math.round(mid0/midN*100),one:Math.round(mid1/midN*100),two:100-Math.round(mid0/midN*100)-Math.round(mid1/midN*100)}:null
 		};
 	});
 	return {rows, stop60:rows[1]};
@@ -360,9 +414,9 @@ const CEIL=[[0,10],[4,11],[6,12],[10,13],[20,14],[32,14]];
 const MILE=[
 	{g:1, text:'定向解锁 — 10 种定向包上线;p 基础 0.75(首局结算页即可选)'},
 	{g:2, text:'金包上线 — 常规容量、保底 1 张 Rare(全池野卡)'},
-	{g:4, text:'卡位 2→3;卡组上限 10→11'},
+	{g:4, text:'卡位 2→3;卡组上限 10→11;局制 3/2→4/3(提案)'},
 	{g:6, text:'卡组上限 →12'},
-	{g:8, text:'卡位 3→4;敌卡组包上线(需先存敌卡组;存敌卡组 G1 起可用)'},
+	{g:8, text:'卡位 3→4;敌卡组包上线(需先存敌卡组;存敌卡组 G1 起可用);局制 4/3→6/4(提案)'},
 	{g:10, text:'卡组上限 →13'},
 	{g:20, text:'卡组上限 →14(G20 双选已删,领取走经验条)'}
 ];
@@ -567,10 +621,16 @@ function readAll(){
 	P.packMode=$('in-packmode').value;
 	P.runShape=$('in-runshape').value;
 	P.endless=$('in-endless').checked;
+	P.tilt=parseInt($('in-tilt').value,10)||0;
+	P.shapeMode=$('in-shapemode').value;
+	P.xpUp=parseFloat($('in-xpup').value)||0;
+	P.perfXp=$('in-perfxp').checked;
 	$('out-win').textContent=P.winXp;
 	$('out-loss').textContent=P.lossXp.toFixed(2);
 	$('out-slope').textContent=P.slope.toFixed(2);
 	$('out-emult').textContent=P.endlessMult.toFixed(2);
+	$('out-tilt').textContent='+'+P.tilt+' pt';
+	$('in-endless').disabled=(P.shapeMode==='fix');
 	$('in-emult').disabled=!P.endless;
 }
 function cardsText(){
@@ -587,10 +647,21 @@ function renderAll(){
 	$('chip-cards').textContent=cardsText();
 	$('chip-xp').textContent=TH[N-1]+' XP';
 	$('chip-formula').textContent='need(n)=1+⌊'+P.slope.toFixed(2)+'(n−1)⌋';
+	$('lbl-perfxp').textContent=P.shapeMode==='fix'
+		?'表现分档 XP(提案:溢出胜场 ≥目标+2 ×2 / 达标 ×1 / 未达标 ×0.5)'
+		:'表现分档 XP(提案 12-07:满胜局经验 ×2 / 未满胜局 ×0.5,以方差破锁步)';
+	$('hd-s60').textContent=s60.label;
+	$('chip-grad-k').textContent='毕业中位('+s60.label+')';
 	$('chip-grad').textContent=s60.med+' 局';
-	$('chip-grad-r').textContent='p10 '+s60.p10+' – p90 '+s60.p90+'(60% 停)';
+	$('chip-grad-r').textContent='p10 '+s60.p10+' – p90 '+s60.p90+'('+s60.label+')';
+	$('chip-nopack-k').textContent='无包局占比('+s60.label+')';
 	$('chip-nopack').textContent=s60.nopack+'%';
+	$('chip-first-k').textContent='首局领取('+s60.label+')';
 	$('chip-first').textContent=s60.firstRun.toFixed(1)+' 次';
+	const mid=s60.mid;
+	$('chip-mid-k').textContent='中后期节奏 · 1包局('+s60.label+')';
+	$('chip-mid').textContent=mid?mid.one+'%':'—';
+	$('chip-mid-s').textContent=mid?('第12局–毕业:0包 '+mid.zero+'% · ≥2包 '+mid.two+'%'):'毕业过早,窗口不足';
 	drawLadder({p10:s60.p10,med:s60.med,p90:s60.p90});
 	drawXP();
 	drawPacing(s60);
@@ -603,7 +674,7 @@ function scheduleRender(){
 	requestAnimationFrame(()=>{ rafPend=false; readAll(); renderAll(); });
 }
 function bindControls(){
-	['in-win','in-loss','in-slope','in-emult','in-packmode','in-runshape','in-endless']
+	['in-win','in-loss','in-slope','in-emult','in-packmode','in-runshape','in-tilt','in-endless','in-shapemode','in-xpup','in-perfxp']
 		.forEach(id=>$(id).addEventListener('input',scheduleRender));
 }
 let resizePend=false;

@@ -465,8 +465,9 @@ player hunts the ReviveAwaken pack.
 13. Pack label: the gold pack's ✦✦✦ is settled (it IS the contract, 5); plain directed packs carry only
     their kind name, pure-mixed packs are unmarked. Still open: whether the gold pack additionally
     shows a name.
-14. Milestone unlock display: proposed "unlock tile" that rides the reveal of the run's first pack
-    (plan S1); not yet confirmed.
+14. Milestone unlock display: confirmed in passing 2026-12-06 (user expected the tile at G1) - an
+    "unlock tile" rides the run-end's FIRST PACK reveal; every ladder rung announces, including G1's
+    directed unlock (supersedes the plan's old "first tile = G2" note). Details: plan S1.
 15. Matching x XP coupling: `target_winrate` now governs progression speed; tune it with the curve.
 16. Small Rare-dense packs (遗言 4/7, 强化反应 1/4, BelieverExile 6/14 Rares) are a cheap Rare rush for
     players who hunt them; watch in Play.

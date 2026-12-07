@@ -130,12 +130,14 @@ Transitions:
     wired, tooltips from `TagTooltipDatabaseSO`. Packs never contain Commons (economy doc 3).
   - All durations/ease from `PhaseTransitionConfigSO` (combat-scaled like existing transitions); no new
     hover physics parameters anywhere (UIUX global-physics rule).
-- Milestone unlock tile (proposed 2026-12-05, NOT confirmed): when the run crosses a ladder rung
-  (economy doc 6.1; consequence of the G1 directed unlock: the first tile that can announce anything
-  is the G2 gold pack), a face-down "unlock tile" rides the FIRST pick's reveal - it peeks out behind
-  pack stack with a distinct back, sits at the right end of the spread, must be flipped before [确认],
-  and flies to ❚❚ with the cards. It is not part of the stack, so "stack count = pack size" stays
-  true. Ceiling-only rungs could stay implicit (shop counter).
+- Milestone unlock tile (2026-12-06: confirmed in passing - the user treated the tile as expected
+  behavior when it was missing at G1; the old "first tile = G2" noise rationale is superseded):
+  when the run crosses a ladder rung (economy doc 6.1, EVERY rung including G1's directed unlock),
+  a face-down "unlock tile" rides the run-end's FIRST PACK reveal (meta-card picks have no reveal
+  and must not lose the tile - 12-06 demo ruling) - it peeks out behind pack stack with a distinct
+  back, sits at the right end of the spread, must be flipped before [确认], and flies to ❚❚ with
+  the cards. It is not part of the stack, so "stack count = pack size" stays true. Ceiling-only
+  rungs could stay implicit (shop counter).
 - Options button (❚❚): keeps its **combat home** - viewport bottom-right (`HudViewportPin` combat
   corner, insetFromRight 0.25 / insetFromBottom 0.105) - at the same page-relative position on the
   settle page, so the Result->Settle push carries it without a corner glide (the shop / Result top-right
@@ -284,8 +286,9 @@ Transitions:
   minus the flip animation; it consumes the pick.
 - XP bar (proposed): shown on the settle page with "X XP to the next pack"; with the run stats and a
   single [确认] it is the whole content of a no-pack run-end.
-- Milestone unlock tile (proposed, unconfirmed): a face-down tile riding the first pick's reveal when
-  a ladder rung is crossed - not part of the stack, flipped like a card.
+- Milestone unlock tile (confirmed in passing 2026-12-06; every rung announces incl. G1): a face-down
+  tile riding the run-end's FIRST PACK reveal when a ladder rung is crossed - not part of the stack,
+  flipped like a card.
 - Options button on the settle page (2026-12-05) = its combat home (viewport bottom-right); it receives
   the confirmed cards. Needs a settle-dwell clause in `HudViewportPin` (the Result phase is pinned
   top-right today; S1 has the note).
@@ -365,8 +368,8 @@ the 12-04 wireframe is replaced, nothing below starts until the user says go.
 7. (2026-12-05) No-pack run-end design (12-36% of runs): XP bar + single confirm - tune in the demo.
 8. (2026-12-05) Meta card cadence (how often an offer slot is a meta card) and its two v1 effects
    (global directed upgrade, XP gain) - undecided.
-9. (2026-12-05) Milestone unlock tile (S1) is unconfirmed (economy doc 16.14). The pack label is
-   settled except for one point: whether the gold pack shows a name next to its ✦✦✦ (economy doc 16.13).
+9. (2026-12-05; tile confirmed in passing 2026-12-06 - every rung announces incl. G1, tile rides the
+   first PACK reveal) Remaining: whether the gold pack shows a name next to its ✦✦✦ (economy doc 16.13).
 10. (2026-12-05) Endless mode ([继续] after 6 wins) changes the settle page's exit rule and the
     single-combat popup; phasing and engine impact are open (economy doc 6.3, 16.11).
 11. (2026-12-05) Portrait layout is deferred to the unified portrait UI pass; the demo stays landscape.
