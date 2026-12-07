@@ -205,7 +205,9 @@ public class ShopSectionPanels : MonoBehaviour
 		List<Vector3> deckCenters = TargetsOf(ux != null ? ux.SpawnedPlayerCards : null);
 		deckCenters.AddRange(TargetsOf(ux != null ? ux.SpawnedEmptySlots : null));
 		FitPanel(_deckPanel, _deckHeader, _deckCounterUsed, _deckCounterTotal, deckCenters, halfW, aboveH, belowH, reroll: false);
-		FitPanel(_upgradesPanel, _upgradesHeader, _upgradeCounterUsed, _upgradeCounterTotal, TargetsOf(ux != null ? ux.SpawnedUtilityCards : null), halfW, aboveH, belowH, reroll: false);
+		List<Vector3> utilityCenters = TargetsOf(ux != null ? ux.SpawnedUtilityCards : null);
+		utilityCenters.AddRange(TargetsOf(ux != null ? ux.SpawnedUtilitySlots : null));
+		FitPanel(_upgradesPanel, _upgradesHeader, _upgradeCounterUsed, _upgradeCounterTotal, utilityCenters, halfW, aboveH, belowH, reroll: false);
 	}
 
 	// Build-once style values re-applied on every refit so a Play-mode tuning session moves

@@ -23,6 +23,9 @@ public class UpgradeCapIncreaseEffect : EffectScript
 		myUpgradeCap.value += amount;
 		myUpgradeCap.value = Mathf.Clamp(myUpgradeCap.value, 1, maxUpgradeSlots.value);
 
+		// New cap slots need their recessed frames before the counter/panel refresh below.
+		ShopUXManager.Instance?.SpawnAdditionalUtilitySlots();
+
 		// The Upgrades panel counter shows the cap as its denominator; refresh it when the
 		// meter fires outside the standard buy path (BuyFunc refreshes anyway).
 		ShopSectionPanels.RefreshIfActive();

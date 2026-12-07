@@ -2650,11 +2650,12 @@ MonoBehaviour:
   playerDeck: {fileID: 11400000, guid: 1848b5e0c0f17294083067ba8feb5f94, type: 2}
   playerDeckPos: {x: -4.6, y: -6.3, z: 0}
   playerDeckStartPos: {fileID: 478120492}
-  utilityPanelPos: {x: 2.9, y: 4, z: 0}
+  utilityPanelPos: {x: 2.9, y: -0.2, z: 0}
   utilityPanelColumns: 3
   utilityPanelXOffset: 2.9
   utilityPanelYOffset: 4.5
   utilityPanelCardScale: 1
+  utilityPanelMaxSlots: 9
   utilityRollFeedbackEnabled: 1
   emphasizeScale: 1.2
   emphasizeHalfDuration: 0.25

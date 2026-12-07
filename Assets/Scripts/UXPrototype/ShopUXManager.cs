@@ -44,7 +44,7 @@ public class ShopUXManager : MonoBehaviour
 
 	[Header("Utility Panel (right column)")]
 	[Tooltip("Origin slot (top-left card center) of the utility panel grid. The Upgrades panel sprite auto-fits around the spawned utility cards (ShopSectionPanels.FitPanel), so only this grid needs configuring. plans/plan-utility-panel-parity-2026-12-06.md")]
-	public Vector3 utilityPanelPos = new Vector3(2.9f, 4.0f, 0f);
+	public Vector3 utilityPanelPos = new Vector3(2.9f, -0.2f, 0f);
 	[Tooltip("Grid columns inside the utility panel; rows wrap downward (3 = deck-panel parity)")]
 	public int utilityPanelColumns = 3;
 	[Tooltip("Column pitch inside the utility panel (world units; matches the deck grid)")]
@@ -53,6 +53,8 @@ public class ShopUXManager : MonoBehaviour
 	public float utilityPanelYOffset = 4.5f;
 	[Tooltip("Uniform scale multiplier for utility cards inside the panel (1 = full size, deck-panel parity). Applied on spawn and on buy.")]
 	public float utilityPanelCardScale = 1f;
+	[Tooltip("Maximum recessed utility-panel frames drawn (visible capacity: 3 cols x 3 rows = 9). Frames = min(upgradeCap, this); the N/M counter still reads the true cap.")]
+	public int utilityPanelMaxSlots = 9;
 
 	[Header("Utility Roll Feedback")]
 	[Tooltip("Master switch for the shop roll-feedback animations (plans/plan-utility-panel-topright-2026-12-05.md step 2): hit = emphasize, miss = combat-style custom shake, staggered per card.")]
@@ -181,11 +183,15 @@ public class ShopUXManager : MonoBehaviour
 	// Persistent empty slots, one per deckSize grid slot, rendered behind the cards.
 	// Never consumed by buy/sell; only created on shop entry and deckSize increase.
 	private List<GameObject> _spawnedEmptySlots = new List<GameObject>();
+	// Recessed slot frames for the utility panel (deck-panel parity): min(upgradeCap,
+	// utilityPanelMaxSlots) frames, never consumed by buy/sell; entry + cap increase only.
+	private List<GameObject> _spawnedUtilitySlots = new List<GameObject>();
 
 	public IReadOnlyList<GameObject> SpawnedShopCards => _spawnedShopCards;
 	public IReadOnlyList<GameObject> SpawnedPlayerCards => _spawnedPlayerCards;
 	public IReadOnlyList<GameObject> SpawnedUtilityCards => _spawnedUtilityCards;
 	public IReadOnlyList<GameObject> SpawnedEmptySlots => _spawnedEmptySlots;
+	public IReadOnlyList<GameObject> SpawnedUtilitySlots => _spawnedUtilitySlots;
 	
 	private Camera _mainCamera;
 	private float _cameraInitialY;
@@ -325,6 +331,14 @@ public class ShopUXManager : MonoBehaviour
 			}
 		}
 		_spawnedEmptySlots.Clear();
+		foreach (var slot in _spawnedUtilitySlots)
+		{
+			if (slot != null)
+			{
+				Destroy(slot);
+			}
+		}
+		_spawnedUtilitySlots.Clear();
 	}
 
 	/// <summary>
@@ -754,6 +768,12 @@ public class ShopUXManager : MonoBehaviour
 			SpawnEmptySlots(_spawnedEmptySlots.Count, ShopManager.me.deckSize.value - _spawnedEmptySlots.Count, true);
 		}
 
+		if (ShopManager.me != null && ShopManager.me.upgradeCap != null && emptyCardSpacePrefab != null)
+		{
+			int utilityFrameCount = Mathf.Min(ShopManager.me.upgradeCap.value, utilityPanelMaxSlots);
+			SpawnUtilitySlots(0, utilityFrameCount, true);
+		}
+
 		// Entry roll feedback (plan-utility-panel-topright step 2): GenerateShopItems ran
 		// before this spawn (scene event order), so LastRollOutcomes is current; the coroutine
 		// waits out the phase transition (capped) before the staggered playback.
@@ -863,11 +883,15 @@ public class ShopUXManager : MonoBehaviour
 	/// </summary>
 	private float ComputeDynamicMinY()
 	{
+		// Utility frames join the bound: a 3-column panel grows to 4 rows, and the lower
+		// frame rows must stay reachable even when the deck band is short.
 		float lowestContentY = Mathf.Min(
 			GetLaidOutLowestY(_spawnedPlayerCards),
 			Mathf.Min(
 				GetLaidOutLowestY(_spawnedEmptySlots),
-				GetLaidOutLowestY(_spawnedUtilityCards)));
+				Mathf.Min(
+					GetLaidOutLowestY(_spawnedUtilityCards),
+					GetLaidOutLowestY(_spawnedUtilitySlots))));
 
 		if (lowestContentY == float.MaxValue)
 		{
@@ -1230,6 +1254,58 @@ public class ShopUXManager : MonoBehaviour
 			}
 
 			_spawnedEmptySlots.Add(emptySpace);
+		}
+	}
+
+	public void SpawnAdditionalUtilitySlots()
+	{
+		if (emptyCardSpacePrefab == null || ShopManager.me == null || ShopManager.me.upgradeCap == null)
+			return;
+
+		int target = Mathf.Min(ShopManager.me.upgradeCap.value, utilityPanelMaxSlots);
+		SpawnUtilitySlots(_spawnedUtilitySlots.Count, target - _spawnedUtilitySlots.Count, true);
+		// New frames extend the panel's content bounds; the counter refresh alone
+		// (ShopSectionPanels.Refresh) does not refit the sprite.
+		if (ShopSectionPanels.Instance != null) ShopSectionPanels.Instance.RefreshLayout();
+	}
+
+	/// <summary>
+	/// Recessed frames for the utility panel, mirroring SpawnEmptySlots: list order equals the
+	/// grid index; frame scale matches the panel cards (physCardSize * utilityPanelCardScale).
+	/// </summary>
+	private void SpawnUtilitySlots(int fromSlot, int count, bool animate)
+	{
+		if (emptyCardSpacePrefab == null || count <= 0) return;
+
+		Vector3 frameScale = physCardSize * utilityPanelCardScale;
+		for (int i = 0; i < count; i++)
+		{
+			Vector3 slotPosition = ComputeUtilityPanelSlotPosition(
+				utilityPanelPos, utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, fromSlot + i)
+				+ new Vector3(0f, 0f, emptySlotZOffset);
+
+			GameObject emptySpace = Instantiate(emptyCardSpacePrefab, slotPosition, Quaternion.identity, spawnParent);
+
+			CardPhysObjScript physObjScript = emptySpace.GetComponent<CardPhysObjScript>();
+			if (physObjScript != null)
+			{
+				physObjScript.SetPositionImmediate(slotPosition);
+				if (animate)
+				{
+					physObjScript.SetScaleImmediate(Vector3.zero);
+					physObjScript.SetTargetScale(frameScale, Ease.OutBack, emptySlotSpawnDuration, i * emptySlotSpawnStagger);
+				}
+				else
+				{
+					physObjScript.SetScaleImmediate(frameScale);
+				}
+			}
+			else
+			{
+				emptySpace.transform.localScale = frameScale;
+			}
+
+			_spawnedUtilitySlots.Add(emptySpace);
 		}
 	}
 
