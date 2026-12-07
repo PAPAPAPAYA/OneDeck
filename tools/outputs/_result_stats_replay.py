@@ -48,6 +48,8 @@ SCAN_BATCHES = [
 	('sim4|10|50|bury', 'bury', 10, 50),
 	('sim4|10|50|deathrattle', 'deathrattle', 10, 50),
 	('sim4|10|25|revive', 'revive', 10, 25),
+	('sim4|10|50|curse', 'curse', 10, 50),
+	('sim4|10|25|deathrattle', 'deathrattle', 10, 25),
 ]
 
 PICK_INDEX = int(sys.argv[1]) if len(sys.argv) > 1 else 0
@@ -73,18 +75,27 @@ class PerSideStats(sim.CombatStats):
 		self.burials_by = {}    # (cid, owner) victim-side
 		self.generated_by = {}  # (cid, owner)
 		self.enh_by = {}        # (source_cid, source_owner) -> amount
+		self.r_enh = {}         # enhance amounts by (source_cid, source_owner, round)
+		self.enh_giv_by = {}    # (source_cid, source_owner, round) -> amount (ALL targets)
+		self.enh_rec_by = {}    # (target_cid, target_owner, round) -> amount (ALL targets)
+		self.gen_src_by = {}    # generation by (creator_cid, creator_owner, round)
 		self.max_hit = 0
 		self.dropped_nogate = 0
 		self.dropped_bloodpact = 0
 		# per-round distributions (v5): metric -> (cid, side, round) -> amount
 		self.r_dmg = {}
+		self.r_dmg_self = {}    # self-target attacks (e.g. JU_ON hits own side)
 		self.r_trig = {}
 		self.r_buried = {}
-		self.r_rev = {}         # revive triggers by (source_cid, round)
+		self.r_rev = {}         # revive triggers by (source_cid, source_owner, round)
+		self.r_gen = {}         # generated cards by (cid, owner, round)
+		self.bury_src_by = {}   # (src_cid, src_owner, victim_owner, round) -> n
 		bus = state.bus
 
 		def bump(d, key, amount=1):
 			d[key] = d.get(key, 0) + amount
+
+		bus.subscribe('enhanced', self._on_enh_all)
 
 		bus.subscribe('revealed', lambda p: (
 			bump(self.reveals_by, (p['card'].cid, p['card'].owner)),
@@ -97,14 +108,26 @@ class PerSideStats(sim.CombatStats):
 			p.get('source_cid') or '(none)',
 			self.revive_sources.get(p.get('source_cid') or '(none)', 0) + 1))
 		bus.subscribe('awaken', lambda p: bump(
-			self.r_rev, (p.get('source_cid') or '(none)', state.round_num)))
+			self.r_rev, (p.get('source_cid') or '(none)',
+						 p.get('source_owner') or p['card'].owner,
+						 state.round_num)))
 		bus.subscribe('any_buried', lambda p: (
 			bump(self.burials_by, (p['card'].cid, p['card'].owner)),
 			bump(self.r_buried, (p['card'].cid, p['card'].owner,
-								 state.round_num))))
-		bus.subscribe('card_generated', lambda p: bump(
-			self.generated_by, (p['card'].cid, p['card'].owner)))
+								 state.round_num)),
+			(bump(self.bury_src_by,
+				  (p['source'].cid, p['source'].owner,
+				   p['card'].owner, state.round_num))
+			 if p.get('source') else None)))
+		bus.subscribe('card_generated', lambda p: (
+			bump(self.generated_by, (p['card'].cid, p['card'].owner)),
+			bump(self.r_gen, (p['card'].cid, p['card'].owner,
+							  state.round_num))))
 		bus.subscribe('enhanced', self._on_enh_by)
+		bus.subscribe('enhanced', self._on_enh_all)
+		bus.subscribe('card_generated', lambda p: bump(
+			self.gen_src_by, (p.get('creator').cid, p.get('creator').owner,
+							  state.round_num)) if p.get('creator') else None)
 
 	def _on_attack_by(self, p):
 		a = p['attacker']
@@ -122,9 +145,11 @@ class PerSideStats(sim.CombatStats):
 			return
 		key = (a.cid, a.owner, p['target_owner'])
 		self.dmg_by[key] = self.dmg_by.get(key, 0) + p['total']
+		k3 = (a.cid, a.owner, self._st.round_num)
 		if p['target_owner'] != a.owner:
-			k3 = (a.cid, a.owner, self._st.round_num)
 			self.r_dmg[k3] = self.r_dmg.get(k3, 0) + p['total']
+		else:
+			self.r_dmg_self[k3] = self.r_dmg_self.get(k3, 0) + p['total']
 		k2 = (a.cid, a.owner)
 		ev, seg = self.attacks_by.get(k2, (0, 0))
 		self.attacks_by[k2] = (ev + 1, seg + p['segments'])
@@ -132,9 +157,25 @@ class PerSideStats(sim.CombatStats):
 			self.max_hit = p['total']
 
 	def _on_enh_by(self, p):
+		# curse-target-only ledger (kept for the curse_enh export parity)
 		if p['card'].cid == sim.CURSE_TOKEN_CID and p.get('source'):
 			key = (p['source'].cid, p['source'].owner)
 			self.enh_by[key] = self.enh_by.get(key, 0) + p['amount']
+			k2 = (p['source'].cid, p['source'].owner, self._st.round_num)
+			self.r_enh[k2] = self.r_enh.get(k2, 0) + p['amount']
+
+	def _on_enh_all(self, p):
+		# Engine AtkGive/AtkRecv parity (2026-12-07): EVERY enhancement is an
+		# attack-attribute grant — given side (source) and received side
+		# (target card) both recorded, curse targets included.
+		s = p.get('source')
+		t = p['card']
+		rnd = self._st.round_num
+		if s:
+			k = (s.cid, s.owner, rnd)
+			self.enh_giv_by[k] = self.enh_giv_by.get(k, 0) + p['amount']
+		k2 = (t.cid, t.owner, rnd)
+		self.enh_rec_by[k2] = self.enh_rec_by.get(k2, 0) + p['amount']
 
 
 # ---- per-round HP trajectory probes (monkey-patched, sim untouched) ----
@@ -169,7 +210,7 @@ sim.shuffle_round_40 = _shuffle_probe
 sim.run_combat_40 = _run_combat_probe
 
 
-def score(rec, traj):
+def score(rec, traj, enh_total=0):
 	"""Higher = better demo fit. Returns (score, reasons) or None."""
 	dmg = rec['stats']['dmg']
 	decks = rec['deck_a'] + rec['deck_b']
@@ -190,22 +231,23 @@ def score(rec, traj):
 		return None
 	if min(hp['A'], hp['B']) >= 0:
 		return None  # want a kill, not a timeout judgment
-	if not (15 <= rounds <= 40):
+	if not (10 <= rounds <= 40):
 		return None
 	if 'RELIC_BLOOD_PACT' in decks:
 		return None
-	if pos_a < 15 or pos_b < 15:
+	if pos_a < 12 or pos_b < 12:
 		return None
 	if dealers_a + dealers_b < 3:
 		return None
-	if distinct < 11 or total_reveals < 350:
+	if distinct < 8 or total_reveals < 120:
 		return None
-	if max(dmg.values()) > 500:
+	if not dmg or max(dmg.values()) > 500:
 		return None
-	# token-flood guard: no single cid may dominate the reveal frequency
-	# (keeps the per-card frequency percentages readable)
-	if max(reveals.values()) > 0.35 * total_reveals:
+	# demo needs a live 强化 story: require real enhancement activity
+	if enh_total < 30:
 		return None
+	# NOTE: no token-flood guard — under the fixed rules long wars are rare,
+	# and a dominant card's line IS the story (e.g. believer floods)
 	# lead changes across the trajectory (A-ahead <-> B-ahead)
 	signs = []
 	for point in traj:
@@ -219,10 +261,12 @@ def score(rec, traj):
 		 + sum(burials.values()) / 25.0
 		 + (dealers_a + dealers_b) * 3
 		 + changes * 5
-		 + (10 if kill_round >= 12 else 0))
+		 + (10 if kill_round >= 12 else 0)
+		 + min(enh_total, 200) / 20.0)
 	why.append(f'rounds={rounds} kill rev={changes} reveals={total_reveals}'
 			   f' dmgA={pos_a} dmgB={pos_b} dealers={dealers_a}+{dealers_b}'
-			   f' distinct={distinct} burials={sum(burials.values())}')
+			   f' distinct={distinct} burials={sum(burials.values())}'
+			   f' enh={enh_total}')
 	return (s, '; '.join(why))
 
 
@@ -245,7 +289,8 @@ def main():
 					  for _, i, _t in batch_recs)
 		print(f'[{seed}] matches={len(batch_recs)} tripwire-drops={dropped}')
 		for rec, inst, traj in batch_recs:
-			s = score(rec, traj)
+			enh_total = sum(inst.enh_giv_by.values())
+			s = score(rec, traj, enh_total)
 			if s:
 				cands.append((s[0], s[1], seed, axis, rec, inst, traj))
 	print(f'candidates: {len(cands)}')
@@ -259,22 +304,17 @@ def main():
 	st = {k: dict(getattr(inst, k)) for k in (
 		'reveals_by', 'dmg_by', 'attacks_by', 'awakens_by',
 		'revive_sources', 'burials_by', 'generated_by', 'enh_by',
-		'r_dmg', 'r_trig', 'r_buried', 'r_rev',
-		'reveals', 'dmg', 'awakens', 'burials', 'generated')}
+		'r_dmg', 'r_dmg_self', 'r_trig', 'r_buried', 'r_rev', 'r_gen', 'r_enh',
+		'enh_giv_by', 'enh_rec_by', 'gen_src_by', 'bury_src_by',
+		'reveals', 'dmg', 'awakens', 'burials', 'generated', 'bury_by')}
 
-	# Resolve revive source sides via deck membership (decks are disjoint
-	# for non-token cids here; ambiguous sources are reported).
-	deck_a, deck_b = set(rec['deck_a']), set(rec['deck_b'])
+	# Revive source attribution (fix 6): awaken payloads carry source_owner —
+	# attribute by the source card's owner directly (deck-membership guessing
+	# retired; FLURRY_REVIVER-style both-deck cards now attribute exactly).
 	revives_by_side = {'A': {}, 'B': {}, '(none)': {}, 'ambig': {}}
-	for src, n in st['revive_sources'].items():
-		if src in deck_a and src in deck_b:
-			revives_by_side['ambig'][src] = n
-		elif src in deck_a:
-			revives_by_side['A'][src] = n
-		elif src in deck_b:
-			revives_by_side['B'][src] = n
-		else:
-			revives_by_side[src if src in ('(none)',) else 'ambig'][src] = n
+	for (src, sown, _rnd), n in st['r_rev'].items():
+		bucket = sown if sown in ('A', 'B') else 'ambig'
+		revives_by_side[bucket][src] = revives_by_side[bucket].get(src, 0) + n
 
 	# Row assembly: (cid, side); deck copies merged with generated tokens.
 	rows = {}
@@ -301,12 +341,28 @@ def main():
 					 if k[0] == cid and k[1] == side and v > 0]
 			return sorted(pairs)
 
-		# Revive rounds: attribute per source side (same resolution as
-		# revives_by_side); ambiguous shared-cid sources stay out.
-		src_ok = (side == 'A' and cid in deck_a and cid not in deck_b) or \
-				 (side == 'B' and cid in deck_b and cid not in deck_a)
-		rev_rounds = sorted((k[1], v) for k, v in st['r_rev'].items()
-							if src_ok and k[0] == cid and v > 0)
+		# Revive rounds: r_rev keys = (source_cid, source_owner, round) —
+		# attribute by the source card's owner directly (fix 6 retired the
+		# deck-membership guessing; both-deck cards attribute exactly).
+		rev_rounds = sorted((k[2], v) for k, v in st['r_rev'].items()
+							if k[0] == cid and k[1] == side and v > 0)
+		# Burial perpetrator (sim fidelity fix 3): bury_src_by is keyed
+		# (source_cid, source_owner, victim_owner, round).
+		bury_pairs = [(k[2], k[3], v) for k, v in st['bury_src_by'].items()
+					  if k[0] == cid and k[1] == side]
+		bury_by = sum(v for _vo, _r, v in bury_pairs)
+		bury_f = sum(v for vo, _r, v in bury_pairs if vo == side)
+		bury_e = sum(v for vo, _r, v in bury_pairs if vo != side)
+		bury_rounds = {}
+		for _vo, rnd, v in bury_pairs:
+			bury_rounds[rnd] = bury_rounds.get(rnd, 0) + v
+		# Enhance give/receive (sim fix 4 companion, engine AtkGive/AtkRecv
+		# parity): ALL enhanced events, keyed (cid, owner, round). curseEnh
+		# (curse-target-only) stays as the separate curse ledger.
+		giv_pairs = sorted((k[2], v) for k, v in st['enh_giv_by'].items()
+						   if k[0] == cid and k[1] == side and v > 0)
+		rec_pairs = sorted((k[2], v) for k, v in st['enh_rec_by'].items()
+						   if k[0] == cid and k[1] == side and v > 0)
 		out_rows.append({
 			'cid': cid, 'side': side,
 			'copies': info['copies'], 'generated': info['generated'],
@@ -317,11 +373,25 @@ def main():
 			'revived': st['awakens_by'].get((cid, side), 0),
 			'curseEnh': st['enh_by'].get((cid, side), 0),
 			'attackEvents': ev, 'attackSegments': seg,
+			'buryBy': bury_by, 'buryF': bury_f, 'buryE': bury_e,
+			'revSrc': revives_by_side[side].get(cid, 0),
+			'genBy': sum(v for k, v in st['gen_src_by'].items()
+						 if k[0] == cid and k[1] == side),
+			'enhG': sum(v for _r, v in giv_pairs),
+			'enhRec': sum(v for _r, v in rec_pairs),
 			'rounds': {
 				'dmg': rounds_of(st['r_dmg']),
+				'dmgSelf': rounds_of(st['r_dmg_self']),
 				'trig': rounds_of(st['r_trig']),
 				'buried': rounds_of(st['r_buried']),
 				'rev': rev_rounds,
+				'bury': sorted(bury_rounds.items()),
+				'gen': sorted((k[2], v) for k, v in st['r_gen'].items()
+							  if k[0] == cid and k[1] == side and v > 0),
+				'enhG': giv_pairs,
+				'enhRec': rec_pairs,
+				'genBy': sorted((k[2], v) for k, v in st['gen_src_by'].items()
+								if k[0] == cid and k[1] == side and v > 0),
 			},
 		})
 

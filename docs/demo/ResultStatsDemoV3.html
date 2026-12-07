@@ -3,7 +3,7 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Result 统计页 v3.2 — 极简图表版原型</title>
+	<title>Result 统计页 v3.9 — 极简折线版原型</title>
 	<!--
 		ResultStatsDemoV3.html — full-page iteration of the Result-phase stats screen.
 
@@ -15,23 +15,31 @@
 			v3.1 = 2026-12-06: HP line chart (per-round sampling) + damage-composition
 			      donut + share percentages + word labels replacing arrows; sim source
 			      fixed the same day (atk<=0 no-op gate + blood-pact ledger).
-			v3.2 = 2026-12-06 (this file): MINIMAL CHART-FIRST redesign per user
-			      feedback ("信息还是很杂"). One chart answers one question; charts
-			      carry the data; text = names + numbers only:
-			        - hero: outcome + HP line (replaces the HP flow bars) + 3 context
-			          chips — nothing else;
-			        - chart card 伤害: dealers-only bars, grouped 我方/敌方 (zero-dealer
-			          cards collapse into one muted line);
-			        - chart card 坟场: revive-trigger + buried top bars (mixed sides,
-			          side shown as a small colored dot);
-			        - chart card 揭晓: trigger frequency top bars;
-			        - donut / tabs / per-row chips / rarity glyphs / percentages: all
-			          removed (one visual per datum). The old 10-column table lives on
-			          only in section 02 as the "current version" comparison.
+				v3.2 = 2026-12-06: MINIMAL CHART-FIRST redesign per user
+				      feedback ("信息还是很杂"). One chart answers one question; charts
+				      carry the data; text = names + numbers only:
+				        - hero: outcome + HP line (replaces the HP flow bars) + 3 context
+				          chips — nothing else;
+				        - chart card 伤害: dealers-only bars, grouped 我方/敌方 (zero-dealer
+				          cards collapse into one muted line);
+				        - chart card 坟场: revive-trigger + buried top bars (mixed sides,
+				          side shown as a small colored dot);
+				        - chart card 揭晓: trigger frequency top bars;
+				        - donut / tabs / per-row chips / rarity glyphs / percentages: all
+				          removed (one visual per datum). The old 10-column table lives on
+				          only in section 02 as the "current version" comparison.
+				v3.3-3.8 = 2026-12-06/07: all four cards became cumulative line charts
+				      (x = round, y = cumulative total, dual columns per side, shared
+				      scale); sim fixes 3-5 landed (bury source / gen creator / spawned
+				      card trigger registration); capture tool v8 adds per-round buckets
+				      + three-way attribution (bury / gen / revive).
+				v3.9 = 2026-12-07 (this file): revive-trigger attribution landed
+				      (awaken payload carries source_owner; 信徒(A) 184 triggers now
+				      visible); prose synced to the 10-round win match.
 
-		Data provenance: section 04 in-page. Real match captured by
-		tools/outputs/_result_stats_replay.py (v4 batch scan under the fixed sim,
-		seed sim4|10|50|revive) incl. per-round HP trajectory.
+			Data provenance: section 04 in-page. Real match captured by
+			tools/outputs/_result_stats_replay.py (v8 batch scan under the fixed sim,
+			seed sim4|10|50|revive) incl. per-round HP trajectory.
 
 		Project standards: CRLF line endings, tab indentation, UTF-8, English comments.
 	-->
@@ -162,29 +170,17 @@
 			padding: 12px 18px 10px;
 		}
 		.cc-title { font-size: 13px; font-weight: 800; letter-spacing: 2px; color: var(--ink); }
-		.bar-group { margin-top: 8px; }
-		.bar-group-label { font-size: 11px; font-weight: 800; letter-spacing: 1px; margin-bottom: 3px; }
-		.bar-group-label.you { color: #5a6669; }
-		.bar-group-label.enemy { color: var(--enemy); }
-		.bar-group-label.neutral { color: var(--ink-soft); }
-		.bar-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; min-height: 24px; }
-		.dot { flex: 0 0 7px; height: 7px; border-radius: 2px; }
-		.dot.you { background: #5a6669; }
-		.dot.enemy { background: var(--enemy); }
-		.bar-name { flex: 0 0 118px; font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-		.bar-name .copies { color: var(--ink-soft); font-size: 11px; font-weight: 700; }
-		.bar-track { flex: 1; height: 12px; background: rgba(28, 30, 28, .14); border-radius: 3px; overflow: hidden; min-width: 30px; }
-		.bar-fill { display: block; height: 100%; background: var(--recess); border-radius: 3px; }
-		.bar-fill.you { background: #5a6669; }
-		.bar-fill.enemy { background: var(--enemy); }
-		.bar-val { flex: 0 0 44px; text-align: right; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
-		/* timeline bars: segments positioned by round, slot grid + round ruler */
-		.bar-track.tl { position: relative; background: repeating-linear-gradient(90deg, rgba(28, 30, 28, .10) 0 1px, transparent 1px calc(100% / 16)); }
-		.tl-segs { position: absolute; inset: 0; }
-		.bar-seg { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; }
-		.bar-seg.you { background: #5a6669; }
-		.bar-seg.enemy { background: var(--enemy); }
-		.tl-tick { position: absolute; top: 0; font-size: 9px; color: var(--ink-soft); font-weight: 700; }
+		.cc-dual { max-width: 780px; }
+		.cc-metric + .cc-metric { margin-top: 6px; }
+		.cc-cols { display: flex; gap: 18px; }
+		.cc-col { flex: 1; min-width: 0; }
+		.bar-group-label { font-size: 12px; font-weight: 800; color: var(--ink); }
+		.bar-group-label .col-total { margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+		.lg-row { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 4px; }
+		.lg-item { font-size: 11px; font-weight: 700; color: var(--ink); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+		.lg-item .copies { color: var(--ink-soft); font-size: 10px; }
+		.lg-dot { width: 9px; height: 3px; border-radius: 2px; display: inline-block; }
+		.sub-label { font-size: 11px; font-weight: 800; color: var(--ink-soft); margin: 8px 0 2px; }
 		.cc-foot { margin-top: 8px; font-size: 11px; color: var(--ink-soft); font-weight: 700; text-align: center; }
 
 		/* ===================== 02 current-version replica ===================== */
@@ -245,17 +241,18 @@
 <body>
 
 	<header class="intro">
-		<h1>Result 统计页 v3.2 — 极简图表版原型</h1>
+		<h1>Result 统计页 v3.9 — 极简折线版原型</h1>
 		<p><b>方向(12-06 用户反馈「信息还是很杂」):</b>一图回答一问,图表承载数据,文字只留名字与数值。参照 TFT 战斗后伤害拆解条、LoL/Dota 优势曲线、OW/漫威争锋每英雄结算条的公共模式(见 03):零贡献行不进图,一条弱化小字带过;图内不画图例,分组词(我方/敌方)即图例。</p>
 		<ul>
 			<li><b>结算头</b>:胜负 + HP 折线(每回合真实采样,崩盘拐点与斩杀时机)+ 3 个上下文数字,HP 流条与文字块全部移除 —— 折线本身就是 HP 流;</li>
-			<li><b>条形 = 时间轴</b>:三张图的条形都按<b>回合分段</b>,卡顶刻度 R0–R16,段的位置 = 发生回合、段宽 = 该回合量 —— 信徒(B) 被葬段从 R1 到 R16 逐格变宽,信徒潮加速不用读数字;食尸鬼伤害条的空格就是它没输出的回合;</li>
-			<li><b>伤害图</b>:只画造成过伤害的卡(本场 4/20),我方/敌方分组,数值在条尾;其余卡一条弱化小字;</li>
-			<li><b>坟场图</b>:复活触发与被葬两个 Top 组,混排用 4px 色点标边;</li>
-			<li><b>揭晓图</b>:触发频率 Top,频率即条长;</li>
+			<li><b>折线 = 时间 × 数值</b>:四张图全部为折线(频率卡含生成子图),一条彩色折线一张卡(x = 回合,y = <b>累计总量</b>),<b>敌我分左右双栏</b>、左右同刻度 —— 两轴同读 + 双边直接对比:信徒(A) 的复活触发线累计爬到 184、被葬线爬到 247;</li>
+			<li><b>伤害图</b>:只画造成过伤害的卡(本场 5/21),我方/敌方分组,数值在条尾;其余卡一条弱化小字;第二组<b>自伤 ×N</b> —— 诅咒「揭晓时攻击自身」打进 HP 对账(敌方 56 = 31 敌伤 + 25 自伤),列头即两边合计;</li>
+			<li><b>坟场图</b>:埋葬(肇事)/复活触发/被葬(受害) 三组,每组我方左栏、敌方右栏同刻度对比 —— 埋葬者归因(修复三)与复活触发归边(修复六)均已落地;</li>
+			<li><b>频率图</b>:触发 Top + <b>生成 ×N(创造者)</b>双子图 —— 生成者归因随 sim 修复四落地:集体自焚生成 222(每葬 1 友方生成 1 信徒)、黑弥撒 15;</li>
+			<li><b>强化图</b>:给予 ×N / 承受 ×N 左右对照(全量强化事件,给予合计 = 承受合计 = 34),强化/被强化不再缺席;</li>
 			<li><b>砍掉</b>:Tab、逐行 chips、稀有度 ✦、衍生/未触发标记、环图、百分比文字 —— 同一数据只保留一种可视化;旧 10 列表降级为 02 的对照品。</li>
 		</ul>
-		<p>数据为 sim4 修复版批次扫描优选的真实场次(种子 <code>sim4|10|50|revive</code>,16 轮我方击杀获胜,见 04)。</p>
+		<p>数据为 sim4 修复版(修复①-⑤+复活归因补丁)批次扫描优选的真实场次(种子 <code>sim4|10|50|revive</code>,10 轮我方击杀获胜,见 04)。</p>
 	</header>
 
 	<!-- ===================== 01 whole result page ===================== -->
@@ -272,10 +269,10 @@
 	<section id="s-current">
 		<div class="spec-head"><h2>02 现状对照</h2><span class="tag-status">同一场真实战斗 · 引擎当前页面复刻</span></div>
 
-		<div class="demo-cap"><b>当前版本</b> — 裸文本胜负块 + 10 列缩写表格,同一场 16 轮战斗</div>
+		<div class="demo-cap"><b>当前版本</b> — 裸文本胜负块 + 10 列缩写表格,同一场 10 轮战斗</div>
 		<div class="cur-raw">
 			WIN<br>
-			Rounds: 16<br>
+			Rounds: 10<br>
 			Your Wins: 3/6<br>
 			Your Hearts: 2/3<br>
 			<div class="tap">TAP / SPACE to continue</div>
@@ -283,11 +280,11 @@
 		<div class="cur-panel" id="cur-replica"></div>
 
 		<ul class="pain">
-			<li><b>输出点被淹没</b>:全场只有 4 个输出点(24 / 28 / 16 / 13),现状表混在 20 行 × 10 列中要逐行扫,v3.2 的伤害图只画这 4 根;</li>
-			<li><b>量级无锚点</b>:信徒(B) 触发 153 / 被葬 156、火刑柱(B) 40 / 40,缩写表格里只是又一个数字,v3.2 直接画成条形;</li>
-			<li><b>零行 ≠ 无贡献</b>:耳语唤尸 10 格全 0 但触发 14 次复活、血账 0 揭晓却强化 55 —— v3.2 按问题分图,贡献出现在该出现的图里;</li>
+			<li><b>输出点被淹没</b>:全场 5 个输出点(24 / 20 / 14 / 12 / 7),现状表混在 21 行 × 10 列中要逐行扫,v3.2 的折线一眼分层;</li>
+			<li><b>量级无锚点</b>:信徒(A) 触发 216 / 被葬 247 / 复活触发 184,缩写表格里只是又一个数字,v3.2 画成折线爬坡;</li>
+			<li><b>埋葬者不可见</b>:集体自焚 埋葬 165 次(全葬友)、连坐 145 次(F120/E25) —— 现状表的 Bury&gt;F/Bury&gt;E 两列要靠逐格心算,v3.2 的埋葬子图直接给条;</li>
 			<li><b>裸文本胜负块</b>:WIN / Your Hearts 与统计表两套语言,v3.2 的结算头一张折线讲完胜负与过程;</li>
-			<li><b>趋势信息为零</b>:现状表只知道终局 22 : −3,何时反超、何时崩盘、斩杀在第几轮全部丢失。</li>
+			<li><b>趋势信息为零</b>:现状表只知道终局 4 : −6,何时反超、何时崩盘、斩杀在第几轮全部丢失。</li>
 		</ul>
 	</section>
 
@@ -335,25 +332,27 @@
 		<div class="spec-head"><h2>04 数据源与映射</h2><span class="tag-status">真实数据口径 · CombatStatType 对应</span></div>
 
 		<ul class="spec-notes" style="margin-top:12px">
-			<li><b>场次</b>:sim4(<code>tools/scripts/one_deck_damage_sim.py</code> 修复版)10v10 hp50 revive 批次扫描优选,种子 <code>sim4|10|50|revive</code>:16 轮,A 方击杀 B 方(hp 50/50 → 22/−3),我方视角 = 胜利;HP 轨迹与逐卡回合分布均为事件级真实采样;</li>
-			<li><b>捕获</b>:<code>tools/outputs/_result_stats_replay.py</code>(v5)按边 CombatStats 子类扫描整批 + HP 轨迹采样 + 逐卡回合分布(dmg/trig/buried/revive 按回合归桶),按可读性评分优选;血契卡组与 RIFT 洪流场(单卡揭晓占比 &gt;35%)排除;</li>
+			<li><b>场次</b>:sim4(<code>tools/scripts/one_deck_damage_sim.py</code> 修复版×5)10v10 hp50 revive 批次扫描优选,种子 <code>sim4|10|50|revive</code>:10 轮,A 方击杀 B 方(hp 50/50 → 4/−6,过杀 6),我方视角 = 胜利;HP 轨迹与逐卡回合分布均为事件级真实采样;</li>
+			<li><b>捕获</b>:<code>tools/outputs/_result_stats_replay.py</code>(v8)按边 CombatStats 子类扫描整批 + HP 轨迹采样 + 逐卡回合分布(dmg/trig/buried/rev/bury/gen/enhG/enhRec/genBy 按回合归桶)+ 埋葬者/生成者/复活触发三方归因(bury_src_by / gen_src_by / r_rev 带 source_owner),按可读性评分优选;血契卡组排除;</li>
 			<li><b>卡牌元数据</b>:<code>notion_full_snapshot_2026-10-06.json</code>(119 卡);</li>
-			<li><b>已修复的两类 sim4 保真度缺口</b>(2026-12-06 落地;四自检全绿,守恒 30/30):①负攻不 no-op(引擎 <code>AttackEffect.AttackTimes</code> 对 <code>GetAttack() &lt;= 0</code> 整段返回);②血契转换误记伤害。修复后旧诅咒批次负伤 55 → 0。磁盘 <code>matches_*.jsonl</code> 为修复前导出,重导出待拍板;</li>
-			<li><b>口径注意</b>:①触发 = sim 揭晓事件(≈引擎触发次数);②伤害 = 攻击段累计(引擎面板口径为 HP 实际流失 delta);③RELIC_* 按被动结算,贡献照实呈现(耳语唤尸复活 14、血账强化 55);④火刑柱双方共有,42 次复活触发 sim 无法归边(引擎按创建方精确);⑤葬友/葬敌引擎有、sim 未录;</li>
+			<li><b>已修复的五类 sim4 保真度缺口</b>(2026-12-06/07 落地;四自检全绿,守恒 30/30):①负攻不 no-op(引擎 <code>AttackEffect.AttackTimes</code> 对 <code>GetAttack() &lt;= 0</code> 整段返回);②血契转换误记伤害;③埋葬者归因(any_buried 带 source);④生成者归因(card_generated 带 creator);⑤<b>生成衍生物未注册 triggers</b>(spawn 后补 <code>register_card_triggers_40</code> —— 信徒「复活 1 友方」此前从未生效,修复后信徒(A) 触发复活 184 次)。另 awaken payload 补 source_owner(复活触发精确归边,本场苏醒 247 = 复活触发 247 一一对应)。磁盘 <code>matches_*.jsonl</code> 为修复前导出,重导出待拍板;</li>
+			<li><b>口径注意</b>:①触发 = sim 揭晓事件(≈引擎触发次数);②伤害 = 攻击段累计(引擎面板口径为 HP 实际流失 delta);③RELIC_* 按被动结算,贡献照实呈现;④复活触发按 awaken.source_owner 精确归边,本场无未归边项(ambig = 0);双方共有卡(替罪羔羊/扶乩)按实际触发边计入;⑤葬友/葬敌 = Bury&gt;F/Bury&gt;E 由埋葬者归因直接得出;</li>
 			<li><b>排除规则不变</b>:Utility Passive(初魇 / 连魇)与中立/起始卡不进图。</li>
 		</ul>
 
 		<table class="spec-table">
 			<tr><th>CombatStatType</th><th>现表头</th><th>v3.2 位置</th><th>图形形式</th><th>本场真实值</th><th>数据来源</th></tr>
-			<tr><td><code>DamageDealtToOpponent</code></td><td>Dmg&gt;Opp</td><td class="c">伤害图</td><td>时间轴条形(按回合分段 + R 刻度,我方/敌方分组,dealers-only)+ 条尾合计</td><td>食尸鬼 24 · 司悼人 28 · 牧羊人 16 · 百鬼夜行 13</td><td>sim attack(target_owner 归边,回合号随事件)</td></tr>
-			<tr><td><code>TriggerCount</code></td><td>Trig</td><td class="c">揭晓图</td><td>频率 Top 时间轴条形</td><td>信徒(B) 153(R16 单回合 20)· 火刑柱(B) 40</td><td>sim revealed</td></tr>
-			<tr><td><code>AttackGiven</code></td><td>AtkGive</td><td class="c">(暂不上图)</td><td>被动强化源少数派;默认并入强化 Tab(移植时按同款条形图处理)</td><td>活殉 64 · 报丧人 45 · 血账 55</td><td>sim enhanced(source 归边)</td></tr>
-			<tr><td><code>CardsGenerated</code></td><td>Gen</td><td class="c">(并入名字后缀)</td><td>「×N 生成」并入揭晓图名字提示(引擎记创造者,移植时归位)</td><td>信徒 ×16(复活见证人生成)</td><td>sim card_generated</td></tr>
-			<tr><td><code>TimesBuried</code></td><td>Buried</td><td class="c">坟场图</td><td>被葬 Top 时间轴条形</td><td>信徒(B) 156(R16 单回合 20)· 火刑柱(B) 40</td><td>sim any_buried(受害者归边)</td></tr>
-			<tr><td><code>RevivesTriggered</code></td><td>Revive</td><td class="c">坟场图</td><td>复活 Top 条形(双卡组共有卡注脚未归边)</td><td>食尸鬼 16 · 走阴人 15 · 耳语唤尸 14(火刑柱 42 未归边)</td><td>sim awaken.source_cid → 边</td></tr>
-			<tr><td><code>TimesRevived</code></td><td>Revived</td><td class="c">(暂不上图)</td><td>与复活触发合并一张图时可作第二列;移植时按需加</td><td>信徒(B) 36 · 司悼人 18</td><td>sim awaken</td></tr>
-			<tr><td><code>FriendlyBuried</code> / <code>EnemyBuried</code></td><td>Bury&gt;F / Bury&gt;E</td><td class="c">—</td><td>引擎有;sim 未录埋葬者</td><td>—</td><td>引擎 hook 已有</td></tr>
-			<tr><td><code>DamageDealtToSelf</code> / <code>PowerGiven</code> / <code>PowerReceived</code></td><td>隐藏</td><td class="c">—</td><td>维持 <code>showInResultPanel = false</code>(v2 拍板)</td><td>—</td><td>—</td></tr>
+			<tr><td><code>DamageDealtToOpponent</code></td><td>Dmg&gt;Opp</td><td class="c">伤害图</td><td>折线(x = 回合,y = 累计总量,一卡一线一色,dealers-only,我方左栏/敌方右栏同刻度)</td><td>司悼人(A,2张) 24 · 血祭(B) 20 · 掘墓人(B) 14 · 司悼人(B) 12 · 牧羊人(A) 7(5 输出点)</td><td>sim attack(target_owner 归边,回合号随事件)</td></tr>
+			<tr><td><code>TriggerCount</code></td><td>Trig</td><td class="c">揭晓图</td><td>频率 Top 累计折线</td><td>信徒(A) 216 · 司悼人(A) 44 · 降头师(A) 28 · 信徒(B) 30</td><td>sim revealed</td></tr>
+			<tr><td><code>AttackGiven</code></td><td>AtkGive</td><td class="c">强化图</td><td>「强化 ×N(给予)」累计折线(全量强化事件,source 归边)</td><td>降头师(A) 14 · 替罪羔羊(A) 10 · 替罪羔羊(B) 10</td><td>sim enhanced(source 归边)</td></tr>
+			<tr><td><code>AttackReceived</code></td><td>AtkRecv</td><td class="c">强化图</td><td>「被强化 ×N」累计折线(target 归边,与给予守恒)</td><td>诅咒(B) 14 · 信徒(A) 8 · 其余 12(合计 34 = 给予合计)</td><td>sim enhanced(target 归边)</td></tr>
+			<tr><td><code>CardsGenerated</code></td><td>Gen</td><td class="c">频率图</td><td>「生成 ×N(创造者)」子图(修复四:any_buried 同款,card_generated payload 带 creator)</td><td>集体自焚(A) 222 · 黑弥撒(B) 15 · 扶乩(B) 12 · 复活见证人(B) 5</td><td>sim card_generated.creator = 引擎 RegisterGeneratedCard 口径</td></tr>
+			<tr><td><code>TimesBuried</code></td><td>Buried</td><td class="c">坟场图</td><td>被葬 Top 累计折线(埋葬/复活/被葬三组左右分栏)</td><td>信徒(A) 247 · 司悼人(A) 60 · 降头师(A) 33 · 信徒(B) 9</td><td>sim any_buried(受害者归边)</td></tr>
+			<tr><td><code>RevivesTriggered</code></td><td>Revive</td><td class="c">坟场图</td><td>复活 Top 累计折线(source_owner 精确归边)</td><td>信徒(A) 184 · 信徒(B) 30 · 耳语唤尸(A) 8 · 火刑柱(B) 8</td><td>sim awaken.source_owner(修复六)</td></tr>
+			<tr><td><code>TimesRevived</code></td><td>Revived</td><td class="c">(暂不上图)</td><td>与复活触发合并一张图时可作第二列;移植时按需加</td><td>信徒(A) 90 · 司悼人(A) 40 · 降头师(A) 23 · 信徒(B) 14</td><td>sim awaken</td></tr>
+			<tr><td><code>FriendlyBuried</code> / <code>EnemyBuried</code></td><td>Bury&gt;F / Bury&gt;E</td><td class="c">坟场图</td><td>「埋葬 ×N(肇事)」子图(修复三:any_buried 带 source;F/E = 受害者相对埋葬者的边)</td><td>集体自焚(A) 165(全 F)· 连坐(A) 145(F120/E25)· 埋骨地(B) 23(F9/E14)</td><td>sim any_buried.source = 引擎 RecordBury 口径</td></tr>
+			<tr><td><code>DamageDealtToSelf</code></td><td>隐藏</td><td class="c">伤害图自伤组</td><td>「自伤 ×N(打己方玩家)」累计折线(12-07 复活上图:HP 对账要求,敌方 56 = 31 敌伤 + 25 诅咒自伤;v2 的隐藏拍板就此推翻)</td><td>诅咒(B) 25(7 段全打己方)</td><td>sim attack(target_owner=source 归边)</td></tr>
+			<tr><td><code>PowerGiven</code> / <code>PowerReceived</code></td><td>隐藏</td><td class="c">—</td><td>维持 <code>showInResultPanel = false</code>(v2 拍板)</td><td>—</td><td>—</td></tr>
 		</table>
 
 		<ul class="spec-notes">
@@ -363,8 +362,8 @@
 	</section>
 
 	<div class="footer">
-		版本:v3.3 · 2026-12-06 · 数据:sim4 修复版批次扫描优选(seed <code>sim4|10|50|revive</code>)+ HP 轨迹 + 逐卡回合分布采样 · 视觉标准 <code>UIKitDemo.html</code> / v2 <code>ResultStatsDemo.html</code> · 现状实现 <code>Assets/Scripts/UXPrototype/ResultStatsPanel.cs</code><br>
-		参照:TFT 伤害拆解条 / LoL 优势曲线 / OW 结算条 / 背包乱斗占比复盘 / The Bazaar outcome-first。
+		版本:v3.9 · 2026-12-07 · 数据:sim4 修复版×5 批次扫描优选(seed <code>sim4|10|50|revive</code>)+ HP 轨迹 + 逐卡回合分布 + 埋葬者/生成者/复活触发归因 · 视觉标准 <code>UIKitDemo.html</code> / v2 <code>ResultStatsDemo.html</code> · 现状实现 <code>Assets/Scripts/UXPrototype/ResultStatsPanel.cs</code><br>
+		参照:LoL 优势曲线(折线)/ 背包乱斗占比复盘 / The Bazaar outcome-first;TFT 伤害拆解条与 OW 结算条为 v3.2 条形期参照。
 	</div>
 
 	<script>
@@ -373,51 +372,34 @@
 		   render the full old-style table from the same data. Chart cards derive
 		   dealer/trigger/burial/revive tops from these rows. */
 		const DATA = {
-			rounds: 16,
-			totalReveals: 501,
+			rounds: 10,
+			totalReveals: 445,
 			hero: {
-				win: true, outcome: '胜利', reason: '16 轮 · 击杀敌方(过杀 3)',
-				chips: [
-					{ k: '揭晓', v: '501 次' }, { k: '攻击', v: '51 段' },
-					{ k: '苏醒', v: '142 次' }
+				win: true, outcome: '胜利', reason: '10 轮 · 击杀敌方(过杀 6)',
+				hp: [
+					{ label: '我方', cls: 'you', cap: 50, start: 50, end: 4 },
+					{ label: '敌方', cls: 'enemy', cap: 50, start: 50, end: -6 }
 				],
-				traj: {
-					you: [50, 50, 48, 46, 44, 44, 42, 40, 40, 38, 36, 34, 32, 30, 28, 26, 24, 22],
-					enemy: [50, 50, 49, 45, 41, 40, 37, 34, 31, 26, 25, 22, 19, 14, 10, 6, 2, -3]
-				}
+				chips: [
+					{ k: '揭晓', v: '445 次' }, { k: '攻击', v: '44 段' },
+					{ k: '苏醒', v: '247 次' }, { k: '生成', v: '259' }
+				],
+				traj: { you: [50,50,48,40,34,32,30,22,18,16,10,4], enemy: [50,50,50,47,43,41,36,32,22,18,2,-6] }
 			},
-			you: [
-				{ name: '食尸鬼', copies: 1, dmg: 24, trig: 21, buried: 21, revived: 5, revSrc: 16 },
-				{ name: '牧羊人', copies: 1, dmg: 16, trig: 28, buried: 28, revived: 12 },
-				{ name: '百鬼夜行', copies: 1, dmg: 13, trig: 21, buried: 21, revived: 5 },
-				{ name: '走阴人', copies: 1, dmg: 0, trig: 16, buried: 16, revived: 0, revSrc: 15 },
-				{ name: '噬咒萨满', copies: 1, dmg: 0, trig: 18, buried: 18, revived: 2 },
-				{ name: '死不瞑目', copies: 1, dmg: 0, trig: 20, buried: 20, revived: 4, revSrc: 12 },
-				{ name: '火刑柱', copies: 1, dmg: 0, trig: 21, buried: 21, revived: 5 },
-				{ name: '安魂弥撒', copies: 1, dmg: 0, trig: 20, buried: 20, revived: 4 },
-				{ name: '缝合人', copies: 1, dmg: 0, trig: 21, buried: 21, revived: 5 },
-				{ name: '诅咒', copies: 0, gen: 1, dmg: 0, trig: 15, buried: 28, revived: 13 }
-			],
-			enemy: [
-				{ name: '司悼人', copies: 1, dmg: 28, trig: 22, buried: 34, revived: 18 },
-				{ name: '火刑柱', copies: 2, dmg: 0, trig: 40, buried: 40, revived: 8 },
-				{ name: '信徒', copies: 0, gen: 16, dmg: 0, trig: 153, buried: 156, revived: 36 },
-				{ name: '报丧人', copies: 1, dmg: 0, trig: 23, buried: 24, revived: 8, enhG: 45, revSrc: 15 },
-				{ name: '复活见证人', copies: 1, dmg: 0, trig: 22, buried: 23, revived: 7, revSrc: 15 },
-				{ name: '招魂执事', copies: 1, dmg: 0, trig: 19, buried: 21, revived: 5, revSrc: 13 },
-				{ name: '活殉', copies: 1, dmg: 0, trig: 21, buried: 21, revived: 5, enhG: 64 },
-				{ name: '血账', copies: 1, dmg: 0, trig: 0, buried: 0, revived: 0, enhG: 55 },
-				{ name: '耳语唤尸', copies: 1, dmg: 0, trig: 0, buried: 0, revived: 0, revSrc: 14 },
-				{ name: '伪经', copies: 1, dmg: 0, trig: 0, buried: 0, revived: 0 }
-			]
+			you: [{"name":"垂死反扑","rar":2,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":0,"dmgSelf":0,"trig":0,"buried":0,"revived":0,"enhG":0,"enhRec":0,"revSrc":0,"buryBy":0,"buryF":0,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"司悼人","rar":2,"tok":0,"copies":2,"gen":0,"genBy":0,"dmg":24,"dmgSelf":0,"trig":44,"buried":60,"revived":40,"enhG":0,"enhRec":0,"revSrc":0,"buryBy":0,"buryF":0,"buryE":0,"atkEv":12,"atkSeg":12},{"name":"降头师","rar":1,"tok":0,"copies":1,"gen":0,"genBy":1,"dmg":0,"dmgSelf":0,"trig":28,"buried":33,"revived":23,"enhG":14,"enhRec":2,"revSrc":3,"buryBy":0,"buryF":0,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"集体自焚","rar":3,"tok":0,"copies":1,"gen":0,"genBy":222,"dmg":0,"dmgSelf":0,"trig":9,"buried":14,"revived":4,"enhG":0,"enhRec":0,"revSrc":0,"buryBy":165,"buryF":165,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"连坐","rar":2,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":0,"dmgSelf":0,"trig":0,"buried":0,"revived":0,"enhG":0,"enhRec":0,"revSrc":0,"buryBy":145,"buryF":120,"buryE":25,"atkEv":0,"atkSeg":0},{"name":"耳语唤尸","rar":2,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":0,"dmgSelf":0,"trig":0,"buried":0,"revived":0,"enhG":0,"enhRec":0,"revSrc":8,"buryBy":0,"buryF":0,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"信徒","rar":0,"tok":1,"copies":0,"gen":226,"genBy":0,"dmg":0,"dmgSelf":0,"trig":216,"buried":247,"revived":90,"enhG":0,"enhRec":8,"revSrc":184,"buryBy":0,"buryF":0,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"扶乩","rar":2,"tok":0,"copies":1,"gen":0,"genBy":4,"dmg":0,"dmgSelf":0,"trig":12,"buried":25,"revived":15,"enhG":0,"enhRec":0,"revSrc":4,"buryBy":0,"buryF":0,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"牧羊人","rar":1,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":7,"dmgSelf":0,"trig":18,"buried":27,"revived":17,"enhG":0,"enhRec":0,"revSrc":4,"buryBy":0,"buryF":0,"buryE":0,"atkEv":7,"atkSeg":7},{"name":"替罪羔羊","rar":2,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":0,"dmgSelf":0,"trig":17,"buried":24,"revived":14,"enhG":10,"enhRec":0,"revSrc":0,"buryBy":5,"buryF":5,"buryE":0,"atkEv":0,"atkSeg":0}],
+			enemy: [{"name":"司悼人","rar":2,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":12,"dmgSelf":0,"trig":9,"buried":15,"revived":5,"enhG":0,"enhRec":0,"revSrc":0,"buryBy":0,"buryF":0,"buryE":0,"atkEv":6,"atkSeg":6},{"name":"掘墓人","rar":1,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":14,"dmgSelf":0,"trig":7,"buried":10,"revived":0,"enhG":0,"enhRec":0,"revSrc":0,"buryBy":14,"buryF":9,"buryE":5,"atkEv":7,"atkSeg":7},{"name":"血祭","rar":1,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":20,"dmgSelf":0,"trig":5,"buried":10,"revived":0,"enhG":0,"enhRec":0,"revSrc":0,"buryBy":2,"buryF":2,"buryE":0,"atkEv":5,"atkSeg":5},{"name":"诅咒","rar":0,"tok":1,"copies":0,"gen":1,"genBy":0,"dmg":0,"dmgSelf":25,"trig":11,"buried":14,"revived":6,"enhG":0,"enhRec":14,"revSrc":0,"buryBy":0,"buryF":0,"buryE":0,"atkEv":7,"atkSeg":7},{"name":"火刑柱","rar":2,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":0,"dmgSelf":0,"trig":10,"buried":12,"revived":2,"enhG":0,"enhRec":0,"revSrc":8,"buryBy":2,"buryF":0,"buryE":2,"atkEv":0,"atkSeg":0},{"name":"埋骨地","rar":2,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":0,"dmgSelf":0,"trig":0,"buried":0,"revived":0,"enhG":0,"enhRec":0,"revSrc":0,"buryBy":23,"buryF":9,"buryE":14,"atkEv":0,"atkSeg":0},{"name":"复活见证人","rar":2,"tok":0,"copies":1,"gen":0,"genBy":5,"dmg":0,"dmgSelf":0,"trig":7,"buried":15,"revived":5,"enhG":0,"enhRec":2,"revSrc":5,"buryBy":0,"buryF":0,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"信徒","rar":0,"tok":1,"copies":0,"gen":32,"genBy":0,"dmg":0,"dmgSelf":0,"trig":30,"buried":9,"revived":14,"enhG":0,"enhRec":2,"revSrc":30,"buryBy":0,"buryF":0,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"黑弥撒","rar":2,"tok":0,"copies":1,"gen":0,"genBy":15,"dmg":0,"dmgSelf":0,"trig":9,"buried":19,"revived":9,"enhG":0,"enhRec":2,"revSrc":0,"buryBy":10,"buryF":10,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"扶乩","rar":2,"tok":0,"copies":1,"gen":0,"genBy":12,"dmg":0,"dmgSelf":0,"trig":6,"buried":11,"revived":1,"enhG":0,"enhRec":2,"revSrc":1,"buryBy":0,"buryF":0,"buryE":0,"atkEv":0,"atkSeg":0},{"name":"替罪羔羊","rar":2,"tok":0,"copies":1,"gen":0,"genBy":0,"dmg":0,"dmgSelf":0,"trig":7,"buried":12,"revived":2,"enhG":10,"enhRec":2,"revSrc":0,"buryBy":4,"buryF":4,"buryE":0,"atkEv":0,"atkSeg":0}]
 		};
-
 		const ROUNDS = {
-    dmg: {A: {'食尸鬼': [[2,2],[3,2],[5,2],[6,2],[8,2],[10,2],[11,2],[12,2],[13,2],[14,2],[15,2],[16,2]],'百鬼夜行': [[2,1],[3,1],[7,2],[8,2],[12,2],[13,1],[14,1],[15,1],[16,2]],'牧羊人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]]}, B: {'司悼人': [[1,2],[2,2],[3,2],[5,2],[6,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],[15,2],[16,2]]}},
-    trig: {A: {'走阴人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'噬咒萨满': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,1],[10,2],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'死不瞑目': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,2],[12,1],[13,1],[14,3],[15,1],[16,2]],'食尸鬼': [[1,3],[2,1],[3,1],[4,1],[5,1],[6,1],[7,3],[8,2],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'诅咒': [[1,1],[4,1],[6,1],[7,1],[9,2],[10,2],[11,2],[12,2],[15,1],[16,2]],'火刑柱': [[1,1],[2,1],[3,1],[4,2],[5,3],[6,1],[7,2],[8,1],[9,1],[10,1],[11,1],[12,1],[13,2],[14,1],[15,1],[16,1]],'安魂弥撒': [[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,2],[12,1],[13,1],[14,1],[15,3],[16,1]],'百鬼夜行': [[1,2],[2,2],[3,1],[4,2],[5,1],[6,1],[7,1],[8,2],[9,1],[10,2],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'牧羊人': [[1,1],[2,4],[3,3],[4,2],[5,2],[6,1],[7,1],[8,3],[9,1],[10,1],[11,1],[12,2],[13,1],[14,1],[15,2],[16,2]],'缝合人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,2],[10,1],[11,2],[12,1],[13,3],[14,1],[15,1],[16,1]]}, B: {'报丧人': [[1,2],[2,1],[3,2],[5,2],[6,1],[7,1],[8,1],[9,2],[10,1],[11,3],[12,1],[13,2],[14,1],[15,2],[16,1]],'司悼人': [[1,2],[2,2],[3,1],[5,1],[6,2],[8,1],[9,3],[10,1],[11,2],[12,1],[13,1],[14,1],[15,2],[16,2]],'火刑柱': [[1,2],[2,3],[3,2],[4,2],[5,2],[6,4],[7,4],[8,2],[9,2],[10,2],[11,4],[12,3],[13,2],[14,2],[15,2],[16,2]],'招魂执事': [[1,2],[2,1],[3,3],[4,1],[5,2],[6,1],[7,1],[9,1],[10,1],[11,1],[12,2],[13,1],[14,1],[15,1]],'复活见证人': [[1,1],[2,2],[3,1],[4,3],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,3],[15,2],[16,1]],'信徒': [[1,1],[2,2],[3,1],[4,6],[5,6],[6,7],[7,9],[8,9],[9,11],[10,11],[11,10],[12,15],[13,15],[14,14],[15,16],[16,20]],'活殉': [[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,1],[8,2],[9,1],[10,3],[11,1],[12,1],[13,1],[14,2],[15,1],[16,1]]}},
-    buried: {A: {'走阴人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'噬咒萨满': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,1],[10,2],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'死不瞑目': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,2],[12,1],[13,1],[14,3],[15,1],[16,2]],'食尸鬼': [[1,3],[2,1],[3,1],[4,1],[5,1],[6,1],[7,3],[8,2],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'诅咒': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,2],[8,1],[9,3],[10,3],[11,2],[12,3],[13,1],[14,1],[15,2],[16,3]],'火刑柱': [[1,1],[2,1],[3,1],[4,2],[5,3],[6,1],[7,2],[8,1],[9,1],[10,1],[11,1],[12,1],[13,2],[14,1],[15,1],[16,1]],'安魂弥撒': [[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,2],[12,1],[13,1],[14,1],[15,3],[16,1]],'百鬼夜行': [[1,2],[2,2],[3,1],[4,2],[5,1],[6,1],[7,1],[8,2],[9,1],[10,2],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'牧羊人': [[1,1],[2,4],[3,3],[4,2],[5,2],[6,1],[7,1],[8,3],[9,1],[10,1],[11,1],[12,2],[13,1],[14,1],[15,2],[16,2]],'缝合人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,2],[10,1],[11,2],[12,1],[13,3],[14,1],[15,1],[16,1]]}, B: {'报丧人': [[1,2],[2,1],[3,2],[4,1],[5,2],[6,1],[7,1],[8,1],[9,2],[10,1],[11,3],[12,1],[13,2],[14,1],[15,2],[16,1]],'司悼人': [[1,3],[2,3],[3,2],[4,1],[5,2],[6,2],[7,1],[8,2],[9,3],[10,2],[11,2],[12,2],[13,2],[14,2],[15,3],[16,2]],'火刑柱': [[1,2],[2,3],[3,2],[4,2],[5,2],[6,4],[7,4],[8,2],[9,2],[10,2],[11,4],[12,3],[13,2],[14,2],[15,2],[16,2]],'招魂执事': [[1,2],[2,1],[3,3],[4,1],[5,2],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,2],[13,1],[14,1],[15,1],[16,1]],'复活见证人': [[1,1],[2,2],[3,1],[4,3],[5,1],[6,1],[7,1],[8,1],[9,1],[10,2],[11,1],[12,1],[13,1],[14,3],[15,2],[16,1]],'信徒': [[1,1],[2,2],[3,2],[4,6],[5,6],[6,8],[7,9],[8,9],[9,12],[10,11],[11,10],[12,15],[13,15],[14,14],[15,16],[16,20]],'活殉': [[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,1],[8,2],[9,1],[10,3],[11,1],[12,1],[13,1],[14,2],[15,1],[16,1]]}},
-    rev: {A: {'走阴人': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[15,1],[16,1]],'死不瞑目': [[1,1],[2,1],[3,1],[4,1],[5,1],[7,1],[8,1],[10,1],[11,1],[13,1],[15,1],[16,1]],'食尸鬼': [[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]]}, B: {'报丧人': [[1,1],[2,1],[3,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]],'招魂执事': [[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1]],'耳语唤尸': [[1,1],[4,1],[6,1],[7,1],[9,2],[10,2],[11,1],[12,2],[15,1],[16,2]],'复活见证人': [[1,1],[2,1],[3,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1]]}}
-};
+			dmg: {"A":{"垂死反扑":[],"司悼人":[[2,2],[3,2],[5,2],[6,2],[7,4],[8,2],[9,8],[10,2]],"降头师":[],"集体自焚":[],"连坐":[],"耳语唤尸":[],"信徒":[],"扶乩":[],"牧羊人":[[6,2],[7,1],[8,2],[9,2]],"替罪羔羊":[]},"B":{"司悼人":[[2,2],[3,2],[6,2],[7,2],[9,2],[10,2]],"掘墓人":[[1,2],[2,2],[4,2],[5,2],[6,2],[7,2],[8,2]],"血祭":[[2,4],[3,4],[6,4],[9,4],[10,4]],"诅咒":[],"火刑柱":[],"埋骨地":[],"复活见证人":[],"信徒":[],"黑弥撒":[],"扶乩":[],"替罪羔羊":[]}}, dmgSelf: {"A":{"垂死反扑":[], "司悼人":[], "降头师":[], "集体自焚":[], "连坐":[], "耳语唤尸":[], "信徒":[], "扶乩":[], "牧羊人":[], "替罪羔羊":[],},"B":{"司悼人":[], "掘墓人":[], "血祭":[], "诅咒":[[2,1],[3,2],[4,2],[5,3],[7,5],[9,6],[10,6]], "火刑柱":[], "埋骨地":[], "复活见证人":[], "信徒":[], "黑弥撒":[], "扶乩":[], "替罪羔羊":[]}},
+			trig: {"A":{"垂死反扑":[],"司悼人":[[3,1],[5,5],[6,23],[7,4],[8,3],[9,8]],"降头师":[[2,1],[3,3],[5,6],[6,1],[7,11],[9,5],[10,1]],"集体自焚":[[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[10,1]],"连坐":[],"耳语唤尸":[],"信徒":[[2,1],[3,4],[4,10],[5,18],[6,52],[7,76],[8,29],[9,24],[10,2]],"扶乩":[[7,5],[8,7]],"牧羊人":[[6,2],[7,12],[8,3],[9,1]],"替罪羔羊":[[3,2],[7,6],[8,6],[9,1],[10,2]]},"B":{"司悼人":[[2,1],[3,1],[6,1],[7,1],[9,3],[10,2]],"掘墓人":[[1,1],[2,1],[4,1],[5,1],[6,1],[7,1],[8,1]],"血祭":[[2,1],[3,1],[6,1],[9,1],[10,1]],"诅咒":[[2,1],[3,1],[4,2],[5,1],[7,2],[9,1],[10,3]],"火刑柱":[[1,1],[2,1],[3,3],[5,1],[6,1],[7,1],[9,1],[10,1]],"埋骨地":[],"复活见证人":[[2,2],[6,1],[7,2],[9,1],[10,1]],"信徒":[[2,7],[3,2],[4,2],[6,1],[7,3],[8,2],[9,4],[10,9]],"黑弥撒":[[1,1],[2,1],[8,2],[9,3],[10,2]],"扶乩":[[1,1],[2,1],[6,1],[7,1],[8,1],[10,1]],"替罪羔羊":[[3,2],[4,2],[6,1],[7,1],[9,1]]}},
+			buried: {"A":{"垂死反扑":[],"司悼人":[[1,2],[2,2],[3,2],[4,2],[5,6],[6,24],[7,5],[8,4],[9,10],[10,3]],"降头师":[[1,1],[2,1],[3,3],[4,1],[5,6],[6,1],[7,12],[8,1],[9,5],[10,2]],"集体自焚":[[1,1],[2,1],[3,1],[4,1],[5,2],[6,2],[7,2],[8,2],[9,1],[10,1]],"连坐":[],"耳语唤尸":[],"信徒":[[2,7],[3,17],[4,29],[5,49],[6,64],[7,49],[8,17],[9,13],[10,2]],"扶乩":[[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,6],[8,9],[9,2],[10,1]],"牧羊人":[[1,1],[2,1],[3,1],[4,1],[5,1],[6,3],[7,12],[8,4],[9,2],[10,1]],"替罪羔羊":[[1,1],[2,1],[3,2],[4,1],[5,1],[6,1],[7,7],[8,6],[9,1],[10,3]]},"B":{"司悼人":[[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[8,1],[9,3],[10,3]],"掘墓人":[[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1]],"血祭":[[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1]],"诅咒":[[2,1],[3,1],[4,2],[5,2],[6,1],[7,2],[8,1],[9,1],[10,3]],"火刑柱":[[1,1],[2,1],[3,3],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1]],"埋骨地":[],"复活见证人":[[1,1],[2,3],[3,1],[4,1],[5,1],[6,2],[7,3],[8,1],[9,1],[10,1]],"信徒":[[2,3],[3,2],[7,1],[9,2],[10,1]],"黑弥撒":[[1,2],[2,2],[3,1],[4,1],[5,1],[6,1],[7,1],[8,3],[9,4],[10,3]],"扶乩":[[1,2],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1]],"替罪羔羊":[[1,1],[2,1],[3,2],[4,2],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1]]}},
+			rev: {"A":{"垂死反扑":[],"司悼人":[],"降头师":[[6,1],[9,1],[10,1]],"集体自焚":[],"连坐":[],"耳语唤尸":[[2,1],[3,1],[5,1],[7,2],[9,1],[10,2]],"信徒":[[3,4],[4,2],[5,15],[6,46],[7,69],[8,26],[9,20],[10,2]],"扶乩":[[6,1],[7,1],[8,1],[9,1]],"牧羊人":[[6,1],[7,1],[8,1],[9,1]],"替罪羔羊":[]},"B":{"司悼人":[],"掘墓人":[],"血祭":[],"诅咒":[],"火刑柱":[[1,1],[2,1],[3,1],[5,1],[6,1],[7,1],[9,1],[10,1]],"埋骨地":[],"复活见证人":[[2,1],[6,1],[7,1],[9,1],[10,1]],"信徒":[[2,7],[3,2],[4,2],[6,1],[7,3],[8,2],[9,4],[10,9]],"黑弥撒":[],"扶乩":[[1,1]],"替罪羔羊":[]}},
+			bury: {"A":{"垂死反扑":[],"司悼人":[],"降头师":[],"集体自焚":[[1,7],[2,7],[3,12],[4,33],[5,44],[6,44],[7,6],[8,8],[10,4]],"连坐":[[1,1],[2,4],[3,9],[4,2],[5,13],[6,27],[7,44],[8,21],[9,18],[10,6]],"耳语唤尸":[],"信徒":[],"扶乩":[],"牧羊人":[],"替罪羔羊":[[3,1],[7,1],[8,1],[9,1],[10,1]]},"B":{"司悼人":[],"掘墓人":[[1,3],[2,3],[4,3],[5,2],[7,3]],"血祭":[[6,1],[10,1]],"诅咒":[],"火刑柱":[[7,1],[9,1]],"埋骨地":[[1,1],[2,4],[3,3],[4,2],[5,2],[6,2],[7,3],[9,3],[10,3]],"复活见证人":[],"信徒":[],"黑弥撒":[[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[10,1]],"扶乩":[],"替罪羔羊":[[3,1],[4,1],[6,1],[9,1]]}},
+			gen: {"A":{"垂死反扑":[],"司悼人":[],"降头师":[],"集体自焚":[],"连坐":[],"耳语唤尸":[],"信徒":[[1,7],[2,13],[3,22],[4,34],[5,50],[6,48],[7,24],[8,19],[10,9]],"扶乩":[],"牧羊人":[],"替罪羔羊":[]},"B":{"司悼人":[],"掘墓人":[],"血祭":[],"诅咒":[[2,1]],"火刑柱":[],"埋骨地":[],"复活见证人":[],"信徒":[[1,5],[2,6],[6,3],[7,3],[8,5],[9,4],[10,6]],"黑弥撒":[],"扶乩":[],"替罪羔羊":[]}},
+			enhG: {"A":{"垂死反扑":[],"司悼人":[],"降头师":[[2,2],[3,2],[5,2],[6,2],[7,2],[9,2],[10,2]],"集体自焚":[],"连坐":[],"耳语唤尸":[],"信徒":[],"扶乩":[],"牧羊人":[],"替罪羔羊":[[3,2],[7,2],[8,2],[9,2],[10,2]]},"B":{"司悼人":[],"掘墓人":[],"血祭":[],"诅咒":[],"火刑柱":[],"埋骨地":[],"复活见证人":[],"信徒":[],"黑弥撒":[],"扶乩":[],"替罪羔羊":[[3,2],[4,2],[6,2],[7,2],[9,2]]}},
+			enhRec: {"A":{"垂死反扑":[],"司悼人":[],"降头师":[[10,2]],"集体自焚":[],"连坐":[],"耳语唤尸":[],"信徒":[[3,2],[7,2],[8,2],[9,2]],"扶乩":[],"牧羊人":[],"替罪羔羊":[]},"B":{"司悼人":[],"掘墓人":[],"血祭":[],"诅咒":[[2,2],[3,2],[5,2],[6,2],[7,2],[9,2],[10,2]],"火刑柱":[],"埋骨地":[],"复活见证人":[[6,2]],"信徒":[[3,2]],"黑弥撒":[[7,2]],"扶乩":[[4,2]],"替罪羔羊":[[9,2]]}},
+			genBy: {"A":{"垂死反扑":[],"司悼人":[],"降头师":[[2,1]],"集体自焚":[[1,7],[2,13],[3,22],[4,34],[5,50],[6,48],[7,22],[8,17],[10,9]],"连坐":[],"耳语唤尸":[],"信徒":[],"扶乩":[[7,2],[8,2]],"牧羊人":[],"替罪羔羊":[]},"B":{"司悼人":[],"掘墓人":[],"血祭":[],"诅咒":[],"火刑柱":[],"埋骨地":[],"复活见证人":[[2,1],[6,1],[7,1],[9,1],[10,1]],"信徒":[],"黑弥撒":[[1,3],[2,3],[8,3],[9,3],[10,3]],"扶乩":[[1,2],[2,2],[6,2],[7,2],[8,2],[10,2]],"替罪羔羊":[]}}
+		};
 
 		/* ===================== helpers ===================== */
 		function fmt(n) {
@@ -432,13 +414,14 @@
 
 		/* ===================== hero band (outcome + HP line + 3 chips) ===================== */
 		function heroChartSvg(traj) {
-			const W = 560, H = 92, L = 12, R = 46, T = 10, B = 18;
+			const W = 560, H = 100, L = 12, R = 46, T = 10, B = 26;
 			const iw = W - L - R, ih = H - T - B;
 			const n = traj.you.length;
 			const yMax = Math.max(50, Math.max.apply(null, traj.you.concat(traj.enemy.map(v => Math.max(0, v)))));
 			const x = i => L + iw * i / (n - 1);
 			const y = v => T + ih * (1 - Math.max(0, v) / yMax);
 			const line = arr => arr.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+			const lab = v => String(v).replace('-', '−');
 			let ticks = '';
 			for (let r = 0; r <= DATA.rounds; r += 4) {
 				ticks += '<text x="' + x(r).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#8b948c">R' + r + '</text>';
@@ -446,11 +429,12 @@
 			const capY = y(50).toFixed(1);
 			return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="aspect-ratio:' + W + '/' + H + '">'
 				+ '<line x1="' + L + '" x2="' + (L + iw) + '" y1="' + capY + '" y2="' + capY + '" stroke="rgba(236,236,232,.28)" stroke-dasharray="3 3"/>'
+				+ '<text x="' + L + '" y="' + (capY - 3).toFixed(1) + '" font-size="9" fill="#8b948c">50</text>'
 				+ ticks
 				+ '<polyline points="' + line(traj.enemy) + '" fill="none" stroke="#e8555f" stroke-width="2"/>'
 				+ '<polyline points="' + line(traj.you) + '" fill="none" stroke="#d1cdc8" stroke-width="2"/>'
-				+ '<text x="' + (x(n - 1) + 4).toFixed(1) + '" y="' + (y(traj.you[n - 1]) + 3).toFixed(1) + '" font-size="10" font-weight="700" fill="#d1cdc8">' + traj.you[n - 1] + '</text>'
-				+ '<text x="' + (x(n - 1) + 4).toFixed(1) + '" y="' + (y(0) + 3).toFixed(1) + '" font-size="10" font-weight="700" fill="#ff8a8a">击杀</text>'
+				+ '<text x="' + (x(n - 1) + 4).toFixed(1) + '" y="' + (y(traj.you[n - 1]) - 3).toFixed(1) + '" font-size="10" font-weight="700" fill="#d1cdc8">' + lab(traj.you[n - 1]) + '</text>'
+				+ '<text x="' + (x(n - 1) + 4).toFixed(1) + '" y="' + (y(0) + 12).toFixed(1) + '" font-size="10" font-weight="700" fill="#ff8a8a">' + lab(traj.enemy[n - 1]) + '</text>'
 				+ '</svg>';
 		}
 
@@ -466,102 +450,134 @@
 				+ '</div></div>';
 		}
 
-		/* ===================== chart cards ===================== */
-		function barRow(r, max) {
-			const w = max > 0 ? Math.max(2, Math.round(r.v / max * 100)) : 0;
-			return '<div class="bar-row" title="' + r.tip + '">'
-				+ '<span class="dot ' + r.side + '"></span>'
-				+ '<span class="bar-name">' + displayName(r) + '</span>'
-				+ '<span class="bar-track"><span class="bar-fill ' + r.side + '" style="width:' + w + '%"></span></span>'
-				+ '<span class="bar-val">' + fmt(r.v) + '</span>'
-				+ '</div>';
-		}
+		/* ===================== chart cards (line charts) ===================== */
+		const HUES = ['#b8434f', '#3f6fb5', '#2f8a5f', '#8a5aa0', '#b5893a', '#2f9c95'];
 
-		function tlRulerRow() {
-			let ticks = '';
-			for (let r = 0; r <= DATA.rounds; r += 4) {
-				const style = r === 0 ? 'left:0'
-					: (r === DATA.rounds ? 'right:0' : 'left:' + (r / DATA.rounds * 100).toFixed(2) + '%;transform:translateX(-50%)');
-				ticks += '<span class="tl-tick" style="' + style + '">' + (r ? 'R' + r : '首回合') + '</span>';
+		function cumFill(rd, rounds) {
+			// sparse [[round, v], ...] -> dense CUMULATIVE totals through each
+			// round (missing round = no amount that round, total holds)
+			const out = [];
+			let acc = 0;
+			for (let k = 1; k <= rounds; k++) {
+				const hit = rd.find(p => p[0] === k);
+				acc += hit ? hit[1] : 0;
+				out.push(acc);
 			}
-			return '<div class="bar-row"><span class="dot" style="visibility:hidden"></span>'
-				+ '<span class="bar-name"></span>'
-				+ '<span class="bar-track" style="background:transparent;height:15px;position:relative">' + ticks + '</span>'
-				+ '<span class="bar-val" style="font-size:10px;color:var(--ink-soft)">回合</span>'
-				+ '</div>';
+			return out;
 		}
 
-		function barRow(r, scale) {
-			// timeline bar: segments positioned by the round they happened in
-			const slotW = 100 / DATA.rounds;
-			let segs = '', tip = '';
-			for (const pair of r.rd) {
-				const w = Math.max(2, pair[1] / scale * slotW);
-				const left = (pair[0] - 1) * slotW;
-				segs += '<span class="bar-seg ' + r.side + '" style="left:calc(' + left.toFixed(2) + '% + 1px);width:calc(' + w.toFixed(2) + '% - 2px)"></span>';
-				tip += 'R' + pair[0] + '+' + pair[1] + ' ';
+		function lineSvg(series, yMax, plotH, half) {
+			// series: [{color, vals:[cumulative total through round k]}];
+			// x = round slot centers, R-ticks aligned with the hero HP chart
+			const W = half ? 320 : 560, H = plotH, mL = half ? 22 : 30, mR = half ? 8 : 10, mT = 8, mB = 18;
+			const iw = W - mL - mR, ih = H - mT - mB;
+			const nR = DATA.rounds;
+			const x = k => mL + iw * ((k - 0.5) / nR);
+			const y = v => mT + ih * (1 - (yMax > 0 ? v / yMax : 0));
+			let g = '<line x1="' + mL + '" x2="' + (mL + iw) + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="rgba(28,30,28,.35)"/>';
+			if (yMax > 0) {
+				g += '<line x1="' + mL + '" x2="' + (mL + iw) + '" y1="' + y(yMax).toFixed(1) + '" y2="' + y(yMax).toFixed(1) + '" stroke="rgba(28,30,28,.16)" stroke-dasharray="3 3"/>';
+				g += '<text x="' + (mL - 4) + '" y="' + (y(yMax) + 3).toFixed(1) + '" text-anchor="end" font-size="9" fill="#8b948c">' + fmt(yMax) + '</text>';
 			}
-			return '<div class="bar-row" title="' + tip.trim() + ' · 合计 ' + fmt(r.v) + '">'
-				+ '<span class="dot ' + r.side + '"></span>'
-				+ '<span class="bar-name">' + displayName(r) + '</span>'
-				+ '<span class="bar-track tl"><span class="tl-segs">' + segs + '</span></span>'
-				+ '<span class="bar-val">' + fmt(r.v) + '</span>'
+			g += '<text x="' + (mL - 4) + '" y="' + (y(0) + 3).toFixed(1) + '" text-anchor="end" font-size="9" fill="#8b948c">0</text>';
+			for (let r = 0; r <= nR; r += (half ? 5 : 4)) {
+				g += '<text x="' + (mL + iw * r / nR).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#8b948c">R' + r + '</text>';
+			}
+			for (const s of series) {
+				g += '<polyline points="' + s.vals.map((v, i) => x(i + 1).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')
+					+ '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round"/>';
+			}
+			return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="aspect-ratio:' + W + '/' + H + '">' + g + '</svg>';
+		}
+
+		function legendRow(items) {
+			return '<div class="lg-row">' + items.map(e =>
+				'<span class="lg-item"><span class="lg-dot" style="background:' + e.color + '"></span>'
+				+ displayName(e) + ' <span class="copies">' + fmt(e.v) + '</span></span>').join('') + '</div>';
+		}
+
+		function sideCol(side, entries, yMax, plotH, total) {
+			// one side's lines; palette assigned per column by aggregate desc
+			const colored = entries.map((e, i) => Object.assign({}, e, { color: HUES[i % HUES.length] }));
+			const series = colored.map(e => ({ color: e.color, vals: cumFill(e.rd, DATA.rounds) }));
+			return '<div class="cc-col">'
+				+ '<div class="bar-group-label ' + side + '">' + (side === 'you' ? '我方' : '敌方')
+				+ '<span class="col-total">' + fmt(total || 0) + '</span></div>'
+				+ legendRow(colored)
+				+ lineSvg(series, yMax, plotH, true)
 				+ '</div>';
 		}
 
-		function chartCard(title, groups, foot) {
-			let h = '<div class="rs-panel"><div class="cc-title">' + title + '</div>' + tlRulerRow();
-			for (const g of groups) {
-				// shared per-group scale = largest single-round amount
-				let scale = 1;
-				for (const r of g.rows) for (const p of r.rd) scale = Math.max(scale, p[1]);
-				h += '<div class="bar-group">';
-				if (g.label) h += '<div class="bar-group-label ' + (g.side || 'neutral') + '">' + g.label + '</div>';
-				for (const r of g.rows) h += barRow(r, scale);
-				h += '</div>';
+		function dualCard(title, metrics, foot, plotH) {
+			// 我方 left / 敌方 right, shared yMax per metric so magnitudes compare;
+			// column header carries the FULL side total for the metric (top-3 lines may cover less)
+			let h = '<div class="rs-panel cc-dual"><div class="cc-title">' + title + '</div>';
+			for (const m of metrics) {
+				const yMax = Math.max.apply(null, m.you.concat(m.enemy).map(e =>
+					Math.max.apply(null, cumFill(e.rd, DATA.rounds))).concat([0]));
+				const tot = sk => DATA[sk].reduce((s, r) => s + (r[m.key] || 0), 0);
+				h += '<div class="cc-metric">'
+					+ (m.label ? '<div class="sub-label">' + m.label + '</div>' : '')
+					+ '<div class="cc-cols">' + sideCol('you', m.you, yMax, plotH, tot('you')) + sideCol('enemy', m.enemy, yMax, plotH, tot('enemy')) + '</div>'
+					+ '</div>';
 			}
 			if (foot) h += '<div class="cc-foot">' + foot + '</div>';
 			return h + '</div>';
 		}
 
-		function topRows(rows, key, metric, n) {
-			return rows.filter(r => r[key] > 0)
+		function topSide(all, side, sk, key, metric, n) {
+			return all.filter(r => r.side === side && r[key] > 0)
 				.sort((a, b) => b[key] - a[key])
 				.slice(0, n)
-				.map(r => ({ name: r.name, copies: r.copies, v: r[key], side: r.side,
-							 rd: (ROUNDS[metric][r.sk] || {})[r.name] || [] }));
+				.map(r => ({ name: r.name, copies: r.copies, v: r[key],
+							 rd: (ROUNDS[metric][sk] || {})[r.name] || [] }));
 		}
 
 		function renderCharts(el) {
-			const SK = { you: 'A', enemy: 'B' };   // ROUNDS keyed by sim side
 			const all = DATA.you.map(r => Object.assign({ side: 'you', sk: 'A' }, r))
 				.concat(DATA.enemy.map(r => Object.assign({ side: 'enemy', sk: 'B' }, r)));
-			const dealers = all.filter(r => r.dmg > 0).sort((a, b) => b.dmg - a.dmg);
-			const zeroCount = all.length - dealers.length;
-			const revives = topRows(all, 'revSrc', 'rev', 4);
-			const buried = topRows(all, 'buried', 'buried', 4);
-			const triggers = topRows(all, 'trig', 'trig', 5);
+			const zeroCount = all.filter(r => !(r.dmg > 0)).length;
+			const P = 3; // top lines per side per chart
 			let html = '';
-			// 伤害: dealers only, grouped by side
-			html += chartCard('伤 害', [
-				{ label: '我方', side: 'you', rows: dealers.filter(r => r.side === 'you')
-					.map(r => ({ name: r.name, copies: r.copies, v: r.dmg, side: 'you',
-								 rd: (ROUNDS.dmg[r.sk] || {})[r.name] || [] })) },
-				{ label: '敌方', side: 'enemy', rows: dealers.filter(r => r.side === 'enemy')
-					.map(r => ({ name: r.name, copies: r.copies, v: r.dmg, side: 'enemy',
-								 rd: (ROUNDS.dmg[r.sk] || {})[r.name] || [] })) }
-			], '其余 ' + zeroCount + ' 种卡未造成伤害');
-			// 坟场: revive triggers + buried tops, mixed sides (dot marks side)
-			html += chartCard('坟 场', [
-				{ label: '复活 ×N', side: 'neutral', rows: revives },
-				{ label: '被葬 ×N', side: 'neutral', rows: buried }
-			], '另有火刑柱(双方共有)触发复活 42 次,sim 合并口径未归边');
-			// 揭晓: trigger frequency top
-			html += chartCard('揭 晓', [
-				{ label: '触发 ×N · Top', side: 'neutral', rows: triggers }
-			], '全场揭晓 ' + DATA.totalReveals + ' 次 · 被动卡(耳语唤尸 复活 14 / 血账 强化 55)见 04 映射');
+			html += dualCard('伤 害', [
+				{ label: '', key: 'dmg',
+				  you: topSide(all, 'you', 'A', 'dmg', 'dmg', P),
+				  enemy: topSide(all, 'enemy', 'B', 'dmg', 'dmg', P) },
+				{ label: '自伤 ×N(打己方玩家)', key: 'dmgSelf',
+				  you: topSide(all, 'you', 'A', 'dmgSelf', 'dmgSelf', P),
+				  enemy: topSide(all, 'enemy', 'B', 'dmgSelf', 'dmgSelf', P) }],
+				'其余 ' + zeroCount + ' 种卡未造成伤害 · 左右同刻度', 110);
+			html += dualCard('坟 场', [
+				{ label: '埋葬 ×N(肇事)', key: 'buryBy',
+				  you: topSide(all, 'you', 'A', 'buryBy', 'bury', P),
+				  enemy: topSide(all, 'enemy', 'B', 'buryBy', 'bury', P) },
+				{ label: '复活触发 ×N', key: 'revSrc',
+				  you: topSide(all, 'you', 'A', 'revSrc', 'rev', P),
+				  enemy: topSide(all, 'enemy', 'B', 'revSrc', 'rev', P) },
+				{ label: '被葬 ×N(受害)', key: 'buried',
+				  you: topSide(all, 'you', 'A', 'buried', 'buried', P),
+				  enemy: topSide(all, 'enemy', 'B', 'buried', 'buried', P) }
+			], '复活触发按来源精确归边:本场苏醒合计 = 触发合计 = 247 · 左右同刻度', 70);
+			html += dualCard('频 率', [
+				{ label: '', key: 'trig',
+				  you: topSide(all, 'you', 'A', 'trig', 'trig', P),
+				  enemy: topSide(all, 'enemy', 'B', 'trig', 'trig', P) },
+				{ label: '生成 ×N(创造者)', key: 'genBy',
+				  you: topSide(all, 'you', 'A', 'genBy', 'genBy', P),
+				  enemy: topSide(all, 'enemy', 'B', 'genBy', 'genBy', P) }
+			], '全场揭晓 ' + DATA.totalReveals + ' 次 · 左右同刻度', 110);
+			// 强化: givers per side + receivers per side (all enhancements)
+			html += dualCard('强 化', [
+				{ label: '强化 ×N(给予)', key: 'enhG',
+				  you: topSide(all, 'you', 'A', 'enhG', 'enhG', P),
+				  enemy: topSide(all, 'enemy', 'B', 'enhG', 'enhG', P) },
+				{ label: '被强化 ×N(承受)', key: 'enhRec',
+				  you: topSide(all, 'you', 'A', 'enhRec', 'enhRec', P),
+				  enemy: topSide(all, 'enemy', 'B', 'enhRec', 'enhRec', P) }
+			], '全量强化事件(给予合计 = 承受合计)· 左右同刻度', 110);
 			el.innerHTML = html;
 		}
+
 
 		/* ===================== 02 current-version replica (same real data) ===================== */
 		function renderCur() {
@@ -572,9 +588,9 @@
 					+ '<td class="dmg">' + (r.dmg || 0) + '</td>'
 					+ '<td>' + (r.trig || 0) + '</td>'
 					+ '<td class="pow">' + (r.enhG || 0) + '</td>'
-					+ '<td class="pow">' + (r.enhR || 0) + '</td>'
+					+ '<td class="pow">' + (r.enhRec || 0) + '</td>'
 					+ '<td>' + (r.gen || 0) + '</td>'
-					+ '<td>—</td><td>—</td>'
+					+ '<td>' + (r.buryF || 0) + '</td><td>' + (r.buryE || 0) + '</td>'
 					+ '<td>' + (r.buried || 0) + '</td>'
 					+ '<td>' + (r.revSrc || 0) + '</td>'
 					+ '<td>' + (r.revived || 0) + '</td>'

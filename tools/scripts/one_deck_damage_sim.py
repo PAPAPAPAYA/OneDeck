@@ -553,8 +553,15 @@ def _remove_from_deck(state, card):
 	return idx
 
 
-def bury_card_40(state, card):
-	"""Bury to deck bottom (index 0, graveyard). Fires 'any_buried'."""
+def bury_card_40(state, card, source=None):
+	"""Bury to deck bottom (index 0, graveyard). Fires 'any_buried' with
+	{'card', 'source'}.
+
+	Engine parity (2026-12-06 fidelity fix 3): the payload carries the
+	burying card so stats can attribute burials (Unity RecordBury ->
+	Bury>F / Bury>E). source stays None for the post-reveal flow burial in
+	run_combat_40 — that one is the standard reveal-to-bottom move, NOT a
+	BuryEffect, and Unity never records it as a burial stat."""
 	if card.exiled:
 		return card
 	if card.echo_bounce:
@@ -575,7 +582,7 @@ def bury_card_40(state, card):
 	if card.is_creature:
 		state.buried_creatures_this_round[card.owner] += 1
 	state.buried_friendly_this_round[card.owner] += 1
-	state.bus.fire('any_buried', {'card': card})
+	state.bus.fire('any_buried', {'card': card, 'source': source})
 	return card
 
 
@@ -601,7 +608,8 @@ def revive_card_40(state, card, source=None):
 	_remove_from_deck(state, card)
 	state.deck.append(card)
 	state.bus.fire('awaken', {'card': card,
-							  'source_cid': source.cid if source else None})
+							  'source_cid': source.cid if source else None,
+							  'source_owner': source.owner if source else None})
 	return card
 
 
@@ -616,7 +624,8 @@ def delayed_revive_card_40(state, card, source=None):
 	_remove_from_deck(state, card)
 	state.deck.insert(state.start_card_index + 1, card)
 	state.bus.fire('awaken', {'card': card,
-							  'source_cid': source.cid if source else None})
+							  'source_cid': source.cid if source else None,
+							  'source_owner': source.owner if source else None})
 	return card
 
 
@@ -966,7 +975,7 @@ def verb_bury_targets(state, source, predicate, rng, faction=None, count=1):
 	pool = [c for c in pool if not c.is_passive]
 	targets = select_targets_40(state, pool, predicate, rng, count=count)
 	for t in targets:
-		bury_card_40(state, t)
+		bury_card_40(state, t, source=source)
 	return targets
 
 
@@ -979,7 +988,7 @@ def verb_bury_deck_top(state, source, count):
 		if not alive_cards(state):
 			break
 		card = state.deck.pop()
-		bury_card_40(state, card)
+		bury_card_40(state, card, source=source)
 		buried.append(card)
 	return buried
 
@@ -1017,23 +1026,35 @@ def verb_revive(state, source, predicate, rng, faction=None, count=1):
 	return targets
 
 
-def spawn_to_graveyard_40(state, card):
+def spawn_to_graveyard_40(state, card, creator=None):
 	"""Generated cards (believers, curses) enter at the deck BOTTOM
 	(graveyard side) — Unity CurseEffect reads the new card back from
 	combinedDeckZone[0]. They wait for the next shuffle (never revealed
-	this round). No burial event fires: generation is not 埋葬."""
+	this round). No burial event fires: generation is not 埋葬.
+
+	Engine parity (2026-12-07 fidelity fix 4): the payload carries the
+	creator so stats can attribute generation (Unity RegisterGeneratedCard
+	credits the creator's CardsGenerated).
+
+	Fidelity fix 5 (2026-12-07): generated cards ALSO register their
+	reveal/burial/awaken triggers (register_card_triggers_40, same as setup
+	deck cards) — Unity attaches the same listeners for generated cards via
+	CombatFuncs. Before this, generated believers/curses never triggered
+	their own effects (a believer's 复活1友方 was inert)."""
 	state.deck.insert(0, card)
 	state.start_card_index += 1
-	state.bus.fire('card_generated', {'card': card})
+	register_card_triggers_40(state, card)
+	state.bus.fire('card_generated', {'card': card, 'creator': creator})
 	return card
 
 
-def verb_spawn_believer(state, owner, count):
-	"""生成N信徒: N RIFT tokens, graveyard-side entry (spawn_to_graveyard)."""
+def verb_spawn_believer(state, owner, count, source=None):
+	"""生成N信徒: N RIFT tokens, graveyard-side entry (spawn_to_graveyard).
+	source = the spawning card (generation creator attribution)."""
 	spawned = []
 	for _ in range(count):
 		token = build_card40(BELIEVER_TOKEN_CID, owner)
-		spawn_to_graveyard_40(state, token)
+		spawn_to_graveyard_40(state, token, creator=source)
 		spawned.append(token)
 	return spawned
 
@@ -1053,7 +1074,7 @@ def verb_enhance_enemy_curse(state, source, amount):
 		target = curses[0]
 	else:
 		target = build_card40(CURSE_TOKEN_CID, enemy)
-		spawn_to_graveyard_40(state, target)
+		spawn_to_graveyard_40(state, target, creator=source)
 	give_enhance_40(state, target, amount, source=source)
 	return target
 
@@ -1097,7 +1118,7 @@ def verb_copy_self(state, card):
 	"""复制自身: a fresh-base copy of this card, graveyard-side entry
 	(generation rule, user ruling 2026-09-09)."""
 	copy = build_card40(card.cid, card.owner)
-	spawn_to_graveyard_40(state, copy)
+	spawn_to_graveyard_40(state, copy, creator=card)
 	return copy
 
 
@@ -1518,11 +1539,11 @@ _handler40('LAST_GIFT', on_revealed=_last_gift_reveal,
 
 # RIFT_ACOLYTE 侍僧 (非生物, 2026-09-16 设计: 无攻击): 生成1信徒;苏醒:生成1信徒
 def _rift_acolyte_reveal(state, card):
-	verb_spawn_believer(state, card.owner, 1)
+	verb_spawn_believer(state, card.owner, 1, source=card)
 
 
 def _rift_acolyte_awaken(state, card):
-	verb_spawn_believer(state, card.owner, 1)
+	verb_spawn_believer(state, card.owner, 1, source=card)
 
 
 _handler40('RIFT_ACOLYTE', on_revealed=_rift_acolyte_reveal,
@@ -1532,7 +1553,7 @@ _handler40('RIFT_ACOLYTE', on_revealed=_rift_acolyte_reveal,
 # RIFT_INSECT_4.0 门口多出的鞋印/新皈依者: 攻击；生成1信徒
 def _rift_insect_reveal(state, card):
 	verb_attack(state, card)
-	verb_spawn_believer(state, card.owner, 1)
+	verb_spawn_believer(state, card.owner, 1, source=card)
 
 
 _handler40('RIFT_INSECT_4.0', on_revealed=_rift_insect_reveal)
@@ -1679,7 +1700,7 @@ _handler40('REANIMATOR', on_revealed=_reanimator_reveal)
 # RIFT_STRIKER 鞭笞者: 攻击x2;生成1信徒
 def _rift_striker_reveal(state, card):
 	verb_attack(state, card)  # attack_times = 2 from prefab
-	verb_spawn_believer(state, card.owner, 1)
+	verb_spawn_believer(state, card.owner, 1, source=card)
 
 
 _handler40('RIFT_STRIKER', on_revealed=_rift_striker_reveal)
@@ -1687,7 +1708,7 @@ _handler40('RIFT_STRIKER', on_revealed=_rift_striker_reveal)
 
 # RIFT_MEDIUM 扶乩 (非生物): 生成2信徒;苏醒:复活1友方
 def _rift_medium_reveal(state, card):
-	verb_spawn_believer(state, card.owner, 2)
+	verb_spawn_believer(state, card.owner, 2, source=card)
 
 
 def _rift_medium_awaken(state, card):
@@ -1757,11 +1778,11 @@ _handler40('AWAKENED_REAPER', on_revealed=_awakened_reaper_reveal,
 
 # RIFT_HATCHERY 黑弥撒 (非生物): 生成3信徒;回合开始:埋葬自身
 def _rift_hatchery_reveal(state, card):
-	verb_spawn_believer(state, card.owner, 3)
+	verb_spawn_believer(state, card.owner, 3, source=card)
 
 
 def _rift_hatchery_round_start(state, card):
-	bury_card_40(state, card)
+	bury_card_40(state, card, source=card)
 
 
 _handler40('RIFT_HATCHERY', on_revealed=_rift_hatchery_reveal,
@@ -1812,7 +1833,7 @@ _handler40('SOUL_TRADER', on_revealed=_soul_trader_reveal)
 # REVIVE_SUMMONER 复活见证人 (非生物): 复活1友方;生成1信徒
 def _revive_summoner_reveal(state, card):
 	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner)
-	verb_spawn_believer(state, card.owner, 1)
+	verb_spawn_believer(state, card.owner, 1, source=card)
 
 
 _handler40('REVIVE_SUMMONER', on_revealed=_revive_summoner_reveal)
@@ -1928,7 +1949,7 @@ def _sacrifice_weakest_reveal(state, card):
 	pool = [c for c in pool if not c.is_passive]
 	target = select_extreme_40(pool, lambda c: c.atk, state.rng, highest=False)
 	if target:
-		bury_card_40(state, target)
+		bury_card_40(state, target, source=card)
 		give_enhance_40(state, target, 1, source=card)
 
 
@@ -1953,7 +1974,7 @@ def _kingslayer_reveal(state, card):
 			if c.owner == opp(card.owner) and not c.is_passive]
 	target = select_extreme_40(pool, lambda c: c.atk, state.rng)
 	if target:
-		bury_card_40(state, target)
+		bury_card_40(state, target, source=card)
 	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner)
 
 
@@ -1985,7 +2006,7 @@ _handler40('MIMIC_BLADE', on_revealed=_mimic_blade_reveal)
 
 # RIFT_PRIEST 施洗者 (非生物): 生成2信徒;强化1友方生物
 def _rift_priest_reveal(state, card):
-	verb_spawn_believer(state, card.owner, 2)
+	verb_spawn_believer(state, card.owner, 2, source=card)
 	verb_enhance(state, card, 1, pred_creature, state.rng, faction=card.owner)
 
 
@@ -2331,7 +2352,7 @@ _handler40('GRAVE_MILLER', on_revealed=_grave_miller_reveal)
 # SWARM_CURSER 诅咒唱诗班 (非生物):
 # 生成1信徒;每有1友方信徒,强化1敌方诅咒 (同目标+N,折叠为单次)
 def _swarm_curser_reveal(state, card):
-	verb_spawn_believer(state, card.owner, 1)
+	verb_spawn_believer(state, card.owner, 1, source=card)
 	n = len(_believer_pool(state, card.owner))
 	if n:
 		verb_enhance_enemy_curse(state, card, n)
@@ -2345,7 +2366,7 @@ def _swarm_queen_reveal(state, card):
 	verb_attack(state, card)
 	n = max(card.atk, 0)
 	if n:
-		verb_spawn_believer(state, card.owner, n)
+		verb_spawn_believer(state, card.owner, n, source=card)
 
 
 _handler40('SWARM_QUEEN', on_revealed=_swarm_queen_reveal)
@@ -2407,8 +2428,8 @@ def _mass_sacrifice_reveal(state, card):
 	pool = [c for c in deck_pool_40(state, card)
 			if c.owner == card.owner and not c.is_passive]
 	for target in pool:
-		bury_card_40(state, target)
-		verb_spawn_believer(state, card.owner, 1)
+		bury_card_40(state, target, source=card)
+		verb_spawn_believer(state, card.owner, 1, source=card)
 
 
 _handler40('MASS_SACRIFICE', on_revealed=_mass_sacrifice_reveal)
@@ -2417,7 +2438,7 @@ _handler40('MASS_SACRIFICE', on_revealed=_mass_sacrifice_reveal)
 # RELIC_HIVE 以血布道 被动: 友方攻击时,生成1信徒 (每段触发)
 def _relic_hive_event(state, card, payload):
 	if payload['attacker'].owner == card.owner:
-		verb_spawn_believer(state, card.owner, 1)
+		verb_spawn_believer(state, card.owner, 1, source=card)
 
 
 _handler40('RELIC_HIVE',
@@ -2697,7 +2718,9 @@ class CombatStats:
 		self.dmg = Counter()
 		self.awakens = Counter()
 		self.burials = Counter()
+		self.bury_by = Counter()     # source cid -> buries caused (Bury>F+E)
 		self.generated = Counter()   # (cid, owner) -> count
+		self.gen_by = Counter()      # creator cid -> generated count (Gen)
 		self.curse_enh = Counter()   # source cid -> amount
 		self.attack_events = 0
 		self.max_attack = 0          # largest single attack (all segments)
@@ -2707,12 +2730,26 @@ class CombatStats:
 		bus.subscribe('attack', self._on_attack)
 		bus.subscribe('awaken', lambda p: self.awakens.__setitem__(
 			p['card'].cid, self.awakens[p['card'].cid] + 1))
-		bus.subscribe('any_buried', lambda p: self.burials.__setitem__(
-			p['card'].cid, self.burials[p['card'].cid] + 1))
-		bus.subscribe('card_generated', lambda p: self.generated.__setitem__(
-			(p['card'].cid, p['card'].owner),
-			self.generated[(p['card'].cid, p['card'].owner)] + 1))
+		bus.subscribe('any_buried', self._on_buried)
+		bus.subscribe('card_generated', self._on_generated)
 		bus.subscribe('enhanced', self._on_enhanced)
+
+	def _on_generated(self, p):
+		self.generated[(p['card'].cid, p['card'].owner)] = \
+			self.generated[(p['card'].cid, p['card'].owner)] + 1
+		# Engine parity (2026-12-07 fidelity fix 4): Unity
+		# RegisterGeneratedCard credits the creator's CardsGenerated.
+		if p.get('creator'):
+			self.gen_by[p['creator'].cid] = self.gen_by[p['creator'].cid] + 1
+
+	def _on_buried(self, p):
+		self.burials[p['card'].cid] = self.burials[p['card'].cid] + 1
+		# Engine parity (2026-12-06 fidelity fix 3): attribute the burial to
+		# its source (Unity RecordBury). The post-reveal flow burial carries
+		# source=None and stays victim-counted only, matching Unity where the
+		# standard reveal-to-bottom move is not a BuryEffect stat.
+		if p.get('source'):
+			self.bury_by[p['source'].cid] = self.bury_by[p['source'].cid] + 1
 
 	def _on_attack(self, p):
 		attacker = p['attacker']
@@ -2817,6 +2854,9 @@ def run_batch_40(sessions, size, hp_max, axis=None, rng=None, sink=None):
 					'reveals': dict(stats.reveals),
 					'awakens': dict(stats.awakens),
 					'burials': dict(stats.burials),
+							'gen_by': dict(stats.gen_by),
+					'gen_by': dict(stats.gen_by),
+					'bury_by': dict(stats.bury_by),
 					'curse_enh': dict(stats.curse_enh),
 					'max_attack': stats.max_attack,
 					'believers': {f'{cid}|{owner}': n for (cid, owner), n
@@ -3146,6 +3186,7 @@ def run_pairs_40(out_dir, seeds=3, max_rounds=40, max_reveals=3000):
 							'reveals': dict(stats.reveals),
 							'awakens': dict(stats.awakens),
 							'burials': dict(stats.burials),
+							'bury_by': dict(stats.bury_by),
 							'curse_enh': dict(stats.curse_enh),
 							'max_attack': stats.max_attack,
 							'believers': {f'{cid}|{owner}': n
