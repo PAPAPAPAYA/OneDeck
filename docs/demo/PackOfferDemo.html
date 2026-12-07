@@ -15,18 +15,35 @@
      (push down 2 pages, ResetRun at travel start). Card data embedded from
      tools/outputs/unity_cards_40_current.json (81 non-Common = the pull pool); tag names and
      tooltip texts are the real StringSO values. Colors are demo stand-ins; production colors
-     come from GameColorPalette / ColorSO assets. Port numbers into SettlePackStack.prefab +
+     come from GameColorPalette / ColorSO assets (2026-12-06 restyle: all surfaces now use the
+     real palette stand-ins - Navy panels/chips, GreyWhite faces+backs, Black art, gold
+     special-card language, card face template v1.1 zones, flat navy tooltips). Port numbers into SettlePackStack.prefab +
      SettlePage.cs constants at plan step 4. -->
 <style>
 	:root {
-		/* Global physics params (UIUX_Guidelines 2.1 - demo stand-ins; engine values come
-		   from the shared PhysButton/tween constants). */
+		/* Global physics params (UIUX_Guidelines 2.1 - engine values come from the shared
+		   PhysButton/tween constants). */
 		--rs: 4px;            /* rest shadow offset (down-right, R0) */
 		--hl: 4px;            /* hover lift toward top-left */
 		--hover-dur: 120ms;
 		--press-dur: 60ms;
 		--ease: cubic-bezier(0.34, 1.7, 0.64, 1); /* overshoot ~ OutBack 1.7 */
-		--shade: rgba(26, 48, 55, 0.7);           /* cardShadow "Navy Alpha" */
+		/* GameColorPalette stand-ins (ColorSO values dumped 2026-12-06; demo hex is never
+		   ported - production reads the palette per UIUX_Guidelines 1.1). */
+		--navy: #1a3037;               /* Navy = ownerTextColor / ink */
+		--navy-a: rgba(26, 48, 55, 0.7);   /* Navy Alpha = cardShadow (hard shadow, world buttons) */
+		--panel: rgba(26, 48, 55, 0.5);    /* ChipBg / ShopPanelBg = translucent panels + chips */
+		--face: #d1cdc8;               /* GreyWhite = ButtonFace / OwnerCardColor (faces + card backs) */
+		--dim: #bfbcb5;                /* CardFaceDim */
+		--chip-text: #bfbcb5;          /* ChipText */
+		--white: #ffffff;              /* TooltipText / emphasized chip numbers */
+		--art: #0a0e19;                /* Black = cardArtBg */
+		--soft: #5a6669;               /* CardTextSoft */
+		--recess: #24353c;             /* SlotRecess */
+		--gold: #e49c00;               /* StartCardColor = the special-card language (meta card, unlock tile) */
+		--gold-ink: #0a0d18;           /* StartCardTextColor */
+		--red: #801424;                /* Red 2 = hpBarEnemy (lose banner) */
+		--tip-bg: rgba(26, 48, 55, 0.92);  /* TooltipBg @0.85, raised over the dim overlay */
 		/* Card / pack geometry (port targets for SettlePackStack.prefab). */
 		--card-w: 150px;
 		--card-h: 210px;
@@ -40,7 +57,7 @@
 	body {
 		margin: 0;
 		padding: 40px 24px 64px;
-		background: #ececf0;
+		background: #e9e9e5;
 		color: #1a1a1a;
 		font-family: "Segoe UI", Arial, "Microsoft YaHei", sans-serif;
 		display: flex;
@@ -49,10 +66,10 @@
 		gap: 36px;
 	}
 
-	h1 { font-size: 18px; font-weight: 600; margin: 0; }
-	h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; color: #555; text-transform: uppercase; letter-spacing: 0.06em; }
+	h1 { font-size: 18px; font-weight: 600; margin: 0; color: var(--navy); }
+	h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; color: var(--soft); text-transform: uppercase; letter-spacing: 0.06em; }
 	section { width: 1060px; box-sizing: border-box; }
-	.note { font-size: 12px; color: #777; margin: 6px 0 0; line-height: 1.7; }
+	.note { font-size: 12px; color: var(--soft); margin: 6px 0 0; line-height: 1.7; }
 	.badge {
 		display: inline-block;
 		font-size: 11px;
@@ -67,12 +84,18 @@
 
 	/* ------------------------------------------------------------ stage */
 
+	/* The world page: gray topographic ground (the shop-page language), content sits
+	   on dark translucent panels (ShopSectionPanels convention). */
 	.stage {
 		position: relative;
 		box-sizing: border-box;
 		width: 1060px;
 		min-height: 660px;
-		background: #f7f7f5;
+		background-color: #ecece8;
+		background-image:
+			repeating-radial-gradient(circle at 88% 12%, transparent 0 30px, rgba(26, 48, 55, 0.045) 30px 32px),
+			repeating-radial-gradient(circle at 12% 88%, transparent 0 40px, rgba(26, 48, 55, 0.035) 40px 42px),
+			repeating-radial-gradient(circle at 55% 55%, transparent 0 52px, rgba(26, 48, 55, 0.03) 52px 54px);
 		border: 1px solid #d9d9d4;
 		border-radius: 14px;
 		padding: 22px 26px 26px;
@@ -81,124 +104,127 @@
 
 	.stage-head { display: flex; align-items: center; gap: 14px; }
 	.banner { font-size: 22px; font-weight: 700; letter-spacing: 0.04em; }
-	.banner.lost { color: #801424; }
-	.banner.win { color: #1a3037; }
-	.banner.grad { color: #af7e04; }
-	.banner.idle { color: #5a6b72; font-size: 18px; }
+	.banner.lost { color: var(--red); }
+	.banner.win { color: var(--navy); }
+	.banner.grad { color: var(--gold); }
+	.banner.idle { color: var(--soft); font-size: 18px; }
 	.chip {
 		font-size: 12px;
-		color: #555;
-		background: #ffffff;
-		border: 1px solid #d9d9d4;
+		color: var(--chip-text);
+		background: var(--panel);
+		border: none;
 		border-radius: 6px;
 		padding: 5px 10px;
 		/* read-only flat (R2 converse): no shadow, no lift */
 	}
-	.chip b { color: #1a1a1a; }
+	.chip b { color: var(--white); font-weight: 600; }
 
-	/* XP bar (settle-page fixture; also the whole content of a no-pack run-end). */
+	/* XP bar: recessed track (inner shading top-left, R0 inverted), light fill. */
 	.xp-wrap { margin: 14px 0 4px; }
-	.xp-label { font-size: 12px; color: #556; margin-bottom: 5px; }
+	.xp-label { font-size: 12px; color: var(--soft); margin-bottom: 5px; }
 	.xpbar {
 		position: relative;
 		width: 100%;
 		height: 14px;
-		background: #ffffff;
-		border: 1px solid #d9d9d4;
+		background: var(--recess);
+		border: none;
 		border-radius: 7px;
+		box-shadow: inset 3px 3px 4px rgba(10, 14, 25, 0.35);
 		overflow: hidden;
 	}
-	.xpfill { height: 100%; width: 0%; background: #7fa6b5; transition: width 300ms var(--ease); }
-	.xpnext { position: absolute; top: 0; right: 0; font-size: 10px; color: #99a; padding: 1px 6px; }
+	.xpfill { height: 100%; width: 0%; background: var(--face); transition: width 300ms var(--ease); }
+	.next-unlock { font-size: 12px; color: var(--soft); margin-top: 6px; }
+	.next-unlock b { color: var(--navy); font-weight: 700; }
 
-	.pick-line { font-size: 13px; color: #445; margin: 16px 0 8px; display: none; }
-	.pick-line .dots { margin-left: 10px; letter-spacing: 3px; color: #9ab; }
-	.pick-line .dots .on { color: #1a3037; font-weight: 700; }
+	/* The offer area sits on a translucent navy panel (ShopSectionPanels convention). */
+	.settle-panel {
+		background: var(--panel);
+		border-radius: 10px;
+		padding: 14px 20px 22px;
+		margin-top: 16px;
+		display: none;
+	}
+	.pick-line { font-size: 13px; color: var(--chip-text); margin: 0 0 12px; display: none; }
+	.pick-line b { color: var(--white); }
+	.pick-line .dots { margin-left: 10px; letter-spacing: 3px; color: rgba(191, 203, 208, 0.45); }
+	.pick-line .dots .on { color: var(--white); font-weight: 700; }
+	.pick-line .tilehint { color: var(--gold); }
 
 	.offer-row { display: flex; gap: 34px; align-items: flex-start; min-height: 300px; }
 
 	/* ------------------------------------------------- pack = card-back stack */
 
+	/* The game's card back is the face sprite tinted OwnerCardColor with zero information
+	   (CardPhysObjScript.CreateBackVisual) - a plain GreyWhite card; packs cascade exactly
+	   like the shop's duplicate stacks. */
 	.stackwrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: calc(var(--card-w) + 16px); }
 	.stack { position: relative; width: var(--card-w); height: var(--card-h); }
 	.back-card {
 		position: absolute;
 		inset: 0;
 		border-radius: var(--card-radius);
-		background: #1a3037;
-		border: 1px solid #0e2027;
-		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		background: var(--face);
+		box-shadow: var(--rs) var(--rs) 0 var(--navy-a);
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
-	}
-	.back-card .emblem {
-		position: absolute;
-		inset: 7px;
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		border-radius: calc(var(--card-radius) - 4px);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: rgba(255, 255, 255, 0.28);
-		font-size: 40px;
 	}
 	/* cascade copies: peek out toward the upper-left BEHIND the front card */
 	.back-card.c1 { transform: translate(calc(var(--stack-dx) * 1), calc(var(--stack-dy) * 1)); z-index: 1; }
 	.back-card.c2 { transform: translate(calc(var(--stack-dx) * 2), calc(var(--stack-dy) * 2)); z-index: 0; }
 	.back-card.front { z-index: 3; }
 
-	/* milestone unlock tile: distinct back, peeks out BEHIND the pack stack */
+	/* milestone unlock tile: distinct back in the gold special-card language */
 	.peek-tile {
 		position: absolute;
 		inset: 0;
 		border-radius: var(--card-radius);
-		background: #efe6cf;
-		border: 1px solid #b89a4a;
-		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		background: var(--gold);
+		box-shadow: var(--rs) var(--rs) 0 var(--navy-a);
 		transform: translate(calc(var(--stack-dx) * 2.4), calc(var(--stack-dy) * 2.4));
 		z-index: 0;
 	}
-	.peek-tile .emblem { border-color: rgba(150, 110, 30, 0.4); color: rgba(150, 110, 30, 0.75); font-size: 30px; font-weight: 700; }
 
 	.pack-label {
 		min-height: 22px;
 		font-size: 15px;
 		font-weight: 700;
-		color: #1a3037;
+		color: var(--face);
 		text-align: center;
 		white-space: nowrap;
 	}
 	.pack-label .stars { letter-spacing: 2px; }
 	.pack-label.unmarked { color: transparent; }
 
-	/* the one standard light world button under the stack (shop price-button shape) */
+	/* the one standard light world button under the stack (shop price-button shape:
+	   ButtonFace / OwnerText / CardShadow) */
 	.open-btn {
 		font-size: 14px;
 		font-weight: 700;
 		padding: 8px 26px;
 		border-radius: 8px;
-		border: 1px solid #c9c9c2;
-		background: #ffffff;
-		box-shadow: 3px 3px 0 var(--shade);
+		border: none;
+		background: var(--face);
+		color: var(--navy);
+		box-shadow: 3px 3px 0 var(--navy-a);
 		cursor: pointer;
 		user-select: none;
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
 	}
-	.open-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--shade); }
-	.open-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.open-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--navy-a); }
+	.open-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
 	.open-btn:disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
 	.open-btn:disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
 
 	/* ------------------------------------------------------- meta card */
 
-	/* ONE face-up card in an offer slot - no stack, no flip (2026-12-05 ruling). */
+	/* ONE face-up card in an offer slot, in the gold start-card language - no stack,
+	   no flip (2026-12-05 ruling). */
 	.metacard {
 		position: relative;
 		width: var(--card-w);
 		height: var(--card-h);
 		border-radius: var(--card-radius);
-		background: #fdf8e8;
-		border: 1px solid #d9c26a;
-		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		background: var(--gold);
+		box-shadow: var(--rs) var(--rs) 0 var(--navy-a);
 		cursor: pointer;
 		user-select: none;
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
@@ -206,20 +232,20 @@
 		flex-direction: column;
 		overflow: hidden;
 	}
-	.metacard:hover { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--shade); }
-	.metacard:active { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.metacard:hover { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--navy-a); }
+	.metacard:active { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
 	.metacard .mc-head {
 		height: 42%;
-		background: #e8d48a;
+		background: rgba(10, 13, 24, 0.85);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		font-size: 30px;
-		color: #7a5d00;
+		color: var(--gold);
 	}
-	.metacard .mc-name { padding: 10px 12px 0; font-size: 16px; font-weight: 700; text-align: center; color: #5d4800; }
-	.metacard .mc-desc { padding: 8px 12px; font-size: 12px; color: #6a5a20; line-height: 1.6; text-align: center; }
-	.metacard .mc-tag { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; color: #a08830; }
+	.metacard .mc-name { padding: 10px 12px 0; font-size: 16px; font-weight: 700; text-align: center; color: var(--gold-ink); }
+	.metacard .mc-desc { padding: 8px 12px; font-size: 12px; color: rgba(10, 13, 24, 0.75); line-height: 1.6; text-align: center; }
+	.metacard .mc-tag { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; color: rgba(10, 13, 24, 0.6); }
 	.metacard.disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
 	.metacard.disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
 
@@ -235,20 +261,21 @@
 	/* ------------------------------------------------------ idle / exits */
 
 	.idle-box { display: none; flex-direction: column; align-items: center; gap: 12px; margin-top: 90px; }
-	.idle-box .hint { font-size: 13px; color: #667; }
+	.idle-box .hint { font-size: 13px; color: var(--soft); }
 	.sim-btn {
 		font-size: 15px;
 		font-weight: 700;
 		padding: 10px 34px;
 		border-radius: 8px;
-		border: 1px solid #c9c9c2;
-		background: #ffffff;
-		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		border: none;
+		background: var(--face);
+		color: var(--navy);
+		box-shadow: var(--rs) var(--rs) 0 var(--navy-a);
 		cursor: pointer;
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
 	}
-	.sim-btn:hover:not(:disabled) { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--shade); }
-	.sim-btn:active:not(:disabled) { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.sim-btn:hover:not(:disabled) { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); box-shadow: calc(var(--rs) + var(--hl)) calc(var(--rs) + var(--hl)) 0 var(--navy-a); }
+	.sim-btn:active:not(:disabled) { transform: translate(var(--rs), var(--rs)); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
 
 	.choice-row { display: none; justify-content: center; gap: 18px; margin-top: 40px; }
 	.confirm-solo-row { display: none; justify-content: center; margin-top: 40px; }
@@ -260,22 +287,24 @@
 		top: 44%;
 		text-align: center;
 		font-size: 15px;
-		color: #1a3037;
-		background: rgba(255, 255, 255, 0.92);
-		border: 1px solid #d9d9d4;
+		color: var(--white);
+		background: var(--tip-bg);
+		border: none;
 		border-radius: 10px;
 		margin: 0 200px;
 		padding: 16px;
 		display: none;
 		z-index: 30;
 	}
+	.exit-note .sub { font-size: 12px; color: var(--chip-text); }
 
 	/* graduation memorial screen (all pools exhausted): zero offers, one exit */
 	.grad-panel { display: none; flex-direction: column; align-items: center; gap: 14px; margin-top: 60px; }
-	.grad-panel .grad-title { font-size: 20px; font-weight: 700; color: #af7e04; letter-spacing: 0.1em; }
+	.grad-panel .grad-title { font-size: 20px; font-weight: 700; color: var(--gold); letter-spacing: 0.1em; }
 	.grad-panel .grad-chips { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+	.grad-panel .note { color: var(--chip-text); }
 
-	/* ------------------------------------------- options button (❚❚) */
+	/* ------------------------------------------- options button */
 
 	.opt-btn {
 		position: absolute;
@@ -284,25 +313,25 @@
 		width: 46px;
 		height: 38px;
 		font-size: 15px;
-		color: #33454d;
-		background: #ffffff;
-		border: 1px solid #c9c9c2;
+		color: var(--navy);
+		background: var(--face);
+		border: none;
 		border-radius: 8px;
-		box-shadow: 3px 3px 0 var(--shade);
+		box-shadow: 3px 3px 0 var(--navy-a);
 		cursor: pointer;
 		user-select: none;
 		z-index: 5;
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
 	}
-	.opt-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--shade); }
-	.opt-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.opt-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--navy-a); }
+	.opt-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
 
 	/* ------------------------------------------------- reveal overlay */
 
 	.reveal {
 		position: absolute;
 		inset: 0;
-		background: rgba(20, 28, 32, 0.55);
+		background: rgba(10, 14, 25, 0.55);
 		display: none;
 		z-index: 20;
 	}
@@ -319,59 +348,64 @@
 	}
 	.spread-card:hover { transform: translate(calc(var(--hl) * -1), calc(var(--hl) * -1)); }
 	.spread-card .flipper { position: absolute; inset: 0; }
-	.spread-card .back-card { box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45); }
+	.spread-card .back-card { box-shadow: 5px 5px 0 rgba(10, 14, 25, 0.6); }
 
-	/* card face template v1.1 stand-in: art / rarity stars / desc / divider / name+attack */
+	/* card face template v1.1 (UIUX_Guidelines 3.2): art 56% / rarity right-aligned under
+	   the art's bottom-right / "> "-prefixed desc hugging the divider / divider /
+	   bottom row name left + attack right on a shared baseline. Face = GreyWhite,
+	   ink = Navy, art = Black. */
 	.cface {
 		position: absolute;
 		inset: 0;
 		border-radius: var(--card-radius);
-		background: #f2f1ec;
-		border: 1px solid #c9c9c2;
-		box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45);
+		background: var(--face);
+		box-shadow: 5px 5px 0 rgba(10, 14, 25, 0.6);
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
 	}
 	.cface .cf-art {
-		height: 44%;
-		background: #26363c;
+		height: 56%;
+		background: var(--art);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: rgba(255, 255, 255, 0.3);
+		color: rgba(209, 205, 200, 0.3);
 		font-size: 44px;
 		position: relative;
 	}
 	.cface .cf-rar {
 		position: absolute;
 		right: 8px;
-		top: calc(44% + 6px);
-		font-size: 13px;
-		color: #1a1a1a;
+		top: calc(56% + 3px);
+		font-size: 12px;
+		color: var(--navy);
 		letter-spacing: 1px;
 	}
 	.cface .cf-desc {
 		flex: 1;
-		padding: 22px 10px 8px;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end; /* desc hugs the divider, extra lines grow upward */
+		padding: 4px 10px 7px;
 		font-size: 11.5px;
 		line-height: 1.55;
-		color: #333;
+		color: var(--navy);
 		white-space: pre-wrap;
 	}
-	.cface .cf-div { height: 1px; background: #c9c9c2; margin: 0 8px; }
-	.cface .cf-bottom { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 10px 8px; }
-	.cface .cf-name { font-size: 13px; font-weight: 700; color: #1a1a1a; }
-	.cface .cf-atk { font-size: 18px; font-weight: 700; color: #1a1a1a; }
+	.cface .cf-desc::before { content: "> "; white-space: pre; }
+	.cface .cf-div { height: 1px; background: rgba(26, 48, 55, 0.25); margin: 0 8px; }
+	.cface .cf-bottom { display: flex; align-items: baseline; justify-content: space-between; padding: 5px 10px 7px; }
+	.cface .cf-name { font-size: 13px; font-weight: 700; color: var(--navy); }
+	.cface .cf-atk { font-size: 19px; font-weight: 700; color: var(--navy); }
 
-	/* milestone unlock tile face: announcement text, not a card face */
+	/* milestone unlock tile face: announcement text in the gold language */
 	.tileface {
 		position: absolute;
 		inset: 0;
 		border-radius: var(--card-radius);
-		background: #efe6cf;
-		border: 1px solid #b89a4a;
-		box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45);
+		background: var(--gold);
+		box-shadow: 5px 5px 0 rgba(10, 14, 25, 0.6);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -380,28 +414,30 @@
 		padding: 14px;
 		text-align: center;
 	}
-	.tileface .tf-head { font-size: 12px; color: #96700e; letter-spacing: 0.15em; }
-	.tileface .tf-body { font-size: 15px; font-weight: 700; color: #5d4800; line-height: 1.6; }
+	.tileface .tf-head { font-size: 12px; color: rgba(10, 13, 24, 0.6); letter-spacing: 0.15em; }
+	.tileface .tf-body { font-size: 15px; font-weight: 700; color: var(--gold-ink); line-height: 1.6; }
 
 	.confirm-btn {
 		position: absolute;
 		left: 50%;
+		top: 472px; /* fallback; openReveal sets it from the live enlarge value */
 		transform: translateX(-50%);
 		font-size: 15px;
 		font-weight: 700;
 		letter-spacing: 0.3em;
 		padding: 10px 40px 10px 44px;
 		border-radius: 8px;
-		border: 1px solid #c9c9c2;
-		background: #ffffff;
-		box-shadow: var(--rs) var(--rs) 0 var(--shade);
+		border: none;
+		background: var(--face);
+		color: var(--navy);
+		box-shadow: var(--rs) var(--rs) 0 var(--navy-a);
 		cursor: pointer;
 		user-select: none;
 		z-index: 3;
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
 	}
-	.confirm-btn:hover { transform: translateX(-50%) translate(-3px, -3px); box-shadow: calc(var(--rs) + 3px) calc(var(--rs) + 3px) 0 var(--shade); }
-	.confirm-btn:active { transform: translateX(-50%) translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.confirm-btn:hover { transform: translateX(-50%) translate(-3px, -3px); box-shadow: calc(var(--rs) + 3px) calc(var(--rs) + 3px) 0 var(--navy-a); }
+	.confirm-btn:active { transform: translateX(-50%) translate(3px, 3px); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
 	.confirm-btn.dim {
 		filter: saturate(0.15) opacity(0.55);
 		box-shadow: none;
@@ -409,26 +445,26 @@
 	}
 	.confirm-btn.dim:hover { transform: translateX(-50%); animation: deny 0.68s var(--ease); }
 
-	/* CardTagTooltip stand-in: right side of the hovered card, flips left on overflow. */
+	/* CardTagTooltip: flat Navy panel, TooltipText white (R2 converse - no shadow,
+	   never intercepts the pointer); engine placement = host's right side. */
 	.tip {
 		position: absolute;
 		width: 250px;
 		box-sizing: border-box;
-		background: #ffffff;
-		border: 1px solid #b7b7b0;
+		background: var(--tip-bg);
+		border: none;
 		border-radius: 8px;
-		box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35);
 		padding: 10px 12px;
 		font-size: 12px;
-		color: #333;
+		color: var(--white);
 		display: none;
 		z-index: 40;
 		line-height: 1.6;
 	}
 	.tip .tt-name { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
-	.tip .tt-type { color: #6a7a82; margin-bottom: 6px; }
-	.tip .tt-block { border-top: 1px solid #e2e2dc; padding-top: 5px; margin-top: 5px; }
-	.tip .tt-tagname { font-weight: 700; color: #1a3037; }
+	.tip .tt-type { color: var(--chip-text); margin-bottom: 6px; }
+	.tip .tt-block { border-top: 1px solid rgba(191, 203, 208, 0.2); padding-top: 5px; margin-top: 5px; }
+	.tip .tt-tagname { font-weight: 700; }
 
 	/* --------------------------------------------------------- controls */
 
@@ -442,14 +478,15 @@
 		font-size: 13px;
 		padding: 7px 18px;
 		border-radius: 8px;
-		border: 1px solid #c9c9c2;
-		background: #ffffff;
-		box-shadow: 3px 3px 0 var(--shade);
+		border: none;
+		background: var(--face);
+		color: var(--navy);
+		box-shadow: 3px 3px 0 var(--navy-a);
 		cursor: pointer;
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
 	}
-	.ctl-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--shade); }
-	.ctl-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shade); transition-duration: var(--press-dur); }
+	.ctl-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--navy-a); }
+	.ctl-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
 	#specOut {
 		width: 100%;
 		height: 150px;
@@ -478,9 +515,12 @@
 		<div class="xp-wrap">
 			<div class="xp-label" id="xpLabel"></div>
 			<div class="xpbar"><div class="xpfill" id="xpFill"></div></div>
+			<div class="next-unlock" id="nextUnlock"></div>
 		</div>
-		<div class="pick-line" id="pickLine"></div>
-		<div class="offer-row" id="offerRow"></div>
+		<div class="settle-panel" id="settlePanel">
+			<div class="pick-line" id="pickLine"></div>
+			<div class="offer-row" id="offerRow"></div>
+		</div>
 		<div class="idle-box" id="idleBox">
 			<div class="hint">商店页 (Y0) — 点下面模拟打完一局, 直达本页</div>
 			<button class="sim-btn" id="simBtn">模拟下一局</button>
@@ -574,9 +614,12 @@
 	];
 	var ENEMY_KIND = { id: "ENEMY", name: "敌方卡组" };
 
-	// Fixed ladder (economy doc 6.1). G1 (directed live) is the baseline and never announces;
-	// the first announceable rung is G2 (the gold pack going live).
+	// Fixed ladder (economy doc 6.1). Every rung announces, INCLUDING G1 (user ruling
+	// 2026-12-06: the first run-end crossing the directed unlock carries the tile - it
+	// teaches what the directed packs are; the old "first tile = G2" noise rationale
+	// is superseded).
 	var LADDER = {
+		1: "定向解锁: 10 种定向卡包上线",
 		2: "金包上线:定向位必出一张 Rare",
 		4: "第 3 卡组卡位 + 卡组上限 11",
 		6: "卡组上限 12",
@@ -758,6 +801,21 @@
 		el("xpLabel").textContent = "总经验 " + Math.round(state.careerXP * 100) / 100
 			+ " · 下一包还差 " + Math.max(0, Math.ceil((next - state.careerXP) * 100) / 100) + " XP"
 			+ " · 门槛 " + last + " → " + next;
+		renderNextUnlock();
+	}
+	// Fixed-unlock anticipation (ladder 6.1): a persistent "next rung" hint under the XP
+	// bar. The crossing moment itself is the unlock tile's ceremony; the full ladder
+	// table belongs to the 图鉴 progression view, not this page.
+	function nextRung() {
+		var next = null;
+		for (var g in LADDER) { if (Number(g) > state.games && (next === null || Number(g) < next)) next = Number(g); }
+		return next;
+	}
+	function renderNextUnlock() {
+		var n = nextRung(), e = el("nextUnlock");
+		if (!e) return;
+		if (n === null) { e.innerHTML = "固定解锁阶梯已走完 · 卡组上限 14"; return; }
+		e.innerHTML = "下一固定解锁 · 再 <b>" + (n - state.games) + "</b> 局 → <b>G" + n + "</b> " + LADDER[n];
 	}
 	function renderIdle() {
 		hideAll();
@@ -777,6 +835,7 @@
 		el("simHint").textContent = hints.join(" · ");
 	}
 	function hideAll() {
+		el("settlePanel").style.display = "none";
 		el("idleBox").style.display = "none";
 		el("choiceRow").style.display = "none";
 		el("soloRow").style.display = "none";
@@ -847,11 +906,12 @@
 		el("gradPanel").style.display = "flex";
 	}
 	function serveRow() {
+		el("settlePanel").style.display = "block";
 		state.row = rollRow();
 		el("pickLine").style.display = "block";
 		el("pickLine").innerHTML = "拾取 <b>" + (state.pickIdx + 1) + " / " + state.granted + "</b> — 从本行选择 1 份"
 			+ "<span class='dots'>" + pickDots() + "</span>"
-			+ (params.unlockTile && LADDER[state.games] && state.pickIdx === 0 && !state.tileShown ? " · <span style='color:#96700e'>本局跨过里程碑 → 首拾取带解锁牌</span>" : "");
+			+ (params.unlockTile && LADDER[state.games] && state.pickIdx === 0 && !state.tileShown ? " · <span class='tilehint'>本局跨过里程碑 → 首拾取带解锁牌</span>" : "");
 		el("offerRow").style.display = "flex";
 		el("offerRow").innerHTML = "";
 		for (var i = 0; i < state.row.length; i++) el("offerRow").appendChild(offerFace(state.row[i], i));
@@ -865,10 +925,11 @@
 	// ---------------------------------------------------- offer faces
 	function stackHtml(depth, withTile) {
 		// depth = pack size (2 or 3) -> that many card backs; tile peeks BEHIND the stack.
+		// Backs are PLAIN (the game back carries no information, only the ownership tint).
 		var s = "";
-		if (withTile) s += "<div class='peek-tile'><div class='emblem'>解</div></div>";
-		for (var i = depth - 1; i >= 1; i--) s += "<div class='back-card c" + Math.min(i, 2) + "'><div class='emblem'>✦</div></div>";
-		s += "<div class='back-card front'><div class='emblem'>✦</div></div>";
+		if (withTile) s += "<div class='peek-tile'></div>";
+		for (var i = depth - 1; i >= 1; i--) s += "<div class='back-card c" + Math.min(i, 2) + "'></div>";
+		s += "<div class='back-card front'></div>";
 		return s;
 	}
 	function offerLabel(offer) {
@@ -896,7 +957,9 @@
 			return wrap;
 		}
 		var size = packSize();
-		var withTile = params.unlockTile && LADDER[state.games] && state.pickIdx === 0 && !state.tileShown;
+		// rides the queue's FIRST PACK reveal (a meta-card pick has no reveal; the tile
+		// must not be lost to it), once per run-end
+		var withTile = params.unlockTile && LADDER[state.games] && !state.tileShown;
 		var stack = document.createElement("div");
 		stack.className = "stack";
 		stack.innerHTML = stackHtml(size, withTile);
@@ -935,7 +998,7 @@
 			serveRow();
 			return;
 		}
-		var rung = (params.unlockTile && LADDER[state.games] && state.pickIdx === 0 && !state.tileShown) ? LADDER[state.games] : null;
+		var rung = (params.unlockTile && LADDER[state.games] && !state.tileShown) ? LADDER[state.games] : null;
 		if (rung) state.tileShown = true;
 		dimRow(wrap);
 		openReveal(offer, picked, rung, wrap.querySelector(".stack"));
@@ -951,10 +1014,10 @@
 		var c = document.createElement("div");
 		c.className = "spread-card";
 		c.style.cssText = "left:" + rect.x + "px;top:" + rect.y + "px;cursor:default;";
-		c.innerHTML = "<div class='flipper'><div class='cface' style='background:#fdf8e8;border-color:#d9c26a'>"
-			+ "<div class='cf-art' style='background:#e8d48a;color:#7a5d00'>升</div>"
-			+ "<div class='cf-desc' style='font-size:13px;text-align:center;padding-top:34px'><b>" + offer.effect.name + "</b><br>" + offer.effect.desc + "</div>"
-			+ "<div class='cf-div'></div><div class='cf-bottom'><span class='cf-name'>升级卡</span></div></div></div>";
+		c.innerHTML = "<div class='flipper'><div class='cface' style='background:var(--gold);box-shadow:5px 5px 0 rgba(10,14,25,0.6)'>"
+			+ "<div class='cf-art' style='background:rgba(10,13,24,0.85);color:var(--gold)'>升</div>"
+			+ "<div class='cf-desc' style='font-size:13px;text-align:center;color:var(--gold-ink);padding-top:30px'><b>" + offer.effect.name + "</b><br>" + offer.effect.desc + "</div>"
+			+ "<div class='cf-div' style='background:rgba(10,13,24,0.25)'></div><div class='cf-bottom'><span class='cf-name' style='color:var(--gold-ink)'>升级卡</span></div></div></div>";
 		host.appendChild(c);
 		var slot = spreadSlot(0, 1);
 		requestAnimationFrame(function () {
@@ -998,26 +1061,31 @@
 			d.style.left = (from.x - (isTile ? 16 : 0)) + "px";
 			d.style.top = (from.y - (isTile ? 16 : 0)) + "px";
 			var inner = isTile
-				? "<div class='flipper'><div class='back-card' style='background:#efe6cf;border-color:#b89a4a'><div class='emblem' style='border-color:rgba(150,110,30,0.4);color:rgba(150,110,30,0.75);font-size:30px;font-weight:700'>解</div></div>"
+				? "<div class='flipper'><div class='back-card' style='background:var(--gold)'></div>"
 					+ "<div class='tileface' style='visibility:hidden'><div class='tf-head'>里程碑解锁</div><div class='tf-body'>" + rung + "</div></div></div>"
-				: "<div class='flipper'><div class='back-card'><div class='emblem'>✦</div></div>"
+				: "<div class='flipper'><div class='back-card'></div>"
 					+ faceHtml(picked[i], true) + "</div>";
 			d.innerHTML = inner;
 			host.appendChild(d);
 			var item = { el: d, card: isTile ? null : picked[i], tileRung: isTile ? rung : null, revealed: false };
 			revealCtx.items.push(item);
 			bindFlip(item);
-			(function (idx) {
+			// pass the element as a parameter: a captured `var d` is shared by the whole
+			// loop, so every delayed fly landed on the LAST card and stranded the rest
+			// at the stack position (user-visible as "the pack has only one card").
+			(function (idx, card) {
 				setTimeout(function () {
 					var slot = spreadSlot(idx, n);
-					d.style.left = slot.x + "px";
-					d.style.top = slot.y + "px";
-					d.style.transform = "scale(" + params.enlarge + ")";
+					card.style.left = slot.x + "px";
+					card.style.top = slot.y + "px";
+					card.style.transform = "scale(" + params.enlarge + ")";
 				}, idx * params.stagger);
-			})(i);
+			})(i, d);
 		}
 		el("reveal").classList.add("show");
 		var cb = el("confirmBtn");
+		// below the spread; scales with the enlarge slider (CSS top is the fallback)
+		cb.style.top = (190 + 210 * params.enlarge + 28) + "px";
 		cb.classList.add("dim");
 		cb.textContent = "确 认";
 		cb.onclick = null;
@@ -1126,7 +1194,7 @@
 	function exitRun() {
 		state.busy = false;
 		var note = el("exitNote");
-		note.innerHTML = "✓ 本局全部拾取已确认<br><span style='font-size:12px;color:#667'>[确认] = 离页: 下推 2 页返回商店顶部 · 行程开始时 ResetRun (G" + (state.games + 1) + " 待打)</span>";
+		note.innerHTML = "✓ 本局全部拾取已确认<br><span class='sub'>[确认] = 离页: 下推 2 页返回商店顶部 · 行程开始时 ResetRun (G" + (state.games + 1) + " 待打)</span>";
 		note.style.display = "block";
 		setTimeout(function () {
 			note.style.display = "none";
@@ -1259,7 +1327,10 @@
 	});
 
 	// ------------------------------------------------------------ boot
-	renderIdle();
+	// Open directly ON a settled first run-end so the reviewer sees the pack offers
+	// immediately (canonical 6-win run = 5 picks). The idle shop view is one
+	// 重置账号 click away.
+	settleRun({ wins: 6, losses: 2, victory: true, endless: false });
 </script>
 </body>
 </html>
