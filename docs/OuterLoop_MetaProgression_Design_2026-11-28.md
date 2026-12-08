@@ -10,6 +10,13 @@
 > Revision 2026-12-05/06 (economy review pass; decision log at the end of 17): gold is a standalone
 > pack kind offered from G2 (5), the directed unlock sits at G1, the per-run pick cap is removed (6.2).
 > `tools/outer_loop_sim.py` still models the retired grammar.
+> Revision 2026-12-08 (rhythm pass; decision log at the end of 17): the run shape becomes a FIXED battle
+> count (ladder 4/7/10 battles, win targets 2/4/6 - no hearts, no early stop) and the endless escalation
+> is pulled into every run (-10 points/battle after the win target, 6.3). Pack picks are graded by
+> performance: overflow wins (>= target+2) x2 / on-target x1 / below-target x0.5. The XP curve is fixed
+> at slope 0.5 and the XP-gain upgrade is settled as TWO purchases (runs 10/16, +50% each -> x2 total),
+> each costing one pick (16.9/16.12 closed). Tuning instrument: `docs/demo/OuterLoopEconomyDemo.html`
+> (self-contained simulator; baseline at 65% combat winrate: graduation 24 runs, p10-p90 21-27).
 > Sources: Miro "outer loop" frame reasoning chain; 2026-11-27/29 design iterations with Monte Carlo validation
 > (script now in-repo: `tools/outer_loop_sim.py`, pool spec `tools/outputs/outer_loop_pool_spec.json`).
 > Adversarial review 2026-11-29 (glm-reviewer): 4x P1 / 10x P2 / 3x P3 findings - all addressed in this revision.
@@ -153,40 +160,54 @@ count whatever their results. Pack-related growth moved to the XP bar (6.2).
   (5), live from G2.
 - Numbers are knobs. Pool growth (+15-20/set), this ladder and the XP curve are re-tuned together.
 
-### 6.2 Pack picks = XP bar (user direction 2026-12-05; parameters PROPOSED, 16.9)
+### 6.2 Pack picks = XP bar (user direction 2026-12-05; parameters SETTLED 2026-12-08)
 
-- **XP per run**, granted at run end (abandoned runs grant nothing): 1 XP per win, `loss_xp` per loss
-  (proposed 0.25 - without it the 60% player needs 33 runs instead of 28). Wins past the 6th (endless
-  mode, 6.3) are worth more (proposed x1.5).
-- **Thresholds**: pick n needs `need(n)` XP more than pick n-1, with `need(n) = 1 + floor(slope x (n-1))`
-  (proposed slope 0.25 -> 120 XP for all 29 picks; thresholds at 1, 2, 3, 4, 6, 8, 10, 12, 15, ...). Early
-  runs cross several thresholds, late runs one every other run - the "RPG level" pacing the user asked
-  for.
+- **XP per run**, granted at run end (abandoned runs grant nothing): 1 XP per win, `loss_xp` = 0.25 per
+  loss. The battle XP is then GRADED by performance against the run's win target (6.3): overflow wins
+  (>= target+2) x2 / on-target x1 / below-target x0.5 - graded XP is the anti-metronome lever (12-07/08:
+  it breaks the "one pack per run" cadence the XP bank would otherwise smooth into lockstep).
+- **Thresholds**: pick n needs `need(n)` XP more than pick n-1, with `need(n) = 1 + floor(slope x (n-1))`,
+  slope 0.5 -> 256 XP across the 31 grant slots (29 packs + 2 upgrade purchases); thresholds at
+  1, 2, 4, 6, 9, 12, 16, 20, 25, ... Early runs cross several thresholds, late runs about one every
+  other run - the "RPG level" pacing the user asked for. (Slope history: 0.25 first pass -> 0.45 -> 0.5;
+  0.5 wins because its need steps advance one level every 2 picks evenly - 0.45's irregular 2-3-pick
+  climb dug a deep dip at run 3.)
 - **Grant rule (2026-12-06: the per-run cap is removed)**: a run-end grants one pick per threshold its
   XP crosses, in full - no cap, no carry state. need(n)'s growth throttles by itself: early strong runs
   hand out several packs at one settle (opening stretch only), late runs about one every other run.
-- **Pack size by pick index** (proposed): picks 1-5 open 2 cards, later picks 3 - keyed to the bar, not
-  to the games counter.
-- **Rows**: one fresh row of 3 offers per pick (proposed; early run-ends may grant several picks in a
-  row).
-- **Meta**: an XP-gain upgrade exists (8).
-- **First-pass numbers** (15.2; p = combat win rate, run stops at 6 wins): graduation median
-  35 / 28 / 24 runs at p = 50 / 60 / 70%. Picks per run at p = 0.6 (no cap, 2026-12-06): 3.3, 2.6, 1.9,
-  1.5, 1.4, 1.2 in the first six runs, ~0.8 mid, 0.4-0.6 late. 12-36% of run-ends grant no pack - the
-  settle page must show the bar (plan S1).
-- **Fairness note**: progression speed is now governed by the matching win-rate target (13) as much as
-  by the curve. "Strength is a deterministic function of games played" holds for the ladder only.
+- **Pack size by pick index**: picks 1-5 open 2 cards, later picks 3 - keyed to the bar, not to the
+  games counter.
+- **Rows**: one fresh row of 3 offers per pick.
+- **Meta XP upgrade (SETTLED 2026-12-08, closes 16.12)**: TWO purchases, first at run 10 and the second
+  at run 16 (milestones tunable), each +50% win XP (1 -> 1.5 -> 2 total) and each costs one pick - the
+  purchase consumes a grant slot, so the ladder runs 31 slots = 29 packs + 2 purchases. Net rhythm cost
+  vs free upgrades: +2-3 runs; the two purchases are the main mid-game accelerator (-5 runs vs none).
+- **First-pass numbers** (15.2 + the 2026-12-08 demo re-check): at 55 / 65 / 75% combat winrate
+  graduation is 31 / 24 / 19 runs (65%: p10 21 - p90 27); first-run picks 2.1; 19% of run-ends grant no
+  pack; mid/late runs split 22% zero / 56% one / 22% two-plus packs. Skill spread: the weak tier ends
+  at 31 runs with 12% double-pack settles vs the strong tier 19 runs with 38%.
+- **Fairness note**: progression speed is governed by the matching win-rate target (13) and - since the
+  graded XP pass - mostly by the performance grade itself; the matching lever's hold on pacing is much
+  weaker than at the 2026-12-05 pass (a +5pt tilt moves graduation 1-2 runs, was ~3).
 
-### 6.3 Endless mode (declared direction 2026-12-05; phasing open, 16.11)
+### 6.3 Run shape: fixed battle count + escalation (2026-12-08; supersedes early-stop + endless)
 
-- After the 6th win the settle page offers [继续] next to settling: the run continues against stronger
-  opponents until the hearts are gone, so strong players earn more wins (and XP) per run.
-- It needs a voluntary stop after every combat past the 6th win ([结束并开包]) - otherwise [继续] is a
-  trap that can only end in defeat.
-- Open: the opponent strength ladder, XP per win past the 6th, run-end / reset timing, stats and uploads
-  for runs longer than 6 combats, the long-run shop economy (deck capped at 12-14).
-- First-pass effect (15.2): continuing to 3 losses moves the median from 28 to 24 runs at p = 0.6 and
-  from 24 to 17 at p = 0.7. The XP bar works without it.
+- **The run is a FIXED battle count** - no hearts, no early stop. Ladder (rides the G4/G8 slot
+  milestones): G1-3 = 4 battles / target 2 wins; G4-7 = 7 / 4; G8+ = 10 / 6. Targets scale with the
+  battle count (user principle: 4 battles -> target 2) so the early tier is gentler AND reaches its
+  overflow zone (target+2 = 4 wins = a perfect early run) instead of being permanently half-rate.
+- **Escalation (endless pulled forward)**: once the target win lands, opponent strength ramps -10
+  points per battle (floor 20%) for the remainder of the run. XP is NOT multiplied past the target -
+  the escalation is a difficulty curve, self-limiting overflow. The old endless [继续] offer and its
+  voluntary-stop requirement are superseded: with a fixed length there is no stop decision and no trap.
+- **Target semantics**: the win target is the grading boundary (6.2 graded XP), the escalation start,
+  and the settle-page grade line (below / on / overflow target). It does NOT set run length (the battle
+  count does) and does not pass/fail the run - there are no lost runs, only win counts.
+- **Ladder axis**: battles - target = overflow room (2/3/4 across the tiers) - the run shape ladder now
+  opens the per-run outcome range progressively; a wide-overflow variant (4/8/12 battles, same targets)
+  is kept in the demo as the burstier alternative (needs a steeper threshold slope to match graduation).
+- Superseded 2026-12-05 endless text kept for the record: [continue] after the 6th win until the hearts
+  were gone, -6 points/battle, x1.5 XP past the 6th; first-pass effect moved 28 -> 24 runs at p = 0.6.
 
 ## 7. Deck-Size Curve (in-run)
 
@@ -437,6 +458,11 @@ player hunts the ReviveAwaken pack.
   no-pack share are unchanged (28 / 25-31, ~25% at p = 0.6); opening pacing becomes 3.3, 2.6, 1.9, 1.5,
   1.4, 1.2 in the first six runs. The table above keeps the capped first pass for the record; re-run all
   rows before fixing parameters (16.9).
+- 2026-12-08 rhythm re-check (demo simulator; slope 0.5, fixed battle ladder 4/7/10 with targets 2/4/6,
+  graded XP, escalation -10, two-purchase XP upgrade costing picks): graduation 31 / 24 / 19 runs at
+  55 / 65 / 75% combat winrate (65%: p10 21 - p90 27); first-run picks 2.1; 19% of run-ends grant no
+  pack; mid/late runs split 22% zero / 56% one / 22% two-plus. This supersedes the table above for
+  parameter fixing (16.9) - the table stays for the record.
 
 ## 16. Open Items & Watchpoints
 
@@ -453,22 +479,23 @@ player hunts the ReviveAwaken pack.
    content is blocked on designing that pool (8).
 8. Deferred: art-heavy meta content (backs/variants/titles/ghost plates); Chinese HTML companion of this
    doc (translation pass, on demand).
-9. XP parameters are PROPOSED, not confirmed (6.2): loss XP 0.25, slope 0.25, pack size
-   by pick index, one row per pick, endless wins x1.5; the per-run pick cap was REMOVED (2026-12-06).
-   Re-run the model before fixing them.
+9. SETTLED 2026-12-08 (6.2/6.3): loss XP 0.25, slope 0.5, graded performance XP (overflow x2 / on-target
+   x1 / below x0.5), pack size by pick index, one row per pick; the XP upgrade is two purchases costing
+   a pick each. The per-run pick cap stays REMOVED (2026-12-06). Re-tune on the demo simulator first.
 10. Run-ends with no pack (12-36% of runs): the settle page needs the XP bar ("X XP to the next pack")
     and a meaningful no-pack state (plan S1).
-11. Endless mode: phasing, the voluntary stop, the opponent strength ladder, XP past the 6th win,
-    run-end / reset timing, stats and uploads for runs longer than 6 combats, long-run shop economy.
-12. Meta purchases cost a pick: +1 run early, +1 to +3 runs late (15.2). Accept, or let meta cards not
-    consume a card pick.
+11. Endless mode: SUPERSEDED 2026-12-08 - the escalation is pulled into every run (6.3); the [continue]
+    offer, the voluntary stop, and the post-6th-win stats/uploads questions are retired with it.
+12. SETTLED 2026-12-08: meta purchases cost a pick (8) - in particular the XP-gain upgrade is TWO
+    purchases, each consuming one grant slot (6.2).
 13. Pack label: the gold pack's ✦✦✦ is settled (it IS the contract, 5); plain directed packs carry only
     their kind name, pure-mixed packs are unmarked. Still open: whether the gold pack additionally
     shows a name.
 14. Milestone unlock display: confirmed in passing 2026-12-06 (user expected the tile at G1) - an
     "unlock tile" rides the run-end's FIRST PACK reveal; every ladder rung announces, including G1's
     directed unlock (supersedes the plan's old "first tile = G2" note). Details: plan S1.
-15. Matching x XP coupling: `target_winrate` now governs progression speed; tune it with the curve.
+15. Matching x XP coupling: WEAKENED by the graded XP pass (12-08) - a +5pt tilt now moves graduation
+    1-2 runs (was ~3 at the first pass); `target_winrate` can be tuned mostly on its own merits (13).
 16. Small Rare-dense packs (遗言 4/7, 强化反应 1/4, BelieverExile 6/14 Rares) are a cheap Rare rush for
     players who hunt them; watch in Play.
 17. Tools: `tools/outer_loop_sim.py` still models the retired grammar. The 15.2 scratch model is not in
@@ -542,3 +569,23 @@ player hunts the ReviveAwaken pack.
 5. Live review/calibration surface: `docs/demo/OuterLoopEconomyDemo.html` (self-contained native SVG,
    no CDN; adjustable XP parameters, pack capacity, run shape; built-in Monte Carlo, 1200 trials per
    scenario, fixed seed).
+
+### 2026-12-07/08 rulings (rhythm pass - current)
+
+1. The run shape becomes a fixed battle count (4/7/10 battles, win targets 2/4/6 scaled to the count;
+   no hearts, no early stop); the endless escalation is pulled into every run (-10 points/battle after
+   the target, floor 20%, no XP multiplier past it). Supersedes early-stop + the endless [continue]
+   phasing (6.3) - and with it the stop-trap concern.
+2. Pack picks are graded by performance (6.2): overflow wins >= target+2 x2 / on-target x1 / below-target
+   x0.5. This is the chosen anti-lockstep lever - it breaks the one-pack-per-run cadence the XP bank
+   would otherwise smooth away. Alternatives evaluated on the demo and set aside: steeper-only thresholds
+   (drought-heavy), a bonus-pick roll past the target (strong but harsher graduation), bank carry caps
+   (would re-open the 12-06 cap removal).
+3. XP curve fixed at slope 0.5 (0.45 rejected by feel + sim: its uneven 2-3-pick step climb dug a deep
+   run-3 dip; 0.5 advances one need level every 2 picks evenly; costs +2 runs of graduation).
+4. The XP-gain upgrade is settled as TWO purchases (+50% each -> x2 total), each costing one pick
+   (closes 16.12); the player-side win-rate tilt anchors at +5 points (the 65% equilibrium, 13).
+5. Demo surface split: the main controls hold only the current scheme (fixed-battle ladder, tilt, XP
+   curve, escalation strength, graded XP); early-stop / endless / the bonus-roll alternative live in a
+   collapsed contrast section, and the doc-parity config (flat 6/3 + tilt 0 + grading off) reproduces
+   the 15.2 headline numbers.
