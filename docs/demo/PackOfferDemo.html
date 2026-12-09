@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>卡包解锁页 Demo v2 - settle page (S1, 2026-12-06 revision)</title>
+<title>卡包解锁页 Demo v3 - 商店结算模式 combo (12-09 revision)</title>
 <!-- Tuning surface for the outer-loop settle page (plan §4 step 0; rebuilt 2026-12-06 to the
      12-05/06 revision, replacing the stale 12-04 wireframe). Economy of record:
      docs/OuterLoop_MetaProgression_Design_2026-11-28.md (pack rule §4, gold pack §5,
@@ -12,13 +12,24 @@
      standalone kind from G2 at q with a guaranteed-Rare directed slot), the meta card is ONE
      face-up card, the reveal is spread-and-flip (no squash ritual, no tray), there is no
      standing pack / lane picker / tier strips / [开始下一局] - the LAST [确认] is the exit
-     (push down 2 pages, ResetRun at travel start). Card data embedded from
+     (push down 2 pages, ResetRun at travel start). SYNCED 2026-12-08 to the rhythm pass
+     (economy doc 6.2/6.3 SETTLED): the run is a FIXED battle count (4/7/10 battles, win
+     targets 2/4/6, no hearts, no early stop), escalation -10pt/battle after the target,
+     XP graded by performance (overflow >= target+2 x2 / on-target x1 / below x0.5),
+     XP curve slope 0.5, XP upgrade = two milestone purchases (G10/G16, +50% each, costs
+     the pick); the endless [继续] phasing is retired with 6.3's supersession.
+     Card data embedded from
      tools/outputs/unity_cards_40_current.json (81 non-Common = the pull pool); tag names and
      tooltip texts are the real StringSO values. Colors are demo stand-ins; production colors
      come from GameColorPalette / ColorSO assets (2026-12-06 restyle: all surfaces now use the
      real palette stand-ins - Navy panels/chips, GreyWhite faces+backs, Black art, gold
-     special-card language, card face template v1.1 zones, flat navy tooltips). Port numbers into SettlePackStack.prefab +
-     SettlePage.cs constants at plan step 4. -->
+     special-card language, card face template v1.1 zones, flat navy tooltips).
+     REVISED 2026-12-09 (demo v3): the offer row is rebuilt as the settle-mode COMBO - an LV chip
+     (completed picks) + XP bar row on top, the 卡包 panel below (header 卡包 n/m, n = the CURRENT
+     pick 1-based; per-pack button = kind name / 随机 mixed / 金包 gold, hover swaps it to 选择;
+     meta card button reads 选择 statically). Reveal flow unchanged. The engine host is the
+     SHOP-PAGE SETTLE MODE (plan revision 12-09): the +2H settle page is retired. Port numbers
+     into SettlePackStack.prefab + ShopSettleMode.cs constants at plan step 4. -->
 <style>
 	:root {
 		/* Global physics params (UIUX_Guidelines 2.1 - engine values come from the shared
@@ -102,12 +113,6 @@
 		overflow: hidden;
 	}
 
-	.stage-head { display: flex; align-items: center; gap: 14px; }
-	.banner { font-size: 22px; font-weight: 700; letter-spacing: 0.04em; }
-	.banner.lost { color: var(--red); }
-	.banner.win { color: var(--navy); }
-	.banner.grad { color: var(--gold); }
-	.banner.idle { color: var(--soft); font-size: 18px; }
 	.chip {
 		font-size: 12px;
 		color: var(--chip-text);
@@ -119,45 +124,54 @@
 	}
 	.chip b { color: var(--white); font-weight: 600; }
 
-	/* XP bar: recessed track (inner shading top-left, R0 inverted), light fill. */
-	.xp-wrap { margin: 14px 0 4px; }
-	.xp-label { font-size: 12px; color: var(--soft); margin-bottom: 5px; }
-	.xpbar {
+	/* The settle-mode combo (12-09): LV chip + XP bar row over the 卡包 panel - the shop-panel
+	   language (ShopSectionPanels convention: translucent navy panel, header + counter).
+	   Engine placement = the right column of the settle shop page (plan rev 12-09); the demo
+	   centers it because the rest of the page layout is out of the demo's scope. */
+	.packcombo {
+		margin: 40px auto 0;
+		width: fit-content;
+		display: none;
+		flex-direction: column;
+		gap: 10px;
 		position: relative;
-		width: 100%;
-		height: 14px;
-		background: var(--recess);
-		border: none;
-		border-radius: 7px;
-		box-shadow: inset 3px 3px 4px rgba(10, 14, 25, 0.35);
-		overflow: hidden;
+		z-index: 5; /* the cascade copies peek above the stacks and would cover the header */
 	}
-	.xpfill { height: 100%; width: 0%; background: var(--face); transition: width 300ms var(--ease); }
-	.next-unlock { font-size: 12px; color: var(--soft); margin-top: 6px; }
-	.next-unlock b { color: var(--navy); font-weight: 700; }
-
-	/* The offer area sits on a translucent navy panel (ShopSectionPanels convention). */
-	.settle-panel {
+	.lvrow { display: flex; gap: 10px; align-items: stretch; }
+	.lvchip {
+		font-size: 18px;
+		line-height: 1;
+		font-weight: 700;
+		color: var(--white);
+		background: var(--navy-a);
+		border-radius: 8px;
+		padding: 10px 18px;
+		/* read-only flat (R2 converse): no shadow, no lift */
+	}
+	.xpbar { flex: 1; min-width: 320px; background: var(--panel); border-radius: 8px; overflow: hidden; }
+	.xpfill {
+		height: 100%;
+		width: 0%;
+		background: var(--face);
+		border-radius: 8px 0 0 8px;
+		transition: width 300ms var(--ease);
+	}
+	.packpanel {
 		background: var(--panel);
 		border-radius: 10px;
-		padding: 14px 20px 22px;
-		margin-top: 16px;
-		display: none;
+		padding: 20px 24px 22px;
 	}
-	.pick-line { font-size: 13px; color: var(--chip-text); margin: 0 0 12px; display: none; }
-	.pick-line b { color: var(--white); }
-	.pick-line .dots { margin-left: 10px; letter-spacing: 3px; color: rgba(191, 203, 208, 0.45); }
-	.pick-line .dots .on { color: var(--white); font-weight: 700; }
-	.pick-line .tilehint { color: var(--gold); }
-
-	.offer-row { display: flex; gap: 34px; align-items: flex-start; min-height: 300px; }
+	.pp-head { font-size: 20px; font-weight: 700; color: var(--face); margin: 0 0 18px; }
+	.pp-count .cur { color: var(--white); }
+	.pp-count .tot { color: var(--chip-text); }
+	.pp-row { display: flex; gap: 40px; justify-content: center; align-items: flex-start; min-height: 300px; }
 
 	/* ------------------------------------------------- pack = card-back stack */
 
 	/* The game's card back is the face sprite tinted OwnerCardColor with zero information
 	   (CardPhysObjScript.CreateBackVisual) - a plain GreyWhite card; packs cascade exactly
 	   like the shop's duplicate stacks. */
-	.stackwrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: calc(var(--card-w) + 16px); }
+	.packslot { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 	.stack { position: relative; width: var(--card-w); height: var(--card-h); }
 	.back-card {
 		position: absolute;
@@ -183,23 +197,15 @@
 		z-index: 0;
 	}
 
-	.pack-label {
-		min-height: 22px;
-		font-size: 15px;
-		font-weight: 700;
-		color: var(--face);
-		text-align: center;
-		white-space: nowrap;
-	}
-	.pack-label .stars { letter-spacing: 2px; }
-	.pack-label.unmarked { color: transparent; }
-
-	/* the one standard light world button under the stack (shop price-button shape:
-	   ButtonFace / OwnerText / CardShadow) */
-	.open-btn {
+	/* the one standard light world button under each slot (shop price-button shape:
+	   ButtonFace / OwnerText / CardShadow). Label = the pack's tag name (随机 on a
+	   pure-mixed pack, 金包 on the gold pack); hover swaps the label to 选择 (12-09). */
+	.pack-btn {
+		position: relative;
 		font-size: 14px;
 		font-weight: 700;
-		padding: 8px 26px;
+		min-width: 86px;
+		padding: 8px 16px;
 		border-radius: 8px;
 		border: none;
 		background: var(--face);
@@ -207,12 +213,18 @@
 		box-shadow: 3px 3px 0 var(--navy-a);
 		cursor: pointer;
 		user-select: none;
+		white-space: nowrap;
 		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
 	}
-	.open-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--navy-a); }
-	.open-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
-	.open-btn:disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
-	.open-btn:disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
+	.pack-btn .pb-pick { display: none; }
+	.pack-btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--navy-a); }
+	.pack-btn:hover .pb-tag { display: none; }
+	.pack-btn:hover .pb-pick { display: inline; }
+	.pack-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
+	.pack-btn.static .pb-tag { display: none; }
+	.pack-btn.static .pb-pick { display: inline; }
+	.pack-btn:disabled { cursor: not-allowed; filter: saturate(0.15) opacity(0.55); box-shadow: none; }
+	.pack-btn:disabled:hover { transform: none; animation: deny 0.68s var(--ease); }
 
 	/* ------------------------------------------------------- meta card */
 
@@ -498,37 +510,26 @@
 </style>
 </head>
 <body>
-<h1>卡包解锁页 Demo v2 - 结算/卡包解锁页 (settle page, push-up +2H · 12-06 修订)</h1>
+<h1>卡包解锁页 Demo v3 - 商店结算模式 combo (LV/经验条 + 卡包panel · 12-09 修订)</h1>
 
 <section>
-	<h2>Stage - the settle page</h2>
-	<p class="note">页面流程:商店(Y0) → 战斗(+1H) → 本页(+2H, 仅局终)。拾取 = XP 门槛授予(跨过几个门槛给几次, 无上限无顺延, 12-36% 的局不给)。每次拾取一张 K=3 的 offer 行:金包(概率 q) &gt; 定向包(概率 p, G1 起 0.75) &gt; 纯混合;同种包一行至多一份。包 = 叠起的卡背(2 张, 第 6 拾取起 3 张);定向包标池名, 金包 ✦✦✦, 纯混合不标。点[开启]→卡背飞至页心摊开背面向上→逐张点击翻开(引擎挤压翻转)→全部翻开后[确认]亮起→卡片缩小飞向右下 ❚❚→下一拾取。最后一份[确认]即离页(下推 2 页, 行程开始时 ResetRun)——没有[开始下一局]。升级卡 = 一张明牌, 无翻开动画, 占用该次拾取。</p>
+	<h2>Stage - the settle-mode combo</h2>
+	<p class="note">页面流程 (12-09 修订): 终局战斗 → 照常下推 1 页回商店 → 商店进入「结算模式」：货架 panel 隐藏，左列 = 卡组 panel + 商店升级 panel，右侧 = 本 combo（LV chip + 经验条 + 卡包 panel）。+2H 结算页退役。拾取 = XP 门槛授予（跨过几个门槛给几次，无上限无顺延）；每次拾取 K=3 个卡位：定向包按钮写 tag 名 / 混合包写「随机」/ 金包写「金包」，hover 换成「选择」；meta 卡是单张明牌，按钮恒显「选择」。卡位堆叠数 = 包内卡数（2/3 张卡背，商店重复卡同款堆叠）。点「选择」→ 摊开翻卡 reveal（不变）→ 全部翻开后[确认] → 下一拾取；header 计数 = 当前第 N 个 / 本局共 M 个；LV = 已完成拾取数（每开一个包 +1，上限 31），经验条 = 已发放门槛之后向下一门槛的进度。最后一个[确认] → ResetRun → 货架出现，同次访问继续正常商店（结算期间离开商店置灰）。页面整体布局（图2）只入 plan 文档，不在本 demo 范围；demo 里 combo 居中摆，引擎停靠右侧。</p>
 	<div class="stage" id="stage">
-		<div class="stage-head">
-			<div class="banner idle" id="banner">商店 · 循环空闲</div>
-			<div class="chip">局数 <b id="chipG">G0</b></div>
-			<div class="chip">本局 <b id="chipRun">-</b></div>
-			<div class="chip">本局经验 <b id="chipXp">-</b></div>
-			<div class="chip">收集 <b id="chipPool">32/113</b></div>
-			<div class="chip">拾取累计 <b id="chipPicks">0</b></div>
-		</div>
-		<div class="xp-wrap">
-			<div class="xp-label" id="xpLabel"></div>
-			<div class="xpbar"><div class="xpfill" id="xpFill"></div></div>
-			<div class="next-unlock" id="nextUnlock"></div>
-		</div>
-		<div class="settle-panel" id="settlePanel">
-			<div class="pick-line" id="pickLine"></div>
-			<div class="offer-row" id="offerRow"></div>
+		<div class="packcombo" id="packCombo">
+			<div class="lvrow">
+				<div class="lvchip" id="lvChip">LV0</div>
+				<div class="xpbar" id="xpBar"><div class="xpfill" id="xpFill"></div></div>
+			</div>
+			<div class="packpanel" id="packPanel">
+				<div class="pp-head">卡包 <span class="pp-count" id="ppCount"></span></div>
+				<div class="pp-row" id="ppRow"></div>
+			</div>
 		</div>
 		<div class="idle-box" id="idleBox">
 			<div class="hint">商店页 (Y0) — 点下面模拟打完一局, 直达本页</div>
 			<button class="sim-btn" id="simBtn">模拟下一局</button>
 			<div class="hint" id="simHint"></div>
-		</div>
-		<div class="choice-row" id="choiceRow">
-			<button class="sim-btn" id="btnContinue">继续本轮 (无尽)</button>
-			<button class="sim-btn" id="btnStop">结束并开包</button>
 		</div>
 		<div class="confirm-solo-row" id="soloRow">
 			<button class="sim-btn" id="soloBtn">确 认</button>
@@ -554,20 +555,20 @@
 	<div class="controls">
 		<label>q 金包概率 / 行内 offer<span class="badge">待拍板</span><span class="val" id="vQ"></span><input type="range" id="pQ" min="0" max="30" value="13"></label>
 		<label>p 定向基础概率 (G1 起; 每 0.125 升级上限 1.0)<span class="val" id="vP"></span><input type="range" id="pP" min="50" max="100" value="75"></label>
-		<label>loss_xp 每败经验<span class="badge">待拍板</span><span class="val" id="vLx"></span><input type="range" id="pLx" min="0" max="100" value="25"></label>
-		<label>slope 门槛斜率 need(n)=1+floor(slope·(n-1))<span class="badge">待拍板</span><span class="val" id="vSl"></span><input type="range" id="pSl" min="0" max="50" value="25"></label>
+		<label>loss_xp 每败经验 (SETTLED 12-08)<span class="val" id="vLx"></span><input type="range" id="pLx" min="0" max="100" value="25"></label>
+		<label>slope 门槛斜率 (SETTLED 0.5) need(n)=1+floor(slope·(n-1))<span class="val" id="vSl"></span><input type="range" id="pSl" min="10" max="80" value="50"></label>
 		<label>K 行宽 (proposed 3)<span class="val" id="vK"></span><input type="range" id="pK" min="2" max="4" value="3"></label>
-		<label>metaChance 升级卡占位概率<span class="badge">待拍板</span><span class="val" id="vMc"></span><input type="range" id="pMc" min="0" max="33" value="10"></label>
-		<label>战斗胜率 (局模拟)<span class="val" id="vWr"></span><input type="range" id="pWr" min="30" max="90" value="60"></label>
+		<label>metaChance 定向增强卡占位概率<span class="badge">待拍板</span><span class="val" id="vMc"></span><input type="range" id="pMc" min="0" max="33" value="10"></label>
+		<label>战斗胜率 (局模拟; 基准 65%)<span class="val" id="vWr"></span><input type="range" id="pWr" min="30" max="90" value="65"></label>
+		<label>esc 达标后对手增强 pt/场 (下限 20%)<span class="val" id="vEsc"></span><input type="range" id="pEsc" min="5" max="20" value="10"></label>
 		<label>enlarge 摊开放大<span class="val" id="vEn"></span><input type="range" id="pEn" min="100" max="150" value="120"></label>
 		<label>spreadGap 摊开卡距<span class="val" id="vGap"></span><input type="range" id="pGap" min="60" max="160" value="108"></label>
 		<label>flyDur 飞行时长 ms<span class="val" id="vFly"></span><input type="range" id="pFly" min="200" max="800" value="420"></label>
 		<label>stagger 逐卡间隔 ms<span class="val" id="vStg"></span><input type="range" id="pStg" min="30" max="200" value="70"></label>
 		<label>confirmStagger 确认飞散间隔 ms<span class="val" id="vCs"></span><input type="range" id="pCs" min="40" max="120" value="60"></label>
-		<label class="checks">金包附加名<span class="badge">待拍板</span><input type="checkbox" id="cGoldName" checked></label>
-		<label class="checks">里程碑解锁牌<span class="badge">待拍板</span><input type="checkbox" id="cTile" checked></label>
+		<label class="checks">金包按钮写名 (金包/✦✦✦)<span class="badge">待拍板</span><input type="checkbox" id="cGoldName" checked></label>
+		<label class="checks">里程碑解锁牌 (12-06 确认, 含 G1)<input type="checkbox" id="cTile" checked></label>
 		<label class="checks">已存敌方卡组 (G8 起)<input type="checkbox" id="cSaved"></label>
-		<label class="checks">无尽模式 (声明方向, phasing open)<span class="badge">待拍板</span><input type="checkbox" id="cEndless"></label>
 		<label>G 预览 (快进重放至第 G 局)<span class="val" id="vGset"></span><input type="range" id="pGset" min="0" max="40" value="0"></label>
 	</div>
 	<div class="btn-row">
@@ -576,7 +577,7 @@
 		<button class="ctl-btn" id="specBtn">导出 spec</button>
 	</div>
 	<p class="note" id="ladderNote"></p>
-	<p class="note">卡池: 113 张全库, 32 Common 全默认开, 拉取池 81 (56U+25R), 卡包永不含 Common。定向 10 种 = 4 家族(复活苏醒23/信徒放逐14/诅咒19/埋葬18) + 5 机制(遗言7/强化8/强化反应4/多次攻击5/被动17) + 升级件11; 纯混合杂余 3 张。包规则(§4): 1 定向位 + (容量-1) 全局混合位, 包内与同局末各拾取间不重复(开包时对当时未持有集合投点)。里程碑: G1 定向包上线 / G2 金包上线(待拍板) / G4 第3卡组位+上限11 / G6 上限12 / G8 第4卡组位+敌方卡组包 / G10 上限13 / G20 上限14 / ~G28 毕业。</p>
+	<p class="note">局形状 (6.3, 12-08 SETTLED): 固定战数阶梯 4/7/10 战 · 胜目标 2/4/6 (随 G4/G8 档位抬升), 无心数无早停; 达标后对手每场 -10pt (下限 20%) = 无尽拉前, XP 不再 ×1.5。表现分档 (6.2): 溢出(≥目标+2) ×2 / 达标 ×1 / 未达 ×0.5。XP 曲线 (SETTLED): slope 0.5, 门槛 1/2/4/6/9/12/16/20/25..., 31 领取槽 = 29 包 + 2 次经验增益购 (G10/G16 里程碑, 各 +50%, 各占 1 拾取)。定档数字: 55/65/75% 战斗胜率毕业 31/24/19 局 (65%: p10 21-p90 27), 首局 2.1 包, 19% 局终无包。卡池: 113 张全库, 32 Common 全默认开, 拉取池 81 (56U+25R), 卡包永不含 Common。定向 10 种 = 4 家族(复活苏醒23/信徒放逐14/诅咒19/埋葬18) + 5 机制(遗言7/强化8/强化反应4/多次攻击5/被动17) + 升级件11; 纯混合杂余 3 张。包规则(§4): 1 定向位 + (容量-1) 全局混合位, 包内与同局末各拾取间不重复(开包时对当时未持有集合投点)。里程碑: G1 定向包上线 / G2 金包上线(待拍板) / G4 第3卡组位+上限11+每局7战 / G6 上限12 / G8 第4卡组位+敌方卡组包+每局10战 / G10 上限13 / G20 上限14。</p>
 	<textarea id="specOut" readonly></textarea>
 </section>
 
@@ -621,21 +622,30 @@
 	var LADDER = {
 		1: "定向解锁: 10 种定向卡包上线",
 		2: "金包上线:定向位必出一张 Rare",
-		4: "第 3 卡组卡位 + 卡组上限 11",
+		4: "第 3 卡组卡位 + 卡组上限 11 · 每局 7 战",
 		6: "卡组上限 12",
-		8: "第 4 卡组卡位 + 敌方卡组卡包上线",
+		8: "第 4 卡组卡位 + 敌方卡组卡包上线 · 每局 10 战",
 		10: "卡组上限 13",
 		20: "卡组上限 14"
 	};
 
-	var WIN_CON = 6, HEARTS = 3, TOTAL_POOL = 113, DEFAULT_OPEN = 32;
+	var TOTAL_POOL = 113, DEFAULT_OPEN = 32;
+
+	// Run shape (economy doc 6.3, 12-08 rhythm pass): a FIXED battle count, no hearts,
+	// no early stop. The tier rides the G4/G8 slot milestones. Target = graded-XP
+	// boundary + escalation start; it does not set run length or pass/fail the run.
+	function runShape(g) {
+		if (g <= 3) return { battles: 4, target: 2 };
+		if (g <= 7) return { battles: 7, target: 4 };
+		return { battles: 10, target: 6 };
+	}
 
 	// ========================================================== params
 	var params = {
-		q: 0.13, pBase: 0.75, lossXp: 0.25, slope: 0.25, endlessMult: 1.5,
-		K: 3, metaChance: 10, winrate: 0.6,
+		q: 0.13, pBase: 0.75, lossXp: 0.25, slope: 0.5,
+		esc: 10, K: 3, metaChance: 10, winrate: 0.65,
 		flyDur: 420, stagger: 70, confirmStagger: 60, spreadGap: 108, enlarge: 1.2,
-		goldName: true, unlockTile: true, savedDeck: false, endless: false
+		goldName: true, unlockTile: true, savedDeck: false
 	};
 
 	// =========================================================== state
@@ -647,9 +657,10 @@
 			picksGrantedTotal: 0, // career pick index (pack size keys to it, not to games)
 			owned: {},         // cardTypeID -> true (the 32 Commons are implicit default-open)
 			metaDirected: 0,   // global +0.125 purchases
-			metaXpTier: 0,
+			metaXpBought: 0,   // XP upgrade: two milestone purchases (runs 10/16), +50% each
+			xpOffered: {},     // milestone -> true (each purchase offered once)
 			savedDeckIds: [],
-			run: null,         // {wins, losses, victory, endless} of the concluded run being settled
+			run: null,         // {wins, losses, target, battles} of the concluded run being settled
 			granted: 0,        // picks granted by THIS run-end
 			pickIdx: 0,        // 0-based index inside this run-end's pick queue
 			row: null,         // current offer row (rolled kinds; packs materialize at claim time)
@@ -665,11 +676,13 @@
 	function need(n) { return 1 + Math.floor(params.slope * (n - 1)); }
 	var cumCache = [0];
 	function cumT(n) { while (cumCache.length <= n) cumCache.push(cumCache[cumCache.length - 1] + need(cumCache.length)); return cumCache[n]; }
-	function xpMult() { return 1 + 0.10 * state.metaXpTier; }
+	function xpMult() { return 1 + 0.5 * state.metaXpBought; }
+	function gradeOf(run) {
+		return run.wins >= run.target + 2 ? 2 : (run.wins >= run.target ? 1 : 0.5);
+	}
 	function calcRunXp(run) {
-		var wins = Math.min(run.wins, WIN_CON);
-		var endlessWins = Math.max(0, run.wins - WIN_CON);
-		return (wins + endlessWins * params.endlessMult + run.losses * params.lossXp) * xpMult();
+		// upgrade multiplies WIN xp only; the performance grade multiplies the run total
+		return (run.wins * xpMult() + run.losses * params.lossXp) * gradeOf(run);
 	}
 	function directedP() { return Math.min(1, params.pBase + 0.125 * state.metaDirected); }
 	function goldLive() { return state.games >= 2 && unownedRares().length > 0; }
@@ -696,30 +709,28 @@
 	function collectionCount() { return DEFAULT_OPEN + Object.keys(state.owned).length; }
 
 	// -------------------------------------------------------- run sim
-	function simRun() {
-		var wins = 0, losses = 0;
-		while (wins < WIN_CON && losses < HEARTS) {
-			if (Math.random() < params.winrate) wins++; else losses++;
+	// Fixed battle ladder (6.3): play all `battles`; once the target win lands, the
+	// opponent ramps -esc points/battle (floor 20%) for the remainder. Economy-demo
+	// parity: the first battle at/after the target does not degrade, degradation
+	// starts with the one after it.
+	function simRun(games) {
+		var sh = runShape(games);
+		var wins = 0, losses = 0, cur = params.winrate, tail = 0;
+		for (var c = 0; c < sh.battles; c++) {
+			if (Math.random() < cur) wins++; else losses++;
+			if (wins >= sh.target) { tail++; if (tail > 1) cur = Math.max(0.2, cur - params.esc / 100); }
 		}
-		return { wins: wins, losses: losses, victory: wins >= WIN_CON, endless: false };
-	}
-	function endlessExtend(run) {
-		// Declared direction (economy doc 6.3): stronger opponents past the 6th win.
-		// Demo shorthand: one press plays the extension to 3 hearts at a decaying winrate
-		// (-6 points per endless combat, floor 20%); the real design stops voluntarily
-		// after every combat ([结束并开包]) - phasing is open (16.11).
-		var wins = run.wins, losses = run.losses, wr = params.winrate - 0.06;
-		while (losses < HEARTS) {
-			if (Math.random() < Math.max(0.2, wr)) { wins++; wr -= 0.06; } else losses++;
-		}
-		return { wins: wins, losses: losses, victory: false, endless: true };
+		return { wins: wins, losses: losses, target: sh.target, battles: sh.battles };
 	}
 
 	// ------------------------------------------------------- row roll
 	function rollMetaEffect() {
-		return Math.random() < 0.5
-			? { id: "dir", name: "定向增强", desc: "全部 offer 的定向概率 +0.125 (上限 1.0)" }
-			: { id: "xp", name: "经验增益", desc: "每局获得的经验 +10% (可叠)" };
+		// random-cadence slot: the directed upgrade only (cadence still an open knob);
+		// the XP gain upgrade is a MILESTONE purchase (runs 10/16, 6.2 SETTLED)
+		return { id: "dir", name: "定向增强", desc: "全部 offer 的定向概率 +0.125 (上限 1.0)" };
+	}
+	function xpUpgradeEffect() {
+		return { id: "xp", name: "经验增益", desc: "每局胜场经验 +50% (1 → 1.5 → 2)" };
 	}
 	function rollRow() {
 		var row = [], used = {}, goldUsed = false;
@@ -769,7 +780,7 @@
 	function claim(picked) { picked.forEach(function (c) { if (c) state.owned[c.i] = true; }); }
 	function applyMeta(effect) {
 		if (effect.id === "dir") state.metaDirected++;
-		else state.metaXpTier++;
+		else state.metaXpBought++;
 	}
 
 	// =========================================================== UI
@@ -778,99 +789,31 @@
 
 	function stars(n) { var s = ""; for (var i = 0; i < n; i++) s += "✦"; return s; }
 
-	function renderHeader(run, xp, granted) {
-		var b = el("banner");
-		b.className = "banner";
-		if (!run) { b.textContent = "商店 · 循环空闲"; b.classList.add("idle"); }
-		else if (unownedCount() === 0) { b.textContent = "毕业 · 全收集纪念"; b.classList.add("grad"); }
-		else if (run.victory) { b.textContent = "达成 " + WIN_CON + " 胜"; b.classList.add("win"); }
-		else { b.textContent = run.endless ? "心数归零 (无尽 " + run.wins + " 胜)" : "心数归零"; b.classList.add("lost"); }
-		el("chipG").textContent = "G" + state.games;
-		el("chipRun").textContent = run ? run.wins + " 胜 " + run.losses + " 负" : "-";
-		el("chipXp").textContent = run ? "+" + xp + " XP" : "-";
-		el("chipPool").textContent = collectionCount() + "/" + TOTAL_POOL;
-		el("chipPicks").textContent = state.picksGrantedTotal;
-		renderXpBar();
-	}
-	function renderXpBar() {
-		var n = state.picksGrantedTotal + 1;
-		var last = cumT(n - 1), next = cumT(n);
-		var into = state.careerXP - last;
-		var frac = Math.max(0, Math.min(1, into / (next - last)));
-		el("xpFill").style.width = (frac * 100).toFixed(1) + "%";
-		el("xpLabel").textContent = "总经验 " + Math.round(state.careerXP * 100) / 100
-			+ " · 下一包还差 " + Math.max(0, Math.ceil((next - state.careerXP) * 100) / 100) + " XP"
-			+ " · 门槛 " + last + " → " + next;
-		renderNextUnlock();
-	}
-	// Fixed-unlock anticipation (ladder 6.1): a persistent "next rung" hint under the XP
-	// bar. The crossing moment itself is the unlock tile's ceremony; the full ladder
-	// table belongs to the 图鉴 progression view, not this page.
-	function nextRung() {
-		var next = null;
-		for (var g in LADDER) { if (Number(g) > state.games && (next === null || Number(g) < next)) next = Number(g); }
-		return next;
-	}
-	function renderNextUnlock() {
-		var n = nextRung(), e = el("nextUnlock");
-		if (!e) return;
-		if (n === null) { e.innerHTML = "固定解锁阶梯已走完 · 卡组上限 14"; return; }
-		e.innerHTML = "下一固定解锁 · 再 <b>" + (n - state.games) + "</b> 局 → <b>G" + n + "</b> " + LADDER[n];
-	}
 	function renderIdle() {
 		hideAll();
 		el("idleBox").style.display = "flex";
-		el("banner").className = "banner idle";
-		el("banner").textContent = "商店 · 循环空闲";
-		el("chipG").textContent = "G" + state.games;
-		el("chipRun").textContent = "-";
-		el("chipXp").textContent = "-";
-		el("chipPool").textContent = collectionCount() + "/" + TOTAL_POOL;
-		el("chipPicks").textContent = state.picksGrantedTotal;
-		renderXpBar();
 		var nextG = state.games + 1;
+		var sh = runShape(nextG);
 		var hints = [];
-		hints.push("下一局 (G" + nextG + "): 定向包 p=" + directedP().toFixed(3) + (goldLive() ? " · 金包 q=" + params.q : (state.games < 2 ? " · 金包 G2 上线" : "")));
+		hints.push("下一局 (G" + nextG + "): " + sh.battles + " 战 · 目标 " + sh.target + " 胜");
+		hints.push("定向包 p=" + directedP().toFixed(3) + (goldLive() ? " · 金包 q=" + params.q : (state.games < 2 ? " · 金包 G2 上线" : "")));
+		if (state.games < 10 && state.games + 1 <= 10) hints.push("经验增益购: G10/G16 里程碑");
 		if (LADDER[nextG]) hints.push("跨过里程碑 → 首拾取带解锁牌");
 		el("simHint").textContent = hints.join(" · ");
 	}
 	function hideAll() {
-		el("settlePanel").style.display = "none";
+		el("packCombo").style.display = "none";
+		el("packPanel").style.display = "block";
+		el("ppRow").innerHTML = "";
 		el("idleBox").style.display = "none";
-		el("choiceRow").style.display = "none";
 		el("soloRow").style.display = "none";
 		el("gradPanel").style.display = "none";
-		el("pickLine").style.display = "none";
-		el("offerRow").innerHTML = "";
-		el("offerRow").style.display = "none";
 	}
 
 	// ------------------------------------------------------ settle flow
 	function simulateRunClick() {
 		if (state.run || state.busy) return;
-		var run = simRun();
-		if (params.endless && run.victory) {
-			// Endless choice first: the run has NOT concluded until 结束并开包.
-			state.pendingRun = run;
-			hideAll();
-			el("banner").className = "banner win";
-			el("banner").textContent = "达成 " + WIN_CON + " 胜";
-			el("chipRun").textContent = run.wins + " 胜 " + run.losses + " 负";
-			el("choiceRow").style.display = "flex";
-			renderXpBar();
-			return;
-		}
-		settleRun(run);
-	}
-	function onContinueClick() {
-		var run = endlessExtend(state.pendingRun);
-		state.pendingRun = null;
-		settleRun(run);
-	}
-	function onStopClick() {
-		var run = state.pendingRun;
-		state.pendingRun = null;
-		settleRun(run);
+		settleRun(simRun(state.games));
 	}
 	function settleRun(run) {
 		// CloseRun seam: milestone counter increments FIRST, rolls read the NEW count (economy doc 12).
@@ -884,10 +827,13 @@
 	}
 	function renderSettle() {
 		hideAll();
-		renderHeader(state.run, calcRunXp(state.run), state.granted);
 		if (unownedCount() === 0) { renderGraduation(); return; }
 		if (state.granted === 0) {
-			// No-pack run-end (12-36%): XP bar + run stats + a single 确认, no empty offer row.
+			// No-pack run-end (19% at the settled curve): the combo shows LV + XP bar only,
+			// no 卡包 panel; the single 确认 below is the whole content and the exit.
+			el("packCombo").style.display = "flex";
+			el("packPanel").style.display = "none";
+			updateLvChip();
 			el("soloRow").style.display = "flex";
 			return;
 		}
@@ -900,26 +846,27 @@
 			"总局数 <b>G" + state.games + "</b>",
 			"总经验 <b>" + Math.round(state.careerXP) + "</b>",
 			"生涯拾取 <b>" + state.picksGrantedTotal + "</b>",
-			"定向升级 <b>" + state.metaDirected + "</b> / 经验升级 <b>" + state.metaXpTier + "</b>"
+			"定向升级 <b>" + state.metaDirected + "</b> / 经验增益购 <b>" + state.metaXpBought + "/2</b>"
 		];
 		el("gradChips").innerHTML = chips.map(function (c) { return "<div class='chip'>" + c + "</div>"; }).join("");
 		el("gradPanel").style.display = "flex";
 	}
 	function serveRow() {
-		el("settlePanel").style.display = "block";
+		el("packCombo").style.display = "flex";
+		el("packPanel").style.display = "block";
 		state.row = rollRow();
-		el("pickLine").style.display = "block";
-		el("pickLine").innerHTML = "拾取 <b>" + (state.pickIdx + 1) + " / " + state.granted + "</b> — 从本行选择 1 份"
-			+ "<span class='dots'>" + pickDots() + "</span>"
-			+ (params.unlockTile && LADDER[state.games] && state.pickIdx === 0 && !state.tileShown ? " · <span class='tilehint'>本局跨过里程碑 → 首拾取带解锁牌</span>" : "");
-		el("offerRow").style.display = "flex";
-		el("offerRow").innerHTML = "";
-		for (var i = 0; i < state.row.length; i++) el("offerRow").appendChild(offerFace(state.row[i], i));
-	}
-	function pickDots() {
-		var s = "";
-		for (var i = 0; i < state.granted; i++) s += "<span class='" + (i < state.pickIdx ? "on" : "") + "'>●</span>";
-		return s;
+		// XP-upgrade milestone purchase (6.2 SETTLED): offered once at the run-10 and
+		// run-16 settles; taking it costs the pick (no cards) and +50% win XP forever.
+		var m = state.games;
+		if ((m === 10 || m === 16) && !state.xpOffered[m] && state.metaXpBought < (m === 10 ? 1 : 2)) {
+			state.xpOffered[m] = true;
+			state.row.unshift({ t: "meta", effect: xpUpgradeEffect() });
+		}
+		// Header counter: n = the CURRENT pick (1-based, 12-09 ruling), m = this run-end's grant.
+		el("ppCount").innerHTML = "<span class='cur'>" + (state.pickIdx + 1) + "</span><span class='tot'>/" + state.granted + "</span>";
+		el("ppRow").innerHTML = "";
+		for (var i = 0; i < state.row.length; i++) el("ppRow").appendChild(offerFace(state.row[i], i));
+		updateLvChip();
 	}
 
 	// ---------------------------------------------------- offer faces
@@ -932,53 +879,62 @@
 		s += "<div class='back-card front'></div>";
 		return s;
 	}
-	function offerLabel(offer) {
-		if (offer.t === "gold") {
-			return "<span class='stars'>✦✦✦</span>" + (params.goldName ? " 金色卡包" : "");
-		}
+	// Button label under each slot (12-09): the pack's tag name; 随机 on a pure-mixed pack,
+	// 金包 on the gold pack (proposed - open item 16.13; the checkbox falls back to ✦✦✦).
+	function btnLabel(offer) {
+		if (offer.t === "gold") return params.goldName ? "金包" : "✦✦✦";
 		if (offer.t === "directed") return offer.name;
-		return ""; // pure-mixed packs are unmarked
+		return "随机";
+	}
+	// LV = completed picks (claimed packs + purchases; ticks up as each pick confirms,
+	// display cap 31 = the grant slots). XP bar = progress from the last GRANTED threshold
+	// toward the next one - static during the walk (the whole run-end grant is banked at
+	// settlement, before the first pick opens).
+	function claimedPicks() { return state.picksGrantedTotal - state.granted + state.pickIdx; }
+	function updateLvChip() {
+		el("lvChip").textContent = "LV" + Math.min(claimedPicks(), 31);
+		var prog = state.careerXP - cumT(state.picksGrantedTotal);
+		var nxt = need(state.picksGrantedTotal + 1);
+		var fill = Math.max(0, Math.min(1, prog / nxt));
+		el("xpFill").style.width = (fill * 100).toFixed(1) + "%";
+		el("xpBar").title = unownedCount() === 0
+			? "卡池已毕业"
+			: "距下一卡包还需 " + Math.max(0, Math.ceil(nxt - prog)) + " XP";
 	}
 	function offerFace(offer, idx) {
 		var wrap = document.createElement("div");
-		wrap.className = "stackwrap";
+		wrap.className = "packslot";
 		if (offer.t === "meta") {
 			var mc = document.createElement("div");
 			mc.className = "metacard";
 			mc.innerHTML = "<div class='mc-head'>升</div><div class='mc-name'>" + offer.effect.name
 				+ "</div><div class='mc-desc'>" + offer.effect.desc + "</div><div class='mc-tag'>升级卡 · 占用本拾取</div>";
 			wrap.appendChild(mc);
-			var btn = document.createElement("button");
-			btn.className = "open-btn";
-			btn.textContent = "选择";
-			btn.addEventListener("click", function () { onTakeMeta(offer, wrap); });
-			wrap.appendChild(btn);
-			el("offerRow").appendChild(wrap);
-			return wrap;
+		} else {
+			var size = packSize();
+			// rides the queue's FIRST PACK reveal (a meta-card pick has no reveal; the tile
+			// must not be lost to it), once per run-end
+			var withTile = params.unlockTile && LADDER[state.games] && !state.tileShown;
+			var stack = document.createElement("div");
+			stack.className = "stack";
+			stack.innerHTML = stackHtml(size, withTile);
+			wrap.appendChild(stack);
 		}
-		var size = packSize();
-		// rides the queue's FIRST PACK reveal (a meta-card pick has no reveal; the tile
-		// must not be lost to it), once per run-end
-		var withTile = params.unlockTile && LADDER[state.games] && !state.tileShown;
-		var stack = document.createElement("div");
-		stack.className = "stack";
-		stack.innerHTML = stackHtml(size, withTile);
-		wrap.appendChild(stack);
-		var label = document.createElement("div");
-		label.className = "pack-label" + (offerLabel(offer) === "" ? " unmarked" : "");
-		label.innerHTML = offerLabel(offer);
-		wrap.appendChild(label);
-		var open = document.createElement("button");
-		open.className = "open-btn";
-		open.textContent = "开启";
-		open.addEventListener("click", function () { onOpenOffer(offer, wrap); });
-		wrap.appendChild(open);
+		var btn = document.createElement("button");
+		btn.className = "pack-btn" + (offer.t === "meta" ? " static" : "");
+		btn.innerHTML = offer.t === "meta"
+			? "<span class='pb-pick'>选择</span>"
+			: "<span class='pb-tag'>" + btnLabel(offer) + "</span><span class='pb-pick'>选择</span>";
+		btn.addEventListener("click", function () {
+			if (offer.t === "meta") onTakeMeta(offer, wrap); else onOpenOffer(offer, wrap);
+		});
+		wrap.appendChild(btn);
 		return wrap;
 	}
 	function dimRow(exceptWrap) {
-		Array.prototype.forEach.call(el("offerRow").children, function (w) {
-			var b = w.querySelector(".open-btn");
-			if (b) b.disabled = true; // claimed wrap included: its button must not stay hoverable
+		Array.prototype.forEach.call(el("ppRow").children, function (w) {
+			var b = w.querySelector(".pack-btn");
+			if (b) b.disabled = true; // claimed slot included: its button must not stay hoverable
 			var m = w.querySelector(".metacard");
 			if (m && w !== exceptWrap) m.classList.add("disabled");
 		});
@@ -1212,8 +1168,6 @@
 		exitRun();
 	});
 	el("simBtn").addEventListener("click", simulateRunClick);
-	el("btnContinue").addEventListener("click", onContinueClick);
-	el("btnStop").addEventListener("click", onStopClick);
 	el("optBtn").addEventListener("click", function () {
 		el("simHint").textContent = "设置弹窗 (S3) 不在本次 demo 范围; ❚❚ 是确认卡片的飞行终点 (combat home, 右下视口钉)。";
 	});
@@ -1224,6 +1178,7 @@
 		["pP", "vP", function (v) { params.pBase = v / 100; return params.pBase.toFixed(2) + " (当前 " + directedP().toFixed(3) + ")"; }],
 		["pLx", "vLx", function (v) { params.lossXp = v / 100; return params.lossXp.toFixed(2); }],
 		["pSl", "vSl", function (v) { params.slope = v / 100; return params.slope.toFixed(2); }],
+		["pEsc", "vEsc", function (v) { params.esc = v; return "-" + v + "pt"; }],
 		["pK", "vK", function (v) { params.K = v; return "K=" + v; }],
 		["pMc", "vMc", function (v) { params.metaChance = v; return v + "%"; }],
 		["pWr", "vWr", function (v) { params.winrate = v / 100; return (v) + "%"; }],
@@ -1250,7 +1205,6 @@
 		if (params.savedDeck && state.savedDeckIds.length === 0) rollSavedDeck();
 		el("ladderNote").textContent = ladderText();
 	});
-	el("cEndless").addEventListener("change", function () { params.endless = el("cEndless").checked; });
 	function rollSavedDeck() {
 		// A sample saved ghost deck: 8 Uncommon + 4 Rare from the pool (demo stand-in;
 		// the engine reads decks.card_type_ids intersected with unlocked AND unowned).
@@ -1260,9 +1214,9 @@
 		for (var j = 0; j < 4; j++) { var c2 = pickFrom(rs); if (state.savedDeckIds.indexOf(c2.i) < 0) state.savedDeckIds.push(c2.i); }
 	}
 	function ladderText() {
-		var t = "里程碑 (6.1): G1 定向包上线 · G2 金包上线(待拍板) · G4 第3卡组位+上限11 · G6 上限12 · G8 第4卡组位+敌方卡组包";
+		var t = "里程碑 (6.1): G1 定向包上线 · G2 金包上线(待拍板) · G4 第3卡组位+上限11+每局7战 · G6 上限12 · G8 第4卡组位+敌方卡组包+每局10战";
 		t += params.savedDeck ? " (已开: 示例卡组 " + state.savedDeckIds.length + " 张)" : "";
-		t += " · G10 上限13 · G20 上限14 · ~G28 毕业";
+		t += " · G10 上限13 · G20 上限14";
 		return t;
 	}
 	el("ladderNote").textContent = ladderText();
@@ -1284,7 +1238,7 @@
 		if (params.savedDeck) rollSavedDeck();
 		var guard = 0;
 		while (state.games < targetG && unownedCount() > 0 && guard++ < 80) {
-			var run = simRun();
+			var run = simRun(state.games);
 			settleRun(run);
 			while (state.pickIdx < state.granted && unownedCount() > 0) {
 				var row = rollRow();
@@ -1311,26 +1265,31 @@
 
 	el("specBtn").addEventListener("click", function () {
 		el("specOut").textContent =
-			"PackOfferDemo v2 spec (port targets -> SettlePackStack.prefab + SettlePage.cs, plan step 4)\n" +
+			"PackOfferDemo v3 spec (port targets -> SettlePackStack.prefab + ShopSettleMode.cs, plan step 4)\n" +
 			"phys: rs=4 hl=4 hoverDur=120ms pressDur=60ms ease=OutBack(1.7)\n" +
 			"card: w=150 h=210 radius=10 stackCascade=(-7,-7)/copy (shop duplicateStackOffset scaled)\n" +
-			"pack label: gold=✦✦✦(+name:" + (params.goldName ? "on" : "off") + ") directed=kindName pureMixed=unmarked tileBack=解\n" +
+			"combo: lvchip=LV<completedPicks cap31> xpbar=(careerXP-cumT(lastGranted))/need(next), static during the walk\n" +
+			"panel: header 卡包 n/m (n=current pick 1-based, m=granted this run-end); slots K=" + params.K + "\n" +
+			"button: directed=kindName mixed=随机 gold=" + (params.goldName ? "金包" : "✦✦✦") + " hover->选择 meta=static 选择 tileBack=解\n" +
 			"row: K=" + params.K + " q=" + params.q.toFixed(2) + "(G2+) p=" + directedP().toFixed(3)
 			+ "(base " + params.pBase.toFixed(2) + "+0.125/purchase cap1) packSize=2(pick1-5)/3(later)\n" +
 			"reveal: enlarge=" + params.enlarge.toFixed(2) + " spreadGap=" + params.spreadGap + "px(auto-clamp) flyDur=" + params.flyDur
 			+ "ms stagger=" + params.stagger + "ms flip=150+150ms(engine squash) confirmStagger=" + params.confirmStagger + "ms\n" +
 			"confirm: dim->lit when all flipped (denial once per hover-enter); flight target=❚❚ combat home (viewport bottom-right)\n" +
-			"xp: win=1 loss=" + params.lossXp.toFixed(2) + " slope=" + params.slope.toFixed(2) + " endless x" + params.endlessMult
-			+ " need(n)=1+floor(slope·(n-1)) picks=all thresholds crossed (no cap, no carry)\n" +
+			"run: FIXED battles 4/7/10 target 2/4/6 (rides G4/G8); escalation -" + params.esc + "pt/battle after target (floor 20%)\n" +
+			"xp: win=1(xpMult) loss=" + params.lossXp.toFixed(2) + " slope=" + params.slope.toFixed(2)
+			+ " GRADED overflow>=t+2 x2 / on-target x1 / below x0.5; xpup=2 purchases (G10/G16, +50% each, costs the pick)\n" +
+			"need(n)=1+floor(slope·(n-1)) picks=all thresholds crossed (no cap, no carry)\n" +
 			"state@G" + state.games + ": owned " + collectionCount() + "/" + TOTAL_POOL + " careerPicks=" + state.picksGrantedTotal
-			+ " metaDir=" + state.metaDirected + " metaXp=" + state.metaXpTier;
+			+ " metaDir=" + state.metaDirected + " metaXp=" + state.metaXpBought;
 	});
 
 	// ------------------------------------------------------------ boot
 	// Open directly ON a settled first run-end so the reviewer sees the pack offers
-	// immediately (canonical 6-win run = 5 picks). The idle shop view is one
-	// 重置账号 click away.
-	settleRun({ wins: 6, losses: 2, victory: true, endless: false });
+	// immediately. Canonical first run under the 12-08 shape: 3胜1负 of 4战 (target 2)
+	// = on-target x1 -> 3.25 XP -> 2 picks (doc: first-run picks 2.1). The idle shop
+	// view is one 重置账号 click away.
+	settleRun({ wins: 3, losses: 1, target: 2, battles: 4 });
 </script>
 </body>
 </html>

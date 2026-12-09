@@ -12,13 +12,31 @@
 > kind - per-offer rate q, live from G2 (proposed), its directed slot one guaranteed Rare - and the
 > g x p_gold tier roll is retired; only the gold pack carries a rarity mark (✦✦✦); a run-end grants
 > one pick per crossed XP threshold - no per-run cap, no carry. Changed in place: S1, S5, 3, 4, 5, 6.
+> Revision 2026-12-08 (sync to the economy doc's rhythm pass, commit 510ee12d; PackOfferDemo synced the
+> same day): the run shape is a FIXED battle count (4/7/10 battles, win targets 2/4/6 - no hearts, no
+> early stop; escalation -10 points/battle after the target, floor 20%), XP is GRADED by performance
+> (overflow x2 / on-target x1 / below x0.5), the curve settles at slope 0.5, and the XP upgrade is TWO
+> milestone purchases (G10/G16, +50% each, each costs one pick); endless is superseded by 6.3. Changed
+> in place: 1, S1, S2, S5, 5 and 6.
+> Revision 2026-12-09 (pack-offer combo + settle-in-shop rework; demo + docs only, nothing
+> implemented): the pack offer moves ONTO the shop page as a settle MODE. After the run's final
+> battle the normal 1-page push-down returns to the shop, which lands in settle mode: shelf panel
+> hidden, 卡组 + 商店升级 panels shown, and on the right the packoffer combo = LV chip + XP bar over
+> the 卡包 panel (K=3 slots; per-pack button shows the pack's tag name - 随机 mixed, 金包 gold - and
+> swaps to 选择 on hover; the meta card's button reads 选择 statically). The +2H settle page, its
+> driver legs and the HudViewportPin settle-dwell clause are RETIRED. User rulings 12-08/09: the
+> panel counter reads current pick 1-based / granted total; LV = completed picks (claimed packs +
+> purchases, cap 31), XP bar = progress from the last granted threshold toward the next; after the
+> last [确认] ResetRun fires and the shelf reappears - the SAME shop visit continues as the normal
+> shop. Changed in place: 1, S1, S5, 3, 4, 5 and 6.
 > Economy design of record: `docs/OuterLoop_MetaProgression_Design_2026-11-28.md` (pack rule §4,
 > gold pack §5, progression §6, deck curve §7, shop binding §11, state/RNG §12, pack pools §14).
 > Page-flow source of truth: Miro board `uXjVP0BKuQ4=` user frame 「UI版面流程」; detailed map =
-> my frame 「页面转场图 v2 (上下推模型)」 (widget 3458764691986188376, kept in sync).
+> my frame 「页面转场图 v2 (上下推模型)」 (widget 3458764691986188376; STALE since the 12-09
+> rework - still shows the +2H model, see open item 13).
 > Tuning surface: `docs/demo/PackOfferDemo.html` (tune there, port numbers per the UIUX_Guidelines
 > demo-first doctrine). **REBUILT 2026-12-06 to the S1 spec below (§4 step 0 done; user walkthrough
-> pending)**: XP-earned pick queue, stacked-card packs (10 directed kinds from G1, gold standalone
+> pending); UPDATED 2026-12-09 to demo v3 = the settle-mode combo**: XP-earned pick queue, stacked-card packs (10 directed kinds from G1, gold standalone
 > kind, ✦✦✦ on gold only), face-up meta card, spread-and-flip reveal, no [开始下一局]; the 12-04
 > wireframe (standing pack / lane picker / tray / tier strips) is gone. Card data embedded from
 > `tools/outputs/unity_cards_40_current.json` (81 non-Common); regen script
@@ -27,96 +45,117 @@
 > Superseded and dropped: the 2026-11-30 main-page (world page Y-1) and pack->shop loop-seam
 > (cover + teleport) proposals.
 
-## 1. Final Page Flow (linear vertical stack, every leg is a push)
+## 1. Final Page Flow (linear vertical stack, every leg is a push; run-end settles IN the shop)
 
 World stack (camera pages, `PhaseFlightPlanner.PageHeightWorld`):
 
 | Page | World Y | Status |
 |---|---|---|
-| 商店 | 0 | existing |
+| 商店 | 0 | existing; doubles as the SETTLE page via settle mode (12-09) |
 | 战斗 | +1H | existing; 选敌页 interposes when `selectionPageEnabled` (both legs upward) |
-| 结算/卡包解锁 | +2H | NEW, reached only on run end |
+
+(The +2H 结算/卡包解锁 page of the 12-05/06/08 revisions is RETIRED 2026-12-09 - the pack offer
+lives in the shop page's settle mode; there is nothing above combat any more.)
 
 Transitions:
 
 | From -> To | Trigger | Motion |
 |---|---|---|
 | 商店 -> 战斗 | 离开商店 | push up 1 page (existing ShopToCombat / selection leg1+leg2) |
-| 战斗 -> 结算/卡包解锁 | run end (`wins >= winCon` or `hearts <= 0`) | push up 1 more page (NEW) |
+| 战斗(终局) -> 商店(结算模式) | run end (the FIXED battle count played out, economy doc 6.3: 4/7/10 battles) | push down 1 page on the EXISTING ResultToShop leg; the landing shop enters settle mode instead of generating the shelf |
 | 战斗(非终局) -> 商店 | 单场结算弹窗 [继续] | push down 1 page (existing ResultToShop direction) |
-| 结算/卡包解锁 -> 商店 | [确认] of the LAST pick (every card flipped), or the single [确认] of a no-pack run-end | push down 2 pages; `ResetRun` fires at travel start |
+| 商店(结算模式) -> 商店(正常) | [确认] of the LAST pick (every card flipped), or the single [确认] of a no-pack run-end | NO camera move: `ResetRun` fires, the shelf is generated from the new unlocked set (S4 chips recompute) and the SAME visit continues as the normal shop; 离开商店 is dimmed + denial-once-per-enter until this point |
 
 - Entries (no main page): new account -> 教程战斗 -> 商店 (`TutorialManager.IsTutorialActive`,
   unchanged); old account -> 商店 directly (boot lands on shop, unchanged).
 - Per-combat settlement = popup over the combat page, no camera move. The Result PHASE stays in
-  the engine; only its presentation upgrades (S2).
+  the engine; only its presentation upgrades (S2). The run's LAST battle never shows the popup -
+  its path is the settle-mode row above.
 - 设置弹窗: opened by ❚❚ (`ShopHudBinder.ActionKey.Options`, currently a placeholder log) or ESC
   from any loop page. Items: 音量 / 全屏窗口 / 图鉴 / 弃局确认 / 退出游戏确认 (S3).
 - ALL returns are natural downward pushes - the loop-seam (cover + teleport) is cancelled; the
-  settle->shop leg reuses the existing ResultToShop travel shape, extended to 2 pages.
+  run-end settle adds NO camera leg of its own (12-09).
 
 ## 2. Engine Seams (5)
 
-### S1 - 结算/卡包解锁页 (SettlePage, new)
+### S1 - 商店结算模式 (ShopSettleMode, new; 12-09 rework - the +2H settle page is retired)
 
-- World page at `combatPageY + 1H`. Pure addition ABOVE combat: `ApplyWorldOffset` and every
-  existing marker offset stay untouched (nothing lives above combat today). Enable flag
-  `settlePageEnabled` on `PhaseTransitionConfigSO` (next to `selectionPageEnabled`).
-- Trigger seam: the Result branch of `PhaseManager.Update`. Needs a public read of run-ended
-  state (new `PhaseManager.IsRunEnded` property wrapping `_isRunEnded`). Driver entry
-  `RequestResultToSettle(pm)`: gated on `IsRunEnded && settlePageEnabled && Available`; runs
-  instead of the popup->shop path. During the dwell the phase stays Result and the transition
-  latch stays TRUE, so the existing `IsTransitioning` guard (`PhaseManager.cs:292`) keeps the
-  branch inert - same pattern as the selection dwell (dwell keeps the old phase, latch gates).
-- Dwell input: `ShopInputGate` reopens at landing; the page's `CombatManager.BlockInput` hold
-  must be RELEASED at dwell start (11-26 hover lesson: a held block keeps
-  `IsHoverBlockedByCombatState` true and hover/lift/enlarge never fire - selection-page
-  `ReleaseDwellInputHold` precedent, pair kept honest via a flag).
-- Picks (2026-12-05 second pass; cap removed 2026-12-06): the run-end grants one pick per XP threshold
-  the run crossed, in full - no cap, no carry (economy doc 6.2). Early run-ends carry several picks
-  (first run ~3.3, then 2.6 / 1.9 / 1.5 with the proposed parameters), 12-36% carry none. Each pick
-  gets a fresh row of 3 offers. The page walks the picks in order (offer row -> reveal -> [确认] -> next
-  pick's offer row); when the last pick is confirmed the page exits.
-- XP bar (proposed): a bar on the settle page showing the run's XP gain and "X XP to the next pack".
-  Together with the run stats and a single [确认] exit it is the whole content of a no-pack run-end -
-  no empty offer row.
+- NOT a world page any more: settle mode is a presentation state of the EXISTING shop page
+  (world Y 0). Enable flag `settleModeEnabled` on `PhaseTransitionConfigSO` (next to
+  `selectionPageEnabled`; renamed from the retired `settlePageEnabled`).
+- Trigger seam: still needs a public read of run-ended state (new `PhaseManager.IsRunEnded`
+  property wrapping `_isRunEnded`). The run's LAST battle skips the result popup and runs the
+  EXISTING ResultToShop travel - no new camera leg. `AdvanceFromResultToShop` gains a branch:
+  when `IsRunEnded && settleModeEnabled` it SKIPS the inline `ResetRun` (deferred to the mode's
+  exit, see below) and arms the mode; the landing `EnterShop` then activates settle mode and
+  suppresses shelf generation for the visit. Non-terminal battles and every bypass path keep the
+  legacy popup->shop behavior verbatim. The phase stays Shop throughout - no latch / phase tricks
+  (the 12-05 Result-dwell machinery dies with the page). Input: the normal `ShopInputGate`
+  governs; the reveal overlay holds a `CombatManager.BlockInput` pair for its duration only
+  (11-26 hover lesson: release it when the overlay closes, pair kept honest via a flag).
+- What the mode shows (port from demo v3, 12-09):
+  - Shop chrome stays visible (top-bar chips, HP mirror, ❚❚ at its normal top-right shop home -
+    the HudViewportPin settle-dwell clause is RETIRED with the +2H page).
+  - `ShopSectionPanels` renders ONLY the 卡组 panel + the 商店升级 panel (they still show the
+    CONCLUDED run's deck/upgrades - `ResetRun` has not fired yet).
+  - Shelf + board generation suppressed for the visit (no `ShopBoardPipeline` run while the
+    mode is active).
+  - Right column: the packoffer combo = an LV chip + XP bar row over the 卡包 panel.
+    - LV chip: `LV` + completed picks (claimed packs + purchases; increments as each pick is
+      confirmed during the walk; display cap 31 = the grant slots).
+    - XP bar: fill = (careerXP - cumT(last GRANTED threshold)) / need(next threshold); STATIC
+      during the walk (the whole run-end grant is already banked at settlement); tooltip
+      "距下一卡包还需 X XP"; full bar at graduation.
+    - 卡包 panel: header 卡包 n/m - n = the CURRENT pick (1-based, 12-09 ruling), m = picks
+      granted by this run-end; K=3 slots under it.
+- Picks (2026-12-05 second pass; cap removed 2026-12-06; params SETTLED 12-08): the run-end grants one
+  pick per XP threshold the run crossed, in full - no cap, no carry (economy doc 6.2). At the settled
+  parameters (slope 0.5, graded XP) the first run carries ~2 picks and 19% of run-ends carry none.
+  Each pick gets a fresh row of 3 offers. The MODE walks the picks in order (offer row -> reveal ->
+  [确认] -> next pick's offer row); when the last pick is confirmed the mode exits.
 - Exit = the [确认] of the last pick's reveal, or the single [确认] of a no-pack run-end (2026-12-05:
-  there is NO separate [开始下一局] button - confirm IS "start next run"): -> driver coroutine runs
-  `pm.AdvanceFromResultToShop()` at travel start (exiting Result, `sessionNum++`, `ResetRun` because
-  the run ended, entering Shop), then pushes the camera DOWN two pages, landing at the shop TOP
-  (`shopPageY`), NOT `_lastShopY` (the new run's shop presents from the top; `_lastShopY` semantics
-  unchanged for mid-run returns). A granted pick can never be skipped, so grants and opened packs
-  stay 1:1.
-- Page class: `SettlePage.cs` (binder doctrine, `OpponentSelectPage` precedent): static
-  `Bootstrap(offerRow, pageY)` / `TeardownStatic()` / `onConfirmed` callback; reveal-scene entry
-  `OpenReveal(pack)` with states `pending -> flipping -> allFlipped -> confirmed`; a pick queue
-  (`picksLeft` = exactly the picks this run-end granted; there is no carry state). Visual identity
-  lives in prefabs, the class only pushes strings and actions.
+  there is NO separate [开始下一局] button): -> fire `ResetRun` (full contents unchanged, S5), THEN
+  generate the shelf for the new run (the new unlocked set feeds `ShopBoardPipeline` AND the S4 ✦几率
+  chips recompute), then end the mode - the SAME shop visit continues as the normal shop (12-09
+  ruling: 原地转正常商店). NO camera move on exit. 离开商店 is dimmed + denial-once-per-enter
+  (PhysButton refusal) for the whole mode - the player cannot leave before every pick is consumed.
+  A granted pick can never be skipped, so grants and opened packs stay 1:1.
+- No-pack run-end (19% at the settled curve): the mode still activates - the combo shows LV + XP bar
+  only (卡包 panel hidden) and the single [确认] is the whole content and the exit (12-05 ruling
+  kept: no empty offer row).
+- Class: `ShopSettleMode.cs` - child component on the ShopManager GameObject (code placement guide:
+  shop state/UI), binder doctrine (`OpponentSelectPage` precedent): static `Bootstrap(offerRow)` /
+  `TeardownStatic()` / `onConfirmed` callback; reveal-scene entry `OpenReveal(pack)` with states
+  `pending -> flipping -> allFlipped -> confirmed`; a pick queue (`picksLeft` = exactly the picks
+  this run-end granted; there is no carry state). Visual identity lives in prefabs, the class only
+  pushes strings and actions.
 - Pack prefab: `SettlePackStack.prefab` per the `OpponentSelectPanel` dumb-reference-hub doctrine.
   A pack is a **stack of card backs** - N backs, N = pack size (2 for picks 1-5, 3 afterwards -
   proposed), cascading toward the upper-left exactly like the shop's duplicate stack
   (`ShopUXManager.duplicateStackOffset`, scene value (-0.1, +0.1, +0.02): front card at the slot,
-  copies peek out behind). Under the stack: the pack label (kind name on a directed pack; the gold
-  pack carries the ✦✦✦ mark - the contains-a-Rare contract, an extra name is open, economy doc 16.13;
-  pure-mixed packs are unmarked - see §3) and one standard light world button
-  开启 (`Tpl_WorldButton` slots ButtonFace / OwnerText / CardShadow) hanging outside the stack like
-  the shop price button. 10 directed kinds exist (4 family lanes + 5 mechanic tags + utility) plus
-  the standalone gold pack (economy doc 4-5); packs never contain Commons. No lane progress text,
-  no pool counts on the page. No parsing, no tweens in the hub.
+  copies peek out behind). Under the stack: ONE standard light world button
+  (`Tpl_WorldButton` slots ButtonFace / OwnerText / CardShadow) whose label is the pack's tag name
+  (12-09): kind name on a directed pack, 随机 on a pure-mixed pack, 金包 on the gold pack
+  (proposed - gives open item 16.13 a concrete direction; the ✦✦✦ mark stays the card-face
+  language); HOVER SWAPS the label to 选择 - new small PhysButton hover-label-swap behavior, built
+  at step 4. The meta card's slot button reads 选择 statically (no swap). 10 directed kinds exist
+  (4 family lanes + 5 mechanic tags + utility) plus the standalone gold pack (economy doc 4-5);
+  packs never contain Commons. No lane progress text, no pool counts on the page. No parsing, no
+  tweens in the hub.
 - Offer row: one row PER PICK, K=3 offers - each a GOLD PACK with probability q (0 before G2,
   proposed 0.10-0.15 after, global, not purchasable), else a directed pack with probability p (0.75
-  from G1 - the first settle page already offers directed packs; +0.125 per global meta upgrade, cap
+  from G1 - the first settle mode already offers directed packs; +0.125 per global meta upgrade, cap
   1.0), else a pure-mixed pack (economy doc 4.6-4.7). At most one pack of a kind per row, gold
   included. A meta card can take an offer slot (cadence TBD, 6.8). No lane picker. Composition comes
-  from S5 - the page is a PRESENTATION of already-rolled rows, it never rolls.
+  from S5 - the mode is a PRESENTATION of already-rolled rows, it never rolls.
 - Meta card (2026-12-05, second pass): ONE **face-up** card offered in a row slot - never a face-down
   stack, no flip. It shows its effect (global directed upgrade / XP gain / ...). Taking it runs the
   same flow as a pack (fly to the page center -> [确认] -> fly to the options button) WITHOUT the flip
   animation, and it consumes the pick.
 - 开包 reveal scene (presentation only; replaces the 12-04 squash-flip ritual and the "本次解锁" tray).
-  On 开启 the stack's cards fly to the page center, **enlarge and spread out horizontally, face-down**,
-  on the shared stagger (`PhaseFlightPlanner` delay pattern); the number of spread cards is the
-  pack size.
+  On 选择 (the slot button, 12-09) the stack's cards fly to the page center, **enlarge and spread out
+  horizontally, face-down**, on the shared stagger (`PhaseFlightPlanner` delay pattern); the number of
+  spread cards is the pack size.
   - Unrevealed card: hover lifts it (standard `.phys` hover); click flips it with the engine squash flip
     (`CardPhysObjScript.flipDuration` 0.3 s: scaleX -> 0 InQuad 150 ms, face swap, -> 1 OutQuad 150 ms).
   - Revealed card: hover lifts it and shows `CardTagTooltip` tips - card-type block, one block per
@@ -125,7 +164,7 @@ Transitions:
   - A dimmed **[确认]** button sits below the spread cards (CardFaceDim, no shadow, denial once per
     hover-enter) and lights once every card is revealed.
   - On [确认] all revealed cards shrink while flying to the **options button (❚❚)** position; the
-    page then shows the next pick's offer row or exits (see Exit).
+    mode then shows the next pick's offer row or exits (see Exit).
   - Revealed faces are real card data: name / cardDesc / tags / attack from the card prefab, art where
     wired, tooltips from `TagTooltipDatabaseSO`. Packs never contain Commons (economy doc 3).
   - All durations/ease from `PhaseTransitionConfigSO` (combat-scaled like existing transitions); no new
@@ -138,31 +177,21 @@ Transitions:
   back, sits at the right end of the spread, must be flipped before [确认], and flies to ❚❚ with
   the cards. It is not part of the stack, so "stack count = pack size" stays true. Ceiling-only
   rungs could stay implicit (shop counter).
-- Options button (❚❚): keeps its **combat home** - viewport bottom-right (`HudViewportPin` combat
-  corner, insetFromRight 0.25 / insetFromBottom 0.105) - at the same page-relative position on the
-  settle page, so the Result->Settle push carries it without a corner glide (the shop / Result top-right
-  home is not used here). It is also the flight target of the confirmed cards.
-  - Implementation note (verified 2026-12-05): `HudViewportPin.UpdateCornerBlend` grants the
-    combat home only to the Combat phase and the selection dwell (`OpponentSelectPage.Instance != null`
-    while the phase reads Shop); Shop + Result snap to the top-right home. The settle page dwells in the
-    **Result** phase, so today the button would snap to the top-right on Result entry - the opposite of
-    this ruling. Add a third combat-home clause scoped to the settle dwell (a static `SettlePage` dwell
-    flag while the phase reads Result, same shape as the selection clause). Do NOT widen it to the whole
-    Result phase - the mid-run result popup (S2) is a separate decision. The pin is viewport-relative and
-    both homes are the same corner, so no entry glide is needed: the button stays put through the
-    Result->Settle push. Exit: glide it back to the top-right shop home across the Settle->Shop push-down
-    (corner blend 1 -> 0, mirror of the Shop->Combat glide, RegressionChecklist row 148) instead of
-    today's instant Result->Shop snap - assumed, confirm in Play.
+- Options button (❚❚): RETIRED clause (12-09) - the button keeps its normal top-right shop home for
+  the whole settle mode (the phase never leaves Shop, so NO `HudViewportPin` change is needed; the
+  12-05 combat-home clause and its settle-dwell pin work die with the +2H page). It remains the
+  flight target of the confirmed cards (its live pinned top-right position).
 - Layout: the portrait pass is deferred (user ruling 2026-12-05) - the demo stays landscape and the page
   geometry is decided in the unified portrait UI pass.
-- Graduation state: all pools exhausted -> the page renders the 纪念屏 variant (collection
+- Graduation state: all pools exhausted -> the mode renders the 纪念屏 variant (collection
   summary + career chips), zero offers; a single confirm control is the only exit. Packs revive when a
   content version injects new pools.
-- Endless mode (declared direction, economy doc 6.3; phasing open): at 6 wins the settle page would
-  also offer [继续] - the run resumes instead of exiting (no `ResetRun`), and every later
-  single-combat popup offers [继续] / [结束并开包]. Not designed here; it changes the Exit rule above.
-- Bypass matrix: cfg off / batch / `overrideCombatSeed` / NullVisuals -> the page never builds;
-  the legacy popup->shop hard cut runs; S5 has already granted + auto-claimed EVERY pick at
+- Endless mode (SUPERSEDED 12-08, economy doc 6.3): the escalation is pulled into every run (-10
+  points/battle once the target win lands, floor 20%) under the fixed battle count - there is no
+  [继续] offer and no stop decision; the Exit rule above is unchanged.
+- Bypass matrix: cfg off / batch / `overrideCombatSeed` / NullVisuals -> the mode never activates;
+  the legacy popup->shop hard cut runs (the run's last battle behaves like any other battle end);
+  S5 has already granted + auto-claimed EVERY pick at
   settlement, automated full-run tests keep progressing (never idle), and the economy
   invariant (each granted pick is consumed exactly once per concluded run) holds in BOTH paths -
   the UI path merely surfaces the same grants.
@@ -174,10 +203,10 @@ Transitions:
   proper popup panel on the combat page (own small canvas per the `ResultStatsPanel` pattern, or
   a framed overlay on the existing result canvas - decided at implementation, either way
   camera never moves).
-- Contents: WIN/LOSE + Rounds + Wins/Hearts (existing text), the per-card stats panel
-  (`ResultStatsPanel` unchanged), and an explicit [继续] button - advancing requires the button
-  (ESC opens settings instead; no any-click advance). Non-terminal only: the terminal outcome
-  never shows this popup (the run-end path goes to S1 instead).
+- Contents: WIN/LOSE + Rounds + battle wins so far vs the run's win target (12-08: the fixed battle
+  count removed hearts), the per-card stats panel (`ResultStatsPanel` unchanged), and an explicit
+  [继续] button - advancing requires the button (ESC opens settings instead; no any-click advance).
+  Non-terminal only: every battle settles here except the run's LAST one (that path goes to S1).
 - 存敌卡组 button lives in this popup: enabled iff the match was a ghost match AND this
   `deck_id` is not saved yet; otherwise dim + one denial animation per hover-enter (PhysButton
   refusal). Server validation (`deck_id in match_reports.opponent_deck_id`) is engine-side
@@ -221,18 +250,22 @@ Transitions:
 
 - Grants and rows are produced ONCE per concluded run at the settlement seam - the same place
   `RunRecorder.CloseRun` fires inside `PhaseManager` (all modes reach it; it is not driver-gated).
-  The SettlePage (S1) is a downstream presentation of the stored grants; the bypass path auto-claims
+  The ShopSettleMode (S1) is a downstream presentation of the stored grants; the bypass path auto-claims
   every pick (`picksLeft` entries) + `TestManager.Log`. No double grant: both paths consume the same
   stored grants and their idempotent claim (`open_id`, economy doc §12).
 - `MetaRollService` (new static/class, pure where possible):
   - RNG: `RngChannel.Meta` on `RngService` (new channel; reseeded per run END, not per combat -
     none of Deck/Target/Shop/Setup fits, economy doc §12). Rolls happen AFTER `CloseRun` increments
     the milestone counters, so the G1 directed unlock and the G2 gold go-live read the NEW games count.
-  - XP (economy doc §6.2; parameters proposed): run XP = wins x 1 + losses x `loss_xp` (endless wins
-    x `endless_mult`), added to the account total at CloseRun. Pick n is granted when the total
-    crosses the accumulated `need(n) = 1 + floor(slope x (n-1))`; a run-end grants one pick per
-    threshold crossed, in full - no per-run cap, no carry state (removed 2026-12-06). Abandoned runs
-    grant nothing. Persisted in `player_xp` (economy doc §12).
+  - XP (economy doc §6.2 SETTLED 12-08): run XP = (wins x 1 x xp_mult + losses x `loss_xp` 0.25) x
+    performance grade - overflow wins >= target+2 x2 / on-target x1 / below-target x0.5 - added to
+    the account total at CloseRun. Pick n is granted when the total crosses the accumulated
+    `need(n) = 1 + floor(0.5 x (n-1))` (thresholds 1, 2, 4, 6, 9, 12, 16, 20, 25, ...; 256 XP across
+    the 31 grant slots = 29 packs + 2 purchases); a run-end grants one pick per threshold crossed,
+    in full - no per-run cap, no carry state (removed 2026-12-06). Abandoned runs grant nothing.
+    Persisted in `player_xp` (economy doc §12). Run shape = the fixed battle ladder 4/7/10 battles /
+    targets 2/4/6 riding the G4/G8 milestones (6.3); escalation -10 points/battle past the target
+    (floor 20%), no XP multiplier past it.
   - Row grammar (economy doc §4.6-4.7, review pass): one row of K=3 offers PER PICK; each offer is a
     gold pack with probability q (0 before G2, proposed 0.10-0.15 after, global, not purchasable),
     else a directed pack with probability p (0.75 from G1, +0.125 per global meta upgrade, cap 1.0),
@@ -245,7 +278,7 @@ Transitions:
     picks of one run-end (packs materialize at claim time against the then-current unowned set);
     exhausted kind -> never rolled; graduation (pool empty) retires all packs. Packs contain no
     Commons - all 32 Commons are default-open.
-  - Pack size: 2 cards for picks 1-5, 3 afterwards (proposed - keyed to the pick index, not to games).
+  - Pack size: 2 cards for picks 1-5, 3 afterwards (keyed to the pick index, not to games).
   - Gold pack (economy doc §5; replaces the retired g x p_gold tier roll): a standalone kind with
     normal capacity whose directed slot is ONE guaranteed Rare, drawn uniformly from all unowned
     Rares (wildcard, not lane-bound); its other slots draw mixed. Offered only from G2 and only while
@@ -253,17 +286,22 @@ Transitions:
     at the natural U/R distribution; no other pack carries a rarity roll. Rarity weights stay in-run
     only.
   - Global upgrades: `player_meta` tiers for the directed-probability upgrade (+0.125 each; two
-    purchases reach the 1.0 cap) and for the XP-gain upgrade - additive inputs read by the row / XP
-    functions above. The meta upgrade raises p only, never q (economy doc 4.7).
+    purchases reach the 1.0 cap) and the XP-gain upgrade - SETTLED 12-08 as TWO purchases (offered
+    at the run-10 and run-16 settles, each +50% win XP -> x2 total, each costs one pick, i.e.
+    consumes that grant) - additive inputs read by the row / XP functions above. The meta upgrade
+    raises p only, never q (economy doc 4.7).
   - Persistence: unlocks cached locally (`player_unlocks` mirror), committed via the existing outbox;
     legacy full-unlock migration flag respected (economy doc §12).
-- ResetRun stays EXACTLY where it is (inside `AdvanceFromResultToShop`, now triggered by the
-  settle page's exit). It carries (unchanged list): `Rng.NewRun()` (Setup reseed; Meta is not
+- ResetRun contents unchanged; CALL SITE moves (12-09): inside `AdvanceFromResultToShop` it is
+  SKIPPED when `IsRunEnded && settleModeEnabled` (the travel must not reset - the settle mode still
+  shows the CONCLUDED run's deck/upgrades), and the mode's exit fires it instead, immediately before
+  the shelf regeneration. Legacy/bypass paths keep firing it inline - exactly once per concluded run
+  in every path. It carries (unchanged list): `Rng.NewRun()` (Setup reseed; Meta is not
   touched), nine IntSO resets, deck->default, both status refs + hpMax, CM/ECM counters,
   ~25 ValueTracker refs, StartingCardManager + CombatStartCardGiver re-arm,
-  `OpponentDeckCache.OnRunStarted`, `RunRecorder.StartRun`, upload-gate reset. The settle page
+  `OpponentDeckCache.OnRunStarted`, `RunRecorder.StartRun`, upload-gate reset. The settle mode
   shows the CONCLUDED run's state (0 hearts / 6 wins, new G), which is why reset must wait for
-  the page's exit.
+  the mode's exit.
 
 ## 3. Presentation conventions (frozen)
 
@@ -275,26 +313,35 @@ Transitions:
   `ColorSO`s (`GameColorPalette` single source - no hardcoded hex).
 - ✦ glyph only from `NotoSansSymbols2 SDF`; fullwidth punctuation forbidden in copy
   (halfwidth only); all user-visible strings Chinese.
-- Pack (2026-12-05) = a stack of card backs (shop duplicate-stack cascade, front card = base); the
-  kind name as a label under the stack, the ✦✦✦ mark on the gold pack only, nothing on a pure-mixed
-  pack (review pass 2026-12-05); packs never contain Commons; standard light world buttons only (no
-  red button on this page).
+- Pack (2026-12-05; button label 12-09) = a stack of card backs (shop duplicate-stack cascade,
+  front card = base), count = pack size; under the stack ONE light world button whose label is the
+  pack's identity - kind name (directed) / 随机 (pure-mixed) / 金包 (gold; the ✦✦✦ mark stays the
+  card-face language) - and hover swaps the label to 选择 (PhysButton hover-label-swap); the meta
+  card's slot button reads 选择 statically; packs never contain Commons; standard light world buttons
+  only (no red button on this page).
+- Settle-mode combo geometry (12-09 port targets, demo v3): LV chip + XP bar row above the 卡包
+  panel, same total width; chip = navy chip language (read-only flat), bar track = panel navy /
+  fill = GreyWhite; panel = ShopSectionPanels translucent navy + header 卡包 n/m (current number
+  white, /m dim). Exact px land at step 4 from the demo.
 - Reveal (2026-12-05): spread cards start face-down; the flip is the engine squash flip; hover on a
   revealed card = standard lift + `CardTagTooltip` tips at the engine placement (right side, flip left
   on overflow).
 - Meta card (2026-12-05, second pass) = ONE face-up card in an offer slot; same open flow as a pack
-  minus the flip animation; it consumes the pick.
-- XP bar (proposed): shown on the settle page with "X XP to the next pack"; with the run stats and a
-  single [确认] it is the whole content of a no-pack run-end.
+  minus the flip animation; it consumes the pick; its slot button reads 选择 statically (no hover
+  swap, 12-09).
+- XP bar (12-09): the LV chip + bar combo, shown in settle mode ONLY (assumption - flip if it should
+  persist onto the normal shop page); bar = progress from the last granted threshold to the next,
+  tooltip "距下一卡包还需 X XP"; with the single [确认] it is the whole content of a no-pack
+  run-end.
 - Milestone unlock tile (confirmed in passing 2026-12-06; every rung announces incl. G1): a face-down
   tile riding the run-end's FIRST PACK reveal when a ladder rung is crossed - not part of the stack,
   flipped like a card.
-- Options button on the settle page (2026-12-05) = its combat home (viewport bottom-right); it receives
-  the confirmed cards. Needs a settle-dwell clause in `HudViewportPin` (the Result phase is pinned
-  top-right today; S1 has the note).
+- Options button on the settle mode (12-09) = its normal top-right shop home (NO pin clause - the
+  phase stays Shop); it receives the confirmed cards. The 12-05 combat-home ruling is retired with
+  the +2H page.
 - R0 light source, `.phys` state machine, hover-swap price button, denial-once-per-enter for
   disabled/refused, tooltips right-side flip - all existing UIUX_Guidelines rules apply
-  unchanged; the settle page introduces NO new interaction physics.
+  unchanged; the settle mode introduces NO new interaction physics.
 - Visual bug fixes in `Effects/`/`UXPrototype/`/`Managers/Animation*` need VISUAL-FIX blocks +
   RegressionChecklist rows (AGENTS rules).
 
@@ -305,7 +352,12 @@ Step 0 (added 2026-12-05, docs-first ruling; spec synced 2026-12-06): rebuild
 walkthrough green: pick queue / gold pack contract / meta card flow / milestone tile gating / no-pack
 state / endless choice / graduation / tooltip; real card data + real tag strings)**. The demo exposes
 the open knobs with 待拍板 badges (q, loss_xp, slope, metaChance, gold-name, unlock tile, endless);
-the 12-04 wireframe is replaced, nothing below starts until the user says go.
+the 12-04 wireframe is replaced, nothing below starts until the user says go. **UPDATED 2026-12-09
+(demo v3)**: the offer row is rebuilt as the settle-mode combo - LV chip (completed picks) + XP bar
+over the 卡包 panel (header 卡包 n/m, n = current 1-based); per-pack buttons carry the tag name
+(随机 mixed / 金包 gold) and swap to 选择 on hover; meta card button static 选择; reveal flow
+unchanged; the engine host changed to the shop-page settle mode (S1 rework above) - the +2H page is
+retired.
 
 1. S2 result popup (+ 存敌卡组 button). Smallest, standalone; removes the any-click advance.
 2. S3 settings modal shell: ESC interception, ❚❚ wiring, 音量/全屏/退出游戏确认/弃局确认;
@@ -315,10 +367,11 @@ the 12-04 wireframe is replaced, nothing below starts until the user says go.
    cross-check against the simulator embedded in `docs/demo/OuterLoopEconomyDemo.html` before quoting
    calibration numbers (`tools/outer_loop_sim.py` still models the retired grammar, economy doc
    16.17); S4 chips recompute behind the unlocked-set interface (flag until the meta workstream lands).
-4. S1 settle page: `SettlePackStack.prefab` + `SettlePage.cs` + driver legs
-   (Result->Settle push-up, Settle->Shop push-down) + reveal scene + pick queue + XP bar + no-pack
-   state + face-up meta card + `HudViewportPin` settle-dwell clause; port tuned numbers from the
-   rebuilt `docs/demo/PackOfferDemo.html`. Once the demo is confirmed, record the pack / reveal
+4. S1 settle mode: `SettlePackStack.prefab` + `ShopSettleMode.cs` (ShopManager child component) +
+   mode activation/gating (`IsRunEnded` + flag, deferred `ResetRun`) + shelf suppression & post-exit
+   regeneration + reveal scene + pick queue + LV/XP combo + 卡包 panel + no-pack state + face-up
+   meta card + PhysButton hover-label-swap; port tuned numbers from demo v3
+   (`docs/demo/PackOfferDemo.html`). Once the demo is confirmed, record the pack / reveal
    conventions in `docs/UIUX_Guidelines.md`.
 5. 图鉴 collection view inside the settings modal (lane progress / unlocked grid / saved decks
    management; replay = v2, out of scope).
@@ -330,20 +383,26 @@ the 12-04 wireframe is replaced, nothing below starts until the user says go.
   kind roll only among kinds with unowned cards, never an exhausted kind, no duplicate kind per row;
   no directed offer -> pure-mixed row (never empty); gold gate (q = 0 before G2, only while unowned
   Rares exist, at most one gold pack per row, its directed slot is a Rare drawn from ALL unowned
-  Rares, never offered after the last Rare); pack size by pick index (2 for picks 1-5, then 3); XP
-  pure functions (run XP from wins/losses, thresholds, picks per run-end = every crossed threshold,
-  no cap, no carry, abandoned run = 0); no Common in any pack; bypass auto-claim idempotency (each
-  granted pick consumed once per run, no double claim).
-- `SettlePageTests`: offer-row binding per pick (stack count = pack size, label = kind name, ✦✦✦ on
-  the gold pack only, nothing on pure-mixed, no lane picker); pick queue (several picks - ~3 on the
-  first run - walk row -> reveal -> confirm in order, exit after the last); XP bar
-  numbers ("X XP to the next pack"); no-pack run-end (single [确认], no empty row); meta card face-up
+  Rares, never offered after the last Rare); pack size by pick index (2 for picks 1-5, then 3); run
+  shape (fixed battle ladder 4/7/10 / targets 2/4/6 riding G4/G8; escalation -10/battle floor 20%);
+  graded XP boundaries (overflow >= target+2 x2 / on-target x1 / below x0.5; the upgrade multiplies
+  win XP only); XP pure functions (thresholds at slope 0.5, picks per run-end = every crossed
+  threshold, no cap, no carry, abandoned run = 0); XP-upgrade milestone spawn (exactly once at the
+  run-10 and run-16 settles, consumes the pick, x1.5 each); no Common in any pack; bypass auto-claim
+  idempotency (each granted pick consumed once per run, no double claim).
+- `ShopSettleModeTests` (12-09): mode activation gating (activates only on the run-ended landing with
+  the flag on; non-terminal shop visits and bypass paths unaffected); shelf suppressed during the
+  mode - only 卡组 + 商店升级 panels + the combo present; counter 卡包 n/m (n = current pick
+  1-based); button label sources (directed kind name / 随机 / 金包 / meta static 选择 - the hover
+  swap itself is presentation, not unit-tested); LV = completed picks + XP bar math
+  ((careerXP - cumT(last granted)) / need(next), static during the walk); pick queue (several picks -
+  ~2-3 on the first run - walk row -> reveal -> confirm in order, exit after the last); `ResetRun`
+  fires EXACTLY once, at mode END (never at the landing), then the shelf regenerates and the S4
+  chips recompute sees the new unlocked set; 离开商店 denial for the whole mode; no-pack run-end
+  (combo without panel + single [确认], no empty row); meta card face-up
   flow (no flip state, consumes the pick); reveal state machine (cards start face-down, flip count,
-  [确认] enabled only when all are flipped); exit runs `AdvanceFromResultToShop` exactly once per run;
-  confirmed-card flight targets the options button position (its live pinned position); the options
-  button holds the combat home for the whole settle dwell and leaves it only on exit (pin clause);
-  graduation screen switch; dwell input hold pairing (Block/Unblock balanced, hover runnable during
-  dwell).
+  [确认] enabled only when all are flipped); confirmed-card flight targets the options button's live
+  pinned top-right position; graduation screen switch; reveal-overlay Block/Unblock pairing.
 - `SettingsModalTests`: ESC toggle; abandon closes the journal + resets to shop; quit confirm;
   volume/fullscreen persist to PlayerPrefs.
 - `ResultPopupTests`: non-terminal advance only via [继续]; terminal outcome never shows the
@@ -362,14 +421,22 @@ the 12-04 wireframe is replaced, nothing below starts until the user says go.
    before step 5.
 5. Demo tuning results (offer-row pitch, stack size, reveal timings, star sizes) to be transcribed
    into prefab constants at step 4.
-6. (2026-12-05, second pass) XP parameters are proposals (economy doc 16.9): loss XP, slope, pack size
-   by pick index, one row per pick, endless wins x1.5 - confirm before the demo rebuild. The per-run
-   pick cap and its carry were REMOVED (2026-12-06) and are no longer parameters.
-7. (2026-12-05) No-pack run-end design (12-36% of runs): XP bar + single confirm - tune in the demo.
-8. (2026-12-05) Meta card cadence (how often an offer slot is a meta card) and its two v1 effects
-   (global directed upgrade, XP gain) - undecided.
+6. SETTLED 2026-12-08 (economy doc 16.9): loss XP 0.25, slope 0.5, graded performance XP, pack size
+   by pick index, one row per pick, XP upgrade = two purchases costing a pick. The per-run pick cap
+   stays REMOVED. Re-tune on the demo simulator first if anything changes.
+7. (2026-12-05; re-checked 12-08: 19% of run-ends at the settled curve) No-pack run-end design: XP
+   bar + single confirm - tuned in the demo.
+8. (2026-12-05; narrowed 12-08) The XP-gain meta card is SETTLED as the two milestone purchases (S5);
+   still undecided: the offer cadence for the remaining meta cards (global directed upgrade, row
+   refresh, HP+, ...) - the demo exposes it as metaChance.
 9. (2026-12-05; tile confirmed in passing 2026-12-06 - every rung announces incl. G1, tile rides the
-   first PACK reveal) Remaining: whether the gold pack shows a name next to its ✦✦✦ (economy doc 16.13).
-10. (2026-12-05) Endless mode ([继续] after 6 wins) changes the settle page's exit rule and the
-    single-combat popup; phasing and engine impact are open (economy doc 6.3, 16.11).
+   first PACK reveal) Gold pack naming: 12-09 the slot button carries 金包 (proposed) - the ✦✦✦ mark
+   stays the card-face language (economy doc 16.13); the demo checkbox toggles 金包/✦✦✦; confirm at
+   demo review.
+10. Endless mode SUPERSEDED 2026-12-08 (economy doc 6.3, 16.11): the escalation lives inside every
+    run; no [继续] offer and no stop decision - the settle exit rule and the popup are unchanged.
 11. (2026-12-05) Portrait layout is deferred to the unified portrait UI pass; the demo stays landscape.
+12. (2026-12-09) LV + XP chip visibility: settle mode ONLY (assumption); flip if it should persist
+    onto the normal shop page.
+13. (2026-12-09) Miro 页面转场图 frame (widget 3458764691986188376) still shows the +2H settle page -
+    needs a sync pass to the settle-mode model.
