@@ -138,7 +138,7 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 		</div>
 		<div class="ctl"><div class="row"><label for="in-xpup">经验获得升级(已拍板:占领取)</label></div>
 			<select id="in-xpup">
-				<option value="two" selected>两次购买:第 10/16 局各 +50% → 最终 ×2(各占 1 次领取)</option>
+				<option value="two" selected>两次购买·混合供货(12-11):#1 第 10 局定点第4槽,未购份额池内续供(27%/行,XP 优先)→ 最终 ×2</option>
 				<option value="0">关闭</option>
 			</select>
 		</div>
@@ -175,7 +175,7 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 
 	<h2>④ 毕业局数分布 与 无包局占比 <span style="font-size:12px;color:var(--muted-fg)">条 = p10–p90,点 = 中位</span></h2>
 	<div id="chart-grad" class="chart"></div>
-	<p class="note">模拟口径:1200 试/场景,固定种子;按 §6.2/§6.3 文字规则(胜场经验 + 败场经验,按局制目标结束,无尽终局档 6 胜后胜率每场 −6 点、下限 20%、胜场 ×倍率)。<b>胜率倾斜</b> = 玩家向百分点,叠加到全部场景的每场胜率(默认 +5 = §13 均衡 65% 实感;调 0 = 文档口径);现实对应:匹配侧不对称引力 K_win &lt; K_loss → 均衡胜率 65%(总案 §13)、target_winrate 60–70% 带。<b>局制阶梯</b>(早停档 3/2→4/3→6/4 随 G4/G8 卡位解锁;固定局数档 4/7/10 战·目标 2/4/6 胜 — 无心数、打满即结算,达标后对手转强 −10 pt/场(滑杆可调)=无尽拉前,XP 不×倍率;固定局数下阶梯的轴从「过关所需胜场」变为「单局成绩区间宽度」,溢出空间 2/3/4 场逐档放开)、<b>经验获得升级</b>(已拍板 12-08:两次购买第 10/16 局各 +50% → 最终 ×2,各占 1 次领取)、<b>表现分档 XP</b>(早停档:满胜局 ×2 / 未满胜局 ×0.5;固定局数档:溢出胜场 ≥目标+2 ×2 / 达标 ×1 / 未达标 ×0.5)、<b>溢出奖励 roll</b>(固定局数档:每个溢出胜场 40% 概率当场 +1 包,不经银行)为本页提案(12-07/08 试调反馈);平台期阈值已评估被否(12-07,见⑦)。局制=全程 6/3 + 阈值线性 + 倾斜 0 即复现 §15.2 表值(毕业 28 / 25–31 · 首局 3.3 · 无包局 ≈25%),口径核验通过;该脚本虽未入库(16.17),规则已可复算。旧「局制口径(早停/固定6战)」select 已退役(12-08,对照功能由局制阶梯承担)。</p>
+	<p class="note">模拟口径:1200 试/场景,固定种子;按 §6.2/§6.3 文字规则(胜场经验 + 败场经验,按局制目标结束,无尽终局档 6 胜后胜率每场 −6 点、下限 20%、胜场 ×倍率)。<b>胜率倾斜</b> = 玩家向百分点,叠加到全部场景的每场胜率(默认 +5 = §13 均衡 65% 实感;调 0 = 文档口径);现实对应:匹配侧不对称引力 K_win &lt; K_loss → 均衡胜率 65%(总案 §13)、target_winrate 60–70% 带。<b>局制阶梯</b>(早停档 3/2→4/3→6/4 随 G4/G8 卡位解锁;固定局数档 4/7/10 战·目标 2/4/6 胜 — 无心数、打满即结算,达标后对手转强 −10 pt/场(滑杆可调)=无尽拉前,XP 不×倍率;固定局数下阶梯的轴从「过关所需胜场」变为「单局成绩区间宽度」,溢出空间 2/3/4 场逐档放开)、<b>经验获得升级</b>(12-11 混合供货:#1 第 10 局定点第 4 槽,未购份额池内续供 — 逐拾取行 27% 命中、XP 优先于定向增强;最终 ×2,各占 1 次领取)、<b>表现分档 XP</b>(早停档:满胜局 ×2 / 未满胜局 ×0.5;固定局数档:溢出胜场 ≥目标+2 ×2 / 达标 ×1 / 未达标 ×0.5)、<b>溢出奖励 roll</b>(固定局数档:每个溢出胜场 40% 概率当场 +1 包,不经银行)为本页提案(12-07/08 试调反馈);平台期阈值已评估被否(12-07,见⑦)。局制=全程 6/3 + 阈值线性 + 倾斜 0 即复现 §15.2 表值(毕业 28 / 25–31 · 首局 3.3 · 无包局 ≈25%),口径核验通过;该脚本虽未入库(16.17),规则已可复算。旧「局制口径(早停/固定6战)」select 已退役(12-08,对照功能由局制阶梯承担)。</p>
 
 	<h2>⑤ 定向包 10 种 · 池构成 <span class="badge">已拍板 12-05</span></h2>
 	<div class="tile-grid" id="kinds-grid"></div>
@@ -220,6 +220,7 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 		<li>小型 Rare 密集包(遗言 4/7 ✦✦✦、被动 8/17)是廉价 Rare 冲刺通道 — Play 观察项(16.16)。</li>
 		<li>匹配 target_winrate 与经验条耦合:毕业速度受匹配目标胜率牵动,须连动调参(16.15)。本页「胜率倾斜」旋钮(玩家向百分点)即该耦合的粗模型 — 默认 0 保持文档口径;设计均衡 65% ≈ 60% 档 +5pt(总案 §13 不对称引力),调倾斜与调 XP 曲线应连动看④图。</li>
 		<li><b>局制阶梯(12-08 定版)</b>:固定局数档 4战/目标2 → 7战/目标4 → 10战/目标6,宽溢出变体 4/8/12 战·目标 2/4/6 — 目标按战斗数比例(用户原则:前期 4 战则目标减到 2),tier1 自此拥有 ×2 区(4 战全胜=目标+2);阶梯的轴为「单局成绩区间宽度」:溢出空间 2/3/4 场逐档放开。<b>固定局数下「目标胜场」的语义 = 分档边界(溢出×2/达标×1/未达标×0.5)+ 转强起点 + 结算评级线</b>,不再决定局长与成败;早停对照档 3/2→4/3→6/4 保留于「对照口径」分组。</li>
+		<li><b>经验增益混合供货(12-11 拍板;重标定完成)</b>:#1 第 10 局定点第 4 槽(购/跳均关定点),未购份额池内续供 — 逐拾取行 27.1% 命中(10%/槽×K=3)、XP 优先于定向增强;G16 定点废除,跳过的 G10 也回落池内(×2 永远可达)。重标定(1200 试,默认参数):<b>毕业中位 24 局(21–27)与 12-08 双定点持平</b>,三档 31/24/19 全部不变,首局 2.1 不变,无包局 22%→18%(第二张平均早于 G16 到货),1包局 56%→58%。select 文案与④注已同步。</li>
 		<li><b>12-08 拍板:溢出分级为基准方向,页面默认 = 固定局数 4/7/10 + 目标 2/4/6 + 分级开 + 倾斜 +5 + 斜率 0.5 + 转强 −10 + xpup 两次购买</b>(斜率 0.45→0.5:用户试后第 2~3 局落差更小 — need 步长每 2 档等距 +1,无 0.45 的 2~3 档不规则爬升);转强滑杆(0–10 pt/场)与无尽行联动,早停/无尽/溢出 roll 移入折叠「对照与历史口径」区。</li>
 		<li><b>中后期锁步(12-07)</b>:线性阈值 × 近恒定单局经验 → 必有锁步带;抬经验只移动/压缩不消除(一轮数据:胜场 ×1.5 锁步率 71%→66%)。<b>固定局数单局胜场区间虽开(2–10),但阈值银行会把运气抹平</b>——实测仍 1包局 82–85%;要让上下限到达玩家手里须动兑换级:败场经验 0(保住下限尾)、溢出胜场加成(放大上限)、加粗 need 步长。方差化提案开关可对比:经验获得升级(购买点后短暂跑赢阈值增长)、表现分档 XP(早停=满胜×2/未满×0.5;固定局数=溢出×2/达标×1/未达标×0.5);无尽(早停档终局 6 胜后继续)为天然方差源 — 看「中后期节奏」卡 0/1/≥2包占比。</li>
 		<li><b>平台期阈值已否(12-07 用户拍板)</b>:1/2/4/6/8 单调分带的 burst 全落前 10 局,中后期窗口 1包局 79% ≈ 线性(80%)— 单调分带只与单局经验交叉一次;分带要破锁步须锯齿振荡,不再 pursuing。</li>
@@ -383,7 +384,7 @@ function simulate(){
 		const grads=[]; const runSum={}, runCnt={};
 		let ends=0, noPack=0, firstSum=0, mid0=0, mid1=0, mid2=0;
 		for(let t=0;t<TRIALS;t++){
-			let bank=0, next=1, cards=0, run=0, costDebt=0;
+			let bank=0, next=1, cards=0, run=0, costDebt=0, xp1=false, xp2=false;
 			const grantsByRun=[];
 			while(run<MAXRUNS && cards<POOL){
 				run++;
@@ -391,10 +392,17 @@ function simulate(){
 				bank+=rb.xp;
 				let bankGrants=0;
 				while(next<=N && bank>=TH[next-1]){ bankGrants++; next++; }
-				const owed=costDebt+((P.xpUp==='two'&&(run===10||run===16))?1:0);
+				const owed=costDebt+((P.xpUp==='two'&&run===10)?1:0);
 				const taken=Math.min(owed,bankGrants);
 				costDebt=owed-taken;
-				const granted=bankGrants-taken;
+				let granted=bankGrants-taken;
+				if(P.xpUp==='two'&&run===10) xp1=true; // 定点首发已曝光(购买或跳过均算,12-11 混合供货)
+				// 池内续供(12-11):未购份额逐拾取 meta 命中 1-0.9^3≈27.1%(10%/槽 × K=3),XP 优先于定向
+				if(P.xpUp==='two'&&xp1&&!xp2&&run>10){
+					for(let k=0;k<granted;k++){
+						if(rnd()<0.271){ granted--; xp2=true; break; }
+					}
+				}
 				for(let k=next-granted;k<next;k++) cards=Math.min(POOL,cards+SIZES[k-1]);
 				let bonus=0;
 				if(P.bonusRoll){
@@ -430,16 +438,22 @@ function simulate(){
 		const rnd=mulberry32(20261205);
 		const runSum={}, runCnt={};
 		for(let t=0;t<TRIALS;t++){
-			let bank=0, next=1, cards=0, run=0, costDebt=0;
+			let bank=0, next=1, cards=0, run=0, costDebt=0, xp1=false, xp2=false;
 			while(run<MAXRUNS && cards<POOL){
 				run++;
 				bank+=runBattles(p,run,rnd,false).xp;
 				let bankGrants=0;
 				while(next<=N && bank>=TH[next-1]){ bankGrants++; next++; }
-				const owed=costDebt+((P.xpUp==='two'&&(run===10||run===16))?1:0);
+				const owed=costDebt+((P.xpUp==='two'&&run===10)?1:0);
 				const taken=Math.min(owed,bankGrants);
 				costDebt=owed-taken;
-				const granted=bankGrants-taken;
+				let granted=bankGrants-taken;
+				if(P.xpUp==='two'&&run===10) xp1=true; // 定点首发已曝光(12-11 混合供货)
+				if(P.xpUp==='two'&&xp1&&!xp2&&run>10){
+					for(let k=0;k<granted;k++){
+						if(rnd()<0.271){ granted--; xp2=true; break; }
+					}
+				}
 				for(let k=next-granted;k<next;k++) cards=Math.min(POOL,cards+SIZES[k-1]);
 				runSum[run]=(runSum[run]||0)+granted;
 				runCnt[run]=(runCnt[run]||0)+1;
