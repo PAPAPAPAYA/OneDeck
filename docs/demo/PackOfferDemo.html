@@ -583,7 +583,7 @@
 		<button class="ctl-btn" id="specBtn">导出 spec</button>
 	</div>
 	<p class="note" id="ladderNote"></p>
-	<p class="note">局形状 (6.3, 12-08 SETTLED): 固定战数阶梯 4/7/10 战 · 胜目标 2/4/6 (随 G4/G8 档位抬升), 无心数无早停; 达标后对手每场 -10pt (下限 20%) = 无尽拉前, XP 不再 ×1.5。表现分档 (6.2): 溢出(≥目标+2) ×2 / 达标 ×1 / 未达 ×0.5。XP 曲线 (SETTLED): slope 0.5, 门槛 1/2/4/6/9/12/16/20/25..., 31 领取槽 = 29 包 + 2 次经验增益购 (G10/G16 里程碑, 各 +50%, 各占 1 拾取)。定档数字: 55/65/75% 战斗胜率毕业 31/24/19 局 (65%: p10 21-p90 27), 首局 2.1 包, 19% 局终无包。卡池: 113 张全库, 32 Common 全默认开, 拉取池 81 (56U+25R), 卡包永不含 Common。定向 10 种 = 4 家族(复活苏醒23/信徒放逐14/诅咒19/埋葬18) + 5 机制(遗言7/强化8/强化反应4/多次攻击5/被动17) + 升级件11; 纯混合杂余 3 张。包规则(§4): 1 定向位 + (容量-1) 全局混合位, 包内与同局末各拾取间不重复(开包时对当时未持有集合投点)。里程碑: G1 定向包上线 / G2 金包上线(待拍板) / G4 第3卡组位+上限11+每局7战 / G6 上限12 / G8 第4卡组位+敌方卡组包+每局10战 / G10 上限13 / G20 上限14。</p>
+	<p class="note">局形状 (6.3, 12-08 SETTLED): 固定战数阶梯 4/7/10 战 · 胜目标 2/4/6 (随 G4/G8 档位抬升), 无心数无早停; 达标后对手每场 -10pt (下限 20%) = 无尽拉前, XP 不再 ×1.5。表现分档 (6.2): 溢出(≥目标+2) ×2 / 达标 ×1 / 未达 ×0.5。XP 曲线 (SETTLED): slope 0.5, 门槛 1/2/4/6/9/12/16/20/25..., 31 领取槽 = 29 包 + 2 次经验增益购 (12-11 混合供货: G10 定点第4槽 + 池内续供 27%/行, XP 优先; 各 +50%, 各占 1 拾取)。定档数字 (12-11 修正模型重标): 55/65/75% 战斗胜率毕业 32/24/19 局 (65%: p10 21-p90 27 · 55%: 27-37 · 75%: 17-21), 首局 1.7/2.1/2.4 包, 无包局 31/19/11%。卡池: 113 张全库, 32 Common 全默认开, 拉取池 81 (56U+25R), 卡包永不含 Common。定向 10 种 = 4 家族(复活苏醒23/信徒放逐14/诅咒19/埋葬18) + 5 机制(遗言7/强化8/强化反应4/多次攻击5/被动17) + 升级件11; 纯混合杂余 3 张。包规则(§4): 1 定向位 + (容量-1) 全局混合位, 包内与同局末各拾取间不重复(开包时对当时未持有集合投点)。里程碑: G1 定向包上线 / G2 金包上线(待拍板) / G4 第3卡组位+上限11+每局7战 / G6 上限12 / G8 第4卡组位+敌方卡组包+每局10战 / G10 上限13 / G20 上限14。</p>
 	<textarea id="specOut" readonly></textarea>
 </section>
 
@@ -663,7 +663,7 @@
 			picksGrantedTotal: 0, // career pick index (pack size keys to it, not to games)
 			owned: {},         // cardTypeID -> true (the 32 Commons are implicit default-open)
 			metaDirected: 0,   // global +0.125 purchases
-			metaXpBought: 0,   // XP upgrade: two milestone purchases (runs 10/16), +50% each
+			metaXpBought: 0,   // XP-gain purchases bought (0-2; mixed supply: G10 fixed 4th-slot offer + pool continuation from run 11)
 			xpOffered: {},     // milestone -> true (each purchase offered once)
 			savedDeckIds: [],
 			run: null,         // {wins, losses, target, battles} of the concluded run being settled
@@ -732,10 +732,10 @@
 	// ------------------------------------------------------- row roll
 	function rollMetaEffect() {
 		// meta pool (12-11 MIXED SUPPLY): the XP-gain purchase outranks the directed upgrade
-		// while purchases remain unbought; the pool opens for XP after the run-10 fixed offer
-		// has been surfaced (or the account is past run 10) - a skipped G10 offer falls back
-		// here, keeping x2 reachable.
-		if (state.metaXpBought < 2 && (state.xpOffered[10] || state.games > 10)) {
+		// while purchases remain unbought; the pool opens strictly AFTER the run-10 settle
+		// (run > 10, pinned 12-11 review) - a skipped G10 offer falls back here from run 11,
+		// keeping x2 reachable.
+		if (state.metaXpBought < 2 && state.games > 10) {
 			return { id: "xp", name: "经验增益", desc: "每局胜场经验 +50% (1 → 1.5 → 2)" };
 		}
 		return { id: "dir", name: "定向增强", desc: "全部 offer 的定向概率 +0.125 (上限 1.0)" };
@@ -808,7 +808,7 @@
 		var hints = [];
 		hints.push("下一局 (G" + nextG + "): " + sh.battles + " 战 · 目标 " + sh.target + " 胜");
 		hints.push("定向包 p=" + directedP().toFixed(3) + (goldLive() ? " · 金包 q=" + params.q : (state.games < 2 ? " · 金包 G2 上线" : "")));
-		if (state.games < 10 && state.games + 1 <= 10) hints.push("经验增益购: G10/G16 里程碑");
+		if (state.games < 10) hints.push("经验增益购: G10 定点首发(第4槽), 其后池内续供");
 		if (LADDER[nextG]) hints.push("跨过里程碑 → 首拾取带解锁牌");
 		el("simHint").textContent = hints.join(" · ");
 	}
@@ -867,12 +867,13 @@
 		el("packPanel").style.display = "block";
 		state.row = rollRow();
 		// XP-gain purchase #1 (12-11 MIXED SUPPLY): ONE fixed offer at the run-10 settle,
-		// as an extra 4th slot (K+1); taking it or skipping both close the fixed offer -
-		// every unbought purchase continues from the meta pool (rollMetaEffect, XP priority).
+		// on the settle's FIRST pick row, APPENDED after the 3 slots (the 4th slot, K+1);
+		// taking it or skipping both close the fixed offer - every unbought purchase
+		// continues from the meta pool from run 11 (rollMetaEffect, XP priority).
 		var m = state.games;
 		if (m === 10 && !state.xpOffered[10] && state.metaXpBought < 1) {
 			state.xpOffered[10] = true;
-			state.row.unshift({ t: "meta", effect: xpUpgradeEffect() });
+			state.row.push({ t: "meta", effect: xpUpgradeEffect() });
 		}
 		// Header counter: n = the CURRENT pick (1-based, 12-09 ruling), m = this run-end's grant.
 		el("ppCount").innerHTML = "<span class='cur'>" + (state.pickIdx + 1) + "</span><span class='tot'>/" + state.granted + "</span>";

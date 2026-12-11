@@ -102,11 +102,13 @@ Transitions:
   (`ResetRun` itself stays private; reset only, no phase re-entry). The run's LAST battle
   advances from its terminal popup variant ([查看结算], S2) and runs the EXISTING ResultToShop
   travel - no new camera leg. `AdvanceFromResultToShop` gains a branch:
-  when `IsRunEnded && settleModeEnabled && !bypassActive` it SKIPS the inline `ResetRun`
+  when `IsRunEnded && settleModeEnabled && PhaseTransitionDriver.Available` it SKIPS the inline `ResetRun`
   (deferred to the mode's exit, see below) and arms the mode; the landing `EnterShop` then
   activates settle mode and suppresses shelf generation for the visit. **The skip predicate
-  MUST equal the activation predicate** (12-09 review P1): any bypass input (batch /
-  `overrideCombatSeed` / NullVisuals) keeps the inline reset firing - otherwise a
+  MUST equal the activation predicate** (12-09 review P1): bypass is `PhaseTransitionDriver.Available`
+  (the driver's existing four-condition predicate - `cfg.enabled` / batch / `overrideCombatSeed` /
+  NullVisuals; do NOT invent a parallel flag, 12-11 review) - a bypassed run-end keeps the inline
+  reset firing; otherwise a
   flagged-but-bypassed run-end would skip the inline reset AND never reach the mode's exit,
   and `ResetRun` would run ZERO times. Non-terminal battles and every bypass path keep the
   legacy popup->shop behavior verbatim. The phase stays Shop throughout - no latch / phase
@@ -143,7 +145,8 @@ Transitions:
   chips recompute), then end the mode - the SAME shop visit continues as the normal shop (12-09
   ruling: 原地转正常商店). NO camera move on exit. 离开商店 is dimmed + denial-once-per-enter
   (PhysButton refusal) for the whole mode - the player cannot leave before every pick is consumed.
-  A granted pick can never be skipped, so grants and opened packs stay 1:1.
+  every granted pick is consumed exactly once - a pack open OR a purchase; grants = opened
+  packs + purchases.
 - No-pack run-end (19% at the settled curve): the mode still activates - the combo shows LV + XP bar
   only (卡包 panel hidden) and the single [确认] is the whole content and the exit (12-05 ruling
   kept: no empty offer row).
@@ -177,8 +180,9 @@ Transitions:
   its 2 purchases, the XP-gain purchase until both bought - supply rules in S5). No lane picker.
   Composition comes from S5 - the mode is a PRESENTATION of already-rolled rows, it never rolls.
   EXCEPTION (12-11 ruling): the run-10 settle's FIXED first offer of the XP-gain purchase rides
-  as an EXTRA 4th slot (K+1, that pick's row only; taking it or skipping both close the fixed
-  offer - continuation runs through the meta pool).
+  as an EXTRA 4th slot (K+1) on the settle's FIRST pick row, APPENDED after the 3 slots; taking it
+  or skipping both close the fixed offer - continuation runs through the meta pool (opening run > 10).
+  A run-10 settle with ZERO picks never surfaces the fixed offer (counts as skipped - pool fallback).
 - Meta card (2026-12-05, second pass): ONE **face-up** card offered in a row slot - never a face-down
   stack, no flip. It shows its effect (global directed upgrade / XP gain / ...). Taking it runs the
   same flow as a pack (fly to the page center -> [确认] -> fly to the options button) WITHOUT the flip
@@ -241,6 +245,10 @@ Transitions:
   LAST battle renders the SAME shell - per-card stats and the 存敌卡组 button stay, the button
   reads 查看结算 instead of [继续], and its press starts the ResultToShop travel that lands the
   settle mode (S1). This also gives the 存敌卡组 button its home on the run's last battle.
+- Bypass (12-11 review): under the S1 predicate (`!PhaseTransitionDriver.Available`) the popup is
+  NEVER built - the legacy `resultInfoDisplay` text + automatic advance stay, so automated full-run
+  tests keep progressing (the S1 bypass-matrix promise); the [继续]/[查看结算] buttons and the
+  terminal variant are UI-path only.
 - 存敌卡组 button lives in this popup: enabled iff the match was a ghost match AND this
   `deck_id` is not saved yet; otherwise dim + one denial animation per hover-enter (PhysButton
   refusal). Server validation (`deck_id in match_reports.opponent_deck_id`) is engine-side
@@ -308,7 +316,10 @@ Transitions:
     else a pure-mixed pack. A directed offer rolls its kind uniformly among the 10 kinds that still
     hold unowned cards (4 family lanes, 5 mechanic tags, utility), at most one pack of a kind per
     row, gold included. No gold / directed offer -> pure-mixed row; the row is never empty while the
-    pool holds cards. Meta cards enter rows on a cadence that is TBD (6.8).
+    pool holds cards. Meta cards enter rows on a cadence SETTLED 12-11: metaChance 10%/slot (=
+    ~27.1% per K=3 row), pool residents = the XP-gain purchase until both bought (PRIORITY over
+    the directed upgrade) then the directed upgrade until its 2 purchases; the pool opens
+    strictly AFTER the run-10 settle (run > 10).
   - Pack rule (economy doc §4): every card pack = 1 directed slot from the kind's pool P + (size-1)
     global mixed slots; mixed draws uniform over ALL unowned; no-repeat inside a pack AND across the
     picks of one run-end (packs materialize at claim time against the then-current unowned set);
@@ -325,15 +336,19 @@ Transitions:
     purchases reach the 1.0 cap) and the XP-gain upgrade - 12-11 REVISION (supersedes the 12-08
     two-milestone ruling; the 12-11 economy recalibration follows): still TWO purchases (+50% win
     XP each -> x2 total, each consumes the pick that takes it), supplied MIXED - purchase #1 is
-    offered ONCE at the run-10 settle as an extra 4th slot in that pick's row (K+1); every
-    purchase not yet bought supplies from the META POOL afterwards (#2 after #1 is taken; #1
+    offered ONCE at the run-10 settle as an extra 4th slot (K+1) on the settle's FIRST pick row,
+    appended after the 3 slots (a zero-pick run-10 settle never surfaces it and counts as
+    skipped); the pool opens strictly AFTER the run-10 settle (run > 10); every
+    purchase not yet bought supplies from the META POOL there (#2 after #1 is taken; #1
     falls back to the pool if the G10 offer was skipped - x2 stays reachable for skippers), with
-    the XP card PRIORITY over the directed upgrade inside the pool. Additive inputs read by the
-    row / XP functions above. The meta upgrade raises p only, never q (economy doc 4.7).
+    the XP card PRIORITY over the directed upgrade inside the pool. The WIN MULTIPLIER reads the
+    purchase COUNT (1 -> 1.5 -> 2 only as purchases land - 12-11 review P1: never a calendar
+    cut). Additive inputs read by
+    the row / XP functions above. The meta upgrade raises p only, never q (economy doc 4.7).
   - Persistence: unlocks cached locally (`player_unlocks` mirror), committed via the existing outbox;
     legacy full-unlock migration flag respected (economy doc §12).
 - ResetRun contents unchanged; CALL SITE moves (12-09): inside `AdvanceFromResultToShop` it is
-  SKIPPED when `IsRunEnded && settleModeEnabled && !bypassActive` (the travel must not reset - the settle mode still
+  SKIPPED when `IsRunEnded && settleModeEnabled && PhaseTransitionDriver.Available` (the travel must not reset - the settle mode still
   shows the CONCLUDED run's deck/upgrades), and the mode's exit fires it instead via
   `PhaseManager.ResetRunForNewRun()`, immediately before the shelf regeneration. Legacy/bypass
   paths keep firing it inline - exactly once per concluded run in every path (the bypass inputs
@@ -391,7 +406,8 @@ Transitions:
 
 Dependency (12-09 review, P2): the FIXED battle count and its run-end criterion belong to the
 economy workstream (6.3) - today `_isRunEnded` is set by the hearts/wins branches in
-`PhaseManager`, so until that criterion lands, `IsRunEnded` never fires on a real full run and
+`PhaseManager`, i.e. it fires on the WRONG criterion (hearts/winCon, not the fixed battle
+count); until the 6.3 criterion lands,
 the settle mode can only be exercised with forced flags in Play. Whoever implements 6.3 owns
 switching the criterion and parking hearts/winCon; the run-shape assertions already live in the
 `MetaRollServiceTests` line of §5.
@@ -408,7 +424,8 @@ over the 卡包 panel (header 卡包 n/m, n = current 1-based); per-pack buttons
 unchanged; the engine host changed to the shop-page settle mode (S1 rework above) - the +2H page is
 retired.
 
-1. S2 result popup (+ 存敌卡组 button). Smallest, standalone; removes the any-click advance.
+1. S2 result popup (+ 存敌卡组 button). Smallest, standalone; removes the any-click advance;
+   gated on the S1 bypass predicate (bypass keeps the legacy auto-advance, 12-11 review).
 2. S3 settings modal shell: ESC interception, ❚❚ wiring, 音量/全屏/退出游戏确认/弃局确认;
    图鉴 = placeholder entry.
 3. S5 `MetaRollService` + XP grant + `RngChannel.Meta` + settlement grant hook (pure,
@@ -483,9 +500,10 @@ retired.
 7. (2026-12-05; re-checked 12-08: 19% of run-ends at the settled curve) No-pack run-end design: XP
    bar + single confirm - tuned in the demo.
 8. (12-11) XP-gain supply SETTLED as mixed (S5: one fixed G10 offer + pool continuation, XP
-   priority over the directed upgrade inside the pool); the meta-pool cadence knob (metaChance,
-   demo default 10%/slot) is now a FIRST-CLASS economy knob - its value plus the recalibrated
-   graduation numbers come from the 12-11 EconomyDemo pass (economy doc 6.2/16.12/17). Pool
+   priority over the directed upgrade inside the pool); the meta-pool cadence is SETTLED at
+   metaChance 10%/slot (= ~27.1%/row; hardcoded in the economy sim as the derived row probability -
+   expose the knob in both demos if it is ever retuned); recalibrated graduation numbers (12-11
+   corrected model): medians 32 / 24 / 19, no-pack 31% / 19% / 11% (economy doc 6.2/16.12/17). Pool
    residents: directed upgrade (cap 2 purchases), XP-gain (cap 2 purchases); row-refresh/HP+ are
    not designed.
 9. (2026-12-05; tile confirmed in passing 2026-12-06 - every rung announces incl. G1, tile rides the

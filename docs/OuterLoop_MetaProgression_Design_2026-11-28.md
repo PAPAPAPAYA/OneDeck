@@ -20,8 +20,10 @@
 > Revision 2026-12-11 (mixed XP supply; supersedes the run-16 milestone): purchase #1 keeps ONE fixed
 > offer at the run-10 settle (an extra 4th slot, K+1); every purchase not yet bought supplies from the
 > meta pool from then on (XP priority over the directed upgrade, per-pick pool hit ~27%; a skipped G10
-> offer falls back to the pool - x2 stays reachable). Recalibration: graduation median 24 (21-27)
-> unchanged; no-pack run-ends 22% -> 18%. Same instrument, see 6.2 and 17.
+> offer falls back to the pool - x2 stays reachable). Recalibration (corrected model, 12-11 review:
+> the win multiplier reads the purchase count, never a calendar cut): graduation medians 32 / 24 / 19
+> (55% tier +1; 65/75% unchanged); no-pack run-ends 19% unchanged at 65% (mid-window zero-pack
+> 22% -> 19%). Same instrument, see 6.2 and 17.
 > Sources: Miro "outer loop" frame reasoning chain; 2026-11-27/29 design iterations with Monte Carlo validation
 > (script now in-repo: `tools/outer_loop_sim.py`, pool spec `tools/outputs/outer_loop_pool_spec.json`).
 > Adversarial review 2026-11-29 (glm-reviewer): 4x P1 / 10x P2 / 3x P3 findings - all addressed in this revision.
@@ -186,20 +188,22 @@ count whatever their results. Pack-related growth moved to the XP bar (6.2).
 - **Meta XP upgrade (REVISED 2026-12-11 - mixed supply, supersedes the 12-08 two-milestone ruling;
   16.12 re-closed)**: still TWO purchases, each +50% win XP (1 -> 1.5 -> 2 total) and each costs one
   pick - but the SUPPLY is MIXED: purchase #1 is offered ONCE at the run-10 settle as an extra 4th
-  offer slot (K+1; taking it or skipping both close the fixed offer), and every purchase not yet
-  bought continues to supply from the META POOL afterwards (#2 after #1 is taken; a skipped G10 offer
+  offer slot (K+1) on the settle's FIRST pick row, appended after the 3 slots (a zero-pick run-10
+  settle never surfaces it and counts as skipped), and every purchase not yet
+  bought continues to supply from the META POOL from run > 10 (#2 after #1 is taken; a skipped G10 offer
   falls back to the pool too - x2 stays reachable for skippers), with the XP card PRIORITY over the
   directed upgrade inside the pool (per-pick pool hit ~27% = 10%/slot x K=3). The run-16 milestone is
-  retired. Recalibration (12-11 demo pass, 1200 trials, defaults): graduation median 24 runs (21-27) -
-  identical to the 12-08 dual-milestone baseline; first-run picks 2.1 unchanged; no-pack run-ends
-  22% -> 18% (the pool's second purchase typically arrives before the old G16); one-pack runs
-  56% -> 58%.
+  retired. Recalibration (12-11 demo pass, corrected model - the win multiplier reads the purchase
+  count, never a calendar cut): graduation medians 32 / 24 / 19 runs (55% tier +1 vs the dual-milestone
+  baseline; 65/75% unchanged; 65%: p10 21 - p90 27, 55%: 27 - 37, 75%: 17 - 21); first-run picks
+  1.7 / 2.1 / 2.4; overall no-pack 31% / 19% / 11% (65% unchanged vs the settled 19%); mid-window
+  zero/one/two-plus 22/56/22 -> 19/56/25.
 - **First-pass numbers** (15.2 + the 2026-12-08 demo re-check): at 55 / 65 / 75% combat winrate
   graduation is 31 / 24 / 19 runs (65%: p10 21 - p90 27); first-run picks 2.1; 19% of run-ends grant no
   pack; mid/late runs split 22% zero / 56% one / 22% two-plus packs. Skill spread: the weak tier ends
   at 31 runs with 12% double-pack settles vs the strong tier 19 runs with 38%. (12-11 mixed-supply
-  re-check: graduation medians 31 / 24 / 19 unchanged at all three tiers; 65% windows 27-35 / 21-27 /
-  18-21; no-pack 30% / 18% / 11%; mid window one-pack 56% -> 58%.)
+  re-check, corrected model: graduation medians 32 / 24 / 19 - the 55% tier +1; 65% windows 27-37 /
+  21-27 / 17-21; no-pack 31% / 19% / 11%; mid window 22/56/22 -> 19/56/25.)
 - **Fairness note**: progression speed is governed by the matching win-rate target (13) and - since the
   graded XP pass - mostly by the performance grade itself; the matching lever's hold on pacing is much
   weaker than at the 2026-12-05 pass (a +5pt tilt moves graduation 1-2 runs, was ~3).
@@ -501,7 +505,10 @@ player hunts the ReviveAwaken pack.
 11. Endless mode: SUPERSEDED 2026-12-08 - the escalation is pulled into every run (6.3); the [continue]
     offer, the voluntary stop, and the post-6th-win stats/uploads questions are retired with it.
 12. SETTLED 2026-12-08: meta purchases cost a pick (8) - in particular the XP-gain upgrade is TWO
-    purchases, each consuming one grant slot (6.2).
+    purchases, each consuming one grant slot (6.2). REVISED 2026-12-11: supply is MIXED - one fixed
+    G10 offer (4th slot on the settle's first pick row) + pool continuation from run 11 (XP priority;
+    skipped G10 falls back); the win multiplier tracks purchases, the run-16 milestone is retired
+    (6.2/17).
 13. Pack label: the gold pack's ✦✦✦ is settled (it IS the contract, 5); plain directed packs carry only
     their kind name, pure-mixed packs are unmarked. Still open: whether the gold pack additionally
     shows a name.
@@ -601,8 +608,9 @@ player hunts the ReviveAwaken pack.
    (closes 16.12); the player-side win-rate tilt anchors at +5 points (the 65% equilibrium, 13).
    REVISED 2026-12-11 - supply is MIXED: #1 one fixed run-10 offer as a 4th slot (K+1), every unbought
    purchase continues from the meta pool (XP priority over the directed upgrade; a skipped G10 offer
-   falls back to the pool); the run-16 milestone is retired. Recalibration: graduation median 24
-   (21-27) unchanged, no-pack 22% -> 18% (6.2).
+   falls back to the pool); the run-16 milestone is retired. Recalibration (corrected model):
+   medians 32 / 24 / 19 (55% tier +1; 65/75% unchanged), no-pack 19% unchanged at 65%, mid-window
+   22/56/22 -> 19/56/25 (6.2).
 5. Demo surface split: the main controls hold only the current scheme (fixed-battle ladder, tilt, XP
    curve, escalation strength, graded XP); early-stop / endless / the bonus-roll alternative live in a
    collapsed contrast section, and the doc-parity config (flat 6/3 + tilt 0 + grading off) reproduces

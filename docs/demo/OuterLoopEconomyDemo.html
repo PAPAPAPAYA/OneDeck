@@ -215,12 +215,12 @@ footer{margin-top:36px;border-top:1px solid var(--border);padding-top:10px;}
 		<li><b>15.2 口径核验通过(本页)</b>:按 §6.2/§6.3 文字规则模拟,默认参数复现表值(毕业 28 / 25–31 · 首局节奏 2.5/2.7/2.4/1.7/1.4/1.3 · 无包局 ≈25%)— 文档规则即其脚本口径;调参后数值以本页为准。</li>
 		<li>§6.2 行内示例阈值与公式不符(见②下方警示)— 修文档时更正。</li>
 		<li>无包局占比随参数 12–36%:结算页必须有经验条与有意义的无包状态(plan S1)。</li>
-		<li>meta 购买占 1 次领取:后期一次 ≈+1~3 局(15.2);是否改为不占领取待定(16.12)。本页未建模 meta 购买与 XP 升级卡。</li>
+		<li>meta 购买占 1 次领取:后期一次 ≈+1~3 局(15.2);是否改为不占领取待定(16.12)。本页已建模 XP 升级购(占拾取、胜场倍率随已购数 1→1.5→2);定向增强购买仍未建模。</li>
 		<li>包标签(种类名+✦ vs 仅 ✦)、里程碑「解锁牌」呈现、无尽分期均未确认。</li>
 		<li>小型 Rare 密集包(遗言 4/7 ✦✦✦、被动 8/17)是廉价 Rare 冲刺通道 — Play 观察项(16.16)。</li>
 		<li>匹配 target_winrate 与经验条耦合:毕业速度受匹配目标胜率牵动,须连动调参(16.15)。本页「胜率倾斜」旋钮(玩家向百分点)即该耦合的粗模型 — 默认 0 保持文档口径;设计均衡 65% ≈ 60% 档 +5pt(总案 §13 不对称引力),调倾斜与调 XP 曲线应连动看④图。</li>
 		<li><b>局制阶梯(12-08 定版)</b>:固定局数档 4战/目标2 → 7战/目标4 → 10战/目标6,宽溢出变体 4/8/12 战·目标 2/4/6 — 目标按战斗数比例(用户原则:前期 4 战则目标减到 2),tier1 自此拥有 ×2 区(4 战全胜=目标+2);阶梯的轴为「单局成绩区间宽度」:溢出空间 2/3/4 场逐档放开。<b>固定局数下「目标胜场」的语义 = 分档边界(溢出×2/达标×1/未达标×0.5)+ 转强起点 + 结算评级线</b>,不再决定局长与成败;早停对照档 3/2→4/3→6/4 保留于「对照口径」分组。</li>
-		<li><b>经验增益混合供货(12-11 拍板;重标定完成)</b>:#1 第 10 局定点第 4 槽(购/跳均关定点),未购份额池内续供 — 逐拾取行 27.1% 命中(10%/槽×K=3)、XP 优先于定向增强;G16 定点废除,跳过的 G10 也回落池内(×2 永远可达)。重标定(1200 试,默认参数):<b>毕业中位 24 局(21–27)与 12-08 双定点持平</b>,三档 31/24/19 全部不变,首局 2.1 不变,无包局 22%→18%(第二张平均早于 G16 到货),1包局 56%→58%。select 文案与④注已同步。</li>
+		<li><b>经验增益混合供货(12-11 拍板;重标定完成,复审修正模型)</b>:#1 第 10 局定点第 4 槽(该局首行、3 槽后追加;购/跳均关定点;零拾取局不出现按跳过),未购份额 run&gt;10 起池内续供 — 逐拾取行 27.1% 命中(10%/槽×K=3)、XP 优先于定向增强;G16 定点废除;胜场倍率随已购数 1→1.5→2(复审 P1 修正:不再按 G16 日历切)。重标定(1200 试,默认参数):<b>毕业中位 32/24/19(55% 档 +1;65/75% 与 12-08 双定点持平)</b>,65% 窗口 21–27 不变,首局 1.7/2.1/2.4,无包局 31/19/11%(65% 档 19% 与旧口径持平),中后期窗口 22/56/22→19/56/25。</li>
 		<li><b>12-08 拍板:溢出分级为基准方向,页面默认 = 固定局数 4/7/10 + 目标 2/4/6 + 分级开 + 倾斜 +5 + 斜率 0.5 + 转强 −10 + xpup 两次购买</b>(斜率 0.45→0.5:用户试后第 2~3 局落差更小 — need 步长每 2 档等距 +1,无 0.45 的 2~3 档不规则爬升);转强滑杆(0–10 pt/场)与无尽行联动,早停/无尽/溢出 roll 移入折叠「对照与历史口径」区。</li>
 		<li><b>中后期锁步(12-07)</b>:线性阈值 × 近恒定单局经验 → 必有锁步带;抬经验只移动/压缩不消除(一轮数据:胜场 ×1.5 锁步率 71%→66%)。<b>固定局数单局胜场区间虽开(2–10),但阈值银行会把运气抹平</b>——实测仍 1包局 82–85%;要让上下限到达玩家手里须动兑换级:败场经验 0(保住下限尾)、溢出胜场加成(放大上限)、加粗 need 步长。方差化提案开关可对比:经验获得升级(购买点后短暂跑赢阈值增长)、表现分档 XP(早停=满胜×2/未满×0.5;固定局数=溢出×2/达标×1/未达标×0.5);无尽(早停档终局 6 胜后继续)为天然方差源 — 看「中后期节奏」卡 0/1/≥2包占比。</li>
 		<li><b>平台期阈值已否(12-07 用户拍板)</b>:1/2/4/6/8 单调分带的 burst 全落前 10 局,中后期窗口 1包局 79% ≈ 线性(80%)— 单调分带只与单局经验交叉一次;分带要破锁步须锯齿振荡,不再 pursuing。</li>
@@ -345,13 +345,13 @@ function mulberry32(a){
 		return ((t^(t>>>14))>>>0)/4294967296;
 	};
 }
-function runBattles(p,run,rnd,endless){
+function runBattles(p,run,rnd,endless,wMult){
+	wMult=wMult||1;
 	let wins=0, losses=0, xp=0;
 	const sh=shapeAt(run), wN=sh[0], lC=sh[1];
 	const isFix=isFixMode();
 	const fixB=isFix?(run<=3?4:(P.shapeMode==='fixw'?(run<=7?8:12):(run<=7?7:10))):0;
 	const fullW=isFix?(run<=3?2:run<=7?4:6):wN;
-	const wMult=(P.xpUp==='two')?(run>=16?2:run>=10?1.5:1):1;
 	if(isFix){
 		let curP=p, tail=0;
 		for(let c=0;c<fixB;c++){
@@ -384,23 +384,23 @@ function simulate(){
 		const grads=[]; const runSum={}, runCnt={};
 		let ends=0, noPack=0, firstSum=0, mid0=0, mid1=0, mid2=0;
 		for(let t=0;t<TRIALS;t++){
-			let bank=0, next=1, cards=0, run=0, costDebt=0, xp1=false, xp2=false;
+			let bank=0, next=1, cards=0, run=0, xpCount=0;
 			const grantsByRun=[];
 			while(run<MAXRUNS && cards<POOL){
 				run++;
-				const rb=runBattles(s.p,run,rnd,s.endless);
+				const rb=runBattles(s.p,run,rnd,s.endless,1+0.5*xpCount); // 倍率只读已购数(12-11 复审 P1)
 				bank+=rb.xp;
 				let bankGrants=0;
 				while(next<=N && bank>=TH[next-1]){ bankGrants++; next++; }
-				const owed=costDebt+((P.xpUp==='two'&&run===10)?1:0);
-				const taken=Math.min(owed,bankGrants);
-				costDebt=owed-taken;
-				let granted=bankGrants-taken;
-				if(P.xpUp==='two'&&run===10) xp1=true; // 定点首发已曝光(购买或跳过均算,12-11 混合供货)
-				// 池内续供(12-11):未购份额逐拾取 meta 命中 1-0.9^3≈27.1%(10%/槽 × K=3),XP 优先于定向
-				if(P.xpUp==='two'&&xp1&&!xp2&&run>10){
+				let granted=bankGrants;
+				// 定点首发(12-11 混合供货):仅 run10 且该局有拾取时,一个拾取被固定槽占用并购买
+				// (本页假设玩家必买;run10 零拾取 → 固定槽不出现,按跳过处理,回落池)
+				if(P.xpUp==='two'&&run===10&&granted>0){ granted--; xpCount=1; }
+				// 池内续供:run>10 起未购份额逐拾取 meta 命中 1-0.9^3≈27.1%(10%/槽×K=3),XP 优先于定向;
+				// 近似:命中按本局最早档扣包容量(仅跨第 5 拾取边界差 1 张)
+				if(P.xpUp==='two'&&run>10){
 					for(let k=0;k<granted;k++){
-						if(rnd()<0.271){ granted--; xp2=true; break; }
+						if(xpCount<2&&rnd()<0.271){ granted--; xpCount++; }
 					}
 				}
 				for(let k=next-granted;k<next;k++) cards=Math.min(POOL,cards+SIZES[k-1]);
@@ -438,20 +438,17 @@ function simulate(){
 		const rnd=mulberry32(20261205);
 		const runSum={}, runCnt={};
 		for(let t=0;t<TRIALS;t++){
-			let bank=0, next=1, cards=0, run=0, costDebt=0, xp1=false, xp2=false;
+			let bank=0, next=1, cards=0, run=0, xpCount=0;
 			while(run<MAXRUNS && cards<POOL){
 				run++;
-				bank+=runBattles(p,run,rnd,false).xp;
+				bank+=runBattles(p,run,rnd,false,1+0.5*xpCount).xp;
 				let bankGrants=0;
 				while(next<=N && bank>=TH[next-1]){ bankGrants++; next++; }
-				const owed=costDebt+((P.xpUp==='two'&&run===10)?1:0);
-				const taken=Math.min(owed,bankGrants);
-				costDebt=owed-taken;
-				let granted=bankGrants-taken;
-				if(P.xpUp==='two'&&run===10) xp1=true; // 定点首发已曝光(12-11 混合供货)
-				if(P.xpUp==='two'&&xp1&&!xp2&&run>10){
+				let granted=bankGrants;
+				if(P.xpUp==='two'&&run===10&&granted>0){ granted--; xpCount=1; } // 定点首发(12-11)
+				if(P.xpUp==='two'&&run>10){
 					for(let k=0;k<granted;k++){
-						if(rnd()<0.271){ granted--; xp2=true; break; }
+						if(xpCount<2&&rnd()<0.271){ granted--; xpCount++; } // 池内续供,XP 优先
 					}
 				}
 				for(let k=next-granted;k<next;k++) cards=Math.min(POOL,cards+SIZES[k-1]);
