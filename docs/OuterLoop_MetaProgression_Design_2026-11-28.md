@@ -202,8 +202,8 @@ count whatever their results. Pack-related growth moved to the XP bar (6.2).
   graduation is 31 / 24 / 19 runs (65%: p10 21 - p90 27); first-run picks 2.1; 19% of run-ends grant no
   pack; mid/late runs split 22% zero / 56% one / 22% two-plus packs. Skill spread: the weak tier ends
   at 31 runs with 12% double-pack settles vs the strong tier 19 runs with 38%. (12-11 mixed-supply
-  re-check, corrected model: graduation medians 32 / 24 / 19 - the 55% tier +1; 65% windows 27-37 /
-  21-27 / 17-21; no-pack 31% / 19% / 11%; mid window 22/56/22 -> 19/56/25.)
+  re-check, corrected model: graduation medians 32 / 24 / 19 - the 55% tier +1; p10-p90 windows
+  27-37 / 21-27 / 17-21 (55/65/75%); no-pack 31% / 19% / 11%; mid window 22/56/22 -> 19/56/25.)
 - **Fairness note**: progression speed is governed by the matching win-rate target (13) and - since the
   graded XP pass - mostly by the performance grade itself; the matching lever's hold on pacing is much
   weaker than at the 2026-12-05 pass (a +5pt tilt moves graduation 1-2 runs, was ~3).

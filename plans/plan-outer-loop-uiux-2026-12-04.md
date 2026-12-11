@@ -132,11 +132,13 @@ Transitions:
       "距下一卡包还需 X XP"; the graduation memorial screen renders NO combo/XP bar at all
       (12-09 review: the old "full bar at graduation" clause had no surface to live on).
     - 卡包 panel: header 卡包 n/m - n = the CURRENT pick (1-based, 12-09 ruling), m = picks
-      granted by this run-end; K=3 slots under it.
+      granted by this run-end; K=3 slots under it (the run-10 settle's first row is K+1 - see the
+      S1 EXCEPTION).
 - Picks (2026-12-05 second pass; cap removed 2026-12-06; params SETTLED 12-08): the run-end grants one
   pick per XP threshold the run crossed, in full - no cap, no carry (economy doc 6.2). At the settled
   parameters (slope 0.5, graded XP) the first run carries ~2 picks and 19% of run-ends carry none.
-  Each pick gets a fresh row of 3 offers. The MODE walks the picks in order (offer row -> reveal ->
+  Each pick gets a fresh row of 3 offers (the run-10 settle's first row is K+1 - S1 EXCEPTION). The
+  MODE walks the picks in order (offer row -> reveal ->
   [确认] -> next pick's offer row); when the last pick is confirmed the mode exits.
 - Exit = the [确认] of the last pick's reveal, or the single [确认] of a no-pack run-end (2026-12-05:
   there is NO separate [开始下一局] button): -> fire `ResetRun` through the new public entry
@@ -455,9 +457,10 @@ retired.
   graded XP boundaries (overflow >= target+2 x2 / on-target x1 / below x0.5; the upgrade multiplies
   win XP only); XP pure functions (thresholds at slope 0.5, picks per run-end = every crossed
   threshold, no cap, no carry, abandoned run = 0); XP-upgrade supply (12-11 mixed: one fixed
-  run-10 offer as an extra 4th slot, consuming the pick if taken; pool continuation for every
-  unbought purchase, XP priority over the directed upgrade; a skipped G10 offer falls back to
-  the pool, keeping x2 reachable); no Common in any pack; bypass auto-claim
+  run-10 offer as an extra 4th slot on the settle's FIRST pick row, appended after the 3 slots
+  (a zero-pick run-10 = skipped), consuming the pick if taken; pool continuation from run 11 for
+  every unbought purchase, XP priority over the directed upgrade; a skipped G10 offer falls back
+  to the pool, keeping x2 reachable); no Common in any pack; bypass auto-claim
   idempotency (each granted pick consumed once per run, no double claim).
 - `ShopSettleModeTests` (12-09): mode activation gating (activates only on the run-ended landing with
   the flag on; non-terminal shop visits and bypass paths unaffected); shelf suppressed during the

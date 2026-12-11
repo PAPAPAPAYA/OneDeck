@@ -520,7 +520,7 @@
 
 <section>
 	<h2>Stage - the settle-mode combo</h2>
-	<p class="note">页面流程 (12-09 修订): 终局战斗 → 照常下推 1 页回商店 → 商店进入「结算模式」：货架 panel 隐藏，左列 = 卡组 panel + 商店升级 panel，右侧 = 本 combo（LV chip + 经验条 + 卡包 panel）。+2H 结算页退役。拾取 = XP 门槛授予（跨过几个门槛给几次，无上限无顺延）；每次拾取 K=3 个卡位：定向包按钮写 tag 名 / 混合包写「随机」/ 金包写「金包」，hover 换成「选择」；meta 卡是单张明牌，按钮恒显「选择」。卡位堆叠数 = 包内卡数（2/3 张卡背，商店重复卡同款堆叠）。点「选择」→ 摊开翻卡 reveal（不变）→ 全部翻开后[确认] → 下一拾取；header 计数 = 当前第 N 个 / 本局共 M 个；LV = 已完成拾取数（每完成一次拾取 +1，含 meta 购买，上限 31），经验条 = 已发放门槛之后向下一门槛的进度。最后一个[确认] → ResetRun → 货架出现，同次访问继续正常商店（结算期间离开商店置灰）。页面整体布局（图2）只入 plan 文档，不在本 demo 范围；demo 里 combo 居中摆，引擎停靠右侧。</p>
+	<p class="note">页面流程 (12-09 修订): 终局战斗 → 照常下推 1 页回商店 → 商店进入「结算模式」：货架 panel 隐藏，左列 = 卡组 panel + 商店升级 panel，右侧 = 本 combo（LV chip + 经验条 + 卡包 panel）。+2H 结算页退役。拾取 = XP 门槛授予（跨过几个门槛给几次，无上限无顺延）；每次拾取 K=3 个卡位（G10 结算的首个拾取行追加第 4 槽=定点购买）：定向包按钮写 tag 名 / 混合包写「随机」/ 金包写「金包」，hover 换成「选择」；meta 卡是单张明牌，按钮恒显「选择」。卡位堆叠数 = 包内卡数（2/3 张卡背，商店重复卡同款堆叠）。点「选择」→ 摊开翻卡 reveal（不变）→ 全部翻开后[确认] → 下一拾取；header 计数 = 当前第 N 个 / 本局共 M 个；LV = 已完成拾取数（每完成一次拾取 +1，含 meta 购买，上限 31），经验条 = 已发放门槛之后向下一门槛的进度。最后一个[确认] → ResetRun → 货架出现，同次访问继续正常商店（结算期间离开商店置灰）。页面整体布局（图2）只入 plan 文档，不在本 demo 范围；demo 里 combo 居中摆，引擎停靠右侧。</p>
 	<div class="stage" id="stage">
 		<div class="packcombo" id="packCombo">
 			<div class="lvrow">
@@ -664,7 +664,7 @@
 			owned: {},         // cardTypeID -> true (the 32 Commons are implicit default-open)
 			metaDirected: 0,   // global +0.125 purchases
 			metaXpBought: 0,   // XP-gain purchases bought (0-2; mixed supply: G10 fixed 4th-slot offer + pool continuation from run 11)
-			xpOffered: {},     // milestone -> true (each purchase offered once)
+			xpOffered: {},     // G10 fixed offer surfaced once (key 10)
 			savedDeckIds: [],
 			run: null,         // {wins, losses, target, battles} of the concluded run being settled
 			granted: 0,        // picks granted by THIS run-end
@@ -1283,7 +1283,7 @@
 			"phys: rs=4 hl=4 hoverDur=120ms pressDur=60ms ease=OutBack(1.7)\n" +
 			"card: w=150 h=210 radius=10 stackCascade=(-7,-7)/copy (shop duplicateStackOffset scaled)\n" +
 			"combo: lvchip=LV<completedPicks cap31> xpbar=(careerXP-cumT(lastGranted))/need(next), static during the walk\n" +
-			"panel: header 卡包 n/m (n=current pick 1-based, m=granted this run-end); slots K=" + params.K + "\n" +
+			"panel: header 卡包 n/m (n=current pick 1-based, m=granted this run-end); slots K=" + params.K + " (run-10 first row K+1: fixed XP offer appended)\n" +
 			"button: directed=kindName mixed=随机 gold=" + (params.goldName ? "金包" : "✦✦✦") + " hover->选择 meta=static 选择 tileBack=解\n" +
 			"row: K=" + params.K + " q=" + params.q.toFixed(2) + "(G2+) p=" + directedP().toFixed(3)
 			+ "(base " + params.pBase.toFixed(2) + "+0.125/purchase cap1) packSize=2(pick1-5)/3(later)\n" +
