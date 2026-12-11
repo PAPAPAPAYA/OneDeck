@@ -11,8 +11,9 @@
      packs are STACKS OF CARD BACKS (10 directed kinds live from G1 at p, gold pack is a
      standalone kind from G2 at q with a guaranteed-Rare directed slot), the meta card is ONE
      face-up card, the reveal is spread-and-flip (no squash ritual, no tray), there is no
-     standing pack / lane picker / tier strips / [开始下一局] - the LAST [确认] is the exit
-     (push down 2 pages, ResetRun at travel start). SYNCED 2026-12-08 to the rhythm pass
+     standing pack / lane picker / tier strips / [开始下一局] - the LAST [确认] ends the settle
+     mode IN PLACE (ResetRun, shelf regenerates, the same shop visit continues as the normal
+     shop). SYNCED 2026-12-08 to the rhythm pass
      (economy doc 6.2/6.3 SETTLED): the run is a FIXED battle count (4/7/10 battles, win
      targets 2/4/6, no hearts, no early stop), escalation -10pt/battle after the target,
      XP graded by performance (overflow >= target+2 x2 / on-target x1 / below x0.5),
@@ -29,7 +30,12 @@
      pick 1-based; per-pack button = kind name / 随机 mixed / 金包 gold, hover swaps it to 选择;
      meta card button reads 选择 statically). Reveal flow unchanged. The engine host is the
      SHOP-PAGE SETTLE MODE (plan revision 12-09): the +2H settle page is retired. Port numbers
-     into SettlePackStack.prefab + ShopSettleMode.cs constants at plan step 4. -->
+     into SettlePackStack.prefab + ShopSettleMode.cs constants at plan step 4.
+     REVISED 2026-12-11 (review fixes + rulings): exit copy de-staled (in-place mode end, no
+     2-page push); ❚❚ moved to its top-right shop home (the confirmed-card flight target
+     follows); LV copy counts meta purchases too; XP-gain purchase = MIXED SUPPLY - one fixed
+     run-10 offer as an extra 4th slot (K+1), every unbought purchase continues from the meta
+     pool with XP priority over the directed upgrade. -->
 <style>
 	:root {
 		/* Global physics params (UIUX_Guidelines 2.1 - engine values come from the shared
@@ -321,7 +327,7 @@
 	.opt-btn {
 		position: absolute;
 		right: 18px;
-		bottom: 14px;
+		top: 14px;
 		width: 46px;
 		height: 38px;
 		font-size: 15px;
@@ -514,7 +520,7 @@
 
 <section>
 	<h2>Stage - the settle-mode combo</h2>
-	<p class="note">页面流程 (12-09 修订): 终局战斗 → 照常下推 1 页回商店 → 商店进入「结算模式」：货架 panel 隐藏，左列 = 卡组 panel + 商店升级 panel，右侧 = 本 combo（LV chip + 经验条 + 卡包 panel）。+2H 结算页退役。拾取 = XP 门槛授予（跨过几个门槛给几次，无上限无顺延）；每次拾取 K=3 个卡位：定向包按钮写 tag 名 / 混合包写「随机」/ 金包写「金包」，hover 换成「选择」；meta 卡是单张明牌，按钮恒显「选择」。卡位堆叠数 = 包内卡数（2/3 张卡背，商店重复卡同款堆叠）。点「选择」→ 摊开翻卡 reveal（不变）→ 全部翻开后[确认] → 下一拾取；header 计数 = 当前第 N 个 / 本局共 M 个；LV = 已完成拾取数（每开一个包 +1，上限 31），经验条 = 已发放门槛之后向下一门槛的进度。最后一个[确认] → ResetRun → 货架出现，同次访问继续正常商店（结算期间离开商店置灰）。页面整体布局（图2）只入 plan 文档，不在本 demo 范围；demo 里 combo 居中摆，引擎停靠右侧。</p>
+	<p class="note">页面流程 (12-09 修订): 终局战斗 → 照常下推 1 页回商店 → 商店进入「结算模式」：货架 panel 隐藏，左列 = 卡组 panel + 商店升级 panel，右侧 = 本 combo（LV chip + 经验条 + 卡包 panel）。+2H 结算页退役。拾取 = XP 门槛授予（跨过几个门槛给几次，无上限无顺延）；每次拾取 K=3 个卡位：定向包按钮写 tag 名 / 混合包写「随机」/ 金包写「金包」，hover 换成「选择」；meta 卡是单张明牌，按钮恒显「选择」。卡位堆叠数 = 包内卡数（2/3 张卡背，商店重复卡同款堆叠）。点「选择」→ 摊开翻卡 reveal（不变）→ 全部翻开后[确认] → 下一拾取；header 计数 = 当前第 N 个 / 本局共 M 个；LV = 已完成拾取数（每完成一次拾取 +1，含 meta 购买，上限 31），经验条 = 已发放门槛之后向下一门槛的进度。最后一个[确认] → ResetRun → 货架出现，同次访问继续正常商店（结算期间离开商店置灰）。页面整体布局（图2）只入 plan 文档，不在本 demo 范围；demo 里 combo 居中摆，引擎停靠右侧。</p>
 	<div class="stage" id="stage">
 		<div class="packcombo" id="packCombo">
 			<div class="lvrow">
@@ -725,8 +731,13 @@
 
 	// ------------------------------------------------------- row roll
 	function rollMetaEffect() {
-		// random-cadence slot: the directed upgrade only (cadence still an open knob);
-		// the XP gain upgrade is a MILESTONE purchase (runs 10/16, 6.2 SETTLED)
+		// meta pool (12-11 MIXED SUPPLY): the XP-gain purchase outranks the directed upgrade
+		// while purchases remain unbought; the pool opens for XP after the run-10 fixed offer
+		// has been surfaced (or the account is past run 10) - a skipped G10 offer falls back
+		// here, keeping x2 reachable.
+		if (state.metaXpBought < 2 && (state.xpOffered[10] || state.games > 10)) {
+			return { id: "xp", name: "经验增益", desc: "每局胜场经验 +50% (1 → 1.5 → 2)" };
+		}
 		return { id: "dir", name: "定向增强", desc: "全部 offer 的定向概率 +0.125 (上限 1.0)" };
 	}
 	function xpUpgradeEffect() {
@@ -855,11 +866,12 @@
 		el("packCombo").style.display = "flex";
 		el("packPanel").style.display = "block";
 		state.row = rollRow();
-		// XP-upgrade milestone purchase (6.2 SETTLED): offered once at the run-10 and
-		// run-16 settles; taking it costs the pick (no cards) and +50% win XP forever.
+		// XP-gain purchase #1 (12-11 MIXED SUPPLY): ONE fixed offer at the run-10 settle,
+		// as an extra 4th slot (K+1); taking it or skipping both close the fixed offer -
+		// every unbought purchase continues from the meta pool (rollMetaEffect, XP priority).
 		var m = state.games;
-		if ((m === 10 || m === 16) && !state.xpOffered[m] && state.metaXpBought < (m === 10 ? 1 : 2)) {
-			state.xpOffered[m] = true;
+		if (m === 10 && !state.xpOffered[10] && state.metaXpBought < 1) {
+			state.xpOffered[10] = true;
 			state.row.unshift({ t: "meta", effect: xpUpgradeEffect() });
 		}
 		// Header counter: n = the CURRENT pick (1-based, 12-09 ruling), m = this run-end's grant.
@@ -1144,13 +1156,14 @@
 	function advancePick() {
 		state.busy = false;
 		state.pickIdx++;
+		updateLvChip(); // LV ticks the moment a pick completes (12-09 ruling)
 		if (state.pickIdx < state.granted) serveRow();
 		else exitRun();
 	}
 	function exitRun() {
 		state.busy = false;
 		var note = el("exitNote");
-		note.innerHTML = "✓ 本局全部拾取已确认<br><span class='sub'>[确认] = 离页: 下推 2 页返回商店顶部 · 行程开始时 ResetRun (G" + (state.games + 1) + " 待打)</span>";
+		note.innerHTML = "✓ 本局全部拾取已确认<br><span class='sub'>[确认] = 原地结束结算模式: ResetRun → 货架按新池重生成 → 同次访问继续正常商店 (G" + (state.games + 1) + " 待打)</span>";
 		note.style.display = "block";
 		setTimeout(function () {
 			note.style.display = "none";
@@ -1169,7 +1182,7 @@
 	});
 	el("simBtn").addEventListener("click", simulateRunClick);
 	el("optBtn").addEventListener("click", function () {
-		el("simHint").textContent = "设置弹窗 (S3) 不在本次 demo 范围; ❚❚ 是确认卡片的飞行终点 (combat home, 右下视口钉)。";
+		el("simHint").textContent = "设置弹窗 (S3) 不在本次 demo 范围; ❚❚ 是确认卡片的飞行终点 (商店位, 右上)。";
 	});
 
 	// -------------------------------------------------------- controls
@@ -1275,10 +1288,10 @@
 			+ "(base " + params.pBase.toFixed(2) + "+0.125/purchase cap1) packSize=2(pick1-5)/3(later)\n" +
 			"reveal: enlarge=" + params.enlarge.toFixed(2) + " spreadGap=" + params.spreadGap + "px(auto-clamp) flyDur=" + params.flyDur
 			+ "ms stagger=" + params.stagger + "ms flip=150+150ms(engine squash) confirmStagger=" + params.confirmStagger + "ms\n" +
-			"confirm: dim->lit when all flipped (denial once per hover-enter); flight target=❚❚ combat home (viewport bottom-right)\n" +
+			"confirm: dim->lit when all flipped (denial once per hover-enter); flight target=❚❚ top-right shop home\n" +
 			"run: FIXED battles 4/7/10 target 2/4/6 (rides G4/G8); escalation -" + params.esc + "pt/battle after target (floor 20%)\n" +
 			"xp: win=1(xpMult) loss=" + params.lossXp.toFixed(2) + " slope=" + params.slope.toFixed(2)
-			+ " GRADED overflow>=t+2 x2 / on-target x1 / below x0.5; xpup=2 purchases (G10/G16, +50% each, costs the pick)\n" +
+			+ " GRADED overflow>=t+2 x2 / on-target x1 / below x0.5; xpup=2 purchases MIXED supply (G10 fixed 4th-slot offer; then pool continuation, XP priority over directed)\n" +
 			"need(n)=1+floor(slope·(n-1)) picks=all thresholds crossed (no cap, no carry)\n" +
 			"state@G" + state.games + ": owned " + collectionCount() + "/" + TOTAL_POOL + " careerPicks=" + state.picksGrantedTotal
 			+ " metaDir=" + state.metaDirected + " metaXp=" + state.metaXpBought;
