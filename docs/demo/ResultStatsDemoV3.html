@@ -3,7 +3,7 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Result 统计页 v3.9 — 极简折线版原型</title>
+	<title>Result 统计页 v3.14 — 极简折线版原型</title>
 	<!--
 		ResultStatsDemoV3.html — full-page iteration of the Result-phase stats screen.
 
@@ -33,9 +33,34 @@
 				      scale); sim fixes 3-5 landed (bury source / gen creator / spawned
 				      card trigger registration); capture tool v8 adds per-round buckets
 				      + three-way attribution (bury / gen / revive).
-				v3.9 = 2026-12-07 (this file): revive-trigger attribution landed
+				v3.9 = 2026-12-07: revive-trigger attribution landed
 				      (awaken payload carries source_owner; 信徒(A) 184 triggers now
 				      visible); prose synced to the 10-round win match.
+				v3.10 = 2026-12-08: self-damage group on the damage card
+				      (HP reconciliation: enemy 56 = 31 attacks + 25 curse self-hits)
+				      + four chart cards became tabs (one chart per screen).
+				      (awaken payload carries source_owner; 信徒(A) 184 triggers now
+				      visible); prose synced to the 10-round win match.
+				v3.11 = 2026-12-08: hero stripped to outcome glyph + HP
+				      line (context chips / reason line / HP caption removed per user
+				      pass); group labels lose parentheticals ("生成 ×N(创造者)" →
+				      "生成 ×N"); 频率 main group gains the "揭晓 ×N" label; 坟场
+				      gains a 4th group 被复活 ×N (TimesRevived, real totals; per-round
+				      shape is a placeholder proportional to the match-wide
+				      revive-trigger profile until the engine exports real buckets).
+				v3.12 = 2026-12-08: the damage main group gains its label;
+				      every group sub-label drops the "×N" wording — the ten labels are
+				      伤害 / 自伤 / 埋葬 / 复活触发 / 被葬 / 被复活 / 揭晓 / 生成 / 强化 / 被强化.
+				v3.13 = 2026-12-08: group label 复活触发 → 复活; round-axis
+				      ticks show bare numbers (no "R" prefix); the per-metric scale
+				      buttons collapse into ONE global 刻度切换 button pinned right of the
+				      tab row, flipping shared/own for every group at once; all buttons
+				      move to the raised-face language — raised = face bg + hard shadow,
+				      selected/pressed = ink fill, shadow off, shifted into the offset.
+				v3.14 = 2026-12-08 (this file): the 坟场 tab splits into 埋葬 (埋葬+被葬)
+				      and 复活 (复活+被复活) — five tabs, every tab exactly two groups /
+				      four chart panels; the hero (outcome + HP line) panel width unifies
+				      with the chart card below (780px, the card renders at cc-dual width).
 
 			Data provenance: section 04 in-page. Real match captured by
 			tools/outputs/_result_stats_replay.py (v8 batch scan under the fixed sim,
@@ -125,6 +150,8 @@
 		/* --- hero outcome card (dark) --- */
 		.hero {
 			position: relative;
+			max-width: 780px;
+			margin: 0 auto;
 			background: rgba(28, 30, 28, .78);
 			border-radius: 12px;
 			padding: 16px 20px 12px;
@@ -140,21 +167,7 @@
 			text-shadow: 2px 2px 0 rgba(10, 14, 25, .6);
 		}
 		.hero-glyph.win { color: var(--you); }
-		.hero-reason { margin-top: 4px; font-size: 11px; font-weight: 700; color: #b0b5ae; }
 		.hero-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-		.hero-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-		.h-chip {
-			font-size: 11px;
-			font-weight: 700;
-			color: #d5d9d2;
-			background: rgba(236, 236, 232, .1);
-			border: 1px solid rgba(236, 236, 232, .25);
-			border-radius: var(--r-chip);
-			padding: 2px 9px;
-			white-space: nowrap;
-		}
-		.h-chip b { color: #fff; }
-		.hp-chart-cap { font-size: 10px; color: #9aa39b; display: flex; gap: 12px; margin: 10px 0 2px; font-weight: 700; }
 		.hp-chart svg { display: block; width: 100%; height: auto; }
 
 		/* --- chart cards (light face) --- */
@@ -170,6 +183,9 @@
 			padding: 12px 18px 10px;
 		}
 		.cc-title { font-size: 13px; font-weight: 800; letter-spacing: 2px; color: var(--ink); }
+		.chart-tabs { position: relative; display: flex; gap: 8px; justify-content: center; margin: 14px auto 4px; max-width: 780px; }
+		.ct-btn { font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: 2px; padding: 5px 18px; border: 1px solid rgba(28, 30, 28, .35); background: var(--face); color: var(--ink); cursor: pointer; border-radius: 999px; box-shadow: 2px 2px 0 rgba(10, 14, 25, .45); }
+		.ct-btn.active { background: var(--ink); color: var(--face); border-color: var(--ink); box-shadow: none; transform: translate(2px, 2px); }
 		.cc-dual { max-width: 780px; }
 		.cc-metric + .cc-metric { margin-top: 6px; }
 		.cc-cols { display: flex; gap: 18px; }
@@ -181,6 +197,10 @@
 		.lg-item .copies { color: var(--ink-soft); font-size: 10px; }
 		.lg-dot { width: 9px; height: 3px; border-radius: 2px; display: inline-block; }
 		.sub-label { font-size: 11px; font-weight: 800; color: var(--ink-soft); margin: 8px 0 2px; }
+		.sub-row { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0 2px; }
+		.sub-row .sub-label { margin: 0; }
+		.scale-btn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-family: inherit; font-size: 11px; font-weight: 700; color: var(--ink); background: var(--face); border: 1px solid rgba(28, 30, 28, .35); border-radius: 999px; padding: 3px 12px; cursor: pointer; box-shadow: 2px 2px 0 rgba(10, 14, 25, .45); }
+		.scale-btn:hover { color: #000; }
 		.cc-foot { margin-top: 8px; font-size: 11px; color: var(--ink-soft); font-weight: 700; text-align: center; }
 
 		/* ===================== 02 current-version replica ===================== */
@@ -241,15 +261,16 @@
 <body>
 
 	<header class="intro">
-		<h1>Result 统计页 v3.9 — 极简折线版原型</h1>
+		<h1>Result 统计页 v3.14 — 极简折线版原型</h1>
 		<p><b>方向(12-06 用户反馈「信息还是很杂」):</b>一图回答一问,图表承载数据,文字只留名字与数值。参照 TFT 战斗后伤害拆解条、LoL/Dota 优势曲线、OW/漫威争锋每英雄结算条的公共模式(见 03):零贡献行不进图,一条弱化小字带过;图内不画图例,分组词(我方/敌方)即图例。</p>
 		<ul>
-			<li><b>结算头</b>:胜负 + HP 折线(每回合真实采样,崩盘拐点与斩杀时机)+ 3 个上下文数字,HP 流条与文字块全部移除 —— 折线本身就是 HP 流;</li>
-			<li><b>折线 = 时间 × 数值</b>:四张图全部为折线(频率卡含生成子图),一条彩色折线一张卡(x = 回合,y = <b>累计总量</b>),<b>敌我分左右双栏</b>、左右同刻度 —— 两轴同读 + 双边直接对比:信徒(A) 的复活触发线累计爬到 184、被葬线爬到 247;</li>
-			<li><b>伤害图</b>:只画造成过伤害的卡(本场 5/21),我方/敌方分组,数值在条尾;其余卡一条弱化小字;第二组<b>自伤 ×N</b> —— 诅咒「揭晓时攻击自身」打进 HP 对账(敌方 56 = 31 敌伤 + 25 自伤),列头即两边合计;</li>
-			<li><b>坟场图</b>:埋葬(肇事)/复活触发/被葬(受害) 三组,每组我方左栏、敌方右栏同刻度对比 —— 埋葬者归因(修复三)与复活触发归边(修复六)均已落地;</li>
-			<li><b>频率图</b>:触发 Top + <b>生成 ×N(创造者)</b>双子图 —— 生成者归因随 sim 修复四落地:集体自焚生成 222(每葬 1 友方生成 1 信徒)、黑弥撒 15;</li>
-			<li><b>强化图</b>:给予 ×N / 承受 ×N 左右对照(全量强化事件,给予合计 = 承受合计 = 34),强化/被强化不再缺席;</li>
+			<li><b>结算头</b>:胜负 + HP 折线(每回合真实采样,崩盘拐点与斩杀时机),chips 行与 reason 行全部移除(12-08 二轮裁剪)—— 折线本身就是 HP 流;</li>
+			<li><b>折线 = 时间 × 数值</b>:五张图全部为折线(频率卡含生成子图),一条彩色折线一张卡(x = 回合,y = <b>累计总量</b>),<b>敌我分左右双栏</b>、左右同刻度 —— 两轴同读 + 双边直接对比:信徒(A) 的复活触发线累计爬到 184、被葬线爬到 247;</li>
+			<li><b>伤害图</b>:只画造成过伤害的卡(本场 5/21),我方/敌方分组,数值在条尾;其余卡一条弱化小字;第二组<b>自伤</b> —— 诅咒「揭晓时攻击自身」打进 HP 对账(敌方 56 = 31 敌伤 + 25 自伤),列头即两边合计;</li>
+			<li><b>埋葬 / 复活 tab</b>(12-08 六轮拆分):埋葬 tab = 埋葬(肇事) + 被葬(受害),复活 tab = 复活(触发) + 被复活(受害),每组我方/敌方左右对照,tab 行右端「刻度切换」按钮全局翻转 <b>同刻度/各自刻度</b>(12-08:信徒洪流会把敌方折线压扁,各自刻度救回形状) —— 埋葬者归因(修复三)与复活触发归边(修复六)均已落地,被复活逐回合分布为示意;</li>
+			<li><b>频率图</b>:<b>揭晓</b> 全员折线 + <b>生成</b> 双子图 —— 生成者归因随 sim 修复四落地:集体自焚生成 222(每葬 1 友方生成 1 信徒)、黑弥撒 15;</li>
+			<li><b>强化图</b>:<b>强化 / 被强化</b> 左右对照(全量强化事件,给予合计 = 承受合计 = 34),强化/被强化不再缺席;</li>
+			<li><b>分 tab</b>(12-08 用户反馈):图卡从纵向堆叠改为 tab 切换,一屏一卡两图(4 栏),tab 即卡名(六轮:坟场拆为埋葬/复活,每 tab 恒为 4 图);</li>
 			<li><b>砍掉</b>:Tab、逐行 chips、稀有度 ✦、衍生/未触发标记、环图、百分比文字 —— 同一数据只保留一种可视化;旧 10 列表降级为 02 的对照品。</li>
 		</ul>
 		<p>数据为 sim4 修复版(修复①-⑤+复活归因补丁)批次扫描优选的真实场次(种子 <code>sim4|10|50|revive</code>,10 轮我方击杀获胜,见 04)。</p>
@@ -343,26 +364,26 @@
 		<table class="spec-table">
 			<tr><th>CombatStatType</th><th>现表头</th><th>v3.2 位置</th><th>图形形式</th><th>本场真实值</th><th>数据来源</th></tr>
 			<tr><td><code>DamageDealtToOpponent</code></td><td>Dmg&gt;Opp</td><td class="c">伤害图</td><td>折线(x = 回合,y = 累计总量,一卡一线一色,dealers-only,我方左栏/敌方右栏同刻度)</td><td>司悼人(A,2张) 24 · 血祭(B) 20 · 掘墓人(B) 14 · 司悼人(B) 12 · 牧羊人(A) 7(5 输出点)</td><td>sim attack(target_owner 归边,回合号随事件)</td></tr>
-			<tr><td><code>TriggerCount</code></td><td>Trig</td><td class="c">揭晓图</td><td>频率 Top 累计折线</td><td>信徒(A) 216 · 司悼人(A) 44 · 降头师(A) 28 · 信徒(B) 30</td><td>sim revealed</td></tr>
-			<tr><td><code>AttackGiven</code></td><td>AtkGive</td><td class="c">强化图</td><td>「强化 ×N(给予)」累计折线(全量强化事件,source 归边)</td><td>降头师(A) 14 · 替罪羔羊(A) 10 · 替罪羔羊(B) 10</td><td>sim enhanced(source 归边)</td></tr>
-			<tr><td><code>AttackReceived</code></td><td>AtkRecv</td><td class="c">强化图</td><td>「被强化 ×N」累计折线(target 归边,与给予守恒)</td><td>诅咒(B) 14 · 信徒(A) 8 · 其余 12(合计 34 = 给予合计)</td><td>sim enhanced(target 归边)</td></tr>
-			<tr><td><code>CardsGenerated</code></td><td>Gen</td><td class="c">频率图</td><td>「生成 ×N(创造者)」子图(修复四:any_buried 同款,card_generated payload 带 creator)</td><td>集体自焚(A) 222 · 黑弥撒(B) 15 · 扶乩(B) 12 · 复活见证人(B) 5</td><td>sim card_generated.creator = 引擎 RegisterGeneratedCard 口径</td></tr>
-			<tr><td><code>TimesBuried</code></td><td>Buried</td><td class="c">坟场图</td><td>被葬 Top 累计折线(埋葬/复活/被葬三组左右分栏)</td><td>信徒(A) 247 · 司悼人(A) 60 · 降头师(A) 33 · 信徒(B) 9</td><td>sim any_buried(受害者归边)</td></tr>
-			<tr><td><code>RevivesTriggered</code></td><td>Revive</td><td class="c">坟场图</td><td>复活 Top 累计折线(source_owner 精确归边)</td><td>信徒(A) 184 · 信徒(B) 30 · 耳语唤尸(A) 8 · 火刑柱(B) 8</td><td>sim awaken.source_owner(修复六)</td></tr>
-			<tr><td><code>TimesRevived</code></td><td>Revived</td><td class="c">(暂不上图)</td><td>与复活触发合并一张图时可作第二列;移植时按需加</td><td>信徒(A) 90 · 司悼人(A) 40 · 降头师(A) 23 · 信徒(B) 14</td><td>sim awaken</td></tr>
-			<tr><td><code>FriendlyBuried</code> / <code>EnemyBuried</code></td><td>Bury&gt;F / Bury&gt;E</td><td class="c">坟场图</td><td>「埋葬 ×N(肇事)」子图(修复三:any_buried 带 source;F/E = 受害者相对埋葬者的边)</td><td>集体自焚(A) 165(全 F)· 连坐(A) 145(F120/E25)· 埋骨地(B) 23(F9/E14)</td><td>sim any_buried.source = 引擎 RecordBury 口径</td></tr>
-			<tr><td><code>DamageDealtToSelf</code></td><td>隐藏</td><td class="c">伤害图自伤组</td><td>「自伤 ×N(打己方玩家)」累计折线(12-07 复活上图:HP 对账要求,敌方 56 = 31 敌伤 + 25 诅咒自伤;v2 的隐藏拍板就此推翻)</td><td>诅咒(B) 25(7 段全打己方)</td><td>sim attack(target_owner=source 归边)</td></tr>
+			<tr><td><code>TriggerCount</code></td><td>Trig</td><td class="c">揭晓图</td><td>触发全员累计折线(有触发即进图,12-08 弃 top-3:每张翻开的卡都触发,top-3 无代表性)</td><td>信徒(A) 216 · 司悼人(A) 44 · 降头师(A) 28 · 信徒(B) 30</td><td>sim revealed</td></tr>
+			<tr><td><code>AttackGiven</code></td><td>AtkGive</td><td class="c">强化图</td><td>「强化」累计折线(全量强化事件,source 归边)</td><td>降头师(A) 14 · 替罪羔羊(A) 10 · 替罪羔羊(B) 10</td><td>sim enhanced(source 归边)</td></tr>
+			<tr><td><code>AttackReceived</code></td><td>AtkRecv</td><td class="c">强化图</td><td>「被强化」累计折线(target 归边,与给予守恒)</td><td>诅咒(B) 14 · 信徒(A) 8 · 其余 12(合计 34 = 给予合计)</td><td>sim enhanced(target 归边)</td></tr>
+			<tr><td><code>CardsGenerated</code></td><td>Gen</td><td class="c">频率图</td><td>「生成」子图(修复四:any_buried 同款,card_generated payload 带 creator)</td><td>集体自焚(A) 222 · 黑弥撒(B) 15 · 扶乩(B) 12 · 复活见证人(B) 5</td><td>sim card_generated.creator = 引擎 RegisterGeneratedCard 口径</td></tr>
+			<tr><td><code>TimesBuried</code></td><td>Buried</td><td class="c">坟场图</td><td>被葬全员累计折线(「埋葬」tab,与埋葬对照)</td><td>信徒(A) 247 · 司悼人(A) 60 · 降头师(A) 33 · 信徒(B) 9</td><td>sim any_buried(受害者归边)</td></tr>
+			<tr><td><code>RevivesTriggered</code></td><td>Revive</td><td class="c">坟场图</td><td>复活触发全员累计折线(source_owner 精确归边)</td><td>信徒(A) 184 · 信徒(B) 30 · 耳语唤尸(A) 8 · 火刑柱(B) 8</td><td>sim awaken.source_owner(修复六)</td></tr>
+			<tr><td><code>TimesRevived</code></td><td>Revived</td><td class="c">坟场图</td><td>「被复活」第四组累计折线(v3.11 并入;受害方归边;逐回合分布暂为示意,引擎实测后替换)</td><td>信徒(A) 90 · 司悼人(A) 40 · 降头师(A) 23 · 信徒(B) 14</td><td>sim awaken</td></tr>
+			<tr><td><code>FriendlyBuried</code> / <code>EnemyBuried</code></td><td>Bury&gt;F / Bury&gt;E</td><td class="c">坟场图</td><td>「埋葬」子图(修复三:any_buried 带 source;F/E = 受害者相对埋葬者的边)</td><td>集体自焚(A) 165(全 F)· 连坐(A) 145(F120/E25)· 埋骨地(B) 23(F9/E14)</td><td>sim any_buried.source = 引擎 RecordBury 口径</td></tr>
+			<tr><td><code>DamageDealtToSelf</code></td><td>隐藏</td><td class="c">伤害图自伤组</td><td>「自伤」累计折线(12-07 复活上图:HP 对账要求,敌方 56 = 31 敌伤 + 25 诅咒自伤;v2 的隐藏拍板就此推翻)</td><td>诅咒(B) 25(7 段全打己方)</td><td>sim attack(target_owner=source 归边)</td></tr>
 			<tr><td><code>PowerGiven</code> / <code>PowerReceived</code></td><td>隐藏</td><td class="c">—</td><td>维持 <code>showInResultPanel = false</code>(v2 拍板)</td><td>—</td><td>—</td></tr>
 		</table>
 
 		<ul class="spec-notes">
-			<li><b>整页范围</b>:结算头 + 三张图;局进度(第 X 战 / ♥ N/3)与开包/上推属于外循环结算流,本页只承载单场;</li>
-			<li><b>移植路径</b>:Tab 行模板替换 <code>ResultStatsPanel.BuildRowCells</code> → 图卡;结算头新增(HP 逐回合采样需 PhaseManager 回合边界快照双方 HP,一次性小改);引擎侧无新数据 hook。</li>
+			<li><b>整页范围</b>:结算头 + 四张图卡(tab 切换);局进度(第 X 战 / ♥ N/3)与开包/上推属于外循环结算流,本页只承载单场;</li>
+			<li><b>移植路径</b>:<code>plans/plan-result-stats-port-2026-12-08.md</code> (rev.3) —— 回合分桶盖章 / HP 逐回合采样(回合结束窗口)/ 图表组件 / Result 页点击门控。</li>
 		</ul>
 	</section>
 
 	<div class="footer">
-		版本:v3.9 · 2026-12-07 · 数据:sim4 修复版×5 批次扫描优选(seed <code>sim4|10|50|revive</code>)+ HP 轨迹 + 逐卡回合分布 + 埋葬者/生成者/复活触发归因 · 视觉标准 <code>UIKitDemo.html</code> / v2 <code>ResultStatsDemo.html</code> · 现状实现 <code>Assets/Scripts/UXPrototype/ResultStatsPanel.cs</code><br>
+		版本:v3.14 · 2026-12-08 · 数据:sim4 修复版×5 批次扫描优选(seed <code>sim4|10|50|revive</code>)+ HP 轨迹 + 逐卡回合分布 + 埋葬者/生成者/复活触发归因 · 视觉标准 <code>UIKitDemo.html</code> / v2 <code>ResultStatsDemo.html</code> · 现状实现 <code>Assets/Scripts/UXPrototype/ResultStatsPanel.cs</code><br>
 		参照:LoL 优势曲线(折线)/ 背包乱斗占比复盘 / The Bazaar outcome-first;TFT 伤害拆解条与 OW 结算条为 v3.2 条形期参照。
 	</div>
 
@@ -375,14 +396,10 @@
 			rounds: 10,
 			totalReveals: 445,
 			hero: {
-				win: true, outcome: '胜利', reason: '10 轮 · 击杀敌方(过杀 6)',
+				win: true, outcome: '胜利',
 				hp: [
 					{ label: '我方', cls: 'you', cap: 50, start: 50, end: 4 },
 					{ label: '敌方', cls: 'enemy', cap: 50, start: 50, end: -6 }
-				],
-				chips: [
-					{ k: '揭晓', v: '445 次' }, { k: '攻击', v: '44 段' },
-					{ k: '苏醒', v: '247 次' }, { k: '生成', v: '259' }
 				],
 				traj: { you: [50,50,48,40,34,32,30,22,18,16,10,4], enemy: [50,50,50,47,43,41,36,32,22,18,2,-6] }
 			},
@@ -424,7 +441,7 @@
 			const lab = v => String(v).replace('-', '−');
 			let ticks = '';
 			for (let r = 0; r <= DATA.rounds; r += 4) {
-				ticks += '<text x="' + x(r).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#8b948c">R' + r + '</text>';
+				ticks += '<text x="' + x(r).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#8b948c">' + r + '</text>';
 			}
 			const capY = y(50).toFixed(1);
 			return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="aspect-ratio:' + W + '/' + H + '">'
@@ -439,19 +456,21 @@
 		}
 
 		function renderHero(el, h) {
-			const chips = h.chips.map(c => '<span class="h-chip">' + c.k + ' <b>' + c.v + '</b></span>').join('');
 			el.innerHTML =
 				'<div class="hero-top">'
-				+ '<div class="hero-outcome"><div class="hero-glyph' + (h.win ? ' win' : '') + '">' + h.outcome + '</div>'
-				+ '<div class="hero-reason">' + h.reason + '</div></div>'
-				+ '<div class="hero-body"><div class="hero-chips">' + chips + '</div>'
-				+ '<div class="hp-chart-cap">HP 轨迹 · 每回合结束采样 <span style="color:#d1cdc8">— 我方</span> <span style="color:#e8555f">— 敌方</span></div>'
+				+ '<div class="hero-outcome"><div class="hero-glyph' + (h.win ? ' win' : '') + '">' + h.outcome + '</div></div>'
+				+ '<div class="hero-body">'
 				+ '<div class="hp-chart">' + heroChartSvg(h.traj) + '</div>'
 				+ '</div></div>';
 		}
 
 		/* ===================== chart cards (line charts) ===================== */
-		const HUES = ['#b8434f', '#3f6fb5', '#2f8a5f', '#8a5aa0', '#b5893a', '#2f9c95'];
+		// chart UI state (survives re-renders): active tab + global scale mode
+		let activeTabIdx = 0;
+		let ownScale = false;   // false = both sides share one y-max, true = each side its own
+		// 12 hues: every contributor line gets a distinct color (v3.10 dropped the top-3 cut)
+		const HUES = ['#b8434f', '#3f6fb5', '#2f8a5f', '#8a5aa0', '#b5893a', '#2f9c95',
+			'#c26599', '#5b6e2f', '#c05a2e', '#4f4a9e', '#8b6e4e', '#3a96b5'];
 
 		function cumFill(rd, rounds) {
 			// sparse [[round, v], ...] -> dense CUMULATIVE totals through each
@@ -481,7 +500,7 @@
 			}
 			g += '<text x="' + (mL - 4) + '" y="' + (y(0) + 3).toFixed(1) + '" text-anchor="end" font-size="9" fill="#8b948c">0</text>';
 			for (let r = 0; r <= nR; r += (half ? 5 : 4)) {
-				g += '<text x="' + (mL + iw * r / nR).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#8b948c">R' + r + '</text>';
+				g += '<text x="' + (mL + iw * r / nR).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#8b948c">' + r + '</text>';
 			}
 			for (const s of series) {
 				g += '<polyline points="' + s.vals.map((v, i) => x(i + 1).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')
@@ -509,18 +528,24 @@
 		}
 
 		function dualCard(title, metrics, foot, plotH) {
-			// 我方 left / 敌方 right, shared yMax per metric so magnitudes compare;
-			// column header carries the FULL side total for the metric (top-3 lines may cover less)
-			let h = '<div class="rs-panel cc-dual"><div class="cc-title">' + title + '</div>';
-			for (const m of metrics) {
-				const yMax = Math.max.apply(null, m.you.concat(m.enemy).map(e =>
-					Math.max.apply(null, cumFill(e.rd, DATA.rounds))).concat([0]));
+			// 我方 left / 敌方 right; ONE global scale mode: shared (same yMax both
+			// sides so magnitudes compare) or own (each side its own max — the
+			// believer flood squashes the enemy column otherwise, 12-08);
+			// column header carries the FULL side total for the metric (top-3 lines may cover less);
+			// panel title lives in the tab bar (v3.10), not in the panel
+			const maxOf = arr => Math.max.apply(null, arr.map(e =>
+				Math.max.apply(null, cumFill(e.rd, DATA.rounds))).concat([0]));
+			let h = '<div class="rs-panel cc-dual">';
+			metrics.forEach((m) => {
+				const ym = ownScale
+					? { you: maxOf(m.you), enemy: maxOf(m.enemy) }
+					: { you: Math.max(maxOf(m.you), maxOf(m.enemy)), enemy: Math.max(maxOf(m.you), maxOf(m.enemy)) };
 				const tot = sk => DATA[sk].reduce((s, r) => s + (r[m.key] || 0), 0);
 				h += '<div class="cc-metric">'
-					+ (m.label ? '<div class="sub-label">' + m.label + '</div>' : '')
-					+ '<div class="cc-cols">' + sideCol('you', m.you, yMax, plotH, tot('you')) + sideCol('enemy', m.enemy, yMax, plotH, tot('enemy')) + '</div>'
+					+ '<div class="sub-row"><span class="sub-label">' + (m.label || '') + '</span></div>'
+					+ '<div class="cc-cols">' + sideCol('you', m.you, ym.you, plotH, tot('you')) + sideCol('enemy', m.enemy, ym.enemy, plotH, tot('enemy')) + '</div>'
 					+ '</div>';
-			}
+			});
 			if (foot) h += '<div class="cc-foot">' + foot + '</div>';
 			return h + '</div>';
 		}
@@ -533,49 +558,98 @@
 							 rd: (ROUNDS[metric][sk] || {})[r.name] || [] }));
 		}
 
+		function revivedProfile() {
+			// Match-wide revive-trigger per-round profile == match-wide revived
+			// per-round (each awaken contributes 1 trigger + 1 revived). Shapes the
+			// 被复活 placeholder until the engine exports real per-round buckets.
+			const prof = new Array(DATA.rounds).fill(0);
+			for (const sk of ['A', 'B']) {
+				const per = ROUNDS.rev[sk] || {};
+				for (const name in per) for (const p of per[name]) prof[p[0] - 1] += p[1];
+			}
+			return prof;
+		}
+		function revivedRd(name, side) {
+			// Largest-remainder integer split of one card's revived total across
+			// rounds weighted by the match-wide profile -> sparse [[round, v], ...]
+			const row = DATA[side].find(r => r.name === name);
+			const total = row ? (row.revived || 0) : 0;
+			const prof = revivedProfile();
+			const tot = prof.reduce((a, b) => a + b, 0);
+			if (!total || !tot) return [];
+			const raw = prof.map(w => total * w / tot);
+			const out = raw.map(Math.floor);
+			const rem = total - out.reduce((a, b) => a + b, 0);
+			const order = raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]);
+			for (let k = 0; k < rem; k++) out[order[k % order.length][1]]++;
+			return out.map((v, i) => [i + 1, v]).filter(p => p[1] > 0);
+		}
+		function revivedTop(all, side) {
+			return all.filter(r => r.side === side && r.revived > 0)
+				.sort((a, b) => b.revived - a.revived)
+				.map(r => ({ name: r.name, copies: r.copies, v: r.revived, rd: revivedRd(r.name, r.side) }));
+		}
+
 		function renderCharts(el) {
 			const all = DATA.you.map(r => Object.assign({ side: 'you', sk: 'A' }, r))
 				.concat(DATA.enemy.map(r => Object.assign({ side: 'enemy', sk: 'B' }, r)));
 			const zeroCount = all.filter(r => !(r.dmg > 0)).length;
-			const P = 3; // top lines per side per chart
-			let html = '';
-			html += dualCard('伤 害', [
-				{ label: '', key: 'dmg',
-				  you: topSide(all, 'you', 'A', 'dmg', 'dmg', P),
-				  enemy: topSide(all, 'enemy', 'B', 'dmg', 'dmg', P) },
-				{ label: '自伤 ×N(打己方玩家)', key: 'dmgSelf',
-				  you: topSide(all, 'you', 'A', 'dmgSelf', 'dmgSelf', P),
-				  enemy: topSide(all, 'enemy', 'B', 'dmgSelf', 'dmgSelf', P) }],
-				'其余 ' + zeroCount + ' 种卡未造成伤害 · 左右同刻度', 110);
-			html += dualCard('坟 场', [
-				{ label: '埋葬 ×N(肇事)', key: 'buryBy',
-				  you: topSide(all, 'you', 'A', 'buryBy', 'bury', P),
-				  enemy: topSide(all, 'enemy', 'B', 'buryBy', 'bury', P) },
-				{ label: '复活触发 ×N', key: 'revSrc',
-				  you: topSide(all, 'you', 'A', 'revSrc', 'rev', P),
-				  enemy: topSide(all, 'enemy', 'B', 'revSrc', 'rev', P) },
-				{ label: '被葬 ×N(受害)', key: 'buried',
-				  you: topSide(all, 'you', 'A', 'buried', 'buried', P),
-				  enemy: topSide(all, 'enemy', 'B', 'buried', 'buried', P) }
-			], '复活触发按来源精确归边:本场苏醒合计 = 触发合计 = 247 · 左右同刻度', 70);
-			html += dualCard('频 率', [
-				{ label: '', key: 'trig',
-				  you: topSide(all, 'you', 'A', 'trig', 'trig', P),
-				  enemy: topSide(all, 'enemy', 'B', 'trig', 'trig', P) },
-				{ label: '生成 ×N(创造者)', key: 'genBy',
-				  you: topSide(all, 'you', 'A', 'genBy', 'genBy', P),
-				  enemy: topSide(all, 'enemy', 'B', 'genBy', 'genBy', P) }
-			], '全场揭晓 ' + DATA.totalReveals + ' 次 · 左右同刻度', 110);
-			// 强化: givers per side + receivers per side (all enhancements)
-			html += dualCard('强 化', [
-				{ label: '强化 ×N(给予)', key: 'enhG',
-				  you: topSide(all, 'you', 'A', 'enhG', 'enhG', P),
-				  enemy: topSide(all, 'enemy', 'B', 'enhG', 'enhG', P) },
-				{ label: '被强化 ×N(承受)', key: 'enhRec',
-				  you: topSide(all, 'you', 'A', 'enhRec', 'enhRec', P),
-				  enemy: topSide(all, 'enemy', 'B', 'enhRec', 'enhRec', P) }
-			], '全量强化事件(给予合计 = 承受合计)· 左右同刻度', 110);
-			el.innerHTML = html;
+			const P = Infinity; // every contributor makes a line (top-3 cut dropped 12-08)
+			const defs = [
+				{ t: '伤 害', f: '其余 ' + zeroCount + ' 种卡未造成伤害', h: 110, m: [
+					{ label: '伤害', key: 'dmg',
+					  you: topSide(all, 'you', 'A', 'dmg', 'dmg', P),
+					  enemy: topSide(all, 'enemy', 'B', 'dmg', 'dmg', P) },
+					{ label: '自伤', key: 'dmgSelf',
+					  you: topSide(all, 'you', 'A', 'dmgSelf', 'dmgSelf', P),
+					  enemy: topSide(all, 'enemy', 'B', 'dmgSelf', 'dmgSelf', P) }] },
+				{ t: '埋 葬', f: '埋葬者归因(修复三):F/E = 受害者相对埋葬者的边 · 被葬按受害方归边', h: 110, m: [
+					{ label: '埋葬', key: 'buryBy',
+					  you: topSide(all, 'you', 'A', 'buryBy', 'bury', P),
+					  enemy: topSide(all, 'enemy', 'B', 'buryBy', 'bury', P) },
+					{ label: '被葬', key: 'buried',
+					  you: topSide(all, 'you', 'A', 'buried', 'buried', P),
+					  enemy: topSide(all, 'enemy', 'B', 'buried', 'buried', P) }] },
+				{ t: '复 活', f: '复活触发按来源精确归边:本场苏醒合计 = 触发合计 = 247 · 被复活逐回合分布为示意', h: 110, m: [
+					{ label: '复活', key: 'revSrc',
+					  you: topSide(all, 'you', 'A', 'revSrc', 'rev', P),
+					  enemy: topSide(all, 'enemy', 'B', 'revSrc', 'rev', P) },
+					{ label: '被复活', key: 'revived',
+					  you: revivedTop(all, 'you'),
+					  enemy: revivedTop(all, 'enemy') }] },
+				{ t: '频 率', f: '全场揭晓 ' + DATA.totalReveals + ' 次', h: 110, m: [
+					{ label: '揭晓', key: 'trig',
+					  you: topSide(all, 'you', 'A', 'trig', 'trig', P),
+					  enemy: topSide(all, 'enemy', 'B', 'trig', 'trig', P) },
+					{ label: '生成', key: 'genBy',
+					  you: topSide(all, 'you', 'A', 'genBy', 'genBy', P),
+					  enemy: topSide(all, 'enemy', 'B', 'genBy', 'genBy', P) }] },
+				// 强化: givers per side + receivers per side (all enhancements)
+				{ t: '强 化', f: '全量强化事件(给予合计 = 承受合计)· 左右同刻度', h: 110, m: [
+					{ label: '强化', key: 'enhG',
+					  you: topSide(all, 'you', 'A', 'enhG', 'enhG', P),
+					  enemy: topSide(all, 'enemy', 'B', 'enhG', 'enhG', P) },
+					{ label: '被强化', key: 'enhRec',
+					  you: topSide(all, 'you', 'A', 'enhRec', 'enhRec', P),
+					  enemy: topSide(all, 'enemy', 'B', 'enhRec', 'enhRec', P) }] }
+			];
+			el.innerHTML = '<div class="chart-tabs">' + defs.map((d, i) =>
+					'<button class="ct-btn' + (i === activeTabIdx ? ' active' : '') + '" data-i="' + i + '">' + d.t + '</button>').join('')
+				+ '<button class="scale-btn" title="切换 敌我同刻度 / 各自刻度(全局)">刻度切换</button>'
+				+ '</div><div class="chart-body">' + defs.map((d, i) =>
+					'<div class="chart-page" data-i="' + i + '"' + (i === activeTabIdx ? '' : ' style="display:none"') + '>'
+					+ dualCard(d.t, d.m, d.f, d.h) + '</div>').join('') + '</div>';
+			el.querySelectorAll('.ct-btn').forEach(b => b.addEventListener('click', () => {
+				activeTabIdx = +b.dataset.i;
+				el.querySelectorAll('.ct-btn').forEach(x => x.classList.remove('active'));
+				b.classList.add('active');
+				el.querySelectorAll('.chart-page').forEach(p =>
+					p.style.display = p.dataset.i === b.dataset.i ? '' : 'none');
+			}));
+			el.querySelector('.scale-btn').addEventListener('click', () => {
+				ownScale = !ownScale;
+				renderCharts(el);   // re-render; activeTabIdx + ownScale survive as module state
+			});
 		}
 
 

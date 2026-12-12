@@ -84,6 +84,14 @@ public class GameColorPalette : ScriptableObject
 	public ColorSO hpPlateNameEnemy;
 	public ColorSO hpPlateShadow;
 
+	[Header("Result Chart (plan-result-stats-port §3)")]
+	[Tooltip("Result stats page line-chart hues, assigned per column by contributor order (demo HUES 12)")]
+	public ColorSO[] resultChartLines;
+	public ColorSO resultChartFace;			// chart card face (light) — demo --face
+	public ColorSO resultChartInk;			// text on the light face — demo --ink
+	public ColorSO resultChartMuted;		// footnotes / soft totals on the light face — demo --ink-soft
+	public ColorSO resultChartDrawNeutral;	// DRAW outcome glyph (win/lose reuse the card colors)
+
 	// Resolved HUD colors — the single source the HUD components (HPNumericDisplay,
 	// HPNumericDisplayHorizontal, CombatHPBarPresenter) read from; they keep no
 	// serialized color fields. White fallback keeps a miswired palette visible.
@@ -148,6 +156,21 @@ public class GameColorPalette : ScriptableObject
 	public static Color HpPlateNamePlayerColor => Me != null && Me.hpPlateNamePlayer != null ? Me.hpPlateNamePlayer.value : Color.white;
 	public static Color HpPlateNameEnemyColor => Me != null && Me.hpPlateNameEnemy != null ? Me.hpPlateNameEnemy.value : Color.white;
 	public static Color HpPlateShadowColor => Me != null && Me.hpPlateShadow != null ? Me.hpPlateShadow.value : Color.white;
+
+	// Result chart colors ("Result Chart" group) — the Result stats page's line hues and
+	// chart-card surface tokens (plan-result-stats-port-2026-12-08 §3). Lines are indexed
+	// by contributor order per column; out-of-range indexes wrap through LineCount.
+	public static int ResultChartLineCount => Me != null && Me.resultChartLines != null ? Me.resultChartLines.Length : 0;
+	public static Color ResultChartLineColor(int index)
+	{
+		if (Me == null || Me.resultChartLines == null || Me.resultChartLines.Length == 0) return Color.white;
+		var so = Me.resultChartLines[((index % Me.resultChartLines.Length) + Me.resultChartLines.Length) % Me.resultChartLines.Length];
+		return so != null ? so.value : Color.white;
+	}
+	public static Color ResultChartFaceColor => Me != null && Me.resultChartFace != null ? Me.resultChartFace.value : Color.white;
+	public static Color ResultChartInkColor => Me != null && Me.resultChartInk != null ? Me.resultChartInk.value : Color.white;
+	public static Color ResultChartMutedColor => Me != null && Me.resultChartMuted != null ? Me.resultChartMuted.value : Color.white;
+	public static Color ResultChartDrawNeutralColor => Me != null && Me.resultChartDrawNeutral != null ? Me.resultChartDrawNeutral.value : Color.white;
 
 #if UNITY_EDITOR
 	/// <summary>

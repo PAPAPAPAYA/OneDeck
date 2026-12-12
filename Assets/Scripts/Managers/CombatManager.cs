@@ -1156,7 +1156,13 @@ public class CombatManager : MonoBehaviour
 		// HandleNewRoundStart's per-round resets, so round-end effects read the completed round
 		// (RELIC_TALLY counts this round's burials) and act on the fresh deck order
 		// (FINAL_ESCORT's staged card lands on the top revealed first next round).
+		// Result stats round-end window: onRoundEnd listeners run after the round counter has
+		// already advanced (the start-card shuffle increments it), so records made inside the
+		// window must stamp the round that just ENDED; the window also captures the
+		// round-boundary HP sample for the Result hero HP line.
+		CombatPerCardStatsTracker.Me?.BeginRoundEndWindow();
 		GameEventStorage.me?.onRoundEnd?.Raise();
+		CombatPerCardStatsTracker.Me?.EndRoundEndWindow();
 		HandleNewRoundStart();
 	}
 

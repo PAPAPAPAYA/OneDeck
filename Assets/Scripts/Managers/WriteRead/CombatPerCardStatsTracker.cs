@@ -124,10 +124,41 @@ public class PerCardStatRecord
 	public int instanceCount = 1;
 	public readonly Dictionary<CombatStatType, float> values = new Dictionary<CombatStatType, float>();
 
+	/// <summary>
+	/// Sparse per-round amounts per stat (display-round keys, unique — same-round amounts
+	/// accumulate into one bucket). Stamp point: tracker Add(); consumer: CombatChartPackBuilder.
+	/// </summary>
+	public readonly Dictionary<CombatStatType, List<RoundBucket>> roundBuckets = new Dictionary<CombatStatType, List<RoundBucket>>();
+
 	public float GetValue(CombatStatType stat)
 	{
 		return values.TryGetValue(stat, out var v) ? v : 0f;
 	}
+}
+
+/// <summary>
+/// One sparse per-round amount for a (record, statType) pair. Buckets are keyed by display
+/// round (= roundNumRef.value, 1-based) and same-round amounts accumulate into one bucket so
+/// round keys stay unique. Consumed by CombatChartPackBuilder's cumulative expansion.
+/// </summary>
+public class RoundBucket
+{
+	public int round;
+	public float amount;
+}
+
+/// <summary>
+/// One HP-trajectory sample: both sides' displayed HP (+ their caps) at a round boundary.
+/// round 0 = combat-start full HP; boundary samples are labeled with the round that just
+/// ended; the final sample is labeled maxRoundSeen.
+/// </summary>
+public class HpSample
+{
+	public int round;
+	public int youHp;
+	public int enemyHp;
+	public int youMax;
+	public int enemyMax;
 }
 
 /// <summary>
@@ -155,12 +186,29 @@ public class CombatPerCardStatsTracker : MonoBehaviour
 	/// <summary>Which faction created each card instance (initial deck = deck owner; mid-combat = effect source's faction).</summary>
 	private readonly Dictionary<CardScript, CardFaction> _creatorSides = new Dictionary<CardScript, CardFaction>();
 
+	/// <summary>HP samples so far (round 0 = combat start); consumed by the Result hero HP line.</summary>
+	private readonly List<HpSample> _hpTrajectory = new List<HpSample>();
+
+	/// <summary>Display-round stamp override while inside the round-end window (-1 = no window).</summary>
+	private int _roundEndWindowRound = -1;
+
+	/// <summary>Largest display round any stat was stamped with this session (chart x-axis length).</summary>
+	private int _maxRoundSeen;
+
+	/// <summary>True once the final HP sample is captured this session (idempotent across panel rebuilds).</summary>
+	private bool _finalHpCaptured;
+
 	/// <summary>Called at combat start (CombatManager.GatherDecks). Clears all records from the previous combat.</summary>
 	public void BeginSession()
 	{
 		_records.Clear();
 		_deckCounts.Clear();
 		_creatorSides.Clear();
+		_hpTrajectory.Clear();
+		_maxRoundSeen = 0;
+		_roundEndWindowRound = -1;
+		_finalHpCaptured = false;
+		SampleHp(0);
 	}
 
 	/// <summary>
@@ -193,25 +241,29 @@ public class CombatPerCardStatsTracker : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Register a card created mid-combat (AddTempCard/CurseEffect) with the faction of the effect's
-	/// source card as its creator side, so its damage is attributed to the side that generated it.
-	/// Also counts the generation on the creator (CardsGenerated) and pre-creates the new card's
-	/// all-zero row, so generated cards show on the Result screen even without further stats.
+	/// Register a card created mid-combat (AddTempCard/CurseEffect). 12-12 ruling: the row is
+	/// keyed by the generated card's OWN faction — the deck it enters — so a curse generated
+	/// into the opponent's deck counts as THAT side's self-damage/enhancement-received on the
+	/// Result page (it afflicts the deck it lives in; matches the sim/demo semantics where
+	/// 诅咒(B) dmgSelf=25). Generation CREDIT (CardsGenerated) still goes to the creator's row.
+	/// Also pre-creates the new card's all-zero row, so generated cards show on the Result
+	/// screen even without further stats.
 	/// </summary>
 	public void RegisterGeneratedCard(CardScript newCard, CardScript creator)
 	{
 		if (newCard == null || creator == null) return;
 		if (newCard.IsNeutralCard) return;
-		_creatorSides[newCard] = ResolveFaction(creator);
+		_creatorSides[newCard] = ResolveFaction(newCard);
 		EnsureRecord(newCard);
 		Add(creator, CombatStatType.CardsGenerated, 1f);
 	}
 
 	/// <summary>
 	/// Record raw pre-shield damage dealt by a card. victimSide is the faction that LOST the HP.
-	/// Damage to the side opposing the card's CREATOR counts as DamageDealtToOpponent (e.g. a
-	/// player-generated enemy-owned curse hurting the enemy counts as player-side damage to opponent);
-	/// damage to the creator's own side counts as DamageDealtToSelf.
+	/// Damage to the side opposing the card's ROW side counts as DamageDealtToOpponent; damage
+	/// to the row's own side counts as DamageDealtToSelf. Row side = creator side for deck
+	/// cards, = the entered deck's side for generated cards (12-12 ruling: a curse afflicts
+	/// the deck it lives in, so its damage is that side's self-damage).
 	/// </summary>
 	public void RecordDamage(CardScript source, float amount, CardFaction victimSide)
 	{
@@ -293,7 +345,94 @@ public class CombatPerCardStatsTracker : MonoBehaviour
 
 		record.values.TryGetValue(stat, out var current);
 		record.values[stat] = current + amount;
+		StampRoundBucket(record, stat, amount);
 	}
+
+	#region ROUND BUCKETS & HP TRAJECTORY (Result chart data layer, plan-result-stats-port-2026-12-08 §2)
+
+	/// <summary>HP samples so far; round 0 = combat start. Read-only view for the chart builder.</summary>
+	public IReadOnlyList<HpSample> HpTrajectory => _hpTrajectory;
+
+	/// <summary>Largest display round any stat was stamped with this session; the chart x-axis length.</summary>
+	public int MaxRoundSeen => _maxRoundSeen;
+
+	/// <summary>
+	/// Open the round-end window: records made until EndRoundEndWindow stamp the round that
+	/// just ENDED (= value - 1), because onRoundEnd listeners run after the counter already
+	/// advanced; the window also captures the round-boundary HP sample. The combat-opening
+	/// shuffle (value == 1, no completed round) skips the window and the sample.
+	/// </summary>
+	public void BeginRoundEndWindow()
+	{
+		var cm = CombatManager.Me;
+		if (cm == null || cm.roundNumRef == null) return;
+		int endedRound = cm.roundNumRef.value - 1;
+		if (endedRound < 1) return;
+		_roundEndWindowRound = endedRound;
+		SampleHp(endedRound);
+	}
+
+	/// <summary>Close the round-end window (always safe, paired with BeginRoundEndWindow).</summary>
+	public void EndRoundEndWindow()
+	{
+		_roundEndWindowRound = -1;
+	}
+
+	/// <summary>
+	/// Append the final HP sample labeled maxRoundSeen. Called once per combat by
+	/// PhaseManager.ShowStatsPanel (HP stays stable until the shop-phase reset); the captured
+	/// flag keeps panel rebuilds from duplicating the sample.
+	/// </summary>
+	public void CaptureFinalHpSample()
+	{
+		if (_finalHpCaptured) return;
+		_finalHpCaptured = true;
+		SampleHp(Mathf.Max(1, _maxRoundSeen));
+	}
+
+	private void StampRoundBucket(PerCardStatRecord record, CombatStatType stat, float amount)
+	{
+		int round = CurrentStampRound();
+		if (round > _maxRoundSeen) _maxRoundSeen = round;
+		if (!record.roundBuckets.TryGetValue(stat, out var buckets))
+		{
+			buckets = new List<RoundBucket>();
+			record.roundBuckets[stat] = buckets;
+		}
+		var existing = buckets.Find(b => b.round == round);
+		if (existing != null)
+		{
+			existing.amount += amount;
+		}
+		else
+		{
+			buckets.Add(new RoundBucket { round = round, amount = amount });
+		}
+	}
+
+	private int CurrentStampRound()
+	{
+		if (_roundEndWindowRound >= 0) return _roundEndWindowRound;
+		var cm = CombatManager.Me;
+		int value = (cm != null && cm.roundNumRef != null) ? cm.roundNumRef.value : 1;
+		return Mathf.Max(1, value);
+	}
+
+	private void SampleHp(int round)
+	{
+		var cm = CombatManager.Me;
+		if (cm == null || cm.ownerPlayerStatusRef == null || cm.enemyPlayerStatusRef == null) return;
+		_hpTrajectory.Add(new HpSample
+		{
+			round = round,
+			youHp = cm.ownerPlayerStatusRef.hp,
+			enemyHp = cm.enemyPlayerStatusRef.hp,
+			youMax = cm.ownerPlayerStatusRef.hpMax,
+			enemyMax = cm.enemyPlayerStatusRef.hpMax
+		});
+	}
+
+	#endregion
 
 	/// <summary>
 	/// Get-or-create the row for a card. Returns null for null/neutral cards (the single exclusion

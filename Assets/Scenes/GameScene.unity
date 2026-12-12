@@ -10994,20 +10994,17 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
   resultInfoDisplay: {fileID: 1115368634}
-  resultStatsPanelLayout:
-    anchorMin: {x: 0.05, y: 0.03}
-    anchorMax: {x: 0.95, y: 0.64}
-    referenceResolution: {x: 1080, y: 1920}
+  resultStatsPanelLayoutV2:
+    referenceResolution: {x: 1920, y: 1080}
     sortingOrder: 200
-    fontSize: 40
-    headerFontSize: 40
-    rowHeight: 60
-    headerRowHeight: 60
-    nameColumnFlex: 1
-    statColumnFlex: 1
-    rowHorizontalPadding: 0
-    rowSpacing: 1
-    backgroundAlpha: 0.6
+    backgroundAlpha: 0.85
+    heroHeightFraction: 0.24
+    tabsHeightFraction: 0.075
+    cardHeightFraction: 0.58
+    cardWidthFraction: 0.72
+    topMarginFraction: 0.035
+    heroMaxTicks: 4
+    cardMaxTicks: 5
 --- !u!1 &2043192993
 GameObject:
   m_ObjectHideFlags: 0

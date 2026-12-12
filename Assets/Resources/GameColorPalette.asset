@@ -57,3 +57,20 @@ MonoBehaviour:
   hpPlateNamePlayer: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   hpPlateNameEnemy: {fileID: 11400000, guid: 26ce20a8085bc7e44a35331ef352fd51, type: 2}
   hpPlateShadow: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
+  resultChartLines:
+  - {fileID: 11400000, guid: 80a4f7ea963232543a99381ca85480bc, type: 2}
+  - {fileID: 11400000, guid: 798face8a431c4142a3de16da4ac2080, type: 2}
+  - {fileID: 11400000, guid: ff41b2e970532994298a25f5bc092a93, type: 2}
+  - {fileID: 11400000, guid: e98cc4641133a894ebeb0944ac623245, type: 2}
+  - {fileID: 11400000, guid: a0ec05e39cddac3419e853846ae5acfb, type: 2}
+  - {fileID: 11400000, guid: 50f4a047cda85d64e9398e997c3bbec6, type: 2}
+  - {fileID: 11400000, guid: 1fa5c049cb6e99544a31dea54aa636b4, type: 2}
+  - {fileID: 11400000, guid: bbd31c1023115864a98d28a6414e31e0, type: 2}
+  - {fileID: 11400000, guid: 51fd456cd6fa89a469280c6e01c5a84f, type: 2}
+  - {fileID: 11400000, guid: f74da26e14f27764c8a96fe95efa3b63, type: 2}
+  - {fileID: 11400000, guid: 7ca288ec5ef5622408f5c28bf49aaf39, type: 2}
+  - {fileID: 11400000, guid: f3fa591ca3fa66f4f89205198415a97e, type: 2}
+  resultChartFace: {fileID: 11400000, guid: 4b3169d9d8d666e4b98f4fd73f904d4b, type: 2}
+  resultChartInk: {fileID: 11400000, guid: 582b27237719c7f49a591d14ba6371f3, type: 2}
+  resultChartMuted: {fileID: 11400000, guid: 0b5eced5acb8f1e44a0008f71fa9ca6d, type: 2}
+  resultChartDrawNeutral: {fileID: 11400000, guid: e3579465be8e4ca4696699399b9a088a, type: 2}

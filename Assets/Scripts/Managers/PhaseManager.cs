@@ -4,6 +4,7 @@ using System.Text;
 using DefaultNamespace.Managers;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Events;
 
 public class PhaseManager : MonoBehaviour
@@ -87,8 +88,10 @@ public class PhaseManager : MonoBehaviour
 	private string _resultText;
 
 	[Header("Result Stats Panel")]
-	[Tooltip("Layout of the per-card combat stats panel shown during the Result phase. In Play Mode, editing these values rebuilds the panel immediately (OnValidate); a 'Rebuild Stats Panel' context menu entry is also available.")]
-	public ResultStatsPanelLayout resultStatsPanelLayout = new ResultStatsPanelLayout();
+	[Tooltip("Layout of the full-page chart Result screen (plan-result-stats-port §4). Field name carries the v2 suffix so the removed v1 class's stale scene-serialized values cannot bind. In Play Mode, editing these values rebuilds the panel immediately (OnValidate); a 'Rebuild Stats Panel' context menu entry is also available.")]
+	public ResultStatsPanelLayoutV2 resultStatsPanelLayoutV2 = new ResultStatsPanelLayoutV2();
+	/// <summary>Outcome resolved at the settlement point, fed to the chart page's hero band (plan §4.2).</summary>
+	private CombatOutcome _lastCombatOutcome = CombatOutcome.Loss;
 
 	private void OnEnable()
 	{
@@ -179,6 +182,7 @@ public class PhaseManager : MonoBehaviour
 			BudgetCapConclusion forcedConclusion = null;
 			bool forcedLatchLive = CombatManager.Me != null && CombatManager.Me.TryGetForcedConclusion(out forcedConclusion);
 			CombatOutcome outcome = CombatOutcomeResolver.Resolve(playerStatusRef.hp, enemyStatusRef.hp, forcedLatchLive);
+			_lastCombatOutcome = outcome; // cached for the Result chart page's hero band (plan §4.2)
 			if (outcome == CombatOutcome.Abnormal)
 			{
 				// Unreachable by construction (the only combatFinished writers are the HP check and
@@ -280,7 +284,12 @@ public class PhaseManager : MonoBehaviour
 		else if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Result)
 		{
 			ShowResult();
-			if (!Input.GetKeyDown(KeyCode.Space) && !DeckTester.me.autoSpace && !Input.GetMouseButtonDown(0)) return;
+			// P0 (plan §4.1): the bare mouse press below used to advance Result→Shop the frame a
+			// tab/scale pill was pressed, killing the page before Button.onClick (mouse-up) could
+			// ever fire. Pointer-over-interactive-UI blocks the advance; Space/autoSpace and
+			// clicks over raycast-off page areas still advance (ruling ⑪ default).
+			bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+			if (!ShouldAdvanceFromResult(Input.GetKeyDown(KeyCode.Space), DeckTester.me.autoSpace, Input.GetMouseButtonDown(0), pointerOverUi)) return;
 			// Phase transition driver: wraps the advance in the downward camera travel when available.
 			// F1 busy guard (plan-phase-transition-audit-fixes-2026-10-02): defensive — the
 			// Result->Shop travel flips the phase to Shop at travel start so this branch is
@@ -547,7 +556,25 @@ public class PhaseManager : MonoBehaviour
 		var rows = CombatPerCardStatsTracker.Me != null
 			? CombatPerCardStatsTracker.Me.GetSessionRows()
 			: null;
-		_statsPanel.Build(canvas, rows, resultStatsPanelLayout);
+		// Final HP sample for the chart trajectory; HP stays stable until the shop-phase
+		// reset, and the tracker's captured flag makes rebuilds idempotent.
+		CombatPerCardStatsTracker.Me?.CaptureFinalHpSample();
+		var pack = CombatChartPackBuilder.Build(rows, CombatPerCardStatsTracker.Me != null ? CombatPerCardStatsTracker.Me.HpTrajectory : null,
+			CombatPerCardStatsTracker.Me != null ? CombatPerCardStatsTracker.Me.MaxRoundSeen : 0);
+		_statsPanel.BuildChartPage(canvas, pack, _lastCombatOutcome, resultStatsPanelLayoutV2);
+	}
+
+	/// <summary>
+	/// Pure decision core of the Result-page advance gate (plan §4.1). Space/autoSpace always
+	/// advance; a mouse press advances only when the pointer is NOT over an interactive UI
+	/// surface (tab/scale pills and the chart scroll hotzone raycast-block on purpose — plan §3
+	/// raycast policy — everything else on the page is raycast-off). IsPointerOverGameObject
+	/// reads engine state and stays at the call site; this static part is unit-testable.
+	/// </summary>
+	public static bool ShouldAdvanceFromResult(bool spacePressed, bool autoSpace, bool mousePressed, bool pointerOverUi)
+	{
+		if (spacePressed || autoSpace) return true;
+		return mousePressed && !pointerOverUi;
 	}
 
 	private void RebuildStatsPanel()
@@ -565,7 +592,7 @@ public class PhaseManager : MonoBehaviour
 	}
 
 #if UNITY_EDITOR
-	// Live layout tuning: any Inspector edit to resultStatsPanelLayout during Play Mode
+	// Live layout tuning: any Inspector edit to resultStatsPanelLayoutV2 during Play Mode
 	// rebuilds the panel immediately. (Keyboard-based rebuild was dropped: Input.GetKeyDown
 	// only fires while the Game view has focus, which it never has while editing the Inspector.)
 	private void OnValidate()

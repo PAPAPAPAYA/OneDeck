@@ -2100,7 +2100,7 @@ public class CombatUXManager : MonoBehaviour, ICombatVisuals
 	/// <summary>
 	/// Play Mode live retune: Inspector edits re-layout the deck and re-pose the
 	/// reveal-zone card + driven big shadow immediately (mirrors the
-	/// ResultStatsPanelLayout OnValidate workflow). Works for every layout mode;
+	/// ResultStatsPanelLayoutV2 OnValidate workflow). Works for every layout mode;
 	/// the float-stack knobs (stepY / maxHeightPx / minScale / bottomLimitPx ...)
 	/// are the primary tuning target.
 	/// </summary>

@@ -17,6 +17,7 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 		var obj = CreateGameObject("TestCombatPerCardStatsTracker");
 		_tracker = obj.AddComponent<CombatPerCardStatsTracker>();
 		CombatPerCardStatsTracker.Me = _tracker; // Awake does not fire in Edit Mode
+		_tracker.BeginSession(); // mirrors GatherDecks: session reset + round-0 initial HP sample
 	}
 
 	[TearDown]
@@ -61,10 +62,12 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void PlayerGeneratedEnemyCard_DamagingEnemy_CountsAsPlayerDamageToOpponent()
+	public void PlayerGeneratedEnemyCard_DamagingEnemy_IsEnemySelfDamage_OwnerSideRow()
 	{
-		// A player effect creates an enemy-owned card (e.g. a curse); its damage to the enemy
-		// is the PLAYER's damage-to-opponent, not the enemy's self-damage.
+		// 12-12 ruling (overturns the 2026-07-23 creator-side ruling): a generated card's row
+		// is keyed by the deck it ENTERS — a curse generated into the enemy deck afflicts the
+		// enemy, so its damage is the ENEMY's self-damage. Generation credit stays with the
+		// creator (CardsGenerated).
 		var generatedCard = CreateCard(false, "Curse", "curse").GetComponent<CardScript>();
 		var creator = CreateCard(true, "CurseGiver", "curse_giver").GetComponent<CardScript>();
 		_tracker.RegisterGeneratedCard(generatedCard, creator);
@@ -74,9 +77,11 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 		var rows = _tracker.GetSessionRows();
 		var curseRow = rows.Find(r => r.cardTypeID == "curse");
 		Assert.IsNotNull(curseRow);
-		Assert.AreEqual(CardFaction.Player, curseRow.faction, "Row must be attributed to the creator side, not the owner side");
-		Assert.AreEqual(5f, curseRow.GetValue(CombatStatType.DamageDealtToOpponent));
-		Assert.AreEqual(0f, curseRow.GetValue(CombatStatType.DamageDealtToSelf));
+		Assert.AreEqual(CardFaction.Enemy, curseRow.faction, "Row is keyed by the deck the generated card enters");
+		Assert.AreEqual(5f, curseRow.GetValue(CombatStatType.DamageDealtToSelf), "damage to the entered deck = that side's self-damage");
+		Assert.AreEqual(0f, curseRow.GetValue(CombatStatType.DamageDealtToOpponent));
+		var creatorRow = rows.Find(r => r.cardTypeID == "curse_giver");
+		Assert.AreEqual(1f, creatorRow.GetValue(CombatStatType.CardsGenerated), "generation credit stays with the creator");
 	}
 
 	[Test]
@@ -282,7 +287,7 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 		var creatorRow = rows.Find(r => r.cardTypeID == "giver");
 		var generatedRow = rows.Find(r => r.cardTypeID == "curse");
 		Assert.AreEqual(2f, creatorRow.GetValue(CombatStatType.CardsGenerated), "Each generation counts once on the creator");
-		Assert.AreEqual(CardFaction.Player, generatedRow.faction, "Generated card row is attributed to the creator side");
+		Assert.AreEqual(CardFaction.Enemy, generatedRow.faction, "Row keyed by the deck the generated card enters (12-12 ruling)");
 		Assert.AreEqual(0f, generatedRow.GetValue(CombatStatType.TriggerCount), "Generated card shows even with zero stats");
 	}
 
@@ -366,6 +371,95 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 		Assert.AreEqual(0f, rows[0].GetValue(CombatStatType.EnemyBuried));
 		Assert.AreEqual(0f, rows[0].GetValue(CombatStatType.RevivesTriggered));
 	}
+	// ------------------------------------------------------------------
+	// Round buckets + HP trajectory + round-end window (plan-result-stats-port §2)
+
+	[Test]
+	public void Add_StampsBucketWithCurrentRound_AccumulatingSameRound()
+	{
+		var card = CreateCard(true, "Bucketeer", "bucketeer").GetComponent<CardScript>();
+		CombatManager.roundNumRef.value = 3;
+
+		_tracker.RecordTrigger(card);
+		_tracker.RecordTrigger(card);
+		CombatManager.roundNumRef.value = 4;
+		_tracker.RecordTrigger(card);
+
+		Assert.IsTrue(_tracker.GetSessionRows()[0].roundBuckets.TryGetValue(CombatStatType.TriggerCount, out var buckets));
+		Assert.AreEqual(2, buckets.Count, "same-round amounts must accumulate into one bucket (round keys unique)");
+		Assert.AreEqual(3, buckets[0].round);
+		Assert.AreEqual(2f, buckets[0].amount);
+		Assert.AreEqual(4, buckets[1].round);
+		Assert.AreEqual(1f, buckets[1].amount);
+		Assert.AreEqual(4, _tracker.MaxRoundSeen, "maxRoundSeen tracks the largest stamped round");
+	}
+
+	[Test]
+	public void Add_WithoutCombatManager_StampsRoundOne()
+	{
+		var card = CreateCard(true, "NoCm", "no_cm").GetComponent<CardScript>();
+		var saved = CombatManager.Me;
+		CombatManager.Me = null;
+		_tracker.RecordTrigger(card);
+		CombatManager.Me = saved;
+
+		Assert.IsTrue(_tracker.GetSessionRows()[0].roundBuckets.TryGetValue(CombatStatType.TriggerCount, out var buckets));
+		Assert.AreEqual(1, buckets[0].round, "headless/no-manager fallback stamps display round 1");
+	}
+
+	[Test]
+	public void RoundEndWindow_StampsEndedRound_AndSkipsOpeningShuffle()
+	{
+		var card = CreateCard(true, "WindowCard", "window_card").GetComponent<CardScript>();
+
+		// Opening shuffle: value == 1 means no completed round yet — window skipped entirely.
+		CombatManager.roundNumRef.value = 1;
+		_tracker.BeginRoundEndWindow();
+		_tracker.RecordTrigger(card);
+		_tracker.EndRoundEndWindow();
+		Assert.AreEqual(1, _tracker.HpTrajectory.Count, "opening-shuffle window must not add a boundary HP sample (round-0 initial only)");
+
+		// Round 2 start: value == 2 → ended round 1; records inside the window stamp round 1.
+		OwnerStatus.hp = 80;
+		EnemyStatus.hp = 70;
+		CombatManager.roundNumRef.value = 2;
+		_tracker.BeginRoundEndWindow();
+		_tracker.RecordTrigger(card);
+		_tracker.EndRoundEndWindow();
+		CombatManager.roundNumRef.value = 3;
+		_tracker.RecordTrigger(card);
+
+		var buckets = _tracker.GetSessionRows()[0].roundBuckets[CombatStatType.TriggerCount];
+		Assert.AreEqual(2, buckets.Count, "window record stamps the ended round, post-window record stamps the new round");
+		Assert.AreEqual(1, buckets[0].round);
+		Assert.AreEqual(3, buckets[1].round);
+
+		Assert.AreEqual(2, _tracker.HpTrajectory.Count, "round 0 initial sample + round 1 boundary sample");
+		Assert.AreEqual(0, _tracker.HpTrajectory[0].round);
+		Assert.AreEqual(100, _tracker.HpTrajectory[0].youHp);
+		Assert.AreEqual(1, _tracker.HpTrajectory[1].round);
+		Assert.AreEqual(80, _tracker.HpTrajectory[1].youHp);
+		Assert.AreEqual(70, _tracker.HpTrajectory[1].enemyHp);
+		Assert.AreEqual(100, _tracker.HpTrajectory[1].youMax, "samples carry hpMax for the chart's cap dashed line");
+	}
+
+	[Test]
+	public void CaptureFinalHpSample_LabelsMaxRoundSeen_AndIsIdempotent()
+	{
+		var card = CreateCard(true, "FinalCard", "final_card").GetComponent<CardScript>();
+		CombatManager.roundNumRef.value = 5;
+		_tracker.RecordTrigger(card);
+		OwnerStatus.hp = 42;
+
+		_tracker.CaptureFinalHpSample();
+		_tracker.CaptureFinalHpSample(); // panel rebuild must not duplicate the sample
+
+		Assert.AreEqual(2, _tracker.HpTrajectory.Count, "round 0 initial + final sample only");
+		var last = _tracker.HpTrajectory[_tracker.HpTrajectory.Count - 1];
+		Assert.AreEqual(5, last.round);
+		Assert.AreEqual(42, last.youHp);
+	}
+
 }
 
 /// <summary>
@@ -374,7 +468,7 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 public class ResultStatsPanelTests : HeadlessCombatTestFixture
 {
 	[Test]
-	public void Build_SplitsRowsIntoPlayerAndEnemyHalves_AndClearDestroysPanel()
+	public void BuildChartPage_Scaffold_RootCanvasMirrorsDonor_AndClearDestroys()
 	{
 		var canvasGo = CreateGameObject("TestCanvas");
 		var canvas = canvasGo.AddComponent<Canvas>();
@@ -382,16 +476,12 @@ public class ResultStatsPanelTests : HeadlessCombatTestFixture
 		var panelGo = CreateGameObject("TestResultStatsPanel");
 		var panel = panelGo.AddComponent<ResultStatsPanel>();
 
-		var rows = new List<PerCardStatRecord>
-		{
-			MakeRow("fire_imp", "Fire Imp", CardFaction.Player, 7f),
-			MakeRow("fire_imp", "Fire Imp", CardFaction.Enemy, 2f)
-		};
+		var pack = CombatChartPackBuilder.Build(new List<PerCardStatRecord>(), null, 0);
+		panel.BuildChartPage(canvas, pack, CombatOutcome.Win, null);
 
-		panel.Build(canvas, rows);
-
-		// Root canvas contract: the panel is a scene-root canvas (not nested under the donor
-		// canvas) so its own CanvasScaler is authoritative, mirroring the donor's render path.
+		// Root canvas contract (2026-09-09 fix, carried over from the v1 table Build): the page
+		// is a scene-root canvas so its own CanvasScaler is authoritative, mirroring the donor's
+		// render path.
 		var root = GameObject.Find("ResultStatsPanelRoot");
 		Assert.IsNotNull(root, "Panel root must exist as a scene-root object");
 		var rootCanvas = root.GetComponent<Canvas>();
@@ -399,95 +489,7 @@ public class ResultStatsPanelTests : HeadlessCombatTestFixture
 		Assert.AreEqual(canvas.renderMode, rootCanvas.renderMode, "Render mode must mirror the donor canvas (same rendering path)");
 		Assert.AreEqual(canvas.worldCamera, rootCanvas.worldCamera, "World camera must mirror the donor canvas");
 
-		var playerContent = root.transform.Find("Body/Halves/Half_Player/ScrollView/Viewport/Content");
-		var enemyContent = root.transform.Find("Body/Halves/Half_Enemy/ScrollView/Viewport/Content");
-		Assert.IsNotNull(playerContent, "Player half content should exist");
-		Assert.IsNotNull(enemyContent, "Enemy half content should exist");
-		Assert.AreEqual(1, playerContent.childCount, "Player half holds the player-created row");
-		Assert.AreEqual(1, enemyContent.childCount, "Enemy half holds the enemy-created row");
-
-		var header = root.transform.Find("Body/Halves/Half_Player/Header");
-		Assert.IsNotNull(header);
-		Assert.AreEqual(1 + CombatStatRegistry.GetColumnsSorted().Count, header.childCount);
-
 		panel.Clear();
 		Assert.IsNull(GameObject.Find("ResultStatsPanelRoot"), "Clear must destroy the panel root");
-	}
-
-	[Test]
-	public void Build_WithNoRows_ShowsEmptyStateInBothHalves()
-	{
-		var canvasGo = CreateGameObject("TestCanvas2");
-		var canvas = canvasGo.AddComponent<Canvas>();
-
-		var panelGo = CreateGameObject("TestResultStatsPanel2");
-		var panel = panelGo.AddComponent<ResultStatsPanel>();
-
-		panel.Build(canvas, new List<PerCardStatRecord>());
-
-		var playerContent = FindPanelContent("Half_Player");
-		var enemyContent = FindPanelContent("Half_Enemy");
-		Assert.IsNotNull(playerContent);
-		Assert.IsNotNull(enemyContent);
-		Assert.AreEqual(1, playerContent.childCount, "Empty player half shows a single placeholder row");
-		Assert.AreEqual(1, enemyContent.childCount, "Empty enemy half shows a single placeholder row");
-
-		panel.Clear();
-	}
-
-	[Test]
-	public void Build_DamageCell_ShowsShareOfHalfTotal_AndCountSuffix()
-	{
-		var canvasGo = CreateGameObject("TestCanvas3");
-		var canvas = canvasGo.AddComponent<Canvas>();
-
-		var panelGo = CreateGameObject("TestResultStatsPanel3");
-		var panel = panelGo.AddComponent<ResultStatsPanel>();
-
-		var rows = new List<PerCardStatRecord>
-		{
-			MakeRow("big", "Big", CardFaction.Player, 12f, 2),
-			MakeRow("small", "Small", CardFaction.Player, 4f)
-		};
-
-		panel.Build(canvas, rows);
-
-		var playerContent = FindPanelContent("Half_Player");
-		Assert.IsNotNull(playerContent);
-
-		var bigNameCell = playerContent.GetChild(0).GetChild(0).GetComponentInChildren<TMPro.TextMeshProUGUI>();
-		Assert.AreEqual("Big (2)", bigNameCell.text, "2+ initial-deck copies show the count suffix");
-		var bigDmgCell = playerContent.GetChild(0).GetChild(1).GetComponentInChildren<TMPro.TextMeshProUGUI>();
-		Assert.AreEqual("12 (75%)", bigDmgCell.text, "Share is computed against the half total (12 of 16)");
-
-		var smallNameCell = playerContent.GetChild(1).GetChild(0).GetComponentInChildren<TMPro.TextMeshProUGUI>();
-		Assert.AreEqual("Small", smallNameCell.text, "Single copies show no count suffix");
-		var smallDmgCell = playerContent.GetChild(1).GetChild(1).GetComponentInChildren<TMPro.TextMeshProUGUI>();
-		Assert.AreEqual("4 (25%)", smallDmgCell.text);
-
-		panel.Clear();
-	}
-
-	/// <summary>
-	/// The panel root is a scene-root canvas (not under the donor canvas, since the 2026-09-09
-	/// root-canvas fix) — locate its half content globally.
-	/// </summary>
-	private static Transform FindPanelContent(string halfName)
-	{
-		var root = GameObject.Find("ResultStatsPanelRoot");
-		return root != null ? root.transform.Find("Body/Halves/" + halfName + "/ScrollView/Viewport/Content") : null;
-	}
-
-	private static PerCardStatRecord MakeRow(string id, string name, CardFaction faction, float damageToOpponent, int instanceCount = 1)
-	{
-		var record = new PerCardStatRecord
-		{
-			cardTypeID = id,
-			displayName = name,
-			faction = faction,
-			instanceCount = instanceCount
-		};
-		record.values[CombatStatType.DamageDealtToOpponent] = damageToOpponent;
-		return record;
 	}
 }
