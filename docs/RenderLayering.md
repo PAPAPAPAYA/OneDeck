@@ -9,6 +9,7 @@ Related: docs/DeckLayouts.md, docs/UIUX_Guidelines.md, docs/RegressionChecklist.
 
 | Channel | Renderer type | Sorting layer / order | Material queue | Depth rule |
 |---------|---------------|----------------------|----------------|------------|
+| World topo sheet = cross-page HP strip (runtime `TopoSheet`, `WorldTopoBackground`; 2026-12-13) | MeshRenderer (quad) | Default / **-2** | 3000 (Transparent) | ZWrite Off, alpha 1: sorting order alone decides what it covers; z (+2) only vs opaque geometry |
 | World sprites (card face/image/edge/shadows/divider, empty slots) | SpriteRenderer | Default / 0 | 3000 | z: smaller z = closer (camera at z=-100) |
 | World TMP text (card name/desc/price/rarity, "Shop:"/"Your Deck:" captions) | TextMeshPro (MeshRenderer) | Default / 0 | 3000 | z |
 | Particles (wisp WIPs) | ParticleSystemRenderer | Default / 0 | 3050 (Mat_Wisp), 3000 | z |
@@ -17,8 +18,10 @@ Related: docs/DeckLayouts.md, docs/UIUX_Guidelines.md, docs/RegressionChecklist.
 
 Four root canvases in GameScene:
 
-- Global Canvas: order **-1**, ConstantPixelSize. Children: HPBarRoot (top HP compare
-  bar), HPBarPresenter, background (RawImage contour lines).
+- Global Canvas: order **-1**, ConstantPixelSize. Children: HPBarRoot (former top HP
+  compare bar), HPBarPresenter, background (RawImage contour lines) - all three disabled
+  since 2026-12-13, when the world topo sheet became the HP bar (plan-hp-strip-2026-12-13).
+  The canvas stays as the lowest canvas tier.
 - Combat Canvas: order **0**, ScaleWithScreenSize 1080x1920. Deck/Status zones,
   RevealedCardDisplay, EffectResultDispaly, CombatTipsDisplay, HP numeric displays
   (PlayerHPDisplayH / EnemyHPDisplayH active; vertical PlayerHPDisplay / EnemyHPDisplay
@@ -85,7 +88,8 @@ clickable buttons, so they must never be covered.
 
 | Order | Elements | Mechanism |
 |-------|----------|-----------|
-| -1 | background contour lines + HP compare bar | Global Canvas (unchanged, already -1) |
+| -2 | world topo sheet: cross-page HP strip (player / enemy regions + contour lines) | runtime `TopoSheet` MeshRenderer, `HpStripMath.SheetSortingOrder` (2026-12-13) |
+| -1 | Global Canvas (no active content since 2026-12-13; formerly background contour lines + HP compare bar) | Global Canvas (unchanged, already -1) |
 | 0 | physical cards (world sprites/TMP, z-sorted; card back copies face order) | unchanged |
 | +1 | Combat/Shop/Result canvas content: HP numerics, player/enemy icons, damage floaters, reveal/effect popups, combat tips, shop buttons/stats, result info | phase canvas sortingOrder 0 -> 1 |
 | 200 | result per-card stats panel (runtime canvas) | unchanged |
@@ -94,7 +98,9 @@ clickable buttons, so they must never be covered.
 Design intent:
 
 - Cards are the board. The HP compare bar sits "world-adjacent" on/next to the physical
-  stack, so it renders behind the cards (confirmed decision 2026-09-08, unchanged).
+  stack, so it renders behind the cards (confirmed decision 2026-09-08, unchanged) - since
+  2026-12-13 as the world topo sheet itself: below every canvas, so nothing drawn inside the
+  strip (regions, contour lines, later overlays) can ever cover cards or HUD.
 - HP numerics, player/enemy icons and damage floaters are interactive/reading HUD and
   must always be readable and clickable: they render in front of the cards
   (decision 2026-09-09). Numerics/icons become buttons later, so they also take
@@ -115,6 +121,10 @@ Design intent:
 6. Card art / soft-shadow materials -> package shader "Universal Render Pipeline/2D/Sprite-Unlit-Default"
    (explicit ZWrite Off; DONE 2026-09-10, see section 2). Without this, change 1 alone
    cannot stop cards covering canvas content - the depth test outranks sorting order.
+7. World topo sheet sortingOrder 0 -> -2 (2026-12-13, plan-hp-strip-2026-12-13). DONE. At
+   order 0 with alpha-1 output it drew after the Global Canvas and had covered the canvas
+   HP compare bar since it landed (2026-10-03) - same sorting layer, order decides. Anything
+   added to a canvas at order >= -2 would cover the strip again.
 
 Residual risks to verify in playtest:
 

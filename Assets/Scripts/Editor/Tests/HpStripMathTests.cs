@@ -1,0 +1,189 @@
+using NUnit.Framework;
+using UnityEngine;
+
+/// <summary>
+/// EditMode goldens for the cross-page HP strip (plan-hp-strip-2026-12-13). Page height is the
+/// shipping camera's full view: 2 * ortho 6.06 = 12.12 world units. Topology, world Y: shop
+/// page [-6.06, 6.06], selection page [6.06, 18.18], combat page [18.18, 30.30]. The numbers
+/// pin the choreography the user ruled: shop all player, selection page all enemy, a push-up
+/// to the opening share, Result keeping the final ratio, and a return that never shows red.
+/// </summary>
+public class HpStripMathTests
+{
+	private const float PageH = 12.12f;
+	private const float ShopY = 0f;
+	private const float SelectionY = 12.12f;
+	private const float CombatY = 24.24f;
+	private const float Tol = 1e-4f;
+
+	[Test]
+	public void PageEdges_AreHalfAPageAroundTheOrigin()
+	{
+		Assert.AreEqual(-6.06f, HpStripMath.PageBottomY(ShopY, PageH), Tol);
+		Assert.AreEqual(6.06f, HpStripMath.PageTopY(ShopY, PageH), Tol);
+		Assert.AreEqual(18.18f, HpStripMath.PageBottomY(CombatY, PageH), Tol);
+		Assert.AreEqual(30.30f, HpStripMath.PageTopY(CombatY, PageH), Tol);
+	}
+
+	[Test]
+	public void BoundaryY_FollowsPlayerShareOnTheCombatPage()
+	{
+		Assert.AreEqual(18.18f, HpStripMath.BoundaryY(CombatY, PageH, 0f), Tol, "0% player = page all enemy");
+		Assert.AreEqual(24.24f, HpStripMath.BoundaryY(CombatY, PageH, 0.5f), Tol, "50/50 = page middle");
+		Assert.AreEqual(30.30f, HpStripMath.BoundaryY(CombatY, PageH, 1f), Tol, "100% player = page all player");
+	}
+
+	[Test]
+	public void BoundaryY_ClampsShareOutsideUnitRange()
+	{
+		Assert.AreEqual(18.18f, HpStripMath.BoundaryY(CombatY, PageH, -0.5f), Tol);
+		Assert.AreEqual(30.30f, HpStripMath.BoundaryY(CombatY, PageH, 1.5f), Tol);
+	}
+
+	[Test]
+	public void BoundaryY_UnequalMaxHp_EndsAtTheActualOpeningShare()
+	{
+		// R5: 25 vs 30 max HP opens at 25/55, not at a hard 50%.
+		float boundary = HpStripMath.BoundaryY(CombatY, PageH, HpStripMath.PlayerShare(25, 30));
+		Assert.AreEqual(23.6891f, boundary, 1e-3f);
+		Assert.Greater(boundary, 24.24f - PageH * 0.5f);
+	}
+
+	[Test]
+	public void PlayerShare_IsPlayerOverTotal_AndNaNAwayFromZero()
+	{
+		Assert.AreEqual(0.5f, HpStripMath.PlayerShare(25, 25), Tol);
+		Assert.AreEqual(1f, HpStripMath.PlayerShare(3, 0), Tol);
+		Assert.AreEqual(0f, HpStripMath.PlayerShare(0, 20), Tol);
+		Assert.AreEqual(25f / 55f, HpStripMath.PlayerShare(25, 30), Tol);
+		Assert.IsTrue(float.IsNaN(HpStripMath.PlayerShare(0, 0)), "0/0 is no reading, never a 50/50");
+	}
+
+	[Test]
+	public void TravelProgress_ReadsOnePagePerRigPage_AndKeepsOvershoot()
+	{
+		Assert.AreEqual(0f, HpStripMath.TravelProgress(SelectionY, SelectionY, PageH), Tol);
+		Assert.AreEqual(0.5f, HpStripMath.TravelProgress(SelectionY + PageH * 0.5f, SelectionY, PageH), Tol);
+		Assert.AreEqual(1f, HpStripMath.TravelProgress(CombatY, SelectionY, PageH), Tol);
+		// The shared OutBack ease lands past the target; the sweep must follow it.
+		Assert.AreEqual(1.1f, HpStripMath.TravelProgress(CombatY + PageH * 0.1f, SelectionY, PageH), Tol);
+	}
+
+	[Test]
+	public void Sweep_SelectionToCombat_RisesFromTheBottomEdgeToTheMiddle()
+	{
+		float from = HpStripMath.PageTopY(ShopY, PageH);
+		float to = HpStripMath.BoundaryY(CombatY, PageH, 0.5f);
+		Assert.AreEqual(6.06f, from, Tol, "sweep starts on the shop top edge = selection viewport bottom");
+		Assert.AreEqual(24.24f, to, Tol);
+
+		// The rig travels one page (selection -> combat) while the split travels 1.5 pages:
+		// on screen that is bottom edge -> middle.
+		Assert.AreEqual(6.06f, HpStripMath.SweepY(from, to, 0f), Tol);
+		Assert.AreEqual(15.15f, HpStripMath.SweepY(from, to, 0.5f), Tol);
+		Assert.AreEqual(24.24f, HpStripMath.SweepY(from, to, 1f), Tol);
+		Assert.AreEqual(0f, BoundaryOnScreen(HpStripMath.SweepY(from, to, 0f), SelectionY), Tol);
+		Assert.AreEqual(3.03f, BoundaryOnScreen(HpStripMath.SweepY(from, to, 0.5f), SelectionY + PageH * 0.5f), Tol);
+		Assert.AreEqual(6.06f, BoundaryOnScreen(HpStripMath.SweepY(from, to, 1f), CombatY), Tol);
+	}
+
+	[Test]
+	public void Sweep_AtThePick_MatchesTheSelectionDwellLook()
+	{
+		// No jump at the pick: the dwell has the split at rest, and the sweep's first frame
+		// puts the boundary on the same world line - the viewport's bottom edge.
+		float rest = HpStripMath.PageTopY(ShopY, PageH);
+		Assert.AreEqual(rest, HpStripMath.SweepY(rest, HpStripMath.BoundaryY(CombatY, PageH, 0.5f), 0f), Tol);
+		Assert.AreEqual(0f, BoundaryOnScreen(rest, SelectionY), Tol);
+	}
+
+	[Test]
+	public void Sweep_Overshoot_PassesTheTargetAndReturns()
+	{
+		float from = HpStripMath.PageTopY(ShopY, PageH);
+		float to = HpStripMath.BoundaryY(CombatY, PageH, 0.5f);
+		float atTarget = BoundaryOnScreen(HpStripMath.SweepY(from, to, 1f), CombatY);
+		float atPeak = BoundaryOnScreen(HpStripMath.SweepY(from, to, 1.1f), CombatY + PageH * 0.1f);
+		Assert.Greater(atPeak, atTarget, "the boundary overshoots past the middle with the camera");
+		Assert.Less(atPeak, PageH, "and stays on screen at the peak");
+	}
+
+	[Test]
+	public void Sweep_DirectShopToCombat_DescendsFromTheTopEdgeToTheMiddle()
+	{
+		// Legacy two-page topology (selection page disabled): combat sits one page above the
+		// shop and the sweep halves it - red comes DOWN from the top edge.
+		float combatY = ShopY + PageH;
+		float from = HpStripMath.PageTopY(ShopY, PageH);
+		float to = HpStripMath.BoundaryY(combatY, PageH, 0.5f);
+		Assert.AreEqual(12.12f, to, Tol);
+		Assert.AreEqual(12.12f, BoundaryOnScreen(HpStripMath.SweepY(from, to, 0f), ShopY), Tol);
+		Assert.AreEqual(9.09f, BoundaryOnScreen(HpStripMath.SweepY(from, to, 0.5f), ShopY + PageH * 0.5f), Tol);
+		Assert.AreEqual(6.06f, BoundaryOnScreen(HpStripMath.SweepY(from, to, 1f), combatY), Tol);
+	}
+
+	[Test]
+	public void RestSplit_ShopIsAllPlayer_SelectionPageIsAllEnemy()
+	{
+		// R1 + R2: one split on the shop top edge gives both pages their color with no
+		// second value and no animation code - leg1's camera travel reveals the red.
+		float rest = HpStripMath.PageTopY(ShopY, PageH);
+		foreach (float y in new[] { -6.06f, 0f, 6.06f - 1e-3f })
+		{
+			Assert.IsFalse(HpStripMath.IsEnemyRegion(y, rest), $"shop y={y} must stay player");
+		}
+		foreach (float y in new[] { 6.06f, 12.12f, 18.18f, 24.24f })
+		{
+			Assert.IsTrue(HpStripMath.IsEnemyRegion(y, rest), $"y={y} at or above the rest split must be enemy");
+		}
+	}
+
+	[Test]
+	public void AfterTheSweep_SelectionSlotIsAllPlayer_WhateverTheShare()
+	{
+		// R7/R8: once the boundary is on the combat page, the selection slot below it is player
+		// for every final ratio - so the return never passes a red page.
+		foreach (float share in new[] { 0f, 0.3f, 0.5f, 1f })
+		{
+			float boundary = HpStripMath.BoundaryY(CombatY, PageH, share);
+			Assert.IsFalse(HpStripMath.IsEnemyRegion(6.06f, boundary), $"share {share}");
+			Assert.IsFalse(HpStripMath.IsEnemyRegion(12.12f, boundary), $"share {share}");
+			Assert.IsFalse(HpStripMath.IsEnemyRegion(18.18f - 1e-3f, boundary), $"share {share}");
+		}
+	}
+
+	[Test]
+	public void Return_BoundaryStaysAboveTheViewportUntilTheShopResets()
+	{
+		// Result keeps the final ratio (R6); the reset happens on a settled shop, where the
+		// stale boundary is already off-screen - so the swap is never seen.
+		foreach (float share in new[] { 0f, 0.2f, 0.5f, 1f })
+		{
+			float boundary = HpStripMath.BoundaryY(CombatY, PageH, share);
+			float atSelection = BoundaryOnScreen(boundary, SelectionY);
+			Assert.GreaterOrEqual(atSelection, PageH - Tol, $"share {share}: viewport fully on the selection slot");
+			Assert.Greater(BoundaryOnScreen(boundary, ShopY), PageH, $"share {share}: shop landing");
+		}
+	}
+
+	[Test]
+	public void IsEnemyRegion_IsAtOrAboveTheSplit()
+	{
+		Assert.IsTrue(HpStripMath.IsEnemyRegion(24.24f, 24.24f));
+		Assert.IsTrue(HpStripMath.IsEnemyRegion(30f, 24.24f));
+		Assert.IsFalse(HpStripMath.IsEnemyRegion(24.23f, 24.24f));
+	}
+
+	[Test]
+	public void SheetSortingOrder_SitsBelowTheGlobalCanvas()
+	{
+		// The Global Canvas is -1; an order-0 sheet with alpha-1 output draws after it and
+		// covers it - the bug this strip replaces.
+		Assert.Less(HpStripMath.SheetSortingOrder, -1);
+	}
+
+	private static float BoundaryOnScreen(float splitY, float rigY)
+	{
+		return HpStripMath.BoundaryScreenY(splitY, rigY, PageH);
+	}
+}

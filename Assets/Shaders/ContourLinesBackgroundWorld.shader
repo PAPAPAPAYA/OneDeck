@@ -6,7 +6,7 @@ Shader "Custom/ContourLinesBackgroundWorld"
 		_LineColor("Player Region Line Color", Color) = (0.2625, 0.3239, 0.3378, 1)
 		_RedColor("Enemy Region Background", Color) = (0.627451, 0.137255, 0.196078, 1)
 		_LineColorRed("Enemy Region Line Color", Color) = (0.345098, 0.075490, 0.107843, 1)
-		_SplitWorldY("Enemy Band Bottom World Y", Float) = 12.12
+		_SplitWorldY("Enemy Region Bottom World Y", Float) = 12.12
 		_WorldScale("Noise Cycles Per World Unit", Float) = 0.2475
 		_Levels("Contour Levels", Float) = 2
 		_LineWidth("Line Width", Float) = 2
@@ -139,10 +139,16 @@ Shader "Custom/ContourLinesBackgroundWorld"
 				float distToLine = frac(v);
 				float lineMask = 1.0 - smoothstep(0.0, fw * _LineWidth, distToLine);
 
-				// Enemy band: world Y above the split (combat page center, 50% — user ruling
-				// 2026-10-03). fwidth AA on the boundary keeps the edge clean under overshoot.
-				float aa = fwidth(input.positionWS.y);
-				float redMask = smoothstep(_SplitWorldY - aa, _SplitWorldY + aa, input.positionWS.y);
+				// Region model (plan-hp-strip-2026-12-13): the sheet IS the cross-page HP bar -
+				// enemy (red) at or above ONE world Y, player below it. World-locked, so the bar
+				// stays glued to page content while the camera travels. HpStripPresenter owns the
+				// value: the shop page's top edge at rest (shop all player, selection page all
+				// enemy), swept up to the combat page for the push-up, then the live HP boundary.
+				// Lines composite after the region color, so they stay visible on both sides.
+				// fwidth AA keeps the boundary clean while it moves and overshoots.
+				float y = input.positionWS.y;
+				float aa = fwidth(y);
+				float redMask = smoothstep(_SplitWorldY - aa, _SplitWorldY + aa, y);
 				float3 bg = lerp(_BgColor.rgb, _RedColor.rgb, redMask);
 				float3 lineCol = lerp(_LineColor.rgb, _LineColorRed.rgb, redMask);
 
