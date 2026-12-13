@@ -1,0 +1,70 @@
+using System;
+using UnityEngine;
+
+namespace DefaultNamespace.Managers
+{
+	[Serializable]
+	public class MetaRosterEntry
+	{
+		public string id;
+		public int cap;
+	}
+
+	/// <summary>
+	/// Tunable data for the outer loop (docs/OuterLoop_Design_Of_Record.md 4.6/5/6.2/8). Every number
+	/// the roll/XP layer reads lives here, never hardcoded - the caps are the user's "keep it adjustable"
+	/// requirement. The asset is Assets/SORefs/OuterLoop/MetaConfig.asset; tests build a default instance.
+	/// </summary>
+	[CreateAssetMenu(menuName = "OneDeck/Meta Config", fileName = "MetaConfig")]
+	public class MetaConfigSO : ScriptableObject
+	{
+		[Header("XP (economy doc 6.2)")]
+		public int winXp = 1;
+		public float lossXp = 0.25f;
+		public float slope = 0.5f;
+		[Tooltip("Graded XP: overflow wins (>= target + 2) / on target / below target.")]
+		public float gradeOverflow = 2f;
+		public float gradeOnTarget = 1f;
+		public float gradeBelow = 0.5f;
+
+		[Header("Offer row (economy doc 4.6)")]
+		public int rowWidth = 3;
+		public int rowWidthWide = 4;
+		public int wideRowFromGame = 8;
+		[Range(0f, 1f)] public float goldChance = 0.13f;
+		public int goldFromGame = 2;
+		[Range(0f, 1f)] public float directedChance = 0.75f;
+		public float directedPerTier = 0.125f;
+		public float directedCap = 1f;
+		[Tooltip("The meta pool opens strictly AFTER this many concluded runs (run > 10).")]
+		public int metaPoolFromGame = 10;
+
+		[Header("Meta supply (economy doc 8)")]
+		[Range(0f, 1f)] public float metaChancePerSlot = 0.10f;
+		public int metaCardsPerPack = 2;
+
+		[Header("Pack size by pick index")]
+		public int packSizeEarly = 2;
+		public int packSizeLate = 3;
+		public int earlyPickCount = 5;
+
+		[Header("Roster (14 slots in 6 kinds; labels live in the UI)")]
+		public MetaRosterEntry[] roster =
+		{
+			new MetaRosterEntry { id = "xp", cap = 2 },
+			new MetaRosterEntry { id = "dir", cap = 2 },
+			new MetaRosterEntry { id = "hp", cap = 3 },
+			new MetaRosterEntry { id = "funds", cap = 3 },
+			new MetaRosterEntry { id = "income", cap = 3 },
+			new MetaRosterEntry { id = "refresh", cap = 1 }
+		};
+
+		public int RosterCap(string id)
+		{
+			if (roster == null) return 0;
+			for (int i = 0; i < roster.Length; i++)
+				if (roster[i] != null && roster[i].id == id) return roster[i].cap;
+			return 0;
+		}
+	}
+}

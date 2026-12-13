@@ -17,6 +17,7 @@ public enum RngChannel
 	Target = 1, // effect target picks (ShuffleList default + scattered target rolls)
 	Shop = 2,   // shop board generation / half-price discount rolls (re-seeded per shop visit)
 	Setup = 3,  // out-of-combat picks: starting card / combat reward / default enemy pool
+	Meta = 4,   // outer-loop rolls (row / pack / meta pack); re-seeded per RUN END, never per combat
 }
 
 /// <summary>
@@ -29,7 +30,7 @@ public enum RngChannel
 /// </summary>
 public static class Rng
 {
-	private static readonly System.Random[] _channels = new System.Random[4];
+	private static readonly System.Random[] _channels = new System.Random[5];
 	private static bool _warnedUninitialized;
 
 	/// <summary>Seed of the current run. 0 = not generated yet (auto-generates lazily).</summary>
@@ -50,6 +51,10 @@ public static class Rng
 		// Per-visit Shop seeding (2026-12-06): drop the previous run's stream so an early
 		// reader cold-starts from the new run seed instead of continuing the old stream.
 		_channels[(int)RngChannel.Shop] = null;
+
+		// Meta reseeds explicitly per run END (InitMeta); drop the old stream so a new run never
+		// continues it.
+		_channels[(int)RngChannel.Meta] = null;
 	}
 
 	/// <summary>
@@ -98,6 +103,16 @@ public static class Rng
 	}
 
 	/// <summary>
+	/// Re-seed the Meta channel at one run END. Rolls happen after the milestone counters advanced,
+	/// so a run-end with the same run seed replays the same rows.
+	/// </summary>
+	public static void InitMeta(int gamesAtRunEnd)
+	{
+		if (RunSeed == 0) NewRun();
+		SeedChannel(RngChannel.Meta, DeriveSubSeed(StableHash(RunSeed, gamesAtRunEnd), (int)RngChannel.Meta));
+	}
+
+	/// <summary>
 	/// The System.Random instance of a channel. Cold-start path (logic before any explicit init,
 	/// e.g. the first shop board of a fresh scene) derives everything from a fresh run seed:
 	/// Setup seeds inside NewRun; Deck/Target seed from ComputeCombatSeed(0); Shop cold-starts via
@@ -113,6 +128,7 @@ public static class Rng
 			if (_channels[i] == null)
 			{
 				if (channel == RngChannel.Shop) InitShop(ComputeCombatSeed(0));
+				else if (channel == RngChannel.Meta) InitMeta(0);
 				else InitCombat(ComputeCombatSeed(0));
 			}
 			if (_channels[i] == null)

@@ -28,6 +28,9 @@ public class PhaseManager : MonoBehaviour
 	[Tooltip("Concluded runs so far (the milestone counter G). resetOnStart must stay OFF.")]
 	public IntSO concludedRuns;
 
+	[Tooltip("Outer-loop knobs (docs/OuterLoop_Design_Of_Record.md 4.6/5/6.2/8). Null disables settlement.")]
+	public MetaConfigSO metaConfig;
+
 	[Header("Status Refs")]
 	public PlayerStatusSO playerStatusRef;
 	public PlayerStatusSO enemyStatusRef;
@@ -45,6 +48,9 @@ public class PhaseManager : MonoBehaviour
 	public IntSO hpMaxPurchaseBonusRef;
 
 	// Run-ending state
+	// Run-scoped loss tally for the outer-loop XP formula (economy doc 6.2). Reset in ResetRun.
+	private int _runLosses;
+
 	private bool _isRunEnded;
 	private string _endMessage = "";
 
@@ -227,6 +233,7 @@ public class PhaseManager : MonoBehaviour
 			{
 				_resultText = "LOSE";
 				hearts.value--;
+				_runLosses++;
 				DeckTester.me.deckBWins++;
 				DeckTester.me.currentSessionAmount++;
 				DeckTester.me.deckAHPs.Add(CombatManager.Me.ownerPlayerStatusRef.hp);
@@ -301,6 +308,8 @@ public class PhaseManager : MonoBehaviour
 					wins.value >= WinTargetForRun() ? RunRecorder.ResultVictory : RunRecorder.ResultDefeat,
 					sessionNum.value, hearts.value, CollectPlayerDeckTypeIDs());
 			}
+
+				SettleOuterLoopRunEnd();
 
 			// Shop stats commit moved here from ExitingShopPhase (upload gate): a visit
 			// only reaches the lifetime counters and the snapshot upload once its combat
@@ -458,6 +467,7 @@ public class PhaseManager : MonoBehaviour
 		var combatStartCardGiver = FindFirstObjectByType<CombatStartCardGiver>(FindObjectsInactive.Include);
 		combatStartCardGiver?.ResetTriggerState();
 
+		_runLosses = 0;
 		_isRunEnded = false;
 		_endMessage = "";
 
@@ -482,6 +492,28 @@ public class PhaseManager : MonoBehaviour
 	}
 
 	/// <summary>Player deck cardTypeIDs for the run_end final deck snapshot (plan §2.6).</summary>
+	/// <summary>
+	/// Plan A: settle the concluded run into the outer loop (XP -> picks -> auto-claim). The bypass
+	/// policy claims every granted pick because S1's settle mode does not exist yet; S1 will present
+	/// the same stored grants instead. Rolls read the NEW concluded-run count (the counter advanced
+	/// in the run-end check above).
+	/// </summary>
+	private void SettleOuterLoopRunEnd()
+	{
+		if (metaConfig == null) return;
+		var shop = ShopManager.me;
+		var pool = MetaPoolProvider.Build(shop != null ? shop.shopPoolRef : null);
+		if (pool.Count == 0) return;
+		Rng.InitMeta(ConcludedRuns);
+		var result = MetaSettleService.ApplyRunEnd(
+			MetaProgressStore.Current, pool, metaConfig,
+			wins != null ? wins.value : 0, _runLosses, WinTargetForRun(), ConcludedRuns,
+			Rng.Channel(RngChannel.Meta));
+		TestManager.Log("[MetaSettle] G" + ConcludedRuns + " xp=" + result.xp.ToString("0.##")
+			+ " picks=" + result.picksGranted + " cards=" + result.claimedCards.Count
+			+ " meta=[" + string.Join(",", result.claimedMeta) + "]");
+	}
+
 	private List<string> CollectPlayerDeckTypeIDs()
 	{
 		var ids = new List<string>();

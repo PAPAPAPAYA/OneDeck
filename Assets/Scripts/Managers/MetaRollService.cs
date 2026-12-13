@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DefaultNamespace.Managers
+{
+	/// <summary>One pullable card as the roll layer sees it (no Unity objects: pure input).</summary>
+	public sealed class MetaCardRef
+	{
+		public string TypeID;
+		public EnumStorage.Rarity Rarity;
+		public EnumStorage.Tag[] Tags = Array.Empty<EnumStorage.Tag>();
+		public bool IsCombat = true;
+		public bool IsUtility;
+	}
+
+	public enum MetaOfferKind
+	{
+		Directed,
+		Gold,
+		Mixed,
+		Meta
+	}
+
+	/// <summary>One slot of an offer row. DirectedKind indexes MetaRollService kinds; MetaIds lists roster ids.</summary>
+	public sealed class MetaOffer
+	{
+		public MetaOfferKind Kind;
+		public int DirectedKind = -1;
+		public readonly List<string> MetaIds = new List<string>();
+	}
+
+	/// <summary>
+	/// The outer loop's pure roll/XP layer (docs/OuterLoop_Design_Of_Record.md 4.6, 5, 6.2, 8).
+	/// Every knob comes from MetaConfigSO and the RNG from the caller, so the same state + seed always
+	/// produce the same row. No Unity objects and no side effects on progress.
+	/// </summary>
+	public static class MetaRollService
+	{
+		public const int KindReviveAwaken = 0;
+		public const int KindBelieverExile = 1;
+		public const int KindCurse = 2;
+		public const int KindGrave = 3;
+		public const int KindDeathRattle = 4;
+		public const int KindEnhance = 5;
+		public const int KindEnhanceReaction = 6;
+		public const int KindMultiAttack = 7;
+		public const int KindPassive = 8;
+		public const int KindUtility = 9;
+		public const int KindCount = 10;
+
+		// ---------------------------------------------------------------- XP (6.2)
+
+		public static int Need(int n, MetaConfigSO cfg)
+		{
+			return 1 + (int)Math.Floor(cfg.slope * (n - 1));
+		}
+
+		/// <summary>Cumulative XP needed to have been granted n picks.</summary>
+		public static int CumNeed(int n, MetaConfigSO cfg)
+		{
+			int total = 0;
+			for (int i = 1; i <= n; i++) total += Need(i, cfg);
+			return total;
+		}
+
+		/// <summary>Run XP: wins x winXp x the XP-upgrade multiplier + losses x lossXp, graded by performance.</summary>
+		public static float RunXp(int wins, int losses, int target, MetaProgress progress, MetaConfigSO cfg)
+		{
+			float mult = 1f + 0.5f * progress.MetaTier("xp");
+			float xp = wins * cfg.winXp * mult + losses * cfg.lossXp;
+			float grade = wins >= target + 2 ? cfg.gradeOverflow : (wins >= target ? cfg.gradeOnTarget : cfg.gradeBelow);
+			return xp * grade;
+		}
+
+		/// <summary>How many picks a run-end grants: one per threshold the new career total crosses.</summary>
+		public static int PicksCrossed(float careerXpAfter, int grantedBefore, MetaConfigSO cfg)
+		{
+			int n = grantedBefore;
+			int crossed = 0;
+			while (careerXpAfter >= CumNeed(n + 1, cfg)) { n++; crossed++; }
+			return crossed;
+		}
+
+		// ---------------------------------------------------------------- row (4.6)
+
+		public static int RowWidth(int games, MetaConfigSO cfg)
+		{
+			return games >= cfg.wideRowFromGame ? cfg.rowWidthWide : cfg.rowWidth;
+		}
+
+		public static float DirectedP(MetaProgress progress, MetaConfigSO cfg)
+		{
+			return Mathf.Min(cfg.directedCap, cfg.directedChance + cfg.directedPerTier * progress.MetaTier("dir"));
+		}
+
+		public static bool GoldLive(int games, MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg)
+		{
+			if (games < cfg.goldFromGame) return false;
+			for (int i = 0; i < pool.Count; i++)
+			{
+				var c = pool[i];
+				if (c.Rarity == EnumStorage.Rarity.Rare && !progress.owned.Contains(c.TypeID)) return true;
+			}
+			return false;
+		}
+
+		/// <summary>Meta offers open strictly AFTER `metaPoolFromGame` concluded runs (run > 10).</summary>
+		public static bool MetaPoolOpen(int games, MetaConfigSO cfg)
+		{
+			return games > cfg.metaPoolFromGame;
+		}
+
+		public static int PackSize(int pickIndex, MetaConfigSO cfg)
+		{
+			return pickIndex <= cfg.earlyPickCount ? cfg.packSizeEarly : cfg.packSizeLate;
+		}
+
+		/// <summary>Kind membership: family lanes are tag unions; mechanic kinds are combat-only; utility is its own kind.</summary>
+		public static bool KindMatches(int kind, MetaCardRef card)
+		{
+			switch (kind)
+			{
+				case KindReviveAwaken: return Has(card, EnumStorage.Tag.Revive) || Has(card, EnumStorage.Tag.Awaken);
+				case KindBelieverExile: return Has(card, EnumStorage.Tag.Believer) || Has(card, EnumStorage.Tag.Exile);
+				case KindCurse: return Has(card, EnumStorage.Tag.Curse);
+				case KindGrave: return Has(card, EnumStorage.Tag.Bury);
+				case KindDeathRattle: return card.IsCombat && Has(card, EnumStorage.Tag.DeathRattle);
+				case KindEnhance: return card.IsCombat && Has(card, EnumStorage.Tag.Enhance);
+				case KindEnhanceReaction: return card.IsCombat && Has(card, EnumStorage.Tag.EnhanceReaction);
+				case KindMultiAttack: return card.IsCombat && Has(card, EnumStorage.Tag.MultiAttack);
+				case KindPassive: return card.IsCombat && !card.IsUtility && Has(card, EnumStorage.Tag.Passive);
+				case KindUtility: return card.IsUtility;
+				default: return false;
+			}
+		}
+
+		private static bool Has(MetaCardRef card, EnumStorage.Tag tag)
+		{
+			if (card.Tags == null) return false;
+			for (int i = 0; i < card.Tags.Length; i++) if (card.Tags[i] == tag) return true;
+			return false;
+		}
+
+		/// <summary>Kinds that still hold an unowned card (4.3: an exhausted kind is never rolled).</summary>
+		public static List<int> AvailableKinds(MetaProgress progress, List<MetaCardRef> pool)
+		{
+			var result = new List<int>();
+			for (int kind = 0; kind < KindCount; kind++)
+			{
+				for (int i = 0; i < pool.Count; i++)
+				{
+					var c = pool[i];
+					if (progress.owned.Contains(c.TypeID)) continue;
+					if (KindMatches(kind, c)) { result.Add(kind); break; }
+				}
+			}
+			return result;
+		}
+
+		/// <summary>One fresh row: meta packs at 10%/slot, else gold (q, one per row), else directed (p), else mixed.</summary>
+		public static List<MetaOffer> RollRow(MetaProgress progress, List<MetaCardRef> pool, int games, System.Random rng, MetaConfigSO cfg)
+		{
+			var row = new List<MetaOffer>();
+			var usedKinds = new HashSet<int>();
+			bool goldUsed = false;
+			int width = RowWidth(games, cfg);
+			for (int i = 0; i < width; i++)
+			{
+				if (MetaPoolOpen(games, cfg) && rng.NextDouble() < cfg.metaChancePerSlot)
+				{
+					var meta = RollMetaPack(progress, cfg);
+					if (meta.Count > 0)
+					{
+						var offer = new MetaOffer { Kind = MetaOfferKind.Meta };
+						offer.MetaIds.AddRange(meta);
+						row.Add(offer);
+						continue;
+					}
+				}
+				double r = rng.NextDouble();
+				float gold = GoldLive(games, progress, pool, cfg) ? cfg.goldChance : 0f;
+				if (!goldUsed && gold > 0f && r < gold)
+				{
+					row.Add(new MetaOffer { Kind = MetaOfferKind.Gold });
+					goldUsed = true;
+					continue;
+				}
+				float directed = Mathf.Min(DirectedP(progress, cfg), 1f - gold);
+				if (r < gold + directed)
+				{
+					var kinds = new List<int>();
+					foreach (int k in AvailableKinds(progress, pool)) if (!usedKinds.Contains(k)) kinds.Add(k);
+					if (kinds.Count > 0)
+					{
+						int kind = kinds[rng.Next(kinds.Count)];
+						usedKinds.Add(kind);
+						row.Add(new MetaOffer { Kind = MetaOfferKind.Directed, DirectedKind = kind });
+						continue;
+					}
+				}
+				row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+			}
+			return row;
+		}
+
+		/// <summary>A meta pack: up to metaCardsPerPack roster ids in config order, skipping capped kinds.</summary>
+		public static List<string> RollMetaPack(MetaProgress progress, MetaConfigSO cfg)
+		{
+			var ids = new List<string>();
+			if (cfg.roster == null) return ids;
+			for (int i = 0; i < cfg.roster.Length && ids.Count < cfg.metaCardsPerPack; i++)
+			{
+				var entry = cfg.roster[i];
+				if (entry == null) continue;
+				if (progress.MetaTier(entry.id) < entry.cap) ids.Add(entry.id);
+			}
+			return ids;
+		}
+
+		/// <summary>
+		/// Pack contents, materialized at CLAIM time against the then-current unowned set (4.4).
+		/// claimedThisRunEnd excludes cards already taken by earlier picks of the same run-end.
+		/// Meta offers return their roster ids and claim nothing from the pool.
+		/// </summary>
+		public static List<string> Materialize(MetaOffer offer, MetaProgress progress, List<MetaCardRef> pool,
+			int pickIndex, System.Random rng, HashSet<string> claimedThisRunEnd, MetaConfigSO cfg)
+		{
+			var picked = new List<string>();
+			if (offer.Kind == MetaOfferKind.Meta)
+			{
+				picked.AddRange(offer.MetaIds);
+				return picked;
+			}
+
+			int size = PackSize(pickIndex, cfg);
+			var unowned = new List<MetaCardRef>();
+			for (int i = 0; i < pool.Count; i++)
+			{
+				var c = pool[i];
+				if (progress.owned.Contains(c.TypeID)) continue;
+				if (claimedThisRunEnd != null && claimedThisRunEnd.Contains(c.TypeID)) continue;
+				unowned.Add(c);
+			}
+
+			if (offer.Kind == MetaOfferKind.Gold)
+			{
+				var rares = new List<MetaCardRef>();
+				for (int i = 0; i < unowned.Count; i++)
+					if (unowned[i].Rarity == EnumStorage.Rarity.Rare) rares.Add(unowned[i]);
+				if (rares.Count > 0)
+				{
+					var pick = rares[rng.Next(rares.Count)];
+					picked.Add(pick.TypeID);
+					unowned.Remove(pick);
+				}
+			}
+			else if (offer.Kind == MetaOfferKind.Directed)
+			{
+				var kindPool = new List<MetaCardRef>();
+				for (int i = 0; i < unowned.Count; i++)
+					if (KindMatches(offer.DirectedKind, unowned[i])) kindPool.Add(unowned[i]);
+				if (kindPool.Count > 0)
+				{
+					var pick = kindPool[rng.Next(kindPool.Count)];
+					picked.Add(pick.TypeID);
+					unowned.Remove(pick);
+				}
+			}
+
+			// Fill the remaining slots from ALL unowned (uniform), never repeating inside the pack.
+			while (picked.Count < size && unowned.Count > 0)
+			{
+				var pick = unowned[rng.Next(unowned.Count)];
+				picked.Add(pick.TypeID);
+				unowned.Remove(pick);
+			}
+			return picked;
+		}
+	}
+}

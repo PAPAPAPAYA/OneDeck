@@ -377,11 +377,19 @@ report only (`RunRecorder.CloseRun` result = target met, else defeat); `IsRunEnd
 Evidence: `RunShapeTests` (5) + `PhaseManagerOutcomeTests` (5) green; full EditMode 990 = 989/0/1
 (the skip is the pre-existing RecorderAnimationPlayer ignore).
 
-A - S5 economy core (pure, headless-testable): `MetaRollService` + `RngChannel.Meta` + the XP /
-`need(n)` / grant logic at the `RunRecorder.CloseRun` seam + bypass auto-claim. Row grammar, pack
-rule, gold pack and the 14-slot roster are read from the design of record; the roster caps live in a
-config asset (tunable data). Exit: `MetaRollServiceTests` + `MetaRosterTests` green; a simulated full
-run grants and consumes each pick exactly once with NO UI.
+A - S5 economy core (pure, headless-testable) - DONE 2026-12-13:
+- `RngChannel.Meta` (+ `Rng.InitMeta(games)` reseeded per run END, dropped on `NewRun`).
+- `MetaRollService` (pure: XP/`need(n)`/grants, row grammar, pack rule, gold pack, 14-slot roster) and
+  `MetaConfigSO` (every knob + roster caps; asset `Assets/SORefs/OuterLoop/MetaConfig.asset`).
+- `MetaProgress` + `MetaProgressStore` (in-memory; persistence is step C).
+- Run-end seam `PhaseManager.SettleOuterLoopRunEnd()` after `CloseRun`: XP -> thresholds -> picks ->
+  AUTO-CLAIM (the bypass policy; S1 will present the same grants). The pool comes from
+  `ShopManager.shopPoolRef` via `MetaPoolProvider` (cached).
+- Evidence: `MetaRollServiceTests` (13) + `MetaRosterTests` (7) + `MetaSettleServiceTests` (6) green,
+  including three consecutive run-ends consuming every granted pick exactly once; full EditMode
+  1028 = 1027 passed / 0 failed / 1 skipped (pre-existing ignore).
+- Known until C: the store is process-local and `ConcludedRunsRef` does not persist, so a fresh client
+  restarts at G0 / 0 XP.
 
 B - unlock set + shop filter (the design's hard rule, economy doc 11): the unlocked-set query API
 (cached mirror of `player_unlocks`), the `ShopPoolRef ∩ unlocked` filter at the `GenerateBoard` call
