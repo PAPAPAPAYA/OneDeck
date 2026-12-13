@@ -447,8 +447,15 @@ public class ShopManager : MonoBehaviour
 	/// </summary>
 	public void RebuildShelfAfterSettle()
 	{
+		// ResetRun already replaced the deck/slots with their defaults: recompute the utility bonus
+		// from the NEW deck before rolling, and respawn the deck band (cards + empty slots) with it.
+		RefreshUtilityBonus();
 		GenerateShopItems();
 		ApplyBoardDiscount();
+		ShopUXManager.Instance?.InstantiatePlayerDeckPhysCards();
+		// The scene's onEnterShopPhase spawn is the only shelf spawn; a settle exit happens
+		// outside that event, so spawn the new board's visuals here (same call the entry uses).
+		ShopUXManager.Instance?.InstantiateShopPhysCards();
 		ShopSectionPanels.RefreshIfActive();
 		ShopChrome.ShowIfActive();
 	}
@@ -486,9 +493,11 @@ public class ShopManager : MonoBehaviour
 
 	private void GenerateShopItems()
 	{
+		// Clear first: the scene's onEnterShopPhase calls InstantiateShopPhysCards right after
+		// EnterShop, so a suppressed board must leave an empty list or the previous shelf spawns.
+		currentShopItemDeckRef.deck.Clear();
 		// Settle mode is a presentation state of this page: no board while it is active (plan S1).
 		if (ShopSettleMode.Active) return;
-		currentShopItemDeckRef.deck.Clear();
 		_boardsGeneratedThisVisit++;
 		int boardIndex = _boardsGeneratedThisVisit - 1;
 

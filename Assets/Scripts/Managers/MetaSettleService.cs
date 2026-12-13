@@ -65,16 +65,18 @@ namespace DefaultNamespace.Managers
 
 			int granted = MetaRollService.PicksCrossed(progress.careerXp, progress.picksGranted, cfg);
 			result.picksGranted = granted;
-			if (granted <= 0) return result;
 
 			int firstPickIndex = progress.picksGranted + 1;
 			progress.picksGranted += granted;
 
+			// The stored session is what defers PhaseManager.ResetRun to the settle mode's exit, so
+			// it must exist even with ZERO granted picks (a no-pack run end still resets the run).
 			if (!autoClaim)
 			{
 				result.session = BeginSession(progress, pool, cfg, games, rng, firstPickIndex, granted, result.xp);
 				return result;
 			}
+			if (granted <= 0) return result;
 
 			var claimedThisRunEnd = new HashSet<string>();
 			for (int i = 0; i < granted; i++)

@@ -80,6 +80,22 @@ public class ShopChrome : MonoBehaviour
 	}
 
 	/// <summary>
+	/// The page's 离开商店 PhysButton (settle mode disables it for the whole mode, plan S1). Resolved
+	/// through the authored HudActionBinding, so a prefab rename never breaks the lookup.
+	/// </summary>
+	public static PhysButton FindLeaveShopButton()
+	{
+		if (_page == null) return null;
+		var bindings = _page.GetComponentsInChildren<HudActionBinding>(true);
+		for (int i = 0; i < bindings.Length; i++)
+		{
+			if (bindings[i] != null && bindings[i].key == HudActionBinding.ActionKey.LeaveShop)
+				return bindings[i].button;
+		}
+		return null;
+	}
+
+	/// <summary>
 	/// Builds the chrome once (idempotent) from the authored page prefab; shows it when
 	/// the game is already in Shop phase (the enter-shop UnityEvent may fire before
 	/// ShopUXManager.Start).

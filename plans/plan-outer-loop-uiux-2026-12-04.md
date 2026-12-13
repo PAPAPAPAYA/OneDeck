@@ -452,11 +452,36 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
   `ShouldDeferResetToSettleMode` (equal to the activation predicate) + public `ResetRunForNewRun()`;
   `AdvanceFromResultToShop` skips the inline reset when deferring. Evidence: `ShopSettleModeTests`
   (3, incl. the predicate-equality sweep); full EditMode 1073 = 1072/0/1.
-- E2b TODO (visual layer, replaces E2a's overlay internals without touching the seams):
-  `SettlePackStack.prefab` card-back stacks + the shared spread/flip reveal (`CardPhysObjScript`, the
-  升级 pack is the same 2-card flip), LV chip + XP bar + 卡包 panel through `ShopSectionPanels`,
-  no-pack state, graduation memorial screen, 离开商店 denial for the whole mode (`ShopInputGate`).
+- E2b DONE 2026-12-13 (the visual layer; seams untouched):
+  - `ShopSettleMode` is now a world-space stage (`ShopSettleFlipCard` handles one flip): a dim
+    covering the page below the chrome band, a 卡包 panel with header + HP-pill counter, the LV chip
+    + XP bar row, and the pack row. Packs are `PhysButton`s over sliced card backs (depth = pack size,
+    or the 升级 pack's roster cards), label = kind name / 随机 / ✦✦✦ / 升级, hover swaps it to 选择.
+  - Press = claim (seams unchanged): the claimed cards fly out of the pack, spread face-down at 1.05x,
+    click each to flip on the shared `CardPhysObjScript` squash flip (roster tiers flip as runtime
+    tiles), [确认] is gated on all-flipped and flies the spread to the ❚❚ corner -> next pick.
+  - No-pack state (0 granted picks: 本局无卡包 + XP + 距下一卡包) and the graduation memorial
+    (所有卡池耗尽 + roster tiers) both end with [确认] -> Exit.
+  - 离开商店 is disabled for the whole mode (resolved through the authored `HudActionBinding`, so a
+    prefab rename cannot break it). Deviation from the S1 note: `ShopInputGate` is blocked only for
+    the 0.45 s pack->spread flight, because `PhysButton` itself consults the gate - blocking the whole
+    reveal would also swallow the [确认]. The exit denial covers the mode instead.
+  - Three E2a holes found while wiring the visuals: (1) a ZERO-grant run end stored no session, so
+    `ShouldDeferReset` skipped `ResetRun` and nothing ever ran it - `ApplyRunEnd(!autoClaim)` now
+    always hands a session over; (2) `GenerateShopItems` early-returned before clearing the board
+    list, so the scene's `onEnterShopPhase` spawn re-created the PREVIOUS shelf under the stage -
+    the list is cleared first; (3) the exit path spawned no shelf and no deck band -
+    `RebuildShelfAfterSettle` now recomputes the utility bonus, regenerates the board and respawns
+    both the deck band and the shelf.
+  - Evidence: `ShopSettleModeTests` 8 (labels / pack depth / counter+LV / XP bar / panel width) +
+    `MetaSettleSessionTests` 8 (zero-grant session); targeted 36/36; full EditMode
+    **1079 = 1078 passed / 0 failed / 1 skipped**. Play walk still pending (flag stays OFF).
 - E3 TODO: terminal Result button routes into the mode; S4 chips recompute twice per settle visit.
+- E4 TODO (found in E2b): the hp / funds / income / refresh meta tiers are GRANTED but no logic
+  consumes them yet (`MetaTier` reads exist only for xp and dir). S6 lists the wiring: HP+ feeds
+  `UtilityShopBonus.ComputeHpMax`, funds+ lands after `purseRef.ResetToDefault()`, income+ feeds
+  `ComputePayday`, refresh re-rolls + re-persists the row - all four are still unwired, so those
+  packs currently buy nothing measurable.
 - Exit for the whole step: `ShopSettleModeTests` green + a Play walk.
 
 F - S3 settings modal + 图鉴: ESC interception, ❚❚ wiring, 音量 / 全屏 / 退出游戏确认 / 弃局确认,

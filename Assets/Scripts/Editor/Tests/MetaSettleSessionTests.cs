@@ -132,6 +132,20 @@ public class MetaSettleSessionTests
 	}
 
 	[Test]
+	public void NoPackRunEnd_StillLeavesASession_SoTheResetIsDeferredExactlyOnce()
+	{
+		// 0 wins -> 0 XP -> 0 picks. The session is what defers ResetRun to the settle mode's exit,
+		// so a zero-grant run end must still hand one over (the "no pack" state presents it).
+		var result = MetaSettleService.ApplyRunEnd(p, pool, cfg, 0, 0, 2, 3, new System.Random(41), false);
+		Assert.AreEqual(0, result.picksGranted);
+		Assert.IsNotNull(result.session);
+		Assert.AreEqual(0, result.session.Picks.Count);
+		Assert.IsTrue(result.session.AllClaimed);
+		Assert.AreSame(result.session, MetaProgressStore.PendingSettlement);
+		Assert.IsEmpty(MetaSettleService.ClaimPick(result.session, p, pool, cfg, 0, new System.Random(42)));
+	}
+
+	[Test]
 	public void ClaimedCards_DoNotRepeatAcrossPicks()
 	{
 		var session = Defer(11, 36).session;
