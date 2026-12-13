@@ -78,7 +78,22 @@ CREATE TABLE IF NOT EXISTS players (
 	player_id TEXT PRIMARY KEY,
 	username TEXT NOT NULL,
 	username_norm TEXT NOT NULL UNIQUE,
+	-- Account-level counters (2026-12-13 matching plan): games_played feeds the maturity
+	-- filter, attack_wins the visible showcase band. Neither resets per game version.
+	games_played INTEGER NOT NULL DEFAULT 0,
+	attack_wins INTEGER NOT NULL DEFAULT 0,
 	created_at TEXT NOT NULL
+);
+
+-- Hidden rating (plan-pvp-strength-matching-2026-12-13). Version-scoped: a content bump
+-- re-enters placement instead of carrying a stale skill estimate across card changes.
+CREATE TABLE IF NOT EXISTS player_ratings (
+	player_id TEXT NOT NULL,
+	game_version TEXT NOT NULL,
+	mmr INTEGER NOT NULL DEFAULT 1000,
+	mmr_games INTEGER NOT NULL DEFAULT 0,
+	updated_at TEXT NOT NULL,
+	PRIMARY KEY (player_id, game_version)
 );
 
 CREATE TABLE IF NOT EXISTS decks (
@@ -90,6 +105,10 @@ CREATE TABLE IF NOT EXISTS decks (
 	hp_max INTEGER NOT NULL DEFAULT 0,
 	win_amount INTEGER NOT NULL DEFAULT 0,
 	heart_left INTEGER NOT NULL DEFAULT 0,
+	-- Upload-time rating snapshot. Nullable so pre-matching rows stay identifiable and the
+	-- backfill can fill them; the API falls back to 1000 / 0 when NULL.
+	uploader_mmr INTEGER,
+	uploader_games INTEGER,
 	card_type_ids TEXT NOT NULL,
 	defense_wins INTEGER NOT NULL DEFAULT 0,
 	defense_losses INTEGER NOT NULL DEFAULT 0,
@@ -116,6 +135,16 @@ CREATE TABLE IF NOT EXISTS match_reports (
 	draw_kind TEXT NOT NULL DEFAULT '',
 	owner_hp INTEGER,
 	enemy_hp INTEGER,
+	-- Matching audit (2026-12-13): the rating before/after, the opponent deck's upload-time
+	-- rating, the intended target, the picked slate slot and the bounty the client paid.
+	-- Legacy clients leave the optional fields NULL and the rating still updates.
+	player_mmr_before INTEGER,
+	player_mmr_after INTEGER,
+	opponent_rating INTEGER,
+	target_rating INTEGER,
+	pick_slot INTEGER,
+	bounty INTEGER,
+	offered_deck_ids TEXT NOT NULL DEFAULT '[]',
 	created_at TEXT NOT NULL
 );
 
@@ -262,6 +291,38 @@ CREATE TABLE IF NOT EXISTS combos (
 	retired_at TEXT,
 	retired_reason TEXT NOT NULL DEFAULT ''
 );
+
+-- Outer loop state (docs/OuterLoop_Design_Of_Record.md 12). v1 is client-authoritative:
+-- the client rolls pack contents and commits through the outbox; open_id makes a commit
+-- idempotent and the merge is monotonic (xp / tier / unlock never regress).
+CREATE TABLE IF NOT EXISTS player_unlocks (
+	player_id TEXT NOT NULL,
+	card_type_id TEXT NOT NULL,
+	source TEXT NOT NULL DEFAULT '',
+	granted_at TEXT NOT NULL,
+	PRIMARY KEY (player_id, card_type_id)
+);
+CREATE TABLE IF NOT EXISTS player_meta (
+	player_id TEXT NOT NULL,
+	key TEXT NOT NULL,
+	tier INTEGER NOT NULL DEFAULT 0,
+	updated_at TEXT NOT NULL,
+	PRIMARY KEY (player_id, key)
+);
+CREATE TABLE IF NOT EXISTS player_xp (
+	player_id TEXT PRIMARY KEY,
+	xp REAL NOT NULL DEFAULT 0,
+	picks_granted INTEGER NOT NULL DEFAULT 0,
+	legacy_migrated INTEGER NOT NULL DEFAULT 0,
+	updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pack_opens (
+	player_id TEXT NOT NULL,
+	open_id TEXT NOT NULL,
+	payload TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	PRIMARY KEY (player_id, open_id)
+);
 `);
 
 // S0 (2026-09-04): migrate dbs created before the new columns (e.g. the live ECS db).
@@ -306,6 +367,21 @@ ensureColumn('decks', "flag_reason TEXT NOT NULL DEFAULT ''");
 ensureColumn('decks', 'flagged_at TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS idx_decks_fingerprint ON decks(fingerprint)');
 
+// Matching (plan-pvp-strength-matching-2026-12-13 S1). decks.uploader_mmr/uploader_games stay
+// nullable on purpose: NULL marks a pre-matching upload, which is exactly what the backfill
+// script rewrites. player_ratings itself is created in the CREATE TABLE block above.
+ensureColumn('players', 'games_played INTEGER NOT NULL DEFAULT 0');
+ensureColumn('players', 'attack_wins INTEGER NOT NULL DEFAULT 0');
+ensureColumn('decks', 'uploader_mmr INTEGER');
+ensureColumn('decks', 'uploader_games INTEGER');
+ensureColumn('match_reports', 'player_mmr_before INTEGER');
+ensureColumn('match_reports', 'player_mmr_after INTEGER');
+ensureColumn('match_reports', 'opponent_rating INTEGER');
+ensureColumn('match_reports', 'target_rating INTEGER');
+ensureColumn('match_reports', 'pick_slot INTEGER');
+ensureColumn('match_reports', 'bounty INTEGER');
+ensureColumn('match_reports', "offered_deck_ids TEXT NOT NULL DEFAULT '[]'");
+
 // Backfill: rows that predate the fingerprint column cannot be matched by a report until they
 // have one. Cheap (decks are few) and idempotent, so it runs on every boot over the leftovers.
 {
@@ -333,11 +409,19 @@ const stmts = {
 	playerById: db.prepare('SELECT * FROM players WHERE player_id = ?'),
 	playerByName: db.prepare('SELECT * FROM players WHERE username_norm = ?'),
 	insertPlayer: db.prepare('INSERT INTO players (player_id, username, username_norm, created_at) VALUES (?, ?, ?, ?)'),
+	playerRating: db.prepare('SELECT * FROM player_ratings WHERE player_id = ? AND game_version = ?'),
+	upsertPlayerRating: db.prepare(`INSERT INTO player_ratings
+		(player_id, game_version, mmr, mmr_games, updated_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (player_id, game_version)
+		DO UPDATE SET mmr = excluded.mmr, mmr_games = excluded.mmr_games, updated_at = excluded.updated_at`),
+	bumpGamesPlayed: db.prepare('UPDATE players SET games_played = games_played + 1 WHERE player_id = ?'),
+	bumpAttackWins: db.prepare('UPDATE players SET attack_wins = attack_wins + 1 WHERE player_id = ?'),
 
 	insertDeck: db.prepare(`INSERT INTO decks
-		(player_id, username, game_version, session_num, hp_max, win_amount, heart_left, card_type_ids,
-		 fingerprint, flag, flag_reason, flagged_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		(player_id, username, game_version, session_num, hp_max, win_amount, heart_left,
+		 uploader_mmr, uploader_games, card_type_ids, fingerprint, flag, flag_reason, flagged_at, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 	deckById: db.prepare('SELECT * FROM decks WHERE deck_id = ?'),
 	decksByFingerprint: db.prepare('SELECT * FROM decks WHERE fingerprint = ? ORDER BY deck_id'),
 	// plan §20: flagged decks are never served. This is the single dequeue gate for ghosts.
@@ -395,8 +479,9 @@ const stmts = {
 		retired_reason = '', updated_at = ? WHERE combo_key = ?`),
 
 	insertReport: db.prepare(`INSERT OR IGNORE INTO match_reports
-		(report_id, player_id, opponent_deck_id, won, session_num, game_version, draw_kind, owner_hp, enemy_hp, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		(report_id, player_id, opponent_deck_id, won, session_num, game_version, draw_kind, owner_hp, enemy_hp,
+		 player_mmr_before, player_mmr_after, opponent_rating, target_rating, pick_slot, bounty, offered_deck_ids, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 
 	upsertSnapshot: db.prepare(`INSERT INTO stats_snapshots
 		(player_id, kind, game_version, card_type_id, session_num,
@@ -441,6 +526,27 @@ const stmts = {
 		ON CONFLICT (game_version, card_type_id)
 		DO UPDATE SET name = excluded.name, tags = excluded.tags,
 			rarity = excluded.rarity, cost = excluded.cost, updated_at = excluded.updated_at`),
+	metaXp: db.prepare('SELECT * FROM player_xp WHERE player_id = ?'),
+	upsertMetaXp: db.prepare(`INSERT INTO player_xp (player_id, xp, picks_granted, legacy_migrated, updated_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (player_id) DO UPDATE SET
+			xp = MAX(player_xp.xp, excluded.xp),
+			picks_granted = MAX(player_xp.picks_granted, excluded.picks_granted),
+			legacy_migrated = MAX(player_xp.legacy_migrated, excluded.legacy_migrated),
+			updated_at = excluded.updated_at`),
+	insertUnlock: db.prepare('INSERT OR IGNORE INTO player_unlocks (player_id, card_type_id, source, granted_at) VALUES (?, ?, ?, ?)'),
+	unlocksByPlayer: db.prepare('SELECT card_type_id FROM player_unlocks WHERE player_id = ? ORDER BY card_type_id'),
+	upsertMetaTier: db.prepare(`INSERT INTO player_meta (player_id, key, tier, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT (player_id, key) DO UPDATE SET tier = MAX(player_meta.tier, excluded.tier), updated_at = excluded.updated_at`),
+	metaTiersByPlayer: db.prepare('SELECT key, tier FROM player_meta WHERE player_id = ? ORDER BY key'),
+	insertPackOpen: db.prepare('INSERT OR IGNORE INTO pack_opens (player_id, open_id, payload, created_at) VALUES (?, ?, ?, ?)'),
+	packOpenById: db.prepare('SELECT 1 AS hit FROM pack_opens WHERE player_id = ? AND open_id = ?'),
+	countPlayerDecks: db.prepare('SELECT COUNT(*) AS n FROM decks WHERE player_id = ?'),
+	countPlayerRuns: db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player_id = ?'),
+	cardExists: db.prepare('SELECT 1 AS hit FROM card_catalog WHERE game_version = ? AND card_type_id = ?'),
+	catalogIdsForVersion: db.prepare('SELECT card_type_id FROM card_catalog WHERE game_version = ?'),
+	latestCatalogVersion: db.prepare('SELECT game_version FROM card_catalog ORDER BY updated_at DESC LIMIT 1'),
 };
 
 // ---------------------------------------------------------------------------
@@ -527,6 +633,39 @@ function deckFingerprint(cardTypeIds)
 	}
 	if (!Array.isArray(ids) || ids.length === 0) return '';
 	return crypto.createHash('sha256').update(ids.slice().sort().join('\u0001')).digest('hex').slice(0, 16);
+}
+
+// --- Matching (plan-pvp-strength-matching-2026-12-13) ---
+
+const MMR_ENTRY = 1000;
+const MMR_FLOOR = 100;
+const MMR_PLACEMENT_GAMES = 10;
+const MMR_K_PLACEMENT = 40;
+const MMR_K_SETTLED = 16;
+const MMR_MAX_DELTA = 40;
+
+function mmrExpected(self, opponent)
+{
+	return 1 / (1 + Math.pow(10, (opponent - self) / 400));
+}
+
+function mmrDelta(self, opponent, score, margin, games)
+{
+	const k = games < MMR_PLACEMENT_GAMES ? MMR_K_PLACEMENT : MMR_K_SETTLED;
+	const raw = Math.round(k * margin * (score - mmrExpected(self, opponent)));
+	return Math.max(-MMR_MAX_DELTA, Math.min(MMR_MAX_DELTA, raw));
+}
+
+// Margin factor: 0.5 + the winner's remaining HP fraction, clamped to [0.5, 1.5]. A draw has no
+// winner -> 1.0. A player win needs ownerHpMax (the S2 client sends it); a legacy report without
+// it scores 1.0, while a ghost win can use the deck's stored hp_max.
+function matchMargin(body, won, drawKind, deck)
+{
+	if (drawKind !== '') return 1;
+	const hp = won ? nullableInt(body.ownerHp) : nullableInt(body.enemyHp);
+	const hpMax = won ? toInt(body.ownerHpMax, 0, 9999, 0) : (deck.hp_max || 0);
+	if (hp === null || hp < 0 || hpMax <= 0) return 1;
+	return Math.min(1.5, Math.max(0.5, 0.5 + Math.min(1, hp / hpMax)));
 }
 
 // The only verdict that flags anything: the reporter's headless re-run proved the OPPONENT deck
@@ -722,9 +861,14 @@ app.post('/api/decks', (req, res) =>
 	// so re-uploading a proven-infinite deck cannot smuggle it back into the opponent pool.
 	const fingerprint = deckFingerprint(ids);
 	const known = fingerprint !== '' && stmts.fingerprintById.get(fingerprint) !== undefined;
+	// Upload-time strength snapshot (plan-pvp-strength-matching-2026-12-13 §3.2): the deck keeps
+	// the rating its builder had right now, so later rating changes never rewrite this deck.
+	const ratingRow = stmts.playerRating.get(player.player_id, req.body.gameVersion);
+	const uploaderMmr = ratingRow ? ratingRow.mmr : MMR_ENTRY;
+	const uploaderGames = player.games_played || 0;
 	const info = stmts.insertDeck.run(
 		player.player_id, player.username, req.body.gameVersion, sessionNum,
-		hpMax, winAmount, heartLeft, JSON.stringify(ids),
+		hpMax, winAmount, heartLeft, uploaderMmr, uploaderGames, JSON.stringify(ids),
 		fingerprint, known ? 1 : 0, known ? 'auto: flagged deck fingerprint (re-upload)' : '',
 		known ? nowIso() : null, nowIso());
 	return res.status(201).json({ deckId: Number(info.lastInsertRowid), flagged: known });
@@ -767,6 +911,11 @@ app.get('/api/decks/opponents', (req, res) =>
 				heartLeft: r.heart_left,
 				defenseWins: r.defense_wins,
 				defenseLosses: r.defense_losses,
+				// Matching metadata (S1 dark data; the S2 client consumes it). NULL pre-matching
+				// rows fall back to the entry values so old clients and legacy decks keep working.
+				rating: r.uploader_mmr !== null ? r.uploader_mmr : MMR_ENTRY,
+				ratingGames: r.uploader_games !== null ? r.uploader_games : 0,
+				fingerprint: r.fingerprint,
 			});
 		}
 
@@ -791,7 +940,13 @@ app.get('/api/decks/opponents', (req, res) =>
 		try { cards = JSON.parse(row.cards); } catch { /* keep empty */ }
 		return { key: row.combo_key, cards: Array.isArray(cards) ? cards : [] };
 	});
-	return res.json({ decks, flaggedDeckIds, blockedCombos });
+	const ratingRow = stmts.playerRating.get(player.player_id, req.query.gameVersion);
+	return res.json({
+		decks,
+		flaggedDeckIds,
+		blockedCombos,
+		playerRating: ratingRow ? ratingRow.mmr : MMR_ENTRY,
+	});
 });
 
 // ---------------------------------------------------------------------------
@@ -814,19 +969,46 @@ app.post('/api/matches/report', (req, res) =>
 	const won = drawKind === '' && req.body.won === true ? 1 : 0;
 	const sessionNum = toInt(req.body.sessionNum, 0, 99, deck.session_num);
 	const gameVersion = isStr(req.body.gameVersion, 1, 32) ? req.body.gameVersion : deck.game_version;
-	const info = stmts.insertReport.run(
-		req.body.reportId, player.player_id, deckId, won, sessionNum, gameVersion, drawKind,
-		nullableInt(req.body.ownerHp), nullableInt(req.body.enemyHp), nowIso());
-	if (info.changes === 0) return res.json({ ok: true, deduped: true });
-	if (drawKind !== '')
+	const ratingRow = stmts.playerRating.get(player.player_id, gameVersion);
+	const mmrBefore = ratingRow ? ratingRow.mmr : MMR_ENTRY;
+	const mmrGames = ratingRow ? ratingRow.mmr_games : 0;
+	const opponentRating = deck.uploader_mmr !== null ? deck.uploader_mmr : MMR_ENTRY;
+	// Forced draws are engine conclusions (budget cap), not a contested result: audit them but
+	// leave the rating alone. Natural draws score 0.5.
+	const rated = drawKind !== 'forced';
+	const score = drawKind !== '' ? 0.5 : (won ? 1 : 0);
+	const margin = matchMargin(req.body, won, drawKind, deck);
+	const mmrAfter = rated
+		? Math.max(MMR_FLOOR, mmrBefore + mmrDelta(mmrBefore, opponentRating, score, margin, mmrGames))
+		: mmrBefore;
+	// Optional S2 telemetry; legacy clients send none of these.
+	const offered = Array.isArray(req.body.offeredDeckIds)
+		? JSON.stringify(req.body.offeredDeckIds.slice(0, 5).map((id) => toInt(id, 0, Number.MAX_SAFE_INTEGER, 0)))
+		: '[]';
+
+	const outcome = db.transaction(() =>
 	{
-		// D2 ruling: a draw no longer credits the ghost with a defense win/loss; it lands in
-		// the matching per-kind draw counter instead.
-		if (drawKind === 'natural') stmts.deckDefenseDrawNatural.run(deckId);
-		else stmts.deckDefenseDrawForced.run(deckId);
-	}
-	else if (won) stmts.deckDefenseLoss.run(deckId);
-	else stmts.deckDefenseWin.run(deckId);
+		const info = stmts.insertReport.run(
+			req.body.reportId, player.player_id, deckId, won, sessionNum, gameVersion, drawKind,
+			nullableInt(req.body.ownerHp), nullableInt(req.body.enemyHp),
+			mmrBefore, mmrAfter, opponentRating, nullableInt(req.body.targetRating),
+			nullableInt(req.body.pickSlot), nullableInt(req.body.bounty), offered, nowIso());
+		if (info.changes === 0) return true;
+		if (rated) stmts.upsertPlayerRating.run(player.player_id, gameVersion, mmrAfter, mmrGames + 1, nowIso());
+		if (won) stmts.bumpAttackWins.run(player.player_id);
+		if (drawKind !== '')
+		{
+			// D2 ruling: a draw no longer credits the ghost with a defense win/loss; it lands in
+			// the matching per-kind draw counter instead.
+			if (drawKind === 'natural') stmts.deckDefenseDrawNatural.run(deckId);
+			else stmts.deckDefenseDrawForced.run(deckId);
+		}
+		else if (won) stmts.deckDefenseLoss.run(deckId);
+		else stmts.deckDefenseWin.run(deckId);
+		return false;
+	});
+	const deduped = outcome();
+	if (deduped) return res.json({ ok: true, deduped: true });
 	return res.status(201).json({ ok: true });
 });
 
@@ -1098,6 +1280,9 @@ app.post('/api/runs', (req, res) =>
 			toInt(req.body.heartsLeft, 0, 99, 0),
 			JSON.stringify(finalDeck), toFrac(req.body.seenPoolPct), nowIsoCst8());
 		if (info.changes === 0) return false;
+		// Account maturity (matching plan §2): only concluded runs count; an abandoned run still
+		// stores its combats and reports but earns no milestone credit.
+		if (req.body.result !== 'abandoned') stmts.bumpGamesPlayed.run(player.player_id);
 		for (const v of visits)
 		{
 			stmts.insertVisit.run(req.body.runId, v.sessionNum,
@@ -1146,6 +1331,114 @@ app.post('/api/cards/catalog', (req, res) =>
 	});
 	tx();
 	return res.json({ ok: true, rows });
+});
+
+// ---------------------------------------------------------------------------
+// API: outer loop state (docs/OuterLoop_Design_Of_Record.md 12)
+// ---------------------------------------------------------------------------
+
+const META_LEGACY_SOURCE = 'legacy';
+
+function metaStateOf(playerId)
+{
+	const xp = stmts.metaXp.get(playerId);
+	const unlocks = stmts.unlocksByPlayer.all(playerId).map((r) => r.card_type_id);
+	const meta = {};
+	for (const row of stmts.metaTiersByPlayer.all(playerId)) meta[row.key] = row.tier;
+	return {
+		playerId,
+		xp: xp ? xp.xp : 0,
+		picksGranted: xp ? xp.picks_granted : 0,
+		legacyMigrated: !!(xp && xp.legacy_migrated),
+		meta,
+		unlocks,
+	};
+}
+
+/**
+ * Legacy migration (economy doc 12): an account that already uploaded a run or a deck played under
+ * the free regime, so it gets a one-time full unlock of the catalog of its version. Brand-new
+ * accounts keep an empty row (the 32 default-open Commons live client-side).
+ */
+function ensureMetaMigrated(playerId, gameVersion)
+{
+	if (stmts.metaXp.get(playerId)) return;
+	const decks = stmts.countPlayerDecks.get(playerId).n;
+	const runs = stmts.countPlayerRuns.get(playerId).n;
+	const tx = db.transaction(() =>
+	{
+		if (decks > 0 || runs > 0)
+		{
+			const latest = stmts.latestCatalogVersion.get();
+			const version = isStr(gameVersion, 1, 32) ? gameVersion : (latest ? latest.game_version : '');
+			if (version)
+			{
+				for (const row of stmts.catalogIdsForVersion.all(version))
+					stmts.insertUnlock.run(playerId, row.card_type_id, META_LEGACY_SOURCE, nowIso());
+			}
+			stmts.upsertMetaXp.run(playerId, 0, 0, 1, nowIso());
+		}
+		else
+		{
+			stmts.upsertMetaXp.run(playerId, 0, 0, 0, nowIso());
+		}
+	});
+	tx();
+}
+
+app.get('/api/meta/state', (req, res) =>
+{
+	const player = requirePlayer(req, res);
+	if (!player) return;
+	ensureMetaMigrated(player.player_id, req.query.gameVersion);
+	return res.json(metaStateOf(player.player_id));
+});
+
+app.post('/api/meta/commit', (req, res) =>
+{
+	const player = requirePlayer(req, res);
+	if (!player) return;
+	if (!isStr(req.body.openId, 1, 64)) return badRequest(res, 'invalid_open_id');
+	const xp = typeof req.body.xp === 'number' ? req.body.xp : parseFloat(req.body.xp);
+	if (!Number.isFinite(xp) || xp < 0 || xp > 1e7) return badRequest(res, 'invalid_xp');
+	const picks = toInt(req.body.picksGranted, 0, 100000, -1);
+	if (picks < 0) return badRequest(res, 'invalid_picks');
+	const unlocks = strArray(req.body.unlocks || [], 200, 64);
+	if (unlocks === null) return badRequest(res, 'invalid_unlocks');
+	const gameVersion = isStr(req.body.gameVersion, 1, 32) ? req.body.gameVersion : '';
+	const source = isStr(req.body.source, 1, 32) ? req.body.source : 'pack';
+	ensureMetaMigrated(player.player_id, gameVersion);
+	if (stmts.packOpenById.get(player.player_id, req.body.openId))
+		return res.json(Object.assign({ ok: true, duplicate: true, ignored: [] }, metaStateOf(player.player_id)));
+
+	// v1 validation: ids must exist in the catalog of the run's version; unknown ids are dropped
+	// instead of a 400 (the client outbox would drop the whole batch on a 4xx).
+	const accepted = [];
+	const ignored = [];
+	for (const id of unlocks)
+	{
+		if (gameVersion && !stmts.cardExists.get(gameVersion, id)) { ignored.push(id); continue; }
+		accepted.push(id);
+	}
+	const metaIn = req.body.meta && typeof req.body.meta === 'object' && !Array.isArray(req.body.meta) ? req.body.meta : {};
+	const tiers = [];
+	for (const key of Object.keys(metaIn))
+	{
+		if (!isStr(key, 1, 32)) continue;
+		const tier = toInt(metaIn[key], 0, 99, -1);
+		if (tier >= 0) tiers.push([key, tier]);
+	}
+
+	const tx = db.transaction(() =>
+	{
+		stmts.upsertMetaXp.run(player.player_id, xp, picks, 0, nowIso());
+		for (const id of accepted) stmts.insertUnlock.run(player.player_id, id, source, nowIso());
+		for (const t of tiers) stmts.upsertMetaTier.run(player.player_id, t[0], t[1], nowIso());
+		stmts.insertPackOpen.run(player.player_id, req.body.openId,
+			JSON.stringify({ xp, picks, unlocks: accepted.length, meta: tiers.length }), nowIso());
+	});
+	tx();
+	return res.json(Object.assign({ ok: true, duplicate: false, ignored }, metaStateOf(player.player_id)));
 });
 
 // ---------------------------------------------------------------------------

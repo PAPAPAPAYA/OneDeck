@@ -404,9 +404,17 @@ B - unlock set + shop filter (design hard rule, economy doc 11) - DONE 2026-12-1
 - Evidence: `ShopUnlockFilterTests` (3) + `ShopChipsRecomputeTests` (5) green, existing shop suites
   unchanged, full EditMode 1038 = 1037 passed / 0 failed / 1 skipped.
 
-C - server state (may run parallel with A/B): `player_unlocks` / `player_meta` / `player_xp` /
-`pack_opens`, idempotent `open_id` commits through the existing outbox, and the legacy full-unlock
-migration (economy doc 12). Exit: server tests green; replaying a commit is a no-op.
+C - server state - DONE 2026-12-13:
+- Tables `player_unlocks` / `player_meta` / `player_xp` / `pack_opens` in the schema block.
+- `GET /api/meta/state` (xp, picksGranted, legacyMigrated, meta tiers, unlocked ids) and
+  `POST /api/meta/commit` (one run-end; `openId` idempotent, monotonic max-merge on xp / picks /
+  tiers, `INSERT OR IGNORE` unlocks, unknown catalog ids returned as `ignored` instead of a 400 so the
+  outbox never drops a batch).
+- Legacy full unlock (economy doc 12): an account with >=1 uploaded run or deck gets its catalog
+  version unlocked once, source `legacy`; brand-new accounts stay empty.
+- Evidence: `tests/meta.test.js` (8) + the existing 38 server tests = 46/46 green.
+- Client side of the seam is NOT wired yet: the outbox sender + the local mirror land with the
+  settle mode (E). The server accepts the payload today.
 
 D - S2 result popup (smallest UI, and E's entry): the single-battle popup that replaces the any-click
 advance, plus the TERMINAL VARIANT ([查看结算]) whose press starts the ResultToShop travel. 存敌卡组
