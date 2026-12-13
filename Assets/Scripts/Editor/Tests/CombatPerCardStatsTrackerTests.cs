@@ -467,6 +467,16 @@ public class CombatPerCardStatsTrackerTests : HeadlessCombatTestFixture
 /// </summary>
 public class ResultStatsPanelTests : HeadlessCombatTestFixture
 {
+	private ResultStatsPanel _panel;
+
+	[TearDown]
+	public void TearDownPanel()
+	{
+		// The page root is created in the ACTIVE scene; a failed assert before Clear() would
+		// otherwise leak it into GameScene and the next run's mandatory SaveOpenScenes.
+		if (_panel != null) _panel.Clear();
+	}
+
 	[Test]
 	public void BuildChartPage_Scaffold_RootCanvasMirrorsDonor_AndClearDestroys()
 	{
@@ -475,6 +485,7 @@ public class ResultStatsPanelTests : HeadlessCombatTestFixture
 
 		var panelGo = CreateGameObject("TestResultStatsPanel");
 		var panel = panelGo.AddComponent<ResultStatsPanel>();
+		_panel = panel;
 
 		var pack = CombatChartPackBuilder.Build(new List<PerCardStatRecord>(), null, 0);
 		panel.BuildChartPage(canvas, pack, CombatOutcome.Win, null);

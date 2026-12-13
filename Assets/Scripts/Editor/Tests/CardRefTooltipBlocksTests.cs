@@ -127,6 +127,8 @@ public class CardRefTooltipBlocksTests
 			if (prefab == null || prefab.GetComponent<CardScript>() == null) continue;
 			pool.Add(prefab);
 		}
+		Assert.IsNotEmpty(pool,
+			"card pool glob returned no prefabs; a folder/import failure must not turn the pool guards into vacuous passes");
 		return pool;
 	}
 

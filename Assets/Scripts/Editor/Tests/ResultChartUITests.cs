@@ -14,6 +14,16 @@ using UnityEngine.UI;
 /// </summary>
 public class ResultChartUITests : HeadlessCombatTestFixture
 {
+	private ResultStatsPanel _pagePanel;
+
+	[TearDown]
+	public void TearDownPagePanel()
+	{
+		// The page root is created in the ACTIVE scene; a failed assert before Clear() would
+		// otherwise leak it into GameScene and the next run's mandatory SaveOpenScenes.
+		if (_pagePanel != null) _pagePanel.Clear();
+	}
+
 	private static ChartSeries MakeSeries(string name, int copies, float total, params float[] cumulative)
 	{
 		return new ChartSeries { displayName = name, copies = copies, total = total, cumulative = cumulative };
@@ -341,6 +351,7 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 		var canvas = canvasGo.AddComponent<Canvas>();
 		var pack = CombatChartPackBuilder.Build(MakePageRows(), null, 1);
 		var panel = CreateGameObject("PagePanel").AddComponent<ResultStatsPanel>();
+		_pagePanel = panel;
 
 		panel.BuildChartPage(canvas, pack, CombatOutcome.Win, null);
 
@@ -387,6 +398,7 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 		var canvas = canvasGo.AddComponent<Canvas>();
 		var pack = CombatChartPackBuilder.Build(new List<PerCardStatRecord>(), null, 0);
 		var panel = CreateGameObject("PagePanelEmpty").AddComponent<ResultStatsPanel>();
+		_pagePanel = panel;
 
 		panel.BuildChartPage(canvas, pack, CombatOutcome.DrawNatural, null);
 

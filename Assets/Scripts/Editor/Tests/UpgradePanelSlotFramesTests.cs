@@ -70,6 +70,8 @@ public class UpgradePanelSlotFramesTests : HeadlessCombatTestFixture
 	{
 		_upgradeCap.value = 5;
 		_ux.SpawnAdditionalUtilitySlots();
+		Assert.AreEqual(5, _ux.SpawnedUtilitySlots.Count,
+			"the loop below must have frames to assert; a silent spawn failure would otherwise pass vacuously");
 
 		Vector3 expectedScale = new Vector3(0.8f, 0.8f, 0.8f);
 		for (int i = 0; i < _ux.SpawnedUtilitySlots.Count; i++)
@@ -81,6 +83,25 @@ public class UpgradePanelSlotFramesTests : HeadlessCombatTestFixture
 				+ new Vector3(0f, 0f, _ux.emptySlotZOffset);
 			Assert.AreEqual(expected, phys.TargetPosition, "frame " + i + " position");
 			Assert.AreEqual(expectedScale, phys.TargetScale, "frame " + i + " scale");
+		}
+	}
+
+	[Test]
+	public void LiveRelayoutMovesFramesWithThePanelOrigin()
+	{
+		_ux.SpawnAdditionalUtilitySlots();
+		Assert.AreEqual(3, _ux.SpawnedUtilitySlots.Count,
+			"the loop below must have frames to assert; a silent spawn failure would otherwise pass vacuously");
+		_ux.utilityPanelPos = new Vector3(2.4f, -0.2f, 0f);
+		_ux.RelayoutAll();
+
+		for (int i = 0; i < _ux.SpawnedUtilitySlots.Count; i++)
+		{
+			CardPhysObjScript phys = _ux.SpawnedUtilitySlots[i].GetComponent<CardPhysObjScript>();
+			Vector3 expected = ShopUXManager.ComputeUtilityPanelSlotPosition(
+				_ux.utilityPanelPos, _ux.utilityPanelColumns, _ux.utilityPanelXOffset, _ux.utilityPanelYOffset, i)
+				+ new Vector3(0f, 0f, _ux.emptySlotZOffset);
+			Assert.AreEqual(expected, phys.TargetPosition, "frame " + i + " follows live tuning");
 		}
 	}
 

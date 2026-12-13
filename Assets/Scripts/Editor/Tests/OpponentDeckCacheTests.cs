@@ -20,6 +20,12 @@ public class OpponentDeckCacheTests
 		tempDir = Path.Combine(Path.GetTempPath(), "onedeck_opp_cache_test_" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(tempDir);
 		OpponentDeckCache.OverrideDirectoryForTests = tempDir;
+		// Hermetic identity: the ownership-filter tests previously skipped via Assume on a
+		// machine without a saved identity, leaving "never serve your own ghost" untested.
+		PlayerIdentity.OverrideDirectoryForTests = tempDir;
+		File.WriteAllText(Path.Combine(tempDir, "player_identity.json"),
+			"{\"playerId\":\"test_player_id\",\"username\":\"TestOwner\"}");
+		PlayerIdentity.ResetForTests();
 		// Hermeticity: Load() memoizes, so a static cache left over in the editor domain
 		// (real ghost decks from a play session, or an aborted prior run) would survive the
 		// directory swap and leak into the temp file via InjectForTests/Save.
@@ -37,6 +43,8 @@ public class OpponentDeckCacheTests
 		ServerConfig.Active = null;
 		OpponentDeckCache.OverrideDirectoryForTests = null;
 		OpponentDeckCache.ResetCacheForTests();
+		PlayerIdentity.OverrideDirectoryForTests = null;
+		PlayerIdentity.ResetForTests();
 		if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
 		if (config != null) UnityEngine.Object.DestroyImmediate(config);
 	}
@@ -88,21 +96,30 @@ public class OpponentDeckCacheTests
 	{
 		// Fixed seed keeps the run deterministic; across 40 fresh rounds the take must
 		// land on a non-insertion-first slot at least once ((1/4)^40 odds against all-first).
+		var randomState = UnityEngine.Random.state;
 		UnityEngine.Random.InitState(20260913);
-		bool hitNonFirst = false;
-		for (int round = 0; round < 40 && !hitNonFirst; round++)
+		try
 		{
-			ResetCacheDisk();
-			for (int k = 1; k <= 4; k++) OpponentDeckCache.InjectForTests(MakeDeck(round * 10 + k, 3));
-			if (OpponentDeckCache.TakeCandidate(3).deckId != round * 10 + 1) hitNonFirst = true;
+			bool hitNonFirst = false;
+			for (int round = 0; round < 40 && !hitNonFirst; round++)
+			{
+				ResetCacheDisk();
+				for (int k = 1; k <= 4; k++) OpponentDeckCache.InjectForTests(MakeDeck(round * 10 + k, 3));
+				if (OpponentDeckCache.TakeCandidate(3).deckId != round * 10 + 1) hitNonFirst = true;
+			}
+			Assert.IsTrue(hitNonFirst);
 		}
-		Assert.IsTrue(hitNonFirst);
+		finally
+		{
+			// Rng.RunSeed derives from UnityEngine.Random; leaking the seeded state would
+			// make later test classes order-dependent.
+			UnityEngine.Random.state = randomState;
+		}
 	}
 
 	[Test]
 	public void MergeResponse_IncludeSelfOff_PurgesLegacySelfDecks()
 	{
-		Assume.That(PlayerIdentity.HasIdentity, "ownership filter tests need a local identity");
 		string selfName = PlayerIdentity.Username;
 
 		// Leftovers from the fightOwnGhostsOnly era: own decks sitting in the cache.
@@ -218,7 +235,6 @@ public class OpponentDeckCacheTests
 	[Test]
 	public void MergeResponse_IncludeSelfOn_KeepsSelfDecks()
 	{
-		Assume.That(PlayerIdentity.HasIdentity, "ownership filter tests need a local identity");
 		string selfName = PlayerIdentity.Username;
 		config.opponentsIncludeSelf = true;
 
@@ -236,7 +252,6 @@ public class OpponentDeckCacheTests
 	[Test]
 	public void TakeCandidate_OnlyOwnDecks_RestrictsToSelfAndReturnsNullWhenDry()
 	{
-		Assume.That(PlayerIdentity.HasIdentity, "ownership filter tests need a local identity");
 		string selfName = PlayerIdentity.Username;
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 3, "someoneElse"));
 		OpponentDeckCache.InjectForTests(MakeDeck(2, 3, selfName));
@@ -362,7 +377,6 @@ public class OpponentDeckCacheTests
 	[Test]
 	public void PeekCandidates_SessionAndOwnershipFilters_FollowTakeCandidate()
 	{
-		Assume.That(PlayerIdentity.HasIdentity, "ownership filter tests need a local identity");
 		string selfName = PlayerIdentity.Username;
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 2));
 		OpponentDeckCache.InjectForTests(MakeDeck(2, 3, "someoneElse"));
@@ -380,15 +394,23 @@ public class OpponentDeckCacheTests
 		// Same手法 as TakeCandidate_RandomizesAmongSameSessionCandidates: a fixed seed and
 		// 40 fresh rounds — the first peeked slot must not always be the insertion-first
 		// deck ((1/4)^40 odds against all-first).
+		var randomState = UnityEngine.Random.state;
 		UnityEngine.Random.InitState(20261010);
-		bool hitNonFirst = false;
-		for (int round = 0; round < 40 && !hitNonFirst; round++)
+		try
 		{
-			ResetCacheDisk();
-			for (int k = 1; k <= 4; k++) OpponentDeckCache.InjectForTests(MakeDeck(round * 10 + k, 3));
-			if (OpponentDeckCache.PeekCandidates(3, 1)[0].deckId != round * 10 + 1) hitNonFirst = true;
+			bool hitNonFirst = false;
+			for (int round = 0; round < 40 && !hitNonFirst; round++)
+			{
+				ResetCacheDisk();
+				for (int k = 1; k <= 4; k++) OpponentDeckCache.InjectForTests(MakeDeck(round * 10 + k, 3));
+				if (OpponentDeckCache.PeekCandidates(3, 1)[0].deckId != round * 10 + 1) hitNonFirst = true;
+			}
+			Assert.IsTrue(hitNonFirst);
 		}
-		Assert.IsTrue(hitNonFirst);
+		finally
+		{
+			UnityEngine.Random.state = randomState;
+		}
 	}
 
 	[Test]

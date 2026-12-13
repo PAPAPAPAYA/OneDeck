@@ -278,6 +278,7 @@ public class HeadlessCombatRig : System.IDisposable
 		ges.onHostileCardRevealed = CreateScriptableObject<GameEvent>();
 		ges.afterShuffle = CreateScriptableObject<GameEvent>();
 		ges.beforeRoundStart = CreateScriptableObject<GameEvent>();
+		ges.beforeStartCardReveal = CreateScriptableObject<GameEvent>();
 		ges.onRoundEnd = CreateScriptableObject<GameEvent>();
 		ges.onAnyCardAttacked = CreateScriptableObject<GameEvent>();
 		ges.onAnyFriendlyCardAttacked = CreateScriptableObject<GameEvent>();
@@ -287,6 +288,7 @@ public class HeadlessCombatRig : System.IDisposable
 		ges.onMeGotStatusEffect = CreateScriptableObject<GameEvent>();
 		ges.onMeGotPower = CreateScriptableObject<GameEvent>();
 		ges.onMeRevealed = CreateScriptableObject<GameEvent>();
+		ges.onMeBought = CreateScriptableObject<GameEvent>();
 		ges.onMeStaged = CreateScriptableObject<GameEvent>();
 		ges.onMeBuried = CreateScriptableObject<GameEvent>();
 		ges.onAnyCardBuried = CreateScriptableObject<GameEvent>();
@@ -471,40 +473,13 @@ public class HeadlessCombatRig : System.IDisposable
 	/// <summary>
 	/// Edit Mode never runs Awake/OnEnable and skips RuntimeOnly persistent UnityEvent calls
 	/// (callState=2), and CardFactory.CreateLogicalCard wires only the status refs — the
-	/// EffectScript/container back-references the game resolves at spawn are null. This is the
-	/// CurseSummonerPrefabSmokeTests bridge (runtime-ref injection + callState flip + listener
-	/// registration) with the production-faithful event mapping. Idempotent per card instance so
-	/// a driver can re-bridge freshly spawned cards (fatigue cards, curse tokens) before triggering.
+	/// EffectScript/container back-references the game resolves at spawn are null. Delegates to
+	/// the shared HeadlessCardBridge so the rig, the fixtures and the tests cannot drift apart.
+	/// Idempotent per card instance so a driver can re-bridge freshly spawned cards.
 	/// </summary>
 	public void BridgeCard(GameObject card)
 	{
-		if (card == null || !_bridged.Add(card)) return;
-
-		var cardScript = card.GetComponent<CardScript>();
-		var myCardField = typeof(EffectScript).GetField("myCard", BindingFlags.NonPublic | BindingFlags.Instance);
-		var myCardScriptField = typeof(EffectScript).GetField("myCardScript", BindingFlags.NonPublic | BindingFlags.Instance);
-		var combatManagerField = typeof(EffectScript).GetField("combatManager", BindingFlags.NonPublic | BindingFlags.Instance);
-		var containerField = typeof(CostNEffectContainer).GetField("_myCardScript", BindingFlags.NonPublic | BindingFlags.Instance);
-
-		foreach (var effect in card.GetComponentsInChildren<EffectScript>(true))
-		{
-			myCardField?.SetValue(effect, card);
-			myCardScriptField?.SetValue(effect, cardScript);
-			combatManagerField?.SetValue(effect, CombatManager);
-		}
-		foreach (var container in card.GetComponentsInChildren<CostNEffectContainer>(true))
-		{
-			containerField?.SetValue(container, cardScript);
-			ForceEditorCallState(container, "effectEvent");
-			ForceEditorCallState(container, "checkCostEvent");
-		}
-		foreach (var listener in card.GetComponentsInChildren<GameEventListener>(true))
-		{
-			ForceEditorCallState(listener, "response");
-			GameEvent target = MapRealEventToFixtureEvent(listener.@event);
-			listener.@event = target;
-			target.RegisterListener(listener);
-		}
+		HeadlessCardBridge.BridgeCard(card, CombatManager, GameEventStorage, _bridged);
 	}
 
 	public void ResetBridgeCache()
@@ -534,42 +509,12 @@ public class HeadlessCombatRig : System.IDisposable
 
 	/// <summary>
 	/// Re-points a listener from the REAL event asset it was serialized against to this rig's
-	/// equivalent instance, so cross-card triggers keep their production semantics (the rig
-	/// builds its own GameEvent objects, so identity matching is impossible and asset-name
-	/// matching is the contract). Unknown events fall back to onMeRevealed, which keeps cards
-	/// outside the audited combos working as they did before the mapping existed.
+	/// equivalent instance (asset-name matching is the contract; the rig builds its own
+	/// GameEvent objects). Delegates to HeadlessCardBridge: unknown events are logged and left
+	/// inert instead of being silently mis-fired as onMeRevealed.
 	/// </summary>
 	public GameEvent MapRealEventToFixtureEvent(GameEvent real)
 	{
-		if (real == null) return GameEventStorage.onMeRevealed;
-		switch (real.name)
-		{
-			case "OnMeRevealed": return GameEventStorage.onMeRevealed;
-			case "OnHostileCurseRevealed": return GameEventStorage.onEnemyCurseCardRevealed;
-			case "OnAnyCardRevealed": return GameEventStorage.onAnyCardRevealed;
-			case "OnHostileCardRevealed": return GameEventStorage.onHostileCardRevealed;
-			case "OnMeRevived": return GameEventStorage.onMeRevived;
-			case "OnAnyCardRevived": return GameEventStorage.onAnyCardRevived;
-			case "OnFriendlyCardRevived": return GameEventStorage.onFriendlyCardRevived;
-			case "OnEnemyCardRevived": return GameEventStorage.onEnemyCardRevived;
-			case "OnMeBuried": return GameEventStorage.onMeBuried;
-			case "OnAnyCardBuried": return GameEventStorage.onAnyCardBuried;
-			case "OnFriendlyCardBuried": return GameEventStorage.onFriendlyCardBuried;
-			default: return GameEventStorage.onMeRevealed;
-		}
-	}
-
-	/// <summary>Flips one UnityEvent field's persistent calls from RuntimeOnly to EditorAndRuntime (instance copy only).</summary>
-	public void ForceEditorCallState(Object owner, string fieldPath)
-	{
-		var so = new UnityEditor.SerializedObject(owner);
-		var calls = so.FindProperty(fieldPath + ".m_PersistentCalls.m_Calls");
-		if (calls == null) return;
-		for (int i = 0; i < calls.arraySize; i++)
-		{
-			var state = calls.GetArrayElementAtIndex(i).FindPropertyRelative("m_CallState");
-			if (state != null) state.intValue = 1;
-		}
-		so.ApplyModifiedPropertiesWithoutUndo();
+		return HeadlessCardBridge.MapRealEventToFixtureEvent(real, GameEventStorage);
 	}
 }

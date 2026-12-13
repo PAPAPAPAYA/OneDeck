@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Reflection;
 using DefaultNamespace;
 using NUnit.Framework;
 using UnityEngine;
@@ -30,29 +29,10 @@ public class CurseSummonerPrefabSmokeTests : HeadlessCombatTestFixture
 	}
 
 	/// <summary>
-	/// Edit Mode skips persistent UnityEvent calls marked RuntimeOnly (callState=2), which is how
-	/// the shipped prefabs bind their chains. Flip callState to EditorAndRuntime (1) on the
-	/// INSTANTIATED COPY only — the prefab asset keeps its shipped value — so the real serialized
-	/// chain (listener response -> container -> effect) runs under Edit Mode tests.
-	/// </summary>
-	private static void ForceEditorCallState(UnityEngine.Object owner, string fieldPath)
-	{
-		var so = new UnityEditor.SerializedObject(owner);
-		var calls = so.FindProperty(fieldPath + ".m_PersistentCalls.m_Calls");
-		if (calls == null) return;
-		for (int i = 0; i < calls.arraySize; i++)
-		{
-			var state = calls.GetArrayElementAtIndex(i).FindPropertyRelative("m_CallState");
-			if (state != null) state.intValue = 1;
-		}
-		so.ApplyModifiedPropertiesWithoutUndo();
-	}
-
-	/// <summary>
-	/// Instantiate a real card prefab and inject the runtime-only refs the game wires at spawn time:
-	/// EffectScript.myCard/myCardScript/combatManager, CostNEffectContainer._myCardScript, card
-	/// status refs. Listeners are re-pointed to the fixture's onMeRevealed instance because Edit
-	/// Mode never runs OnEnable (no automatic GameEvent registration).
+	/// Instantiate a real card prefab and inject the runtime-only refs the game wires at spawn
+	/// time. Listener remapping goes through the shared HeadlessCardBridge, so each listener is
+	/// registered against the fixture event matching its SERIALIZED asset (the old local copy
+	/// pointed every listener at onMeRevealed and silently rewrote cross-card triggers).
 	/// </summary>
 	private GameObject InstantiateCardPrefab(string path)
 	{
@@ -68,30 +48,7 @@ public class CurseSummonerPrefabSmokeTests : HeadlessCombatTestFixture
 		cardScript.myStatusEffects = new List<EnumStorage.StatusEffect>();
 		cardScript.myTags = new List<EnumStorage.Tag>();
 
-		var myCardField = typeof(EffectScript).GetField("myCard", BindingFlags.NonPublic | BindingFlags.Instance);
-		var myCardScriptField = typeof(EffectScript).GetField("myCardScript", BindingFlags.NonPublic | BindingFlags.Instance);
-		var combatManagerField = typeof(EffectScript).GetField("combatManager", BindingFlags.NonPublic | BindingFlags.Instance);
-		foreach (var effect in card.GetComponentsInChildren<EffectScript>(true))
-		{
-			myCardField.SetValue(effect, card);
-			myCardScriptField.SetValue(effect, cardScript);
-			combatManagerField.SetValue(effect, CombatManager);
-		}
-
-		var containerField = typeof(CostNEffectContainer).GetField("_myCardScript", BindingFlags.NonPublic | BindingFlags.Instance);
-		foreach (var container in card.GetComponentsInChildren<CostNEffectContainer>(true))
-		{
-			containerField.SetValue(container, cardScript);
-			ForceEditorCallState(container, "effectEvent");
-			ForceEditorCallState(container, "checkCostEvent");
-		}
-
-		foreach (var listener in card.GetComponentsInChildren<GameEventListener>(true))
-		{
-			ForceEditorCallState(listener, "response");
-			listener.@event = GameEventStorage.onMeRevealed;
-			GameEventStorage.onMeRevealed.RegisterListener(listener);
-		}
+		BridgeCard(card);
 		return card;
 	}
 

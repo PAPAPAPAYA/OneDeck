@@ -32,6 +32,14 @@ public abstract class HeadlessCombatTestFixture
 
 	private readonly List<GameObject> _createdObjects = new List<GameObject>();
 	private readonly List<ScriptableObject> _createdScriptables = new List<ScriptableObject>();
+	private readonly HashSet<GameObject> _bridged = new HashSet<GameObject>();
+
+	/// <summary>
+	/// Pinned default combat seed: GatherDecks reads TestManager.overrideCombatSeed, and without
+	/// it the cold-start run seed comes from UnityEngine.Random, so the same test can shuffle
+	/// differently in every editor session. Tests that need a different shape set their own seed.
+	/// </summary>
+	private const int DefaultCombatSeed = 20260101;
 
 	// Shared dummy UI to avoid repeated TextMeshProUGUI creation (triggers TLS allocator warnings)
 	private static TMPro.TextMeshProUGUI _sharedDummyText;
@@ -53,6 +61,12 @@ public abstract class HeadlessCombatTestFixture
 	{
 		CleanupSingletons();
 		_scene = EditorSceneManager.NewPreviewScene();
+
+		// Pinned seed: production reads TestManager.overrideCombatSeed in GatherDecks.
+		var tmObj = CreateGameObject("TestManager");
+		var tm = tmObj.AddComponent<TestManager>();
+		tm.overrideCombatSeed = DefaultCombatSeed;
+		TestManager.Me = tm;
 
 		OwnerStatus = CreateScriptableObject<PlayerStatusSO>();
 		OwnerStatus.hp = 100;
@@ -126,6 +140,7 @@ public abstract class HeadlessCombatTestFixture
 		GameEventStorage.onHostileCardRevealed = CreateScriptableObject<GameEvent>();
 		GameEventStorage.afterShuffle = CreateScriptableObject<GameEvent>();
 		GameEventStorage.beforeRoundStart = CreateScriptableObject<GameEvent>();
+		GameEventStorage.beforeStartCardReveal = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onRoundEnd = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onAnyCardAttacked = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onAnyFriendlyCardAttacked = CreateScriptableObject<GameEvent>();
@@ -135,6 +150,7 @@ public abstract class HeadlessCombatTestFixture
 		GameEventStorage.onMeGotStatusEffect = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onMeGotPower = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onMeRevealed = CreateScriptableObject<GameEvent>();
+		GameEventStorage.onMeBought = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onMeStaged = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onMeBuried = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onAnyCardBuried = CreateScriptableObject<GameEvent>();
@@ -227,6 +243,7 @@ public abstract class HeadlessCombatTestFixture
 				UnityEngine.Object.DestroyImmediate(so);
 		}
 		_createdScriptables.Clear();
+		_bridged.Clear();
 
 		CleanupSingletons();
 		if (_scene.IsValid()) EditorSceneManager.ClosePreviewScene(_scene);
@@ -305,6 +322,19 @@ public abstract class HeadlessCombatTestFixture
 		}
 		if (CombatFuncs.me != null) CombatFuncs.me = null;
 		if (CardFactory.me != null) CardFactory.me = null;
+
+		// Statics the fixture does not own but that would leak across test classes.
+		TestManager.Me = null;
+		ShopManager.me = null;
+		ShopStatsManager.Me = null;
+		CombatPerCardStatsTracker.Me = null;
+		ShopUXManager.Instance = null;
+		typeof(CombatBudgetGuard)
+			.GetProperty("Me", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+			?.SetValue(null, null);
+		typeof(CombatArrangementCycleDetector)
+			.GetProperty("Me", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+			?.SetValue(null, null);
 	}
 
 	#region Object Creation Helpers
@@ -449,7 +479,21 @@ public abstract class HeadlessCombatTestFixture
 
 		var cardToBottom = CombatManager.revealZone;
 		CombatManager.revealZone = null;
+
+		// Mirror production exactly: R2 life cards bounce above the Start Card and consume one
+		// life; only lifeless cards (or the no-Start-Card window) go to index 0. A private
+		// Insert(0) mirror here silently simulated a different arrangement evolution.
+		var cardScript = cardToBottom.GetComponent<CardScript>();
+		int destIndex = cardScript != null ? CombatManager.ResolveGravePlacement(cardScript) : 0;
+		if (destIndex > 0)
+		{
+			CombatManager.combinedDeckZone.Insert(destIndex, cardToBottom);
+			CombatManager.visuals?.MoveRevealedCardToIndex(cardToBottom, destIndex);
+			return;
+		}
+
 		CombatManager.combinedDeckZone.Insert(0, cardToBottom);
+		CombatManager.visuals?.MoveRevealedCardToBottom(cardToBottom);
 	}
 
 	protected void TriggerRevealedCard()
@@ -476,6 +520,28 @@ public abstract class HeadlessCombatTestFixture
 			GameEventStorage.onHostileCardRevealed.RaiseOwner();
 		else
 			GameEventStorage.onHostileCardRevealed.RaiseOpponent();
+	}
+
+	/// <summary>Shared prefab bridge (runtime refs + serialized listener remap), idempotent per card.</summary>
+	protected void BridgeCard(GameObject card)
+	{
+		HeadlessCardBridge.BridgeCard(card, CombatManager, GameEventStorage, _bridged);
+	}
+
+	protected void BridgeAllCards()
+	{
+		foreach (var card in CombatManager.combinedDeckZone)
+		{
+			BridgeCard(card);
+		}
+	}
+
+	/// <summary>Production reveal-count fatigue check, which RevealNextCardCore calls internally.</summary>
+	protected void CheckFatigueByRevealCount()
+	{
+		typeof(CombatManager)
+			.GetMethod("CheckFatigueByRevealCount", BindingFlags.NonPublic | BindingFlags.Instance)
+			?.Invoke(CombatManager, null);
 	}
 
 	#endregion

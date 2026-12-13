@@ -116,21 +116,30 @@ public class OpponentKeyCardSelectorTests
 		// 5 commons compete for 2 remaining slots behind the fixed rare: across 40 fresh
 		// rounds under a fixed seed the picked pair must not always be the same
 		// ((1/C(5,2))^40 odds against).
+		var randomState = UnityEngine.Random.state;
 		UnityEngine.Random.InitState(20261010);
-		bool hitVariety = false;
-		var firstPicked = new HashSet<string>();
-		for (int round = 0; round < 40 && !hitVariety; round++)
+		try
 		{
-			var deck = new List<CardScript> { MakeCard("R" + round, EnumStorage.Rarity.Rare) };
-			for (int k = 1; k <= 5; k++) deck.Add(MakeCard("C" + round + "_" + k, EnumStorage.Rarity.Common));
-			List<CardScript> picked = OpponentKeyCardSelector.Select(deck);
-			Assert.AreEqual(3, picked.Count);
-			Assert.AreEqual("R" + round, picked[0].cardTypeID);
-			string pairKey = picked[1].cardTypeID + "|" + picked[2].cardTypeID;
-			if (!firstPicked.Add(pairKey)) continue;
-			if (firstPicked.Count > 1) hitVariety = true;
+			bool hitVariety = false;
+			var firstPicked = new HashSet<string>();
+			for (int round = 0; round < 40 && !hitVariety; round++)
+			{
+				var deck = new List<CardScript> { MakeCard("R" + round, EnumStorage.Rarity.Rare) };
+				for (int k = 1; k <= 5; k++) deck.Add(MakeCard("C" + round + "_" + k, EnumStorage.Rarity.Common));
+				List<CardScript> picked = OpponentKeyCardSelector.Select(deck);
+				Assert.AreEqual(3, picked.Count);
+				Assert.AreEqual("R" + round, picked[0].cardTypeID);
+				string pairKey = picked[1].cardTypeID + "|" + picked[2].cardTypeID;
+				if (!firstPicked.Add(pairKey)) continue;
+				if (firstPicked.Count > 1) hitVariety = true;
+			}
+			Assert.IsTrue(hitVariety, "the within-tier random never varied across 40 seeded rounds");
 		}
-		Assert.IsTrue(hitVariety, "the within-tier random never varied across 40 seeded rounds");
+		finally
+		{
+			// Rng.RunSeed derives from UnityEngine.Random; restore the pre-test state.
+			UnityEngine.Random.state = randomState;
+		}
 	}
 
 	[Test]

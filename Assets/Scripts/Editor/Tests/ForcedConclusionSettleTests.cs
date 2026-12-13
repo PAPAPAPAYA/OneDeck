@@ -124,8 +124,15 @@ public class ForcedConclusionSettleTests
 		// ResetState clears the latch. It cleans up with Object.Destroy, which logs an error in
 		// Edit Mode (production runs in play mode) — ignore just those messages for the call.
 		LogAssert.ignoreFailingMessages = true;
-		rig.CombatManager.ExitCombat();
-		LogAssert.ignoreFailingMessages = false;
+		try
+		{
+			rig.CombatManager.ExitCombat();
+		}
+		finally
+		{
+			// A throwing ExitCombat must not leave the global log gate open for the rest of the run.
+			LogAssert.ignoreFailingMessages = false;
+		}
 
 		Assert.IsFalse(rig.Guard.ConclusionTripped, "ResetState must clear the conclusion latch");
 		Assert.IsNull(rig.Guard.Conclusion);
