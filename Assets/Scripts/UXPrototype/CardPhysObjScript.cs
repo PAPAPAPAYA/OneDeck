@@ -88,10 +88,9 @@ public class CardPhysObjScript : MonoBehaviour
 	private int _rarityDisplayKey = int.MinValue;
 	// Attack print cache: field compare, not a hash — a packed key can collide on real
 	// values (e.g. (1,0,1) vs (0,31,1) under x*31+y style packing) and silently swallow a
-	// real change. _attackPrintApplied mirrors the "applied once" role the old int.MinValue
-	// initializer played so the first frame and the hide path always write.
+	// real change. Visibility is deliberately NOT part of this cache: the flip machinery
+	// re-activates every face element, so a cached "hidden" state could never re-apply.
 	private bool _attackPrintApplied;
-	private bool _attackPrintHidden;
 	private int _attackPrintBase;
 	private int _attackPrintModifier;
 	private int _attackPrintTimes;
@@ -538,38 +537,37 @@ public class CardPhysObjScript : MonoBehaviour
 		if (cardAttackPrint == null || cardImRepresenting == null) return;
 
 		bool hasAttackDisplay = cardImRepresenting.HasAttackDisplay;
-		int times = hasAttackDisplay ? cardImRepresenting.GetAttackTimesForDisplay() : 0;
-		int attack = hasAttackDisplay ? cardImRepresenting.GetAttackForDisplay() : 0;
+
+		// Visibility is applied on every call (only a mismatch writes): the flip machinery
+		// re-activates every face element when a card turns face-up (ApplyFaceVisibility),
+		// which resurrects a print hidden here. A cached "hidden" flag would then early-return
+		// forever and PhysicalCardParent's baked sample ("4") would stay on the face.
+		if (cardAttackPrint.gameObject.activeSelf != hasAttackDisplay)
+			cardAttackPrint.gameObject.SetActive(hasAttackDisplay);
+		if (!hasAttackDisplay) return;
+
+		int times = cardImRepresenting.GetAttackTimesForDisplay();
+		int attack = cardImRepresenting.GetAttackForDisplay();
 
 		// x±y split: base = printedAttack, modifier = effective post-base delta back-derived
 		// from the floored display total (so it inherits the snapshot freeze and the per-request
 		// AttackChange commits). Masked cards normalize to base=total, y=0.
 		int baseAttack = attack;
 		int modifier = 0;
-		bool split = hasAttackDisplay &&
-			cardImRepresenting.TryGetAttackSplitForDisplay(attack, out baseAttack, out modifier);
+		bool split = cardImRepresenting.TryGetAttackSplitForDisplay(attack, out baseAttack, out modifier);
 
 		// Skip the string build + TMP write when every field feeding the text is unchanged
 		// (see the cache-field comment at the declaration for why this is a field compare).
-		if (_attackPrintApplied && _attackPrintHidden == !hasAttackDisplay &&
-			(!hasAttackDisplay ||
-				(_attackPrintBase == baseAttack && _attackPrintModifier == modifier && _attackPrintTimes == times)))
+		if (_attackPrintApplied &&
+			_attackPrintBase == baseAttack && _attackPrintModifier == modifier && _attackPrintTimes == times)
 		{
 			return;
 		}
 		_attackPrintApplied = true;
-		_attackPrintHidden = !hasAttackDisplay;
 		_attackPrintBase = baseAttack;
 		_attackPrintModifier = modifier;
 		_attackPrintTimes = times;
 
-		if (!hasAttackDisplay)
-		{
-			if (cardAttackPrint.gameObject.activeSelf) cardAttackPrint.gameObject.SetActive(false);
-			return;
-		}
-
-		if (!cardAttackPrint.gameObject.activeSelf) cardAttackPrint.gameObject.SetActive(true);
 		cardAttackPrint.text = FormatAttackPrint(baseAttack, modifier, times, split);
 	}
 
@@ -1426,6 +1424,21 @@ public class CardPhysObjScript : MonoBehaviour
 				_cardBackRenderer.color = backTint;
 			}
 		}
+		// VISUAL-FIX(2026-12-13): no-attack cards showed the baked sample attack "4" after a reveal
+		//   Cause:    The loop above re-activates EVERY face element on a face-up flip, including
+		//             the AttackPrint RefreshAttackDisplay had hidden for cards without the attack
+		//             attribute (PhysicalCardParent bakes the sample text "4" into that TMP). The
+		//             old hide-cache kept a "_attackPrintHidden" flag and early-returned, so the
+		//             sample text stayed on the face for the rest of the card's life. Repro: any
+		//             reveal in round 2+ (the Start Card's round-boundary shuffle force-covers
+		//             every non-passive card, then the next reveal flips it back up).
+		//   Affects:  CardPhysObjScript.ApplyFaceVisibility (same-frame re-apply) +
+		//             RefreshAttackDisplay (visibility is no longer cached; activeSelf is checked)
+		//   Regress:  Play a second combat round: every no-attack card revealed after the shuffle
+		//             shows no attack print (no "4"); attack cards keep x±y / (x±y)×N; the shop
+		//             reroll flips likewise never flash the sample.
+		//   Related:  docs/FaceDownFlipSystem.md, docs/RegressionChecklist.md row 178
+		if (isFaceUp) RefreshAttackDisplay();
 	}
 
 	/// <summary>

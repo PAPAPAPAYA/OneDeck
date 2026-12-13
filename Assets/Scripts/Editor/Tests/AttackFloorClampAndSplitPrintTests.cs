@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using DefaultNamespace;
 using NUnit.Framework;
 using TMPro;
@@ -12,6 +13,9 @@ using UnityEngine;
 /// rises). Print ruling: x = printedAttack, y = effective post-base delta; y == 0
 /// prints plain; masked cards (resolver / snapshot hold / curse override) print the
 /// plain total; xN wraps only a split value in halfwidth parentheses.
+/// The 2026-12-13 block covers the flip interaction: ApplyFaceVisibility re-activates
+/// every face element, so the hidden no-attack print must not resurrect the prefab's
+/// baked sample ("4").
 /// </summary>
 public class AttackFloorClampAndSplitPrintTests : HeadlessCombatTestFixture
 {
@@ -200,5 +204,73 @@ public class AttackFloorClampAndSplitPrintTests : HeadlessCombatTestFixture
 
 		phys.RefreshAttackDisplay();
 		Assert.IsFalse(attackPrint.gameObject.activeSelf, "No attack attribute -> print hidden");
+	}
+
+	[Test]
+	public void RefreshAttackDisplay_HideSelfHealsAfterFaceFlipReactivatesPrint()
+	{
+		var cardObj = CreateCard(true, "Card");
+		var cs = cardObj.GetComponent<CardScript>();
+		cs.printedAttack = 0;
+		cs.alwaysShowAttack = false;
+
+		var phys = cardObj.AddComponent<CardPhysObjScript>();
+		var attackPrint = cardObj.AddComponent<TextMeshPro>();
+		attackPrint.text = "4"; // the prefab's baked sample
+		phys.cardAttackPrint = attackPrint;
+		phys.cardImRepresenting = cs;
+
+		phys.RefreshAttackDisplay();
+		Assert.IsFalse(attackPrint.gameObject.activeSelf, "No attack attribute -> print hidden");
+
+		// ApplyFaceVisibility re-activates every face element on a flip-up.
+		attackPrint.gameObject.SetActive(true);
+		phys.RefreshAttackDisplay();
+		Assert.IsFalse(attackPrint.gameObject.activeSelf,
+			"Hide must self-heal instead of early-returning on a cached hidden state");
+	}
+
+	[Test]
+	public void RefreshAttackDisplay_FlipUp_DoesNotResurrectBakedSample()
+	{
+		// Full flip path: BuildFlipRoot registers the attack print as a face element, so
+		// SetFaceUp(true) re-activates it. The same call must re-hide it before the flip's
+		// second half renders the baked sample.
+		var container = new GameObject("CardRoot");
+		var cardObj = new GameObject("Card");
+		cardObj.transform.SetParent(container.transform, false);
+
+		var cs = cardObj.AddComponent<CardScript>();
+		cs.printedAttack = 0;
+		cs.alwaysShowAttack = false;
+
+		var faceObj = new GameObject("Face");
+		faceObj.transform.SetParent(cardObj.transform, false);
+		var face = faceObj.AddComponent<SpriteRenderer>();
+
+		var printObj = new GameObject("AttackPrint");
+		printObj.transform.SetParent(cardObj.transform, false);
+		var attackPrint = printObj.AddComponent<TextMeshPro>();
+		attackPrint.text = "4";
+
+		var phys = cardObj.AddComponent<CardPhysObjScript>();
+		phys.cardFace = face;
+		phys.cardAttackPrint = attackPrint;
+		phys.cardImRepresenting = cs;
+
+		// EditMode does not run Awake, so build the flip machinery explicitly.
+		typeof(CardPhysObjScript)
+			.GetMethod("BuildFlipRoot", BindingFlags.Instance | BindingFlags.NonPublic)
+			.Invoke(phys, null);
+
+		phys.RefreshAttackDisplay();
+		Assert.IsFalse(attackPrint.gameObject.activeSelf, "Face-up card without attack -> print hidden");
+
+		phys.SetFaceUp(false, false); // cover (everRevealed is false, so the never-cover guard allows it)
+		Assert.IsFalse(attackPrint.gameObject.activeSelf, "Covered card -> print hidden");
+
+		phys.SetFaceUp(true, false); // reveal re-activates every face element
+		Assert.IsFalse(attackPrint.gameObject.activeSelf,
+			"Reveal must not resurrect the prefab's baked sample attack print");
 	}
 }
