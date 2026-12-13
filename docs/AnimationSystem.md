@@ -79,6 +79,7 @@ Still active as a secondary guard. `PlayRecorderAnimationsAndWait` yields until 
 - `CombatManager.Awake()` auto-creates `RecorderAnimationPlayer` if missing.
 - **afterShuffle timing**: Raised after shuffle animation completes, next card reaches reveal zone, and `PlayRecorderAnimationsAndWait()` finishes. Round Start path waits for the `MoveCardToRevealZone` callback before raising.
 - **Global Combat Animation Speed**: `CombatAnimationSpeed.SpeedScale` (init from `CombatManager.combatAnimationSpeedScale`; `TestManager.combatAnimationSpeedScale` pushes it at Start/OnValidate for test runs) scales all Combat-phase card animation durations; `CardPhysObjScript` applies it only in the Combat phase, so Shop animations stay at normal speed.
+- **Round-based combat ramp (2026-12-13)**: the effective scale is `base x ramp`. `CombatAnimationPace.ApplyRound` runs right after `StartCardShuffleEffect` increments `roundNumRef` (the single production round writer, shared with fatigue), so `multiplier = min(1 + max(0, round - firstRampRound + 1) * perRoundAdd, maxMultiplier)`; `CombatManager.EnterCombat`/`ExitCombat` reset to base so Shop/Result readers never inherit a combat ramp. Config `Assets/Resources/CombatAnimationPaceConfig.asset` (defaults: +15%/round from round 1, 2x cap); a missing asset disables the ramp. Tests: `Assets/Scripts/Editor/Tests/CombatAnimationPaceTests.cs`.
 
 ## Face-Down / Flip System
 

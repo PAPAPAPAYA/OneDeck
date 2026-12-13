@@ -46,7 +46,7 @@ public class CombatManager : MonoBehaviour
 	private void Awake()
 	{
 		Me = this;
-		CombatAnimationSpeed.SpeedScale = combatAnimationSpeedScale;
+		CombatAnimationPace.ResetToBase(combatAnimationSpeedScale);
 		
 		if (RecorderAnimationPlayer.me == null)
 		{
@@ -83,7 +83,7 @@ public class CombatManager : MonoBehaviour
 
 	private void OnValidate()
 	{
-		CombatAnimationSpeed.SpeedScale = combatAnimationSpeedScale;
+		CombatAnimationPace.SetBaseScale(combatAnimationSpeedScale);
 	}
 
 	#endregion
@@ -147,7 +147,7 @@ public class CombatManager : MonoBehaviour
 		set
 		{
 			combatAnimationSpeedScale = value;
-			CombatAnimationSpeed.SpeedScale = value;
+			CombatAnimationPace.SetBaseScale(value);
 		}
 	}
 
@@ -246,6 +246,7 @@ public class CombatManager : MonoBehaviour
 	{
 		currentCombatState = EnumStorage.CombatState.GatherDeckLists;
 		combatFinished.value = false;
+		CombatAnimationPace.ResetToBase(combatAnimationSpeedScale);
 		ResetInputBlock();
 	}
 
@@ -277,6 +278,7 @@ public class CombatManager : MonoBehaviour
 		revealsLastCombat = totalCardsRevealed;
 		lastCombatConclusion = CombatBudgetGuard.Me != null ? CombatBudgetGuard.Me.Conclusion : null;
 		roundNumRef.value = 0;
+		CombatAnimationPace.ResetToBase(combatAnimationSpeedScale);
 		cardsRevealedThisRound = 0;
 		totalCardsRevealed = 0;
 		EffectChainManager.Me.CloseOpenedChain();

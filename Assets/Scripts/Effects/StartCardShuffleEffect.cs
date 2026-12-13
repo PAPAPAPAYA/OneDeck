@@ -24,6 +24,10 @@ public class StartCardShuffleEffect : MonoBehaviour
 
 		// Round increment lives here so fatigue and shuffle share one recorder animation phase.
 		cm.roundNumRef.value++;
+
+		// Round-based animation pacing rides the same counter as fatigue.
+		CombatAnimationPace.ApplyRound(cm.roundNumRef.value);
+
 		cm.cardsRevealedThisRound = 0;
 		cm.GetComponent<CombatInfoDisplayer>()?.ClearInfo();
 
