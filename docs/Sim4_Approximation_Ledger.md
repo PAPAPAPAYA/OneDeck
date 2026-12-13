@@ -187,9 +187,19 @@
 - **A11 手术 RIFT_GUIDE_4.0**:没有己方信徒时整个容器不执行(放逐、埋葬都不发生)。
 - **A12 衍生物不算现象**:RIFT 的 `card_type` 改为 2(Token);`pred_non_creature` → `pred_phenomenon`(`card_type == 0`),活动衣橱 / 监视者 / 伞菇人 / 手术 4 个 handler 不再把衍生物当现象;诅咒谓词改为按 `JU_ON` 身份(引擎 `typeIDFilter`)。
 - **核对接线时一并修正**:蜕皮 SACRIFICE_WEAKEST 是两个独立容器两个池(埋葬 = 活跃区最低正攻友方;强化 = 全牌堆 + 揭晓区最低正攻友方,不含自身),不再是「强化被埋的那张」;地下室怪物 KINGSLAYER 的最高攻池去掉墓区;阁楼怪物 GRAVE_TOGETHER_4.0 的敌方埋葬补上数量 2(原漏写成 1);剜心祭 GRAVE_PUNCH_4.0 的容器顺序改为接线顺序(先攻击后埋葬);集体自焚 MASS_SACRIFICE 改为「先埋完、按实际移动数一次生成」。
-- **没有做**:同一张卡的多个监听器之间的先后(清单 A13,需要一次 Play 探针定案;handler 仍按卡面顺序);`apply_static_passives_40`(+4 HP 静态,二·八记了「失效删除」但代码还在)与 `selftest_combat_40` 的 `hp == 29` 断言,留给清单 C3。
+- **A13 已定案(12-13 Play 探针,清单 §8.12),不是缺口**:同一张卡的多个监听器全部挂在 `OnMeRevealed` / `OnMeBuried` 上,引擎走 `RaiseSpecific`,按组件顺序触发;handler 的卡面顺序就是引擎顺序。见二·十四。
+- **没有做**:圣骸 RIFT_REAPER 的强化次数(清单 A14,见二·十四);`apply_static_passives_40`(+4 HP 静态,二·八记了「失效删除」但代码还在)与 `selftest_combat_40` 的 `hp == 29` 断言,留给清单 C3。
 - **自检**:`selftest_40` 恢复通过(被动夹具换成真被动卡);依赖「回底 = 埋葬」的断言改为真实埋葬;`selftest_verbs_40` 新增埋葬对齐断言(池 / 计数器 / 批量先移后发 / 卡组顶行走规则 / 转化者 / 手术费用 / 衍生物谓词);`selftest_combat_40` 的诅咒断言不再假定某张卡一定被揭晓;五段全绿。
 - **量级**(10v10 HP50,HEAD 与工作区同种子同牌组,7 批 × 2000 场,细表见清单 §8.11):每场埋葬事件约降到原来的 1/4;平均回合 +0.3 ~ +1.0;遗言卡每回合伤害约腰斩;挣扎 DEATHBED_GRANT 胜率 61% → 38%(均匀轴);两版均零异常。
+
+## 二·十四、同卡多监听器的先后(A13,2026-12-13 Play 探针定案)
+
+依据 `plans/plan-sim4-engine-parity-backlog-2026-12-08.md` A13 / §8.12。用户明确要求后进 Play 实测,两轮结果一致。
+
+- **引擎规则**:`Raise()` / `RaiseOwner()` / `RaiseOpponent()` 逆着注册顺序触发;`RaiseSpecific(target)` 按 `GetComponentsInChildren` 的正序触发。`OnMeRevealed` / `OnMeBuried` / `OnMeRevived` 全部走 `RaiseSpecific`,所以同一张卡上的多个监听器**先挂的先触发**。
+- **覆盖面**:4.0 池 16 张卡把两个容器挂成同卡同事件的两个监听器(15 张在 `OnMeRevealed` 上,伞菇人 DEATHBED_PORTER 在 `OnMeBuried` 上),全部按组件顺序(14 张进了 Play 实测;COMBO_GRANTER / HEXBLADE 是之后静态扫描补上的,未进 Play);没有任何卡把两个监听器挂在同一个 `Raise()` 类事件上。
+- **sim**:16 张的 handler 顺序与组件顺序逐张一致,不做改动(清单 §8.12 有对照表)。圣骸 RIFT_REAPER 的强化包含自己这次放逐的信徒(实测 3 个信徒 → 友方实体攻击 +3),引擎与卡面一致。
+- **近似(未做,清单 A14)**:圣骸的强化次数。引擎读回合累计的「己方自放逐」计数 `FriendlyExiledBy{Owner,Enemy}ThisRoundRef`(信徒自己揭晓时的放逐自身也计入),sim 只按圣骸这次放逐的信徒数强化 —— 同回合里它之前已有信徒自放逐时,sim 少强化。sim 里已有同一个计数器 `state.exiled_friendly_this_round`,改法是让圣骸读它。
 
 ## 三、验收
 

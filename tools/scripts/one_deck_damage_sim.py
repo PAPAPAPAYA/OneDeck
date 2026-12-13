@@ -1597,8 +1597,9 @@ def selftest_triggers_40():
 # docs/Sim4_Approximation_Ledger.md. Clause order inside a handler follows
 # desc clause order, which matches the prefab's persistent-call order on every
 # multi-call card except GRAVE_PUNCH_4.0 (that one follows the wiring). The
-# order of several listeners on ONE card's event is not mirrored yet
-# (GameEvent.Raise iterates listeners backwards; backlog A13).
+# Several listeners on ONE card's OnMeXxx event fire in component order
+# (RaiseSpecific walks GetComponentsInChildren forward; Play probe
+# 2026-12-13), so desc order is the engine order there as well.
 # ---------------------------------------------------------------------------
 HANDLERS_40 = {}
 LEDGERED_40 = {
@@ -2154,8 +2155,8 @@ _handler40('EXILE_BERSERKER', on_revealed=_exile_berserker_reveal)
 # Two independent containers with two DIFFERENT pools (they only usually land
 # on the same card): the bury picks the lowest positive attack among live-zone
 # friendlies, the boost picks the lowest positive attack among ALL friendlies
-# (graveyard included). The halves run in desc order like every other handler;
-# which of them the engine fires first is not mirrored yet (backlog A13).
+# (graveyard included). The halves run in desc order, which is the engine's
+# component order (Play probe 2026-12-13: BURY then BOOST).
 def _sacrifice_weakest_reveal(state, card):
 	verb_bury_extreme_attack_40(state, card, state.rng, card.owner,
 								highest=False)
@@ -2179,9 +2180,8 @@ _handler40('FLURRY_REVIVER', on_revealed=_flurry_reviver_reveal)
 
 # KINGSLAYER 火刑柱 (非生物): 埋葬1攻击力最高敌方;每回合一次,复活1友方
 # The bury pool is the live zone only (a grave card is never re-buried). The
-# halves run in desc order; the engine fires the later-registered listener
-# ("revive 1 friend") first — not mirrored yet (backlog A13). They do not
-# interact, so only the RNG draw order differs.
+# halves run in desc order, which is the engine's component order (Play probe
+# 2026-12-13: BURY then REVIVE).
 def _kingslayer_reveal(state, card):
 	verb_bury_extreme_attack_40(state, card, state.rng, opp(card.owner),
 								highest=True)
@@ -5330,3 +5330,4 @@ if __name__ == '__main__':
 				output_path=raw_path, hp_per_side=args.hp_per_side)
 		write_report(args.deck_size_each, raw_path, rpt_path,
 					 hp_per_side=args.hp_per_side)
+

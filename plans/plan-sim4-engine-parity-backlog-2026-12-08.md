@@ -1,6 +1,8 @@
-# sim4 引擎对齐欠账清单(2026-12-08 盘点 → 12-13 复核 rev.2 → 12-13 二次核实 rev.3 → 12-13 Step 1 落地 rev.4)
+# sim4 引擎对齐欠账清单(2026-12-08 盘点 → 12-13 复核 rev.2 → 12-13 二次核实 rev.3 → 12-13 Step 1 落地 rev.4 → 12-13 A13 探针定案 rev.5)
 
-状态:rev.4(2026-12-13)。相对 rev.3:用户已授权「修改代码」;**§7 第 1 步(A1 + A3 + A11 + A12)已落地并通过验证**(§8.11);A2 定为只留引擎三守卫;结算页的分组名已改成「触发」(Unity `6183e74e`,读的仍是 `TriggerCount`,B2 口径不变)。落地时核对了全部埋葬族接线,新增 **A13**(同卡多监听器的先后)和三处顺带修正(记在 A3 的状态段)。第 2-6 步未动。
+状态:rev.5(2026-12-13)。相对 rev.3:用户已授权「修改代码」;**§7 第 1 步(A1 + A3 + A11 + A12)已落地并通过验证**(§8.11);A2 定为只留引擎三守卫;结算页的分组名已改成「触发」(Unity `6183e74e`,读的仍是 `TriggerCount`,B2 口径不变)。落地时核对了全部埋葬族接线,新增 **A13**(同卡多监听器的先后)和三处顺带修正(记在 A3 的状态段)。第 2-6 步未动。
+
+rev.5 相对 rev.4:**A13 已用 Play 探针定案,不是缺口**(§8.12)—— 同一张卡上的多个监听器全部走 `RaiseSpecific`,按组件顺序触发,sim 的卡面顺序就是引擎顺序;圣骸的强化包含自己这次放逐的信徒,不是引擎侧问题。rev.4 里写的「逆序触发」是推断错误,已在 A13 里更正。核对计数器来源时新发现 **A14**(圣骸的强化数读回合累计计数),未做。
 
 ## 0. 结论先行
 
@@ -152,17 +154,21 @@
 - **修法**:RIFT 的 `card_type` 改 2;`pred_non_creature` 改成 `card_type == 0`;核对 4 个 handler。
 - **状态(12-13)**:✅ 已落地。`CARD_TYPE_TOKEN = 2`,RIFT / JU_ON 都按 Token 建;`pred_non_creature` 更名 `pred_phenomenon`(`card_type == 0`);4 个 handler 核对无误。另:`pred_curse` 改为按 `JU_ON` 身份判断(三个「复活 1 敌方诅咒」的 prefab 都是 `typeIDFilter: JU_ON`)。
 
-### A13 同一张卡上多个监听器的先后(12-13 Step 1 核对接线时新增)
+### A13 同一张卡上多个监听器的先后(12-13 Step 1 新增;同日 Play 探针定案:不是缺口)
 
-- **现状**:4.0 池有 14 张卡把两个容器挂成同一张卡上的两个 `GameEventListener` 组件(同一个事件),而不是用一个监听器串行调用:收蛊人 CURSE_REVIVER、带角面具 ELITE_REVIVER、一盒手指 GRAVE_HEXER、信仰增殖 RIFT_ACOLYTE、强行开启的门 CURSE_GARDENER、窒息 CURSE_SUMMONER、伞菇人 DEATHBED_PORTER(遗言上两个)、地下室怪物 KINGSLAYER、蜕皮 SACRIFICE_WEAKEST、继承者 DECIMATION、切割的小丑 MILLBLADE、圣骸 RIFT_REAPER、唱诗班 SWARM_CURSER、传教徒 SWARM_QUEEN。引擎 `GameEvent.Raise` 逆序遍历监听器(`GameEvent.cs:57-63`);监听器在 `OnEnable` 注册,同一张卡上的多个监听器按组件顺序注册 —— 那么 **prefab 里排在后面的监听器先触发**,与卡面文字顺序相反。sim 的 handler 一律按卡面顺序写。
-- **影响**:10 张卡的两半互不影响(一边攻击、一边复活 / 施咒 / 生成),先后没有实际差别。有交互的四张:
-	- 蜕皮:两半抢同一个「最低攻友方」池。先后决定「强化 1 该卡」里的那张卡是不是被埋的那张。
-	- 继承者 DECIMATION:「攻击x3」排在「歼灭」之后注册 → 先攻击;攻击段触发的额外的关心(埋卡组顶)会给「本回合已埋葬数」+1,让歼灭少埋。sim 是先歼灭后攻击。
-	- 唱诗班 SWARM_CURSER:「每有 1 友方信徒强化 1」排在「生成 1 信徒」之后注册 → 先计数;计数不含刚生成的那张。sim 是先生成后计数。
-	- 圣骸 RIFT_REAPER:见下一条,可能是引擎侧的问题。
-- **可能是引擎侧的问题**:圣骸 RIFT_REAPER 的「按放逐数强化」读的是 `FriendlyExiledByOwnerThisRoundRef`(引擎里只加不减的本回合计数),而它排在「放逐所有信徒」之后注册。如果逆序成立,圣骸的强化数**不含它自己这次放逐的信徒**,与卡面「放逐所有信徒,每放逐 1,强化 1」不符。带依赖的多调用卡(以命换命、蛊噬、转角的邀请、报丧人等)用的都是单监听器串行调用,不受影响。
-- **未核实**:「同卡多监听器按组件顺序 `OnEnable`」是由 Unity 生命周期与注册机制推断的,和跨卡的「逆实例化序」同源,但没有在 Play 里目视确认。一次 Play 探针即可定案:看任一三容器卡(如切割的小丑)同一次揭晓里两段的先后,或直接看圣骸的强化数是否等于被放逐的信徒数。**Step 1 没有按这个推断改任何 handler**(蜕皮与地下室怪物的 handler 仍按卡面顺序,注释里指向本条)。
-- **修法**:探针定案后,若逆序成立,14 张卡的 handler 按逆组件序排列(交换几行);B2 解析接线时顺带产出每卡的容器顺序表。
+- **现状**:4.0 池有 16 张卡把两个容器挂成同一张卡上的两个 `GameEventListener` 组件(同一个事件),而不是用一个监听器串行调用:收蛊人 CURSE_REVIVER、带角面具 ELITE_REVIVER、一盒手指 GRAVE_HEXER、信仰增殖 RIFT_ACOLYTE、强行开启的门 CURSE_GARDENER、窒息 CURSE_SUMMONER、伞菇人 DEATHBED_PORTER(遗言上两个)、地下室怪物 KINGSLAYER、蜕皮 SACRIFICE_WEAKEST、继承者 DECIMATION、切割的小丑 MILLBLADE、圣骸 RIFT_REAPER、唱诗班 SWARM_CURSER、传教徒 SWARM_QUEEN、COMBO_GRANTER、HEXBLADE。rev.4 写的是 14 张,漏了最后两张(探针当天全量重扫 117 个 prefab 补上)。16 张全部挂在 `OnMeRevealed`(15 张)或 `OnMeBuried`(伞菇人)上;全池没有任何卡把两个监听器挂在同一个 `Raise()` 类事件上。
+- **定案(12-13 Play 探针,§8.12)**:引擎有两条触发路径。`Raise()` / `RaiseOwner()` / `RaiseOpponent()` 逆着注册顺序触发(`GameEvent.cs:58-86`);`RaiseSpecific(target)` 按 `GetComponentsInChildren` 的正序触发(`GameEvent.cs:88-98`)。`OnMeRevealed` / `OnMeBuried` / `OnMeRevived` 全部走 `RaiseSpecific`(`CombatManager.cs:1092`、`BuryEffect.cs:664`、`ReviveEffect.cs:387`),所以**同一张卡上的多个监听器按组件顺序触发,先挂的先触发**。
+- **对 sim 的影响**:没有。16 张卡的组件顺序与卡面文字顺序一致,sim 的 handler 也按卡面顺序写(逐张对照表见 §8.12),不需要改任何 handler。
+- **圣骸不是引擎侧的问题**:探针里 3 个信徒 + 1 个友方实体,揭晓后信徒全部放逐、计数 0 → 3、实体攻击 1 → 4 —— 先放逐后强化,强化数等于自己这次放逐的信徒数,与卡面一致。rev.4 里「逆序触发 → 强化不含自己放逐的信徒」是我按 `Raise()` 的逆序规则推的,推错了:漏看了 `OnMeRevealed` 走的是 `RaiseSpecific`。Step 1 没有按那个推断改过任何 handler,代码无需回退;sim 里指向本条的三处注释已改成定案后的说法(只改注释)。
+- **仍然要修的是另一件事**:圣骸的强化次数读的是回合累计计数,不是「自己这次放逐了几个」,见 A14。
+
+### A14 圣骸的强化数读回合累计计数(12-13 A13 探针当天核对计数器来源时新增)
+
+- **现状**:引擎里圣骸 RIFT_REAPER 的「按放逐数强化」调用 `AttackGiverEffect.GiveAttackToXFriendly_BasedOnIntSO()`(`:213`),强化次数 = `FriendlyExiledBy{Owner,Enemy}ThisRoundRef.value`。这个计数在 `ExileEffect.ExileChosenCards`(`:328-440`,自放逐计数在 `:383` / `:389`)里对**每一张被己方放逐的己方卡**加 1,而 `ExileSelf`(`:42`)走的是同一个方法 —— 信徒自己揭晓时的「放逐自身」、别的卡的自放逐都算进去;回合开始时清零(`CombatManager.HandleNewRoundStart`,`CombatManager.cs:1223`)。所以圣骸的强化次数 = 本回合至今己方自放逐的总数(含在它之前自放逐的信徒)+ 它自己这次放逐的全部信徒。
+- **sim 的做法**:`_rift_reaper_reveal`(`:2592`)只按「这次放逐了几个信徒」强化,逐个「放逐 → 强化 1」交错。同一回合里圣骸之前已经有信徒自放逐时,sim 少强化。
+- **量级**:未测。与出牌顺序强相关(圣骸在一回合里越靠后被揭晓越强),预计信徒轴上的圣骸被低估。
+- **修法**:sim 已有同一个计数器 `state.exiled_friendly_this_round`(`exile_card_40` 对每次放逐加 1,回合开始清零,狂信徒已在读)。圣骸改成「先放逐全部信徒,再按这个计数器的当前值强化 N 次友方实体」,不再逐个交错。
+- **状态**:未做。源码确认,没有做 Play 实测(探针只测了计数从 0 开始的情形)。
 
 ## 4. B 组:统计口径(结算统计页移植期间查出)
 
@@ -186,14 +192,14 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 - **C2 归因 P1-P5 重验(旧 3.2)**:不变,但理由更强 —— 蛊噬自乘环 1.24e51 与超模/欠模榜都建立在 A1 / A2 的物理上;遗言轴(金针菇人 +12.4、伞菇人 +13.9 进超模;真菌城市、真菌爆发进欠模)直接受 A1 影响,复活轴受 A2 / A12 影响。
 - **C3 自检与一键入口(旧 3.3)**:`selftest_40` 仍在 `:847` 挂(StopIteration)。补查两处同类残留:`apply_static_passives_40`(`:2611-2618`,增强每张 +4 HP)是死代码且口径过期 —— 增强已是购买时 +8、不进战斗池;`selftest_combat_40:2664-2665` 的 `hp == 29` 把过期口径固化成了断言。连带:`run_sim4.bat` 菜单 1 先跑 `--selftest-40`,失败即 `goto fail`,所以**一键报表入口现在也是坏的**。修的时候三处一起改,并补一条 A9 的反应断言。12-13 实测:verbs / triggers / combat / sanity 四段全绿。
 - **C4 文档同步**:台账 `docs/Sim4_Approximation_Ledger.md` 的 E3 / E5 / E6 / E11 与逐卡「精确」标注按 A 组结论改写;`docs/Sim4_Handoff_2026-09-16.md` 加指针与归档路径。
-- **C5 卡名与快照**:`notion_full_snapshot_2026-10-06.json` 仍是旧命名波,需重拉 Notion 快照并跑 `sim4_reconcile_pool.py`;10-06 的报告、归因页、演示 JSON 里也都是旧名。
+- **C5 卡名与快照**:`notion_full_snapshot_2026-10-06.json` 仍是旧命名波,需重拉 Notion 快照并跑 `sim4_reconcile_pool.py`;10-06 的报告、归因页、演示 JSON 里也都是旧名。补一条(12-13):sim 源里 handler 上方引用的卡名与 cardDesc 也是旧命名波的旧文案(如 RIFT_REAPER 注释写「血飨」,prefab 现名圣骸),重拉快照时一并刷新;对照接线时以 cid 和 prefab 为准。
 - **C6 小清理**:RELIC_CURSE_GRAVE / RELIC_CURSE_REVIVAL 两个 handler 的 if 条件行里混入了行内 Tab(`:2252`、`:2263`);B4 提到的重复键。
 
 ## 6. 未核实项
 
 - ~~蜕皮 SACRIFICE_WEAKEST 的「强化 1」目标~~(12-13 已查清:两个独立容器、两个池,见 A3 状态段与 A13)。
-- A13 的方向:同卡多监听器是否按组件顺序 `OnEnable`(进而逆序触发)。需要一次 Play 探针。
-- 89 个 handler 没有逐个对照 prefab。12-13 二次核实覆盖了:全部复活组件(门限、挂载时机、过滤)、带费用的容器、带批量上下文的容器、监听事件全表、带实体/现象过滤的组件。12-13 Step 1 又覆盖了:全部带埋葬的卡(入口方法、过滤字段、调用顺序)、监听器 → 容器的调用表(含调用参数)。未覆盖:攻击次数授予、IntSO 计数器来源(血账 / 圣骸 / 继承者以外的)、生成数量、置顶/放逐入口、状态设置。**建议**:B2 解析接线时顺手做一遍「handler vs 调用表」的全量对照 —— 这次只在埋葬族里就查出一个漏写数量(阁楼怪物)和一个顺序写反(剜心祭)。
+- ~~A13 的方向~~(12-13 Play 探针已定案:按组件顺序正序触发,见 A13 与 §8.12)。
+- 89 个 handler 没有逐个对照 prefab。12-13 二次核实覆盖了:全部复活组件(门限、挂载时机、过滤)、带费用的容器、带批量上下文的容器、监听事件全表、带实体/现象过滤的组件。12-13 Step 1 又覆盖了:全部带埋葬的卡(入口方法、过滤字段、调用顺序)、监听器 → 容器的调用表(含调用参数)。未覆盖:攻击次数授予、IntSO 计数器来源(血账 / 继承者以外的;圣骸 12-13 已查,见 A14)、生成数量、置顶/放逐入口、状态设置。**建议**:B2 解析接线时顺手做一遍「handler vs 调用表」的全量对照 —— 这次只在埋葬族里就查出一个漏写数量(阁楼怪物)和一个顺序写反(剜心祭)。
 - B2 读法提醒里 AfterShuffle 被动与蘑菇人在结算页上的实际显示,未在 Play 里目视确认。
 - §8 的量化除 §8.11 外都是内存补丁、单因素隔离;§8.11 是 Step 1 落地后的整体前后对比,其余缺口仍未修。数字只用于判断量级与方向。
 - 方法备忘:prefab 里 `targetSelector` 嵌套块带一份同名字段,解析必须只取顶层(2 空格缩进)的生效值;复活门按**批次**计费,验证时要数批次而不是被复活的卡数。两条本轮都踩到并已修正,rev.2 没有依赖错误读法的结论。
@@ -204,7 +210,7 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 
 1. ~~A1 + A3 + A11 + A12~~(✅ 12-13 已落地,证据见 §8.11)—— 埋葬语义与目标池谓词一次改完(回底不发事件 / 活跃区池 / 不埋自己 / 转化者按实际数生成 / 手术费用 / 现象谓词)+ 台账 E3 / E6 改写。
 2. A2 + A5 + A9 + A10 —— 去硬门 + 镜像守卫(链守卫两条语义、预算三阈值、sim 自身不终止点)+ 台账 E5 / E11 改写;确认 sim 仍然终止。
-3. A4 + A6 + A7 + A8 + A13 —— 小项一批(A13 先用一次 Play 探针定方向)。
+3. A4 + A6 + A7 + A8 + A14 —— 小项一批(A13 已定案,不是缺口,从本步移除)。
 4. B1 + B2 + B3 + B4 + C3 + C6 —— 统计层并入主源、揭晓改容器触发数、导出带按边按回合指标、自检与一键入口修好。
 5. C5 + C1 + B6 —— 归档 10-06 数据、重拉快照、reconcile、重导出、演示数据重出。
 6. C2 —— 归因三步重跑,再看 P1-P5。
@@ -217,11 +223,12 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 - 2026-12-13:授权「修改代码」(`tools/scripts/one_deck_damage_sim.py` + `tools/outputs/_result_stats_replay.py`);归档的 `git mv` 留到第 5 步。
 - 2026-12-13:A2 的度 —— 去掉每回合硬门,只留引擎那三道守卫(链守卫 / 复活门 / 预算)。
 - 2026-12-13:B2 读法提醒(AfterShuffle 被动与蘑菇人每回合 +1)—— 接受,sim 照镜像;结算页分组名同日改为「触发」(`6183e74e`)。
+- 2026-12-13:A13 的 Play 探针 —— 用户明确要求做。结论:同卡多监听器按组件顺序触发,sim 现状即引擎顺序,不改 handler;圣骸不是引擎侧问题,另记 A14。
 
 待拍板:
 
-1. A13 的 Play 探针要不要做(Play 模式需要你明确要求)。探针结果同时决定圣骸是不是引擎侧的问题。
-2. 第 2 步(A2 + A5 + A9 + A10)是否现在开始。
+1. ~~A13 的 Play 探针要不要做~~(12-13 已做:不是缺口,圣骸也不是引擎侧问题;查出了 A14)。
+2. 第 2 步(A2 + A5 + A9 + A10)是否现在开始。A14 归在第 3 步,要不要提前并入第 2 步。
 
 ## 8. 证据附录
 
@@ -381,3 +388,50 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 - 挣扎跌幅最大,与 §8.1 一致:它原来对每张友方卡的回底都攻击一次。
 - A3 / A11 / A12 直接影响的卡(继承者、转化者、手术、水下的异动、活动衣橱、监视者、地下室怪物)都在 1-2 个标准误内 —— 与 §8.7 的判断相同:修的是正确性,不是量级。
 - RNG 消耗序列随池子大小改变,逐场结果与 10-06 导出不可比。
+
+### 8.12 A13 Play 探针(2026-12-13)
+
+用户明确要求后进 Play 实测:在商店阶段起测,`Application.runInBackground = true`(实测帧在走:进 Play 后 4 → 615 帧),效果段全部在**同一帧内**同步跑完,跑完恢复 HP / hpMax / 计数器 / 牌堆 / 揭晓区并销毁全部临时对象。跑了两轮,结论一致;第二轮起探针宿主逐例清理(第一轮的宿主跨用例累加,事件序列里出现重复计数,是探针的问题,不是引擎重复触发)、hpMax 同步设为 100。探针期间 Console 零报错;退出 Play 后场景未脏,没有产生任何文件。
+
+- **机制段**(临时对象:Src1 上按 R1、S1、R2、S2、R3、S3 的顺序挂 6 个监听器;之后激活的 Src2 上挂 R4):
+	- 注册顺序 = 激活时的组件顺序:`evRaise._listeners = [Src1#1, Src1#3, Src1#5, Src2#1]`。
+	- `Raise()` → `R4 R3 R2 R1`(逆注册序:后激活的对象先,同一对象上后挂的先)。
+	- `RaiseSpecific(Src1)` → `S1 S2 S3`(正组件序)。
+	- 同一批监听器改用 `Raise()` → `S3 S2 S1`。
+- **真实卡注册位置**:探针实例化了当时清单上的 14 张卡,监听器在各自事件列表里的位置都是 `#1 @pos=0`、`#2 @pos=1`(信仰增殖的 `OnMeRevived` 是另一个事件上的单独一个),即按组件顺序注册。COMBO_GRANTER、HEXBLADE 是探针之后全量静态扫描(117 个 prefab)补上的,没有进 Play 实测;它们同样挂在 `OnMeRevealed` 上,按同一机制适用。
+- **端到端段**(走 `CombatManager.TriggerRevealedCardEffect`,探针监听挂在对应的全局事件上):
+
+| 卡 | 牌堆设置(底 → 顶) | 探针事件序列 | 结果 |
+|---|---|---|---|
+| 圣骸 RIFT_REAPER | 刺人 TWIN_STRIKER ×1 + 信徒 RIFT ×3 | — | 刺人攻击 1 → 4;信徒剩 0;`FriendlyExiledByOwnerThisRound` 0 → 3 |
+| 地下室怪物 KINGSLAYER | 刺人(友,墓区)、起始卡、刺人 ×2(敌) | `BURY REVIVE` | 敌方刺人 1 张入墓区;友方刺人复活到顶 |
+| 唱诗班 SWARM_CURSER | 诅咒 JU_ON(敌)、信徒 ×2 | — | 诅咒攻击 0 → 3;牌堆里信徒 2 → 3 |
+| 蜕皮 SACRIFICE_WEAKEST | 起始卡、刺人 ×2(友) | `BURY BOOST` | 入墓区的那张攻击 1 → 2 |
+| 继承者 DECIMATION | 起始卡、刺人 ×3(友) | `BURY BURY BURY ATTACK ATTACK ATTACK` | 敌方 HP 100 → 94(攻击 2 × 3) |
+| 伞菇人 DEATHBED_PORTER(移到墓区后直接调 `onMeBuried.RaiseSpecific`) | 蜕皮 ×1(友,墓区)、起始卡、伞菇人 | `ATTACK REVIVE` | 敌方 HP 100 → 98;蜕皮复活到顶 |
+| 传教徒 SWARM_QUEEN | 刺人(友,墓区)、起始卡、刺人(敌) | `ATTACK` | 敌方 HP 100 → 98;生成信徒 2 个(攻击 2) |
+| 切割的小丑 MILLBLADE | 起始卡、刺人 ×2(敌) | `ATTACK` | 敌方 HP 100 → 98;敌方 2 张全部埋葬 |
+
+- **16 张卡的组件顺序 vs sim handler 顺序**(prefab 的 `m_Component` 顺序对照 `_handler40` 注册的 handler,全部一致):
+
+| 卡 | 组件顺序 | sim handler |
+|---|---|---|
+| 收蛊人 CURSE_REVIVER | attack → revive enemy curse | `verb_attack` → `verb_revive`(敌方诅咒) |
+| 带角面具 ELITE_REVIVER | attack → revive enhanced | `verb_attack` → `verb_revive`(被强化) |
+| 一盒手指 GRAVE_HEXER | revive 1 friend → hex | `verb_revive` → `verb_enhance_enemy_curse` |
+| 信仰增殖 RIFT_ACOLYTE | attack(攻击力 0,空操作)→ pro 1 rift;苏醒 wake pro 2 rift(实际数量 1) | 生成 1;苏醒生成 1 |
+| 强行开启的门 CURSE_GARDENER | hex 1 → revive enemy curse | `verb_enhance_enemy_curse` → `verb_revive` |
+| 窒息 CURSE_SUMMONER | revive 1 friend → revive enemy curse | `verb_revive` → `verb_revive` |
+| 伞菇人 DEATHBED_PORTER | 揭晓 attack;遗言 deathrattle attack → porter revive phenomenon | 揭晓 `verb_attack`;遗言 `verb_attack` → `verb_revive` |
+| 地下室怪物 KINGSLAYER | bury strongest enemy → revive 1 friend | `verb_bury_extreme_attack_40` → `verb_revive` |
+| 蜕皮 SACRIFICE_WEAKEST | bury weakest → boost it | `verb_bury_extreme_attack_40` → `verb_give_min_attack_40` |
+| 继承者 DECIMATION | decimate → attack x3 | `verb_bury_targets` → `verb_attack` |
+| 切割的小丑 MILLBLADE | attack → mill per atk | `verb_attack` → `verb_bury_deck_top` |
+| 圣骸 RIFT_REAPER | exile all rifts → boost per exiled | 逐个 `verb_exile` → `verb_enhance`(先后一致,数量口径见 A14) |
+| 唱诗班 SWARM_CURSER | pro 1 rift → curse per rift | `verb_spawn_believer` → `verb_enhance_enemy_curse` |
+| 传教徒 SWARM_QUEEN | attack → pro per atk | `verb_attack` → `verb_spawn_believer` |
+| COMBO_GRANTER | attack → grant times 1 | `verb_attack` → 攻击次数 +1 |
+| HEXBLADE | attack → curse per atk | `verb_attack` → `verb_enhance_enemy_curse` |
+
+- **探针写法上的坑**(脚本留在会话临时目录 `%TEMP%\sim4audit\tools\a13_probe.cs`,不入库):监听器宿主要先建成非激活、配好 `@event` 再激活(激活中的对象上 `AddComponent` 会立刻跑 `OnEnable`,那时 `@event` 还是空的,之后不会再注册);挂在阵营事件(`RaiseOwner` / `RaiseOpponent`)上的探针宿主必须带 `CardScript`,否则引擎在 `GetComponent<CardScript>().myStatusRef` 处空引用;`onAnyCardAttacked` / `onAnyCardGainedAttack` 的触发点带 `?.`,grep 触发点时不能写死 `.Raise`;伤害会被钳在 hpMax 上,探针要连 hpMax 一起设。
+
