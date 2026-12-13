@@ -405,6 +405,21 @@ Correlations:
 - CCU like-for-like (01–03 UTC block): 138 (d44) → 71 (d87) — the decay keeps decelerating (−8%/day d10–13 → −3.3% d13–17 → −1.6% d18–87). The retained core is now ~70 concurrent players.
 - For OneDeck: the discount→review-annuity effect (19 up / 0 down across the sale weekend + 3 days) is the strongest lever observed all launch — a discount does double duty as a unit driver and a review-score repair tool. Time discounts to trailing-window dips, not just revenue windows.
 
+**2026-12-08 (00:18 UTC, day 99 — Fay launch effect):** basis [score] via `appdetails.recommendations.total` + histogram (hub bodies not parseable this session; verdicts/hours/dates parsed). Price $9.99, no discount. **v1.4.0 December update went live Dec 1: Fay, the 4th hero, released on the promised cadence**, followed by v1.4.1 hotfix on Dec 2 — the longest-gap streak (26 days) ended exactly on schedule.
+
+| Metric | Value | vs 2026-11-26 |
+|--------|-------|---------------|
+| Total reviews — [score] | **525** (`appdetails`; histogram rollup-sum 533 = 455 up / 78 down, offset now +8) | 505 → +20 in 12 days ≈ 1.7/day (up from ~1/day) |
+| Trailing 30 days — [score] | **34 = 32 up / 2 down, 94.1%, "Very Positive"** | 44 = 41 / 3, 93.2% → second consecutive strengthening |
+| CCU | **93** @ 00:18 UTC (anchor-comparable) | 71 (d87) → **93 (+31%) — the 44-day decline reversed** |
+| Fay-window daily [score] | Nov 30: 1/1 · Dec 1: 2/0 · Dec 2: 2/1 · Dec 3: 2/0 · Dec 5: 3/0 · Dec 6: 1/0 · Dec 7: 2/0 | ≈1.7/day, ≈92% positive marginal |
+
+- **The Fay update is the first event that reversed a curve**: CCU had bled −49% over 43 days (138 → 71) and then jumped +31% to 93 at the same sampling hour. The §13 Oct-10 lesson ("month-boundary drops land outside the churn window") gets its complement — **the day-1-of-season hero drop landed *inside* the retained-core window and worked**: lapsed players returned, and the bleeding stopped.
+- Review shape of the Fay week (hub page 1, 10/10 Recommended, Dec 2–7): hours 6.9 / 10.7 / 22.9 / 27.2 / 35.2 / 47.9 / 66.5 / 67.0 / 88.0 / **229.2** — returning veterans dominate, incl. a 229 h review. Marginal negativity ≈8% (1 of 13 in the histogram window tail).
+- M3 (November) closed ≈ **37–40 [score] / est ≈ 45–50 [all]** (≈0.75× month 2 — slower than M2's 63 but on ~1.7/day post-Fay pace M4 projects ≈ 50 [score]).
+- Patch cadence healthy again: v1.4.0 (Dec 1) + next-day hotfix (Dec 2) mirrors the launch-window pattern; no patch-blame negatives in the Fay window.
+- For OneDeck: the two-curve lesson is now complete — **month-boundary updates don't retain; day-1-of-season hero/content drops do**. OneDeck's season rollover should front-load its hero/new-mechanic reveal into the season's first 48 hours (returning players log in for the reset; the new hero is what keeps them), and pre-announce it inside the trailing window while goodwill is measurable.
+
 ### The flagship negative, full text (Thornleaf, 2026-09-19)
 
 Author Thornleaf · English · 35.6 h at review · helpful votes **8 (Sep 21) → 34 (Oct 14)** — a 4× surge in 3.5 weeks, now very likely the most-upvoted review on the store page, ahead of every positive. *Status 2026-11-23: gone from the public list — absent from the full hub crawl, profile URL redirecting to the author's review list (account intact); deleted sometime after Oct 14. Successor below.* Full translation (original ≈330 words):
