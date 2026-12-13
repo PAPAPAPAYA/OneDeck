@@ -23,6 +23,7 @@ MonoBehaviour:
   includeCombatSeries: 1
   uploadCardCatalog: 1
   uploadLoopReports: 1
+  uploadMetaCommits: 1
   fetchOpponentDecks: 1
   opponentsIncludeSelf: 0
   markAsTest: 1

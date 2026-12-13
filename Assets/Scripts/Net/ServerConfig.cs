@@ -22,7 +22,9 @@ public enum NetUploadKind
 	RunRecord,
 	CardCatalog,
 	/// <summary>Infinity-loop evidence (plan §20): POST /api/loop-reports.</summary>
-	LoopReport
+	LoopReport,
+	/// <summary>Outer-loop meta state (plan E5): POST /api/meta/commit, idempotent by openId.</summary>
+	MetaCommit
 }
 
 /// <summary>
@@ -61,6 +63,9 @@ public class ServerConfig : ScriptableObject
 
 	[Tooltip("Infinity-loop evidence reports (plan §20). A confirmed report flags the ghost deck's content on the server so it stops being served.")]
 	public bool uploadLoopReports = true;
+
+	[Tooltip("Outer-loop meta commits (plan E5): run-end settlements posted to /api/meta/commit. Off = local mirror only.")]
+	public bool uploadMetaCommits = true;
 
 	[Header("Opponent ghosts")]
 	public bool fetchOpponentDecks = true;

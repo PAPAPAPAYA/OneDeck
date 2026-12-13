@@ -279,6 +279,7 @@ public static class UploadOutbox
 			case NetUploadKind.RunRecord: return config.uploadRunRecords;
 			case NetUploadKind.CardCatalog: return config.uploadCardCatalog;
 			case NetUploadKind.LoopReport: return config.uploadLoopReports;
+			case NetUploadKind.MetaCommit: return config.uploadMetaCommits;
 			default: return false;
 		}
 	}
@@ -293,6 +294,7 @@ public static class UploadOutbox
 			case NetUploadKind.RunRecord: return "/api/runs";
 			case NetUploadKind.CardCatalog: return "/api/cards/catalog";
 			case NetUploadKind.LoopReport: return "/api/loop-reports";
+		case NetUploadKind.MetaCommit: return "/api/meta/commit";
 			default: return "/api/unknown";
 		}
 	}

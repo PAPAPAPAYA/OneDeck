@@ -277,6 +277,10 @@ count whatever their results.
 - RNG: add **`RngChannel.Meta`** to `RngService`, reseeded per run END (none of Deck/Target/Shop/Setup
   fits; pack opens happen after the run's Setup flow).
 - Offline: unlocks cached locally, committed on reconnect, reconciled against `player_unlocks`.
+  **Implemented 2026-12-13 (plan E5)**: the local mirror is `meta_progress.json` under
+  persistentDataPath (loaded once at startup, written on every settlement / merge); the startup
+  `GET /api/meta/state` merges monotonically (xp / picks / tiers MAX, unlocks union) and each run end
+  posts a cumulative snapshot through the outbox (`openId`-idempotent, revised by the refresh tier).
 - **Legacy migration**: accounts with at least one uploaded run/deck receive a one-time full unlock of
   the current 113; brand-new accounts start with the 32 default-open Commons. Requires the version bump
   from 7 (old-era ghosts retire via `decks.game_version`).

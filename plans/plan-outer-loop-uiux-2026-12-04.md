@@ -484,10 +484,10 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
   - 生命上限: `UtilityShopBonus.ComputeHpMax(..., metaHpBonus)` - an INPUT recomputed on every shop
     entry / buy / sell via `ShopManager.ApplyHpMaxFromDeck`, so nothing can overwrite it.
   - 收入增加: `UtilityShopBonus.ComputePayday(..., metaIncomeBonus)` from `ShopManager.GetCurrentPayday`.
-  - 起始资金: `PhaseManager.ApplyRunStartFundsBonus()` - once after each `ResetRun`'s purse reset, and
-    once at scene start (`OnEnable`, the only run start that bypasses ResetRun). The purse is never
-    recomputed, so no double-apply path exists. Run 1 only sees the bonus once the meta state is
-    loaded before `OnEnable` (the C client sync, still unwired - a no-op today).
+  - 起始资金: `PhaseManager.ApplyRunStartFundsBonus()` - once after each `ResetRun`'s purse reset,
+    once at scene start (`OnEnable`, the only run start that bypasses ResetRun), and once more when a
+    late server merge reveals new tiers (E5 made it a delta). The purse is never recomputed, so no
+    double-apply path exists.
   - 卡包刷新: `MetaSettleSession` gained `Games` / `BaseOpenId` / `RowRevision`; claiming a meta pack
     containing `refresh` re-rolls the row NOW facing the player and revises the commit id to
     `<base>-rN` (rows rolled once at settlement must never replay a discarded row). On the last pick
@@ -496,6 +496,28 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
   - Evidence: `MetaBonusTests` (5: config-driven amounts, hp recompute idempotence, payday, funds,
     xp multiplier) + `MetaSettleSessionTests` +2 (refresh re-roll / last-pick no-op); targeted 65/65;
     full EditMode **1086 = 1085 passed / 0 failed / 1 skipped**.
+- E5 DONE 2026-12-13 (the client half of C; no server change was needed - the endpoints exist since C):
+  - `MetaProgressStore` now owns the LOCAL MIRROR: `meta_progress.json` under persistentDataPath,
+    loaded once on first access (offline keeps its unlocks per economy doc 12) and written on every
+    settlement / merge. EditMode never touches the real file without `OverrideFilePathForTests`.
+  - `MetaStateClient.FetchAndMerge` at scene start (`GET /api/meta/state?playerId&gameVersion`):
+    monotonic merge - xp / picks / tiers take the MAX, unlocks union - so a stale or lost response can
+    never roll the player back. The merge also tops up the run-start funds bonus (the bonus is now a
+    DELTA tracked by `_fundsBonusApplied`).
+  - `CommitSettlement` posts the FULL cumulative snapshot through the existing outbox
+    (`NetUploadKind.MetaCommit` + `ServerConfig.uploadMetaCommits`), idempotent by `openId` (which the
+    refresh tier revises). The deferred path commits ONCE, at the settle mode's exit: committing at the
+    run end too would burn the openId on a partial snapshot and make the real commit a duplicate.
+    The bypass path commits at the run end with `auto-<games>-<picks>`.
+  - `MetaStateJson`: a hand-rolled reader/writer, because JsonUtility cannot map the `meta` OBJECT
+    either way; builds and parses round-trip (escaping included).
+  - Evidence: `MetaStateClientTests` (10: server-shape parse, top-level-only keys, malformed bodies,
+    payload round-trip + escaping, monotonic merge both directions, mirror round-trip / missing file,
+    commit endpoint); targeted 40/40; full EditMode **1096 = 1095 passed / 0 failed / 1 skipped**.
+  - Known small window: on the very first launch the startup fetch can run before username
+    registration lands, so run 1 uses the empty local mirror; the next scene start reconciles.
+- Next (E6 = go live): flip `useUnlockedPool` ON and `settleModeEnabled` ON, then the Play walk
+  (run shape, pack row at K=3/K=4, refresh, no-pack, graduation, shelf respawn, offline fallback).
 - Exit for the whole step: `ShopSettleModeTests` green + a Play walk.
 
 F - S3 settings modal + 图鉴: ESC interception, ❚❚ wiring, 音量 / 全屏 / 退出游戏确认 / 弃局确认,

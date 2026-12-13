@@ -50,6 +50,9 @@ public class PhaseManager : MonoBehaviour
 	// Run-ending state
 	// Run-scoped loss tally for the outer-loop XP formula (economy doc 6.2). Reset in ResetRun.
 	private int _runLosses;
+	// Funds bonus already added to this run's purse (plan E5): lets a late server merge top it up
+	// without double-applying, and ResetRun re-arms it after the purse reset.
+	private int _fundsBonusApplied;
 
 	private bool _isRunEnded;
 	private string _endMessage = "";
@@ -148,6 +151,9 @@ public class PhaseManager : MonoBehaviour
 		// the prefetch depth is the run tier's battle count (plan-pvp-strength-matching-2026-12-13 S0).
 		OpponentDeckCache.OnRunStarted(BattlesForRun() - 1);
 		UploadOutbox.Flush();
+		// Plan E5: the local mirror loads on first access (offline keeps its unlocks); the server
+		// state merges over it asynchronously and tops up the run-start funds bonus when it lands.
+		MetaStateClient.FetchAndMerge(_ => ApplyRunStartFundsBonus());
 		// Async-PvP: open the run journal (recovers any unfinished previous run, plan §2.6)
 		RunRecorder.StartRun();
 		// Upload gate: every run starts with the gate closed (per-run rule, plan §6)
@@ -417,15 +423,17 @@ public class PhaseManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Permanent 起始资金 tiers (plan E4). The purse is run-scoped and never recomputed, so the bonus
-	/// is added exactly once after each run's purse reset - and once at scene start (OnEnable), which
-	/// is the only path that starts a run without going through ResetRun.
+	/// Permanent 起始资金 tiers (plan E4/E5). The purse is run-scoped and never recomputed, so the
+	/// bonus is applied as a DELTA: once at scene start (the only run start that bypasses ResetRun),
+	/// once after each ResetRun, and once more when a late server merge reveals new tiers.
 	/// </summary>
 	private void ApplyRunStartFundsBonus()
 	{
 		if (purseRef == null) return;
-		int bonus = MetaBonuses.FundsBonus();
-		if (bonus > 0) purseRef.value += bonus;
+		int want = MetaBonuses.FundsBonus();
+		if (want <= _fundsBonusApplied) return;
+		purseRef.value += want - _fundsBonusApplied;
+		_fundsBonusApplied = want;
 	}
 
 	/// <summary>
@@ -448,6 +456,7 @@ public class PhaseManager : MonoBehaviour
 		wins?.ResetToDefault();
 		sessionNum?.ResetToDefault();
 		purseRef?.ResetToDefault();
+		_fundsBonusApplied = 0;
 		ApplyRunStartFundsBonus();
 		playerDeckSizeRef?.ResetToDefault();
 		deckSlotPurchasesRef?.ResetToDefault();
@@ -570,6 +579,15 @@ public class PhaseManager : MonoBehaviour
 			+ " picks=" + result.picksGranted + (deferToUi ? " deferred=S1" : " auto-claim")
 			+ " cards=" + result.claimedCards.Count
 			+ " meta=[" + string.Join(",", result.claimedMeta) + "]");
+		MetaProgressStore.Save();
+		if (!deferToUi)
+		{
+			// Bypass claimed every pick right here, so this snapshot is final. The deferred path
+			// commits at the settle mode's exit instead: burning the openId on a partial post would
+			// make the real commit a duplicate and silently drop the claimed cards.
+			MetaStateClient.CommitSettlement(null, MetaProgressStore.Current,
+				"auto-" + ConcludedRuns + "-" + result.picksGranted);
+		}
 	}
 
 	private List<string> CollectPlayerDeckTypeIDs()

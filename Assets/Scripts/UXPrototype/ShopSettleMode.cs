@@ -704,6 +704,13 @@ public class ShopSettleMode : MonoBehaviour
 
 	public void Exit()
 	{
+		// Plan E5: the settlement is final here - persist the mirror and post the commit BEFORE the
+		// session is dropped (the openId lives only on it).
+		if (_session != null)
+		{
+			MetaProgressStore.Save();
+			MetaStateClient.CommitSettlement(_session, MetaProgressStore.Current);
+		}
 		ClearPacks();
 		ClearSpread();
 		if (_stage != null) Destroy(_stage.gameObject);
