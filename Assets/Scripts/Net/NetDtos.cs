@@ -49,6 +49,12 @@ public class OpponentDeckEntry
 	public int heartLeft;
 	public int defenseWins;
 	public int defenseLosses;
+	/// <summary>Upload-time rating snapshot from the server (plan-pvp-strength-matching-2026-12-13 §3.2); 1000 for legacy rows.</summary>
+	public int rating;
+	/// <summary>The uploader's account games at upload; the maturity filter's input.</summary>
+	public int ratingGames;
+	/// <summary>Content fingerprint, used to keep two identical decks off one slate.</summary>
+	public string fingerprint;
 }
 
 /// <summary>
@@ -79,6 +85,8 @@ public class OpponentDecksResponse
 	/// was registered would otherwise stay fightable from disk.
 	/// </summary>
 	public List<OpponentBlockedCombo> blockedCombos;
+	/// <summary>The requesting player's version rating (1000 when absent); the slate's demand anchor.</summary>
+	public int playerRating;
 }
 
 [Serializable]
@@ -114,6 +122,16 @@ public class MatchReportRequest
 	/// <summary>HP at settlement (display/audit data; the server never derives the draw from it).</summary>
 	public int ownerHp;
 	public int enemyHp;
+	/// <summary>The player's max HP at settlement; only the player-win MMR margin needs it (0/absent = margin 1.0).</summary>
+	public int ownerHpMax;
+	/// <summary>Gold paid for the picked slate slot (0 when the select page was bypassed).</summary>
+	public int bounty;
+	/// <summary>Picked slate slot (0 favored, 1 challenge); -1 when there was no slate.</summary>
+	public int pickSlot;
+	/// <summary>The slate's target rating (0 = no rating/slate); the server stores it for tuning.</summary>
+	public int targetRating;
+	/// <summary>The offered slate's deck ids (empty when there was no slate).</summary>
+	public List<int> offeredDeckIds;
 	public int sessionNum;
 	public string gameVersion;
 }

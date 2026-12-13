@@ -144,8 +144,9 @@ public class ShopHudBinder : MonoBehaviour
 				// decides - 0 candidates (or any bypass row) falls through to the combat path.
 				int selectSession = ShopManager.me != null && ShopManager.me.sessionNum != null ? ShopManager.me.sessionNum.value : 0;
 				List<OpponentDeckEntry> selectCandidates;
-				if (OpponentSelectPage.TryPeekForSession(selectSession, out selectCandidates)
-					&& PhaseTransitionDriver.RequestShopToSelection(_phaseManager, selectCandidates))
+				List<int> selectBounties;
+				if (OpponentSelectPage.TryPeekForSession(selectSession, _phaseManager.BattlesForRun(), out selectCandidates, out selectBounties)
+					&& PhaseTransitionDriver.RequestShopToSelection(_phaseManager, selectCandidates, selectBounties))
 				{
 					return;
 				}

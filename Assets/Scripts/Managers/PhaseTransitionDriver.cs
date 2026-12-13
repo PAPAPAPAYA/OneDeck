@@ -276,16 +276,22 @@ public class PhaseTransitionDriver : MonoBehaviour
 	/// plan-opponent-select-page-2026-10-06 §4.4): leg1 flies the camera up ONE page; the
 	/// candidate panels are fixed world content at the selection plane, revealed by the
 	/// travel. The caller passes the SAME peeked list its bypass decision used
-	/// (OpponentSelectPage.TryPeekForSession — PeekCandidates randomizes per call).
+	/// (OpponentSelectPage.TryPeekForSession — PeekSlate randomizes per call).
 	/// The combat phase flip is DEFERRED to leg2 (the enemy deck is injected at the pick).
 	/// </summary>
 	public static bool RequestShopToSelection(PhaseManager pm, List<OpponentDeckEntry> candidates)
+	{
+		return RequestShopToSelection(pm, candidates, null);
+	}
+
+	/// <summary>Slate entry point: bounties is parallel to candidates (null = no payout labels).</summary>
+	public static bool RequestShopToSelection(PhaseManager pm, List<OpponentDeckEntry> candidates, List<int> bounties)
 	{
 		if (!Available || pm == null || IsTransitioning) return false;
 		if (candidates == null || candidates.Count == 0) return false;
 		EnsureCreated();
 		if (Me._rig == null) return false;
-		Me.StartCoroutine(Me.ShopToSelectionRoutine(pm, candidates));
+		Me.StartCoroutine(Me.ShopToSelectionRoutine(pm, candidates, bounties));
 		return true;
 	}
 
@@ -299,7 +305,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 	/// off-viewport and harmless. This coroutine ends at the dwell; the pick re-launches
 	/// leg2 via <see cref="SelectionToCombatRoutine"/>.
 	/// </summary>
-	private IEnumerator ShopToSelectionRoutine(PhaseManager pm, List<OpponentDeckEntry> candidates)
+	private IEnumerator ShopToSelectionRoutine(PhaseManager pm, List<OpponentDeckEntry> candidates, List<int> bounties)
 	{
 		var cfg = PhaseTransitionConfigSO.Me;
 		_transitioning = true;
@@ -315,7 +321,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		pm.ExitingShopPhase();
 
 		// The page mounts at the selection plane (fixed world content, revealed by the camera).
-		OpponentSelectPage.Bootstrap(candidates, _selectionPageY);
+		OpponentSelectPage.Bootstrap(candidates, bounties, _selectionPageY);
 
 		float dur = cfg != null ? Mathf.Max(0.05f, cfg.transDur) : 0.8f;
 		Track(ApplyCfgEase(cfg, _rig.DOMoveY(_selectionPageY, dur).SetUpdate(UpdateType.Normal, true)));
@@ -359,14 +365,26 @@ public class PhaseTransitionDriver : MonoBehaviour
 		page.EnsureFacesRestored();
 
 		// Pick → inject (reservation branch fills the deck; the guard keeps repeats honest).
-		int session = page.Candidates[pickedIndex].sessionNum;
-		OpponentDeckCache.ConsumeCandidate(session, page.Candidates[pickedIndex].deckId);
+		// The reservation is keyed on the BATTLE index, not the deck's band: a relaxed-band
+		// pick carries a different sessionNum, and the leg2 re-populate must still refill it.
+		int deckBand = page.Candidates[pickedIndex].sessionNum;
+		int battleIndex = pm.sessionNum != null ? pm.sessionNum.value : 0;
+		int bandRelaxation = OpponentMatchingConfigSO.Me != null ? OpponentMatchingConfigSO.Me.bandRelaxation : 0;
+		int bounty = page.Bounties != null && pickedIndex < page.Bounties.Count ? page.Bounties[pickedIndex] : 0;
+		int playerRating = OpponentDeckCache.PlayerRating;
+		int targetRating = playerRating > 0
+			? OpponentStrengthPlanner.TargetRating(playerRating, battleIndex, pm.BattlesForRun(), OpponentMatchingConfigSO.Me)
+			: 0;
+		var offered = new List<int>();
+		for (int i = 0; i < page.Candidates.Count; i++) offered.Add(page.Candidates[i].deckId);
+		OpponentDeckCache.ConsumeCandidate(battleIndex, page.Candidates[pickedIndex].deckId, bandRelaxation,
+			bounty, pickedIndex, targetRating, offered);
 		if (DeckSaver.Me != null) DeckSaver.Me.PopulateEnemyDeckBySessionNumber();
 		// Leg2 probe (2026-11-26 hard-cut diagnosis): rigY at the pick vs the combat page —
 		// the camera must travel this gap, and the transition latch must still be on from leg1.
 		TestManager.Log(string.Format(
-			"[PhaseTransition] leg2 start: picked={0} deckId={1} session={2} rigY={3:F2} combatPageY={4:F2} latch={5}",
-			pickedIndex, page.Candidates[pickedIndex].deckId, session,
+			"[PhaseTransition] leg2 start: picked={0} deckId={1} battle={2} deckBand={3} bounty={4} target={5} rigY={6:F2} combatPageY={7:F2} latch={8}",
+			pickedIndex, page.Candidates[pickedIndex].deckId, battleIndex, deckBand, bounty, targetRating,
 			_rig.position.y, _combatPageY, _transitioning));
 
 		// Panels out: only the picked plate + key faces stay visible (they fly).

@@ -55,7 +55,7 @@ public class PhaseTransitionConfigSO : ScriptableObject
 	public bool selectionPageEnabled = false;
 	[Tooltip("Ghost candidates shown on the select page. 2 = the layout-plan side-by-side arrangement; 1 centers the single panel (plan O-L2).")]
 	[Range(1, 2)] public int selectionCandidateCount = 2;
-	[Tooltip("Display-only bounty on the 选择 button (+$N placeholder, P3): the +$N semantics are still unruled, this only feeds the label.")]
+	[Tooltip("Legacy fallback bounty for Bootstrap callers that pass no slate; the select page now shows the slate's victory bounty (plan-pvp-strength-matching-2026-12-13).")]
 	public int bountyPlaceholder = 0;
 	[Tooltip("OpponentSelectPanel v2 prefab instantiated once per candidate.")]
 	public GameObject opponentSelectPanelPrefab;

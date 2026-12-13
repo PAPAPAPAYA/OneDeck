@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using DefaultNamespace.Managers;
 using DefaultNamespace.SOScripts;
@@ -22,6 +23,8 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 	private IntSO winCon;
 	private IntSO sessionNum;
 	private IntSO heartMax;
+	private string bountyDir;
+	private IntSO purse;
 
 	[SetUp]
 	public override void SetUp()
@@ -75,6 +78,15 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 	[TearDown]
 	public override void TearDown()
 	{
+		if (bountyDir != null)
+		{
+			OpponentDeckCache.OverrideDirectoryForTests = null;
+			OpponentDeckCache.ResetCacheForTests();
+			PlayerIdentity.OverrideDirectoryForTests = null;
+			PlayerIdentity.ResetForTests();
+			if (Directory.Exists(bountyDir)) Directory.Delete(bountyDir, true);
+			bountyDir = null;
+		}
 		CombatCompletionGate.ResetForTests();
 		base.TearDown();
 	}
@@ -130,6 +142,63 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 		Assert.AreEqual(1, DeckTester.currentSessionAmount);
 		Assert.AreEqual(5, DeckTester.deckAHPs[0]);
 		Assert.AreEqual(0, DeckTester.deckBHPs[0]);
+	}
+
+	[Test]
+	public void Win_PaysTheSlateBounty()
+	{
+		PrepareSlateBounty(1, 0, 5, 1);
+
+		OwnerStatus.hp = 5;
+		EnemyStatus.hp = 0;
+		InvokeUpdate();
+
+		Assert.AreEqual(5, purse.value, "a victory pays the picked slot's bounty");
+		Assert.AreEqual(0, OpponentDeckCache.TakePendingBounty(), "settlement consumes the pending bounty");
+		Assert.AreEqual(-1, OpponentDeckCache.TakePendingPickSlot());
+	}
+
+	[Test]
+	public void Loss_PaysNoSlateBounty()
+	{
+		PrepareSlateBounty(1, 0, 4, 0);
+
+		OwnerStatus.hp = 0;
+		EnemyStatus.hp = 5;
+		InvokeUpdate();
+
+		Assert.AreEqual(0, purse.value, "a loss pays no bounty");
+		Assert.AreEqual(0, OpponentDeckCache.TakePendingBounty(), "the pick is still cleared");
+	}
+
+	/// <summary>
+	/// Hermetic slate pick: temp cache/identity dirs and a self-named ghost, so ReportMatchResult
+	/// returns early and the real outbox file is never touched.
+	/// </summary>
+	private void PrepareSlateBounty(int deckId, int battleIndex, int bounty, int slot)
+	{
+		bountyDir = Path.Combine(Path.GetTempPath(), "onedeck_pm_bounty_" + System.Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(bountyDir);
+		OpponentDeckCache.OverrideDirectoryForTests = bountyDir;
+		PlayerIdentity.OverrideDirectoryForTests = bountyDir;
+		File.WriteAllText(Path.Combine(bountyDir, "player_identity.json"),
+			"{\"playerId\":\"pm_bounty_player\",\"username\":\"PmSelf\"}");
+		PlayerIdentity.ResetForTests();
+		OpponentDeckCache.ResetCacheForTests();
+
+		purse = CreateScriptableObject<IntSO>();
+		purse.value = 0;
+		phaseManager.purseRef = purse;
+
+		OpponentDeckCache.InjectForTests(new OpponentDeckEntry
+		{
+			deckId = deckId,
+			sessionNum = battleIndex,
+			username = "PmSelf",
+			cardTypeIDs = new List<string> { "wolf" },
+			hpMax = 20,
+		});
+		OpponentDeckCache.ConsumeCandidate(battleIndex, deckId, 0, bounty, slot);
 	}
 
 	[Test]

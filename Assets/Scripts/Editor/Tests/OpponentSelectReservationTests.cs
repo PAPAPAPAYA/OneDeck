@@ -120,6 +120,24 @@ public class OpponentSelectReservationTests
 	}
 
 	[Test]
+	public void RepeatedPopulate_CrossBandPick_KeepsPickedOpponent()
+	{
+		// A relaxed-band pick has a different sessionNum from the current battle. The leg2
+		// repeat populate must key on the battle index (Current.battleIndex), not the band.
+		OpponentDeckCache.InjectForTests(MakeDeck(1, 4));
+		OpponentDeckCache.InjectForTests(MakeDeck(2, 3));
+		OpponentDeckCache.ConsumeCandidate(3, 1, 2);
+		saver.PopulateEnemyDeckBySessionNumber();
+
+		saver.PopulateEnemyDeckBySessionNumber();
+
+		Assert.AreEqual(1, enemyDeck.deck.Count);
+		Assert.AreEqual(fakeCard, enemyDeck.deck[0]);
+		Assert.AreEqual(1, OpponentDeckCache.Current.deckId);
+		Assert.AreEqual(3, OpponentDeckCache.Current.battleIndex);
+	}
+
+	[Test]
 	public void NoReservation_TakesFreshCandidateFromCache()
 	{
 		// Flow parity with today: without a pick, populate still walks the take chain.

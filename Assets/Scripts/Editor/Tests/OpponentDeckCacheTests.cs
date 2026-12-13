@@ -13,6 +13,7 @@ public class OpponentDeckCacheTests
 {
 	private string tempDir;
 	private ServerConfig config;
+	private OpponentMatchingConfigSO matchConfig;
 
 	[SetUp]
 	public void SetUp()
@@ -35,6 +36,7 @@ public class OpponentDeckCacheTests
 		config.enabled = true;
 		config.fetchOpponentDecks = true;
 		ServerConfig.Active = config;
+		matchConfig = ScriptableObject.CreateInstance<OpponentMatchingConfigSO>();
 	}
 
 	[TearDown]
@@ -47,6 +49,7 @@ public class OpponentDeckCacheTests
 		PlayerIdentity.ResetForTests();
 		if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
 		if (config != null) UnityEngine.Object.DestroyImmediate(config);
+		if (matchConfig != null) UnityEngine.Object.DestroyImmediate(matchConfig);
 	}
 
 	private static OpponentDeckEntry MakeDeck(int deckId, int sessionNum, string username = null,
@@ -279,6 +282,22 @@ public class OpponentDeckCacheTests
 	}
 
 	[Test]
+	public void OnRunStarted_TakesPrefetchDepthFromRunTier()
+	{
+		config.enabled = false;  // keep the prefetch inside OnRunStarted offline
+
+		OpponentDeckCache.OnRunStarted(3);
+		Assert.AreEqual(3, OpponentDeckCache.PrefetchMaxSession);
+
+		OpponentDeckCache.OnRunStarted(9);
+		Assert.AreEqual(9, OpponentDeckCache.PrefetchMaxSession);
+
+		// No run supplied: widest range (offline / test callers).
+		OpponentDeckCache.OnRunStarted();
+		Assert.AreEqual(OpponentDeckCache.DefaultPrefetchMaxSession, OpponentDeckCache.PrefetchMaxSession);
+	}
+
+	[Test]
 	public void DiscardCandidate_RemovesWholeDeck()
 	{
 		OpponentDeckCache.InjectForTests(MakeDeck(1, 3));
@@ -355,6 +374,149 @@ public class OpponentDeckCacheTests
 		OpponentDeckCache.ResetCacheForTests();
 		// usedDeckIds also round-trip: the taken deck stays used after a reload
 		Assert.IsNull(OpponentDeckCache.TakeCandidate(1));
+	}
+
+
+	[Test]
+	public void MergeResponse_RefreshesRatingMetadataAndPlayerRating()
+	{
+		OpponentDeckCache.MergeResponse(new OpponentDecksResponse
+		{
+			decks = new List<OpponentDeckEntry> { MakeRatedDeck(1, 3, 1000), MakeRatedDeck(2, 3, 1050) },
+			playerRating = 1100,
+		});
+		Assert.AreEqual(1100, OpponentDeckCache.PlayerRating);
+
+		OpponentDeckCache.MergeResponse(new OpponentDecksResponse
+		{
+			decks = new List<OpponentDeckEntry> { MakeRatedDeck(1, 3, 1080) },
+			playerRating = 1120,
+		});
+
+		Assert.AreEqual(1120, OpponentDeckCache.PlayerRating, "a newer response refreshes the requester rating");
+		Assert.AreEqual(1080, OpponentDeckCache.FindEntry(1).rating, "an already-cached deck refreshes in place");
+		Assert.IsNotNull(OpponentDeckCache.FindEntry(2), "the refresh must not drop other cached decks");
+	}
+
+	[Test]
+	public void PeekSlate_RatingPath_PicksFavoredAndChallengeWithBounties()
+	{
+		int target = OpponentStrengthPlanner.TargetRating(1000, 3, 10, matchConfig);
+		OpponentDeckCache.InjectForTests(MakeRatedDeck(1, 3, target - 50));
+		OpponentDeckCache.InjectForTests(MakeRatedDeck(2, 3, target));
+		OpponentDeckCache.InjectForTests(MakeRatedDeck(3, 3, target + 100));
+		SetPlayerRating(1000);
+
+		List<int> bounties;
+		List<OpponentDeckEntry> slate = OpponentDeckCache.PeekSlate(3, 10, 2, matchConfig, out bounties);
+
+		Assert.AreEqual(2, slate.Count);
+		Assert.AreEqual(2, slate[0].deckId, "favored = nearest to the target");
+		Assert.AreEqual(3, slate[1].deckId, "challenge = nearest to target + gap");
+		CollectionAssert.AreEqual(new[] { matchConfig.bountyBase, matchConfig.bountyBase + 4 }, bounties);
+	}
+
+	[Test]
+	public void PeekSlate_WithoutPlayerRating_UsesExactBandAndBaseBounty()
+	{
+		OpponentDeckCache.InjectForTests(MakeRatedDeck(1, 3, 1000));
+		OpponentDeckCache.InjectForTests(MakeRatedDeck(2, 4, 1000));
+
+		List<int> bounties;
+		List<OpponentDeckEntry> slate = OpponentDeckCache.PeekSlate(3, 10, 2, matchConfig, out bounties);
+
+		Assert.AreEqual(1, slate.Count, "no rating = the legacy exact-band behavior");
+		Assert.AreEqual(3, slate[0].sessionNum);
+		Assert.AreEqual(matchConfig.bountyBase, bounties[0]);
+	}
+
+	[Test]
+	public void PeekSlate_DoesNotMarkUsed()
+	{
+		OpponentDeckCache.InjectForTests(MakeRatedDeck(1, 3, 1000));
+		SetPlayerRating(1000);
+
+		List<int> bounties;
+		OpponentDeckCache.PeekSlate(3, 10, 1, matchConfig, out bounties);
+
+		Assert.IsNotNull(OpponentDeckCache.TakeCandidate(3), "a peek must leave the deck available for the take chain");
+	}
+
+	[Test]
+	public void PeekSlate_CollapsesDuplicateFingerprints()
+	{
+		OpponentDeckEntry first = MakeRatedDeck(1, 3, 1000);
+		first.fingerprint = "same-content";
+		OpponentDeckEntry twin = MakeRatedDeck(2, 3, 1000);
+		twin.fingerprint = "same-content";
+		OpponentDeckEntry other = MakeRatedDeck(3, 3, 1000);
+		other.fingerprint = "other-content";
+		OpponentDeckCache.InjectForTests(first);
+		OpponentDeckCache.InjectForTests(twin);
+		OpponentDeckCache.InjectForTests(other);
+		SetPlayerRating(1000);
+
+		List<int> bounties;
+		List<OpponentDeckEntry> slate = OpponentDeckCache.PeekSlate(3, 10, 2, matchConfig, out bounties);
+
+		Assert.AreEqual(2, slate.Count);
+		int twins = 0;
+		foreach (OpponentDeckEntry deck in slate) if (deck.deckId == 1 || deck.deckId == 2) twins++;
+		Assert.AreEqual(1, twins, "the twin upload must not occupy both panels");
+		Assert.IsTrue(slate.Exists(d => d.deckId == 3));
+	}
+
+	[Test]
+	public void ConsumeCandidate_StashesBountySlotAndTelemetry_AndReservesCrossBand()
+	{
+		OpponentDeckCache.InjectForTests(MakeDeck(9, 4));
+		OpponentDeckCache.InjectForTests(MakeDeck(10, 3));
+
+		OpponentDeckCache.ConsumeCandidate(3, 9, 2, 7, 1, 950, new List<int> { 9, 10 });
+
+		Assert.IsTrue(OpponentDeckCache.HasReservedEntry);
+		Assert.AreEqual(7, OpponentDeckCache.TakePendingBounty());
+		Assert.AreEqual(1, OpponentDeckCache.TakePendingPickSlot());
+		Assert.AreEqual(950, OpponentDeckCache.TakePendingTargetRating());
+		CollectionAssert.AreEqual(new[] { 9, 10 }, OpponentDeckCache.TakePendingOfferedDeckIds());
+		Assert.AreEqual(0, OpponentDeckCache.TakePendingBounty(), "the bounty is consumed exactly once");
+		Assert.AreEqual(-1, OpponentDeckCache.TakePendingPickSlot());
+		Assert.AreEqual(0, OpponentDeckCache.TakePendingTargetRating());
+		Assert.AreEqual(0, OpponentDeckCache.TakePendingOfferedDeckIds().Count);
+		Assert.AreEqual(9, OpponentDeckCache.TakeReservedEntry(3).deckId,
+			"the reservation is keyed by the battle index, not the deck's band");
+	}
+
+	[Test]
+	public void OnRunStarted_ClearsPendingBounty()
+	{
+		config.enabled = false;  // keep the prefetch inside OnRunStarted offline
+		OpponentDeckCache.InjectForTests(MakeDeck(1, 3));
+		OpponentDeckCache.ConsumeCandidate(3, 1, 0, 5, 1, 900, new List<int> { 1 });
+
+		OpponentDeckCache.OnRunStarted();
+
+		Assert.AreEqual(0, OpponentDeckCache.TakePendingBounty());
+		Assert.AreEqual(-1, OpponentDeckCache.TakePendingPickSlot());
+		Assert.AreEqual(0, OpponentDeckCache.TakePendingTargetRating());
+		Assert.AreEqual(0, OpponentDeckCache.TakePendingOfferedDeckIds().Count);
+		Assert.IsFalse(OpponentDeckCache.HasReservedEntry);
+	}
+
+	private void SetPlayerRating(int rating)
+	{
+		OpponentDeckCache.MergeResponse(new OpponentDecksResponse
+		{
+			decks = new List<OpponentDeckEntry>(),
+			playerRating = rating,
+		});
+	}
+
+	private static OpponentDeckEntry MakeRatedDeck(int deckId, int sessionNum, int rating)
+	{
+		OpponentDeckEntry deck = MakeDeck(deckId, sessionNum);
+		deck.rating = rating;
+		return deck;
 	}
 
 

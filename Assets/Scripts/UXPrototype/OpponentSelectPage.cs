@@ -30,6 +30,8 @@ public class OpponentSelectPage : MonoBehaviour
 
 	public readonly List<OpponentSelectPanel> PanelViews = new List<OpponentSelectPanel>();
 	public readonly List<OpponentDeckEntry> Candidates = new List<OpponentDeckEntry>();
+	/// <summary>Per panel: the slate's victory bounty (parallel to Candidates; 0 = no payout).</summary>
+	public readonly List<int> Bounties = new List<int>();
 	/// <summary>Per panel: the instantiated key-card faces (null where a slot stayed empty) — S3 takeoff origins.</summary>
 	public readonly List<GameObject[]> KeyCardFaces = new List<GameObject[]>();
 
@@ -97,17 +99,29 @@ public class OpponentSelectPage : MonoBehaviour
 	/// only when both masters allow it, no debug deck is forced, and the cache holds at
 	/// least one candidate. The peek happens ONCE here — the same list must flow into
 	/// <see cref="Bootstrap"/> so the page shows exactly what the decision saw
-	/// (PeekCandidates randomizes per call).
+	/// (PeekSlate randomizes per call). battleCount feeds the authored target curve.
 	/// </summary>
-	public static bool TryPeekForSession(int sessionNum, out List<OpponentDeckEntry> candidates)
+	public static bool TryPeekForSession(int sessionNum, int battleCount,
+		out List<OpponentDeckEntry> candidates, out List<int> bounties)
 	{
 		candidates = null;
+		bounties = null;
 		PhaseTransitionConfigSO cfg = PhaseTransitionConfigSO.Me;
 		if (cfg == null || !cfg.enabled || !cfg.selectionPageEnabled) return false;
 		if (!PhaseTransitionDriver.Available) return false;  // batch / overrideCombatSeed / NullVisuals
 		if (DeckSaver.Me != null && DeckSaver.Me.useDebugEnemyDeck) return false;
-		candidates = OpponentDeckCache.PeekCandidates(sessionNum, cfg.selectionCandidateCount);
+		List<int> slateBounties;
+		candidates = OpponentDeckCache.PeekSlate(sessionNum, battleCount, cfg.selectionCandidateCount,
+			OpponentMatchingConfigSO.Me, out slateBounties);
+		bounties = slateBounties;
 		return candidates != null && candidates.Count > 0;
+	}
+
+	/// <summary>Legacy peek without a battle count (curve start) and without bounties.</summary>
+	public static bool TryPeekForSession(int sessionNum, out List<OpponentDeckEntry> candidates)
+	{
+		List<int> bounties;
+		return TryPeekForSession(sessionNum, 0, out candidates, out bounties);
 	}
 
 	/// <summary>
@@ -116,6 +130,12 @@ public class OpponentSelectPage : MonoBehaviour
 	/// pass 0). Activates and input-blocks the page before returning.
 	/// </summary>
 	public static OpponentSelectPage Bootstrap(List<OpponentDeckEntry> candidates, float pageY)
+	{
+		return Bootstrap(candidates, null, pageY);
+	}
+
+	/// <summary>Slate bootstrap: bounties is parallel to candidates (null = cfg.bountyPlaceholder).</summary>
+	public static OpponentSelectPage Bootstrap(List<OpponentDeckEntry> candidates, List<int> bounties, float pageY)
 	{
 		if (candidates == null || candidates.Count == 0) return null;
 		PhaseTransitionConfigSO cfg = PhaseTransitionConfigSO.Me;
@@ -130,7 +150,7 @@ public class OpponentSelectPage : MonoBehaviour
 		rootGo.SetActive(false);
 		Instance = rootGo.AddComponent<OpponentSelectPage>();
 		rootGo.transform.position = new Vector3(0f, pageY, 0f);
-		Instance.Build(candidates, cfg);
+		Instance.Build(candidates, bounties, cfg);
 		Instance.Show();
 		return Instance;
 	}
@@ -209,7 +229,7 @@ public class OpponentSelectPage : MonoBehaviour
 		}
 	}
 
-	private void Build(List<OpponentDeckEntry> candidates, PhaseTransitionConfigSO cfg)
+	private void Build(List<OpponentDeckEntry> candidates, List<int> bounties, PhaseTransitionConfigSO cfg)
 	{
 		int count = candidates.Count;
 		for (int i = 0; i < count; i++)
@@ -220,18 +240,21 @@ public class OpponentSelectPage : MonoBehaviour
 			panelGo.name = "CandidatePanel" + i;
 			panelGo.transform.localPosition = new Vector3(x, PanelY, 0f);
 
+			// Legacy callers (no slate) keep the authored placeholder; the slate path owns it.
+			int bounty = bounties != null && i < bounties.Count ? bounties[i] : cfg.bountyPlaceholder;
 			OpponentSelectPanel view = panelGo.GetComponent<OpponentSelectPanel>();
-			Fill(view, candidates[i], cfg);
+			Fill(view, candidates[i], bounty);
 
 			int index = i;  // closure over the loop variable
 			if (view.selectButton != null) view.selectButton.SetWorldAction(() => Picked(index));
 
 			PanelViews.Add(view);
 			Candidates.Add(candidates[i]);
+			Bounties.Add(bounty);
 		}
 	}
 
-	private void Fill(OpponentSelectPanel view, OpponentDeckEntry candidate, PhaseTransitionConfigSO cfg)
+	private void Fill(OpponentSelectPanel view, OpponentDeckEntry candidate, int bounty)
 	{
 		// Plate: username (??? while unnamed) + the ghost's saved hpMax, entered at full.
 		string username = string.IsNullOrEmpty(candidate.username) ? "???" : candidate.username;
@@ -263,8 +286,8 @@ public class OpponentSelectPage : MonoBehaviour
 		}
 		KeyCardFaces.Add(faces);
 
-		// Select button: display-only bounty (P3) — the action reports the pick to S3.
-		if (view.selectLabel != null) view.selectLabel.text = "选择 +$" + cfg.bountyPlaceholder;
+		// Bounty is paid on victory only (R1), so the label must not read as "select +$N".
+		if (view.selectLabel != null) view.selectLabel.text = bounty > 0 ? "胜利 +$" + bounty : "选择";
 	}
 
 	/// <summary>

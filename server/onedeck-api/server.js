@@ -585,6 +585,19 @@ function toFrac(v)
 	return Math.min(1, Math.max(0, n));
 }
 
+// Shuffles each candidate tier in place; the maturity preference relies on tier order, so the
+// tiers are shuffled separately instead of shuffling the concatenated pool.
+function shuffleInPlace(items)
+{
+	for (let i = items.length - 1; i > 0; i--)
+	{
+		const j = Math.floor(Math.random() * (i + 1));
+		const tmp = items[i];
+		items[i] = items[j];
+		items[j] = tmp;
+	}
+}
+
 function strArray(v, maxItems, maxLen)
 {
 	if (!Array.isArray(v) || v.length > maxItems) return null;
@@ -919,14 +932,21 @@ app.get('/api/decks/opponents', (req, res) =>
 			});
 		}
 
-		// Random sample of perSession (the SQL used to do this with ORDER BY RANDOM() LIMIT n;
-		// the combo filter has to run in JS, so the trim moved here).
-		for (let taken = 0; taken < perSession && eligible.length > 0; taken++)
-		{
-			const pick = Math.floor(Math.random() * eligible.length);
-			decks.push(eligible[pick]);
-			eligible.splice(pick, 1);
-		}
+		// Maturity preference (plan §3.2): a deck from a far more seasoned account is a collection
+		// gap, not a skill test. The hard cap is the guard, the soft window is the preference
+		// inside it, and a starved band fills from the rest rather than serving nothing.
+		const viewerGames = Math.max(1, player.games_played || 0);
+		const hardCap = Math.max(20, 2 * viewerGames);
+		const softWindow = Math.max(1, 0.5 * viewerGames);
+		const hard = eligible.filter((d) => d.ratingGames <= hardCap);
+		const soft = hard.filter((d) => Math.abs(d.ratingGames - viewerGames) <= softWindow);
+		const hardRest = hard.filter((d) => !soft.includes(d));
+		const rest = eligible.filter((d) => !hard.includes(d));
+		shuffleInPlace(soft);
+		shuffleInPlace(hardRest);
+		shuffleInPlace(rest);
+		const pool = soft.concat(hardRest, rest);
+		for (let taken = 0; taken < perSession && taken < pool.length; taken++) decks.push(pool[taken]);
 	}
 	// Infinity gate (§20): deck ids flagged inside the range this client prefetches, so it can
 	// drop already-cached copies. The server cannot know the client's cache, but the prefetch

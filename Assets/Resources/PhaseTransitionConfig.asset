@@ -24,6 +24,7 @@ MonoBehaviour:
   startCardSlideDemoPx: 1200
   pagePadDemoPx: 200
   playerCardSlideDemoPx: 400
+  spawnViewportMarginDemoPx: 200
   selectionPageEnabled: 1
   selectionCandidateCount: 2
   bountyPlaceholder: 0

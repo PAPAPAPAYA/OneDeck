@@ -345,16 +345,18 @@ namespace TestWriteRead
 				}
 				OpponentDeckCache.DiscardCandidate(reserved.deckId);
 			}
-			// Idempotency guard (plan §4.2): a repeated same-session populate after the
+			// Idempotency guard (plan §4.2): a repeated populate for the same battle after the
 			// reservation was consumed (leg2's EnterCombatPhase pass) re-fills from Current
 			// instead of taking a fresh candidate — the picked opponent must never change.
-			else if (TryFillFromCurrentIfSameSession())
+			else if (TryFillFromCurrentIfSameBattle())
 			{
 				OpponentDeckCache.StageEnemySource(OpponentDeckCache.SourceServer);
 				return;
 			}
 
-			// No ghost is fighting until the server branch actually injects one.
+			// No ghost is fighting until the server branch actually injects one. A pick that
+			// produced no fight (failed reservation / cache-dry fallback) must not pay its bounty.
+			OpponentDeckCache.ClearPendingPick();
 			OpponentDeckCache.SetCurrentOpponent(null);
 
 			// Debug override: use fixed enemy deck for testing (not counted in source telemetry)
@@ -445,17 +447,18 @@ namespace TestWriteRead
 
 			ApplyEnemyHpBonus(CalculateHpBonus(candidate.cardTypeIDs));
 
-			// Stash for the VS display and the match report (plan §2.5)
-			OpponentDeckCache.SetCurrentOpponent(candidate);
+			// Stash for the VS display and the match report (plan §2.5). The battle index is the
+			// leg2 refill key; a relaxed-band pick's sessionNum differs from this battle.
+			OpponentDeckCache.SetCurrentOpponent(candidate, sessionNumber.value);
 			return true;
 		}
 
-		private bool TryFillFromCurrentIfSameSession()
+		private bool TryFillFromCurrentIfSameBattle()
 		{
 			var current = OpponentDeckCache.Current;
-			if (current == null) return false;
+			if (current == null || current.battleIndex != sessionNumber.value) return false;
 			OpponentDeckEntry entry = OpponentDeckCache.FindEntry(current.deckId);
-			return entry != null && entry.sessionNum == sessionNumber.value && TryFillFromCandidate(entry);
+			return entry != null && TryFillFromCandidate(entry);
 		}
 
 		private void PopulateFromDefaultDecks()

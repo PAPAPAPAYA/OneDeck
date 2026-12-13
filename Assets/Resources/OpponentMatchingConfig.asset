@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d0ad368c1370d444b5b56ae6be44139, type: 3}
+  m_Name: OpponentMatchingConfig
+  m_EditorClassIdentifier: Assembly-CSharp::OpponentMatchingConfigSO
+  enabled: 1
+  curveStartOffset: -147
+  curveEndOffset: 35
+  depthStepPerBand: 40
+  challengeGap: 100
+  challengeMinGap: 40
+  bandRelaxation: 2
+  bountyBase: 2
+  bountyPerRatingPoint: 0.04
+  bountyMax: 12

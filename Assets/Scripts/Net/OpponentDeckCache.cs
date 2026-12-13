@@ -20,6 +20,8 @@ public static class OpponentDeckCache
 	{
 		public int deckId;
 		public string username;
+		/// <summary>The battle index this opponent was picked for; the leg2 repeat-populate guard.</summary>
+		public int battleIndex;
 	}
 
 	/// <summary>Lifetime counters of which source supplied the enemy deck (plan §0.1 telemetry; batch C uploads).</summary>
@@ -31,8 +33,19 @@ public static class OpponentDeckCache
 		public int pool;
 	}
 
-	public const int PrefetchMaxSession = 6;
-	public const int PrefetchPerSession = 2;
+	/// <summary>Fallback prefetch depth when no run supplied its battle count (band 9 = the last battle of a 10-battle run).</summary>
+	public const int DefaultPrefetchMaxSession = 9;
+	/// <summary>Three per band leaves a spare after the select page consumes one, so the next page still has two.</summary>
+	public const int PrefetchPerSession = 3;
+
+	/// <summary>
+	/// Highest band the CURRENT run can reach (BattlesForRun - 1). Fetching bands above the run's
+	/// tier would only fill the disk cache with bands this player never fights.
+	/// </summary>
+	private static int prefetchMaxSession = DefaultPrefetchMaxSession;
+
+	public static int PrefetchMaxSession { get { return prefetchMaxSession; } }
+
 	public const string SourceServer = "server";
 	public const string SourceLocal = "local";
 	public const string SourcePool = "pool";
@@ -55,14 +68,73 @@ public static class OpponentDeckCache
 	{
 		public List<OpponentDeckEntry> decks = new List<OpponentDeckEntry>();
 		public List<int> usedDeckIds = new List<int>();
+		/// <summary>The requester's rating from the last prefetch; 0 = unknown (old cache/offline).</summary>
+		public int playerRating;
 	}
 
 	private static CacheFile cache;
 	private static EnemySourceCounters counters;
 	private static CurrentOpponent opponent;
 	private static bool prefetchInFlight;
+	// Gold/slot/target/offers won by the current pick, paid and reported at the combat settlement
+	// (memory-only).
+	private static int pendingBounty;
+	private static int pendingPickSlot = -1;
+	private static int pendingTargetRating;
+	private static List<int> pendingOfferedDeckIds = new List<int>();
 
 	public static CurrentOpponent Current { get { return opponent; } }
+
+	/// <summary>The requester's version rating from the last prefetch; 0 when unknown.</summary>
+	public static int PlayerRating
+	{
+		get
+		{
+			Load();
+			return cache.playerRating > 0 ? cache.playerRating : 0;
+		}
+	}
+
+	/// <summary>Settlement read: returns the picked slot's bounty and clears it (never paid twice).</summary>
+	public static int TakePendingBounty()
+	{
+		int value = pendingBounty;
+		pendingBounty = 0;
+		return value;
+	}
+
+	/// <summary>Settlement read: returns the picked slot index (0 favored, 1 challenge) and clears it.</summary>
+	public static int TakePendingPickSlot()
+	{
+		int value = pendingPickSlot;
+		pendingPickSlot = -1;
+		return value;
+	}
+
+	/// <summary>Settlement read: returns the slate's target rating (0 = none) and clears it.</summary>
+	public static int TakePendingTargetRating()
+	{
+		int value = pendingTargetRating;
+		pendingTargetRating = 0;
+		return value;
+	}
+
+	/// <summary>Settlement read: returns a copy of the offered slate's deck ids and clears them.</summary>
+	public static List<int> TakePendingOfferedDeckIds()
+	{
+		List<int> value = pendingOfferedDeckIds;
+		pendingOfferedDeckIds = new List<int>();
+		return value;
+	}
+
+	/// <summary>Drops a pick that produced no fight (failed reservation / cache-dry fallback).</summary>
+	public static void ClearPendingPick()
+	{
+		pendingBounty = 0;
+		pendingPickSlot = -1;
+		pendingTargetRating = 0;
+		pendingOfferedDeckIds = new List<int>();
+	}
 
 	private static string CacheFilePath
 	{
@@ -98,13 +170,17 @@ public static class OpponentDeckCache
 	/// <summary>
 	/// Call at scene start / new run: per-run dedup resets and a batch prefetch kicks off.
 	/// </summary>
-	public static void OnRunStarted()
+	public static void OnRunStarted(int maxSessionBand = -1)
 	{
+		// The run's tier fixes its battle count, so the prefetch depth is per-run (the default
+		// keeps offline/test callers on the widest range).
+		prefetchMaxSession = maxSessionBand >= 0 ? maxSessionBand : DefaultPrefetchMaxSession;
 		Load();
 		cache.usedDeckIds.Clear();
 		opponent = null;
 		reservedEntry = null;
-		reservedSessionNum = -1;
+		reservedBattleIndex = -1;
+		ClearPendingPick();
 		Save();
 		Prefetch();
 	}
@@ -117,9 +193,13 @@ public static class OpponentDeckCache
 	public static void EnsureStockForSession(int sessionNum)
 	{
 		if (!FetchEnabled || !PlayerIdentity.HasIdentity || prefetchInFlight) return;
+		if (sessionNum > prefetchMaxSession) return;
 		Load();
+		// The last battle of a run has no next band: without this guard it would prefetch on
+		// every shop visit and never fill the band it keeps checking.
+		bool nextBandInRange = sessionNum + 1 <= prefetchMaxSession;
 		if (UnusedCountForSession(sessionNum) < PrefetchPerSession
-			|| UnusedCountForSession(sessionNum + 1) < PrefetchPerSession)
+			|| (nextBandInRange && UnusedCountForSession(sessionNum + 1) < PrefetchPerSession))
 		{
 			Prefetch();
 		}
@@ -158,6 +238,8 @@ public static class OpponentDeckCache
 		bool excludeSelf = !IncludeSelf;
 		string selfName = excludeSelf ? PlayerIdentity.Username : null;
 		Load();
+		// A missing field (older server, offline merge) must not overwrite a known rating with 0.
+		if (response.playerRating > 0) cache.playerRating = response.playerRating;
 		if (excludeSelf && !string.IsNullOrEmpty(selfName))
 		{
 			int purged = cache.decks.RemoveAll(d => d != null && d.username == selfName);
@@ -167,7 +249,17 @@ public static class OpponentDeckCache
 		{
 			if (deck == null || deck.cardTypeIDs == null || deck.cardTypeIDs.Count == 0) continue;
 			if (excludeSelf && !string.IsNullOrEmpty(selfName) && deck.username == selfName) continue;
-			if (cache.decks.Exists(d => d != null && d.deckId == deck.deckId)) continue;
+			OpponentDeckEntry existing = cache.decks.Find(d => d != null && d.deckId == deck.deckId);
+			if (existing != null)
+			{
+				// Ratings move between prefetches (defense results, backfill); a cached deck must
+				// use the fresh values without losing its place or the per-run used flag. A 0
+				// rating means an older server's response (field absent) - never overwrite with it.
+				if (deck.rating > 0) existing.rating = deck.rating;
+				existing.ratingGames = deck.ratingGames;
+				existing.fingerprint = deck.fingerprint;
+				continue;
+			}
 			cache.decks.Add(deck);
 		}
 		// Infinity gate (plan §20.3): decks flagged since this cache was filled must not be
@@ -229,12 +321,12 @@ public static class OpponentDeckCache
 		Save();
 	}
 
-	/// <summary>Stash the ghost deck now fighting; null clears it (local-deck combats).</summary>
-	public static void SetCurrentOpponent(OpponentDeckEntry deck)
+	/// <summary>Stash the ghost deck now fighting; null clears it (local-deck combats). battleIndex is the battle the pick belongs to (leg2 refill guard).</summary>
+	public static void SetCurrentOpponent(OpponentDeckEntry deck, int battleIndex = -1)
 	{
 		opponent = deck == null
 			? null
-			: new CurrentOpponent { deckId = deck.deckId, username = deck.username };
+			: new CurrentOpponent { deckId = deck.deckId, username = deck.username, battleIndex = battleIndex };
 	}
 
 
@@ -245,7 +337,8 @@ public static class OpponentDeckCache
 	/// same acceptable state as an app exit mid-select; cleared by OnRunStarted.
 	/// </summary>
 	private static OpponentDeckEntry reservedEntry;
-	private static int reservedSessionNum = -1;
+	/// <summary>The battle index the reservation was picked for (a relaxed-band pick differs from the deck's sessionNum).</summary>
+	private static int reservedBattleIndex = -1;
 
 	/// <summary>True while a select-page pick waits for its populate (tests / diagnostics).</summary>
 	public static bool HasReservedEntry { get { return reservedEntry != null; } }
@@ -271,16 +364,66 @@ public static class OpponentDeckCache
 	}
 
 	/// <summary>
-	/// Select-page pick: mark used + set Current + reserve the full entry for the DeckSaver
-	/// reservation branch. Re-consuming the same deckId (double tap on the same panel) is
-	/// an idempotent no-op; a deckId that left the cache (flag purge etc.) is ignored.
+	/// The select page's slate (plan-pvp-strength-matching-2026-12-13 §3.4): unused candidates
+	/// within bandRelaxation bands of the battle, ranked by OpponentStrengthPlanner. bounties is
+	/// parallel to the returned list. Without a player rating (old cache / offline) it degrades
+	/// to the exact band with the base bounty; an empty exact band returns null (page skipped).
+	/// Pure read: nothing is marked used.
 	/// </summary>
-	public static void ConsumeCandidate(int sessionNum, int deckId)
+	public static List<OpponentDeckEntry> PeekSlate(int battleIndex, int battleCount, int count,
+		OpponentMatchingConfigSO cfg, out List<int> bounties)
+	{
+		bounties = new List<int>();
+		Load();
+		List<OpponentDeckEntry> pool = cache.decks.FindAll(d =>
+			d != null && !cache.usedDeckIds.Contains(d.deckId));
+		if (OnlyOwnDecks)
+		{
+			string selfName = PlayerIdentity.Username;
+			pool = pool.FindAll(d => d.username == selfName);
+		}
+		if (pool.Count == 0) return null;
+
+		if (cfg == null || !cfg.enabled || cache.playerRating <= 0)
+		{
+			List<OpponentDeckEntry> exact = pool.FindAll(d => d.sessionNum == battleIndex);
+			if (exact.Count == 0) return null;
+			Rng.Shuffle(RngChannel.Setup, exact);
+			if (exact.Count > count) exact.RemoveRange(count, exact.Count - count);
+			int baseBounty = cfg != null ? cfg.bountyBase : 0;
+			for (int i = 0; i < exact.Count; i++) bounties.Add(baseBounty);
+			return exact;
+		}
+
+		int radius = Mathf.Max(0, cfg.bandRelaxation);
+		List<OpponentDeckEntry> window = pool.FindAll(d => Mathf.Abs(d.sessionNum - battleIndex) <= radius);
+		if (window.Count == 0) return null;
+		// One row per content fingerprint: the same deck re-uploaded at several shops would
+		// otherwise occupy both panels. Unfingerprinted legacy rows pass through.
+		if (window.Count > 1)
+		{
+			var seenFingerprints = new HashSet<string>();
+			window.RemoveAll(d => !string.IsNullOrEmpty(d.fingerprint) && !seenFingerprints.Add(d.fingerprint));
+		}
+		Rng.Shuffle(RngChannel.Setup, window);
+		return OpponentStrengthPlanner.SelectSlate(window, cache.playerRating, battleIndex, battleCount, count, cfg, bounties);
+	}
+
+	/// <summary>
+	/// Select-page pick: mark used + set Current + reserve the full entry for the DeckSaver
+	/// reservation branch. bandRelaxation accepts a relaxed-band pick (the driver passes the
+	/// matching config radius; 0 keeps the legacy exact-band guard). bounty/pickSlot/targetRating
+	/// and offeredDeckIds are the slate's audit values, reported at settlement. Re-consuming the
+	/// same deckId (double tap) is an idempotent no-op; an out-of-range deckId is ignored.
+	/// </summary>
+	public static void ConsumeCandidate(int battleIndex, int deckId, int bandRelaxation = 0,
+		int bounty = 0, int pickSlot = -1, int targetRating = 0, List<int> offeredDeckIds = null)
 	{
 		Load();
 		if (reservedEntry != null && reservedEntry.deckId == deckId) return;
+		int radius = Mathf.Max(0, bandRelaxation);
 		OpponentDeckEntry entry = cache.decks.Find(d =>
-			d != null && d.deckId == deckId && d.sessionNum == sessionNum);
+			d != null && d.deckId == deckId && Mathf.Abs(d.sessionNum - battleIndex) <= radius);
 		if (entry == null) return;
 		if (!cache.usedDeckIds.Contains(deckId))
 		{
@@ -288,22 +431,26 @@ public static class OpponentDeckCache
 			Save();
 		}
 		reservedEntry = entry;
-		reservedSessionNum = sessionNum;
-		SetCurrentOpponent(entry);
+		reservedBattleIndex = battleIndex;
+		pendingBounty = Mathf.Max(0, bounty);
+		pendingPickSlot = pickSlot;
+		pendingTargetRating = targetRating;
+		pendingOfferedDeckIds = offeredDeckIds != null ? new List<int>(offeredDeckIds) : new List<int>();
+		SetCurrentOpponent(entry, battleIndex);
 	}
 
 	/// <summary>
 	/// Hand the reserved entry to the DeckSaver reservation branch and consume it. A stale
-	/// session mismatch clears silently and returns null — populate then walks the normal
-	/// chain. A mismatch cannot occur in the live flow (pick and populate share the
-	/// session); it only guards test / editor-domain leftovers.
+	/// battle-index mismatch clears silently and returns null — populate then walks the normal
+	/// chain. The battle index, not the deck's session band, is the key (a relaxed-band pick
+	/// differs from the current session).
 	/// </summary>
-	public static OpponentDeckEntry TakeReservedEntry(int sessionNum)
+	public static OpponentDeckEntry TakeReservedEntry(int battleIndex)
 	{
 		OpponentDeckEntry entry = reservedEntry;
-		bool matches = entry != null && reservedSessionNum == sessionNum;
+		bool matches = entry != null && reservedBattleIndex == battleIndex;
 		reservedEntry = null;
-		reservedSessionNum = -1;
+		reservedBattleIndex = -1;
 		return matches ? entry : null;
 	}
 
@@ -480,8 +627,10 @@ public static class OpponentDeckCache
 		counters = null;
 		stagedSource = null;
 		reservedEntry = null;
-		reservedSessionNum = -1;
+		reservedBattleIndex = -1;
+		ClearPendingPick();
 		OnlyOwnDecks = false;
+		prefetchMaxSession = DefaultPrefetchMaxSession;
 	}
 
 	/// <summary>Test seam: injects a deck straight into the cache (no network).</summary>
