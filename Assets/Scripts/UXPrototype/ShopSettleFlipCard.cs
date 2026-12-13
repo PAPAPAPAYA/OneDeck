@@ -5,6 +5,9 @@ using UnityEngine;
 /// Plan E2b: click-to-flip for one item of the settle spread. Card items ride the shared
 /// CardPhysObjScript squash flip (the same one combat/shop use); roster (升级) tiles are runtime
 /// panels with no CardPhysObjScript, so they swap back/face under a matching scaleX squash.
+/// A tile is not clickable while its spawn tween runs, but a click in that window is QUEUED, not
+/// dropped: dropping it left the confirm dark until the player clicked the same tile again
+/// (2026-12-13 Play probe: 升级 pack spawn 0.42 s, click at 2 frames -> dead).
 /// </summary>
 public class ShopSettleFlipCard : MonoBehaviour
 {
@@ -14,6 +17,7 @@ public class ShopSettleFlipCard : MonoBehaviour
 	private System.Action _onFlipped;
 	private bool _flipped;
 	private bool _armed = true;
+	private bool _pendingFlip;
 
 	public bool Flipped { get { return _flipped; } }
 
@@ -31,13 +35,31 @@ public class ShopSettleFlipCard : MonoBehaviour
 		_armed = false;
 		transform.localScale = Vector3.zero;
 		transform.DOScale(Vector3.one, 0.42f).SetEase(Ease.OutBack).SetDelay(delay)
-			.OnComplete(() => _armed = true);
+			.OnComplete(() =>
+			{
+				_armed = true;
+				if (_pendingFlip) StartFlip();
+			});
 	}
 
 	private void OnMouseDown()
 	{
-		if (_flipped || !_armed) return;
+		if (_flipped) return;
+		// The spawn tween owns localScale; a flip started now would fight it. Remember the click
+		// instead and let the spawn's OnComplete start the flip.
+		if (!_armed)
+		{
+			_pendingFlip = true;
+			return;
+		}
+		StartFlip();
+	}
+
+	private void StartFlip()
+	{
+		if (_flipped) return;
 		_flipped = true;
+		_pendingFlip = false;
 		if (_phys != null)
 		{
 			_phys.SetFaceUp(true, true, false, Notify);

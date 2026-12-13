@@ -562,11 +562,15 @@ public class ShopSettleMode : MonoBehaviour
 		}
 	}
 
-	private static CardScript FindCardScript(string typeID)
+	/// <summary>
+	/// Prefab lookup by typeID inside the SHOP POOL - the same DeckSO the roll materialized from.
+	/// NOT `ShopUXManager.shopItems`: that is the current BOARD list, which is empty during the
+	/// settle mode (the shelf is suppressed), so the spread would find nothing to show.
+	/// </summary>
+	private CardScript FindCardScript(string typeID)
 	{
-		var ux = ShopUXManager.Instance;
-		if (ux == null || ux.shopItems == null || string.IsNullOrEmpty(typeID)) return null;
-		foreach (var go in ux.shopItems.deck)
+		if (_pool == null || _pool.deck == null || string.IsNullOrEmpty(typeID)) return null;
+		foreach (var go in _pool.deck)
 		{
 			if (go == null) continue;
 			var script = go.GetComponent<CardScript>();

@@ -516,8 +516,33 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
     commit endpoint); targeted 40/40; full EditMode **1096 = 1095 passed / 0 failed / 1 skipped**.
   - Known small window: on the very first launch the startup fetch can run before username
     registration lands, so run 1 uses the empty local mirror; the next scene start reconciles.
-- Next (E6 = go live): flip `useUnlockedPool` ON and `settleModeEnabled` ON, then the Play walk
-  (run shape, pack row at K=3/K=4, refresh, no-pack, graduation, shelf respawn, offline fallback).
+- E6 DONE 2026-12-13 (go-live flips + Play walk, `unity-playmode-verify`):
+  - Switches ON: `PhaseTransitionConfig.asset settleModeEnabled = 1`; `GameScene` ShopManager
+    `useUnlockedPool = 1`; `ServerConfig.asset enabled = 1` + `environment = Local` (the local dev
+    server on :3000, seeded with the `test_papaya` account + an uploaded 114-card catalog).
+  - Probe evidence (GameScene, real shop phase; the run-end landing was INJECTED - see below):
+    SE-1a T1 the scene's own shop entry served 3 cards, all Commons, with `owned = 0` (the unlock
+    filter is live and a brand-new account sees only the 32 Commons);
+    SE-1b T2 `EnterShop` with a stored session: mode active, board list cleared, pack row = K,
+    counter `1/3`, NO stale shelf phys cards, 离开商店 disabled;
+    SE-2/3 T2 (pack button's production delegate + per-item OnMouseDown): 3 picks claimed, every
+    pick's spread items == `_spreadTotal`, confirm dark before the flips / lit after;
+    SE-3b/c T2 exit: mode off, shelf data + phys shelf regenerated, leave re-enabled,
+    purse == `valueOg + FundsBonus`, `hpMax` == the full `ComputeHpMax` recompute;
+    SE-4 mirror written (`meta_progress.json`, 10 -> 16 owned).
+  - Commits verified server-side (local API): `player_xp` xp 34 / picks 10, `player_unlocks` 16
+    (source `pack`, catalog-validated), `pack_opens` `end-0-7` / `end-0-9` / `end-0-10` (idempotency
+    keys), `player_meta` hp 2 / funds 1 from a 升级 pack (injected row at G0, since the real pool
+    opens after run 10).
+  - Two live bugs found and fixed by the probe (rows 180/181 in `docs/RegressionChecklist.md`):
+    the spread looked card prefabs up in `ShopUXManager.shopItems` (the EMPTY current board) instead
+    of `ShopPoolRef` so nothing spawned; a click on a 升级 tile during its spawn tween was dropped so
+    the confirm could never light (now queued).
+  - NOT covered: the real run-end landing (T1 needs 4 battles; the settlement was injected and the
+    entry driven through `EnterShop`), K=4 rows / refresh / no-pack / graduation / offline fallback.
+  - Editor gotcha: `ServerConfig.Active` caches its instance; after editing the asset in the same
+    editor session the stale instance kept `enabled = false` (the asset on disk was already 1), so
+    the probe forced it at runtime. A fresh editor start reads the edited asset.
 - Exit for the whole step: `ShopSettleModeTests` green + a Play walk.
 
 F - S3 settings modal + 图鉴: ESC interception, ❚❚ wiring, 音量 / 全屏 / 退出游戏确认 / 弃局确认,

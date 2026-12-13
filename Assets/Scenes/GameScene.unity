@@ -942,6 +942,7 @@ MonoBehaviour:
   duplicateCopiesShareSlotRef: {fileID: 11400000, guid: fd87b57f64db6b41a89afa46f9fa7a96, type: 2}
   purse: {fileID: 11400000, guid: 52ca7026713351c4c982e92b782cc73a, type: 2}
   shopPoolRef: {fileID: 11400000, guid: 0cb2bc0abe483a14da7767b5abd09fb1, type: 2}
+  useUnlockedPool: 1
   currentShopItemDeckRef: {fileID: 11400000, guid: 17439637f3a767d449065efc84c6e6ca, type: 2}
   rarityWeightRef: {fileID: 11400000, guid: a443338ae5fa3a844ae1dcfec0166515, type: 2}
   sessionRarityWeights:
@@ -10276,6 +10277,10 @@ MonoBehaviour:
     topMarginFraction: 0.035
     heroMaxTicks: 4
     cardMaxTicks: 5
+    advanceButtonHeightFraction: 0.052
+    advanceButtonWidthFraction: 0.2
+    advanceButtonBottomFraction: 0.018
+    advanceButtonArmDelay: 0.25
 --- !u!1 &2043192993
 GameObject:
   m_ObjectHideFlags: 0
