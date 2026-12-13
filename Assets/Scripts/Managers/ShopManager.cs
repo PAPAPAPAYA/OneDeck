@@ -50,6 +50,8 @@ public class ShopManager : MonoBehaviour
 
 	[Header("shop")]
 	public DeckSO shopPoolRef;
+	[Tooltip("Economy doc 11 hard rule: the board pool = ShopPoolRef INTERSECT unlocked. FLIP ON with the settle loop (plan E); off keeps the full pool so the pre-meta builds stay playable.")]
+	public bool useUnlockedPool;
 	public DeckSO currentShopItemDeckRef;
 	public ShopRarityWeightSO rarityWeightRef;
 	[Tooltip("Session-based rarity weight overrides. Matches the entry with the highest startSession <= current sessionNum. Falls back to rarityWeightRef if none match.")]
@@ -178,13 +180,18 @@ public class ShopManager : MonoBehaviour
 	/// </summary>
 	public void GetRarityOddsPercents(out float commonPct, out float uncommonPct, out float rarePct)
 	{
-		ShopRarityWeightSO active = GetActiveRarityWeightRef();
-		if (active != null)
-		{
-			active.GetOddsPercents(out commonPct, out uncommonPct, out rarePct);
-			return;
-		}
-		commonPct = uncommonPct = rarePct = 0f;
+		// S4: percentages describe the pool the board actually rolls from, so the chips stay honest
+		// once the unlocked-set filter is on (recomputed here; callers refresh at EnterShop and, once
+		// the settle mode exists, again after its ResetRun).
+		ShopRarityOdds.Compute(EffectiveShopPool(), GetActiveRarityWeightRef(),
+			out commonPct, out uncommonPct, out rarePct);
+	}
+
+	/// <summary>The pool the board rolls from: ShopPoolRef, filtered by the unlocked set when enabled.</summary>
+	public List<GameObject> EffectiveShopPool()
+	{
+		var pool = shopPoolRef != null ? shopPoolRef.deck : null;
+		return useUnlockedPool ? PlayerMetaCache.FilterPool(pool) : pool;
 	}
 
 	/// <summary>
@@ -495,7 +502,7 @@ public class ShopManager : MonoBehaviour
 		// re-rolled per board). Mixed pool (splitUtilityCombatBoards = false) skips the
 		// board-type roll entirely.
 		var board = ShopBoardPipeline.GenerateBoard(
-			shopPoolRef != null ? shopPoolRef.deck : null,
+			EffectiveShopPool(),
 			WeightOf,
 			bonus,
 			boardIndex,

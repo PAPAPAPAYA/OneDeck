@@ -391,10 +391,18 @@ A - S5 economy core (pure, headless-testable) - DONE 2026-12-13:
 - Known until C: the store is process-local and `ConcludedRunsRef` does not persist, so a fresh client
   restarts at G0 / 0 XP.
 
-B - unlock set + shop filter (the design's hard rule, economy doc 11): the unlocked-set query API
-(cached mirror of `player_unlocks`), the `ShopPoolRef ∩ unlocked` filter at the `GenerateBoard` call
-site, and the S4 ✦-odds chips recompute (twice per settle visit). Exit: `ShopUnlockFilterTests` +
-`ShopChipsRecomputeTests` green; a shop board never contains a locked card.
+B - unlock set + shop filter (design hard rule, economy doc 11) - DONE 2026-12-13:
+- `PlayerMetaCache.IsUnlocked/FilterPool`: default-open = every Common (spec 3), everything else needs
+  the pull-pool owned set (the mirror of `player_unlocks`; server sync is C).
+- `ShopManager.EffectiveShopPool()` = ShopPoolRef filtered by the unlocked set; the `GenerateBoard`
+  call site now passes it (ShopBoardPipeline untouched).
+- S4 chips: `ShopRarityOdds.Compute` = sum(rarityWeight x cards of that rarity) over the effective
+  pool; `GetRarityOddsPercents` uses it, so the displayed ✦/✦✦/✦✦✦ react to the unlocked pool.
+  Recomputed at each read (EnterShop today; the settle-mode exit adds its own refresh in S1).
+- `useUnlockedPool` ships **OFF** on purpose: turning the filter on before the settle loop and the
+  server state exist would leave the shop selling only the 32 default Commons. FLIP IT AT E.
+- Evidence: `ShopUnlockFilterTests` (3) + `ShopChipsRecomputeTests` (5) green, existing shop suites
+  unchanged, full EditMode 1038 = 1037 passed / 0 failed / 1 skipped.
 
 C - server state (may run parallel with A/B): `player_unlocks` / `player_meta` / `player_xp` /
 `pack_opens`, idempotent `open_id` commits through the existing outbox, and the legacy full-unlock
