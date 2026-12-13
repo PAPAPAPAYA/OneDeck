@@ -44,6 +44,25 @@ public static class HpStripMath
 	}
 
 	/// <summary>
+	/// World band covered by a share range: the chunk a hit removed or a heal regained.
+	/// Y0 is the lower edge and Y1 the upper one, so the fragment can draw it without ordering.
+	/// </summary>
+	public static void BandForShareRange(float pageOriginY, float pageHeight, float fromShare, float toShare, out float y0, out float y1)
+	{
+		y0 = BoundaryY(pageOriginY, pageHeight, Mathf.Min(fromShare, toShare));
+		y1 = BoundaryY(pageOriginY, pageHeight, Mathf.Max(fromShare, toShare));
+	}
+
+	/// <summary>
+	/// Hit-shake strength in screen pixels: the canvas bar's formula (share delta x width x
+	/// factor), clamped. The presenter converts it to world units for the split offset.
+	/// </summary>
+	public static float ShakeStrengthPx(float shareDelta, float screenWidthPx, float amplitudeFactor, float minPx, float maxPx)
+	{
+		return Mathf.Clamp(shareDelta * screenWidthPx * amplitudeFactor, minPx, maxPx);
+	}
+
+	/// <summary>
 	/// Progress of a one-page camera travel, read back from the rig's eased position.
 	/// Unclamped: the shared OutBack ease overshoots past 1 and callers must see it.
 	/// </summary>

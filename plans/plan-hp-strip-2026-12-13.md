@@ -57,8 +57,8 @@ Driver bypass (config off / seed / NullVisuals) and tutorial combat: no travel, 
 
 - Material `Assets/Resources/Materials/WorldTopoBackground.mat` (applies next Play): `_Levels` / `_NoiseScale` / `_LineWidth` / `_Speed` / `_Intensity` / `_FBM2Freq` / `_LineColor` as before.
 - Palette-bound by the binder: `_BgColor` = `HpBarPlayerColor`, `_RedColor` = `HpBarEnemyColor`, `_LineColorRed` = enemy x 0.55.
-- Presenter-owned: `_SplitWorldY` (written through `WorldTopoBackground.SetSplitWorldY`).
-- `HpStripPresenter`: `shareTweenDuration` (0.25), `fillSettleOvershoot` (1) — carried over from the canvas bar.
+- Presenter-owned: `_SplitWorldY` (written through `WorldTopoBackground.SetSplitWorldY`), the ghost band uniforms (through `SetGhostBand`) and the flash alphas (through `SetFlashAlpha`).
+- `HpStripPresenter`: `shareTweenDuration` (0.25), `fillSettleOvershoot` (1); Stage 2 adds the canvas bar's tunables as code defaults (inspect the runtime-created object to live-tune, then bake into the fields): `ghostHoldDelay` 0.35, `ghostCollapseDuration` 0.43, `ghostBaseAlpha` 0.8, `ghostMinDelta` 0.004, `flashPeakAlpha` 0.85, `flashInDuration` 0.1, `flashOutDuration` 0.12, `healFlashAlpha` 0.75, `healFlashDuration` 0.45, `shakeDuration` 0.32, `shakeAmplitudeFactor` 0.12, `shakeMinPx` 2, `shakeMaxPx` 14, `shakeVibrato` 10.
 
 ## Global Constraints
 
@@ -76,7 +76,7 @@ Driver bypass (config off / seed / NullVisuals) and tutorial combat: no travel, 
 3. The displayed HP is the LIVE HP whenever no hit is pending (`CombatInfoDisplayer.GetDisplayed*Hp`), so there is no "0/0" window. The opening share is still taken from max HP because the travel edge fires before combat shows anything.
 4. Leaving combat must NOT reset the split — Result keeps it. The reset happens when a settled shop is reached (off-screen).
 5. Red lines are a 0.55 multiply of the enemy color: dark red on a full red page. Contrast is R9, deferred.
-6. Overlays (ghost / flash / pulse / shake) are absent between Stage 1 and Stage 2 — a hit only moves the boundary.
+6. Overlays were absent between Stage 1 and Stage 2 (a hit only moved the boundary). Stage 2 (2026-12-13) ports ghost / flash / heal and the split shake; the low-HP pulse is dropped by user ruling.
 
 ## Stage 1 — Narrative core
 
@@ -105,19 +105,21 @@ Delivers the whole choreography with the HP-driven boundary. Ghost / flash / pul
 - [ ] **Task 7: Gates**
   - [x] Offline `dotnet build` (temporary csproj copies): 0 errors, 25 pre-existing warnings, all new symbols present in the DLLs.
   - [x] Editor compile landed (DLL newer than every source); targeted `run_tests` (`HpStripMathTests`, total 15, 15 passed) and the full EditMode suite: 980 = 979 passed / 0 failed / 1 skipped (+15 against the pre-change count; the skip is the pre-existing `[Ignore]`).
-  - [ ] Commit after the user's Play check. Play check passed (user, 2026-12-13); commit not requested yet.
+  - [x] Commit after the user's Play check — Play passed (user, 2026-12-13); committed `c717f0cb` and pushed to `origin/main` the same day.
 
-## Stage 2 — Effects port (after the Stage 1 Play check)
+## Stage 2 — Effects port (implemented 2026-12-13, after the Stage 1 Play check)
 
 The canvas bar's overlays move into the same fragment, composited BEFORE the lines so lines stay on top.
 
-- Shader uniforms: `_OverlayColor` (white), `_GhostPlayerY0/_Y1/_Alpha`, `_GhostEnemyY0/_Y1/_Alpha`, `_FlashSide` (-1 none / 0 player / 1 enemy), `_FlashAlpha`, `_PulseSide`, `_PulseAmount`, `_PulseBackColor` (camera clear gray 0.741 / 0.729 / 0.702).
-- Composite order: region color -> pulse blend -> ghost bands -> flash -> lines.
+- Shader uniforms: `_OverlayColor` (white), `_GhostPlayerY0/_Y1/_Alpha`, `_GhostEnemyY0/_Y1/_Alpha`, `_FlashPlayerAlpha`, `_FlashEnemyAlpha` (two alphas so a simultaneous two-sided hit can flash both regions; the first draft's single `_FlashSide`/`_FlashAlpha` could only show one). No pulse uniforms — see the ruling below.
+- Composite order: region color -> ghost bands -> flash -> lines.
 - Overlay color is white, as on the canvas bar (ghost 0.8, heal 0.75, flash peak 0.85): the lost / regained chunk shows as a white band, a damaged side flashes white.
 - Shake (R10): the split itself shakes vertically, along its own normal. It is an additive offset on the split written through `SetSplitWorldY` (base boundary + offset), so it needs no shader uniform, composes with the boundary settle tween, and leaves the contour pattern world-locked. Strength keeps the canvas formula — clamp(shareDelta x screenWidthPx x 0.12, 2 px, 14 px) — converted to world units with `PhaseFlightPlanner.PxToWorld`; duration 0.32 s, vibrato 10, randomness 0; a new hit restarts it, as before.
-- `HpStripPresenter` gains the `CombatHPBarPresenter` state machine verbatim: per-side damage/heal classification, ghost edge accumulation with hold + collapse, flash in/out, heal flash, low-HP pulse, shake. Every tunable carries over; tweens become `DOTween.To` on strip setters.
-- Tests: pure goldens for ghost band Ys from a share range and for the shake strength clamp.
-- Play checks (Stage 2): a hit shows the white band on the lost chunk, holds, then collapses INTO the new boundary (pivot at the new boundary: the side that gained ground swallows the chunk — same reading as the canvas bar); the damaged side flashes white; the boundary shakes up and down, harder on bigger hits and never below 2 px; a heal shows a fading band and cancels that side's ghost; below 25% share a side pulses between its color and the background gray; contour lines stay on top of every overlay.
+- `HpStripPresenter` gains the `CombatHPBarPresenter` state machine verbatim: per-side damage/heal classification, ghost edge accumulation with hold + collapse, flash in/out, heal flash, shake. Every tunable carries over; the boundary / ghost / flash animations are `DOTween` tweens on strip setters. The shake is a manual decaying-sine clock (`TickShake`) rather than a DOTween tween: it is an offset that must compose with the settle tween and restart on a new hit.
+- **Ruling (2026-12-13, user): the low-HP pulse is NOT ported.** The canvas pulse faded the segment alpha toward the page background; on the strip the player region color (`HpBarPlayerColor` 0.749 / 0.737 / 0.710) and the camera clear gray (0.741 / 0.729 / 0.702) are 2/255 apart, so the player-side pulse would be invisible. The user chose to drop the feature instead of introducing a new pulse color.
+- Tests: pure goldens for ghost band Ys from a share range (`HpStripMath.BandForShareRange`) and for the shake strength clamp (`HpStripMath.ShakeStrengthPx`): `HpStripMathTests` 18/18.
+- Play checks (Stage 2): a hit shows the white band on the lost chunk, holds, then collapses INTO the new boundary (pivot at the new boundary: the side that gained ground swallows the chunk — same reading as the canvas bar); the damaged side flashes white; the boundary shakes up and down, harder on bigger hits and never below 2 px; a heal shows a fading band and cancels that side's ghost; contour lines stay on top of every overlay.
+- **Status (2026-12-13): implemented and Play-verified.** Editor compile landed (shader error-free); `HpStripMathTests` 18/18; full EditMode 983 = 982 / 0 / 1 (+3 goldens; the skip is the pre-existing `[Ignore]`). Play probe (`unity-playmode-verify`, the real Shop → selection → pick → combat flow, run at the user's request): player-damage ghost max 0.800 / 0 at +1.0 s, flash max 0.848 / 0 at +0.35 s, vertical shake ±0.053 world (4-dmg hit) with sign changes, band `[new, old]`; enemy damage band `[old, new]`, enemy uniforms 0.800 while the player's stay 0, and a 14 px-clamped shake max 0.2168 (expected 0.2293); heal band 0.725 fading to 0 by +0.6 s with no flash/shake; boundary settles to the displayed share (23.71 on 21/46, 22.396 on 8/23). Screenshots (`tools/outputs/hp-strip-2026-12-13/`): the white band sits on the lost chunk, the damaged side flashes white while the other side keeps its color, contour lines stay on top. The stimulus used the production `SnapshotHpDisplay` / `CommitHpDisplay` pair, and the phase flow used the same production calls the Exit button / pick invoke (T2 — a physical click was not simulated). Committed as the Stage 2 commit.
 
 ## Stage 3 — Cleanup (after the Stage 2 Play check)
 
@@ -147,6 +149,6 @@ The canvas bar's overlays move into the same fragment, composited BEFORE the lin
 
 ## Stage 1 status (2026-12-13)
 
-Code, scene and docs are in the working tree, uncommitted. Offline build green, editor compile landed, EditMode 980 = 979 / 0 / 1. Two implementation deviations from the first draft of this plan, both simplifications with no narrative change: the static selection band was dropped (see Architecture), and the push-up tracks the camera rig instead of running its own tween (see Choreography). Waiting for the user's Play check before the Stage 1 commit.
+Play check passed (user, 2026-12-13). Committed as `c717f0cb` and pushed to `origin/main` the same day (13 files, Stage 1 only; the HP-bar diagnostic logs, the unrelated `TestManager.autoSpace` work and the shop tuning in the working tree were left out of the commit). Offline build green, editor compile landed, EditMode 980 = 979 / 0 / 1. Two implementation deviations from the first draft of this plan, both simplifications with no narrative change: the static selection band was dropped (see Architecture), and the push-up tracks the camera rig instead of running its own tween (see Choreography).
 
-**Play check passed (user, 2026-12-13).** Commit not requested yet. Shake ruled (R10, 2026-12-13: docs updated, no code). Stage 2 waits for the go-ahead.
+Shake ruled (R10, 2026-12-13: docs updated). Stage 2 approved, implemented and Play-verified the same day (see its status bullet).

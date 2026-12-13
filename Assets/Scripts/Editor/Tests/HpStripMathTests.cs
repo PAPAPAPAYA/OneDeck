@@ -182,6 +182,34 @@ public class HpStripMathTests
 		Assert.Less(HpStripMath.SheetSortingOrder, -1);
 	}
 
+	[Test]
+	public void BandForShareRange_PlayerDamage_CoversTheLostChunkAboveTheNewBoundary()
+	{
+		// Player 50% -> 30%: the lost chunk sits between the new and old boundaries, and its
+		// LOWER edge is the new boundary (the collapse pivot the band shrinks into).
+		HpStripMath.BandForShareRange(CombatY, PageH, 0.5f, 0.3f, out float y0, out float y1);
+		Assert.AreEqual(HpStripMath.BoundaryY(CombatY, PageH, 0.3f), y0, Tol, "lower edge = new boundary");
+		Assert.AreEqual(HpStripMath.BoundaryY(CombatY, PageH, 0.5f), y1, Tol, "upper edge = old boundary");
+	}
+
+	[Test]
+	public void BandForShareRange_EnemyDamage_UsesTheNewBoundaryAsTheCollapsePivot()
+	{
+		// The player share rises when the enemy loses HP: the band's TOP edge is the new
+		// boundary, so the enemy ghost collapses upward into it.
+		HpStripMath.BandForShareRange(CombatY, PageH, 0.5f, 0.7f, out float y0, out float y1);
+		Assert.AreEqual(HpStripMath.BoundaryY(CombatY, PageH, 0.5f), y0, Tol, "lower edge = old boundary");
+		Assert.AreEqual(HpStripMath.BoundaryY(CombatY, PageH, 0.7f), y1, Tol, "upper edge = new boundary");
+	}
+
+	[Test]
+	public void ShakeStrengthPx_ClampsToTheCanvasBarBounds()
+	{
+		Assert.AreEqual(2f, HpStripMath.ShakeStrengthPx(0.001f, 1920f, 0.12f, 2f, 14f), Tol, "tiny hit floors at 2 px");
+		Assert.AreEqual(14f, HpStripMath.ShakeStrengthPx(0.5f, 1920f, 0.12f, 2f, 14f), Tol, "big hit caps at 14 px");
+		Assert.AreEqual(12f, HpStripMath.ShakeStrengthPx(0.1f, 1000f, 0.12f, 2f, 14f), Tol, "mid hit keeps the formula");
+	}
+
 	private static float BoundaryOnScreen(float splitY, float rigY)
 	{
 		return HpStripMath.BoundaryScreenY(splitY, rigY, PageH);

@@ -61,6 +61,16 @@ public class WorldTopoBackground : MonoBehaviour
 	private float _pageHeight;
 	private float _shopOriginY;
 	private float _combatOriginY;
+	// Last values written for the combat overlays, so a held ghost band or an idle flash never
+	// dirties the material.
+	private float _ghostPlayerY0;
+	private float _ghostPlayerY1;
+	private float _ghostPlayerAlpha;
+	private float _ghostEnemyY0;
+	private float _ghostEnemyY1;
+	private float _ghostEnemyAlpha;
+	private float _flashPlayerAlpha;
+	private float _flashEnemyAlpha;
 
 	/// <summary>True once the sheet and its material instance exist.</summary>
 	public bool Ready => _material != null;
@@ -198,5 +208,68 @@ public class WorldTopoBackground : MonoBehaviour
 		}
 		SplitWorldY = y;
 		_material.SetFloat("_SplitWorldY", y);
+	}
+
+	/// <summary>
+	/// Writes one side's ghost band (the white chunk a hit removed or a heal regained).
+	/// HpStripPresenter owns y0/y1/alpha; a repeat frame is skipped.
+	/// </summary>
+	public void SetGhostBand(bool playerSide, float y0, float y1, float alpha)
+	{
+		if (!Ready)
+		{
+			return;
+		}
+		if (playerSide)
+		{
+			if (Mathf.Approximately(y0, _ghostPlayerY0) && Mathf.Approximately(y1, _ghostPlayerY1)
+				&& Mathf.Approximately(alpha, _ghostPlayerAlpha))
+			{
+				return;
+			}
+			_ghostPlayerY0 = y0;
+			_ghostPlayerY1 = y1;
+			_ghostPlayerAlpha = alpha;
+			_material.SetFloat("_GhostPlayerY0", y0);
+			_material.SetFloat("_GhostPlayerY1", y1);
+			_material.SetFloat("_GhostPlayerAlpha", alpha);
+			return;
+		}
+		if (Mathf.Approximately(y0, _ghostEnemyY0) && Mathf.Approximately(y1, _ghostEnemyY1)
+			&& Mathf.Approximately(alpha, _ghostEnemyAlpha))
+		{
+			return;
+		}
+		_ghostEnemyY0 = y0;
+		_ghostEnemyY1 = y1;
+		_ghostEnemyAlpha = alpha;
+		_material.SetFloat("_GhostEnemyY0", y0);
+		_material.SetFloat("_GhostEnemyY1", y1);
+		_material.SetFloat("_GhostEnemyAlpha", alpha);
+	}
+
+	/// <summary>Writes one side's flash alpha; the whole region flashes white.</summary>
+	public void SetFlashAlpha(bool enemySide, float alpha)
+	{
+		if (!Ready)
+		{
+			return;
+		}
+		if (enemySide)
+		{
+			if (Mathf.Approximately(alpha, _flashEnemyAlpha))
+			{
+				return;
+			}
+			_flashEnemyAlpha = alpha;
+			_material.SetFloat("_FlashEnemyAlpha", alpha);
+			return;
+		}
+		if (Mathf.Approximately(alpha, _flashPlayerAlpha))
+		{
+			return;
+		}
+		_flashPlayerAlpha = alpha;
+		_material.SetFloat("_FlashPlayerAlpha", alpha);
 	}
 }

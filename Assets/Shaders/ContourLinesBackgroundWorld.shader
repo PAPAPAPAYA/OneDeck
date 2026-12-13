@@ -14,6 +14,15 @@ Shader "Custom/ContourLinesBackgroundWorld"
 		_Speed("Morph Speed", Float) = 0.08
 		_FBM2Freq("Field Bias (x 0.5)", Float) = 2
 		_Intensity("Line Intensity", Range(0, 1)) = 1
+		_OverlayColor("Overlay Color", Color) = (1, 1, 1, 1)
+		_GhostPlayerY0("Player Ghost Band Y0", Float) = 0
+		_GhostPlayerY1("Player Ghost Band Y1", Float) = 0
+		_GhostPlayerAlpha("Player Ghost Alpha", Range(0, 1)) = 0
+		_GhostEnemyY0("Enemy Ghost Band Y0", Float) = 0
+		_GhostEnemyY1("Enemy Ghost Band Y1", Float) = 0
+		_GhostEnemyAlpha("Enemy Ghost Alpha", Range(0, 1)) = 0
+		_FlashPlayerAlpha("Player Flash Alpha", Range(0, 1)) = 0
+		_FlashEnemyAlpha("Enemy Flash Alpha", Range(0, 1)) = 0
 	}
 
 	SubShader
@@ -65,6 +74,15 @@ Shader "Custom/ContourLinesBackgroundWorld"
 				float _Speed;
 				float _FBM2Freq;
 				float _Intensity;
+				float4 _OverlayColor;
+				float _GhostPlayerY0;
+				float _GhostPlayerY1;
+				float _GhostPlayerAlpha;
+				float _GhostEnemyY0;
+				float _GhostEnemyY1;
+				float _GhostEnemyAlpha;
+				float _FlashPlayerAlpha;
+				float _FlashEnemyAlpha;
 			CBUFFER_END
 
 			// Hash: map an integer 3D lattice coordinate to a pseudo-random gradient
@@ -102,6 +120,15 @@ Shader "Custom/ContourLinesBackgroundWorld"
 					lerp(lerp(n001, n101, u.x), lerp(n011, n111, u.x), u.y),
 					u.z);
 				return clamp(n * 0.6667 + 0.5, 0.0, 1.0);
+			}
+
+			// White overlay band between two world Ys (either order), AA'd with the same fwidth
+			// basis as the split so a collapsing edge stays clean.
+			float BandMask(float y, float y0, float y1, float aa)
+			{
+				float lo = min(y0, y1);
+				float hi = max(y0, y1);
+				return smoothstep(lo - aa, lo + aa, y) * (1.0 - smoothstep(hi - aa, hi + aa, y));
 			}
 
 			Varyings vert(Attributes input)
@@ -149,10 +176,22 @@ Shader "Custom/ContourLinesBackgroundWorld"
 				float y = input.positionWS.y;
 				float aa = fwidth(y);
 				float redMask = smoothstep(_SplitWorldY - aa, _SplitWorldY + aa, y);
+				float playerMask = 1.0 - redMask;
 				float3 bg = lerp(_BgColor.rgb, _RedColor.rgb, redMask);
 				float3 lineCol = lerp(_LineColor.rgb, _LineColorRed.rgb, redMask);
 
-				float3 col = lerp(bg, lineCol, lineMask * _Intensity);
+				// Combat overlays (plan-hp-strip-2026-12-13 Stage 2) composite BEFORE the lines,
+				// so the contour field stays on top of every effect. A ghost band marks the chunk
+				// a hit removed (or a heal regained); the presenter collapses it into the boundary.
+				// A flash covers the damaged side's whole region. Pulse is not ported (user ruling
+				// 2026-12-13: no low-HP pulse).
+				float ghosts = BandMask(y, _GhostPlayerY0, _GhostPlayerY1, aa) * _GhostPlayerAlpha
+					+ BandMask(y, _GhostEnemyY0, _GhostEnemyY1, aa) * _GhostEnemyAlpha;
+				float flash = playerMask * _FlashPlayerAlpha + redMask * _FlashEnemyAlpha;
+				float3 col = lerp(bg, _OverlayColor.rgb, saturate(ghosts));
+				col = lerp(col, _OverlayColor.rgb, saturate(flash));
+
+				col = lerp(col, lineCol, lineMask * _Intensity);
 				return half4(col, _BgColor.a);
 			}
 			ENDHLSL
