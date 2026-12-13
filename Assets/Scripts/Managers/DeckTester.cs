@@ -86,6 +86,12 @@ namespace DefaultNamespace.Managers
 			if (currentSessionAmount >= sessionAmountTarget && autoSpace)
 			{
 				autoSpace = false;
+				// TestManager owns the panel state: keep its toggle in sync when the batch
+				// auto-stops, otherwise the next Inspector edit re-arms autoSpace.
+				if (TestManager.Me != null)
+				{
+					TestManager.Me.autoSpace = false;
+				}
 
 				float deckAWinRate = deckAWins / (deckAWins + deckBWins);
 				float deckBWinRate = 1 - deckAWinRate;

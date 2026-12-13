@@ -137,6 +137,21 @@ public class CombatManager : MonoBehaviour
 	[SerializeField] private float combatAnimationSpeedScale = 1f;
 
 	/// <summary>
+	/// TestManager push point: assigns the serialized value and applies it to the global
+	/// CombatAnimationSpeed static immediately, so a runtime push takes effect without an
+	/// Inspector edit (Awake/OnValidate remain the legacy writers).
+	/// </summary>
+	public float CombatAnimationSpeedScale
+	{
+		get => combatAnimationSpeedScale;
+		set
+		{
+			combatAnimationSpeedScale = value;
+			CombatAnimationSpeed.SpeedScale = value;
+		}
+	}
+
+	/// <summary>
 	/// Request to block player input. Uses reference counting to handle concurrent animations.
 	/// </summary>
 	public void BlockInput(object requester)

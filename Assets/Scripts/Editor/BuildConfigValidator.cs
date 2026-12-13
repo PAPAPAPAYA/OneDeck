@@ -94,6 +94,8 @@ public static class BuildConfigValidator
 			CheckBool(results, testManager.fightOwnGhostsOnly, false, "TestManager.fightOwnGhostsOnly", testManager);
 			CheckInt(results, testManager.overrideCombatSeed, 0, "TestManager.overrideCombatSeed", testManager);
 			CheckBool(results, testManager.autoReveal, true, "TestManager.autoReveal", testManager);
+			CheckBool(results, testManager.autoSpace, false, "TestManager.autoSpace", testManager);
+			CheckFloat(results, testManager.combatAnimationSpeedScale, 1f, "TestManager.combatAnimationSpeedScale", testManager);
 			CheckBool(results, testManager.recordShopStats, true, "TestManager.recordShopStats", testManager);
 			CheckBool(results, testManager.recordWinRate, true, "TestManager.recordWinRate", testManager);
 			CheckBool(results, testManager.recordCombatCSV, true, "TestManager.recordCombatCSV", testManager);
@@ -236,6 +238,14 @@ public static class BuildConfigValidator
 		Add(results, Severity.Error, label,
 			"actual=" + actual + ", expected=" + expected,
 			actual == expected, context);
+	}
+
+	private static void CheckFloat(List<CheckResult> results, float actual, float expected, string label, UnityEngine.Object context)
+	{
+		bool passed = Mathf.Abs(actual - expected) <= 0.001f;
+		Add(results, Severity.Error, label,
+			"actual=" + actual + ", expected=" + expected,
+			passed, context);
 	}
 
 	private static void CheckEnum(List<CheckResult> results, ServerEnvironment actual, ServerEnvironment expected, string label, UnityEngine.Object context)

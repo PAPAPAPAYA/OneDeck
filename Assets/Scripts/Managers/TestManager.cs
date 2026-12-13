@@ -45,6 +45,13 @@ namespace DefaultNamespace.Managers
 		[Tooltip("Combat auto-reveal. Uncheck to reveal cards by manual click only.")]
 		public bool autoReveal;
 
+		[Tooltip("Full-run automation: shop auto-exits into combat and the Result page auto-advances. Pushed to DeckTester.autoSpace; leave OFF for normal play.")]
+		public bool autoSpace;
+
+		[Tooltip("Combat animation speed scale pushed to CombatManager (1 = normal, 2 = double). Release default 1.")]
+		[Min(0.1f)]
+		public float combatAnimationSpeedScale = 1f;
+
 		[Tooltip("Deterministic combat RNG: non-zero = every combat re-seeds RngService with this seed (bug reproduction — same seed + same decks = same combat). 0 = normal per-run random. Also settable via command line '-odseed N'.")]
 		public int overrideCombatSeed;
 
@@ -71,6 +78,9 @@ namespace DefaultNamespace.Managers
 
 		[Tooltip("Optional CombatManager reference. Auto-resolves from CombatManager.Me if null.")]
 		[SerializeField] private CombatManager combatManager;
+
+		[Tooltip("Optional DeckTester reference. Auto-resolves from DeckTester.me if null.")]
+		[SerializeField] private DeckTester deckTester;
 
 		[Tooltip("Optional ShopStatsManager reference. Auto-resolves from ShopStatsManager.Me if null.")]
 		[SerializeField] private ShopStatsManager shopStatsManager;
@@ -180,6 +190,7 @@ namespace DefaultNamespace.Managers
 				if (shuffleOrderOverride != null) UnityEditor.EditorUtility.SetDirty(shuffleOrderOverride);
 				if (deckSaver != null) UnityEditor.EditorUtility.SetDirty(deckSaver);
 				if (combatManager != null) UnityEditor.EditorUtility.SetDirty(combatManager);
+				if (deckTester != null) UnityEditor.EditorUtility.SetDirty(deckTester);
 				if (shopStatsManager != null) UnityEditor.EditorUtility.SetDirty(shopStatsManager);
 				if (cardWinRateTracker != null) UnityEditor.EditorUtility.SetDirty(cardWinRateTracker);
 				if (combatStatsLogger != null) UnityEditor.EditorUtility.SetDirty(combatStatsLogger);
@@ -207,9 +218,15 @@ namespace DefaultNamespace.Managers
 				deckSaver.onlyGhostEnemyDeck = fightOwnGhostsOnly;
 			}
 
+			if (deckTester != null)
+			{
+				deckTester.autoSpace = autoSpace;
+			}
+
 			if (combatManager != null)
 			{
 				combatManager.autoReveal = autoReveal;
+				combatManager.CombatAnimationSpeedScale = combatAnimationSpeedScale;
 			}
 
 			if (shopStatsManager != null)
@@ -241,6 +258,8 @@ namespace DefaultNamespace.Managers
 			TestManager.Log("[TestManager] Toggles - shuffleOverride=" + (overrideShuffleOrder ? "ON" : "OFF")
 				+ " testEnemyDeck=" + (useTestEnemyDeck ? "ON" : "OFF")
 				+ " autoReveal=" + (autoReveal ? "ON" : "OFF")
+				+ " autoSpace=" + (autoSpace ? "ON" : "OFF")
+				+ " animSpeed=" + combatAnimationSpeedScale
 				+ " recordData=[shop=" + (recordShopStats ? "ON" : "OFF")
 				+ " winRate=" + (recordWinRate ? "ON" : "OFF")
 				+ " combatCSV=" + (recordCombatCSV ? "ON" : "OFF") + "]"
@@ -268,6 +287,11 @@ namespace DefaultNamespace.Managers
 			if (combatManager == null)
 			{
 				combatManager = CombatManager.Me;
+			}
+
+			if (deckTester == null)
+			{
+				deckTester = DeckTester.me;
 			}
 
 			if (shopStatsManager == null)

@@ -107,9 +107,9 @@ Clean-as-You-Code rule: edits inside the three god files stay bug-fix sized; fea
 - Second click: Trigger effect and place card at bottom.
 
 ### Auto Reveal
-`CombatManager.autoReveal` (bool) skips all player confirmations inside the combat phase when set to `true`:
-- Revealing the next card, triggering its effect, continuing after combat finishes.
-It does **not** affect shop/result phase transitions. `DeckTester.autoSpace` is a global auto-confirm across all phases.
+`CombatManager.autoReveal` (bool) skips all combat-phase player confirmations:
+- Reveal, trigger effects, continue after combat.
+It does **not** affect shop/result phase transitions. `TestManager.autoSpace` → `DeckTester.autoSpace` (global auto-confirm).
 
 ### Input Blocking
 `CombatManager.IsInputBlocked` uses reference counting via `BlockInput(requester)` / `UnblockInput(requester)`.
