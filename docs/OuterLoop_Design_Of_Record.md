@@ -9,9 +9,10 @@
 > historical numbers and the decision log - they are records, never requirements.
 >
 > Implementation plan (how to build it, step order, tests): `plans/plan-outer-loop-uiux-2026-12-04.md`.
-> Visual map: `docs/demo/OuterLoopUnlockMap.html` (one page). The two interactive prototypes
-> (`PackOfferDemo`, `OuterLoopEconomyDemo`) were ARCHIVED 2026-12-13 - they model the retired grammar;
-> see `docs/archive/demo/README.md`. Tuning now happens in-engine.
+> Interaction prototype: `docs/demo/OuterLoopSettleDemo.html` (settle mode, 2026-12-13 - the 升级 pack
+> runs the same flip flow as any pack). Visual map: `docs/demo/OuterLoopUnlockMap.html`. The two OLD
+> prototypes were archived (`docs/archive/demo/`): they model the retired grammar.
+> Economy tuning still happens against this document; the demo's numbers are deliberately rough.
 > Supersedes `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (kept verbatim for history).
 
 ## 1. Goals

@@ -48,10 +48,10 @@
 > Page-flow source of truth: Miro board `uXjVP0BKuQ4=` user frame 「UI版面流程」; detailed map =
 > my frame 「页面转场图 v2 (上下推模型)」 (widget 3458764691986188376; STALE since the 12-09
 > rework - still shows the +2H model, see open item 13).
-> Tuning surface: none archived-early - the two 2026-12 prototypes were ARCHIVED on 2026-12-13
-> (`docs/archive/demo/`, see its README: they model the retired grammar). Numbers live ONLY in
+> Tuning surface: `docs/demo/OuterLoopSettleDemo.html` (interaction prototype, 2026-12-13 - meta as the
+> 升级 pack, K=4 from G8, 14-slot roster; its numbers are deliberately rough). The two OLD prototypes
+> are archived in `docs/archive/demo/` (retired grammar). Numbers live ONLY in
 > `docs/OuterLoop_Design_Of_Record.md`; the one-page map is `docs/demo/OuterLoopUnlockMap.html`.
-> Tuning now happens in-engine (Play) at step 4, against that spec.
 > Superseded and dropped: the 2026-11-30 main-page (world page Y-1) and pack->shop loop-seam
 > (cover + teleport) proposals.
 > Revision 2026-12-13 (meta roster SETTLED; docs only, nothing implemented): the roster is IN-RUN
@@ -428,10 +428,11 @@ the settle mode can only be exercised with forced flags in Play. Whoever impleme
 switching the criterion and parking hearts/winCon; the run-shape assertions already live in the
 `MetaRollServiceTests` line of §5.
 
-Step 0 (RETIRED 2026-12-13): it used to rebuild `docs/demo/PackOfferDemo.html` to the S1 spec (done
-2026-12-06, updated to demo v3 on 2026-12-09). Both prototypes are now ARCHIVED
-(`docs/archive/demo/`) because they model the retired grammar; the interaction contract lives in S1
-below and the numbers in the design of record. Nothing below starts until the user says go.
+Step 0 (REDONE 2026-12-13): the interaction prototype now lives in
+`docs/demo/OuterLoopSettleDemo.html` - the settled design's meta pack (2 face-down upgrade cards, the
+same spread/flip/[确认] flow), K=4 from G8 and the 14-slot roster, with deliberately rough numbers.
+The two older prototypes are archived (`docs/archive/demo/`). Tune the interaction THERE first; port
+the tuned values at step 4. Nothing below starts until the user says go.
 
 1. S2 result popup. Smallest, standalone; removes the any-click advance;
    gated on the S1 bypass predicate (bypass keeps the legacy auto-advance, 12-11 review).
@@ -445,8 +446,8 @@ below and the numbers in the design of record. Nothing below starts until the us
 4. S1 settle mode: `SettlePackStack.prefab` + `ShopSettleMode.cs` (ShopManager child component) +
    mode activation/gating (`IsRunEnded` + flag, deferred `ResetRun`) + shelf suppression & post-exit
    regeneration + reveal scene + pick queue + LV/XP combo + 卡包 panel + no-pack state + the 升级
-   pack (face-down stack + shared flip flow) + PhysButton hover-label-swap. Tuning happens here, in
-   Play, against the design of record; record the pack / reveal conventions in
+   pack (face-down stack + shared flip flow) + PhysButton hover-label-swap. Port the values tuned in
+   `docs/demo/OuterLoopSettleDemo.html`, then confirm in Play; record the pack / reveal conventions in
    `docs/UIUX_Guidelines.md` when they hold.
 5. 图鉴 collection view inside the settings modal (lane progress / unlocked grid; replay = v2,
    out of scope; saved-deck management returns with economy doc 9).
