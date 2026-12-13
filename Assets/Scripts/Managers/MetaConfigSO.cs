@@ -43,6 +43,13 @@ namespace DefaultNamespace.Managers
 		[Range(0f, 1f)] public float metaChancePerSlot = 0.10f;
 		public int metaCardsPerPack = 2;
 
+		[Header("Roster per-tier amounts (read by MetaBonuses + the 升级 pack face copy)")]
+		public int hpPerTier = 2;
+		public int fundsPerTier = 2;
+		public int incomePerTier = 1;
+		[Tooltip("Win-XP multiplier added per 经验增益 tier (0.5 = +50%).")]
+		public float xpPerTierBonus = 0.5f;
+
 		[Header("Pack size by pick index")]
 		public int packSizeEarly = 2;
 		public int packSizeLate = 3;

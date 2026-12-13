@@ -477,11 +477,25 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
     `MetaSettleSessionTests` 8 (zero-grant session); targeted 36/36; full EditMode
     **1079 = 1078 passed / 0 failed / 1 skipped**. Play walk still pending (flag stays OFF).
 - E3 TODO: terminal Result button routes into the mode; S4 chips recompute twice per settle visit.
-- E4 TODO (found in E2b): the hp / funds / income / refresh meta tiers are GRANTED but no logic
-  consumes them yet (`MetaTier` reads exist only for xp and dir). S6 lists the wiring: HP+ feeds
-  `UtilityShopBonus.ComputeHpMax`, funds+ lands after `purseRef.ResetToDefault()`, income+ feeds
-  `ComputePayday`, refresh re-rolls + re-persists the row - all four are still unwired, so those
-  packs currently buy nothing measurable.
+- E4 DONE 2026-12-13 (the four dead roster tiers are wired):
+  - Amounts are now config data: `MetaConfigSO.hpPerTier` (2) / `fundsPerTier` (2) / `incomePerTier` (1)
+    / `xpPerTierBonus` (0.5, read by `MetaRollService.RunXp`; the 升级 face copy reads all four).
+  - `MetaBonuses` (new, pure + a cached `MetaConfigSO` accessor): Hp/Funds/Income bonus = tier x amount.
+  - 生命上限: `UtilityShopBonus.ComputeHpMax(..., metaHpBonus)` - an INPUT recomputed on every shop
+    entry / buy / sell via `ShopManager.ApplyHpMaxFromDeck`, so nothing can overwrite it.
+  - 收入增加: `UtilityShopBonus.ComputePayday(..., metaIncomeBonus)` from `ShopManager.GetCurrentPayday`.
+  - 起始资金: `PhaseManager.ApplyRunStartFundsBonus()` - once after each `ResetRun`'s purse reset, and
+    once at scene start (`OnEnable`, the only run start that bypasses ResetRun). The purse is never
+    recomputed, so no double-apply path exists. Run 1 only sees the bonus once the meta state is
+    loaded before `OnEnable` (the C client sync, still unwired - a no-op today).
+  - 卡包刷新: `MetaSettleSession` gained `Games` / `BaseOpenId` / `RowRevision`; claiming a meta pack
+    containing `refresh` re-rolls the row NOW facing the player and revises the commit id to
+    `<base>-rN` (rows rolled once at settlement must never replay a discarded row). On the last pick
+    the tier is consumed without a revision. OPEN: this reads 重掷当前行 as "the row you are about
+    to pick from"; confirm with the user.
+  - Evidence: `MetaBonusTests` (5: config-driven amounts, hp recompute idempotence, payday, funds,
+    xp multiplier) + `MetaSettleSessionTests` +2 (refresh re-roll / last-pick no-op); targeted 65/65;
+    full EditMode **1086 = 1085 passed / 0 failed / 1 skipped**.
 - Exit for the whole step: `ShopSettleModeTests` green + a Play walk.
 
 F - S3 settings modal + 图鉴: ESC interception, ❚❚ wiring, 音量 / 全屏 / 退出游戏确认 / 弃局确认,

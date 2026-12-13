@@ -146,6 +146,41 @@ public class MetaSettleSessionTests
 	}
 
 	[Test]
+	public void RefreshTier_RerollsTheRowNowOnScreen_AndRevisesTheOpenId()
+	{
+		var session = Defer(11, 51).session;
+		var refresh = new MetaOffer { Kind = MetaOfferKind.Meta };
+		refresh.MetaIds.Add("refresh");
+		session.Picks[0].Row[0] = refresh;
+		string before = session.OpenId;
+		var nextRow = session.Picks[1].Row;
+
+		var claimed = MetaSettleService.ClaimPick(session, p, pool, cfg, 0, new System.Random(7));
+		CollectionAssert.Contains(claimed, "refresh");
+		Assert.AreEqual(1, p.MetaTier("refresh"));
+		Assert.AreEqual(1, session.RowRevision);
+		Assert.AreNotEqual(before, session.OpenId, "the commit id must follow the re-roll");
+		Assert.AreEqual(session.BaseOpenId + "-r1", session.OpenId);
+		Assert.AreSame(nextRow, session.Picks[session.CurrentPick].Row, "the row object is re-filled in place");
+		Assert.Greater(session.Picks[session.CurrentPick].Row.Count, 0);
+	}
+
+	[Test]
+	public void RefreshTier_OnTheLastPick_IsConsumed_WithoutARevision()
+	{
+		var session = Defer(11, 52).session;
+		while (session.CurrentPick < session.Picks.Count - 1)
+			MetaSettleService.ClaimPick(session, p, pool, cfg, 0, new System.Random(session.CurrentPick + 3));
+		var refresh = new MetaOffer { Kind = MetaOfferKind.Meta };
+		refresh.MetaIds.Add("refresh");
+		session.Picks[session.CurrentPick].Row[0] = refresh;
+		MetaSettleService.ClaimPick(session, p, pool, cfg, 0, new System.Random(99));
+		Assert.IsTrue(session.AllClaimed);
+		Assert.AreEqual(0, session.RowRevision, "nothing left to refresh");
+		Assert.AreEqual(session.BaseOpenId, session.OpenId);
+	}
+
+	[Test]
 	public void ClaimedCards_DoNotRepeatAcrossPicks()
 	{
 		var session = Defer(11, 36).session;

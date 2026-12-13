@@ -67,7 +67,7 @@ namespace DefaultNamespace.Managers
 		/// <summary>Run XP: wins x winXp x the XP-upgrade multiplier + losses x lossXp, graded by performance.</summary>
 		public static float RunXp(int wins, int losses, int target, MetaProgress progress, MetaConfigSO cfg)
 		{
-			float mult = 1f + 0.5f * progress.MetaTier("xp");
+			float mult = 1f + cfg.xpPerTierBonus * progress.MetaTier("xp");
 			float xp = wins * cfg.winXp * mult + losses * cfg.lossXp;
 			float grade = wins >= target + 2 ? cfg.gradeOverflow : (wins >= target ? cfg.gradeOnTarget : cfg.gradeBelow);
 			return xp * grade;

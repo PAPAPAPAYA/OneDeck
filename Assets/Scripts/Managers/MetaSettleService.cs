@@ -29,9 +29,14 @@ namespace DefaultNamespace.Managers
 	public sealed class MetaSettleSession
 	{
 		public string OpenId;
+		/// <summary>Id before any row refresh - the `-rN` revision suffix rides on top of it.</summary>
+		public string BaseOpenId;
 		public float Xp;
 		public int PicksGranted;
+		public int Games;
 		public int FirstPickIndex; // 1-based pick index of Picks[0]
+		/// <summary>Bumped when the 卡包刷新 tier re-rolls a stored row (the commit id must follow).</summary>
+		public int RowRevision;
 		public readonly List<MetaSettlePick> Picks = new List<MetaSettlePick>();
 		public int CurrentPick;
 		public bool AllClaimed { get { return CurrentPick >= Picks.Count; } }
@@ -119,8 +124,10 @@ namespace DefaultNamespace.Managers
 				OpenId = "end-" + games + "-" + (firstPickIndex + granted - 1),
 				Xp = xp,
 				PicksGranted = granted,
+				Games = games,
 				FirstPickIndex = firstPickIndex
 			};
+			session.BaseOpenId = session.OpenId;
 			for (int i = 0; i < granted; i++)
 			{
 				var pick = new MetaSettlePick();
@@ -170,8 +177,34 @@ namespace DefaultNamespace.Managers
 			}
 			pick.Claimed = true;
 			session.CurrentPick++;
+			// 卡包刷新 (plan E4): the row now facing the player is re-rolled AND the commit id is
+			// revised - rows rolled once at settlement must never replay a discarded row.
+			if (offer.Kind == MetaOfferKind.Meta && Contains(picked, "refresh"))
+				RefreshCurrentRow(session, progress, pool, cfg, rng);
 			if (session.AllClaimed) MetaProgressStore.PendingSettlement = null;
 			return claimed;
+		}
+
+		private static bool Contains(List<string> ids, string id)
+		{
+			if (ids == null) return false;
+			for (int i = 0; i < ids.Count; i++) if (ids[i] == id) return true;
+			return false;
+		}
+
+		/// <summary>
+		/// Re-roll the current (unclaimed) pick's row after the 卡包刷新 tier is bought. The revision
+		/// suffix keeps the server's `open_id` idempotency honest when the payload re-posts.
+		/// </summary>
+		private static void RefreshCurrentRow(MetaSettleSession session, MetaProgress progress,
+			List<MetaCardRef> pool, MetaConfigSO cfg, System.Random rng)
+		{
+			if (session == null || session.AllClaimed) return;
+			var target = session.Picks[session.CurrentPick];
+			target.Row.Clear();
+			target.Row.AddRange(MetaRollService.RollRow(progress, pool, session.Games, rng, cfg));
+			session.RowRevision++;
+			session.OpenId = session.BaseOpenId + "-r" + session.RowRevision;
 		}
 	}
 }

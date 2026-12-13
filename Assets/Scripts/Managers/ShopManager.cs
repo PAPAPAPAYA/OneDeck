@@ -634,7 +634,7 @@ public class ShopManager : MonoBehaviour
 	/// </summary>
 	public int GetCurrentPayday()
 	{
-		return UtilityShopBonus.ComputePayday(payCheck.value, GetSessionNum(), incomeGrowthPerStep, sessionsPerIncomeStep, _utilityBonus);
+		return UtilityShopBonus.ComputePayday(payCheck.value, GetSessionNum(), incomeGrowthPerStep, sessionsPerIncomeStep, _utilityBonus, MetaBonuses.IncomeBonus());
 	}
 
 	/// <summary>
@@ -670,7 +670,7 @@ public class ShopManager : MonoBehaviour
 		var status = CombatManager.Me != null ? CombatManager.Me.ownerPlayerStatusRef : null;
 		if (status == null) return;
 		int purchaseBonus = hpMaxPurchaseBonusRef != null ? hpMaxPurchaseBonusRef.value : 0;
-		status.hpMax = UtilityShopBonus.ComputeHpMax(status.hpMaxOg, GetSessionNum(), hpMaxGrowthPerStep, sessionsPerHpMaxStep, _utilityBonus, purchaseBonus);
+		status.hpMax = UtilityShopBonus.ComputeHpMax(status.hpMaxOg, GetSessionNum(), hpMaxGrowthPerStep, sessionsPerHpMaxStep, _utilityBonus, purchaseBonus, MetaBonuses.HpBonus());
 		status.hp = status.hpMax;
 	}
 

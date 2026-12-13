@@ -204,6 +204,11 @@ count whatever their results.
 | Offer-row refresh | 1 | re-roll the current row | re-roll AND re-persist (`open_id` revision) - rows are rolled once at settlement |
 
 - **Priority inside the pool** = the table order (XP -> directed -> HP -> funds -> income -> refresh).
+- **Wiring status (implemented 2026-12-13, plan E4)**: all four hooks are live. Amounts (2 / 2 / 1,
+  +0.5 xp multiplier per tier) live in `MetaConfigSO` (`hpPerTier` / `fundsPerTier` / `incomePerTier`
+  / `xpPerTierBonus`) and are read through `MetaBonuses`; 起始资金 is applied once per run start
+  (`ResetRun` after the purse reset, and at scene start for run 1); 卡包刷新 re-rolls the row now
+  facing the player and revises the commit id to `<base>-rN`.
 - **Why no post-graduation pool**: a purchase always costs a pick and picks are the only card source,
   so in-run upgrades delay graduation - that delay was the sink's whole reason to exist. With 2-card
   packs the whole roster fits the same budget while staying visible, so the sink was dropped

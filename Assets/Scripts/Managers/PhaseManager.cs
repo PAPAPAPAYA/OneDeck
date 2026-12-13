@@ -164,6 +164,8 @@ public class PhaseManager : MonoBehaviour
 		{
 			ExitingCombatPhase();
 			ExitingResultPhase();
+			// Plan E4: run 1 of the session starts here, before any ResetRun can have run.
+			ApplyRunStartFundsBonus();
 			EnteringShopPhase();
 		}
 	}
@@ -415,6 +417,18 @@ public class PhaseManager : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Permanent 起始资金 tiers (plan E4). The purse is run-scoped and never recomputed, so the bonus
+	/// is added exactly once after each run's purse reset - and once at scene start (OnEnable), which
+	/// is the only path that starts a run without going through ResetRun.
+	/// </summary>
+	private void ApplyRunStartFundsBonus()
+	{
+		if (purseRef == null) return;
+		int bonus = MetaBonuses.FundsBonus();
+		if (bonus > 0) purseRef.value += bonus;
+	}
+
+	/// <summary>
 	/// Resets all run-level state so the player can start a fresh run.
 	/// CardWinRateTracker and ShopStatsManager data are intentionally preserved.
 	/// </summary>
@@ -434,6 +448,7 @@ public class PhaseManager : MonoBehaviour
 		wins?.ResetToDefault();
 		sessionNum?.ResetToDefault();
 		purseRef?.ResetToDefault();
+		ApplyRunStartFundsBonus();
 		playerDeckSizeRef?.ResetToDefault();
 		deckSlotPurchasesRef?.ResetToDefault();
 		playerUpgradeCapRef?.ResetToDefault();

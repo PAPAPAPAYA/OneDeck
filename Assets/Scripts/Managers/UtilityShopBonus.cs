@@ -262,15 +262,17 @@ public static class UtilityShopBonus
 		return price - pay;
 	}
 
-	public static int ComputePayday(int payCheckBase, int sessionNum, int incomeGrowthPerStep, int sessionsPerIncomeStep, Bonus bonus)
+	/// <param name="metaIncomeBonus">Permanent 收入增加 tiers (plan E4) - additive on every payday.</param>
+	public static int ComputePayday(int payCheckBase, int sessionNum, int incomeGrowthPerStep, int sessionsPerIncomeStep, Bonus bonus, int metaIncomeBonus = 0)
 	{
-		return payCheckBase + StepGrowth(sessionNum, incomeGrowthPerStep, sessionsPerIncomeStep) + (bonus != null ? bonus.paydayBonus : 0);
+		return payCheckBase + StepGrowth(sessionNum, incomeGrowthPerStep, sessionsPerIncomeStep) + (bonus != null ? bonus.paydayBonus : 0) + Mathf.Max(0, metaIncomeBonus);
 	}
 
 	/// <param name="purchaseBonus">Accumulated max-HP bonus from self-exile meter purchases (HpMaxIncreaseEffect); survives the deck recompute by design.</param>
-	public static int ComputeHpMax(int hpMaxOg, int sessionNum, int hpMaxGrowthPerStep, int sessionsPerHpMaxStep, Bonus bonus, int purchaseBonus = 0)
+	/// <param name="metaHpBonus">Permanent 生命上限 tiers (plan E4) - an INPUT, never a one-shot write: the shop recomputes hpMax on every entry / buy / sell.</param>
+	public static int ComputeHpMax(int hpMaxOg, int sessionNum, int hpMaxGrowthPerStep, int sessionsPerHpMaxStep, Bonus bonus, int purchaseBonus = 0, int metaHpBonus = 0)
 	{
-		return hpMaxOg + StepGrowth(sessionNum, hpMaxGrowthPerStep, sessionsPerHpMaxStep) + (bonus != null ? bonus.hpMaxBonus : 0) + Mathf.Max(0, purchaseBonus);
+		return hpMaxOg + StepGrowth(sessionNum, hpMaxGrowthPerStep, sessionsPerHpMaxStep) + (bonus != null ? bonus.hpMaxBonus : 0) + Mathf.Max(0, purchaseBonus) + Mathf.Max(0, metaHpBonus);
 	}
 
 	public static int ComputeDeckSize(int deckSizeOg, int sessionNum, int deckSizeGrowthPerStep, int sessionsPerDeckSizeStep, int slotPurchases, int ceiling)

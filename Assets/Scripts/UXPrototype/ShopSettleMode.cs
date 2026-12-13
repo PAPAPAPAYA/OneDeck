@@ -546,16 +546,17 @@ public class ShopSettleMode : MonoBehaviour
 		return true;
 	}
 
-	/// <summary>Per-tier effect copy for the 升级 card face (values mirror the design roster).</summary>
+	/// <summary>Per-tier effect copy for the 升级 card face (amounts read from the config, never literals).</summary>
 	private string MetaEffect(string id)
 	{
+		if (_cfg == null) return "";
 		switch (id)
 		{
-			case "xp": return "胜场经验 +50%";
-			case "dir": return "定向包概率 +" + (_cfg != null ? (_cfg.directedPerTier * 100f).ToString("0.#") : "12.5") + "%";
-			case "hp": return "起始生命 +2";
-			case "funds": return "起始资金 +2";
-			case "income": return "每店支付 +1";
+			case "xp": return "胜场经验 +" + (_cfg.xpPerTierBonus * 100f).ToString("0.#") + "%";
+			case "dir": return "定向包概率 +" + (_cfg.directedPerTier * 100f).ToString("0.#") + "%";
+			case "hp": return "起始生命 +" + _cfg.hpPerTier;
+			case "funds": return "起始资金 +" + _cfg.fundsPerTier;
+			case "income": return "每店支付 +" + _cfg.incomePerTier;
 			case "refresh": return "重掷当前卡包行";
 			default: return "";
 		}
