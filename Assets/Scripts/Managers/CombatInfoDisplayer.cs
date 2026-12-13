@@ -34,6 +34,11 @@ public class CombatInfoDisplayer : MonoBehaviour
 	// design (see VISUAL-FIX below). The old absolute-value FIFO popped in playback
 	// order while values were enqueued in logic order, so reactive chains (e.g.
 	// bury -> onMeBuried damage) swapped damage numbers between hits.
+	// Diagnostics for a frozen HP readout (snapshot without a matching commit).
+	private const float HpFreezeReportDelay = 2f;
+	private float _hpFrozenSince = -1f;
+	private bool _hpFrozenReported;
+
 	private int _pendingOwnerHpCount;
 	private int _pendingEnemyHpCount;
 	private int _displayedOwnerHp;
@@ -54,6 +59,7 @@ public class CombatInfoDisplayer : MonoBehaviour
 	private void Update()
 	{
 		if (gamePhase.Value() != EnumStorage.GamePhase.Combat) return;
+		ReportStuckHpFreeze();
 		DisplayStatusInfo();
 		effectResultDisplay.text = CombatLog.me != null ? CombatLog.me.GetRenderedText() : "";
 	}
@@ -89,6 +95,9 @@ public class CombatInfoDisplayer : MonoBehaviour
 			_pendingOwnerHpCount++;
 			TestManager.Log("[DamageFloater] Snapshot frame=" + Time.frameCount
 				+ " side=player preHitHp=" + preHitHp + " pending=" + _pendingOwnerHpCount);
+			Debug.Log("[HpDisplayDiag] Snapshot frame=" + Time.frameCount
+				+ " side=player preHitHp=" + preHitHp + " liveHp=" + target.hp
+				+ " pending=" + _pendingOwnerHpCount);
 		}
 		else
 		{
@@ -99,6 +108,9 @@ public class CombatInfoDisplayer : MonoBehaviour
 			_pendingEnemyHpCount++;
 			TestManager.Log("[DamageFloater] Snapshot frame=" + Time.frameCount
 				+ " side=enemy preHitHp=" + preHitHp + " pending=" + _pendingEnemyHpCount);
+			Debug.Log("[HpDisplayDiag] Snapshot frame=" + Time.frameCount
+				+ " side=enemy preHitHp=" + preHitHp + " liveHp=" + target.hp
+				+ " pending=" + _pendingEnemyHpCount);
 		}
 	}
 	
@@ -135,6 +147,14 @@ public class CombatInfoDisplayer : MonoBehaviour
 					+ " side=player hpLoss=" + hpLoss + " displayed=" + _displayedOwnerHp
 					+ " pendingLeft=" + _pendingOwnerHpCount);
 				onHpDisplayCommitted?.Invoke(true, hpLoss, _displayedOwnerHp);
+				Debug.Log("[HpDisplayDiag] Commit frame=" + Time.frameCount
+					+ " side=player hpLoss=" + hpLoss + " displayed=" + _displayedOwnerHp
+					+ " liveHp=" + target.hp + " pendingLeft=" + _pendingOwnerHpCount);
+			}
+			else
+			{
+				Debug.LogWarning("[HpDisplayDiag] Commit WITHOUT snapshot frame=" + Time.frameCount
+					+ " side=player hpLoss=" + hpLoss + " liveHp=" + target.hp);
 			}
 		}
 		else
@@ -147,6 +167,14 @@ public class CombatInfoDisplayer : MonoBehaviour
 					+ " side=enemy hpLoss=" + hpLoss + " displayed=" + _displayedEnemyHp
 					+ " pendingLeft=" + _pendingEnemyHpCount);
 				onHpDisplayCommitted?.Invoke(false, hpLoss, _displayedEnemyHp);
+				Debug.Log("[HpDisplayDiag] Commit frame=" + Time.frameCount
+					+ " side=enemy hpLoss=" + hpLoss + " displayed=" + _displayedEnemyHp
+					+ " liveHp=" + target.hp + " pendingLeft=" + _pendingEnemyHpCount);
+			}
+			else
+			{
+				Debug.LogWarning("[HpDisplayDiag] Commit WITHOUT snapshot frame=" + Time.frameCount
+					+ " side=enemy hpLoss=" + hpLoss + " liveHp=" + target.hp);
 			}
 		}
 	}
@@ -200,7 +228,36 @@ public class CombatInfoDisplayer : MonoBehaviour
 		_pendingEnemyHpCount = 0;
 		_displayedOwnerHp = 0;
 		_displayedEnemyHp = 0;
+		Debug.Log("[HpDisplayDiag] ClearHpDisplayLocks frame=" + Time.frameCount);
 		onHpDisplayLocksCleared?.Invoke();
+	}
+
+	private void ReportStuckHpFreeze()
+	{
+		bool frozen = _pendingOwnerHpCount > 0 || _pendingEnemyHpCount > 0;
+		if (!frozen)
+		{
+			_hpFrozenSince = -1f;
+			_hpFrozenReported = false;
+			return;
+		}
+		if (_hpFrozenSince < 0f)
+		{
+			_hpFrozenSince = Time.unscaledTime;
+		}
+		else if (!_hpFrozenReported && Time.unscaledTime - _hpFrozenSince >= HpFreezeReportDelay)
+		{
+			_hpFrozenReported = true;
+			Debug.LogWarning("[HpDisplayDiag] HP display FROZEN for " + HpFreezeReportDelay + "s"
+				+ " frame=" + Time.frameCount
+				+ " pendingPlayer=" + _pendingOwnerHpCount
+				+ " pendingEnemy=" + _pendingEnemyHpCount
+				+ " displayedPlayer=" + _displayedOwnerHp
+				+ " displayedEnemy=" + _displayedEnemyHp
+				+ " livePlayer=" + CombatManager.Me.ownerPlayerStatusRef.hp
+				+ " liveEnemy=" + CombatManager.Me.enemyPlayerStatusRef.hp
+				+ " attackAnimPending=" + (AttackAnimationManager.me != null && AttackAnimationManager.me.HasPendingAnimations()));
+		}
 	}
 
 	public string ReturnCardOwnerInfo(PlayerStatusSO statusRef)

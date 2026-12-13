@@ -150,6 +150,8 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 	private const int StripCycles = 3;
 	private const int DigitsPerCycle = 10;
 
+	private int _diagLastHp = int.MinValue;
+
 	private class CounterState
 	{
 		public int displayed;
@@ -448,6 +450,16 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 
 		TickCounter(_current, true);
 		TickCounter(_max, false);
+
+		if (Application.isPlaying && hp != _diagLastHp)
+		{
+			Debug.Log("[HpDisplayDiag][Number] " + side + " sourceHp " + _diagLastHp + " -> " + hp
+				+ " displayed=" + _current.displayed
+				+ " displayRootActive=" + (displayRoot != null && displayRoot.gameObject.activeInHierarchy)
+				+ " visible=" + visible
+				+ " frame=" + Time.frameCount);
+			_diagLastHp = hp;
+		}
 
 		CheckDigitGrowth(hp, hpMax);
 	}

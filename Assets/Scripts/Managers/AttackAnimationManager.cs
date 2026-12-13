@@ -185,6 +185,7 @@ public void ReleaseDeckFocus()
 		if (cardScript == null)
 		{
 
+			ReportAttackSkippedBeforeHit("attacker has no CardScript", data);
 			data.onComplete?.Invoke();
 			isPlayingAttackAnimation = false;
 			ReleasePlayerInput();
@@ -194,6 +195,7 @@ public void ReleaseDeckFocus()
 		if (_combatUXManager == null)
 		{
 
+			ReportAttackSkippedBeforeHit("no CombatUXManager", data);
 			data.onComplete?.Invoke();
 			isPlayingAttackAnimation = false;
 			ReleasePlayerInput();
@@ -204,6 +206,7 @@ public void ReleaseDeckFocus()
 		if (physicalCard == null)
 		{
 
+			ReportAttackSkippedBeforeHit("attacker has no physical card", data);
 			data.onComplete?.Invoke();
 			isPlayingAttackAnimation = false;
 			ReleasePlayerInput();
@@ -214,6 +217,7 @@ public void ReleaseDeckFocus()
 		if (physScript == null)
 		{
 
+			ReportAttackSkippedBeforeHit("physical card has no CardPhysObjScript", data);
 			data.onComplete?.Invoke();
 			isPlayingAttackAnimation = false;
 			ReleasePlayerInput();
@@ -224,6 +228,7 @@ public void ReleaseDeckFocus()
 		if (targetTransform == null)
 		{
 
+			ReportAttackSkippedBeforeHit("attack target transform is null", data);
 			data.onComplete?.Invoke();
 			isPlayingAttackAnimation = false;
 			ReleasePlayerInput();
@@ -386,6 +391,19 @@ public void ReleaseDeckFocus()
 		ReleasePlayerInput();
 
 		data.onComplete?.Invoke();
+	}
+
+	/// <summary>
+	/// Diagnostics: every early exit above fires onComplete but never onHit, so an HP
+	/// display snapshot taken for this hit stays pending and the readout freezes.
+	/// </summary>
+	private void ReportAttackSkippedBeforeHit(string reason, AttackAnimData data)
+	{
+		string attacker = data.attackerLogicalCard != null ? data.attackerLogicalCard.name : "null";
+		Debug.LogWarning("[HpDisplayDiag] Attack animation skipped before onHit (" + reason + ")"
+			+ " attacker=" + attacker
+			+ " hasOnHit=" + (data.onHit != null)
+			+ " frame=" + Time.frameCount);
 	}
 
 	/// <summary>
