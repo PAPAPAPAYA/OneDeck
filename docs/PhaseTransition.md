@@ -8,7 +8,7 @@ ONE continuous world, two pages stacked vertically:
 
 - **Shop page** at world origin (camera rig Y = 0, free wheel-scroll inside).
 - **Combat page** one screen above: `combatPageY = shopPageY + pageH`, `pageH = 2 × Camera.orthographicSize` (12.12 world units at ortho 6.06).
-- At scene load `PhaseTransitionDriver` shifts the combat world markers (`physicalCardDeckPos`, `physicalCardRevealPos`, `showPos`, `gravePosition`, `physicalCardNewTempCardPos`, `statusEffectConsumePos`, `deckFocusTargetPos` on `CombatUXManager`) by `+pageH`; all deck/reveal math inherits through `DeckPositionCalculator`. When the driver is unavailable the offset is removed symmetrically and the game behaves byte-for-byte like before the port.
+- At scene load `PhaseTransitionDriver` shifts the combat world markers (`physicalCardDeckPos`, `physicalCardRevealPos`, `showPos`, `gravePosition`, `physicalCardNewTempCardPos`, `statusEffectConsumePos`, `deckFocusTargetPos` on `CombatUXManager`, plus the attack strike points `enemyTargetPos`/`playerTargetPos` on `AttackAnimationManager` (added 2026-12-12) by `+pageH`; all deck/reveal math inherits through `DeckPositionCalculator`. When the driver is unavailable the offset is removed symmetrically and the game behaves byte-for-byte like before the port.
 
 Transitions = the camera rig (`Camera Man`, parent of Main Camera — MilkShake keeps owning the camera child's localPosition) tweens Y between the pages. The world never cuts.
 

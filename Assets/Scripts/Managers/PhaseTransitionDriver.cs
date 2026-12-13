@@ -226,6 +226,10 @@ public class PhaseTransitionDriver : MonoBehaviour
 		OffsetMarker(ux_physicalCardNewTempCardPos, delta);
 		OffsetMarker(ux_statusEffectConsumePos, delta);
 		OffsetMarker(ux_deckFocusTargetPos, delta);
+		// Attack strike points live on AttackAnimationManager, not CombatUXManager; unshifted
+		// they stay in shop-page space, one/two pages below the combat viewport (2026-12-12).
+		OffsetMarker(ux_enemyAttackTargetPos, delta);
+		OffsetMarker(ux_playerAttackTargetPos, delta);
 	}
 
 	private Transform ux_physicalCardDeckPos => CombatUXManager.me != null ? CombatUXManager.me.physicalCardDeckPos : null;
@@ -235,6 +239,8 @@ public class PhaseTransitionDriver : MonoBehaviour
 	private Transform ux_physicalCardNewTempCardPos => CombatUXManager.me != null ? CombatUXManager.me.physicalCardNewTempCardPos : null;
 	private Transform ux_statusEffectConsumePos => CombatUXManager.me != null ? CombatUXManager.me.statusEffectConsumePos : null;
 	private Transform ux_deckFocusTargetPos => CombatUXManager.me != null ? CombatUXManager.me.deckFocusTargetPos : null;
+	private Transform ux_enemyAttackTargetPos => AttackAnimationManager.me != null ? AttackAnimationManager.me.enemyTargetPos : null;
+	private Transform ux_playerAttackTargetPos => AttackAnimationManager.me != null ? AttackAnimationManager.me.playerTargetPos : null;
 
 	private static void OffsetMarker(Transform marker, float deltaY)
 	{
