@@ -1,70 +1,16 @@
 # Plan: Outer Loop UI/UX v2 - Push-Up / Push-Down Page Flow (2026-12-04)
 
-> Status: design finalized 2026-11-27 -> 12-05, implementation NOT started. Step-gated: each
-> step reports and waits for confirmation before the next (roadmap-step-gate-protocol).
-> Revision 2026-12-05 (user rulings; docs updated first, nothing implemented; the second pass
-> supersedes the first): the settle page walks the XP-earned picks of a run-end through stacked-card
-> packs -> spread-and-flip reveal -> [确认], with the options button at its combat home; a meta card is
-> one face-up card (SUPERSEDED 2026-12-13: the meta offer is the face-down 升级 pack); all Commons are
-> default-open; the G20 double pick is gone (economy doc 4, 6, appendix B, 17).
-> S1, S5, 3, 4, 5 and 6 below carry it.
-> Revision 2026-12-06 (sync to the economy doc's 12-05/06 review pass; docs only, nothing implemented):
-> directed packs go live at G1 at p = 0.75 (no pure-mixed-only lead-in); the GOLD PACK is a standalone
-> kind - per-offer rate q, live from G2 (proposed), its directed slot one guaranteed Rare - and the
-> g x p_gold tier roll is retired; only the gold pack carries a rarity mark (✦✦✦); a run-end grants
-> one pick per crossed XP threshold - no per-run cap, no carry. Changed in place: S1, S5, 3, 4, 5, 6.
-> Revision 2026-12-08 (sync to the economy doc's rhythm pass, commit 510ee12d; PackOfferDemo synced the
-> same day): the run shape is a FIXED battle count (4/7/10 battles, win targets 2/4/6 - no hearts, no
-> early stop; escalation -10 points/battle after the target, floor 20%), XP is GRADED by performance
-> (overflow x2 / on-target x1 / below x0.5), the curve settles at slope 0.5, and the XP upgrade is TWO
-> milestone purchases (G10/G16, +50% each, each costs one pick); endless is superseded by 6.3. Changed
-> in place: 1, S1, S2, S5, 5 and 6.
-> Revision 2026-12-09 (pack-offer combo + settle-in-shop rework; demo + docs only, nothing
-> implemented): the pack offer moves ONTO the shop page as a settle MODE. After the run's final
-> battle the normal 1-page push-down returns to the shop, which lands in settle mode: shelf panel
-> hidden, 卡组 + 商店升级 panels shown, and on the right the packoffer combo = LV chip + XP bar over
-> the 卡包 panel (K=3 slots; per-pack button shows the pack's tag name - 随机 mixed, ✦✦✦ gold - and
-> swaps to 选择 on hover; the meta card's button reads 选择 statically). The +2H settle page, its
-> driver legs and the HudViewportPin settle-dwell clause are RETIRED. User rulings 12-08/09: the
-> panel counter reads current pick 1-based / granted total; LV = completed picks (claimed packs +
-> purchases, cap 31), XP bar = progress from the last granted threshold toward the next; after the
-> last [确认] ResetRun fires and the shelf reappears - the SAME shop visit continues as the normal
-> shop. Changed in place: 1, S1, S5, 3, 4, 5 and 6.
-> Revision 2026-12-11 (13 findings from the deepseek-flash plan audit applied + two rulings;
-> demo + docs only): bypass folded into the reset-skip predicate (P1: a flagged bypass run-end
-> must keep the inline reset); terminal popup VARIANT ([查看结算] button - per-card stats and the
-> 存敌卡组 button keep their home on the run's last battle, P2; SUPERSEDED 2026-12-13 - saved
-> enemy decks are out of this phase); reveal input gate corrected to
-> `ShopInputGate` (P2); `ResetRun` public entry named `PhaseManager.ResetRunForNewRun()` (P2);
-> S4 double recompute per settle visit (P2); fixed-battle-count criterion flagged as an
-> economy-workstream dependency (P2); hover swap corrected to REUSE `PhysButton.label`/`hoverText`
-> (P3); graduation bar clause fixed (P3); ResultPopupTests bypass qualifier (P3); demo residue
-> fixed (exit note, ❚❚ top-right home, LV copy). RULING 12-11: the XP-gain purchase supply is
-> MIXED - #1 one fixed G10 offer as a 4th slot (K+1), every unbought purchase continues from the
-> meta pool with XP priority over the directed upgrade (supersedes the 12-08 two-milestone ruling;
-> the 12-11 EconomyDemo recalibration follows). Changed in place: 1, S1, S2, S4, S5, 4, 5 and 6.
-> Economy design of record: `docs/OuterLoop_Design_Of_Record.md` (single source; pack rule §4,
-> gold pack §5, progression §6, deck curve §7, shop binding §11, state/RNG §12, pack pools §14).
-> Page-flow source of truth: Miro board `uXjVP0BKuQ4=` user frame 「UI版面流程」; detailed map =
-> my frame 「页面转场图 v2 (上下推模型)」 (widget 3458764691986188376; STALE since the 12-09
-> rework - still shows the +2H model, see open item 13).
-> Tuning surface: `docs/demo/OuterLoopSettleDemo.html` (interaction prototype, 2026-12-13 - meta as the
-> 升级 pack, K=4 from G8, 14-slot roster; its numbers are deliberately rough). The two OLD prototypes
-> are archived in `docs/archive/demo/` (retired grammar). Numbers live ONLY in
-> `docs/OuterLoop_Design_Of_Record.md`; the one-page map is `docs/demo/OuterLoopUnlockMap.html`.
-> Superseded and dropped: the 2026-11-30 main-page (world page Y-1) and pack->shop loop-seam
-> (cover + teleport) proposals.
-> Revision 2026-12-13 (meta roster SETTLED; docs only, nothing implemented): the roster is IN-RUN
-> ONLY and a meta OFFER is the 升级 pack (two upgrade cards, standard flip flow) - XP gain x2,
-> directed upgrade x2, starting
-> HP+ x3 (+2), starting funds+ x3 (+2), income+ x3 (+1 payday), offer-row refresh x1 = 14 slots /
-> 7 packs, every cap shipped as TUNABLE DATA. A post-graduation sink was proposed the same day and
-> DELETED by user ruling; ceiling rungs 13/14 stay on the fixed ladder (G10/G20) and row width
-> K 3->4 is a fixed unlock at G8. Upgrade slots mirror the deck curve exactly (2 -> 3 -> 4, ceiling
-> 10 -> 14, free per-session growth zeroed). Whole-roster cost: +7 / +3 / +2 runs at 55 / 65 / 75%.
-> Out of v1: starting-card option (empty starter pool), battle replay (v2 by step 5), SAVED ENEMY
-> DECKS (user ruling 2026-12-13 - save button, enemy-deck pack and saved-deck slots all leave).
-> Changed in place: 1, 2, 3, 4, 5 and 6.
+> Status: implementation NOT started (design + interaction demo only). Step-gated: each step reports
+> and waits for confirmation before the next (roadmap-step-gate-protocol).
+> Design source of truth: `docs/OuterLoop_Design_Of_Record.md` - this plan IMPLEMENTS it and does not
+> restate its numbers (pack rule §4, gold §5, progression §6, curves §7, meta roster §8, state §12).
+> Interaction prototype: `docs/demo/OuterLoopSettleDemo.html` (2026-12-13 settled; its numbers are
+> deliberately rough). One-page map: `docs/demo/OuterLoopUnlockMap.html`. The Miro page-flow frame
+> 「页面转场图 v2」 is STALE (still shows the retired +2H page - open item 6).
+> Order (2026-12-13 user direction "logic first"): P0 fixed-battle criterion -> A S5 economy core ->
+> B unlock set + shop filter -> C server state -> D S2 popup -> E S1 settle mode -> F S3 settings +
+> 图鉴. C may run in parallel with A/B; D must precede E (E's entry is the terminal popup).
+> Plan revision history (11-27 .. 12-13) is preserved in Appendix A.
 
 ## 1. Final Page Flow (linear vertical stack, every leg is a push; run-end settles IN the shop)
 
@@ -276,7 +222,7 @@ Transitions:
     (verified 2026-12-04) - v1 stores `PlayerPrefs` ("settings.volume") for a future mixer;
     UI-only.
   - 全屏/窗口: `Screen.fullScreenMode` toggle, persisted to PlayerPrefs.
-  - 图鉴: entry point to the collection view (own sub-step, §4 step 5; panel shows lane
+  - 图鉴: entry point to the collection view (own sub-step, §4 F; panel shows lane
     progress, unlocked-card grid, saved-enemy-deck list + delete, replay slot v2).
   - 弃局确认: confirm dialog "放弃本局?已打的对局保留,本局不计经验,不发卡包" -> closes the run journal
     as abandoned (journal recovery already marks unfinished runs abandoned server-side) +
@@ -371,7 +317,7 @@ Transitions:
   13, `target_winrate` 60-70%). They raise the win rate and the matching pulls it back, so treat them
   as comfort, not progression; the sim cannot see that feedback (fixed p), so the true cost is lower.
 - Out of v1 (reasons): starting-card option - `StartingDeckPoolRef.deck` is EMPTY (economy doc
-  16.7); battle replay theater - v2 by step 5 (economy doc 10); saved enemy decks - user ruling
+  16.7); battle replay theater - v2 (economy doc 10); saved enemy decks - user ruling
   2026-12-13, economy doc 9 deferred whole.
 
 ## 3. Presentation conventions (frozen)
@@ -393,7 +339,7 @@ Transitions:
 - Settle-mode combo geometry (12-09 port targets, demo v3): LV chip + XP bar row above the 卡包
   panel, same total width; chip = navy chip language (read-only flat), bar track = panel navy /
   fill = GreyWhite; panel = ShopSectionPanels translucent navy + header 卡包 n/m (current number
-  white, /m dim). Exact px land at step 4 from the demo.
+  white, /m dim). Exact px land in E from the interaction demo.
 - Reveal (2026-12-05): spread cards start face-down; the flip is the engine squash flip; hover on a
   revealed card = standard lift + `CardTagTooltip` tips at the engine placement (right side, flip left
   on overflow).
@@ -418,46 +364,57 @@ Transitions:
 - Visual bug fixes in `Effects/`/`UXPrototype/`/`Managers/Animation*` need VISUAL-FIX blocks +
   RegressionChecklist rows (AGENTS rules).
 
-## 4. Implementation Order (each step: implement -> EditMode green -> Play verify -> commit -> report)
+## 4. Implementation Order (logic first; each step: implement -> EditMode green -> Play verify -> commit -> report)
 
-Dependency (12-09 review, P2): the FIXED battle count and its run-end criterion belong to the
-economy workstream (6.3) - today `_isRunEnded` is set by the hearts/wins branches in
-`PhaseManager`, i.e. it fires on the WRONG criterion (hearts/winCon, not the fixed battle
-count); until the 6.3 criterion lands,
-the settle mode can only be exercised with forced flags in Play. Whoever implements 6.3 owns
-switching the criterion and parking hearts/winCon; the run-shape assertions already live in the
-`MetaRollServiceTests` line of §5.
+Step 0 (DONE 2026-12-13): the interaction prototype `docs/demo/OuterLoopSettleDemo.html` carries the
+settled interaction (the meta offer is a 2-card 升级 pack on the shared flip flow, K=4 from G8, the
+14-slot roster). The two older prototypes are archived. Tune the INTERACTION there; port its values at E.
 
-Step 0 (REDONE 2026-12-13): the interaction prototype now lives in
-`docs/demo/OuterLoopSettleDemo.html` - the settled design's meta pack (2 face-down upgrade cards, the
-same spread/flip/[确认] flow), K=4 from G8 and the 14-slot roster, with deliberately rough numbers.
-The two older prototypes are archived (`docs/archive/demo/`). Tune the interaction THERE first; port
-the tuned values at step 4. Nothing below starts until the user says go.
+P0 - fixed-battle run-end criterion (prerequisite, small): `_isRunEnded` still fires from the hearts /
+winCon branches in `PhaseManager`; switch it to the fixed battle count (economy doc 6.3) and park
+hearts/winCon. Without it every later step would only be exercisable with forced flags.
+Exit: a run ends after 4 / 7 / 10 battles at the right G; hearts no longer end a run.
 
-1. S2 result popup. Smallest, standalone; removes the any-click advance;
-   gated on the S1 bypass predicate (bypass keeps the legacy auto-advance, 12-11 review).
-2. S3 settings modal shell: ESC interception, ❚❚ wiring, 音量/全屏/退出游戏确认/弃局确认;
-   图鉴 = placeholder entry.
-3. S5 `MetaRollService` + XP grant + `RngChannel.Meta` + settlement grant hook (pure,
-   headless-testable): G1 / G2 gates, gold pack, 10-kind grammar, meta roster, XP thresholds - all
-   values from the design of record (the archived simulator is NOT a cross-check any more; quote only
-   spec 15.1's measured numbers and re-derive anything new with a scratch model); S4 chips recompute
-   behind the unlocked-set interface (flag until the meta workstream lands).
-4. S1 settle mode: `SettlePackStack.prefab` + `ShopSettleMode.cs` (ShopManager child component) +
-   mode activation/gating (`IsRunEnded` + flag, deferred `ResetRun`) + shelf suppression & post-exit
-   regeneration + reveal scene + pick queue + LV/XP combo + 卡包 panel + no-pack state + the 升级
-   pack (face-down stack + shared flip flow) + PhysButton hover-label-swap. Port the values tuned in
-   `docs/demo/OuterLoopSettleDemo.html`, then confirm in Play; record the pack / reveal conventions in
-   `docs/UIUX_Guidelines.md` when they hold.
-5. 图鉴 collection view inside the settings modal (lane progress / unlocked grid; replay = v2,
-   out of scope; saved-deck management returns with economy doc 9).
-6. S6 in-run meta roster (2026-12-13): the 14-slot roster with 2-card packs (lone remainder degrades
-   to 1), the HP+ / funds+ / income+ additive hooks, row refresh (re-roll + persist), K 3->4 as a
-   fixed G8 unlock (grammar + layout), and the upgrade-cap isomorphism (start 2, zero free growth,
-   ceiling ladder 11/12/13/14). Ships AFTER step 4 - the roster is only reachable once the settle
-   mode exists.
+A - S5 economy core (pure, headless-testable): `MetaRollService` + `RngChannel.Meta` + the XP /
+`need(n)` / grant logic at the `RunRecorder.CloseRun` seam + bypass auto-claim. Row grammar, pack
+rule, gold pack and the 14-slot roster are read from the design of record; the roster caps live in a
+config asset (tunable data). Exit: `MetaRollServiceTests` + `MetaRosterTests` green; a simulated full
+run grants and consumes each pick exactly once with NO UI.
+
+B - unlock set + shop filter (the design's hard rule, economy doc 11): the unlocked-set query API
+(cached mirror of `player_unlocks`), the `ShopPoolRef ∩ unlocked` filter at the `GenerateBoard` call
+site, and the S4 ✦-odds chips recompute (twice per settle visit). Exit: `ShopUnlockFilterTests` +
+`ShopChipsRecomputeTests` green; a shop board never contains a locked card.
+
+C - server state (may run parallel with A/B): `player_unlocks` / `player_meta` / `player_xp` /
+`pack_opens`, idempotent `open_id` commits through the existing outbox, and the legacy full-unlock
+migration (economy doc 12). Exit: server tests green; replaying a commit is a no-op.
+
+D - S2 result popup (smallest UI, and E's entry): the single-battle popup that replaces the any-click
+advance, plus the TERMINAL VARIANT ([查看结算]) whose press starts the ResultToShop travel. 存敌卡组
+is OUT (economy doc 9). Exit: `ResultPopupTests` green (advance only via [继续]; the terminal variant
+routes into the settle path; bypass keeps the legacy hard cut and auto-advance).
+
+E - S1 settle mode (the main UI): `SettlePackStack.prefab` + `ShopSettleMode.cs` (ShopManager child
+component): activation/gating (`IsRunEnded` + flag, deferred `ResetRun`), shelf suppression and
+post-exit regeneration, the reveal scene (shared flip flow, 升级 pack included), pick queue, LV/XP
+combo, 卡包 panel, no-pack state, PhysButton hover-label-swap. Port the demo's tuned values; record the
+conventions in `docs/UIUX_Guidelines.md` when they hold. Exit: `ShopSettleModeTests` green + a Play walk.
+
+F - S3 settings modal + 图鉴: ESC interception, ❚❚ wiring, 音量 / 全屏 / 退出游戏确认 / 弃局确认,
+then the collection view (lane progress / unlocked grid; replay = v2; saved decks deferred). Exit:
+`SettingsModalTests` green; the 图鉴 needs its own UI pass first (open item 3).
 
 ## 5. EditMode Test Plan
+
+- Which step owns which suite: P0 `RunShapeTests` · A `MetaRollServiceTests` + `MetaRosterTests` ·
+  B `ShopUnlockFilterTests` + `ShopChipsRecomputeTests` · D `ResultPopupTests` ·
+  E `ShopSettleModeTests` · F `SettingsModalTests`. The bypass matrix runs with A and again with E.
+- `RunShapeTests` (P0): a run ends after 4 / 7 / 10 battles at G1-3 / G4-7 / G8+; the target win
+  count drives grading only; hearts no longer end a run; abandoned runs still close.
+- `ShopUnlockFilterTests` (B): the board pool is `ShopPoolRef ∩ unlocked`; a locked card never
+  appears; `CardCatalogUploader` still describes the full pool; DeckSaver/RunRecorder keep the
+  full-pool seen-% semantics.
 
 - `MetaRollServiceTests`: seeded determinism (same seed -> same row); no-repeat across the picks of
   one run-end; in-pack dedupe; directed gate (p = 0.75 from G1, +0.125 per global upgrade, cap 1.0);
@@ -508,49 +465,97 @@ the tuned values at step 4. Nothing below starts until the user says go.
 
 ## 6. Open Items
 
-1. 弃局确认 semantics: abandon -> fresh run at shop top (assumption, §S3) - confirm with user.
+Live:
+1. 弃局确认 semantics: abandon -> fresh run at shop top (assumption, S3) - confirm with user.
 2. Audio: no mixer exists; volume is a PlayerPrefs stub until an audio system lands.
-3. SETTLED 2026-12-13: the gold pack goes live at G2 with q = 0.13 (the demo default; still a knob,
-   economy doc 5/6.1) and its slot button reads ✦✦✦.
-4. Collection view (图鉴) content scope: the 113-card grid layout needs a UI pass
-   before step 5.
-5. Offer-row pitch, stack size, reveal timings and star sizes are tuned in-engine at step 4 (the
-   prototypes are archived); record the final values as prefab constants.
-6. SETTLED 2026-12-08 (economy doc 16.9): loss XP 0.25, slope 0.5, graded performance XP, pack size
-   by pick index, one row per pick, XP upgrade = two purchases costing a pick. The per-run pick cap
-   stays REMOVED. Re-tune with a scratch simulator first if anything changes.
-7. (2026-12-05; re-checked 12-08: 19% of run-ends at the settled curve) No-pack run-end design: XP
-   bar + single confirm - tuned in the demo.
-8. (12-11) XP-gain supply SETTLED as mixed (S5: one fixed G10 offer + pool continuation, XP
-   priority over the directed upgrade inside the pool); the meta-pool cadence is SETTLED at
-   metaChance 10%/slot (= ~27.1%/row; hardcoded in the economy sim as the derived row probability -
-   expose the knob in both demos if it is ever retuned); recalibrated graduation numbers (12-11
-   corrected model): medians 32 / 24 / 19, no-pack 31% / 19% / 11% (economy doc 6.2/16.12/17). Pool
-   residents: directed upgrade (cap 2 purchases), XP-gain (cap 2 purchases). The remaining
-   entries (HP+ x3 / funds+ x3 / income+ x3 / row refresh) are IN-RUN as of 2026-12-13 and the K 3->4
-   rung moved to the fixed ladder (G8) - S6 holds the full 14-slot roster.
-9. (2026-12-05; tile confirmed in passing 2026-12-06 - every rung announces incl. G1, tile rides the
-   first PACK reveal) SETTLED 2026-12-13: the gold slot button reads ✦✦✦ (the mark IS the
-   contains-a-Rare contract, economy doc 16.13); the demo toggle default flips to ✦✦✦.
-10. Endless mode SUPERSEDED 2026-12-08 (economy doc 6.3, 16.11): the escalation lives inside every
-    run; no [继续] offer and no stop decision - the settle exit rule and the popup are unchanged.
-11. (2026-12-05) Portrait layout is deferred to the unified portrait UI pass; the demo stays landscape.
-12. (2026-12-09) LV + XP chip visibility: settle mode ONLY (assumption); flip if it should persist
-    onto the normal shop page.
-13. (2026-12-09) Miro 页面转场图 frame (widget 3458764691986188376) still shows the +2H settle page -
-    needs a sync pass to the settle-mode model.
-14. (2026-12-13, user rulings applied) The meta roster is SETTLED as IN-RUN only, 2-card packs, 14
-    slots in 6 kinds: XP gain 2, directed upgrade 2, starting HP+ 3 (+2 each), starting funds+ 3
-    (+2 each), income+ 3 (+1 payday each), offer-row refresh 1 - all caps shipped as TUNABLE DATA
-    (config asset), never hardcoded. K 3->4 = fixed unlock at G8. The post-graduation sink is
-    DELETED. Measured whole-roster cost: +7 / +3 / +2 runs at 55 / 65 / 75% (S6).
+3. 图鉴 content scope: the 113-card grid needs a UI pass before F.
+4. Portrait layout deferred to the unified portrait pass.
+5. LV + XP chip visibility: settle mode ONLY (assumption); flip if it should persist onto the shop.
+6. Miro page-flow frame still shows the retired +2H page - the S1 text here is the source until synced.
+7. Graduation baseline OPEN (economy doc 15.1): the grant-slot count (33, not the stale 31) is
+   unresolved; 32 / 24 / 19 is NOT a fixed target. Does not block A/B - the curve and caps are data.
+8. Run-shape values (4 / 7 / 10 battles, targets 2 / 4 / 6) are P0's inputs - confirm with the user
+   when P0 starts.
+9. Unlock-set API shape (`PlayerMetaCache.IsUnlocked` or equivalent) - decide before B.
+10. Demo-first: the interaction demo is back (step 0). If a value changes after E, re-tune in the demo
+    first, then port; the two older prototypes stay archived.
+11. Post-target opponent escalation: SHELVED with matching (economy doc 6.3 / 13).
 
-15. (2026-12-13) Grant-slot count gap found while building the unlock map (docs/demo/OuterLoopUnlockMap.html):
-    S5's "31 grant slots = 29 packs + 2 purchases" does NOT include the directed upgrade's TWO
-    purchases, yet each of them also consumes a pick - the consistent count is 33 slots (289 XP, not
-    256), and the published graduation medians (32/24/19) come from a simulator that models the XP
-    purchases only. Fixing this means touching economy doc 6.2 AND both demos' defaults. USER
-    DECISION 2026-12-13: the graduation baseline stays OPEN - do not treat 32/24/19 as fixed.
-16. (2026-12-13, user) The post-target opponent escalation (-10 points/battle, economy doc 6.3) is
-    SHELVED: the server has no MMR axis to hang it on (opponents are still sampled per session band).
-    Revisit together with matching.
+Settled (recorded for context, no action):
+- Gold pack: G2, q = 0.13, slot button ✦✦✦.
+- Meta roster: IN-RUN only, 14 slots / 7 packs, 2-card packs (lone remainder = 1 card), caps as
+  tunable data; K 3->4 is a fixed G8 unlock; upgrade slots mirror the deck curve.
+- XP curve: loss 0.25, slope 0.5, graded XP, no per-run cap / no carry; the XP upgrade is two
+  purchases (mixed supply).
+- Out of this phase: saved enemy decks; replay (v2); starting-card option (blocked on content).
+
+
+## Appendix A - Plan revision history (2026-11-27 .. 2026-12-13)
+
+Kept verbatim for traceability. Where a line contradicts the body above, the BODY wins:
+
+> Status: design finalized 2026-11-27 -> 12-05, implementation NOT started. Step-gated: each
+> step reports and waits for confirmation before the next (roadmap-step-gate-protocol).
+> Revision 2026-12-05 (user rulings; docs updated first, nothing implemented; the second pass
+> supersedes the first): the settle page walks the XP-earned picks of a run-end through stacked-card
+> packs -> spread-and-flip reveal -> [确认], with the options button at its combat home; a meta card is
+> one face-up card (SUPERSEDED 2026-12-13: the meta offer is the face-down 升级 pack); all Commons are
+> default-open; the G20 double pick is gone (economy doc 4, 6, appendix B, 17).
+> S1, S5, 3, 4, 5 and 6 below carry it.
+> Revision 2026-12-06 (sync to the economy doc's 12-05/06 review pass; docs only, nothing implemented):
+> directed packs go live at G1 at p = 0.75 (no pure-mixed-only lead-in); the GOLD PACK is a standalone
+> kind - per-offer rate q, live from G2 (proposed), its directed slot one guaranteed Rare - and the
+> g x p_gold tier roll is retired; only the gold pack carries a rarity mark (✦✦✦); a run-end grants
+> one pick per crossed XP threshold - no per-run cap, no carry. Changed in place: S1, S5, 3, 4, 5, 6.
+> Revision 2026-12-08 (sync to the economy doc's rhythm pass, commit 510ee12d; PackOfferDemo synced the
+> same day): the run shape is a FIXED battle count (4/7/10 battles, win targets 2/4/6 - no hearts, no
+> early stop; escalation -10 points/battle after the target, floor 20%), XP is GRADED by performance
+> (overflow x2 / on-target x1 / below x0.5), the curve settles at slope 0.5, and the XP upgrade is TWO
+> milestone purchases (G10/G16, +50% each, each costs one pick); endless is superseded by 6.3. Changed
+> in place: 1, S1, S2, S5, 5 and 6.
+> Revision 2026-12-09 (pack-offer combo + settle-in-shop rework; demo + docs only, nothing
+> implemented): the pack offer moves ONTO the shop page as a settle MODE. After the run's final
+> battle the normal 1-page push-down returns to the shop, which lands in settle mode: shelf panel
+> hidden, 卡组 + 商店升级 panels shown, and on the right the packoffer combo = LV chip + XP bar over
+> the 卡包 panel (K=3 slots; per-pack button shows the pack's tag name - 随机 mixed, ✦✦✦ gold - and
+> swaps to 选择 on hover; the meta card's button reads 选择 statically). The +2H settle page, its
+> driver legs and the HudViewportPin settle-dwell clause are RETIRED. User rulings 12-08/09: the
+> panel counter reads current pick 1-based / granted total; LV = completed picks (claimed packs +
+> purchases, cap 31), XP bar = progress from the last granted threshold toward the next; after the
+> last [确认] ResetRun fires and the shelf reappears - the SAME shop visit continues as the normal
+> shop. Changed in place: 1, S1, S5, 3, 4, 5 and 6.
+> Revision 2026-12-11 (13 findings from the deepseek-flash plan audit applied + two rulings;
+> demo + docs only): bypass folded into the reset-skip predicate (P1: a flagged bypass run-end
+> must keep the inline reset); terminal popup VARIANT ([查看结算] button - per-card stats and the
+> 存敌卡组 button keep their home on the run's last battle, P2; SUPERSEDED 2026-12-13 - saved
+> enemy decks are out of this phase); reveal input gate corrected to
+> `ShopInputGate` (P2); `ResetRun` public entry named `PhaseManager.ResetRunForNewRun()` (P2);
+> S4 double recompute per settle visit (P2); fixed-battle-count criterion flagged as an
+> economy-workstream dependency (P2); hover swap corrected to REUSE `PhysButton.label`/`hoverText`
+> (P3); graduation bar clause fixed (P3); ResultPopupTests bypass qualifier (P3); demo residue
+> fixed (exit note, ❚❚ top-right home, LV copy). RULING 12-11: the XP-gain purchase supply is
+> MIXED - #1 one fixed G10 offer as a 4th slot (K+1), every unbought purchase continues from the
+> meta pool with XP priority over the directed upgrade (supersedes the 12-08 two-milestone ruling;
+> the 12-11 EconomyDemo recalibration follows). Changed in place: 1, S1, S2, S4, S5, 4, 5 and 6.
+> Economy design of record: `docs/OuterLoop_Design_Of_Record.md` (single source; pack rule §4,
+> gold pack §5, progression §6, deck curve §7, shop binding §11, state/RNG §12, pack pools §14).
+> Page-flow source of truth: Miro board `uXjVP0BKuQ4=` user frame 「UI版面流程」; detailed map =
+> my frame 「页面转场图 v2 (上下推模型)」 (widget 3458764691986188376; STALE since the 12-09
+> rework - still shows the +2H model, see open item 13).
+> Tuning surface: `docs/demo/OuterLoopSettleDemo.html` (interaction prototype, 2026-12-13 - meta as the
+> 升级 pack, K=4 from G8, 14-slot roster; its numbers are deliberately rough). The two OLD prototypes
+> are archived in `docs/archive/demo/` (retired grammar). Numbers live ONLY in
+> `docs/OuterLoop_Design_Of_Record.md`; the one-page map is `docs/demo/OuterLoopUnlockMap.html`.
+> Superseded and dropped: the 2026-11-30 main-page (world page Y-1) and pack->shop loop-seam
+> (cover + teleport) proposals.
+> Revision 2026-12-13 (meta roster SETTLED; docs only, nothing implemented): the roster is IN-RUN
+> ONLY and a meta OFFER is the 升级 pack (two upgrade cards, standard flip flow) - XP gain x2,
+> directed upgrade x2, starting
+> HP+ x3 (+2), starting funds+ x3 (+2), income+ x3 (+1 payday), offer-row refresh x1 = 14 slots /
+> 7 packs, every cap shipped as TUNABLE DATA. A post-graduation sink was proposed the same day and
+> DELETED by user ruling; ceiling rungs 13/14 stay on the fixed ladder (G10/G20) and row width
+> K 3->4 is a fixed unlock at G8. Upgrade slots mirror the deck curve exactly (2 -> 3 -> 4, ceiling
+> 10 -> 14, free per-session growth zeroed). Whole-roster cost: +7 / +3 / +2 runs at 55 / 65 / 75%.
+> Out of v1: starting-card option (empty starter pool), battle replay (v2 by step 5), SAVED ENEMY
+> DECKS (user ruling 2026-12-13 - save button, enemy-deck pack and saved-deck slots all leave).
+> Changed in place: 1, 2, 3, 4, 5 and 6.
