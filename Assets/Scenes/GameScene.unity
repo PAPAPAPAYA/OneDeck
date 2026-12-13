@@ -2536,7 +2536,7 @@ MonoBehaviour:
   playerDeck: {fileID: 11400000, guid: 1848b5e0c0f17294083067ba8feb5f94, type: 2}
   playerDeckPos: {x: -4.6, y: -6.3, z: 0}
   playerDeckStartPos: {fileID: 478120492}
-  utilityPanelPos: {x: 2.9, y: -0.2, z: 0}
+  utilityPanelPos: {x: 2, y: -0.2, z: 0}
   utilityPanelColumns: 3
   utilityPanelXOffset: 2.9
   utilityPanelYOffset: 4.5
@@ -4500,6 +4500,8 @@ MonoBehaviour:
   includeSelfOpponentDecks: 0
   fightOwnGhostsOnly: 0
   autoReveal: 1
+  autoSpace: 0
+  combatAnimationSpeedScale: 3
   overrideCombatSeed: 0
   recordShopStats: 0
   recordWinRate: 0
@@ -4508,6 +4510,7 @@ MonoBehaviour:
   shuffleOrderOverride: {fileID: 1151980352}
   deckSaver: {fileID: 1855501821}
   combatManager: {fileID: 1151980344}
+  deckTester: {fileID: 1178790012}
   shopStatsManager: {fileID: 1457153433}
   cardWinRateTracker: {fileID: 2103892656}
   combatStatsLogger: {fileID: 1151980348}
@@ -4515,7 +4518,7 @@ MonoBehaviour:
   logInfinityDetection: 0
   logEffectChains: 0
   logAnimationPlayback: 0
-  logVisualSync: 1
+  logVisualSync: 0
   logEditorTools: 0
   logTestManager: 0
   logDynamicDamageDisplay: 0
@@ -5475,7 +5478,7 @@ MonoBehaviour:
   cardsRevealedThisRound: 0
   isPlayingEffectAnimations: 0
   autoReveal: 1
-  combatAnimationSpeedScale: 1
+  combatAnimationSpeedScale: 3
   roundNumRef: {fileID: 11400000, guid: ab0b41f3dddb85b4da0879597008d14f, type: 2}
   roundsLastCombat: 0
   revealsLastCombat: 0
