@@ -134,7 +134,7 @@ Layout rules:
 ### 3.6 Shop Page Layout (2026-09-05 mockup)
 
 - Page structure: top HUD bar (**leave shop**, avatar + username, HP, money, rarity odds, deck slots / hearts, income, **options**) + **Shop** panel (**reroll** + shelf cards, each with a buy price button) + **Deck** panel (slot counter, owned cards each with a sell price button, empty slots).
-- The gray topographic background is the player HP display base (the seamless-world concept lives in `PhaseTransitionDemo.html`); shop/deck panels are dark translucent overlays.
+- The gray topographic background is the player HP display base — since 2026-12-13 the same world sheet IS the cross-page HP strip (shop all player, selection page all enemy, the combat boundary follows the displayed HP; `plans/plan-hp-strip-2026-12-13.md`); shop/deck panels are dark translucent overlays.
 - Interactive elements — leave shop, options, reroll, price buttons — all reuse the global physics params (2.1); no page-specific tuning. HP / money / rarity odds / counters / income are read-only flats (the R2 converse).
 - Empty deck slots are recessed (3.5); buy/sell follows 3.3.
 - Unity port (2026-09-17, `plans/plan-hud-topbar-inventory-2026-09-17.md`): the top HUD bar is a runtime-built `ShopHudBar` (no scene edit) of flat `HudChip` read-only units (R2 converse) — panel = `TooltipBg`, text = `TooltipText`, accent numbers = `highlight`; chips Money / Income (payday +$N/combat) / HP (cur/max) / Deck (cur/max). The HP chip is current/max by design so the combat-side own-HP display can reuse the same prefab. Legacy debug TMP displays are hidden at runtime; free-rerolls count lives only on the reroll button label.

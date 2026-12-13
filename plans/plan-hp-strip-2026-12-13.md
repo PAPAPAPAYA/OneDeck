@@ -128,6 +128,8 @@ The canvas bar's overlays move into the same fragment, composited BEFORE the lin
 - Mark RegressionChecklist rows 52 / 53 / 142 obsolete; final doc pass (`docs/UIUX_Guidelines.md` §3.6 background line).
 - `AGENTS.md`: swap `CombatHPBarPresenter` -> `HpStripPresenter` in the two file lists (size-neutral; the file has ~1 KB headroom, so no new rule line without condensing).
 
+**Status (2026-12-13): implemented.** `CombatHPBarPresenter.cs` (+ meta) and the `HPBarRoot` / `HPBarPresenter` scene objects are deleted; the bar hierarchy went with the root (`BarClip`, `PlayerSeg` / `EnemySeg`, both ghosts and flashes, `BarShadow`). `GameColorPalette.hpBarShadow` was **kept**: after the deletion its only consumer is `GameColorPaletteWiringTests`, and removing the field would churn the palette asset + the wiring test for no visual gain. Checklist rows 52 / 53 / 54 / 142 are struck through as Obsolete 2026-12-13 — row 54 was added because it is equally bar-specific (rounded corners on the deleted `HPBarRoot/BarClip`); rows 69 / 158 / 248 were trimmed of references to the deleted class. `docs/UIUX_Guidelines.md` §3.6 (background line), `docs/RenderLayering.md` (Global Canvas bullet) and `docs/PhaseTransition.md` (compare-bar clause) now say deleted. `AGENTS.md` file lists swapped; the file is 31,692 bytes (under the 32,768 limit). The scene save relocated the `Global Volume` and `CurrentRoot` YAML blocks to different positions (identical fileIDs and content — serialization order only; not an object change). EditMode stays at 983 = 982 / 0 / 1 (presentation-only deletion).
+
 ## Verification matrix (Play, user)
 
 | # | Step | Check |

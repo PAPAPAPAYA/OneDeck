@@ -129,7 +129,7 @@ public class DamageFloaterPresenter : MonoBehaviour
 		bool enemyFrozen = CombatInfoDisplayer.me != null && CombatInfoDisplayer.me.HasPendingHpDisplay(false);
 
 		// Classify PER SIDE from each side's own displayed-HP delta — same rule as
-		// CombatHPBarPresenter, so one side's change can never spawn a phantom
+		// HpStripPresenter, so one side's change can never spawn a phantom
 		// floater on the side that was not hit. Positive deltas (heals) are ignored.
 		if (!playerFrozen && playerHp < _displayedPlayerHp)
 		{

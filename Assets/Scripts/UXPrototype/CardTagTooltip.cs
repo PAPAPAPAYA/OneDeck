@@ -21,7 +21,7 @@ using UnityEngine.UI;
 /// title and its own cardDesc, on its own label. That block sits on its own
 /// "CardRefs" label (a sibling of the "Text" label, so it can carry its own font
 /// size); the tooltip appears when either label has text. Follows the
-/// presenter convention (CombatIconPresenter, CombatHPBarPresenter): pure
+/// presenter convention (HPNumericDisplayHorizontal, HpStripPresenter): pure
 /// presentation, no game logic.
 /// </summary>
 public class CardTagTooltip : MonoBehaviour

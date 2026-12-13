@@ -154,7 +154,7 @@ public class CombatInfoDisplayer : MonoBehaviour
 	/// <summary>
 	/// Displayed owner HP exactly as shown by DisplayStatusInfo (queue-frozen value when
 	/// pending values exist, live hp otherwise). Read-only accessor for presentation-only
-	/// UI (e.g. CombatHPBarPresenter) that must stay in sync with the HP text.
+	/// UI (e.g. HpStripPresenter) that must stay in sync with the HP text.
 	/// </summary>
 	public int GetDisplayedOwnerHp()
 	{
@@ -166,7 +166,7 @@ public class CombatInfoDisplayer : MonoBehaviour
 	/// <summary>
 	/// Displayed enemy HP exactly as shown by DisplayStatusInfo (queue-frozen value when
 	/// pending values exist, live hp otherwise). Read-only accessor for presentation-only
-	/// UI (e.g. CombatHPBarPresenter) that must stay in sync with the HP text.
+	/// UI (e.g. HpStripPresenter) that must stay in sync with the HP text.
 	/// </summary>
 	public int GetDisplayedEnemyHp()
 	{

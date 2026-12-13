@@ -18,10 +18,10 @@ Related: docs/DeckLayouts.md, docs/UIUX_Guidelines.md, docs/RegressionChecklist.
 
 Four root canvases in GameScene:
 
-- Global Canvas: order **-1**, ConstantPixelSize. Children: HPBarRoot (former top HP
-  compare bar), HPBarPresenter, background (RawImage contour lines) - all three disabled
-  since 2026-12-13, when the world topo sheet became the HP bar (plan-hp-strip-2026-12-13).
-  The canvas stays as the lowest canvas tier.
+- Global Canvas: order **-1**, ConstantPixelSize. Its former bar children `HPBarRoot` /
+  `HPBarPresenter` are deleted (2026-12-13, plan-hp-strip-2026-12-13 Stage 3); only the
+  disabled `background` RawImage (contour-lines era, 2026-10-03) remains. The canvas stays
+  as the lowest canvas tier.
 - Combat Canvas: order **0**, ScaleWithScreenSize 1080x1920. Deck/Status zones,
   RevealedCardDisplay, EffectResultDispaly, CombatTipsDisplay, HP numeric displays
   (PlayerHPDisplayH / EnemyHPDisplayH active; vertical PlayerHPDisplay / EnemyHPDisplay

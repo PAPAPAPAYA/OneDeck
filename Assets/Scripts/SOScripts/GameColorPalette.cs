@@ -93,7 +93,7 @@ public class GameColorPalette : ScriptableObject
 	public ColorSO resultChartDrawNeutral;	// DRAW outcome glyph (win/lose reuse the card colors)
 
 	// Resolved HUD colors — the single source the HUD components (HPNumericDisplay,
-	// HPNumericDisplayHorizontal, CombatHPBarPresenter) read from; they keep no
+	// HPNumericDisplayHorizontal, HpStripPresenter) read from; they keep no
 	// serialized color fields. White fallback keeps a miswired palette visible.
 	public static Color HpNormalPlayerColor => Me != null && Me.hpNormalPlayer != null ? Me.hpNormalPlayer.value : Color.white;
 	public static Color HpNormalEnemyColor => Me != null && Me.hpNormalEnemy != null ? Me.hpNormalEnemy.value : Color.white;
