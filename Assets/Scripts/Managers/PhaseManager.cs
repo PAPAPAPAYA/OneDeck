@@ -360,11 +360,27 @@ public class PhaseManager : MonoBehaviour
 	/// Result -> Shop advance. Extracted so PhaseTransitionDriver can run the identical sequence
 	/// inside its camera-travel coroutine (called at travel start, shop spawns off-screen below).
 	/// </summary>
+	/// <summary>S1 (plan E): the settle mode defers the inline reset to its exit. Same inputs as
+	/// ShopSettleMode.ShouldActivate (12-09 review P1 - keep them equal).</summary>
+	public static bool ShouldDeferResetToSettleMode(bool isRunEnded, bool settleModeEnabled, bool driverAvailable)
+	{
+		return isRunEnded && settleModeEnabled && driverAvailable;
+	}
+
+	/// <summary>Public reset entry for the settle mode's exit (plan S1); reset only, no phase re-entry.</summary>
+	public void ResetRunForNewRun()
+	{
+		ResetRun();
+	}
+
 	public void AdvanceFromResultToShop()
 	{
 		ExitingResultPhase();
 		sessionNum.value++;
-		if (_isRunEnded)
+		var settleCfg = PhaseTransitionConfigSO.Me;
+		bool deferReset = ShouldDeferResetToSettleMode(_isRunEnded,
+			settleCfg != null && settleCfg.settleModeEnabled, PhaseTransitionDriver.Available);
+		if (_isRunEnded && !deferReset)
 		{
 			ResetRun();
 		}

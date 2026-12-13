@@ -444,10 +444,18 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
   auto-claiming; every bypass path keeps the inline auto-claim (predicate equality, 12-09 review P1).
   The run-10 first row carries the fixed XP offer as the K+1 slot. Evidence: `MetaSettleSessionTests`
   (7); full EditMode 1070 = 1069/0/1.
-- E2 TODO: `ShopSettleMode.cs` (ShopManager child component) + `SettlePackStack.prefab`: activation on
-  the run-end landing (skip inline `ResetRun`), shelf suppression, the combo (LV chip + XP bar + 卡包
-  panel), pick queue over the stored session, reveal scene (shared flip flow, 升级 pack), no-pack
-  state, PhysButton hover-label-swap; exit `ResetRunForNewRun()` -> shelf regeneration.
+- E2a DONE 2026-12-13 (the settle loop is playable, plain visuals): `ShopSettleMode` component
+  (runtime uGUI overlay): `TryActivate` on the run-end landing, shelf suppression
+  (`GenerateShopItems` early-returns while active), the pick queue over the stored session (one offer
+  button per row slot, kind-labelled), claim -> reveal text -> [确认] -> next pick, and exit ->
+  `ResetRunForNewRun()` + `RebuildShelfAfterSettle()` in the SAME visit. `PhaseManager`:
+  `ShouldDeferResetToSettleMode` (equal to the activation predicate) + public `ResetRunForNewRun()`;
+  `AdvanceFromResultToShop` skips the inline reset when deferring. Evidence: `ShopSettleModeTests`
+  (3, incl. the predicate-equality sweep); full EditMode 1073 = 1072/0/1.
+- E2b TODO (visual layer, replaces E2a's overlay internals without touching the seams):
+  `SettlePackStack.prefab` card-back stacks + the shared spread/flip reveal (`CardPhysObjScript`, the
+  升级 pack is the same 2-card flip), LV chip + XP bar + 卡包 panel through `ShopSectionPanels`,
+  no-pack state, graduation memorial screen, 离开商店 denial for the whole mode (`ShopInputGate`).
 - E3 TODO: terminal Result button routes into the mode; S4 chips recompute twice per settle visit.
 - Exit for the whole step: `ShopSettleModeTests` green + a Play walk.
 

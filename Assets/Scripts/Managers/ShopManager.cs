@@ -427,6 +427,8 @@ public class ShopManager : MonoBehaviour
 		ApplyBaselineGrowth();
 		purse.value += GetCurrentPayday();
 		RunRecorder.OnPayday(purse.value); // Async-PvP: goldAfterPayday snapshot before spending (plan §2.6)
+		// S1 (plan E2): a run-end landing enters the settle mode and suppresses the shelf.
+		ShopSettleMode.TryActivate(this);
 		GenerateShopItems();
 		ApplyBoardDiscount(); // initial board rolls discounts too (2026-09-11 probability rework)
 		// show + refresh the world chrome (payday / baseline growth are final by here)
@@ -437,6 +439,18 @@ public class ShopManager : MonoBehaviour
 			ShopStatsManager.Me.RecordShopVisit();
 		}
 		// Note: No need to Flush here, Flush when exiting shop
+	}
+
+	/// <summary>
+	/// Settle-mode exit (plan S1): ResetRun already ran, so regenerate the shelf for the NEW run and
+	/// keep the SAME shop visit (no extra payday, no second EnterShop).
+	/// </summary>
+	public void RebuildShelfAfterSettle()
+	{
+		GenerateShopItems();
+		ApplyBoardDiscount();
+		ShopSectionPanels.RefreshIfActive();
+		ShopChrome.ShowIfActive();
 	}
 
 	public void ExitShop()
@@ -472,6 +486,8 @@ public class ShopManager : MonoBehaviour
 
 	private void GenerateShopItems()
 	{
+		// Settle mode is a presentation state of this page: no board while it is active (plan S1).
+		if (ShopSettleMode.Active) return;
 		currentShopItemDeckRef.deck.Clear();
 		_boardsGeneratedThisVisit++;
 		int boardIndex = _boardsGeneratedThisVisit - 1;
