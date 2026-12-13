@@ -91,5 +91,43 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1340791778864382573, guid: 227c8aa523bfaf448b8e32161e6ccba0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3411468849579388464}
   m_SourcePrefab: {fileID: 100100000, guid: 227c8aa523bfaf448b8e32161e6ccba0, type: 3}
+--- !u!114 &1830035575609044898 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6054416539844443834, guid: 227c8aa523bfaf448b8e32161e6ccba0, type: 3}
+  m_PrefabInstance: {fileID: 5575469992673825048}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9541d86e2fd84c1d9990edf0852d74ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshPro
+--- !u!1 &6916261771532931957 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1340791778864382573, guid: 227c8aa523bfaf448b8e32161e6ccba0, type: 3}
+  m_PrefabInstance: {fileID: 5575469992673825048}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3411468849579388464
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6916261771532931957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2230713c700292f4f8ea083ca6fc4dc1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HudMoneyBinding
+  stepMs: 50
+  targetCountMs: 500
+  easeOutPoints: 5
+  easeOutExtraMs: 35
+  easeOutFinish: 1
+  format: ${0}
+  target: {fileID: 1830035575609044898}

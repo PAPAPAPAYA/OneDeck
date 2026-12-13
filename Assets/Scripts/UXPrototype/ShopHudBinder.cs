@@ -17,6 +17,7 @@ public class ShopHudBinder : MonoBehaviour
 	private HudTextBinding[] _textBindings;
 	private HudActionBinding[] _actionBindings;
 	private HudCountBinding[] _countBindings;
+	private HudMoneyBinding[] _moneyBindings;
 	private PhaseManager _phaseManager;
 
 	/// <summary>
@@ -29,6 +30,7 @@ public class ShopHudBinder : MonoBehaviour
 		_textBindings = GetComponentsInChildren<HudTextBinding>(true);
 		_actionBindings = GetComponentsInChildren<HudActionBinding>(true);
 		_countBindings = GetComponentsInChildren<HudCountBinding>(true);
+		_moneyBindings = GetComponentsInChildren<HudMoneyBinding>(true);
 		foreach (HudActionBinding action in _actionBindings)
 		{
 			if (action.button == null)
@@ -52,7 +54,9 @@ public class ShopHudBinder : MonoBehaviour
 		ShopManager shop = ShopManager.me;
 		if (shop == null || _textBindings == null) return;
 
-		string purse = shop.purse != null ? shop.purse.value.ToString() : "0";
+		int purseValue = shop.purse != null ? shop.purse.value : 0;
+		string purse = purseValue.ToString();
+		bool moneyRolls = _moneyBindings != null && _moneyBindings.Length > 0;
 		string payday = shop.GetCurrentPayday().ToString();
 		shop.GetRarityOddsPercents(out float commonPct, out float uncommonPct, out float rarePct);
 		string common = ((int)commonPct).ToString();
@@ -67,7 +71,12 @@ public class ShopHudBinder : MonoBehaviour
 		{
 			switch (binding.key)
 			{
-				case HudTextBinding.BindingKey.Money: binding.Apply(purse, string.Empty); break;
+				case HudTextBinding.BindingKey.Money:
+					// HudMoneyBinding owns the same TMP when present — an instant write here
+					// would clobber the mid-roll text on every refresh tick, so the instant
+					// path stays only as the fallback when no roll binding is wired.
+					if (!moneyRolls) binding.Apply(purse, string.Empty);
+					break;
 				case HudTextBinding.BindingKey.Income: binding.Apply(payday, string.Empty); break;
 				case HudTextBinding.BindingKey.RarityCommon: binding.Apply(common, string.Empty); break;
 				case HudTextBinding.BindingKey.RarityUncommon: binding.Apply(uncommon, string.Empty); break;
@@ -89,6 +98,16 @@ public class ShopHudBinder : MonoBehaviour
 					}
 					break;
 				default: break; // reserved keys have no data source yet
+			}
+		}
+
+		// Money roll (HudMoneyBinding): the same refresh ticks feed the HPNumericCounter
+		// stepper; SetTarget handles first-push snap / mid-count retarget on its own.
+		if (moneyRolls)
+		{
+			foreach (HudMoneyBinding money in _moneyBindings)
+			{
+				money.SetTarget(purseValue);
 			}
 		}
 
