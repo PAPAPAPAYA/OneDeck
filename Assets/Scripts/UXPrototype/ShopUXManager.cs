@@ -634,6 +634,26 @@ public class ShopUXManager : MonoBehaviour
 			}
 		}
 
+		// Utility frames live on their own grid: snap them to the current origin so Play-mode
+		// Inspector tuning of utilityPanelPos/columns/offsets moves frames with the cards.
+		for (int i = 0; i < _spawnedUtilitySlots.Count; i++)
+		{
+			GameObject slot = _spawnedUtilitySlots[i];
+			if (slot == null) continue;
+			Vector3 slotPosition = ComputeUtilityPanelSlotPosition(
+				utilityPanelPos, utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, i)
+				+ new Vector3(0f, 0f, emptySlotZOffset);
+			var physObj = slot.GetComponent<CardPhysObjScript>();
+			if (physObj != null)
+			{
+				physObj.SetPositionImmediate(slotPosition);
+			}
+			else
+			{
+				slot.transform.position = slotPosition;
+			}
+		}
+
 		RelayoutPlayerDeckCards();
 	}
 

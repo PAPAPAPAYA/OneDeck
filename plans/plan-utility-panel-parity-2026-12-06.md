@@ -1,6 +1,6 @@
 # 升级 panel 与卡组 panel 完全对齐(3 列 / 全尺寸)— A 方案
 
-状态:用户 2026-12-06 拍板 A;3 列 / 全尺寸 + 常驻空槽帧已实施(EditMode 920 = 919/0/1,预存在 Ignore),待 Play 验证。前置:`plan-utility-panel-topright-2026-12-05.md`(右列 panel 首版:2 列 × 0.85 卡)。
+状态:用户 2026-12-06 拍板 A;3 列 / 全尺寸 + 常驻空槽帧已实施(EditMode 921 = 920/0/1,预存在 Ignore),待 Play 验证。前置:`plan-utility-panel-topright-2026-12-05.md`(右列 panel 首版:2 列 × 0.85 卡)。
 
 ## 1. 问题
 
@@ -46,5 +46,6 @@
 
 ## 6. 验证
 
-- EditMode 实跑(2026-12-06):新测试 `UpgradePanelSlotFramesTests` 3/3(帧数 3→5→9、封顶幂等、位置/scale、仅帧也 visible);全套 **920 = 919/0/1**(0 failed,1 预存在 Ignore),零漂移。
+- EditMode 实跑(2026-12-08):新测试 `UpgradePanelSlotFramesTests` 4/4(帧数 3→5→9、封顶幂等、位置/scale、仅帧也 visible、**实时调参时帧跟随 `RelayoutAll`**);全套 **921 = 920/0/1**(0 failed,1 预存在 Ignore),零漂移。
+- 实时调参:PIE 下改 `utilityPanelPos.x`(或 columns/offsets)经 `OnValidate → _layoutDirty → RelayoutAll` 下一帧生效;帧在 `RelayoutDeckBand` 里按当前格点 snap,与卡/panel 一起动(`utilityPanelCardScale` 仍只在 spawn/买入时应用,缩放调参需重新进店)。
 - Play:0 张升级卡进店 → 右上 3 个凹陷帧 + `0/3` 常驻,与卡组 panel 同构;两 panel 宽度/列数/卡尺寸一致;间距 ≥ 0.7;视口右缘不裁;买添龛 → 新帧逐张弹入、分母 +1;cap > 9 时帧封顶 9、计数器仍真实;12 张升级卡滚动可达;chrome 与 HP 铭牌交接不跳;转场飞卡含 utility。
