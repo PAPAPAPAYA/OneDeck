@@ -18,6 +18,16 @@ public class PhaseManager : MonoBehaviour
 	public IntSO hearts; // if player has no heart then the player loses the run
 	public IntSO heartMax;
 
+	[Header("Run Shape (economy doc 6.3, 2026-12-13)")]
+	[Tooltip("Battles per run by milestone tier: G1-3 / G4-7 / G8+.")]
+	public int[] runBattles = { 4, 7, 10 };
+	[Tooltip("Win targets by the same tiers - the graded-XP boundary, never an end condition.")]
+	public int[] runWinTargets = { 2, 4, 6 };
+	[Tooltip("Game counts where tier 2 and tier 3 begin.")]
+	public int[] runTierStartGames = { 4, 8 };
+	[Tooltip("Concluded runs so far (the milestone counter G). resetOnStart must stay OFF.")]
+	public IntSO concludedRuns;
+
 	[Header("Status Refs")]
 	public PlayerStatusSO playerStatusRef;
 	public PlayerStatusSO enemyStatusRef;
@@ -37,6 +47,28 @@ public class PhaseManager : MonoBehaviour
 	// Run-ending state
 	private bool _isRunEnded;
 	private string _endMessage = "";
+
+	/// <summary>True while the just-finished combat ended the run (plan S1 reads this).</summary>
+	public bool IsRunEnded => _isRunEnded;
+
+	public int ConcludedRuns => concludedRuns != null ? concludedRuns.value : 0;
+	public int RunTier()
+	{
+		int g = ConcludedRuns;
+		int t2 = runTierStartGames != null && runTierStartGames.Length > 0 ? runTierStartGames[0] : int.MaxValue;
+		int t3 = runTierStartGames != null && runTierStartGames.Length > 1 ? runTierStartGames[1] : int.MaxValue;
+		return g >= t3 ? 2 : (g >= t2 ? 1 : 0);
+	}
+	public int BattlesForRun()
+	{
+		int t = RunTier();
+		return runBattles != null && t < runBattles.Length ? runBattles[t] : 4;
+	}
+	public int WinTargetForRun()
+	{
+		int t = RunTier();
+		return runWinTargets != null && t < runWinTargets.Length ? runWinTargets[t] : 2;
+	}
 
 	#region Enter/Exit Events
 	[Header("Phase Enter/Exit Events")]
@@ -226,15 +258,15 @@ public class PhaseManager : MonoBehaviour
 				DeckTester.me.CalculateSessionAveDmg();
 				TestWriteRead.CardWinRateTracker.Me?.RecordCombatResult(outcome, sessionNum.value);
 			}
-			if (hearts.value <= 0)
+			// Run end = the FIXED battle count (economy doc 6.3, 2026-12-13). Hearts are PARKED:
+			// they still decrement for bookkeeping but no longer end a run, and the win target
+			// grades XP - it never ends a run either.
+			int battlesThisRun = sessionNum.value + 1;
+			if (battlesThisRun >= BattlesForRun())
 			{
 				_isRunEnded = true;
-				_endMessage = "GAME OVER";
-			}
-			else if (wins.value >= winCon.value)
-			{
-				_isRunEnded = true;
-				_endMessage = "CONGRATS";
+				_endMessage = wins.value >= WinTargetForRun() ? "CONGRATS" : "RUN COMPLETE";
+				if (concludedRuns != null) concludedRuns.value++;
 			}
 
 			ExitingCombatPhase();
@@ -266,7 +298,7 @@ public class PhaseManager : MonoBehaviour
 			{
 				// Async-PvP: run_end - upload the finished run (plan §2.6)
 				RunRecorder.CloseRun(
-					hearts.value <= 0 ? RunRecorder.ResultDefeat : RunRecorder.ResultVictory,
+					wins.value >= WinTargetForRun() ? RunRecorder.ResultVictory : RunRecorder.ResultDefeat,
 					sessionNum.value, hearts.value, CollectPlayerDeckTypeIDs());
 			}
 
@@ -323,7 +355,7 @@ public class PhaseManager : MonoBehaviour
 		// roundsLastCombat holds the finished combat's count. -1: the start card's combat-opening
 		// shuffle increments the counter but is not a real round.
 		sb.AppendLine("Rounds: " + Mathf.Max(0, CombatManager.Me.roundsLastCombat - 1));
-		sb.AppendLine("Your Wins: " + wins.value + "/" + winCon.value);
+		sb.AppendLine("Your Wins: " + wins.value + "/" + WinTargetForRun());
 		sb.AppendLine("Your Hearts: " + hearts.value + "/" + heartMax.value);
 
 		if (_isRunEnded)

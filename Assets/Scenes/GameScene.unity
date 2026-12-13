@@ -10072,6 +10072,10 @@ MonoBehaviour:
   winCon: {fileID: 11400000, guid: fd82b03b1d056a840874a52a528f9626, type: 2}
   hearts: {fileID: 11400000, guid: c8abd570c29ca4c44b7fa180cba00216, type: 2}
   heartMax: {fileID: 11400000, guid: 6a6c48f7abb1d914ba7365b479341052, type: 2}
+  runBattles: 04000000070000000a000000
+  runWinTargets: 020000000400000006000000
+  runTierStartGames: 0400000008000000
+  concludedRuns: {fileID: 11400000, guid: 25c866c40b174c98a5ab136c16ec27a3, type: 2}
   playerStatusRef: {fileID: 11400000, guid: 84acef08f82913949bdb9d8c11a8c317, type: 2}
   enemyStatusRef: {fileID: 11400000, guid: 3e07a686113188f42aa506f5d45e14ba, type: 2}
   playerDeckRef: {fileID: 11400000, guid: 1848b5e0c0f17294083067ba8feb5f94, type: 2}

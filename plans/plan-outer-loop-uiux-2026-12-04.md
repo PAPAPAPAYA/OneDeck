@@ -370,10 +370,12 @@ Step 0 (DONE 2026-12-13): the interaction prototype `docs/demo/OuterLoopSettleDe
 settled interaction (the meta offer is a 2-card 升级 pack on the shared flip flow, K=4 from G8, the
 14-slot roster). The two older prototypes are archived. Tune the INTERACTION there; port its values at E.
 
-P0 - fixed-battle run-end criterion (prerequisite, small): `_isRunEnded` still fires from the hearts /
-winCon branches in `PhaseManager`; switch it to the fixed battle count (economy doc 6.3) and park
-hearts/winCon. Without it every later step would only be exercisable with forced flags.
-Exit: a run ends after 4 / 7 / 10 battles at the right G; hearts no longer end a run.
+P0 - fixed-battle run-end criterion (prerequisite, small) - DONE 2026-12-13: `_isRunEnded` now fires
+from `battlesThisRun >= BattlesForRun()` (tier ladder by `concludedRuns`, a new IntSO wired in the
+scene); hearts still decrement for bookkeeping but no longer end a run; the win target grades the
+report only (`RunRecorder.CloseRun` result = target met, else defeat); `IsRunEnded` exposed for S1.
+Evidence: `RunShapeTests` (5) + `PhaseManagerOutcomeTests` (5) green; full EditMode 990 = 989/0/1
+(the skip is the pre-existing RecorderAnimationPlayer ignore).
 
 A - S5 economy core (pure, headless-testable): `MetaRollService` + `RngChannel.Meta` + the XP /
 `need(n)` / grant logic at the `RunRecorder.CloseRun` seam + bypass auto-claim. Row grammar, pack
