@@ -31,7 +31,7 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 
 	private static ChartMetricGroup MakeGroup()
 	{
-		var group = new ChartMetricGroup { label = "揭晓", sharedYMax = 10f, youOwnYMax = 10f, enemyOwnYMax = 4f };
+		var group = new ChartMetricGroup { label = "触发", sharedYMax = 10f, youOwnYMax = 10f, enemyOwnYMax = 4f };
 		group.you.Add(MakeSeries("司悼人", 1, 10f, 2f, 6f, 10f));
 		group.you.Add(MakeSeries("牧羊人", 1, 6f, 1f, 3f, 6f));
 		group.enemy.Add(MakeSeries("血祭", 1, 4f, 4f, 4f, 4f));
@@ -99,7 +99,7 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 		var card = ResultChartCard.Create(CreateGameObject("Card").transform, group, "", null,
 			new Vector2(900f, 520f), 3, 1); // footnotes ruled out entirely (12-12)
 
-		Assert.AreEqual("揭晓", card.GroupLabel.text);
+		Assert.AreEqual("触发", card.GroupLabel.text);
 		Assert.IsFalse(card.GroupLabel.text.Contains("×N"), "labels never carry ×N (ruling 13)");
 
 		var youChart = card.ColumnCharts[0];
@@ -123,7 +123,7 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 	[Test]
 	public void ChartCard_SetOwnScale_RescalesColumns()
 	{
-		var card = ResultChartCard.Create(CreateGameObject("CardOwn").transform, MakeGroup(), "全场揭晓 20 次", null,
+		var card = ResultChartCard.Create(CreateGameObject("CardOwn").transform, MakeGroup(), "全场触发 20 次", null,
 			new Vector2(900f, 520f), 3, 1);
 
 		card.SetOwnScale(true);
@@ -138,7 +138,7 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 	[Test]
 	public void ChartCard_LegendWrapsAtColumnWidth()
 	{
-		var group = new ChartMetricGroup { label = "揭晓", sharedYMax = 1f, youOwnYMax = 1f, enemyOwnYMax = 1f };
+		var group = new ChartMetricGroup { label = "触发", sharedYMax = 1f, youOwnYMax = 1f, enemyOwnYMax = 1f };
 		for (int i = 0; i < 12; i++)
 		{
 			group.you.Add(MakeSeries("长名称贡献者" + i, 1, 1f, 1f));
@@ -148,7 +148,7 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 			new Vector2(900f, 560f), 1, 1);
 
 		Assert.AreEqual(12, card.LegendItemCount(0), "all twelve contributors get legend items");
-		var rows = card.transform.Find("Face/Group_0_揭晓/Column_我方/LegendRows").childCount; // multi-group card adds the block layer
+		var rows = card.transform.Find("Face/Group_0_触发/Column_我方/LegendRows").childCount; // multi-group card adds the block layer
 		Assert.GreaterOrEqual(rows, 2, "narrow column wraps into multiple legend rows");
 	}
 
@@ -203,7 +203,7 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 		int checkedTicks = 0;
 		foreach (var side in new[] { "我方", "敌方" })
 		{
-			var chart = cardRect.Find("Face/Group_0_揭晓/Column_" + side + "/Chart");
+			var chart = cardRect.Find("Face/Group_0_触发/Column_" + side + "/Chart");
 			Assert.IsNotNull(chart, side + " chart exists");
 			foreach (var tick in chart.GetComponentsInChildren<TMP_Text>(true).Where(t => t.name.StartsWith("Tick_")))
 			{

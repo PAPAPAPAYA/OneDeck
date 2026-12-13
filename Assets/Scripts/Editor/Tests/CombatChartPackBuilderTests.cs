@@ -51,7 +51,7 @@ public class CombatChartPackBuilderTests
 		CollectionAssert.AreEqual(new[] { "强化", "被强化" }, pack.tabs[1].groups.Select(g => g.label).ToList());
 		CollectionAssert.AreEqual(new[] { "埋葬", "被葬" }, pack.tabs[2].groups.Select(g => g.label).ToList());
 		CollectionAssert.AreEqual(new[] { "复活", "被复活" }, pack.tabs[3].groups.Select(g => g.label).ToList());
-		CollectionAssert.AreEqual(new[] { "揭晓", "生成" }, pack.tabs[4].groups.Select(g => g.label).ToList());
+		CollectionAssert.AreEqual(new[] { "触发", "生成" }, pack.tabs[4].groups.Select(g => g.label).ToList());
 		Assert.IsTrue(pack.tabs.All(t => t.groups.Count == 2), "every tab carries exactly two groups (four chart columns)");
 	}
 

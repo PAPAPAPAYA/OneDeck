@@ -164,7 +164,7 @@ tab → metric 组 → CombatStatType 映射表 (实现与测试的合同; 标�
 
 | 复活 | 被复活 | TimesRevived | record.faction | >0 |
 
-| 频率 | 揭晓 | TriggerCount | record.faction | >0 (全员进图, 不设 top-N) |
+| 频率 | 触发 | TriggerCount | record.faction | >0 (全员进图, 不设 top-N) |
 
 | 频率 | 生成 | CardsGenerated | record.faction | >0 |
 
@@ -178,7 +178,7 @@ tab → metric 组 → CombatStatType 映射表 (实现与测试的合同; 标�
 
 - 每组输出: 贡献者列表 (名字 / 份数 / 稀疏桶) 降序、cumFill 累计数组 (轴 1..maxRoundSeen)、shared/own 双 yMax、栏头合计、零贡献卡数 (弱化行文案「其余 N 种卡未造成伤害」)、组脚注字符串。
 
-- 会话级聚合仅剩一处消费者: 频率页脚注「全场揭晓 Σ TriggerCount 次」。
+- 会话级聚合仅剩一处消费者: 频率页脚注「全场触发 Σ TriggerCount 次」。
 
 - 份数后缀 "(N)" 逻辑从旧表 `DisplayNameWithCount` 迁入 builder (图例用)。
 
@@ -364,3 +364,4 @@ tab → metric 组 → CombatStatType 映射表 (实现与测试的合同; 标�
 - 2026-12-12 用户追加裁决 (不要求整卡可见, 但不得截断): 图表页 viewport 原为固定 cardH 高, 换行卡片 (710.4) 在距屏幕底 ~48px 的内线上被裁, 露出截断条 + 直切口; 现 pageRect 高度改为 pageH - pageTop (直达画布底), 卡片下部直接出屏, 滚动范围相应缩小 47.6, 点击/滚动热点策略不变。EditMode 增 page-bottom 断言; Play 复验见 result_chart_layout_fix_1212-2.png。
 - 2026-12-13 激活 tab 样式对齐商店 disabled 按钮 (用户: 激活 tab 被缩小): 原 SetPressed(true) 用 ink 按压态 (面片落回 0 位 + shadow 组件关闭), 可见轮廓比未选中少 3px 阴影, 读作变小。改为 PhysButton disabled 同款: CardFaceDim 面 + CardTextSoft 标签 + shadow α=0 (Image 保持 enabled, 保住 root raycast/点击门控) + 面片保持 (-3,+3) rest 位; EditMode 断言覆盖颜色/标签/面片 offset/shadow α; Play 截图复验。
 - 2026-12-13 复审改回 ink 反底 (用户问「选中应该怎样展示」后拍板方案 A): disabled 风的语义是「不可操作」, 拿来当选中会让当前 tab 变成整排最弱的一个; 最终 = ink 面 + paper 字 + 与未选中完全相同的 rest 位/尺寸/阴影 (selection is a highlight, not a press); hover 仍忽略, shadow 保持 enabled 以保住 raycast/点击门控。EditMode + Play 复验, 见 result_tab_selected_ink_1213.png。
+- 2026-12-13 用户裁定 (语义收紧): 结算页频率 tab 主组标签「揭晓」→「触发」(每张翻开的卡都是"触发", 比"揭晓"更准确)。引擎 CombatChartPackBuilder 标签 + EditMode 断言/fixture 节点名同步; demo v3.14 标签与页脚文案同步。

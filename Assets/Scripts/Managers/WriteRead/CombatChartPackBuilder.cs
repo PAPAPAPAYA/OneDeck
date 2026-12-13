@@ -45,7 +45,7 @@ public class ChartTab
 /// <summary>
 /// The full chart payload for the Result stats page (plan-result-stats-port-2026-12-08 §2.3).
 /// Tab order and group labels are the user-ruled contract: 伤害(主组无标签,自伤) /
-/// 埋葬(埋葬,被葬) / 复活(复活,被复活) / 频率(揭晓,生成) / 强化(强化,被强化) — every tab
+/// 埋葬(埋葬,被葬) / 复活(复活,被复活) / 频率(触发,生成) / 强化(强化,被强化) — every tab
 /// carries exactly two groups (four chart columns); labels never carry "×N" or parentheticals.
 /// </summary>
 public class ResultChartPack
@@ -158,7 +158,7 @@ public static class CombatChartPackBuilder
 			footnote = "",
 			groups =
 			{
-				BuildGroup("揭晓", youRows, enemyRows, r => GetValue(r, CombatStatType.TriggerCount),
+				BuildGroup("触发", youRows, enemyRows, r => GetValue(r, CombatStatType.TriggerCount),
 					r => BucketsOf(r, CombatStatType.TriggerCount), roundCount),
 				BuildGroup("生成", youRows, enemyRows, r => GetValue(r, CombatStatType.CardsGenerated),
 					r => BucketsOf(r, CombatStatType.CardsGenerated), roundCount)
