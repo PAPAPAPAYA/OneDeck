@@ -525,12 +525,19 @@ public class PhaseManager : MonoBehaviour
 		var pool = MetaPoolProvider.Build(shop != null ? shop.shopPoolRef : null);
 		if (pool.Count == 0) return;
 		Rng.InitMeta(ConcludedRuns);
+		// S1 (plan E): with the settle mode armed, the picks are NOT auto-claimed - the stored session
+		// is presented instead. The predicate MUST equal the mode's activation predicate (12-09 review
+		// P1): a flagged-but-bypassed run-end keeps the inline auto-claim, so no pick is ever stranded.
+		var transitionCfg = PhaseTransitionConfigSO.Me;
+		bool deferToUi = transitionCfg != null && transitionCfg.settleModeEnabled
+			&& PhaseTransitionDriver.Available;
 		var result = MetaSettleService.ApplyRunEnd(
 			MetaProgressStore.Current, pool, metaConfig,
 			wins != null ? wins.value : 0, _runLosses, WinTargetForRun(), ConcludedRuns,
-			Rng.Channel(RngChannel.Meta));
+			Rng.Channel(RngChannel.Meta), !deferToUi);
 		TestManager.Log("[MetaSettle] G" + ConcludedRuns + " xp=" + result.xp.ToString("0.##")
-			+ " picks=" + result.picksGranted + " cards=" + result.claimedCards.Count
+			+ " picks=" + result.picksGranted + (deferToUi ? " deferred=S1" : " auto-claim")
+			+ " cards=" + result.claimedCards.Count
 			+ " meta=[" + string.Join(",", result.claimedMeta) + "]");
 	}
 

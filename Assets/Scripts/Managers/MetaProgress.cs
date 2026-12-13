@@ -31,9 +31,13 @@ namespace DefaultNamespace.Managers
 	{
 		public static MetaProgress Current { get; private set; } = new MetaProgress();
 
+		/// <summary>The run-end settlement waiting for S1's settle mode (null = nothing pending).</summary>
+		public static MetaSettleSession PendingSettlement { get; set; }
+
 		public static void ResetForTests()
 		{
 			Current = new MetaProgress();
+			PendingSettlement = null;
 		}
 
 		public static void Replace(MetaProgress progress)

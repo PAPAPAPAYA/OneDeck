@@ -3,20 +3,44 @@ using UnityEngine;
 
 namespace DefaultNamespace.Managers
 {
-	/// <summary>What one run-end did (logged by the bypass path, shown by S1 later).</summary>
+	/// <summary>What one run-end did (logged by both the UI and the bypass path).</summary>
 	public sealed class MetaRunEndResult
 	{
 		public float xp;
 		public int picksGranted;
 		public readonly List<string> claimedCards = new List<string>();
 		public readonly List<string> claimedMeta = new List<string>();
+		/// <summary>Non-null when the picks were NOT auto-claimed - S1's settle mode presents them.</summary>
+		public MetaSettleSession session;
+	}
+
+	/// <summary>One pick of a stored settlement: the row the UI presents plus its claim state.</summary>
+	public sealed class MetaSettlePick
+	{
+		public readonly List<MetaOffer> Row = new List<MetaOffer>();
+		public bool Claimed;
 	}
 
 	/// <summary>
-	/// The run-end settlement seam (plan A): XP -> thresholds -> picks -> claim. Until S1's settle mode
-	/// exists every pick is AUTO-CLAIMED (the bypass policy), which is exactly the plan's bypass path:
-	/// grants and claims are the same records the UI will present later, so no pick can be granted
-	/// twice or left unconsumed. `open_id` idempotency lands with the server state (step C).
+	/// A run-end settlement waiting for S1's settle mode (plan E). Rows are rolled ONCE at the
+	/// settlement seam, so the mode presents exactly what the run earned; cards materialize at CLAIM
+	/// time against the then-current unowned set (spec 4.4). OpenId is the commit id (server C).
+	/// </summary>
+	public sealed class MetaSettleSession
+	{
+		public string OpenId;
+		public float Xp;
+		public int PicksGranted;
+		public int FirstPickIndex; // 1-based pick index of Picks[0]
+		public readonly List<MetaSettlePick> Picks = new List<MetaSettlePick>();
+		public int CurrentPick;
+		public bool AllClaimed { get { return CurrentPick >= Picks.Count; } }
+	}
+
+	/// <summary>
+	/// The run-end settlement seam (plan A/E): XP -> thresholds -> picks. With autoClaim the picks are
+	/// consumed immediately (the bypass path - the same records the UI would present); otherwise a
+	/// stored session waits for the settle mode and ClaimPick consumes one pick per confirmation.
 	/// </summary>
 	public static class MetaSettleService
 	{
@@ -27,8 +51,8 @@ namespace DefaultNamespace.Managers
 		}
 
 		/// <summary>
-		/// Settle one concluded run: add its XP, grant every threshold the total crossed, then claim
-		/// each granted pick exactly once. Returns what happened so callers can log it.
+		/// Settle one concluded run: add its XP, grant every threshold the total crossed, then either
+		/// claim each granted pick here (bypass) or hand a stored session to the settle mode.
 		/// </summary>
 		public static MetaRunEndResult ApplyRunEnd(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg,
 			int wins, int losses, int target, int games, System.Random rng, bool autoClaim = true)
@@ -45,7 +69,12 @@ namespace DefaultNamespace.Managers
 
 			int firstPickIndex = progress.picksGranted + 1;
 			progress.picksGranted += granted;
-			if (!autoClaim) return result;
+
+			if (!autoClaim)
+			{
+				result.session = BeginSession(progress, pool, cfg, games, rng, firstPickIndex, granted, result.xp);
+				return result;
+			}
 
 			var claimedThisRunEnd = new HashSet<string>();
 			for (int i = 0; i < granted; i++)
@@ -74,6 +103,73 @@ namespace DefaultNamespace.Managers
 				}
 			}
 			return result;
+		}
+
+		/// <summary>
+		/// Roll one row per pick and store the session for the settle mode. Run-10's FIRST row carries
+		/// the fixed XP purchase as an extra (K+1) slot (economy doc 8).
+		/// </summary>
+		public static MetaSettleSession BeginSession(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg,
+			int games, System.Random rng, int firstPickIndex, int granted, float xp)
+		{
+			var session = new MetaSettleSession
+			{
+				OpenId = "end-" + games + "-" + (firstPickIndex + granted - 1),
+				Xp = xp,
+				PicksGranted = granted,
+				FirstPickIndex = firstPickIndex
+			};
+			for (int i = 0; i < granted; i++)
+			{
+				var pick = new MetaSettlePick();
+				pick.Row.AddRange(MetaRollService.RollRow(progress, pool, games, rng, cfg));
+				if (i == 0 && games == 10 && progress.MetaTier("xp") < 1)
+				{
+					var fixedOffer = new MetaOffer { Kind = MetaOfferKind.Meta };
+					fixedOffer.MetaIds.Add("xp");
+					pick.Row.Add(fixedOffer);
+				}
+				session.Picks.Add(pick);
+			}
+			MetaProgressStore.PendingSettlement = session;
+			return session;
+		}
+
+		/// <summary>
+		/// Claim one offer of the CURRENT pick: materialize against the live unowned set, apply it and
+		/// advance the queue. Returns the granted ids (empty for a bad index or an already-claimed pick).
+		/// </summary>
+		public static List<string> ClaimPick(MetaSettleSession session, MetaProgress progress, List<MetaCardRef> pool,
+			MetaConfigSO cfg, int offerIndex, System.Random rng)
+		{
+			var claimed = new List<string>();
+			if (session == null || progress == null || cfg == null || session.AllClaimed) return claimed;
+			var pick = session.Picks[session.CurrentPick];
+			if (pick.Claimed || offerIndex < 0 || offerIndex >= pick.Row.Count) return claimed;
+
+			var offer = pick.Row[offerIndex];
+			int pickIndex = session.FirstPickIndex + session.CurrentPick;
+			var picked = MetaRollService.Materialize(offer, progress, pool, pickIndex, rng, null, cfg);
+			if (offer.Kind == MetaOfferKind.Meta)
+			{
+				foreach (var id in picked)
+				{
+					progress.AddMetaTier(id);
+					claimed.Add(id);
+				}
+			}
+			else
+			{
+				foreach (var id in picked)
+				{
+					progress.owned.Add(id);
+					claimed.Add(id);
+				}
+			}
+			pick.Claimed = true;
+			session.CurrentPick++;
+			if (session.AllClaimed) MetaProgressStore.PendingSettlement = null;
+			return claimed;
 		}
 	}
 }

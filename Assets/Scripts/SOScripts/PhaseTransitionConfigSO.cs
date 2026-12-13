@@ -50,6 +50,10 @@ public class PhaseTransitionConfigSO : ScriptableObject
 	[Tooltip("Spawn-clamp margin beyond the current viewport edge, demo px. The clamp guarantees no part of a clone is visible on its spawn frame; 200 px ≈ 3.28 wu covers the card's half height at deck scale. 0 = card center exactly on the edge (half the card still peeks in).")]
 	public float spawnViewportMarginDemoPx = 200f;
 
+	[Header("Shop settle mode (plan-outer-loop S1, 2026-12-09)")]
+	[Tooltip("Settle-mode master switch: a run-end Result lands in the shop's settle mode (pack offers) instead of the normal shelf. Requires the transition driver; OFF keeps the legacy run-end reset + shelf.")]
+	public bool settleModeEnabled = false;
+
 	[Header("Opponent select page (plan-opponent-select-page-2026-10-06 §4.3/§4.6, 2026-10-10)")]
 	[Tooltip("Select-page master switch (independent of the transition master above). Off = 离开商店 goes straight to combat, today's behavior.")]
 	public bool selectionPageEnabled = false;

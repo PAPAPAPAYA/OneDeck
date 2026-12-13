@@ -436,11 +436,20 @@ button; no popup):
 - Evidence: `ResultAdvanceButtonTests` (6) + the existing Result chart suites unchanged; full EditMode
   1063 = 1062 passed / 0 failed / 1 skipped.
 
-E - S1 settle mode (the main UI): `SettlePackStack.prefab` + `ShopSettleMode.cs` (ShopManager child
-component): activation/gating (`IsRunEnded` + flag, deferred `ResetRun`), shelf suppression and
-post-exit regeneration, the reveal scene (shared flip flow, 升级 pack included), pick queue, LV/XP
-combo, 卡包 panel, no-pack state, PhysButton hover-label-swap. Port the demo's tuned values; record the
-conventions in `docs/UIUX_Guidelines.md` when they hold. Exit: `ShopSettleModeTests` green + a Play walk.
+E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
+- E1 DONE 2026-12-13 (settlement session, logic only): `MetaSettleSession` + `MetaSettleService.ClaimPick`
+  (rows roll once at the run end, cards materialize at claim time), `MetaProgressStore.PendingSettlement`,
+  `settleModeEnabled` on `PhaseTransitionConfigSO`, and the PhaseManager defer predicate - when
+  `settleModeEnabled && PhaseTransitionDriver.Available` the run-end stores the session instead of
+  auto-claiming; every bypass path keeps the inline auto-claim (predicate equality, 12-09 review P1).
+  The run-10 first row carries the fixed XP offer as the K+1 slot. Evidence: `MetaSettleSessionTests`
+  (7); full EditMode 1070 = 1069/0/1.
+- E2 TODO: `ShopSettleMode.cs` (ShopManager child component) + `SettlePackStack.prefab`: activation on
+  the run-end landing (skip inline `ResetRun`), shelf suppression, the combo (LV chip + XP bar + 卡包
+  panel), pick queue over the stored session, reveal scene (shared flip flow, 升级 pack), no-pack
+  state, PhysButton hover-label-swap; exit `ResetRunForNewRun()` -> shelf regeneration.
+- E3 TODO: terminal Result button routes into the mode; S4 chips recompute twice per settle visit.
+- Exit for the whole step: `ShopSettleModeTests` green + a Play walk.
 
 F - S3 settings modal + 图鉴: ESC interception, ❚❚ wiring, 音量 / 全屏 / 退出游戏确认 / 弃局确认,
 then the collection view (lane progress / unlocked grid; replay = v2; saved decks deferred). Exit:
