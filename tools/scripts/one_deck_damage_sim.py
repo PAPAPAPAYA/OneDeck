@@ -124,8 +124,11 @@ REVIVE_ONCE_PER_ROUND = {
 RARITY_DIR_TO_NAME = {'0_Common': 'normal', '1_Uncommon': 'uncommon',
 					  '2_Rare': 'rare'}
 
-# EnumStorage.CardType: None=0, Creature=1, Status=2
+# EnumStorage.CardType: None=0 (现象), Creature=1 (实体), Token=2 (衍生物).
+# Tokens (RIFT / JU_ON) sit outside BOTH the 实体 and the 现象 predicates.
+CARD_TYPE_NONE = 0
 CARD_TYPE_CREATURE = 1
+CARD_TYPE_TOKEN = 2
 
 _PREFAB_BLOCK_SPLIT = re.compile(r'^--- !u!\d+ &\d+\s*$', re.M)
 # NOTE: cardTypeID may contain a dot (e.g. AVENGER_4.0). The 3.0 loader's
@@ -472,11 +475,10 @@ class Card40:
 
 def build_card40(cid, owner):
 	"""Build a Card40 from the trial card table (tokens use table defaults)."""
-	if cid == BELIEVER_TOKEN_CID:
-		return Card40(cid, owner, is_believer=True)
-	if cid == CURSE_TOKEN_CID:
-		# JU_ON is the only CardType.Status token (curse-type).
-		return Card40(cid, owner, card_type=2)
+	if cid in (BELIEVER_TOKEN_CID, CURSE_TOKEN_CID):
+		# Both tokens are CardType.Token in their prefabs.
+		return Card40(cid, owner, is_believer=(cid == BELIEVER_TOKEN_CID),
+					  card_type=CARD_TYPE_TOKEN)
 	info = CARD_POOL_40.get(cid)
 	if info is None:
 		raise KeyError(f'build_card40: cid not in trial table: {cid}')
@@ -510,8 +512,13 @@ class GameState40:
 		self.hp_initial = None  # snapshot taken at combat setup
 		# Per-round counters (reset each shuffle) for 本回合-limited effects.
 		self.exiled_friendly_this_round = {'A': 0, 'B': 0}
-		self.buried_creatures_this_round = {'A': 0, 'B': 0}
-		self.buried_friendly_this_round = {'A': 0, 'B': 0}
+		# Burial counters (BuryEffect.BuryChosenCards), reset each round.
+		# cards_buried_this_round: per VICTIM side, all card types, any burier
+		# (ValueTrackerManager owner/enemyCardsBuriedCountRef).
+		# friendly_buried_by_this_round: per BURIER side, friendly victims only,
+		# all card types (creaturesBuriedBy*ThisRoundRef, read by RELIC_TALLY).
+		self.cards_buried_this_round = {'A': 0, 'B': 0}
+		self.friendly_buried_by_this_round = {'A': 0, 'B': 0}
 		self.revived_friendly_this_round = {'A': 0, 'B': 0}
 		# Static-aura / rule-modifying passive presence (owner -> count/bool);
 		# computed once at combat setup (passives are immovable).
@@ -553,37 +560,57 @@ def _remove_from_deck(state, card):
 	return idx
 
 
-def bury_card_40(state, card, source=None):
-	"""Bury to deck bottom (index 0, graveyard). Fires 'any_buried' with
-	{'card', 'source'}.
-
-	Engine parity (2026-12-06 fidelity fix 3): the payload carries the
-	burying card so stats can attribute burials (Unity RecordBury ->
-	Bury>F / Bury>E). source stays None for the post-reveal flow burial in
-	run_combat_40 — that one is the standard reveal-to-bottom move, NOT a
-	BuryEffect, and Unity never records it as a burial stat."""
+def settle_revealed_to_bottom_40(state, card):
+	"""Reveal-to-bottom move (CombatManager.PutRevealedCardToBottom): the
+	revealed card returns to index 0. It is NOT a burial — no onMeBuried /
+	onAnyCardBuried, no burial counters, no Bury stat — so deathrattles and
+	burial reactions never fire on the plain reveal flow."""
 	if card.exiled:
 		return card
+	state.deck.insert(0, card)
+	state.start_card_index += 1
+	return card
+
+
+def bury_move_40(state, card, source=None):
+	"""BuryEffect.BuryChosenCards step 1 for ONE card: move it to index 0 and
+	feed the per-round counters. Returns False without touching anything when
+	the engine skips the card: outside the combined deck (the reveal-zone
+	card) or already in the graveyard."""
+	if card.exiled:
+		return False
 	if card.echo_bounce:
 		# Echo-bounce cards never enter the graveyard (glossary 回响X).
 		state._trip(f'bury on echo-bounce card {card.cid}')
-		return card
+		return False
 	if card.is_passive:
 		state._trip(f'bury on passive card {card.cid}')
-		return card
-	if card in state.deck and is_in_graveyard_40(state, card):
-		return card  # already buried, no double-bury
-	# A revealed card sits outside the deck (reveal zone); the guards above
-	# still apply, it just re-enters straight at the bottom.
-	if card in state.deck:
-		_remove_from_deck(state, card)
+		return False
+	if card not in state.deck or is_in_graveyard_40(state, card):
+		return False
+	_remove_from_deck(state, card)
 	state.deck.insert(0, card)
 	state.start_card_index += 1
-	if card.is_creature:
-		state.buried_creatures_this_round[card.owner] += 1
-	state.buried_friendly_this_round[card.owner] += 1
-	state.bus.fire('any_buried', {'card': card, 'source': source})
-	return card
+	state.cards_buried_this_round[card.owner] += 1
+	if source is not None and source.owner == card.owner:
+		state.friendly_buried_by_this_round[source.owner] += 1
+	return True
+
+
+def bury_batch_40(state, cards, source=None):
+	"""Bury a chosen list the way BuryChosenCards does: ALL moves first, then
+	the events in list order — a buried card's deathrattle must not see a
+	half-moved batch. Returns the cards that actually moved."""
+	moved = [c for c in cards if bury_move_40(state, c, source)]
+	for c in moved:
+		state.bus.fire('any_buried', {'card': c, 'source': source})
+	return moved
+
+
+def bury_card_40(state, card, source=None):
+	"""Single-card burial (BurySelf / the min-max attack pickers). Returns the
+	card when it moved, None when the engine would skip it."""
+	return card if bury_batch_40(state, [card], source) else None
 
 
 def reveal_top_40(state):
@@ -719,8 +746,8 @@ def shuffle_round_40(state, rng):
 		card.attack_times_mod_round = 0
 	for side in ('A', 'B'):
 		state.exiled_friendly_this_round[side] = 0
-		state.buried_creatures_this_round[side] = 0
-		state.buried_friendly_this_round[side] = 0
+		state.cards_buried_this_round[side] = 0
+		state.friendly_buried_by_this_round[side] = 0
 		state.revived_friendly_this_round[side] = 0
 	state.bus.fire('round_start', {'round': state.round_num})
 
@@ -837,7 +864,7 @@ def selftest_40():
 		('A', 'GRAVE_FIST'), ('B', 'TWIN_STRIKER'),
 		('A', 'SPIKE_SKELETON_4.0'),
 		('A', 'WOKEN_BLADE'), ('B', 'JU_ON'), ('A', 'RIFT_ACOLYTE'),
-		('B', 'GRAVE_DREDGER'), ('A', 'SYSTEM_INCREASE_HP_MAX'),
+		('B', 'GRAVE_DREDGER'), ('A', 'RELIC_CHAIN_BURIAL'),
 		('B', 'CURSE_REVIVER'), ('A', 'RIFT_INSECT_4.0'),
 	]
 	for owner, cid in deck_cids:
@@ -852,17 +879,26 @@ def selftest_40():
 	assert graveyard_cards(state) == [passive], 'passive placed under start'
 	assert len(alive_cards(state)) == len(deck_cids) - 1, 'alive excludes passive'
 
-	# Reveal & resolve three cards: attack entry + bury flow.
+	# Reveal & settle two cards (the reveal flow is NOT a burial), attack
+	# entry included, then one real burial.
 	fist = next(c for c in alive_cards(state) if c.cid == 'GRAVE_FIST')
 	dmg = resolve_attack_40(state, fist)
 	assert dmg == 4 and state.hp['B'] == 21, f'FIST attack {dmg}'
-	bury_card_40(state, reveal_top_40(state))
-	bury_card_40(state, reveal_top_40(state))
+	burials_before = state.bus.fired['any_buried']
+	settle_revealed_to_bottom_40(state, reveal_top_40(state))
+	settle_revealed_to_bottom_40(state, reveal_top_40(state))
+	assert state.bus.fired['any_buried'] == burials_before, \
+		'reveal-to-bottom must not fire burial events'
+	assert state.cards_buried_this_round == {'A': 0, 'B': 0}, \
+		'reveal-to-bottom must not feed the burial counters'
 	spike = next(c for c in state.deck if c.cid == 'SPIKE_SKELETON_4.0')
 	if not is_in_graveyard_40(state, spike):
 		bury_card_40(state, spike)
 	assert is_in_graveyard_40(state, spike)
-	assert state.start_card_index == 4, 'graveyard = 3 buries + passive'
+	assert state.bus.fired['any_buried'] == burials_before + 1, \
+		'a real burial fires exactly one burial event'
+	assert state.start_card_index == 4, \
+		'graveyard = 2 settled + 1 buried + passive'
 
 	# Revive pulls to top and fires awaken.
 	revive_card_40(state, spike)
@@ -902,21 +938,23 @@ def selftest_40():
 #   (no player choice points in combat).
 #   Enhance-style pools mirror Unity StatusEffectGiverEffect.CollectFriendlyCards:
 #   the WHOLE combined deck (any zone) plus the reveal-zone card.
+#   Bury pools mirror Unity BuryEffect: the LIVE zone only (cards above the
+#   Start Card) — never the reveal-zone card, graveyard cards or the source.
+#   Reveal-to-bottom is a plain settle, not a burial (settle_revealed_to_bottom_40).
 #   Revive pools are graveyard-side only (revive's source zone).
 #   Empty target pool -> verb fizzles (returns empty / None), no crash.
 # Deferred to the U/R batch: 弱化/置顶/延后/复制自身/攻击力翻倍/攻击力=X/
 #   攻击次数+N/回响X/触发X的遗言/交换/让墓地友方攻击 and all RELIC_ extended
 #   constructions. (回响 has its Step 2 primitive: echo_bounce_card_40.)
 # ---------------------------------------------------------------------------
-CARD_TYPE_STATUS = 2  # EnumStorage.CardType.Status (JU_ON curse tokens)
-
-
 def pred_creature(c):
 	return c.card_type == CARD_TYPE_CREATURE
 
 
-def pred_non_creature(c):
-	return c.card_type != CARD_TYPE_CREATURE
+def pred_phenomenon(c):
+	# 现象 = CardType.None exactly (EffectCreatureFilter.Phenomenon): tokens
+	# (RIFT / JU_ON) are neither 实体 nor 现象.
+	return c.card_type == CARD_TYPE_NONE
 
 
 def pred_enhanced(c):
@@ -929,8 +967,8 @@ def pred_believer_tag(c):
 
 
 def pred_curse(c):
-	# 敌方诅咒 = JU_ON-style Status tokens.
-	return c.card_type == CARD_TYPE_STATUS
+	# 敌方诅咒 = the JU_ON token by identity (ReviveEffect typeIDFilter).
+	return c.cid == CURSE_TOKEN_CID
 
 
 def deck_pool_40(state, source=None):
@@ -968,29 +1006,76 @@ def verb_enhance(state, source, amount, predicate, rng, faction=None):
 	return targets[0]
 
 
+def bury_pool_40(state, source, faction):
+	"""Live-zone pool shared by every BuryEffect entry (BuryMyCards /
+	BuryTheirCards / the tag variants): cards above the Start Card only. The
+	reveal-zone card, graveyard cards, passives and the source itself (4.0
+	pool excludeSelf = on) are never bury targets."""
+	return [c for c in alive_cards(state)
+			if not c.is_passive and c is not source
+			and (faction is None or c.owner == faction)]
+
+
 def verb_bury_targets(state, source, predicate, rng, faction=None, count=1):
-	"""埋葬N[目标]: bury N random matching cards (N = quantity). Passives
-	are immovable (glossary 被动) and never valid move targets."""
-	pool = faction_filter(deck_pool_40(state, source), faction)
-	pool = [c for c in pool if not c.is_passive]
+	"""埋葬N[目标]: bury N random matching cards (N = quantity) out of the
+	live-zone pool; the batch moves first, then its events fire."""
+	pool = bury_pool_40(state, source, faction)
 	targets = select_targets_40(state, pool, predicate, rng, count=count)
-	for t in targets:
-		bury_card_40(state, t, source=source)
-	return targets
+	return bury_batch_40(state, targets, source)
 
 
 def verb_bury_deck_top(state, source, count):
-	"""埋葬卡组顶N卡: bury the top N UNREVEALED cards (no reveal triggers).
-	Re-check the alive zone each iteration: every bury shifts the
-	start-card boundary up, so a one-shot range can over-pop into it."""
-	buried = []
-	for _ in range(count):
-		if not alive_cards(state):
-			break
-		card = state.deck.pop()
-		bury_card_40(state, card, source=source)
-		buried.append(card)
-	return buried
+	"""埋葬卡组顶N卡 (BuryEffect.BuryNextXCards): walk down from the deck top
+	(reveal-zone and passive sources) or from just below an in-deck source,
+	stopping at the Start Card; skip passives; bury what was found as ONE
+	batch. A grave card cannot dig the grave."""
+	if count <= 0:
+		return []
+	if source in state.deck and not source.is_passive:
+		if is_in_graveyard_40(state, source):
+			return []
+		idx = deck_index(state, source) - 1
+	else:
+		idx = len(state.deck) - 1
+	walk = []
+	while idx > state.start_card_index and len(walk) < count:
+		card = state.deck[idx]
+		if not card.is_passive and not card.is_start:
+			walk.append(card)
+		idx -= 1
+	return bury_batch_40(state, walk, source)
+
+
+def verb_bury_all_friendly_40(state, source):
+	"""BuryAllMyCards (MASS_SACRIFICE): every live-zone friendly card in deck
+	order, no shuffle, as ONE batch."""
+	return bury_batch_40(state, bury_pool_40(state, source, source.owner),
+						 source)
+
+
+def verb_bury_extreme_attack_40(state, source, rng, faction, highest):
+	"""BuryCardWithMaxAttack / BuryCardWithMinAttack: ONE live-zone card of the
+	target side with the extreme attack, ties broken randomly. Only the min
+	picker requires a positive attack."""
+	pool = bury_pool_40(state, source, faction)
+	if not highest:
+		pool = [c for c in pool if c.atk > 0]
+	target = select_extreme_40(pool, lambda c: c.atk, rng, highest=highest)
+	return bury_card_40(state, target, source) if target else None
+
+
+def verb_give_min_attack_40(state, source, amount, rng, faction=None):
+	"""AttackGiverEffect.GiveFriendlyCardWithMinAttack: ONE friendly card with
+	the lowest POSITIVE attack gets +amount. Unlike the min-attack bury picker
+	this pool is the WHOLE deck plus the reveal-zone card (graveyard included),
+	never the source itself (includeSelf off)."""
+	pool = [c for c in faction_filter(deck_pool_40(state, source), faction)
+			if c.atk > 0 and not c.is_passive and not c.is_start
+			and c is not source]
+	target = select_extreme_40(pool, lambda c: c.atk, rng, highest=False)
+	if target is not None:
+		give_enhance_40(state, target, amount, source=source)
+	return target
 
 
 def revive_gate_open(state, card):
@@ -1191,18 +1276,23 @@ def selftest_verbs_40():
 	got = verb_enhance(state, blacksmith, 2, pred_curse, rng, faction='B')
 	assert got is curse and curse.atk == 2 and curse.is_enhanced
 
-	# 埋葬卡组顶N卡: top 3 unrevealed buried without reveal triggers.
+	# 埋葬卡组顶N卡: top 3 unrevealed buried without reveal triggers. The
+	# source is a revealed card (outside the deck) like every in-game caller;
+	# an in-deck source would walk down from just below itself instead.
 	reveals_before = sum(c.reveal_count for c in state.deck)
-	buried = verb_bury_deck_top(state, blacksmith, 3)
+	buried = verb_bury_deck_top(state, build_card40('GRAVE_DREDGER', 'A'), 3)
 	assert len(buried) == 3
 	assert all(is_in_graveyard_40(state, c) for c in buried)
 	assert sum(c.reveal_count for c in state.deck) == reveals_before
 	assert state.bus.fired['any_buried'] >= 3
 
-	# 埋葬N[目标]: one random friendly card (any zone) buried.
+	# 埋葬N[目标]: one random LIVE-ZONE friendly card buried — grave cards
+	# and the source itself are never bury targets.
+	grave_before = set(map(id, graveyard_cards(state)))
 	more = verb_bury_targets(state, blacksmith, lambda c: True, rng,
 							 faction='A', count=1)
 	assert len(more) == 1 and is_in_graveyard_40(state, more[0])
+	assert id(more[0]) not in grave_before and more[0] is not blacksmith
 
 	# 复活N predicates against the now-populated graveyard.
 	# creature: BEAST_REVIVER-style
@@ -1210,9 +1300,9 @@ def selftest_verbs_40():
 	assert len(got) == 1 and got[0].card_type == CARD_TYPE_CREATURE
 	assert not is_in_graveyard_40(state, got[0])
 	assert state.deck[-1] is got[0], 'revive lands on deck top'
-	# non-creature: SPIRIT_CALLER-style
-	got = verb_revive(state, blacksmith, pred_non_creature, rng, faction='A')
-	assert len(got) == 1 and got[0].card_type != CARD_TYPE_CREATURE
+	# phenomenon: SPIRIT_CALLER-style (tokens are NOT phenomena)
+	got = verb_revive(state, blacksmith, pred_phenomenon, rng, faction='A')
+	assert len(got) == 1 and got[0].card_type == CARD_TYPE_NONE
 	# enhanced creature: ELITE_REVIVER-style (bury the enhanced one first)
 	bury_card_40(state, enhanced_creature)
 	got = verb_revive(state, blacksmith,
@@ -1280,9 +1370,119 @@ def selftest_verbs_40():
 	assert copied.atk == 1 and copied.enhance_total == 0, 'copy is fresh-base'
 	assert copied.id != robot.id
 
+	# --- Burial parity (sim4 backlog step 1, 2026-12-13): BuryEffect pools,
+	# counters, batch order, the two cost-gated / token predicates. ---
+	s3 = GameState40(hp_max=25)
+	setup_start_card_40(s3, Card40('START', 'N', is_start=True))
+	src = build_card40('SACRIFICE_WEAKEST', 'A')  # revealed: outside the deck
+	src.printed_atk = 1
+	a_strong = build_card40('BLACKSMITH_4.0', 'A')
+	a_strong.printed_atk = 3
+	a_zero = build_card40('WAR_TRAINER', 'A')  # phenomenon, atk 0
+	b_mid = build_card40('TWIN_STRIKER', 'B')
+	b_mid.printed_atk = 5
+	x1 = build_card40('HEXER', 'A')  # live top two: batch fodder
+	x1.printed_atk = 4
+	x2 = build_card40('ELITE_REVIVER', 'A')
+	x2.printed_atk = 4
+	for c in (a_zero, b_mid, a_strong, x1, x2):  # bottom -> top
+		add_alive_40(s3, c, position='top')
+	a_grave = build_card40('LAST_GIFT', 'A')  # parked in the graveyard
+	a_grave.printed_atk = 2
+	b_grave = build_card40('GRAVE_DREDGER', 'B')
+	b_grave.printed_atk = 9
+	for c in (a_grave, b_grave):
+		s3.deck.insert(0, c)
+		s3.start_card_index += 1
+
+	# Extreme pickers read the LIVE zone only; the min picker needs atk > 0.
+	assert verb_bury_extreme_attack_40(s3, src, rng, 'B',
+									   highest=True) is b_mid
+	assert s3.deck[0] is b_mid and s3.deck.index(b_grave) == 1, \
+		'grave card must not be picked (its index only shifts by the insert)'
+	assert verb_bury_extreme_attack_40(s3, src, rng, 'A',
+									   highest=False) is a_strong
+	assert s3.deck[0] is a_strong and s3.deck.index(a_grave) == 3
+	# Counters: victim-side per victim; causer-side for friendly victims.
+	assert s3.cards_buried_this_round == {'A': 1, 'B': 1}
+	assert s3.friendly_buried_by_this_round == {'A': 1, 'B': 0}
+	bury_card_40(s3, a_zero, source=src)  # friendly phenomenon
+	assert s3.cards_buried_this_round == {'A': 2, 'B': 1}
+	assert s3.friendly_buried_by_this_round == {'A': 2, 'B': 0}
+	# The min-attack BOOST pool is the whole deck + reveal card (graveyard
+	# included), source excluded: lowest positive friendly attack is the
+	# grave card (2), not the source (1).
+	assert verb_give_min_attack_40(s3, src, 1, rng, faction='A') is a_grave
+	assert a_grave.atk == 3
+	# A card outside the deck (the reveal-zone card) is never buried.
+	deck_snapshot = list(s3.deck)
+	assert bury_card_40(s3, src, source=src) is None
+	assert s3.deck == deck_snapshot
+	# A batch moves first, then announces: at the first event every member
+	# is already in the graveyard.
+	seen = []
+	s3.bus.subscribe('any_buried', lambda p: seen.append(
+		sum(1 for c in (x1, x2) if is_in_graveyard_40(s3, c))))
+	assert verb_bury_deck_top(s3, src, 2) == [x2, x1]
+	assert seen == [2, 2], f'batch must move before announcing: {seen}'
+	# BuryNextXCards: a grave source cannot dig the grave; an in-deck source
+	# walks down from just below itself and stops at the Start Card.
+	assert verb_bury_deck_top(s3, a_grave, 1) == []
+	y1 = build_card40('RIFT_INSECT_4.0', 'A')
+	y2 = build_card40('RIFT_ACOLYTE', 'A')
+	for c in (y1, y2):
+		add_alive_40(s3, c, position='top')
+	assert verb_bury_deck_top(s3, y2, 5) == [y1]
+
+	# MASS_SACRIFICE: one believer per card that actually moved; the source
+	# is never buried.
+	s4 = GameState40(hp_max=25)
+	setup_start_card_40(s4, Card40('START', 'N', is_start=True))
+	mine = [build_card40('GRAVE_FIST', 'A') for _ in range(3)]
+	theirs = [build_card40('TWIN_STRIKER', 'B') for _ in range(2)]
+	for c in mine + theirs:
+		add_alive_40(s4, c, position='top')
+	sac = build_card40('MASS_SACRIFICE', 'A')
+	_mass_sacrifice_reveal(s4, sac)
+	assert all(is_in_graveyard_40(s4, c) for c in mine)
+	assert not any(is_in_graveyard_40(s4, c) for c in theirs)
+	assert sac not in s4.deck
+	assert sum(1 for c in graveyard_cards(s4) if c.is_believer) == 3
+
+	# RIFT_GUIDE_4.0 cost: no friendly believer -> the WHOLE container stays
+	# inert (no exile, no burial); otherwise exile 1 + bury 2 enemy phenomena.
+	s5 = GameState40(hp_max=25)
+	setup_start_card_40(s5, Card40('START', 'N', is_start=True))
+	phenomena = [build_card40(cid, 'B') for cid in
+				 ('WAR_TRAINER', 'SACRIFICE_WEAKEST', 'GRAVE_HEXER')]
+	foe_creature = build_card40('TWIN_STRIKER', 'B')
+	friend = build_card40('RIFT_INSECT_4.0', 'A')
+	for c in phenomena + [foe_creature, friend]:
+		add_alive_40(s5, c, position='top')
+	guide = build_card40('RIFT_GUIDE_4.0', 'A')
+	snapshot = list(s5.deck)
+	_rift_guide_reveal(s5, guide)
+	assert s5.deck == snapshot and not friend.exiled, \
+		'no-believer cost must leave the container inert'
+	rift = build_card40('RIFT', 'A')
+	add_alive_40(s5, rift, position='top')
+	_rift_guide_reveal(s5, guide)
+	assert rift.exiled and rift not in s5.deck
+	assert sum(1 for c in phenomena if is_in_graveyard_40(s5, c)) == 2
+	assert not is_in_graveyard_40(s5, foe_creature), 'creature is no phenomenon'
+	# Tokens are neither 实体 nor 现象; the curse predicate is identity-based.
+	assert not pred_phenomenon(rift) and not pred_creature(rift)
+	ju_on = build_card40('JU_ON', 'B')
+	assert not pred_phenomenon(ju_on) and pred_curse(ju_on)
+	assert pred_phenomenon(build_card40('WAR_TRAINER', 'A'))
+	assert not pred_curse(rift)
+
+	assert len(check_invariants_40(s3)) == 0, check_invariants_40(s3)
+	assert len(check_invariants_40(s4)) == 0, check_invariants_40(s4)
+	assert len(check_invariants_40(s5)) == 0, check_invariants_40(s5)
 	assert len(check_invariants_40(state)) == 0, check_invariants_40(state)
 	print('[sim4] selftest verbs 40 PASS: attack/enhance/bury/revive/'
-		  'spawn/exile + predicates all ok')
+		  'spawn/exile + predicates + burial parity all ok')
 
 
 def selftest_triggers_40():
@@ -1337,7 +1537,7 @@ def selftest_triggers_40():
 
 	# 3b) exiled cards hold no live triggers.
 	verb_exile(state, twin, twin)
-	bury_card_40(state, reveal_top_40(state))  # any other burial
+	bury_card_40(state, fodder[3])  # any other REAL burial
 	assert len(loop_calls) == 1, 'exiled card trigger must be skipped'
 
 	# 4) depth cap is configurable and stops runaway chains.
@@ -1362,16 +1562,18 @@ def selftest_triggers_40():
 								pred=lambda p: p['card'] is waker)
 	stage_to_top_40(state, waker)  # 置顶: bring waker to the deck top
 	assert reveal_top_40(state) is waker  # arms the one-shot listener
-	bury_card_40(state, waker)
-	assert escorts == ['WAKING_FIGHTER']
-	bury_card_40(state, reveal_top_40(state))
-	assert escorts == ['WAKING_FIGHTER'], 'one-shot must fire exactly once'
+	settle_revealed_to_bottom_40(state, waker)
+	assert escorts == [], 'reveal-to-bottom must not fire the armed listener'
+	bury_card_40(state, fodder[0])
+	assert escorts == ['RIFT_ACOLYTE']
+	bury_card_40(state, fodder[1])
+	assert escorts == ['RIFT_ACOLYTE'], 'one-shot must fire exactly once'
 
 	# 6) passives fire on EVERY matching event, no per-round cap.
 	passive_hits = []
 	state.bus.subscribe('any_buried', lambda p: passive_hits.append(1))
-	bury_card_40(state, reveal_top_40(state))
-	bury_card_40(state, reveal_top_40(state))
+	bury_card_40(state, fodder[2])
+	bury_card_40(state, soldier)
 	assert len(passive_hits) == 2
 
 	# 7) attack events fire per segment (2026-09-05 ruling).
@@ -1393,7 +1595,10 @@ def selftest_triggers_40():
 # cardDesc is quoted next to each handler for review. Semantics follow
 # docs/4.0_Glossary.md; approximations are declared in
 # docs/Sim4_Approximation_Ledger.md. Clause order inside a handler follows
-# desc clause order.
+# desc clause order, which matches the prefab's persistent-call order on every
+# multi-call card except GRAVE_PUNCH_4.0 (that one follows the wiring). The
+# order of several listeners on ONE card's event is not mirrored yet
+# (GameEvent.Raise iterates listeners backwards; backlog A13).
 # ---------------------------------------------------------------------------
 HANDLERS_40 = {}
 LEDGERED_40 = {
@@ -1507,9 +1712,9 @@ _handler40('GRAVE_FIST', on_revealed=_grave_fist_reveal)
 
 # GRAVE_PUNCH_4.0 没有指纹的凶器/剜心祭: 埋葬1友方；攻击x2
 def _grave_punch_reveal(state, card):
+	verb_attack(state, card)  # attack_times = 2 from prefab
 	verb_bury_targets(state, card, lambda c: True, state.rng,
 					  faction=card.owner)
-	verb_attack(state, card)  # attack_times = 2 from prefab
 
 
 _handler40('GRAVE_PUNCH_4.0', on_revealed=_grave_punch_reveal)
@@ -1607,7 +1812,7 @@ _handler40('SPIKE_SKELETON_4.0', on_revealed=_spike_reveal,
 
 # SPIRIT_CALLER 降灵会 (2026-09-16 设计: 无攻击): 复活1友方现象
 def _spirit_caller_reveal(state, card):
-	verb_revive(state, card, pred_non_creature, state.rng, faction=card.owner)
+	verb_revive(state, card, pred_phenomenon, state.rng, faction=card.owner)
 
 
 _handler40('SPIRIT_CALLER', on_revealed=_spirit_caller_reveal)
@@ -1746,7 +1951,7 @@ def _deathbed_porter_reveal(state, card):
 
 def _deathbed_porter_buried(state, card):
 	verb_attack(state, card)
-	verb_revive(state, card, pred_non_creature, state.rng, faction=card.owner)
+	verb_revive(state, card, pred_phenomenon, state.rng, faction=card.owner)
 
 
 _handler40('DEATHBED_PORTER', on_revealed=_deathbed_porter_reveal,
@@ -1813,7 +2018,7 @@ def _grave_together_reveal(state, card):
 	verb_bury_targets(state, card, lambda c: True, state.rng,
 					  faction=card.owner)
 	verb_bury_targets(state, card, lambda c: True, state.rng,
-					  faction=opp(card.owner))
+					  faction=opp(card.owner), count=2)
 
 
 _handler40('GRAVE_TOGETHER_4.0', on_revealed=_grave_together_reveal)
@@ -1851,7 +2056,9 @@ _handler40('EULOGIST', on_revealed=_eulogist_reveal)
 
 # RELIC_TALLY 血账 被动: 回合结束前:本回合每埋葬1生物,强化1敌方诅咒
 def _relic_tally_round_end(state, card, _payload):
-	n = state.buried_creatures_this_round[card.owner]
+	# causer-side counter: burials this card's side CAUSED, friendly victims
+	# of any card type (creaturesBuriedBy*ThisRoundRef).
+	n = state.friendly_buried_by_this_round[card.owner]
 	if n:
 		verb_enhance_enemy_curse(state, card, n)
 
@@ -1943,14 +2150,16 @@ def _exile_berserker_reveal(state, card):
 _handler40('EXILE_BERSERKER', on_revealed=_exile_berserker_reveal)
 
 
-# SACRIFICE_WEAKEST 替罪羔羊 (非生物): 埋葬1攻击力最低友方;强化1该卡
+# SACRIFICE_WEAKEST 替罪羔羊 (非生物): 埋葬1攻击力最低友方实体;强化1该卡
+# Two independent containers with two DIFFERENT pools (they only usually land
+# on the same card): the bury picks the lowest positive attack among live-zone
+# friendlies, the boost picks the lowest positive attack among ALL friendlies
+# (graveyard included). The halves run in desc order like every other handler;
+# which of them the engine fires first is not mirrored yet (backlog A13).
 def _sacrifice_weakest_reveal(state, card):
-	pool = faction_filter(deck_pool_40(state, card), card.owner)
-	pool = [c for c in pool if not c.is_passive]
-	target = select_extreme_40(pool, lambda c: c.atk, state.rng, highest=False)
-	if target:
-		bury_card_40(state, target, source=card)
-		give_enhance_40(state, target, 1, source=card)
+	verb_bury_extreme_attack_40(state, card, state.rng, card.owner,
+								highest=False)
+	verb_give_min_attack_40(state, card, 1, state.rng, faction=card.owner)
 
 
 _handler40('SACRIFICE_WEAKEST', on_revealed=_sacrifice_weakest_reveal)
@@ -1968,13 +2177,14 @@ def _flurry_reviver_reveal(state, card):
 _handler40('FLURRY_REVIVER', on_revealed=_flurry_reviver_reveal)
 
 
-# KINGSLAYER 火刑柱 (非生物): 埋葬1攻击力最高敌方;复活1友方
+# KINGSLAYER 火刑柱 (非生物): 埋葬1攻击力最高敌方;每回合一次,复活1友方
+# The bury pool is the live zone only (a grave card is never re-buried). The
+# halves run in desc order; the engine fires the later-registered listener
+# ("revive 1 friend") first — not mirrored yet (backlog A13). They do not
+# interact, so only the RNG draw order differs.
 def _kingslayer_reveal(state, card):
-	pool = [c for c in deck_pool_40(state, card)
-			if c.owner == opp(card.owner) and not c.is_passive]
-	target = select_extreme_40(pool, lambda c: c.atk, state.rng)
-	if target:
-		bury_card_40(state, target, source=card)
+	verb_bury_extreme_attack_40(state, card, state.rng, opp(card.owner),
+								highest=True)
 	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner)
 
 
@@ -2072,13 +2282,17 @@ _handler40('RELIC_TRAINER',
 		   passive_events=[('round_start', None, _relic_trainer_round_start)])
 
 
-# RIFT_GUIDE_4.0 献祭司事 (非生物): 放逐1友方信徒,埋葬2敌方非生物
+# RIFT_GUIDE_4.0 献祭司事 (非生物): 放逐1友方信徒:埋葬2敌方现象
+# One container: cost "own a believer" (CostNEffectContainer.
+# CheckCost_HasOwnCardOfType) -> exile 1 believer -> bury 2 enemy phenomena.
+# A failed cost leaves the WHOLE container inert, burial included (A11).
 def _rift_guide_reveal(state, card):
 	believer = select_targets_40(state, _believer_pool(state, card.owner),
 								 lambda c: True, state.rng, 1)
-	if believer:
-		verb_exile(state, card, believer[0])
-	verb_bury_targets(state, card, pred_non_creature, state.rng,
+	if not believer:
+		return
+	verb_exile(state, card, believer[0])
+	verb_bury_targets(state, card, pred_phenomenon, state.rng,
 					  faction=opp(card.owner), count=2)
 
 
@@ -2097,7 +2311,7 @@ def _rift_reviver_reveal(state, card):
 	if not believer:
 		return
 	verb_exile(state, card, believer[0])
-	verb_revive(state, card, pred_non_creature, state.rng,
+	verb_revive(state, card, pred_phenomenon, state.rng,
 				faction=card.owner, count=2)
 
 
@@ -2293,7 +2507,9 @@ _handler40('MASS_REVIVER', on_revealed=_mass_reviver_reveal)
 
 # DECIMATION 什一抽杀: 埋葬4友方,本回合每埋葬过1友方,埋葬数-1;攻击
 def _decimation_reveal(state, card):
-	bury_n = max(4 - state.buried_friendly_this_round[card.owner], 0)
+	# victim-side counter: cards of this side buried this round, any burier,
+	# any card type (BuryMyCards_CountBasedOnFriendlyBuried).
+	bury_n = max(4 - state.cards_buried_this_round[card.owner], 0)
 	verb_bury_targets(state, card, lambda c: True, state.rng,
 					  faction=card.owner, count=bury_n)
 	verb_attack(state, card)
@@ -2424,12 +2640,11 @@ _handler40('DUO_REVIVER', on_revealed=_duo_reviver_reveal)
 
 
 # MASS_SACRIFICE 集体自焚 (非生物): 埋葬所有友方;每埋葬1友方,生成1信徒
+# One believer per card that actually moved (BuryEffect.lastSuccessfulBuryCount).
 def _mass_sacrifice_reveal(state, card):
-	pool = [c for c in deck_pool_40(state, card)
-			if c.owner == card.owner and not c.is_passive]
-	for target in pool:
-		bury_card_40(state, target, source=card)
-		verb_spawn_believer(state, card.owner, 1, source=card)
+	buried = verb_bury_all_friendly_40(state, card)
+	if buried:
+		verb_spawn_believer(state, card.owner, len(buried), source=card)
 
 
 _handler40('MASS_SACRIFICE', on_revealed=_mass_sacrifice_reveal)
@@ -2619,7 +2834,7 @@ def apply_static_passives_40(state):
 
 
 def run_combat_40(state, rng=None, max_rounds=40, max_reveals=3000):
-	"""Full combat driver: rounds of reveal -> resolve -> bury until a side
+	"""Full combat driver: rounds of reveal -> resolve -> settle until a side
 	dies (HP-capped runs) or max_rounds is reached. Returns the state."""
 	if rng is not None:
 		state.rng = rng
@@ -2635,8 +2850,10 @@ def run_combat_40(state, rng=None, max_rounds=40, max_reveals=3000):
 			if reveals > max_reveals:
 				state._trip(f'max_reveals exceeded ({max_reveals})')
 				return state
-			# 'revealed' handlers already ran inside reveal_top_40.
-			bury_card_40(state, card)  # fires any_buried (遗言)
+			# 'revealed' handlers already ran inside reveal_top_40. Going back
+			# to the bottom is NOT a burial (A1): deathrattles only fire when
+			# an effect buries the card.
+			settle_revealed_to_bottom_40(state, card)
 		a, b = state.hp['A'], state.hp['B']
 		if (a is not None and a <= 0) or (b is not None and b <= 0):
 			break
@@ -2669,11 +2886,14 @@ def selftest_combat_40():
 	assert 1 <= state.round_num <= 12, f'round count odd: {state.round_num}'
 	assert state.hp['A'] <= 0 or state.hp['B'] <= 0, \
 		'combat ended without a death'
-	# Curse axis: HEXER (side A) must have GENERATED the single JU_ON into
-	# side B's deck (no native curses; max one per deck).
-	curses = [c for c in state.deck
-			  if c.cid == 'JU_ON' and c.owner == 'B']
-	assert len(curses) == 1, f'curse generation broken: {len(curses)}'
+	# Curse axis: a curse-enhancing card must have GENERATED a JU_ON (no
+	# native curses) and a deck never holds more than one. WHICH side got
+	# theirs depends on the shuffle — GRAVE_DREDGER can bury an unrevealed
+	# HEXER — so the check is per-side, not "HEXER must have fired".
+	curses = [c for c in state.deck if c.cid == 'JU_ON']
+	assert 1 <= len(curses) <= 2, f'curse generation broken: {len(curses)}'
+	assert all(sum(1 for c in curses if c.owner == side) <= 1
+			   for side in ('A', 'B')), 'max one curse per deck'
 	# Damage happened on at least one side; curse/believer axis exercised.
 	spawned_believers = sum(1 for c in state.deck if c.is_believer)
 	assert spawned_believers > 0, 'no believers spawned'
@@ -2745,9 +2965,9 @@ class CombatStats:
 	def _on_buried(self, p):
 		self.burials[p['card'].cid] = self.burials[p['card'].cid] + 1
 		# Engine parity (2026-12-06 fidelity fix 3): attribute the burial to
-		# its source (Unity RecordBury). The post-reveal flow burial carries
-		# source=None and stays victim-counted only, matching Unity where the
-		# standard reveal-to-bottom move is not a BuryEffect stat.
+		# its source (Unity RecordBury). 'any_buried' only fires for real
+		# BuryEffect moves — the reveal-to-bottom settle is not a burial and
+		# never reaches this ledger.
 		if p.get('source'):
 			self.bury_by[p['source'].cid] = self.bury_by[p['source'].cid] + 1
 

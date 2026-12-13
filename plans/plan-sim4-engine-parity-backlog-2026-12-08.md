@@ -1,0 +1,383 @@
+# sim4 引擎对齐欠账清单(2026-12-08 盘点 → 12-13 复核 rev.2 → 12-13 二次核实 rev.3 → 12-13 Step 1 落地 rev.4)
+
+状态:rev.4(2026-12-13)。相对 rev.3:用户已授权「修改代码」;**§7 第 1 步(A1 + A3 + A11 + A12)已落地并通过验证**(§8.11);A2 定为只留引擎三守卫;结算页的分组名已改成「触发」(Unity `6183e74e`,读的仍是 `TriggerCount`,B2 口径不变)。落地时核对了全部埋葬族接线,新增 **A13**(同卡多监听器的先后)和三处顺带修正(记在 A3 的状态段)。第 2-6 步未动。
+
+## 0. 结论先行
+
+1. **A1 / A2 是引擎级大缺口,优先级高于其余条目。** sim 把「揭晓后回底」当成埋葬(引擎不是),又给所有触发放了引擎没有的「每卡每回合一次」硬门。两者方向相反:**高估遗言轴、低估复活轴**。10-06 归因三步的全部榜单位于这两条物理之上。
+2. **A2 核实结论(12-13)**:引擎里带回合次数限制的效果只有一类 —— 复活组件上的 `oncePerRound`,共 14 个组件 / 14 张卡。sim 对这 14 张的限制是单独实现的(`revive_gate_open`),和硬门无关;去掉硬门后实测 2400 场、15,770 次受限复活批次,零越界。去硬门不会让任何一张卡突破它卡面写的次数。
+3. 结算页方案 §6 第 8 条记的「转化者虚高」不是单卡问题,是整个埋葬族的共性问题(A3)。
+4. **现有 sim 有一个事实上的不终止点**:传教徒 SWARM_QUEEN 在攻击力被诅咒环推大后逐张生成信徒,均匀轴种子 `a8` 第 58 场要求生成 444 万张。重导出前必须先修,否则换种子就可能挂住(A5)。
+5. 旧清单「卡池同步无需做」仍成立;补一条:4.0 整池卡名已换命名波,Notion 快照还是 10-06 旧名(C5)。
+6. 建议顺序:先修 A 组 → 重导出 → 重跑归因,再谈 P1-P5;B 组与 A 组同批修,导出一次到位。
+7. **进度(12-13)**:第 1 步已落地 —— 回底不再是埋葬、埋葬池 = 活跃区、手术费用、衍生物不算现象。每场埋葬事件约降到 1/4,遗言卡每回合伤害约腰斩,挣扎胜率 61% → 38%(§8.11)。A2 / A5 未做之前,sim 的胜率与伤害榜仍然不能当设计依据。
+
+## 1. 背景
+
+12-06/07 sim 保真度修复①-⑥落地(负攻闸门 / 血契台账 / 埋葬者归因 / 生成者归因 / 生成卡注册触发 / 苏醒归边)。12-08 首次盘点五项。12-08→12-13 结算统计页移植,又查出统计口径与埋葬池问题。12-13 复核出 A1 / A2,同日二次核实 A2 并定 B2 与归档。
+
+卡名说明:本文用 prefab 当前名(12-05 命名波),旧名在需要处用括号标注;台账与 10-06 报告里是旧名。
+
+## 2. 卡池同步现状(2026-12-13 diff)
+
+`CARD_POOL_40` 每次运行直接解析 `Assets/Prefabs/Cards/4.0/`,字段级自动跟随。与 10-06 卡表逐字段对比:
+
+- 池子构成不变:112 张,战斗池 110;handler 89 + ledger 20,覆盖无缺无多。
+- 战斗卡 `cardDesc` **零变化** → handler 没有过期的卡面文本依据。
+- `display_name` 103 张变化(整池换名),sim 报告自动跟新名。
+- `SYSTEM_INCREASE_HP_MAX`(增强):`isPassive` 1 → 0,已是购买时计量卡(见 C3)。
+- `RIFT_REVIVER`(监视者)tag 多了 Believer,prefab 已变,sim 自动跟随。
+
+## 3. A 组:引擎级缺口(按影响排序)
+
+### A1 揭晓回底被当成埋葬
+
+- **现状**:sim 常规流程里,每张卡揭晓并结算完效果后被 `bury_card_40` 送去牌堆底,**并发 `any_buried`**(`one_deck_damage_sim.py:2639`)。引擎的同一动作 `PutRevealedCardToBottom` 只是 `Insert(0, card)`,**不发任何埋葬事件、不记埋葬统计**(`CombatManager.cs:1118-1139`,调用点 `:927`)。引擎里埋葬事件只有两个来源:`BuryEffect.BuryChosenCards`(效果主动埋葬,`BuryEffect.cs:664-675`)与 `DeathrattleTriggerEffect`(「触发遗言」,只补发 `onMeBuried`,`:49/:69`)。
+- **影响**:sim 中所有遗言每回合必然触发一次(等于「揭晓时」),「友方被埋葬时」反应对每张友方卡的回底都触发,`buried_*_this_round` 计数器同样被回底灌水(继承者 DECIMATION、水下的异动 RELIC_TALLY 读它)。受影响 handler:遗言 10 张 —— AVENGER_4.0(厉鬼)、LAST_GIFT(遗赠)、SOLDIER_SKELETON_4.0(蘑菇小手)、SPIKE_SKELETON_4.0(金针菇人)、FINAL_ESCORT(蘑菇人)、DEATHBED_PORTER(伞菇人)、FUNERAL_WILL(散发香气的电梯)、REVIVING_STRIKER(蘑菇狂人)、SLIME_4.0(分裂人)、LAST_RITES(真菌城市);被动 2 张 —— RELIC_CHAIN_BURIAL(死亡通知)、DEATHBED_GRANT(挣扎)。
+- **量级**(§8.1):每场埋葬事件 106 → 29;遗言卡伤害约腰斩;挣扎胜率 66% → 42%。
+- **连带**:台账 E5/E6 与逐卡「精确」标注要改写。「触发遗言」类(真菌城市、真菌爆发 RELIC_DEATH_KNELL)在引擎里是遗言的**额外**触发手段,在 sim 里因遗言本就每回合触发而显得没用 —— 10-06 把它们放进欠模榜,结论要重看。
+- **修法**:回底走独立函数(只落位,不发事件、不加计数);`bury_card_40` 只留给主动埋葬。12-06 的修复③只处理了归因(回底 source=None),事件本身没拆。
+- **状态(12-13)**:✅ 已落地。新增 `settle_revealed_to_bottom_40`,`run_combat_40` 改走它;`bury_card_40` 只剩主动埋葬一条路,且对牌堆外的卡(揭晓区)静默跳过 —— 与引擎 `_combinedDeck.Contains` 检查一致。
+
+### A2 每卡每时机每回合硬门
+
+- **现状**:sim 给每张卡的每个触发时机(revealed / buried / awaken / enhanced / on_events)放了「每回合一次」硬门(`register_card_triggers_40` 的 `gated`,`:2503-2550`,洗牌时清空 `:716`)。引擎没有这道门:唯一的循环守卫是链守卫(同卡同效果组件每个「链代」一次),而链代在**每次揭晓后重置**(`CombatManager.cs:910/:944` → `EffectChainManager.ResetGenerationGuards`,`:288-301`)。台账 E5 把「每张卡每回合触发一次(除非被打扰)」这句节奏陈述写成了硬门。
+- **影响**:被复活/置顶后同一回合二次揭晓的卡,引擎里揭晓效果**再触发一次**,sim 里被吞掉。强化反应同理:引擎在每次揭晓的级联内可触发一次、跨揭晓可重复;sim 每回合只一次(蛊王 SNOWBALL、渴血者 COMBO_STARTER)。
+- **量级**(§8.2):去掉揭晓门后,被复活的实体伤害明显上升(招魂者 GRAVE_GIANT 65 → 92、刺人 TWIN_STRIKER 25 → 51;复活轴 雪糕筒人 UNDYING_WARRIOR 88 → 123、带角面具 ELITE_REVIVER 42 → 67)。
+
+**回合次数限制核实(12-13,用户要求)**:
+
+- 引擎侧全量:生产代码里带 "PerRound" 的限制器只有两个 —— `ReviveEffect.oncePerRound`(按**组件实例**计,`:57-83`)和 `CombatBudgetGuard.maxRevealsPerRound`(预算,见 A5)。`ThisRound` 系列都是「本回合」数值修正,不是次数限制。卡面带「每回合 N 次」的正好是下面 14 张,EditMode `ReviveOncePerRoundPrefabTests` 逐张锁死。
+
+| 卡 | 门限 | 挂载时机 |
+|---|---|---|
+| 安全检测员 BEAST_REVIVER | 1 | 揭晓 |
+| 带角面具 ELITE_REVIVER | 1 | 揭晓 |
+| 一盒手指 GRAVE_HEXER | 1 | 揭晓 |
+| 牧羊人 RIFT_SHEPHERD | 1 | 揭晓 |
+| 活动衣橱 SPIRIT_CALLER | 2 | 揭晓 |
+| 窒息 CURSE_SUMMONER | 1 | 揭晓(只有「复活 1 友方」那个组件) |
+| 地下室怪物 KINGSLAYER | 1 | 揭晓 |
+| 响应复活 RELIC_CURSE_REVIVAL | 3 | 敌方诅咒揭晓时 |
+| 见证人 REVIVE_SUMMONER | 1 | 揭晓 |
+| 监视者 RIFT_REVIVER | 2 | 揭晓(门同时是容器费用) |
+| 小型复活 SOUL_TRADER | 1 | 揭晓 |
+| 高等复活 DUO_REVIVER | 1 | 揭晓 |
+| 大量复活 MASS_REVIVER | 1 | 揭晓 |
+| 多重复活 NECROMANCER | 1 | 揭晓(只有「复活 1 友方」;「苏醒:复活 1 友方」那个组件无门) |
+
+- 无门的复活(引擎里二次揭晓就再复活,这正是 A2 的差异来源):强行开启的门 CURSE_GARDENER、门的邀请 CURSE_REVIVER、窒息的「复活 1 敌方诅咒」、伞菇人 DEATHBED_PORTER(遗言)、内心的黑暗 DOOM_HERALD、蘑菇人 FINAL_ESCORT(回合结束,靠 armed 标志)、狂乱复活 FLURRY_REVIVER、信徒的变形 RIFT_MEDIUM(苏醒)、散发香气的电梯 FUNERAL_WILL(遗言延迟复活)、多重复活的苏醒半;自复活 4 张:蘑菇小手 SOLDIER_SKELETON_4.0、蘑菇狂人 REVIVING_STRIKER、雪糕筒人 UNDYING_WARRIOR、噬咒兽 CURSE_THIRST_BEAST_4.0。
+- sim 侧:这 14 张在 `REVIVE_ONCE_PER_ROUND`(`:117-123`)里逐张一致,限制实现在 `verb_revive` 入口的 `revive_gate_open`(`:996-1026`),与硬门 `round_triggered` 完全独立。**去硬门不碰它。**
+- 实测(§8.4):同时打上 A1 补丁、去掉揭晓硬门,六个轴各 400 场,合计 15,770 次成功的受限复活批次,单卡单回合超门限的次数为 **0**。
+- 去硬门后受限复活卡的二次揭晓:攻击等其它子句照常触发,复活子句落空 —— 与引擎一致(引擎里那个容器仍计一次触发,见 B2)。
+- 结论:去硬门对「带回合次数限制的效果」是安全的。需要同批修的只有 A8(门要按组件而不是按卡)。
+
+- **修法**:去掉 `round_triggered` 硬门,改为镜像引擎三道守卫 —— 链守卫(已有)+ 复活门(已有,按 A8 改成按组件)+ A5 的预算守卫;链守卫本身要补 A9 / A10 两条引擎语义。去门后链活动变多:2400 场里 5 场被判为发散(10-06 同口径检查里发散全部是触到 3000 揭晓上限;本次未逐场核对原因;引擎会在 1500 揭晓处判强制平局),所以**必须与 A5 一起落**。
+
+### A3 埋葬目标池含墓区 + 可埋自己
+
+- **现状**:sim 的 `deck_pool_40`(`:936-941`)= 整副牌(含墓区)+ 揭晓区的源卡。引擎 `BuryEffect` 的所有池入口(legacy 与 CardSelector 两条路径)都只取**起始卡以上的活跃区牌**(`BuryEffect.cs:115/:136/:203/:218/:239/:260/:295`,选择器基类 `:380-389`);池源只有 `combinedDeckZone`,揭晓区的卡不在牌堆里,选不到;`excludeSelf` 默认 true(`:16`),4.0 池内带埋葬接线的 prefab 全部是 1。
+- **范围界定**:4.0 池内没有任何一张卡启用 `useTargetSelector`,10-06 的 CardSelector 接入对现有卡零行为变化,sim 只需对 legacy 语义。强化池口径 sim 是对的(引擎 `CollectFriendlyCards` 确实是全牌堆 + 揭晓区含自身,`StatusEffectGiverEffect.cs:88-114`)—— **要拆的是埋葬池,不是整个 `deck_pool_40`**。
+- **影响一(选取被浪费)**:池里混入墓区卡,选中后 `bury_card_40` no-op,实际埋葬少于引擎,遗言与「友方被埋葬」反应欠触发。走 `verb_bury_targets` 的 handler 全中:吊饰 GRAVE_FIST、胶带 GRAVE_PUNCH_4.0、电话机 SACRIFICIAL_SPIRIT、洗衣机众 AWAKENED_REAPER、阁楼怪物 GRAVE_TOGETHER_4.0、小型复活 SOUL_TRADER、转角的邀请 EULOGIST、无法安眠的夜晚 GRAVE_PUPPETEER(兜底分支)、手术 RIFT_GUIDE_4.0、沉没 RELIC_CURSE_GRAVE、继承者 DECIMATION、堆积的死亡通知 GRAVE_MILLER。
+- **影响二(可埋自己)**:源卡在揭晓区被追加进池,埋己方的调用都能选中自己 —— 上列己方侧调用,加 蜕皮 SACRIFICE_WEAKEST(自身攻 0,几乎总被「最低攻」选中;引擎要求 `GetAttack() > 0` 且选不到揭晓区卡,`:169-175`)与 转化者 MASS_SACRIFICE。
+- **影响三(转化者)**:sim 对池内每张无条件生成 1 信徒(`:2427-2432`);引擎先埋完、按 `lastSuccessfulBuryCount` 一次生成(`MassSacrificeEffect.cs:23-27`)。即结算页方案 §6 第 8 条。
+- **另**:火刑柱→地下室怪物 KINGSLAYER 的最高攻选择器池同样含墓区(`:1973`),引擎只在活跃区选(`BuryEffect.cs:159-166`)。
+- **不受影响**:掘墓人 GRAVE_DREDGER、散发香气的电梯、切割的小丑、额外的关心、死亡通知(BuryNextX 走 `verb_bury_deck_top`,已是活跃区);黑弥撒 RIFT_HATCHERY(BurySelf)。
+- **修法**:新增 `live_pool_40`(index > start_card_index,不含揭晓区卡),埋葬族与 min/max 选择器改用;`deck_pool_40` 留给强化族;转化者改成「先埋后按实际数生成」。
+- **状态(12-13)**:✅ 已落地,并比原方案多修了五处(都是落地时逐个读 `BuryEffect` / `MassSacrificeEffect` / `AttackGiverEffect` 与 prefab 接线查出来的):
+	- 批量埋葬先全部移动、再按列表顺序发事件(`bury_batch_40`,对应 `BuryChosenCards` 第 1 步 → 第 3 步);原实现逐张「移动 + 发事件」,被埋卡的遗言会看到搬了一半的批次。
+	- `BuryNextXCards`(埋卡组顶)按引擎行走规则重写:先走完再整批埋;墓区的源不能挖墓;牌堆内的源从自己下方往下走(对局里的调用者都是揭晓区或被动源,等于卡组顶)。
+	- **埋葬计数器口径**:水下的异动 RELIC_TALLY 读的是「埋葬方本回合埋了几张友方」(`creaturesBuriedBy*ThisRoundRef`,所有卡型),sim 原来只数生物、还按被埋方记 —— 敌方埋葬会给它 +1、埋现象不给它 +1。继承者 DECIMATION 读的是「本侧本回合被埋几张」(`owner/enemyCardsBuriedCountRef`),口径原是对的,但被回底灌满,等于几乎从不埋。两个字段改名为 `friendly_buried_by_this_round` / `cards_buried_this_round` 并按引擎记。
+	- 蜕皮 SACRIFICE_WEAKEST:§6 的未核实项已查清 —— 两个容器两个池(§6)。阁楼怪物 GRAVE_TOGETHER_4.0 的敌方埋葬在 sim 里漏写成 1 张(prefab 是 `BuryTheirCards(2)`),已补。剜心祭 GRAVE_PUNCH_4.0 的容器顺序在 sim 里是「埋葬 → 攻击」,接线是「攻击 → 埋葬」,已对齐(其余多调用卡与接线一致)。
+	- 最低 / 最高攻选择器:`BuryCardWithMinAttack` 只在攻击力 > 0 的牌里选、并列随机(原 sim 会选到 0 攻的现象,通常是自己)。
+
+### A4 伤害与 HP 不封顶
+
+- **现状**:sim `state.hp[target] -= total_per_hit` 不封顶(`:797-799`),统计直接累加 `p['total']`。引擎 HP 钳 0,统计记 `actualHpLoss`(护盾吸收与过杀都不计,`HPAlterEffect.cs:530-558`)。
+- **影响**:最后一击的伤害与 HP 轨迹终点偏大(演示场 B 侧终值 −6、敌方掉血 56 > 上限 50)。「伤害 / 自伤」两组图和 HP 折线都对不上结算页。
+- **修法**:HP 钳 0;伤害统计与 `damage_dealt` 台账都记实际掉血(守恒检查仍然成立)。
+
+### A5 预算、终局口径与 sim 自身的不终止点
+
+- **预算口径**:sim = 总揭晓 3000 上限(超出即 `_trip`,该场标 unhealthy 后**丢弃**)+ 40 回合上限(到了按剩余 HP 高者判胜,`winner_of_40:2801-2815`)+ 无单回合上限。引擎 = 单回合 200 揭晓(超出后本回合跳过揭晓效果)+ 总揭晓 1500 / 60 回合(强制终局,记**强制平局**;`CombatBudgetGuard.cs:83-87`、`CombatManager.cs:1268-1275`)。
+- **影响**:sim 把引擎会判平局的场直接丢出样本(uniform 轴约 0.2%,两卡枚举里 7.5%),又把一部分引擎会继续打的场按 HP 判了胜负 → 胜率分母与数值都有偏。
+- **sim 自身的不终止点(12-13 新发现)**:传教徒 SWARM_QUEEN「每有 1 攻击力,生成 1 信徒」按攻击力逐张循环生成(`_swarm_queen_reveal:2364-2372`)。攻击力被诅咒环推大后就是事实上的死循环:均匀轴种子 `a8` 第 58 场,第 8 回合双方诅咒攻击力 2170 万 / 945 万,传教徒被揭晓时攻击力 444 万,要求生成 4,443,074 个信徒(§8.8)。**现有 sim、未打任何补丁**即可复现,单核跑满不返回。10-06 的导出没撞上只是种子运气。
+- **修法**:(a) 镜像三个阈值与两种处置,`diverged` 只留给 sim 自身异常;(b) 加操作预算:单次生成 / 单次批量数值超过上限(建议 2 万)或单场操作数超限 → `_trip('blowout')` 并立即结束该场,按引擎口径记为强制平局,不参与排行榜。引擎侧这类场由 Infinity Gate 在发牌前拦掉,战斗内没有对应的数量上限,所以 sim 只需要「识别并终止」,不需要模拟到底。**(b) 要排在任何重导出之前。**
+
+### A6 屏蔽攻击卡(旧 3.5,范围已定)
+
+- **现状**:引擎 11-26 起,`IgnoresAttackBuffs` 卡(动态解析器 / 夺攻快照 / 诅咒覆盖)的强化写入是 no-op,成长账本恒 0(`CardScript.cs:300-301`、`:429-439`、`EffectScript.cs:188-192`),因此也进不了「被强化过的」复活池。4.0 池内命中 4 张:人头人 CURSE_EATER、招魂者 GRAVE_GIANT、模仿者 MIMIC_BLADE(挂 `AttackResolverSource`)、邀请的小丑 GRAVE_ROBBER(`GraveRobberEffect.cs:23` 夺攻快照)。sim 的 `verb_set_attack`(`:1088-1093`)把差值吸进 `enhance_total`,强化照加、`is_enhanced` 可为真。
+- **影响**:强化/被强化统计多记(引擎不记 no-op)、再整合 WEAPON_SPIRIT_4.0「友方被强化时」被多余触发、带角面具的复活池构成不同。范围小。
+- **修法**:`Card40` 加 masked 标记;masked 时 `give_enhance_40` 不写账本、不发事件。
+
+### A7 触发顺序(旧 3.4,diff 已做)
+
+- **现状**:`CardTriggerOrderConfig.asset` 只配了 2 张 —— 禁药 RELIC_TRAINER(order 10)、计划者 RELIC_WHITE_BANNER(order 20)。另有常驻规则:`GameEvent.Raise` 按监听器注册的**逆序**触发(后实例化的卡先触发,`CardTriggerOrderManager.cs` 头注释);sim 按注册正序派发(`EventBus40.fire`,`:374-406`)。
+- **影响**:只在多张同侧被动/反应卡监听同一事件时顺序不同 → RNG 消耗序列不同。对结果影响小,对严格复刻有影响。
+- **修法**:派发前给监听表排序 —— 配置卡按 triggerOrder 升序在前,其余按注册逆序。十几行。
+
+### A8 复活门按卡而不是按组件(接线已查清)
+
+- **现状**:引擎复活门是 **ReviveEffect 组件实例**级(`_oncePerRoundSuccesses` 是实例字段,`ReviveEffect.cs:61-62`);sim 是**卡**级(`REVIVE_ONCE_PER_ROUND:117-123` + `verb_revive:1015`)。两张一卡双复活组件的卡会错:
+	- 窒息 CURSE_SUMMONER:两个容器都挂揭晓 —— 「复活 1 友方」(门 1)+「复活 1 敌方诅咒」(无门)。sim 第一个成功后扣掉唯一的卡级充能,第二个直接失效(`_curse_summoner_reveal:2131-2133`)。
+	- 多重复活 NECROMANCER:「复活 1 友方」挂揭晓(门 1);「苏醒:复活 1 友方」挂苏醒(无门)。sim 两个时机共用一个 handler 和一个卡级充能(`:1761-1762`),先触发的把后面的挡掉。
+- **量级**(§8.6):现有 sim、诅咒轴 600 场,窒息作为复活来源:友方 1383 次、敌方诅咒 29 次;同样写「复活 1 敌方诅咒」且只有一个组件的 门的邀请 / 强行开启的门 是 557 / 767 次。窒息的敌方诅咒复活只有在友方复活落空(空坟)时才轮得到,约为应有量的一成以下。
+- **修法**:门键从 cid 改成 (卡, 组件槽);`oncePerRound` 按 prefab 组件读取,不再维护手写表。
+
+### A9 攻击分段作用域未镜像(12-13 新增)
+
+- **现状**:引擎每一段攻击开自己的链作用域,段结束时把这一段里触发的反应从守卫历史里摘掉,下一段可以再次触发(`EffectChainManager.BeginAttackSegmentScope / EndAttackSegmentScope`,`:316-358`,含 `RemoveGenerationGuardEntry`)。sim 的 `resolve_attack_40` 每段发一次 `attack` 事件,但都在同一个 root 派发树里,链守卫从第二段起把反应拦掉。sim 自检只断言「攻击事件每段发一次」(`selftest_triggers_40` 第 7 项),没有断言反应每段触发;handler 注释写的「每段触发」在实际对局里不成立。
+- **影响**:监听「友方攻击时」的 3 张被动 —— 以血布道 RELIC_HIVE、饲咒 RELIC_ATTACK_HEX、额外的关心 RELIC_ATTACK_BURIAL —— 对 xN 攻击只触发一次。隔离探针(§8.5):x2 攻击下以血布道生成 1 个信徒(引擎 2),饲咒强化 1 次(引擎 2),x4 攻击下仍只 1 次。
+- **量级**(§8.5):6000 场/轴,三张被动都在噪声内(额外的关心在遗言轴 / 苏醒轴 +3 / +6 个百分点,约 1-2 个标准误,均匀轴持平)。修正的必要性在于正确性,不在于量级。
+- **修法**:`EventBus40.fire` 对 `attack` 事件镜像段作用域 —— 派发结束后把本次派发期间加入的守卫键移除。
+
+### A10 按目标批量上下文未镜像(12-13 新增)
+
+- **现状**:引擎有 4 个容器带 `batchContextSource`,守卫按「不同的上下文卡」放行,即一次批量里每张不同的被埋/被复活/被强化/被放逐的卡各触发一次(`EffectChainManager.EffectCanBeInvoked`,`:152-203`;prefab:`batchContextSource: 1-4`):挣扎 DEATHBED_GRANT(被埋葬)、真菌爆发 RELIC_DEATH_KNELL(被复活)、再整合 WEAPON_SPIRIT_4.0(被强化)、火人 EXILE_BERSERKER(被放逐)。sim 这 4 张都是普通 `passive_events`,链守卫键只有 (卡, handler),一个 root 内只触发一次。
+- **影响**:一次批量涉及 ≥2 张不同卡时 sim 少触发。挣扎最典型:继承者埋 4 张友方实体,引擎每张各攻击一次,sim 只有第一张攻击。
+- **量级**(§8.5):6000 场/轴,挣扎 +5 / +6 / +9 个百分点(三轴同向,约 2-3.5 个标准误);其余三张在噪声内(火人在引擎里也只是靠这个容器计数,sim 用状态计数器,行为等价,只影响 B2 的触发数)。
+- **修法**:这 4 个条目的守卫键加上下文卡(`payload['card']`)。
+
+### A11 手术的费用没有镜像(12-13 新增)
+
+- **现状**:手术 RIFT_GUIDE_4.0 的容器带费用 `CheckCost_HasOwnCardOfType(1)`(`:354-380`):牌堆里没有己方信徒时**整个容器不执行**,放逐和埋葬都不发生,也不计触发。sim 的 `_rift_guide_reveal`(`:2076-2082`)没有信徒时照常埋 2 张(`_rift_reviver_reveal` 倒是镜像了)。
+- **修法**:无信徒 → 整个 handler 返回;B2 的计数同步。
+- **状态(12-13)**:✅ 已落地。没有己方信徒时整个 handler 返回,放逐与埋葬都不发生。
+
+### A12 衍生物被当成「现象」(12-13 新增)
+
+- **现状**:引擎里信徒 RIFT 和诅咒 JU_ON 都是 `CardType.Token`,是实体、现象之外的第三类;「现象」过滤 = `cardType == None`,不含衍生物(`ReviveEffect.cs:124-131`、`BuryEffect.PassesCreatureFilter:146-152`)。sim 里 RIFT 被造成 `card_type=0`(`build_card40:475-476`),JU_ON 是 2;`pred_non_creature` 的定义是 `card_type != 实体`(`:918-919`),两种衍生物都通过。09-14 的实体/现象拆分在 sim 里只改了措辞。
+- **影响**:4 张 handler —— 活动衣橱 SPIRIT_CALLER(复活 1 友方现象)、监视者 RIFT_REVIVER(复活 2 友方现象)、伞菇人 DEATHBED_PORTER(遗言:复活 1 友方现象)在 sim 里可以把信徒当现象复活;手术(埋 2 敌方现象)在 sim 里可以埋敌方的诅咒。引擎都不行。
+- **量级**(§8.7):3000 场/轴,直接影响几个百分点、方向不一(复活轴 伞菇人 +8、侍徒 −6;均匀轴 信徒的变形 −9);信徒轴整体变化不大。
+- **修法**:RIFT 的 `card_type` 改 2;`pred_non_creature` 改成 `card_type == 0`;核对 4 个 handler。
+- **状态(12-13)**:✅ 已落地。`CARD_TYPE_TOKEN = 2`,RIFT / JU_ON 都按 Token 建;`pred_non_creature` 更名 `pred_phenomenon`(`card_type == 0`);4 个 handler 核对无误。另:`pred_curse` 改为按 `JU_ON` 身份判断(三个「复活 1 敌方诅咒」的 prefab 都是 `typeIDFilter: JU_ON`)。
+
+### A13 同一张卡上多个监听器的先后(12-13 Step 1 核对接线时新增)
+
+- **现状**:4.0 池有 14 张卡把两个容器挂成同一张卡上的两个 `GameEventListener` 组件(同一个事件),而不是用一个监听器串行调用:收蛊人 CURSE_REVIVER、带角面具 ELITE_REVIVER、一盒手指 GRAVE_HEXER、信仰增殖 RIFT_ACOLYTE、强行开启的门 CURSE_GARDENER、窒息 CURSE_SUMMONER、伞菇人 DEATHBED_PORTER(遗言上两个)、地下室怪物 KINGSLAYER、蜕皮 SACRIFICE_WEAKEST、继承者 DECIMATION、切割的小丑 MILLBLADE、圣骸 RIFT_REAPER、唱诗班 SWARM_CURSER、传教徒 SWARM_QUEEN。引擎 `GameEvent.Raise` 逆序遍历监听器(`GameEvent.cs:57-63`);监听器在 `OnEnable` 注册,同一张卡上的多个监听器按组件顺序注册 —— 那么 **prefab 里排在后面的监听器先触发**,与卡面文字顺序相反。sim 的 handler 一律按卡面顺序写。
+- **影响**:10 张卡的两半互不影响(一边攻击、一边复活 / 施咒 / 生成),先后没有实际差别。有交互的四张:
+	- 蜕皮:两半抢同一个「最低攻友方」池。先后决定「强化 1 该卡」里的那张卡是不是被埋的那张。
+	- 继承者 DECIMATION:「攻击x3」排在「歼灭」之后注册 → 先攻击;攻击段触发的额外的关心(埋卡组顶)会给「本回合已埋葬数」+1,让歼灭少埋。sim 是先歼灭后攻击。
+	- 唱诗班 SWARM_CURSER:「每有 1 友方信徒强化 1」排在「生成 1 信徒」之后注册 → 先计数;计数不含刚生成的那张。sim 是先生成后计数。
+	- 圣骸 RIFT_REAPER:见下一条,可能是引擎侧的问题。
+- **可能是引擎侧的问题**:圣骸 RIFT_REAPER 的「按放逐数强化」读的是 `FriendlyExiledByOwnerThisRoundRef`(引擎里只加不减的本回合计数),而它排在「放逐所有信徒」之后注册。如果逆序成立,圣骸的强化数**不含它自己这次放逐的信徒**,与卡面「放逐所有信徒,每放逐 1,强化 1」不符。带依赖的多调用卡(以命换命、蛊噬、转角的邀请、报丧人等)用的都是单监听器串行调用,不受影响。
+- **未核实**:「同卡多监听器按组件顺序 `OnEnable`」是由 Unity 生命周期与注册机制推断的,和跨卡的「逆实例化序」同源,但没有在 Play 里目视确认。一次 Play 探针即可定案:看任一三容器卡(如切割的小丑)同一次揭晓里两段的先后,或直接看圣骸的强化数是否等于被放逐的信徒数。**Step 1 没有按这个推断改任何 handler**(蜕皮与地下室怪物的 handler 仍按卡面顺序,注释里指向本条)。
+- **修法**:探针定案后,若逆序成立,14 张卡的 handler 按逆组件序排列(交换几行);B2 解析接线时顺带产出每卡的容器顺序表。
+
+## 4. B 组:统计口径(结算统计页移植期间查出)
+
+Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim 侧是 `CombatStats` + 捕获工具 `tools/outputs/_result_stats_replay.py`。
+
+- **B1 捕获工具把「强化 / 被强化」记了两遍**:`_on_enh_all` 被订阅两次(`:98`、`:127`),每次强化事件 `enhG` / `enhRec` 各加两份。数据自证:JU_ON(B) 的 `enhRec=14`,而唯一来源 GRAVE_HEXER 的 `curseEnh=7`。演示页「强化 / 被强化」两组图全部翻倍(信徒 A 实收 4 记成 8)。Unity 页不受影响,只影响 sim 出的演示数据。
+- **B2「揭晓」改为容器触发数(12-13 拍板:做)**。
+	- 口径:结算页「揭晓 ×N」读 `TriggerCount` = 通过费用检查、通过链守卫的效果容器调用次数(`CombatChartPackBuilder.cs:161`;`CostNEffectContainer.cs:134`)。sim 现在记的是揭晓次数(`CombatStats:2728`、捕获工具 `:371`)。
+	- 引擎计数规则(按代码):效果落空也计(空坟复活、门已用完的复活);费用不成立不计(手术、监视者);被链守卫拦下不计;被动卡的反应容器每次反应各计一次。
+	- 接线事实(12-13 扫描 4.0 三池,§8.9):157 个效果容器,95 张卡带监听器,每个容器恰好接在一个 (卡, 事件) 上。每卡容器数 0/1/2/3 = 18/40/48/7 张。挂在「揭晓」上的 112 个容器分布在 74 张卡上(1 个 40 张、2 个 30 张、3 个 4 张)—— 这 34 张卡的「揭晓」会是真揭晓次数的 2-3 倍。非揭晓时机多容器的只有伞菇人(遗言上 2 个)。带费用的容器 2 个(A11、监视者)。衍生物:JU_ON 1 个容器、RIFT 2 个。
+	- 做法:(1) `_load_card_pool_40` 解析每个 prefab 的「监听器 → 容器」接线,落 `containers_by_event`;(2) `register_card_triggers_40` 按 (事件 → 容器数) 登记计数触发器,与效果 handler 解耦 —— handler 有没有产生效果不影响计数,谓词 / 费用 / 守卫规则跟引擎容器一致;(3) `CombatStats` 新增 `triggers[(cid, 边)]` 供结算页口径使用,`reveals` 保留(报告里的揭晓次数仍是真揭晓数);导出行与捕获工具的 `trig` 改读它;(4) 事件名映射表:OnMeRevealed / OnMeBuried / OnMeRevived / OnMeGainedAttack → 自身的 revealed / any_buried / awaken / enhanced;OnHostileCurseRevealed、OnFriendlyCardBuried、OnFriendlyCardRevived、OnFriendlyCardGainedAttack、onAnyFriendlyCardAttacked、OnFriendlyCardExiled → 对应事件加阵营谓词;BeforeRoundFinished → round_start;BeforeStartCardReveal → round_end;AfterShuffle → 新增 after_shuffle 时机;OnMeBought → 商店(战斗外)。
+	- 读法提醒(Unity 侧,按代码推断、未在结算页目视确认):按这个口径,挂在 AfterShuffle 上的 4 张被动(契约、骷髅诅咒、骨孩、伪信徒)每回合各 +1,蘑菇人的「回合结束」容器每回合结束各 +1(是否 armed 的判断在效果内部),它们都会以一条每回合 +1 的线出现在「揭晓」图里。这是结算页现有行为,sim 照镜像;若不想要,改的是引擎侧。
+- **B3「被葬」口径**:引擎 `TimesBuried` 只在 `BuryEffect.cs:552` 记;sim 的 `burials` 对每个 `any_buried` 计数,含回底(演示场「被葬 430」≈ 揭晓 445)。随 A1 一并解决。
+- **B4 按边统计层留在 monkey-patch 里**:`PerSideStats` 只存在于捕获工具(`:61`);`--export-matches-40` 的行仍是按 cid 全局合并(`run_batch_40:2852-2864`,且 `gen_by` 键写了两遍,`:2857-2858`)。应把按边、按回合分桶并入 sim 主源的 `CombatStats`,导出行直接带结算页 10 个指标 × 边 × 回合,捕获工具退化成「选场 + 出 JSON」。
+- **B5 其余对齐点**。已对齐、不用动:回合盖章(sim `round_num` 与 `roundNumRef.value` 同口径,回合结束事件都在自增前发)。要对齐:(a) 零值行 —— 引擎为牌组里每张非被动卡预建全零行(`RegisterDeckComposition`),sim 只出非零行,可由 deck_a / deck_b 推出;(b) 生成卡归边 —— 引擎 12-12 裁决按**进入的牌组**归边、生成功劳记创造者(`CombatPerCardStatsTracker.cs:252-259`),sim 捕获层已是这个口径;(c) hpMax —— 引擎按侧可变(基础 25 + 增强每张 +8),sim 由配置定死,捕获工具输出里 `hp_max` 硬编码 50(`:406`);HP50 档约等于买了 3 张增强。
+- **B6 演示数据要重出**:A 组修完后 `result_stats_demo_match.json` 与 demo HTML 数据块都要重出;现在这份(埋葬 165 / 被葬 430 / 生成 222 / 强化翻倍)不能再当任何参照。
+
+## 5. C 组:旧五项现状
+
+- **C1 重导出(旧 3.1)+ 归档(12-13 拍板:归档,不覆盖)**:现状不变 —— `matches/` `pairs/` `regression/` 与四份报告全是 10-06 旧物理。改为等 A 组修完再导,否则要导两遍。归档做法(§8.10):14 个已入库文件 `git mv` 到 `tools/outputs/sim4/archive/2026-10-06_attribution/`,附一份 README 写明产出时的物理(修复①-⑥ 之前、A1-A12 之前)与旧命名波;文件名自带日期的 Notion 快照与 `prefab_card_table_common.json` 留在原地;库外只有文档提到这些路径,没有代码依赖。`result_stats_demo_match.json`(12-07)是另一条线,按 B6 重出时移入 `archive/2026-12-07_result-stats-demo/`。
+- **C2 归因 P1-P5 重验(旧 3.2)**:不变,但理由更强 —— 蛊噬自乘环 1.24e51 与超模/欠模榜都建立在 A1 / A2 的物理上;遗言轴(金针菇人 +12.4、伞菇人 +13.9 进超模;真菌城市、真菌爆发进欠模)直接受 A1 影响,复活轴受 A2 / A12 影响。
+- **C3 自检与一键入口(旧 3.3)**:`selftest_40` 仍在 `:847` 挂(StopIteration)。补查两处同类残留:`apply_static_passives_40`(`:2611-2618`,增强每张 +4 HP)是死代码且口径过期 —— 增强已是购买时 +8、不进战斗池;`selftest_combat_40:2664-2665` 的 `hp == 29` 把过期口径固化成了断言。连带:`run_sim4.bat` 菜单 1 先跑 `--selftest-40`,失败即 `goto fail`,所以**一键报表入口现在也是坏的**。修的时候三处一起改,并补一条 A9 的反应断言。12-13 实测:verbs / triggers / combat / sanity 四段全绿。
+- **C4 文档同步**:台账 `docs/Sim4_Approximation_Ledger.md` 的 E3 / E5 / E6 / E11 与逐卡「精确」标注按 A 组结论改写;`docs/Sim4_Handoff_2026-09-16.md` 加指针与归档路径。
+- **C5 卡名与快照**:`notion_full_snapshot_2026-10-06.json` 仍是旧命名波,需重拉 Notion 快照并跑 `sim4_reconcile_pool.py`;10-06 的报告、归因页、演示 JSON 里也都是旧名。
+- **C6 小清理**:RELIC_CURSE_GRAVE / RELIC_CURSE_REVIVAL 两个 handler 的 if 条件行里混入了行内 Tab(`:2252`、`:2263`);B4 提到的重复键。
+
+## 6. 未核实项
+
+- ~~蜕皮 SACRIFICE_WEAKEST 的「强化 1」目标~~(12-13 已查清:两个独立容器、两个池,见 A3 状态段与 A13)。
+- A13 的方向:同卡多监听器是否按组件顺序 `OnEnable`(进而逆序触发)。需要一次 Play 探针。
+- 89 个 handler 没有逐个对照 prefab。12-13 二次核实覆盖了:全部复活组件(门限、挂载时机、过滤)、带费用的容器、带批量上下文的容器、监听事件全表、带实体/现象过滤的组件。12-13 Step 1 又覆盖了:全部带埋葬的卡(入口方法、过滤字段、调用顺序)、监听器 → 容器的调用表(含调用参数)。未覆盖:攻击次数授予、IntSO 计数器来源(血账 / 圣骸 / 继承者以外的)、生成数量、置顶/放逐入口、状态设置。**建议**:B2 解析接线时顺手做一遍「handler vs 调用表」的全量对照 —— 这次只在埋葬族里就查出一个漏写数量(阁楼怪物)和一个顺序写反(剜心祭)。
+- B2 读法提醒里 AfterShuffle 被动与蘑菇人在结算页上的实际显示,未在 Play 里目视确认。
+- §8 的量化除 §8.11 外都是内存补丁、单因素隔离;§8.11 是 Step 1 落地后的整体前后对比,其余缺口仍未修。数字只用于判断量级与方向。
+- 方法备忘:prefab 里 `targetSelector` 嵌套块带一份同名字段,解析必须只取顶层(2 空格缩进)的生效值;复活门按**批次**计费,验证时要数批次而不是被复活的卡数。两条本轮都踩到并已修正,rev.2 没有依赖错误读法的结论。
+
+## 7. 建议顺序与拍板点
+
+顺序(每步停下汇报):
+
+1. ~~A1 + A3 + A11 + A12~~(✅ 12-13 已落地,证据见 §8.11)—— 埋葬语义与目标池谓词一次改完(回底不发事件 / 活跃区池 / 不埋自己 / 转化者按实际数生成 / 手术费用 / 现象谓词)+ 台账 E3 / E6 改写。
+2. A2 + A5 + A9 + A10 —— 去硬门 + 镜像守卫(链守卫两条语义、预算三阈值、sim 自身不终止点)+ 台账 E5 / E11 改写;确认 sim 仍然终止。
+3. A4 + A6 + A7 + A8 + A13 —— 小项一批(A13 先用一次 Play 探针定方向)。
+4. B1 + B2 + B3 + B4 + C3 + C6 —— 统计层并入主源、揭晓改容器触发数、导出带按边按回合指标、自检与一键入口修好。
+5. C5 + C1 + B6 —— 归档 10-06 数据、重拉快照、reconcile、重导出、演示数据重出。
+6. C2 —— 归因三步重跑,再看 P1-P5。
+
+拍板记录:
+
+- 2026-12-13:10-06 导出数据**归档**(不覆盖)。
+- 2026-12-13:「揭晓」**改容器触发数**(B2 做)。
+- 2026-12-13:A2 要求先核实回合次数限制 —— 已核实,见 A2 的核实段。
+- 2026-12-13:授权「修改代码」(`tools/scripts/one_deck_damage_sim.py` + `tools/outputs/_result_stats_replay.py`);归档的 `git mv` 留到第 5 步。
+- 2026-12-13:A2 的度 —— 去掉每回合硬门,只留引擎那三道守卫(链守卫 / 复活门 / 预算)。
+- 2026-12-13:B2 读法提醒(AfterShuffle 被动与蘑菇人每回合 +1)—— 接受,sim 照镜像;结算页分组名同日改为「触发」(`6183e74e`)。
+
+待拍板:
+
+1. A13 的 Play 探针要不要做(Play 模式需要你明确要求)。探针结果同时决定圣骸是不是引擎侧的问题。
+2. 第 2 步(A2 + A5 + A9 + A10)是否现在开始。
+
+## 8. 证据附录
+
+### 8.1 A1 量级(10v10 HP50 uniform,各 1000 场)
+
+内存补丁:回底只落位、不发 `any_buried`、不加计数。每场埋葬事件 106 → 29;平均回合 4.10 → 4.57。
+
+| cid | 每回合伤害 现状 → 补丁 | 胜率 现状 → 补丁 |
+|---|---|---|
+| SPIKE_SKELETON_4.0 | 103.9 → 52.1 | 60.0% → 46.7% |
+| SLIME_4.0 | 98.0 → 50.8 | 61.1% → 46.9% |
+| AVENGER_4.0 | 80.5 → 40.9 | 51.0% → 48.1% |
+| DEATHBED_PORTER | 60.1 → 46.5 | 48.3% → 51.6% |
+| REVIVING_STRIKER | 50.2 → 34.6 | 43.4% → 48.7% |
+| SOLDIER_SKELETON_4.0 | 37.9 → 34.0 | 48.5% → 46.2% |
+| DEATHBED_GRANT(被动) | — | 66.0% → 42.2% |
+| TWIN_STRIKER(对照,无遗言) | 34.4 → 30.1 | 43.1% → 39.5% |
+
+### 8.2 A2 量级(10v10 HP50,各 1500 场)
+
+三组:A 现状 / B 只做 A1 补丁 / C = B 再去掉揭晓门。B → C 即 A2 的单因素效应。
+
+| 轴 | 平均回合 A/B/C | diverged A/B/C | cid(每回合伤害 B → C) |
+|---|---|---|---|
+| uniform | 4.23 / 4.76 / 3.92 | 3 / 1 / 5 | GRAVE_GIANT 64.7 → 91.6;TWIN_STRIKER 25.4 → 50.9;WOKEN_BLADE 40.7 → 56.1;RIFT_STRIKER 32.1 → 45.9 |
+| revive | 4.68 / 4.99 / 3.34 | 1 / 1 / 11 | UNDYING_WARRIOR 87.9 → 123.2;GRAVE_GIANT 40.2 → 75.0;ELITE_REVIVER 41.7 → 66.6;WOKEN_BLADE 28.0 → 37.1 |
+
+耗时取决于种子的尾部场次:种子 `x1` 的 C 组 2-3 秒 → 41 秒;种子 `gate2` 的 400 场每轴 0-10 秒。
+
+### 8.3 复核方法
+
+- 引擎埋葬事件触发点:`grep -rn "onMeBuried.*Raise\|onAnyCardBuried.*Raise" Assets/Scripts`(生产代码只有 `BuryEffect.cs:664-675` 与 `DeathrattleTriggerEffect.cs:49/:69`)。
+- 引擎守卫重置点:`CombatManager.cs:910/:944`(`RevealNextCard()` 之后紧跟 `CloseOpenedChain()` + `ResetGenerationGuards()`,`PutRevealedCardToBottom()` 在 `:927`,两动作相邻且后者不发事件)。
+- prefab 接线扫描:4.0 三池逐文件解析 `GameEventListener`(事件资产 → 调用)与 `CostNEffectContainer`(费用 / 效果调用),组件块按 `m_Script` guid 归类;321 条调用全部解析到组件与方法名。
+- 卡表漂移:现跑 `_load_card_pool_40()` 对 `tools/outputs/sim4/prefab_card_table_trial.json`(10-06)逐字段 diff。
+- 自检:五段逐个调用;`selftest_40` 第 847 行 StopIteration,其余四段 PASS。
+- 关联:结算页方案 `plans/plan-result-stats-port-2026-12-08.md` §6 第 8 条;台账 `docs/Sim4_Approximation_Ledger.md`;引擎事实 memory `combat-mechanics-verified-facts`(2026-08-13 已记「回底不发 onMeBuried」,sim 当时起就与之相悖)。
+
+### 8.4 A2 核实实验:去硬门后复活门(10v10 HP50,每轴 400 场)
+
+补丁:A1(回底不发事件)+ 去掉 `revealed` 时机的硬门。统计口径:一张卡在一个回合内**成功的复活批次**数(一批复活多张只算一批,与引擎计费单位一致)。
+
+| 轴 | 健康 / 发散 | 成功的受限复活批次 | 超门限 |
+|---|---|---|---|
+| uniform | 400 / 0 | 2233 | 0 |
+| revive | 400 / 0 | 5906 | 0 |
+| deathrattle | 400 / 0 | 1086 | 0 |
+| curse | 396 / 4 | 3893 | 0 |
+| bury | 399 / 1 | 1688 | 0 |
+| enhance | 400 / 0 | 964 | 0 |
+
+### 8.5 A9 / A10 量级(10v10 HP50,每轴每 variant 6000 场)
+
+两组都带 A1 补丁;右列再加两条守卫语义(攻击分段作用域 + 按目标批量上下文)。两组使用相同种子,但首个受影响场次之后 RNG 流移位,所以不是配对样本。n 约 1000-1150/卡(uniform)或 500-600(另两轴),两组差值的标准误约 2-3 个百分点(均匀轴)、约 3 个百分点(另两轴);真菌爆发在遗言轴 n 约 6000。
+
+| cid | uniform | deathrattle | awaken |
+|---|---|---|---|
+| DEATHBED_GRANT | 40.3% → 45.4% | 35.4% → 41.0% | 30.6% → 39.7% |
+| RELIC_ATTACK_BURIAL | 38.6% → 37.8% | 26.6% → 29.7% | 32.0% → 37.6% |
+| RELIC_HIVE | 40.3% → 40.5% | 37.2% → 40.2% | 40.7% → 40.2% |
+| RELIC_ATTACK_HEX | 52.8% → 52.9% | 58.5% → 62.2% | 56.0% → 58.5% |
+| RELIC_DEATH_KNELL | 37.9% → 37.3% | 32.2% → 32.3% | 33.6% → 34.4% |
+| WEAPON_SPIRIT_4.0 | 35.0% → 32.9% | 32.2% → 31.1% | 31.9% → 28.6% |
+| EXILE_BERSERKER | 39.2% → 41.0% | 38.4% → 34.5% | 37.2% → 37.5% |
+
+隔离探针(x2 攻击者 + 单张被动,一场):以血布道 生成 1 → 2,饲咒 强化 1 → 2(现状 → 补丁)。
+
+### 8.6 A8 量级(现有 sim,10v10 HP50,每轴 600 场)
+
+窒息作为复活来源的次数:友方 / 敌方诅咒侧,对照两张单组件的「复活 1 敌方诅咒」卡。
+
+| 轴 | 窒息在场 | 窒息:友方 | 窒息:敌方诅咒 | 门的邀请:敌方诅咒 | 强行开启的门:敌方诅咒 |
+|---|---|---|---|---|---|
+| curse | 319 | 1383 | 29 | 557 | 767 |
+| revive | 286 | 950 | 3 | 370 | 685 |
+| uniform | 116 | 319 | 8 | 146 | 238 |
+
+### 8.7 A12 量级(10v10 HP50,每轴每 variant 3000 场)
+
+两组都带 A1 补丁;右列把 RIFT 造成 Token 类型且「现象」谓词改为仅 `cardType == None`。
+
+| cid | uniform | revive | believer |
+|---|---|---|---|
+| DEATHBED_PORTER | 45.2% → 44.1% | 41.2% → 49.6% | 41.3% → 46.5% |
+| RIFT_GUIDE_4.0 | 33.7% → 38.2% | 37.5% → 41.3% | 38.7% → 36.9% |
+| SPIRIT_CALLER | 40.0% → 38.6% | 37.9% → 38.0% | 39.5% → 42.4% |
+| RIFT_REVIVER | 34.4% → 35.7% | 39.3% → 40.0% | 38.4% → 38.9% |
+| RIFT_ACOLYTE | 36.2% → 38.4% | 44.9% → 39.3% | 40.1% → 38.8% |
+| RIFT_INSECT_4.0 | 40.7% → 44.3% | 42.6% → 36.7% | 45.8% → 44.8% |
+| RIFT_MEDIUM | 42.9% → 33.6% | 41.7% → 38.8% | 41.6% → 39.9% |
+
+### 8.8 sim 不终止现场(现有 sim,均匀轴,种子 `a8`)
+
+栈转储(单场 45 秒后):`run_combat_40:2631 → reveal_top_40:597 → fire:396 → _swarm_queen_reveal:2369 → verb_spawn_believer:1057 → spawn_to_graveyard_40:1044`。
+
+第 58 场,第 8 回合,已揭晓 347 张:传教徒要求生成 4,443,074 个信徒;诅咒攻击力 A 侧 21,708,664、B 侧 9,451,264;场上最大攻击 鸡人 4,443,079。A 牌组:继承者、诅咒加深、狂乱复活、堆积的死亡通知、JU_ON、真菌城市、模仿者、契约、恶化、计划者、电锯人;B 牌组:落寞小丑(给己方实体加攻击力的那张)、内心的黑暗、阁楼怪物、契约 ×2、以血布道、禁药、圣骸、鸡人、JU_ON、信徒 ×4,以及揭晓中的传教徒。600 场里只有这一场触发。
+
+### 8.9 B2 接线统计(4.0 三池 113 张,12-13)
+
+- 监听器 → 容器的连线 157 条;容器 157 个,每个恰好接在一个 (卡, 事件) 上,没有未接线的容器。
+- 每卡容器数:0 个 18 张(utility 被动 + 3 张 SYSTEM)、1 个 40 张、2 个 48 张、3 个 7 张。
+- 揭晓(OnMeRevealed)上的容器 112 个,分布在 74 张卡上:1 个 40 张、2 个 30 张、3 个 4 张。
+- 监听事件全表(卡数):OnMeRevealed 74、OnMeBuried 10、OnMeRevived 7、OnHostileCurseRevealed 4、AfterShuffle 4、OnMeGainedAttack 3、onAnyFriendlyCardAttacked 3、BeforeRoundFinished 3、OnMeBought 3、OnFriendlyCardBuried 2、BeforeStartCardReveal 2、其余三个各 1。
+- 带费用的容器:手术(信徒)、监视者(信徒 + 复活门镜像)。带批量上下文的容器:挣扎、真菌爆发、再整合、火人。
+
+### 8.10 归档清单(已入库,最后一次提交 2026-10-08 `16a249f2`)
+
+移入 `tools/outputs/sim4/archive/2026-10-06_attribution/` 的 14 个文件:`matches/` 4 个(约 8.2 MB)、`pairs/` 3 个(约 17.7 MB)、`regression/regression_report.md`、`report_{6v6,6v6_hp50,10v10_hp25,10v10_hp50}.md`、`attribution_report.html`、`prefab_card_table_trial.json`。留在原地:`notion_*_snapshot_*.json` 4 个、`prefab_card_table_common.json`。引用这些路径的只有台账、交接文档、旧计划与日总结里的文字描述。
+
+### 8.11 Step 1 落地证据(2026-12-13,改前 vs 改后)
+
+设置:10v10 HP50;每批 2000 场;两版用同一条种子流生成**完全相同的牌组**,逐场同一颗战斗种子。改前 = 提交 `03b9579d` 时的 sim,改后 = 落地后的工作区。对比脚本在内存里给 `verb_spawn_believer` 加闸(单场生成 > 2 万判跑飞并弃场),sim 源里的闸属于 A5。
+
+| 批次 | 健康 / 发散 / 跑飞 / 异常(改前 → 改后) | 平均回合 | 每场埋葬事件 |
+|---|---|---|---|
+| uniform | 1995/5/0/0 → 1995/5/0/0 | 4.2 → 4.7 | 91.7 → 27.0 |
+| revive | 2000/0/0/0 → 2000/0/0/0 | 4.7 → 5.2 | 127.5 → 23.1 |
+| deathrattle | 1998/2/0/0 → 1999/1/0/0 | 3.0 → 4.0 | 75.9 → 17.8 |
+| believer | 1996/4/0/0 → 1997/3/0/0 | 4.4 → 4.8 | 191.2 → 62.5 |
+| bury | 1996/4/0/0 → 1999/1/0/0 | 4.8 → 5.4 | 120.6 → 61.0 |
+| curse | 1979/20/1/0 → 1994/6/0/0 | 5.5 → 6.0 | 107.1 → 22.4 |
+| enhance | 2000/0/0/0 → 2000/0/0/0 | 3.1 → 3.5 | 60.7 → 12.1 |
+| awaken | 1999/1/0/0 → 2000/0/0/0 | 4.1 → 4.4 | 98.1 → 14.9 |
+
+- 两版各 14,000 场,异常 0 / 0。发散全部是 `max_reveals exceeded (3000)`,36 → 17 场;改后的发散原因里没有 sim 自身异常。跑飞 1 → 0 是种子运气,A5 没有做。
+- 「每场埋葬事件」改前把每次回底都算进去,降幅主要反映 A1。与 §8.1 的单因素估计吻合(每场埋葬 106 → 29、平均回合 +0.47)。
+- 自检:`--selftest-40` 五段全绿(改前 `selftest_40` 挂在第 847 行)。
+
+逐卡(改前 → 改后;胜率为出场加权,标准误约 1.1 ~ 2.7 个百分点):
+
+| 卡 | 批次 | 胜率 | 每回合伤害 |
+|---|---|---|---|
+| 挣扎 DEATHBED_GRANT(被动) | uniform | 61.4% → 38.6% | — |
+| 挣扎 DEATHBED_GRANT(被动) | bury | 65.0% → 51.9% | — |
+| 金针菇人 SPIKE_SKELETON_4.0 | uniform | 57.3% → 50.1% | — |
+| 金针菇人 SPIKE_SKELETON_4.0 | deathrattle | 45.2% → 43.2% | 10.71 → 5.21 |
+| 分裂人 SLIME_4.0 | uniform | 56.4% → 50.4% | — |
+| 分裂人 SLIME_4.0 | deathrattle | 35.5% → 40.5% | 10.81 → 5.04 |
+| 厉鬼 AVENGER_4.0 | deathrattle | 34.5% → 40.5% | 6.98 → 4.57 |
+| 伞菇人 DEATHBED_PORTER | uniform | 50.3% → 45.1% | — |
+| 伞菇人 DEATHBED_PORTER | deathrattle | 34.2% → 39.3% | 7.23 → 4.16 |
+| 遗赠 LAST_GIFT | deathrattle | 38.9% → 42.4% | 4.07 → 3.37 |
+| 蘑菇小手 SOLDIER_SKELETON_4.0 | deathrattle | 29.5% → 39.0% | 4.09 → 3.89 |
+| 真菌城市 LAST_RITES | uniform | 36.5% → 43.7% | — |
+| 蜕皮 SACRIFICE_WEAKEST | uniform | 36.9% → 42.4% | — |
+| 电话机 SACRIFICIAL_SPIRIT | uniform | 46.5% → 53.2% | — |
+| 模仿者 MIMIC_BLADE(无埋葬,对照) | uniform | 59.8% → 65.7% | — |
+| 继承者 DECIMATION | bury | 52.2% → 54.1% | 5.99 → 5.30 |
+| 水下的异动 RELIC_TALLY(被动) | bury / curse | 52.2% → 53.0% / 37.7% → 34.4% | — |
+| 转化者 MASS_SACRIFICE | believer / bury | 29.4% → 30.1% / 29.7% → 29.9% | — |
+| 手术 RIFT_GUIDE_4.0 | bury | 37.6% → 35.6% | — |
+| 活动衣橱 SPIRIT_CALLER | revive | 39.7% → 41.0% | — |
+
+读法:
+
+- 遗言轴批次里双方各有一半遗言卡,回底不再触发遗言后对轰变少、平局变少,所以遗言卡的胜率反而上升(侧 A 获胜占比 32% → 37%)。看遗言卡的强弱要看每回合伤害(约腰斩)或均匀轴(金针菇人 −7、分裂人 −6、伞菇人 −5 个百分点)。
+- 挣扎跌幅最大,与 §8.1 一致:它原来对每张友方卡的回底都攻击一次。
+- A3 / A11 / A12 直接影响的卡(继承者、转化者、手术、水下的异动、活动衣橱、监视者、地下室怪物)都在 1-2 个标准误内 —— 与 §8.7 的判断相同:修的是正确性,不是量级。
+- RNG 消耗序列随池子大小改变,逐场结果与 10-06 导出不可比。
