@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneDeck · 外循环解锁地图 (2026-12-13 rev.4)</title>
+<style>
+	:root {
+		--navy: #1a3037;
+		--navy-a: rgba(26, 48, 55, 0.7);
+		--panel: rgba(26, 48, 55, 0.06);
+		--line: rgba(26, 48, 55, 0.18);
+		--face: #d1cdc8;
+		--white: #ffffff;
+		--art: #0a0e19;
+		--soft: #5a6669;
+		--recess: #24353c;
+		--gold: #e49c00;
+		--gold-ink: #0a0d18;
+		--red: #801424;
+		--green: #2f6b46;
+	}
+	body {
+		margin: 0;
+		padding: 32px 20px 72px;
+		background: #e9e9e5;
+		color: #1a1a1a;
+		font-family: "Segoe UI", Arial, "Microsoft YaHei", sans-serif;
+		font-size: 14px;
+		line-height: 1.65;
+	}
+	.wrap { max-width: 1180px; margin: 0 auto; }
+	h1 { font-size: 25px; margin: 0 0 6px; letter-spacing: .5px; }
+	h2 {
+		font-size: 17px; margin: 34px 0 12px; padding-bottom: 6px;
+		border-bottom: 2px solid var(--navy); color: var(--navy);
+	}
+	h3 { font-size: 14px; margin: 18px 0 8px; color: var(--navy); }
+	.sub { color: var(--soft); font-size: 13px; margin-bottom: 14px; }
+	.meta-line { color: var(--soft); font-size: 12px; }
+	a { color: var(--navy); }
+	code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; }
+
+	.chip {
+		display: inline-block; padding: 1px 8px; border-radius: 9px;
+		font-size: 11px; line-height: 1.7; border: 1px solid transparent; white-space: nowrap;
+	}
+	.chip.done { background: rgba(47,107,70,.12); color: var(--green); border-color: rgba(47,107,70,.35); }
+	.chip.prop { background: rgba(228,156,0,.16); color: #7a5200; border-color: rgba(228,156,0,.5); }
+	.chip.out  { background: rgba(128,20,36,.10); color: var(--red); border-color: rgba(128,20,36,.35); }
+	.chip.user { background: rgba(26,48,55,.92); color: #fff; border-color: var(--navy); }
+
+	table { width: 100%; border-collapse: collapse; background: #fff; }
+	th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+	th { background: var(--navy); color: #fff; font-weight: 600; font-size: 12.5px; letter-spacing: .3px; }
+	tr:last-child td { border-bottom: none; }
+	td.g { font-family: Consolas, monospace; font-weight: 700; color: var(--navy); width: 64px; }
+
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
+	.pack {
+		background: #fff; border: 1px solid var(--line); border-radius: 8px;
+		padding: 10px 12px; border-top: 4px solid var(--navy);
+	}
+	.pack.gold { border-top-color: var(--gold); background: #fffaf0; }
+	.pack.mixed { border-top-color: var(--soft); }
+	.pack .nm { font-weight: 700; font-size: 13.5px; }
+	.pack .sz { float: right; font-family: Consolas, monospace; font-weight: 700; color: var(--navy); }
+	.pack .dl { color: var(--soft); font-size: 12px; margin-top: 2px; }
+	.pack .tagline { margin-top: 6px; font-size: 12px; }
+	.star { color: var(--gold); letter-spacing: 1px; }
+
+	.cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+	@media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+	.box { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+	.box h3 { margin-top: 0; }
+	.box ul { margin: 6px 0 0; padding-left: 18px; }
+	.box li { margin: 3px 0; }
+	.box .hint { color: var(--soft); font-size: 12px; margin-top: 8px; }
+
+	.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+	.step {
+		flex: 1 1 148px; background: #fff; border: 1px solid var(--line);
+		border-radius: 8px; padding: 9px 11px; position: relative;
+	}
+	.step b { display: block; font-size: 13px; color: var(--navy); }
+	.step span { font-size: 12px; color: var(--soft); }
+
+	.callout {
+		background: #fffaf0; border: 1px solid rgba(228,156,0,.55);
+		border-left: 5px solid var(--gold); border-radius: 6px;
+		padding: 11px 14px; margin: 14px 0;
+	}
+	.callout b { color: #7a5200; }
+	.kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+	.kv div { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+	.kv em { display: block; font-style: normal; color: var(--soft); font-size: 12px; }
+	.kv strong { font-size: 16px; color: var(--navy); font-family: Consolas, monospace; }
+	footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--soft); font-size: 12px; }
+	ol li, ul li { margin: 3px 0; }
+	.warn { color: var(--red); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+	<h1>OneDeck · 外循环解锁地图</h1>
+	<div class="sub">
+		快照 <b>2026-12-13 rev.4</b> · 设计文档现状，<b>零实现</b>（引擎侧无 ShopSettleMode / MetaRollService / RngChannel.Meta / 解锁池过滤）
+	</div>
+	<div class="meta-line">
+		依据：<a href="../OuterLoop_Design_Of_Record.md">docs/OuterLoop_Design_Of_Record.md</a>（单一方案 §4–§9、§12、§14、§17；历史见 docs/archive/） ·
+		<a href="../../plans/plan-outer-loop-uiux-2026-12-04.md">plans/plan-outer-loop-uiux-2026-12-04.md</a>（S1/S5/S6） ·
+		旧交互/经济原型已归档：<a href="../archive/demo/README.md">docs/archive/demo</a>（2026-12-13 归档，模型是旧文法）
+	</div>
+	<div class="meta-line" style="margin-top:6px">
+		状态标签：<span class="chip done">定稿</span> 已拍板可实施 ·
+		<span class="chip user">用户裁定</span> 用户已明确 ·
+		<span class="chip out">出本期</span> 明确不做
+	</div>
+
+	<!-- ============================================================ 1 -->
+	<h2>一、固定解锁阶梯（按局数，不看胜率）</h2>
+	<p class="sub" style="margin-bottom:8px">每局结束（abandoned 不计）推进一格。强度地板走固定解锁，卡包获取走经验条 —— 两条线互不替代。</p>
+	<table>
+		<thead>
+			<tr><th>局数</th><th>解锁内容</th><th style="width:150px">状态</th><th>备注</th></tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td class="g">G1</td>
+				<td>定向卡包 <b>10 种</b>上线，出现概率 <b>p = 0.75</b></td>
+				<td><span class="chip done">定稿</span> 12-05</td>
+				<td>首个结算就能选定向包；无「纯混合」前导期</td>
+			</tr>
+			<tr>
+				<td class="g">G2</td>
+				<td><b>金包</b>上线（定向位保底 1 张 Rare）</td>
+				<td><span class="chip done">定稿</span> 12-13</td>
+				<td>出现率 <b>q = 0.13</b> / offer（旋钮）；25 张 Rare 全持有后退役；按钮写 ✦✦✦</td>
+			</tr>
+			<tr>
+				<td class="g">G4</td>
+				<td>第 <b>3</b> 卡组位 + 容量上限 <b>11</b> + 升级位 <b>3</b> + 局形状 <b>7 战 / 目标 4 胜</b></td>
+				<td><span class="chip done">定稿</span> 12-13</td>
+				<td>卡组与升级位两条曲线同档推进</td>
+			</tr>
+			<tr>
+				<td class="g">G6</td>
+				<td>容量上限 <b>12</b>（升级位同档）</td>
+				<td><span class="chip done">定稿</span></td>
+				<td>12 = 引擎今天的上限，毕业期不缩水</td>
+			</tr>
+			<tr>
+				<td class="g">G8</td>
+				<td>第 <b>4</b> 卡组位 + 升级位 <b>4</b> + <b>行宽 K 3→4</b> + 局形状 <b>10 战 / 目标 6 胜</b></td>
+				<td><span class="chip done">定稿</span> 12-13</td>
+				<td>行宽只加选择不加卡；派生行命中 27.1% → 34.4%</td>
+			</tr>
+			<tr>
+				<td class="g">G10</td>
+				<td>容量上限 <b>13</b>（升级位同档）</td>
+				<td><span class="chip done">定稿</span> 12-13</td>
+				<td>12-13 曾移入 meta 池，同日用户裁定改回固定阶梯</td>
+			</tr>
+			<tr>
+				<td class="g">G20</td>
+				<td>容量上限 <b>14</b>（升级位同档）</td>
+				<td><span class="chip done">定稿</span> 12-13</td>
+				<td>阶梯最后一档</td>
+			</tr>
+			<tr>
+				<td class="g">~G28</td>
+				<td><b>毕业</b>（81 张可抽池持有完毕）</td>
+				<td><span class="chip prop">待定</span></td>
+				<td>不是解锁，是中位结果；基线口径未定（见第五节）</td>
+			</tr>
+		</tbody>
+	</table>
+	<p class="meta-line" style="margin-top:8px">
+		局形状：G1–3 = 4 战 / 目标 2 胜 · G4–7 = 7 / 4 · G8+ = 10 / 6。达标后「对手转强 −10pt」已搁置（服务端无 MMR 轴）。
+	</p>
+
+	<!-- ============================================================ 2 -->
+	<h2>二、两条同构曲线（卡组 / 升级位）</h2>
+	<div class="cols">
+		<div class="box">
+			<h3>卡组：授予位 + 容量上限</h3>
+			<ul>
+				<li>授予位：<b>2</b> 起 → G4 <b>3</b> → G8 <b>4</b></li>
+				<li>上限：<b>10</b> 起 → G4 <b>11</b> → G6 <b>12</b> → G10 <b>13</b> → G20 <b>14</b></li>
+			</ul>
+			<div class="hint">填位仍要局内花钱（计量卡）；上限不是免费送位。</div>
+		</div>
+		<div class="box">
+			<h3>升级位（utility 被动位）—— 完全同构</h3>
+			<ul>
+				<li>动态上限：<b>2</b> 起 → G4 <b>3</b> → G8 <b>4</b></li>
+				<li>静态上限：<b>10</b> 起 → G4/G6/G10/G20 → <b>11/12/13/14</b></li>
+				<li>每局白送 <b>归零</b>；局内仍靠添龛计量卡买位</li>
+			</ul>
+			<div class="hint">今天：升级位 3、每局白送 +1、上限 12 —— 与卡组一样要补三个差。</div>
+		</div>
+	</div>
+	<div class="callout">
+		<b>引擎现状 vs 设计（v1 要补的差距，2026-12-13 实测）</b><br>
+		卡组：<code>PlayerDeckSizeRef</code> 起始 <b>3</b>（<code>valueOg</code>）· <code>deckSizeGrowthPerStep = 1</code>（每局白送 +1）· <code>MaxDeckSizeRef</code> = <b>12</b>。<br>
+		升级位：<code>PlayerUpgradeCapRef</code> 起始 <b>3</b> · <code>upgradeCapGrowthPerStep = 1</code> · <code>MaxUpgradeSlotsRef</code> = <b>12</b>。<br>
+		<span class="warn">另：</span>起始卡组现在是 3 张（含 2 张同型），必须缩到 2 张，否则 2 位上限会在首店死锁。
+	</div>
+
+	<!-- ============================================================ 3 -->
+	<h2>三、卡包种类（拉取池 81 = 56 U + 25 R；卡包永不含 Common）</h2>
+	<p class="sub" style="margin-bottom:8px">所有卡包同一规则：<b>1 个定向位 +（容量−1）个全局混合位</b>；混合位对全体未持有卡均匀抽。容量：前 5 次拾取 2 张，之后 3 张。</p>
+	<div class="grid">
+		<div class="pack"><div class="nm">复活苏醒<span class="sz">23</span></div><div class="dl">18 U / 5 R · 家族 lane</div><div class="tagline">复活 ∪ 苏醒</div></div>
+		<div class="pack"><div class="nm">信徒放逐<span class="sz">14</span></div><div class="dl">8 U / 6 R · 家族 lane</div><div class="tagline">信徒 ∪ 放逐</div></div>
+		<div class="pack"><div class="nm">诅咒<span class="sz">19</span></div><div class="dl">14 U / 5 R · 家族 lane</div><div class="tagline">诅咒</div></div>
+		<div class="pack"><div class="nm">埋葬<span class="sz">18</span></div><div class="dl">14 U / 4 R · 家族 lane</div><div class="tagline">埋葬</div></div>
+		<div class="pack"><div class="nm">遗言<span class="sz">7</span></div><div class="dl">3 U / 4 R · 机制 tag</div><div class="tagline">仅战斗卡；Rare 浓度最高</div></div>
+		<div class="pack"><div class="nm">强化<span class="sz">8</span></div><div class="dl">5 U / 3 R · 机制 tag</div><div class="tagline">仅战斗卡</div></div>
+		<div class="pack"><div class="nm">强化反应<span class="sz">4</span></div><div class="dl">3 U / 1 R · 机制 tag</div><div class="tagline">仅战斗卡；池最小</div></div>
+		<div class="pack"><div class="nm">多次攻击<span class="sz">5</span></div><div class="dl">3 U / 2 R · 机制 tag</div><div class="tagline">仅战斗卡</div></div>
+		<div class="pack"><div class="nm">被动<span class="sz">17</span></div><div class="dl">9 U / 8 R · 机制 tag</div><div class="tagline">仅战斗卡；utility 不属此包</div></div>
+		<div class="pack"><div class="nm">升级件<span class="sz">11</span></div><div class="dl">非 Common utility</div><div class="tagline">utility 专用包</div></div>
+		<div class="pack"><div class="nm">升级包<span class="sz">2 张</span></div><div class="dl">名册里的 2 张升级卡</div><div class="tagline">卡包同款：卡背堆 → 摊开 → 逐张翻 → 确认；拿走后立即生效、不进卡组；按钮写「升级」</div></div>
+		<div class="pack gold"><div class="nm">金包 <span class="star">✦✦✦</span><span class="sz">25</span></div><div class="dl">全池 Rare 通配</div><div class="tagline">G2 起，q = 0.13；定向位必 1 张未持有 Rare；每行最多 1 个；按钮写 ✦✦✦</div></div>
+		<div class="pack mixed"><div class="nm">纯混合包<span class="sz">81</span></div><div class="dl">无定向位</div><div class="tagline">兜底，行内永不空</div></div>
+	</div>
+	<p class="meta-line" style="margin-top:10px">
+		32 张 Common（22 战斗 + 8 utility + 2 系统计量）<b>全部默认开放</b>，所以卡包只出 U / R。
+		无 tag 的 3 张（COMBO_GRANTER / GRAVE_GIANT / BATTLE_HORN）只走混合位。
+	</p>
+
+	<!-- ============================================================ 4 -->
+	<h2>四、Meta 卡：局内单池（14 格 = 7 包）</h2>
+	<p class="sub" style="margin-bottom:8px">
+		meta 是一种<b>卡包种类（升级包）</b>，和普通卡包完全同一套 UX：卡背堆（2 张）→ 点「选择」摊开 → <b>逐张翻转</b> → 全翻后 [确认] → 飞向 ❚❚。
+		唯一差异是行为不是交互：拿走后<b>两张升级立即生效、不进卡组</b>，并消耗一次拾取；只剩 1 张没买时退化为 1 张包。
+		供货：每槽 10%（K=3 行命中 27.1%，G8 起 K=4 行 34.4%）；池子<b>严格在第 10 局结算之后</b>才开。
+	</p>
+	<div class="grid">
+		<div class="pack"><div class="nm">经验增益<span class="sz">×2</span></div><div class="dl">+50% 胜场 XP / 张</div><div class="tagline">1 → 1.5 → 2；#1 在第 10 局结算首行第 4 槽定点，#2 起池内续供；倍率只读已购数</div></div>
+		<div class="pack"><div class="nm">定向增强<span class="sz">×2</span></div><div class="dl">+0.125 定向概率 / 张</div><div class="tagline">0.75 → 1.0；池内优先级低于经验增益</div></div>
+		<div class="pack"><div class="nm">起始 HP+<span class="sz">×3</span></div><div class="dl">+2 最大 HP / 张</div><div class="tagline">加性输入 <code>UtilityShopBonus.ComputeHpMax</code>（商店每次重算，写一次会被覆盖）</div></div>
+		<div class="pack"><div class="nm">起始资金+<span class="sz">×3</span></div><div class="dl">+2 起始金币 / 张</div><div class="tagline">在 <code>purseRef.ResetToDefault()</code> 之后叠加</div></div>
+		<div class="pack"><div class="nm">收入增加<span class="sz">×3</span></div><div class="dl">+1 每店 payday / 张</div><div class="tagline"><code>ComputePayday</code> 输入；基数 <code>PayCheckRef</code> 12，本身已每局 +2</div></div>
+		<div class="pack"><div class="nm">行刷新<span class="sz">×1</span></div><div class="dl">重掷当前 offer 行</div><div class="tagline">必须重掷 + 重存（<code>open_id</code> 修订），否则同一拾取重放会看到不同的行</div></div>
+	</div>
+	<div class="callout">
+		<b>为什么没有「毕业后池」了？</b> 购买都要花拾取，而拾取是拿卡的唯一来源 —— 放局内会推迟毕业，放毕业后则不推迟。
+		但把 14 格全放局内、用 2 张/包之后，整份名册只花 <b>+3 局</b>（65% 档），而且每张都真的见得到，所以毕业后池被删除；
+		代价是毕业后卡包全退役后，经验条不再有 meta 目标（已接受）。
+	</div>
+	<div class="callout">
+		<b>为什么必须是 2 张/包？</b> 每拾取只有 27.1% 会出 meta。单张时同一份名册里「收入增加」平均只被买到 0.25/3、行刷新 0.03/1，等于不存在；
+		2 张/包后变成 1.59/3 与 0.53/1，而毕业局数不变（都是 29，65% 档）。
+	</div>
+
+	<!-- ============================================================ 5 -->
+	<h2>五、一次局终结算怎么走</h2>
+	<div class="flow">
+		<div class="step"><b>1 算 XP</b><span>胜 1 / 败 0.25；按表现分档 ×2 / ×1 / ×0.5</span></div>
+		<div class="step"><b>2 过门槛</b><span>need(n)=1+⌊0.5(n−1)⌋；跨几个门槛给几次拾取</span></div>
+		<div class="step"><b>3 一行 K=3</b><span>金包(q) → 定向包(p=0.75) → 纯混合；meta 按 10%/槽插位（G8 起 K=4）</span></div>
+		<div class="step"><b>4 开包</b><span>卡背堆 = 容量；摊开 → 逐张翻 → 全翻后 [确认]</span></div>
+		<div class="step"><b>5 下一拾取</b><span>重新 roll 一行；直到本局拾取用尽</span></div>
+		<div class="step"><b>6 收尾</b><span>最后一个 [确认] → ResetRun → 同一次商店访问继续正常货架</span></div>
+	</div>
+	<p class="meta-line" style="margin-top:10px">
+		门槛序列前几档：1, 2, 4, 6, 9, 12, 16, 20, 25 …（slope 0.5）。卡池 81 张按容量 2/2/2/2/2/3… 约 29 个卡包格抽干。
+	</p>
+	<div class="callout">
+		<b>口径待确认（12-13 发现；用户裁定「毕业基线先不定」）</b>：总案 §6.2 写「256 XP 跨 31 格 = 29 包 + 2 次经验增益购」，
+		但这 31 格里<b>没有给定向增强的 2 次购买留格</b>，而 S5 明确规定定向增强每次也占一次拾取。按 33 格算，所需 XP 从 256 涨到 289（+2 局量级）；
+		同一原因，32 / 24 / 19 是在「只算经验购」的模拟器里跑出来的，含定向购约 +3 局。本页不自行改数。
+	</div>
+
+	<!-- ============================================================ 6 -->
+	<h2>六、关键数字</h2>
+	<div class="kv">
+		<div><em>可抽池（U+R）</em><strong>81</strong></div>
+		<div><em>默认开放（Common）</em><strong>32</strong></div>
+		<div><em>定向包种类</em><strong>10</strong></div>
+		<div><em>定向基础概率 p</em><strong>0.75</strong></div>
+		<div><em>金包出现率 q</em><strong>0.13</strong></div>
+		<div><em>meta 占位</em><strong>10%/槽</strong></div>
+		<div><em>meta 名册</em><strong>14 格 / 7 包</strong></div>
+		<div><em>毕业中位（待定口径）</em><strong>32 / 24 / 19</strong></div>
+		<div><em>无包局占比</em><strong>31 / 19 / 11%</strong></div>
+		<div><em>包容量</em><strong>2 → 3</strong></div>
+		<div><em>授予位 / 升级位</em><strong>2 → 3 → 4</strong></div>
+		<div><em>两条上限</em><strong>10 → 14</strong></div>
+	</div>
+
+	<h2>七、还没定的（开工前要拍）</h2>
+	<ol>
+		<li><b>毕业基线</b>：31 格 / 33 格口径未定，32·24·19 暂不作为定数（见第五节提示）。</li>
+		<li><b>各档数值</b>：HP +2/档、资金 +2/档、收入 +1/档是建议值——已按可调数据出货，第一轮 Play 后按体感调。</li>
+		<li><b>meta 池是否与定向增强抢位</b>：现在池内优先级是 经验 → 定向 → HP → 资金 → 收入 → 刷新；如需别的顺序要显式写。</li>
+		<li><b>对手转强</b>：已搁置（服务端无 MMR 轴可挂，仍按 session 随机抽样）。</li>
+		<li><b>金包</b>：q = 0.13 只是建议起点，仍可调；G2 已定。</li>
+		<li><b>Miro 转场图</b>：仍画着已退役的 +2H 结算页，待同步。</li>
+	</ol>
+
+	<footer>
+		生成 2026-12-13（rev.3，含当日第三批判定）· 纯静态展示页（无外链、无脚本）· 数值来自上述两份文档的当前文本；
+		只要文档没同步，本页就会过期 —— 改文档时请一并更新此页。<br>
+		未实施清单：<code>ShopSettleMode</code> / <code>MetaRollService</code> / <code>RngChannel.Meta</code> /
+		<code>player_unlocks</code> / <code>player_meta</code> / <code>player_xp</code> / 商店解锁池过滤 —— 引擎与 server 里均不存在。
+	</footer>
+
+</div>
+</body>
+</html>

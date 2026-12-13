@@ -1,5 +1,10 @@
 # Outer Loop & Meta Progression - Design of Record
 
+> **ARCHIVED 2026-12-13 - not normative.** The current, single-source design lives in
+> `docs/OuterLoop_Design_Of_Record.md`. This file is the historical record as of the 2026-12-13
+> archive point (revision logs intact, superseded mechanics included). Do not implement from it.
+
+
 > Status: design of record, not implemented. Supersedes the 2026-11-28 Chinese draft (same file).
 > Revision 2026-12-05 (user rulings; the second pass supersedes the first): every Common is default-open
 > again (pull pool 81); 10 directed pack kinds appear through a FIXED unlock at G1 (base probability
@@ -24,6 +29,13 @@
 > the win multiplier reads the purchase count, never a calendar cut): graduation medians 32 / 24 / 19
 > (55% tier +1; 65/75% unchanged); no-pack run-ends 19% unchanged at 65% (mid-window zero-pack
 > 22% -> 19%). Same instrument, see 6.2 and 17.
+> Revision 2026-12-13 (meta-card roster SETTLED; docs only, nothing implemented): the roster is
+> IN-RUN only and a meta offer is the 升级 pack (two upgrade cards, standard flip flow) - XP x2,
+> directed upgrade x2,
+> starting HP+ x3, starting funds+ x3, income+ x3, offer-row refresh x1 (14 slots / 7 packs), all caps
+> as tunable data. The post-graduation sink was proposed and DELETED the same day; ceiling rungs 13/14
+> stay fixed (G10/G20); K 3->4 is a fixed G8 unlock; upgrade slots mirror the deck curve (8). Whole
+> roster: +7 / +3 / +2 runs at 55 / 65 / 75%.
 > Sources: Miro "outer loop" frame reasoning chain; 2026-11-27/29 design iterations with Monte Carlo validation
 > (script now in-repo: `tools/outer_loop_sim.py`, pool spec `tools/outputs/outer_loop_pool_spec.json`).
 > Adversarial review 2026-11-29 (glm-reviewer): 4x P1 / 10x P2 / 3x P3 findings - all addressed in this revision.
@@ -71,7 +83,9 @@
 - **Picks are earned, not scheduled**: a run-end grants one pick per XP threshold the run's results cross
   (6.2), so graduation is a distribution. First-pass model (15.2): median 28 runs at a 60% combat win
   rate (p10-p90 = 25-31), 35 at 50%, 24 at 70%.
-- A meta purchase costs a pick (8): about +1 run early, +1 to +3 runs at end-game pace (15.2).
+- A meta purchase costs a pick (8). The aggregate is cheap because the supply cadence caps how
+  many are ever offered: the full 14-slot in-run roster measures +7 / +3 / +2 runs at 55 / 65 /
+  75% (8).
 - After graduation all packs retire; pool growth via content versions is the only continuation
   (+15-20 cards per set; re-tune the XP curve with each set).
 
@@ -85,10 +99,10 @@ The directed pool P is the only thing that distinguishes pack kinds. Packs conta
 | Family pack, 4 kinds | every non-Common card carrying the lane's family tag(s) | ReviveAwaken 23 (18/5), BelieverExile 14 (8/6), Curse 19 (14/5), Grave 18 (14/4) | lanes are unions: 复活∪苏醒, 信徒∪放逐, 诅咒, 埋葬 (14) |
 | Mechanic pack, 5 kinds | every non-Common COMBAT card carrying the tag | 遗言 7 (3/4), 强化 8 (5/3), 强化反应 4 (3/1), 多次攻击 5 (3/2), 被动 17 (9/8) | utility cards are never members of the 被动 pack |
 | Utility pack, 1 kind | the 11 non-Common utility cards | 11 | supersedes "utilities ride mixed slots only" |
-| Enemy-deck pack | saved deck's cardTypeIDs (see 9) | - | from G8, once a deck is saved (saving from G1) |
+| Enemy-deck pack | saved deck's cardTypeIDs (see 9) | - | DEFERRED beyond v1 (2026-12-13; was: from G8, once a deck is saved) |
 | Gold pack | every unowned Rare (wildcard, not lane-bound) | - | directed slot guaranteed one Rare; normal capacity; live from G2 (6.1); retires when all Rares owned |
 | Pure-mixed pack | none | - | the baseline offer |
-| Meta card | - (no cards) | - | one face-up card, see 8 |
+| Meta pack (升级) | two upgrades from the roster (8) | - | a pack kind like any other: face-down stack of 2, same flip ritual, see 8 |
 
 Rules and corollaries:
 
@@ -105,11 +119,12 @@ Rules and corollaries:
    dedupe against its own draft), and the picks of one run-end never share a card: each pack is
    materialized at claim time against the then-current unowned set.
 5. Adding a future pack type = defining one new P (e.g. expansion-set pool). Nothing else changes.
-6. **Grammar (2026-12-05 second pass; 2026-12-05/06 review pass)**: every pick rolls a fresh row of K=3
+6. **Grammar (2026-12-05 second pass; 2026-12-05/06 review pass; K=4 from G8, 2026-12-13)**: every pick rolls a fresh row of K=3
    offers (proposed). Each offer is a GOLD PACK with probability q, else a directed pack with probability
    p, else a pure-mixed pack; a directed offer rolls its kind uniformly among the 10 kinds that still
    hold unowned cards, at most one pack of a kind per row (gold included). **p = 0.75 from G1** (no
-   pure-mixed-only lead-in); **q goes live at G2** (5), proposed 0.10-0.15. There is no standing pack.
+   pure-mixed-only lead-in); **q goes live at G2** (5) at **q = 0.13** (SETTLED 2026-12-13; knob).
+   There is no standing pack.
    The pack shows its kind; the player picks a lane by picking the pack - the settle page offers no lane
    switching.
 7. **p is GLOBAL**: the meta upgrade (8) raises it by +0.125 per purchase, capped at 1.0 (two purchases
@@ -130,7 +145,7 @@ Gold is now a standalone pack KIND:
   pack per offer row (the same-kind rule, 4.6).
 - **Semantics split**: gold pack = rarity accelerator (fast, wildcard); directed packs = lane progress
   (targeted, natural rarity); pure-mixed = filler. None competes for the others' definition.
-- **Single knob**: the per-offer appearance probability q (proposed 0.10-0.15) is the only Rare
+- **Single knob**: the per-offer appearance probability q (SETTLED at 0.13, 2026-12-13) is the only Rare
   throttle. q ~= 0.13 reproduces the old g x p_gold front-load (~11 career Rares ahead of the natural
   stream). q is global and NOT purchasable - the meta upgrade raises p, not q (4.7).
 - Presentation: ✦✦✦ on the gold pack only; plain directed packs carry their kind name without a rarity
@@ -153,10 +168,10 @@ count whatever their results. Pack-related growth moved to the XP bar (6.2).
 | Games | Unlock |
 |---|---|
 | G1 | **Fixed directed unlock**: the 10 directed pack kinds go live at p = 0.75 - the first settle page already offers directed packs |
-| G2 | **Gold pack goes live** (5) - proposed rung, tunable |
+| G2 | **Gold pack goes live** (5) at q = 0.13 (SETTLED 2026-12-13; knob) |
 | G4 | 3rd deck slot granted + deck-size ceiling 11 |
 | G6 | Deck-size ceiling 12 (pack size 3 moved to the XP bar, 6.2) |
-| G8 | 4th deck slot granted + **enemy-deck packs** (once a deck is saved; saving is available from G1) |
+| G8 | 4th deck slot granted + **offer row K 3 -> 4** (2026-12-13) |
 | G10 | Ceiling 13 |
 | G20 | Ceiling 14 (the double pick was removed 2026-12-05 - picks are XP-driven) |
 | ~G28 | Graduation (state, not an unlock; median of 15.2) |
@@ -214,7 +229,8 @@ count whatever their results. Pack-related growth moved to the XP bar (6.2).
   milestones): G1-3 = 4 battles / target 2 wins; G4-7 = 7 / 4; G8+ = 10 / 6. Targets scale with the
   battle count (user principle: 4 battles -> target 2) so the early tier is gentler AND reaches its
   overflow zone (target+2 = 4 wins = a perfect early run) instead of being permanently half-rate.
-- **Escalation (endless pulled forward)**: once the target win lands, opponent strength ramps -10
+- **Escalation (endless pulled forward)** - SHELVED 2026-12-13 (no MMR axis on the server yet;
+  revisit with matching): once the target win lands, opponent strength ramps -10
   points per battle (floor 20%) for the remainder of the run. XP is NOT multiplied past the target -
   the escalation is a difficulty curve, self-limiting overflow. The old endless [继续] offer and its
   voluntary-stop requirement are superseded: with a fixed length there is no stop decision and no trap.
@@ -229,13 +245,24 @@ count whatever their results. Pack-related growth moved to the XP bar (6.2).
 
 ## 7. Deck-Size Curve (in-run)
 
-- Start: **2 deck slots**; granted slots at G4 (->3) and G8 (->4); ceiling starts at **10** and rises to 14
-  via the ladder (G4/G6/G8->11/12/13, G20->14). Slot grants and ceiling raises are separate knobs.
+- Start: **2 deck slots**; granted slots at G4 (->3) and G8 (->4) - both FIXED unlocks. Ceiling
+  starts at **10** and rises on the fixed ladder: G4 -> 11, G6 -> 12, G10 -> 13, G20 -> 14. Slot
+  grants and ceiling raises stay separate knobs; nothing in this curve is purchasable (the 2026-12-13
+  attempt to move 13/14 into the meta sink was REVERTED the same day by the user).
+  Today's engine values (the delta v1 has to close, verified 2026-12-13): `PlayerDeckSizeRef`
+  starts at **3** (`valueOg` 3), `deckSizeGrowthPerStep` adds **+1 per session** free, and
+  `MaxDeckSizeRef` caps at **12** - so v1 shrinks the start 3 -> 2, zeroes the per-session growth
+  and moves the ceiling onto the 10 -> 14 ladder.
+  (Doc mismatch fixed here: the old sentence put the 13 rung at G8, the ladder table at G10.)
 - **Prerequisite implementation items**: the starter deck must shrink from 3x ZOMBIE to 2 cards
   (`PlayerDefaultDeckRef` - 3 occupying slots at a 2-slot cap would deadlock the first shop), and the
   per-session free growth must be zeroed (`deckSizeGrowthPerStep` / `sessionsPerDeckSizeStep` in
   `ComputeDeckSize` - slot growth moves to milestones; leaving it on would re-create the "free slots"
   channel this design removes).
+- **Upgrade slots mirror this curve exactly** (user ruling 2026-12-13): `upgradeCap` starts at **2**,
+  +1 at G4 (->3) and G8 (->4); `upgradeCapGrowthPerStep` goes to **0**; `maxUpgradeSlots` rides the
+  same ceiling ladder as `maxDeckSize` (G4/G6/G10/G20 -> 11/12/13/14). Today: cap 3, +1/session
+  free, ceiling 12 - so the same three deltas (start, free growth, ladder) apply to both axes.
 - The ceiling is the unlock axis; filling slots still costs in-run money (meter-card pipeline untouched) -
   non-buyers simply stay at their granted slots.
 - In-run retuning required (does not affect outer-loop math): shop economy absorption (2-4 fewer purchases
@@ -247,18 +274,39 @@ count whatever their results. Pack-related growth moved to the XP bar (6.2).
 
 ## 8. Meta Cards (functional side-grades)
 
-- A meta card is **ONE face-up card** in the offer row. It shows what it does; the player takes it or
-  leaves it (ruling 2026-12-05). Taking it costs the pick (no cards) and runs the same open flow as a
-  pack, without the flip animation.
-- Each purchase costs a card pick: about +1 run early, +1 to +3 runs at end-game pace (15.2).
-- v1 entries:
-  - **Global directed upgrade**: +0.125 to every offer's directed probability, capped at 1.0 (two
-    purchases from the base 0.75, 4.7). Always useful - there is no pack-specific target to decline.
-  - **XP gain** (tiered, values TBD): raises the XP a run grants (6.2).
-  - Offer-row refresh; starting/max HP+ (base `hpMaxOg` 25, +2/session in-run growth, +8 per
-    SYSTEM_INCREASE_HP_MAX - tier values TBD against 25, keep linear and capped, e.g. 2 tiers);
-    starting funds+; starting-card option (blocked on starter-pool content, see 16); offer row K 3->4;
-    battle replay theater (10); extra saved-deck slots (9).
+- Meta is a PACK KIND like any other (user ruling 2026-12-13, superseding the face-up single card):
+  the 升级 pack sits in an offer slot as a normal face-down card-back stack of 2, is opened with the
+  same spread-and-flip ritual (every card flipped before [确认]), and its two card faces show the
+  upgrades granted. Taking it consumes the pick and applies both effects immediately instead of
+  adding cards to the deck - the ONLY behavioural difference, not a UX one. When one purchase of the
+  roster remains, the pack degrades to a single card.
+- Supply: the ONLY way an upgrade enters a run is by taking a pick away from cards. Cadence SETTLED
+  12-11 at 10%/slot = 27.1%/row at K=3; from G8 the row is K=4 (34.4%). The pool opens strictly after
+  the run-10 settle (run > 10).
+- Roster - IN-RUN ONLY; the post-graduation sink was DELETED 2026-12-13 (user), and every cap ships as
+  TUNABLE DATA (a config asset), never hardcoded:
+  - XP gain [2]: +50% win XP each (1 -> 1.5 -> 2); #1 is offered ONCE at the run-10 settle (extra 4th
+    slot on the first pick row), #2 comes from the pool; the multiplier reads the purchase count,
+    never a calendar cut.
+  - Directed upgrade [2]: +0.125 offer directed probability each, cap 1.0 (base 0.75).
+  - Starting HP+ [3]: +2 max HP each - ADDITIVE INPUT to `UtilityShopBonus.ComputeHpMax` (the shop
+    recomputes hpMax on enter/buy/sell, so a one-shot write is overwritten).
+  - Starting funds+ [3]: +2 purse each, applied after `purseRef.ResetToDefault()`.
+  - Income+ [3]: +1 to the per-shop payday each (`ComputePayday` input; base `PayCheckRef` 12, which
+    already grows +2/session from `incomeGrowthPerStep`).
+  - Offer-row refresh [1]: re-roll the current row AND re-persist it (`open_id` revision) - a row is
+    rolled once at settlement, so an unpersisted refresh would replay differently.
+- Why no post-graduation pool: a purchase always costs a pick, and picks are the only card source, so
+  in-run upgrades delay graduation - that delay was the sink's whole reason to exist. With 2-card
+  packs the whole roster fits the same budget while staying visible for the whole progression, so the
+  sink was dropped (post-graduation picks now have no meta target; accepted).
+- Measured (economy demo core, per-trial seeds, medians at 55/65/75%): 14 slots = 7 packs read
+  **42 / 29 / 22** runs against **35 / 26 / 20** for the XP+directed pair alone (+7 / +3 / +2). At 65%
+  the average player buys HP 2.66 / funds 2.36 / income 1.59 / refresh 0.53 of their caps; the sim
+  clamps the row hit at 27.1% throughout, so G8's K=4 makes the real numbers slightly better.
+- Watch: HP+ / funds+ / income+ are permanent power over the matching anchor (13) - the matching pulls
+  the win rate back to target, so treat them as comfort, not progression. The sim cannot see that
+  feedback (fixed p), so the true graduation cost is lower than the numbers above.
 - Naming rule: account-level stats vs in-run same-effect utilities must not share names (account =
   "starting HP max", in-run card = "this run's HP max" - `IncreaseHpMax` already exists as a card).
 - **Implementation hook (corrected after review)**: account upgrades must be additive inputs into
@@ -271,6 +319,9 @@ count whatever their results. Pack-related growth moved to the XP bar (6.2).
 - Deferred (art-heavy): card backs, art variants (pipeline exists), titles, ghost plate decorations.
 
 ## 9. Saved Enemy Decks -> Enemy-Deck Packs
+
+> OUT OF THIS PHASE (user ruling 2026-12-13): the whole section is deferred - no save button, no
+> enemy-deck pack, no saved-deck slots in v1. Kept for the record and for the return pass.
 
 - Save: after any combat, the player may save the enemy deck (available from G1); 1 slot free, meta packs
   add slots (+1/+2).
@@ -491,7 +542,7 @@ player hunts the ReviveAwaken pack.
 3. Shop economy + fatigue/overtime rescale after the deck-size curve lands (7).
 4. MMR simulation before implementation: band shapes at target_winrate 60 vs 70, entry/placement
    convergence, favored/challenge slot effects on actual winrate (13).
-5. Enemy-deck pack calibration sim (rare-concentration caveat, 9).
+5. DEFERRED beyond v1 (2026-12-13): enemy-deck pack calibration sim (rare-concentration caveat, 9).
 6. `tools/check_consistency` pass on the 3+3 card drift (14).
 7. Starter-pool content prerequisite: `StartingDeckPoolRef.deck` is EMPTY - "starting-card option" meta
    content is blocked on designing that pool (8).
@@ -563,8 +614,8 @@ player hunts the ReviveAwaken pack.
 3. Directed packs appear through a FIXED unlock (the G2 rung returns); the base probability is 0.75.
 4. Meta upgrades are GLOBAL (+0.125 per purchase, cap 1.0); per-pack and random-target upgrades
    were dropped.
-5. A meta card is one FACE-UP card - no flip; taking it runs the pack flow without the flip
-   animation.
+5. A meta card is one FACE-UP card - no flip; taking it runs the pack flow without the flip -
+   SUPERSEDED 2026-12-13 (the meta offer is the face-down 升级 pack with the standard flip flow).
 6. The G20 double pick is removed. Picks are granted by an XP bar: wins give XP (different before /
    after the 6th win), each threshold crossed grants a pick at that run end, thresholds grow, and
    a meta card raises XP gain.
@@ -615,3 +666,32 @@ player hunts the ReviveAwaken pack.
    curve, escalation strength, graded XP); early-stop / endless / the bonus-roll alternative live in a
    collapsed contrast section, and the doc-parity config (flat 6/3 + tilt 0 + grading off) reproduces
    the 15.2 headline numbers.
+
+### 2026-12-13 rulings
+
+1. Saved enemy decks are OUT OF THIS PHASE (user): the save button, the enemy-deck pack and the
+   saved-deck slots all leave v1; section 9 is deferred whole.
+2. Meta roster tiers (in-run / post-graduation sink / out-of-v1) were a PLAN-SIDE PROPOSAL at this
+   pass - SUPERSEDED by the third pass below (in-run only, 2-card packs, 14 slots).
+
+### 2026-12-13 rulings (second pass)
+
+1. Ceiling rungs 13 / 14 return to the FIXED ladder (G10 / G20) - the same-day sink move is reverted.
+2. Gold pack: live at G2, q = 0.13, slot button reads ✦✦✦ (the mark IS the contains-a-Rare
+   contract); both stay knobs.
+3. Meta caps: recommended values ship as TUNABLE DATA (config asset), never hardcoded.
+4. Graduation baseline: LEFT OPEN (the 31-vs-33 grant-slot gap, plan open item 15).
+5. Post-target opponent escalation: SHELVED until matching exists.
+
+### 2026-12-13 rulings (third pass - meta roster final)
+
+1. The post-graduation sink is DELETED: every meta upgrade is IN-RUN (8).
+2. A meta offer is the 升级 PACK: a FACE-DOWN stack of two upgrade cards with the standard spread /
+   degrades to one card.
+3. Roster: XP gain x2, directed upgrade x2, starting HP+ x3 (+2 each), starting funds+ x3 (+2 each),
+   income+ x3 (+1 per-shop payday each), offer-row refresh x1 - 14 slots / 7 packs.
+4. Row width K 3 -> 4 is a fixed unlock at G8.
+5. Upgrade slots mirror the deck curve: start 2, +1 at G4/G8, free per-session growth zeroed,
+   ceiling ladder G4/G6/G10/G20 -> 11/12/13/14.
+6. Cost of the whole roster: +7 / +3 / +2 runs at 55 / 65 / 75% (fixed-p sim; the HP/funds/income
+   win-rate feedback is not modeled, so the true cost is lower).
