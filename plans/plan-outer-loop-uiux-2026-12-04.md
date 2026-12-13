@@ -29,17 +29,17 @@ Transitions:
 | From -> To | Trigger | Motion |
 |---|---|---|
 | 商店 -> 战斗 | 离开商店 | push up 1 page (existing ShopToCombat / selection leg1+leg2) |
-| 战斗(终局) -> 商店(结算模式) | terminal popup [查看结算] pressed, after the FIXED battle count played out (economy doc 6.3: 4/7/10 battles) | push down 1 page on the EXISTING ResultToShop leg; the landing shop enters settle mode instead of generating the shelf |
-| 战斗(非终局) -> 商店 | 单场结算弹窗 [继续] | push down 1 page (existing ResultToShop direction) |
+| 战斗(终局) -> 商店(结算模式) | terminal Result page [查看结算] pressed, after the FIXED battle count played out (economy doc 6.3: 4/7/10 battles) | push down 1 page on the EXISTING ResultToShop leg; the landing shop enters settle mode instead of generating the shelf |
+| 战斗(非终局) -> 商店 | Result page [继续] button | push down 1 page (existing ResultToShop direction) |
 | 商店(结算模式) -> 商店(正常) | [确认] of the LAST pick (every card flipped), or the single [确认] of a no-pack run-end | NO camera move: `ResetRun` fires, the shelf is generated from the new unlocked set (S4 chips recompute) and the SAME visit continues as the normal shop; 离开商店 is dimmed + denial-once-per-enter until this point |
 
 - Entries (no main page): new account -> 教程战斗 -> 商店 (`TutorialManager.IsTutorialActive`,
   unchanged); old account -> 商店 directly (boot lands on shop, unchanged).
-- Per-combat settlement = popup over the combat page, no camera move. The Result PHASE stays in
-  the engine; only its presentation upgrades (S2). The run's LAST battle renders the popup's
-  TERMINAL VARIANT - same shell (per-card stats), the button reads 查看结算 and its
-  press triggers the settle-mode row above (12-11 ruling; supersedes the retired
-  "never shows the popup" wording).
+- Per-combat settlement = the Result PAGE over the combat page, no camera move. The Result PHASE
+  stays in the engine; only its presentation upgrades (S2). Form settled 2026-12-13 (user ruling):
+  the 12-13 full-page chart page is KEPT and gains an explicit advance button - there is no popup.
+  The run's LAST battle renders the same page with the button reading 查看结算; its press runs the
+  settle-mode row above (E wires the mode behind that same callback).
 - 设置弹窗: opened by ❚❚ (`ShopHudBinder.ActionKey.Options`, currently a placeholder log) or ESC
   from any loop page. Items: 音量 / 全屏窗口 / 图鉴 / 弃局确认 / 退出游戏确认 (S3).
 - ALL returns are natural downward pushes - the loop-seam (cover + teleport) is cancelled; the
@@ -187,13 +187,21 @@ Transitions:
   invariant (each granted pick is consumed exactly once per concluded run) holds in BOTH paths -
   the UI path merely surfaces the same grants.
 
-### S2 - 单场结算弹窗 (Result popup)
+### S2 - 单场结算页 (Result page + explicit advance button; 2026-12-13)
 
 - Result phase keeps its bookkeeping untouched (`PhaseManager` outcome resolution, stats commit,
-  uploads all stay). Presentation change only: the `resultInfoDisplay` text block becomes a
-  proper popup panel on the combat page (own small canvas per the `ResultStatsPanel` pattern, or
-  a framed overlay on the existing result canvas - decided at implementation, either way
-  camera never moves).
+  uploads all stay). Presentation form SETTLED 2026-12-13 (user ruling): the 12-13 full-page chart
+  page (`ResultStatsPanel`: hero band + per-card charts + tabs) is KEPT; S2 adds the explicit
+  advance control and the terminal wording. The 12-04 "popup" wording and the 12-05/06
+  "text block" wording are both superseded by this page - there is no popup.
+- `ResultAdvanceButton` (runtime uGUI, page-owned through `ResultStatsPanel.BuildAdvanceButton`):
+  a bottom-centre pill under the chart card, label 继续 / terminal run-end 查看结算; it reuses
+  `ResultPillButton` (the tab physics) and arms after `advanceButtonArmDelay` (0.25 s) so the click
+  that ended the combat cannot dismiss the page. Layout knobs (fractions of page height) live on
+  `ResultStatsPanelLayoutV2`.
+- Advance gate: with the driver available a bare click NEVER advances - only the button or
+  Space/autoSpace (`ShouldAdvanceFromResultViaButton`). The terminal button's press runs the normal
+  advance today; E arms the settle mode behind the same callback.
 - Contents: WIN/LOSE + Rounds + battle wins so far vs the run's win target (12-08: the fixed battle
   count removed hearts), the per-card stats panel (`ResultStatsPanel` unchanged), and an explicit
   [继续] button - advancing requires the button (ESC opens settings instead; no any-click advance).
@@ -416,10 +424,17 @@ C - server state - DONE 2026-12-13:
 - Client side of the seam is NOT wired yet: the outbox sender + the local mirror land with the
   settle mode (E). The server accepts the payload today.
 
-D - S2 result popup (smallest UI, and E's entry): the single-battle popup that replaces the any-click
-advance, plus the TERMINAL VARIANT ([查看结算]) whose press starts the ResultToShop travel. 存敌卡组
-is OUT (economy doc 9). Exit: `ResultPopupTests` green (advance only via [继续]; the terminal variant
-routes into the settle path; bypass keeps the legacy hard cut and auto-advance).
+D - S2 result page advance button - DONE 2026-12-13 (form re-ruled: KEEP the full-page chart, add the
+button; no popup):
+- `ResultAdvanceButton` runtime pill (reuses `ResultPillButton`) built by
+  `ResultStatsPanel.BuildAdvanceButton` on the page root: bottom-centre, 继续 / terminal 查看结算,
+  arms after 0.25 s. Layout knobs on `ResultStatsPanelLayoutV2`.
+- `PhaseManager`: builds the button only when `PhaseTransitionDriver.Available`; the normal gate is
+  Space/autoSpace/button (`ShouldAdvanceFromResultViaButton`) - a bare click never advances. Bypass
+  builds no button and keeps the legacy gate verbatim.
+- The terminal press runs the normal advance today; E arms the settle mode behind the same callback.
+- Evidence: `ResultAdvanceButtonTests` (6) + the existing Result chart suites unchanged; full EditMode
+  1063 = 1062 passed / 0 failed / 1 skipped.
 
 E - S1 settle mode (the main UI): `SettlePackStack.prefab` + `ShopSettleMode.cs` (ShopManager child
 component): activation/gating (`IsRunEnded` + flag, deferred `ResetRun`), shelf suppression and
@@ -434,7 +449,7 @@ then the collection view (lane progress / unlocked grid; replay = v2; saved deck
 ## 5. EditMode Test Plan
 
 - Which step owns which suite: P0 `RunShapeTests` · A `MetaRollServiceTests` + `MetaRosterTests` ·
-  B `ShopUnlockFilterTests` + `ShopChipsRecomputeTests` · D `ResultPopupTests` ·
+  B `ShopUnlockFilterTests` + `ShopChipsRecomputeTests` · D `ResultAdvanceButtonTests` ·
   E `ShopSettleModeTests` · F `SettingsModalTests`. The bypass matrix runs with A and again with E.
 - `RunShapeTests` (P0): a run ends after 4 / 7 / 10 battles at G1-3 / G4-7 / G8+; the target win
   count drives grading only; hearts no longer end a run; abandoned runs still close.
@@ -477,9 +492,9 @@ then the collection view (lane progress / unlocked grid; replay = v2; saved deck
   Block/Unblock pairing (NOT `CombatManager.BlockInput` - shop buttons never consult it).
 - `SettingsModalTests`: ESC toggle; abandon closes the journal + resets to shop; quit confirm;
   volume/fullscreen persist to PlayerPrefs.
-- `ResultPopupTests`: non-terminal advance only via [继续]; terminal variant (12-11) shows
-  查看结算 and its press advances into the settle path (cfg on, non-bypass); bypass keeps the
-  legacy popup hard cut.
+- `ResultAdvanceButtonTests` (D): labels 继续 / 查看结算; the arm delay swallows an early press;
+  the press fires the advance callback; Clear removes the pill with the page; placement is
+  bottom-centre. The terminal press routing into the settle path is asserted with E.
 - `ShopChipsRecomputeTests`: percentages computed from 解锁池∩全池 on a fixed fixture.
 - `MetaRosterTests` (2026-12-13): roster caps (14 slots, 2 cards per pack, a lone remainder degrades
   to 1); pool opens after run 10 and there is no post-graduation phase; HP+ / funds+ / income+

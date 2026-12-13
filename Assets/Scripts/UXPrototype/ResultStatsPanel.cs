@@ -241,6 +241,16 @@ public class ResultStatsPanel : MonoBehaviour
 		_pageContentRect.sizeDelta = new Vector2(_pageCardW, used);
 	}
 
+	/// <summary>
+	/// S2 (plan D1): build the explicit advance control on THIS page's root, so Clear() removes it with
+	/// the rest of the page. PhaseManager supplies the callback (the normal Result->Shop path).
+	/// </summary>
+	public ResultAdvanceButton BuildAdvanceButton(ResultStatsPanelLayoutV2 layout, bool terminal, Action onPress)
+	{
+		if (_root == null) return null;
+		return ResultAdvanceButton.Build(_root, layout, terminal, onPress);
+	}
+
 	private void ShowPageCard(int index)
 	{
 		// Guard: ResultChartTabs.Create fires SetActiveTab(0) during BuildChartPage, before any
@@ -309,4 +319,11 @@ public class ResultStatsPanelLayoutV2
 	[Header("Chart Tuning")]
 	public int heroMaxTicks = 4;
 	public int cardMaxTicks = 5;
+
+	[Header("Advance Button (plan S2; fractions of page height)")]
+	[Range(0.03f, 0.10f)] public float advanceButtonHeightFraction = 0.052f;
+	[Range(0.10f, 0.40f)] public float advanceButtonWidthFraction = 0.20f;
+	[Range(0f, 0.08f)] public float advanceButtonBottomFraction = 0.018f;
+	[Tooltip("Seconds before the advance button accepts a press - swallows the click that ended the combat.")]
+	[Range(0f, 0.8f)] public float advanceButtonArmDelay = 0.25f;
 }

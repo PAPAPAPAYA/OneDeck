@@ -130,14 +130,23 @@ public class PhaseManager : MonoBehaviour
 	public ResultStatsPanelLayoutV2 resultStatsPanelLayoutV2 = new ResultStatsPanelLayoutV2();
 	/// <summary>Outcome resolved at the settlement point, fed to the chart page's hero band (plan §4.2).</summary>
 	private CombatOutcome _lastCombatOutcome = CombatOutcome.Loss;
+	/// <summary>Victory bounty of the picked slate slot (paid only on a win).</summary>
+	private int _lastCombatBounty;
+	/// <summary>Picked slate slot (0 favored, 1 challenge); -1 when the select page was bypassed.</summary>
+	private int _lastCombatPickSlot = -1;
+	/// <summary>The slate's target rating at the pick (0 = no slate/rating); match-report telemetry.</summary>
+	private int _lastCombatTargetRating;
+	/// <summary>The offered slate's deck ids; match-report telemetry.</summary>
+	private List<int> _lastCombatOfferedDeckIds = new List<int>();
 
 	private void OnEnable()
 	{
 		_isRunEnded = false;
 		_endMessage = "";
 		InvokeOnGameStartEvent();
-		// Async-PvP: scene start counts as run start - per-run ghost dedup resets + prefetch (plan §2.4)
-		OpponentDeckCache.OnRunStarted();
+		// Async-PvP: scene start counts as run start - per-run ghost dedup resets + prefetch (plan §2.4);
+		// the prefetch depth is the run tier's battle count (plan-pvp-strength-matching-2026-12-13 S0).
+		OpponentDeckCache.OnRunStarted(BattlesForRun() - 1);
 		UploadOutbox.Flush();
 		// Async-PvP: open the run journal (recovers any unfinished previous run, plan §2.6)
 		RunRecorder.StartRun();
@@ -186,8 +195,9 @@ public class PhaseManager : MonoBehaviour
 			// ShopHudBinder button path for the legacy trigger; 0 candidates falls through.
 			int selectSession = sessionNum != null ? sessionNum.value : 0;
 			System.Collections.Generic.List<OpponentDeckEntry> selectCandidates;
-			if (OpponentSelectPage.TryPeekForSession(selectSession, out selectCandidates)
-				&& PhaseTransitionDriver.RequestShopToSelection(this, selectCandidates))
+			System.Collections.Generic.List<int> selectBounties;
+			if (OpponentSelectPage.TryPeekForSession(selectSession, BattlesForRun(), out selectCandidates, out selectBounties)
+				&& PhaseTransitionDriver.RequestShopToSelection(this, selectCandidates, selectBounties))
 			{
 				return;
 			}
@@ -221,6 +231,12 @@ public class PhaseManager : MonoBehaviour
 			bool forcedLatchLive = CombatManager.Me != null && CombatManager.Me.TryGetForcedConclusion(out forcedConclusion);
 			CombatOutcome outcome = CombatOutcomeResolver.Resolve(playerStatusRef.hp, enemyStatusRef.hp, forcedLatchLive);
 			_lastCombatOutcome = outcome; // cached for the Result chart page's hero band (plan §4.2)
+			// Slate payout (plan-pvp-strength-matching-2026-12-13 §3.5): consume the pick's
+			// bounty/slot once per combat; only a win pays it (R1).
+			_lastCombatBounty = OpponentDeckCache.TakePendingBounty();
+			_lastCombatPickSlot = OpponentDeckCache.TakePendingPickSlot();
+			_lastCombatTargetRating = OpponentDeckCache.TakePendingTargetRating();
+			_lastCombatOfferedDeckIds = OpponentDeckCache.TakePendingOfferedDeckIds();
 			if (outcome == CombatOutcome.Abnormal)
 			{
 				// Unreachable by construction (the only combatFinished writers are the HP check and
@@ -245,6 +261,8 @@ public class PhaseManager : MonoBehaviour
 			{
 				_resultText = "WIN";
 				wins.value++;
+				// Victory-only slate bounty (R1): the pick's gold lands before the next shop.
+				if (_lastCombatBounty > 0 && purseRef != null) purseRef.value += _lastCombatBounty;
 				DeckTester.me.deckAWins++;
 				DeckTester.me.currentSessionAmount++;
 				DeckTester.me.deckAHPs.Add(CombatManager.Me.ownerPlayerStatusRef.hp);
@@ -325,19 +343,16 @@ public class PhaseManager : MonoBehaviour
 		else if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Result)
 		{
 			ShowResult();
-			// P0 (plan §4.1): the bare mouse press below used to advance Result→Shop the frame a
-			// tab/scale pill was pressed, killing the page before Button.onClick (mouse-up) could
-			// ever fire. Pointer-over-interactive-UI blocks the advance; Space/autoSpace and
-			// clicks over raycast-off page areas still advance (ruling ⑪ default).
+			// S2: with the driver available the page owns an explicit [继续]/[查看结算] button and a
+			// bare click never advances (Space/autoSpace stay for automation). Bypass keeps the legacy
+			// gate verbatim - no button is built there (headless/deterministic runs).
 			bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-			if (!ShouldAdvanceFromResult(Input.GetKeyDown(KeyCode.Space), DeckTester.me.autoSpace, Input.GetMouseButtonDown(0), pointerOverUi)) return;
-			// Phase transition driver: wraps the advance in the downward camera travel when available.
-			// F1 busy guard (plan-phase-transition-audit-fixes-2026-10-02): defensive — the
-			// Result->Shop travel flips the phase to Shop at travel start so this branch is
-			// unreachable mid-flight today; the guard keeps it symmetric with the Shop branch.
-			if (PhaseTransitionDriver.IsTransitioning) return;
-			if (PhaseTransitionDriver.RequestResultToShop(this)) return;
-			AdvanceFromResultToShop();
+			bool bypass = !PhaseTransitionDriver.Available;
+			bool advance = bypass
+				? ShouldAdvanceFromResult(Input.GetKeyDown(KeyCode.Space), DeckTester.me.autoSpace, Input.GetMouseButtonDown(0), pointerOverUi)
+				: ShouldAdvanceFromResultViaButton(Input.GetKeyDown(KeyCode.Space), DeckTester.me.autoSpace);
+			if (!advance) return;
+			RequestAdvanceFromResult();
 		}
 	}
 
@@ -470,10 +485,15 @@ public class PhaseManager : MonoBehaviour
 		_runLosses = 0;
 		_isRunEnded = false;
 		_endMessage = "";
+		_lastCombatBounty = 0;
+		_lastCombatPickSlot = -1;
+		_lastCombatTargetRating = 0;
+		_lastCombatOfferedDeckIds = new List<int>();
 
 		// Async-PvP: fresh run - per-run ghost dedup resets + prefetch (plan §2.4);
-		// run end is also an outbox flush trigger (plan §2.3).
-		OpponentDeckCache.OnRunStarted();
+		// run end is also an outbox flush trigger (plan §2.3). The new run's tier sets the depth
+		// (plan-pvp-strength-matching-2026-12-13 S0).
+		OpponentDeckCache.OnRunStarted(BattlesForRun() - 1);
 		UploadOutbox.Flush();
 		// Async-PvP: open a new run journal (recovers + uploads any unfinished one, plan §2.6)
 		RunRecorder.StartRun();
@@ -554,6 +574,12 @@ public class PhaseManager : MonoBehaviour
 			drawKind = CombatOutcomeResolver.DrawKind(outcome),
 			ownerHp = playerStatusRef != null ? playerStatusRef.hp : 0,
 			enemyHp = enemyStatusRef != null ? enemyStatusRef.hp : 0,
+			// The player-win MMR margin needs the max HP; a ghost win uses the deck's stored hp_max.
+			ownerHpMax = playerStatusRef != null ? playerStatusRef.hpMax : 0,
+			bounty = _lastCombatBounty,
+			pickSlot = _lastCombatPickSlot,
+			targetRating = _lastCombatTargetRating,
+			offeredDeckIds = _lastCombatOfferedDeckIds,
 			sessionNum = sessionNum.value,
 			gameVersion = DeckNetworkClient.GameVersion
 		});
@@ -590,6 +616,11 @@ public class PhaseManager : MonoBehaviour
 		// Build the per-card combat stats panel once on phase entry (never per frame)
 		ShowStatsPanel();
 
+		// S2 (plan D1): the explicit advance control. Bypass builds nothing and keeps the legacy
+		// gate, so headless/deterministic runs never depend on a click.
+		if (_statsPanel != null && PhaseTransitionDriver.Available)
+			_advanceButton = _statsPanel.BuildAdvanceButton(resultStatsPanelLayoutV2, _isRunEnded, RequestAdvanceFromResult);
+
 		currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Result;
 	}
 
@@ -597,11 +628,14 @@ public class PhaseManager : MonoBehaviour
 	{
 		InvokeExitResultPhaseEvent();
 		resultInfoDisplay.text = "";
+		_advanceButton = null; // the panel Clear() destroys the page root, button included
 		if (_statsPanel != null)
 		{
 			_statsPanel.Clear();
 		}
 	}
+
+	private ResultAdvanceButton _advanceButton;
 
 	private ResultStatsPanel _statsPanel;
 
@@ -635,6 +669,20 @@ public class PhaseManager : MonoBehaviour
 	/// raycast policy — everything else on the page is raycast-off). IsPointerOverGameObject
 	/// reads engine state and stays at the call site; this static part is unit-testable.
 	/// </summary>
+	/// <summary>Button path (S2): automation still advances; bare clicks never do.</summary>
+	public static bool ShouldAdvanceFromResultViaButton(bool spacePressed, bool autoSpace)
+	{
+		return spacePressed || autoSpace;
+	}
+
+	/// <summary>Shared advance: the [继续]/[查看结算] press and the keyboard path both land here.</summary>
+	private void RequestAdvanceFromResult()
+	{
+		if (PhaseTransitionDriver.IsTransitioning) return;
+		if (PhaseTransitionDriver.RequestResultToShop(this)) return;
+		AdvanceFromResultToShop();
+	}
+
 	public static bool ShouldAdvanceFromResult(bool spacePressed, bool autoSpace, bool mousePressed, bool pointerOverUi)
 	{
 		if (spacePressed || autoSpace) return true;
