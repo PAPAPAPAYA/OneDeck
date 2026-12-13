@@ -8078,7 +8078,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1546991834
 RectTransform:
   m_ObjectHideFlags: 0
@@ -11254,8 +11254,8 @@ MonoBehaviour:
   fadeTime: 0.36
   floatUpDistPx: 248
   jitterPx: 200
-  playerSpawnOffsetPx: {x: 600, y: 200}
-  enemySpawnOffsetPx: {x: -600, y: -200}
+  playerSpawnOffsetPx: {x: 0, y: 200}
+  enemySpawnOffsetPx: {x: 0, y: -200}
   clampToLayer: 0
 --- !u!1001 &574971500620203689
 PrefabInstance:

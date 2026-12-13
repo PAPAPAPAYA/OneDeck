@@ -78,6 +78,14 @@ public class DamageFloaterPresenter : MonoBehaviour
 		{
 			canvas = GetComponentInParent<Canvas>();
 		}
+		// An inactive layer passes the null check above while hiding every floater
+		// (see EnsureFloaterLayerActive). Always-on: this is scene state, not a runtime
+		// condition, so it must surface without a log switch.
+		if (!floaterLayer.gameObject.activeSelf)
+		{
+			Debug.LogWarning("[DamageFloaterPresenter] floaterLayer '" + floaterLayer.name
+				+ "' is disabled in the scene; it is re-enabled on combat entry - tick it in GameScene to clear this warning.");
+		}
 		GameColorPalette palette = GameColorPalette.Me;
 		if (palette != null && (palette.floaterPlayer == null || palette.floaterEnemy == null))
 		{
@@ -222,10 +230,35 @@ public class DamageFloaterPresenter : MonoBehaviour
 		CleanupFloaters();
 	}
 
+	// VISUAL-FIX(2026-12-13): Damage floaters never appear in combat, at any position or speed
+	//   Cause:    GameScene's Combat Canvas/FloaterLayer GameObject was switched off in commit
+	//             87911876 (2026-10-10, "FloaterLayer off") and never re-enabled, and no code
+	//             referenced the object. Every floater is parented under it, so none rendered;
+	//             Awake only null-checked the reference, which an inactive object passes.
+	//   Affects:  DamageFloaterPresenter (EnterCombat / Awake), BuildConfigValidator
+	//   Regress:  Untick FloaterLayer in GameScene, enter combat and deal damage: the floater
+	//             still shows and Awake logs one warning. Tick it again: no warning.
+	//   Related:  RegressionChecklist row 176
+	private void EnsureFloaterLayerActive()
+	{
+		if (!floaterLayer.gameObject.activeSelf)
+		{
+			floaterLayer.gameObject.SetActive(true);
+			TestManager.LogWarning("[DamageFloater] floaterLayer was disabled in the scene; re-enabled on combat entry.");
+		}
+		// An inactive ancestor hides the layer just the same, and only the scene author can
+		// fix that one: surface it instead of failing silently again.
+		if (!floaterLayer.gameObject.activeInHierarchy)
+		{
+			TestManager.LogWarning("[DamageFloater] floaterLayer is inactive in hierarchy (an ancestor is disabled); floaters will not render.");
+		}
+	}
+
 	// Silent sync to the current displayed values on combat entry, so the first
 	// frame never spawns a phantom floater from stale/default diffs.
 	private void EnterCombat()
 	{
+		EnsureFloaterLayerActive();
 		CleanupFloaters();
 		SubscribeDisplayEvents();
 		ResyncDisplayedCache();

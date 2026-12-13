@@ -109,6 +109,7 @@ public static class BuildConfigValidator
 			{
 				CheckBool(results, deckTester.autoSpace, false, "DeckTester.autoSpace", deckTester);
 			}
+			CheckDamageFloaterPresenter(results);
 
 			if (gameScene.isDirty)
 			{
@@ -144,6 +145,38 @@ public static class BuildConfigValidator
 			? "all OFF (expected for release)"
 			: onSwitches.Count + " ON (expected OFF): " + string.Join(", ", onSwitches.ToArray());
 		Add(results, Severity.Warn, "TestManager log switches", detail, onSwitches.Count == 0, testManager);
+	}
+
+	#endregion
+
+	#region Combat presentation wiring
+
+	// The presenter re-enables a disabled layer on combat entry (VISUAL-FIX(2026-12-13) in
+	// DamageFloaterPresenter), so that case is scene hygiene only; a missing or disabled
+	// presenter is a real break that nothing else in the build would report.
+	// Runs inside CheckSceneToggles, where GameScene is guaranteed loaded.
+	private static void CheckDamageFloaterPresenter(List<CheckResult> results)
+	{
+		DamageFloaterPresenter presenter = UnityEngine.Object.FindFirstObjectByType<DamageFloaterPresenter>(FindObjectsInactive.Include);
+		if (presenter == null)
+		{
+			Add(results, Severity.Error, "DamageFloaterPresenter (GameScene)", "component not found in " + GameScenePath, false, null);
+			return;
+		}
+		CheckBool(results, presenter.enabled && presenter.gameObject.activeSelf, true, "DamageFloaterPresenter enabled", presenter);
+		if (presenter.gamePhaseRef == null)
+		{
+			Add(results, Severity.Error, "DamageFloaterPresenter.gamePhaseRef", "not wired (the presenter disables itself in Awake)", false, presenter);
+		}
+		if (presenter.floaterLayer == null)
+		{
+			Add(results, Severity.Error, "DamageFloaterPresenter.floaterLayer", "not wired", false, presenter);
+			return;
+		}
+		Add(results, Severity.Warn, "FloaterLayer enabled in scene",
+			"actual=" + FormatBool(presenter.floaterLayer.gameObject.activeSelf) + ", expected=" + FormatBool(true)
+			+ " (re-enabled on combat entry; tick it in GameScene to clear this warning)",
+			presenter.floaterLayer.gameObject.activeSelf, presenter.floaterLayer);
 	}
 
 	#endregion
