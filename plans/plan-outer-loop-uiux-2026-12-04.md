@@ -543,6 +543,12 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
   - Editor gotcha: `ServerConfig.Active` caches its instance; after editing the asset in the same
     editor session the stale instance kept `enabled = false` (the asset on disk was already 1), so
     the probe forced it at runtime. A fresh editor start reads the edited asset.
+- E6 hotfix 2026-12-14 (user report: the pack screen opened after the FIRST battle):
+  `SettleOuterLoopRunEnd()` had been placed AFTER the `if (_isRunEnded)` block ever since step A, so
+  it ran on every combat end - RunXp reads run-cumulative wins/losses, so XP was re-banked per battle
+  and, once `settleModeEnabled` went ON, a stored session existed after battle 1 (the stage opened on
+  the result->shop landing, with a 0-pick row on a one-loss battle). Moved inside the run-end block
+  and the method now guards `if (!_isRunEnded) return;` itself. Full suite 1096 = 1095 / 0 / 1.
 - Exit for the whole step: `ShopSettleModeTests` green + a Play walk.
 
 F - S3 settings modal + 图鉴: ESC interception, ❚❚ wiring, 音量 / 全屏 / 退出游戏确认 / 弃局确认,

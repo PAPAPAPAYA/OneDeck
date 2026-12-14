@@ -333,9 +333,12 @@ public class PhaseManager : MonoBehaviour
 				RunRecorder.CloseRun(
 					wins.value >= WinTargetForRun() ? RunRecorder.ResultVictory : RunRecorder.ResultDefeat,
 					sessionNum.value, hearts.value, CollectPlayerDeckTypeIDs());
-			}
-
+				// Outer-loop settlement: ONCE per RUN, at the run end. It must stay inside this
+				// block - RunXp reads the run-cumulative wins/losses, so a per-combat call would
+				// re-add XP for every battle and (with the settle mode armed) open the pack screen
+				// after the FIRST battle of every run (user report 2026-12-14).
 				SettleOuterLoopRunEnd();
+			}
 
 			// Shop stats commit moved here from ExitingShopPhase (upload gate): a visit
 			// only reaches the lifetime counters and the snapshot upload once its combat
@@ -560,6 +563,9 @@ public class PhaseManager : MonoBehaviour
 	/// </summary>
 	private void SettleOuterLoopRunEnd()
 	{
+		// Belt and braces: the settlement is per RUN (RunXp reads run-cumulative wins), so a
+		// mid-run call must never bank XP or arm the settle mode.
+		if (!_isRunEnded) return;
 		if (metaConfig == null) return;
 		var shop = ShopManager.me;
 		var pool = MetaPoolProvider.Build(shop != null ? shop.shopPoolRef : null);
