@@ -12,7 +12,8 @@ using UnityEngine;
 /// </summary>
 public class HudCountBinding : MonoBehaviour
 {
-	private const float CountUpSeconds = 0.3f;
+	// Shared shop-counter timing (HudCountUp): the money chip counts across this same window.
+	private const float CountUpSeconds = HudCountUp.Seconds;
 
 	[TextArea] public string format = "{0}/{1}";
 	public TMP_Text target;
@@ -55,7 +56,7 @@ public class HudCountBinding : MonoBehaviour
 			self._shownHp = Mathf.RoundToInt(Mathf.Lerp(fromHp, hp, v));
 			self._shownMax = Mathf.RoundToInt(Mathf.Lerp(fromMax, hpMax, v));
 			self.Write();
-		}, 1f, CountUpSeconds).OnComplete(() =>
+		}, 1f, CountUpSeconds).SetEase(Ease.OutQuad).OnComplete(() =>
 		{
 			self._shownHp = hp;
 			self._shownMax = hpMax;

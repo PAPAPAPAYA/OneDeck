@@ -119,4 +119,17 @@ public class ShopChipsRecomputeTests : HeadlessCombatTestFixture
 		Assert.AreEqual(50f, u1, 0.01f);
 		Assert.AreEqual(0f, r1, "locked Rares no longer appear in the displayed odds");
 	}
+
+	[Test]
+	public void OwnedRarityWeightMults_ScaleTheDisplayedOdds()
+	{
+		MakeCards(10, 5, 5);
+		SetWeights(1f, 1f, 1f);
+		var mults = new Dictionary<EnumStorage.Rarity, float> { { EnumStorage.Rarity.Rare, 2f } };
+		ShopRarityOdds.Compute(_created, weights, mults, out float c, out float u, out float r);
+		// weighted sums: 10 / 5 / 10 -> total 25.
+		Assert.AreEqual(40f, c, 0.01f);
+		Assert.AreEqual(20f, u, 0.01f);
+		Assert.AreEqual(40f, r, 0.01f);
+	}
 }

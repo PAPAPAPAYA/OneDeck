@@ -17,7 +17,8 @@ public class ShopHudBinder : MonoBehaviour
 	private HudTextBinding[] _textBindings;
 	private HudActionBinding[] _actionBindings;
 	private HudCountBinding[] _countBindings;
-	private HudMoneyBinding[] _moneyBindings;
+	private HudIntCountBinding[] _intCountBindings;
+	private readonly HashSet<HudTextBinding.BindingKey> _countedKeys = new HashSet<HudTextBinding.BindingKey>();
 	private PhaseManager _phaseManager;
 
 	/// <summary>
@@ -30,7 +31,17 @@ public class ShopHudBinder : MonoBehaviour
 		_textBindings = GetComponentsInChildren<HudTextBinding>(true);
 		_actionBindings = GetComponentsInChildren<HudActionBinding>(true);
 		_countBindings = GetComponentsInChildren<HudCountBinding>(true);
-		_moneyBindings = GetComponentsInChildren<HudMoneyBinding>(true);
+		_intCountBindings = GetComponentsInChildren<HudIntCountBinding>(true);
+		_countedKeys.Clear();
+		foreach (HudIntCountBinding counter in _intCountBindings)
+		{
+			if (counter == null) continue;
+			_countedKeys.Add(counter.key);
+			if (counter.target == null && counter.GetComponent<HudTextBinding>() == null)
+			{
+				TestManager.LogWarning("[ShopHudBinder] HudIntCountBinding without target or sibling HudTextBinding — key " + counter.key + " stays blank");
+			}
+		}
 		foreach (HudActionBinding action in _actionBindings)
 		{
 			if (action.button == null)
@@ -56,12 +67,15 @@ public class ShopHudBinder : MonoBehaviour
 
 		int purseValue = shop.purse != null ? shop.purse.value : 0;
 		string purse = purseValue.ToString();
-		bool moneyRolls = _moneyBindings != null && _moneyBindings.Length > 0;
-		string payday = shop.GetCurrentPayday().ToString();
+		int paydayValue = shop.GetCurrentPayday();
+		string payday = paydayValue.ToString();
 		shop.GetRarityOddsPercents(out float commonPct, out float uncommonPct, out float rarePct);
-		string common = ((int)commonPct).ToString();
-		string uncommon = ((int)uncommonPct).ToString();
-		string rare = ((int)rarePct).ToString();
+		int commonValue = (int)commonPct;
+		int uncommonValue = (int)uncommonPct;
+		int rareValue = (int)rarePct;
+		string common = commonValue.ToString();
+		string uncommon = uncommonValue.ToString();
+		string rare = rareValue.ToString();
 		// Username (ex-ShopPageHud.PollUsername): "???" while unnamed; the binding's diff
 		// guard keeps the TMP mesh from rebuilding on unchanged ticks.
 		string username = PlayerIdentity.Username;
@@ -72,15 +86,23 @@ public class ShopHudBinder : MonoBehaviour
 			switch (binding.key)
 			{
 				case HudTextBinding.BindingKey.Money:
-					// HudMoneyBinding owns the same TMP when present — an instant write here
-					// would clobber the mid-roll text on every refresh tick, so the instant
-					// path stays only as the fallback when no roll binding is wired.
-					if (!moneyRolls) binding.Apply(purse, string.Empty);
+					// HudIntCountBinding owns the same TMP when present — an instant write here
+					// would clobber the mid-count text on every refresh tick, so the instant
+					// path stays only as the fallback when no counter is wired for this key.
+					if (!_countedKeys.Contains(HudTextBinding.BindingKey.Money)) binding.Apply(purse, string.Empty);
 					break;
-				case HudTextBinding.BindingKey.Income: binding.Apply(payday, string.Empty); break;
-				case HudTextBinding.BindingKey.RarityCommon: binding.Apply(common, string.Empty); break;
-				case HudTextBinding.BindingKey.RarityUncommon: binding.Apply(uncommon, string.Empty); break;
-				case HudTextBinding.BindingKey.RarityRare: binding.Apply(rare, string.Empty); break;
+				case HudTextBinding.BindingKey.Income:
+					if (!_countedKeys.Contains(HudTextBinding.BindingKey.Income)) binding.Apply(payday, string.Empty);
+					break;
+				case HudTextBinding.BindingKey.RarityCommon:
+					if (!_countedKeys.Contains(HudTextBinding.BindingKey.RarityCommon)) binding.Apply(common, string.Empty);
+					break;
+				case HudTextBinding.BindingKey.RarityUncommon:
+					if (!_countedKeys.Contains(HudTextBinding.BindingKey.RarityUncommon)) binding.Apply(uncommon, string.Empty);
+					break;
+				case HudTextBinding.BindingKey.RarityRare:
+					if (!_countedKeys.Contains(HudTextBinding.BindingKey.RarityRare)) binding.Apply(rare, string.Empty);
+					break;
 				case HudTextBinding.BindingKey.Username: binding.Apply(username, string.Empty); break;
 				case HudTextBinding.BindingKey.Wins:
 				case HudTextBinding.BindingKey.Hearts:
@@ -101,13 +123,22 @@ public class ShopHudBinder : MonoBehaviour
 			}
 		}
 
-		// Money roll (HudMoneyBinding): the same refresh ticks feed the HPNumericCounter
-		// stepper; SetTarget handles first-push snap / mid-count retarget on its own.
-		if (moneyRolls)
+		// Keyed count-up counters: the same refresh ticks feed the chips; SetTarget handles
+		// first-push snap / mid-count retarget on its own.
+		if (_intCountBindings != null)
 		{
-			foreach (HudMoneyBinding money in _moneyBindings)
+			foreach (HudIntCountBinding counter in _intCountBindings)
 			{
-				money.SetTarget(purseValue);
+				if (counter == null) continue;
+				switch (counter.key)
+				{
+					case HudTextBinding.BindingKey.Money: counter.SetTarget(purseValue); break;
+					case HudTextBinding.BindingKey.Income: counter.SetTarget(paydayValue); break;
+					case HudTextBinding.BindingKey.RarityCommon: counter.SetTarget(commonValue); break;
+					case HudTextBinding.BindingKey.RarityUncommon: counter.SetTarget(uncommonValue); break;
+					case HudTextBinding.BindingKey.RarityRare: counter.SetTarget(rareValue); break;
+					default: break; // reserved keys have no data source yet
+				}
 			}
 		}
 

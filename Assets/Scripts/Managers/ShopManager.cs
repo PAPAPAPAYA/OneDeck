@@ -176,7 +176,9 @@ public class ShopManager : MonoBehaviour
 
 	/// <summary>
 	/// Roll odds (percent) of the active rarity weight table, for the shop chrome
-	/// rarity chips. Zero total (or no table) yields 0/0/0.
+	/// rarity chips. Owned RarityWeight utility multipliers are part of the effective
+	/// roll weights (GenerateShopItems), so the displayed percentages include them.
+	/// Zero total (or no table) yields 0/0/0.
 	/// </summary>
 	public void GetRarityOddsPercents(out float commonPct, out float uncommonPct, out float rarePct)
 	{
@@ -184,6 +186,7 @@ public class ShopManager : MonoBehaviour
 		// once the unlocked-set filter is on (recomputed here; callers refresh at EnterShop and, once
 		// the settle mode exists, again after its ResetRun).
 		ShopRarityOdds.Compute(EffectiveShopPool(), GetActiveRarityWeightRef(),
+			_utilityBonus != null ? _utilityBonus.rarityWeightMults : null,
 			out commonPct, out uncommonPct, out rarePct);
 	}
 

@@ -13,6 +13,17 @@ namespace DefaultNamespace.Managers
 		public static void Compute(IList<GameObject> pool, ShopRarityWeightSO weights,
 			out float commonPct, out float uncommonPct, out float rarePct)
 		{
+			Compute(pool, weights, null, out commonPct, out uncommonPct, out rarePct);
+		}
+
+		/// <summary>
+		/// Same computation with owned RarityWeight utility multipliers applied per tier — the
+		/// effective roll odds (ShopManager.GenerateShopItems multiplies the same table by them).
+		/// </summary>
+		public static void Compute(IList<GameObject> pool, ShopRarityWeightSO weights,
+			IDictionary<EnumStorage.Rarity, float> rarityMults,
+			out float commonPct, out float uncommonPct, out float rarePct)
+		{
 			float wc = 0f, wu = 0f, wr = 0f;
 			if (pool != null)
 			{
@@ -23,6 +34,10 @@ namespace DefaultNamespace.Managers
 					var script = card.GetComponent<CardScript>();
 					if (script == null) continue;
 					float w = weights != null ? weights.GetWeight(script.rarity) : 1f;
+					if (rarityMults != null && rarityMults.TryGetValue(script.rarity, out float mult) && mult > 0f)
+					{
+						w *= mult;
+					}
 					switch (script.rarity)
 					{
 						case EnumStorage.Rarity.Common: wc += w; break;

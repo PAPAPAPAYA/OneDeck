@@ -123,11 +123,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2230713c700292f4f8ea083ca6fc4dc1, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HudMoneyBinding
-  stepMs: 50
-  targetCountMs: 500
-  easeOutPoints: 5
-  easeOutExtraMs: 35
-  easeOutFinish: 1
+  m_EditorClassIdentifier: Assembly-CSharp::HudIntCountBinding
+  key: 0
   format: ${0}
   target: {fileID: 1830035575609044898}
