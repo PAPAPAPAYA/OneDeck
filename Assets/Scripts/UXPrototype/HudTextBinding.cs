@@ -25,6 +25,7 @@ public class HudTextBinding : MonoBehaviour
 		DeckUsed,
 		DeckSize,
 		RerollPrice,
+		RunBattles,
 	}
 
 	public BindingKey key = BindingKey.Money;

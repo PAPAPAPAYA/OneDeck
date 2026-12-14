@@ -105,19 +105,17 @@ public class ShopHudBinder : MonoBehaviour
 					break;
 				case HudTextBinding.BindingKey.Username: binding.Apply(username, string.Empty); break;
 				case HudTextBinding.BindingKey.Wins:
-				case HudTextBinding.BindingKey.Hearts:
-					// Missing phase data keeps the label untouched — same as the old chrome,
-					// which only wrote these chips when all four IntSOs existed.
-					if (_phaseManager == null || _phaseManager.wins == null || _phaseManager.winCon == null
-						|| _phaseManager.hearts == null || _phaseManager.heartMax == null) break;
-					if (binding.key == HudTextBinding.BindingKey.Wins)
-					{
-						binding.Apply(_phaseManager.wins.value.ToString(), _phaseManager.winCon.value.ToString());
-					}
-					else
-					{
-						binding.Apply(_phaseManager.hearts.value.ToString(), _phaseManager.heartMax.value.ToString());
-					}
+					// Run shape 2026-12-13: the win target only grades, so the chip carries the
+					// win count alone; missing phase data keeps the label untouched.
+					if (_phaseManager == null || _phaseManager.wins == null) break;
+					binding.Apply(Pad2(_phaseManager.wins.value), string.Empty);
+					break;
+				case HudTextBinding.BindingKey.RunBattles:
+					// sessionNum counts finished battles of the run (AdvanceFromResultToShop).
+					if (_phaseManager == null || _phaseManager.sessionNum == null) break;
+					int battlesTotal = _phaseManager.BattlesForCurrentRun();
+					int battlesDone = Mathf.Clamp(_phaseManager.sessionNum.value, 0, battlesTotal);
+					binding.Apply(Pad2(battlesDone), Pad2(battlesTotal));
 					break;
 				default: break; // reserved keys have no data source yet
 			}
@@ -155,6 +153,12 @@ public class ShopHudBinder : MonoBehaviour
 				}
 			}
 		}
+	}
+
+	/// <summary>Zero-padded two-digit value for the chip labels (string.Format "{0:00}" does not pad an already-string arg).</summary>
+	public static string Pad2(int value)
+	{
+		return value.ToString("00");
 	}
 
 	/// <summary>Release-invoked action; the LeaveShop branch is byte-equivalent to the old chrome exit (:206-215).</summary>

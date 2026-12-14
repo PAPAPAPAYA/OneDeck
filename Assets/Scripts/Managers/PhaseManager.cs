@@ -61,22 +61,41 @@ public class PhaseManager : MonoBehaviour
 	public bool IsRunEnded => _isRunEnded;
 
 	public int ConcludedRuns => concludedRuns != null ? concludedRuns.value : 0;
-	public int RunTier()
+
+	private int TierForConcludedRuns(int g)
 	{
-		int g = ConcludedRuns;
 		int t2 = runTierStartGames != null && runTierStartGames.Length > 0 ? runTierStartGames[0] : int.MaxValue;
 		int t3 = runTierStartGames != null && runTierStartGames.Length > 1 ? runTierStartGames[1] : int.MaxValue;
 		return g >= t3 ? 2 : (g >= t2 ? 1 : 0);
 	}
+	private int BattlesForTier(int t)
+	{
+		return runBattles != null && t < runBattles.Length ? runBattles[t] : 4;
+	}
+	private int WinTargetForTier(int t)
+	{
+		return runWinTargets != null && t < runWinTargets.Length ? runWinTargets[t] : 2;
+	}
+	public int RunTier()
+	{
+		return TierForConcludedRuns(ConcludedRuns);
+	}
 	public int BattlesForRun()
 	{
-		int t = RunTier();
-		return runBattles != null && t < runBattles.Length ? runBattles[t] : 4;
+		return BattlesForTier(RunTier());
 	}
 	public int WinTargetForRun()
 	{
-		int t = RunTier();
-		return runWinTargets != null && t < runWinTargets.Length ? runWinTargets[t] : 2;
+		return WinTargetForTier(RunTier());
+	}
+	/// <summary>Battle count of the run in play. During the settle-mode visit the run has
+	/// just ended and concludedRuns already advanced, so step back one run (the HUD must
+	/// keep showing the ended run's count, not the next tier's).</summary>
+	public int BattlesForCurrentRun()
+	{
+		int g = ConcludedRuns;
+		if (_isRunEnded && g > 0) g--;
+		return BattlesForTier(TierForConcludedRuns(g));
 	}
 
 	#region Enter/Exit Events

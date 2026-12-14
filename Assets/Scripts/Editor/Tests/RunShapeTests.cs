@@ -144,15 +144,30 @@ public class RunShapeTests : HeadlessCombatTestFixture
 		Assert.AreEqual(0, phaseManager.RunTier());
 		Assert.AreEqual(4, phaseManager.BattlesForRun());
 		Assert.AreEqual(2, phaseManager.WinTargetForRun());
+		Assert.AreEqual(4, phaseManager.BattlesForCurrentRun());
 
 		concludedRuns.value = 4;
 		Assert.AreEqual(1, phaseManager.RunTier());
 		Assert.AreEqual(7, phaseManager.BattlesForRun());
 		Assert.AreEqual(4, phaseManager.WinTargetForRun());
+		Assert.AreEqual(7, phaseManager.BattlesForCurrentRun());
 
 		concludedRuns.value = 8;
 		Assert.AreEqual(2, phaseManager.RunTier());
 		Assert.AreEqual(10, phaseManager.BattlesForRun());
 		Assert.AreEqual(6, phaseManager.WinTargetForRun());
+		Assert.AreEqual(10, phaseManager.BattlesForCurrentRun());
+	}
+
+	[Test]
+	public void BattlesForCurrentRun_KeepsTheEndedRunTier_AfterTheRunEnds()
+	{
+		concludedRuns.value = 3; // tier 0: 4 battles; the run that ends here crosses G4
+		sessionNum.value = 3;
+		ResolveWin();
+		Assert.IsTrue(phaseManager.IsRunEnded);
+		Assert.AreEqual(4, concludedRuns.value);
+		Assert.AreEqual(7, phaseManager.BattlesForRun(), "the next run's tier has already advanced");
+		Assert.AreEqual(4, phaseManager.BattlesForCurrentRun(), "the settle-mode HUD still shows the ended run's battle count");
 	}
 }
