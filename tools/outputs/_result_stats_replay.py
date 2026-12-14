@@ -197,9 +197,9 @@ def _shuffle_probe(state, rng):
 	return _orig_shuffle(state, rng)
 
 
-def _run_combat_probe(state, rng=None, max_rounds=40, max_reveals=3000):
-	r = _orig_run_combat(state, rng=rng, max_rounds=max_rounds,
-						 max_reveals=max_reveals)
+def _run_combat_probe(state, rng=None, **caps):
+	# caps stay the sim's own defaults (engine CombatBudgetGuard values)
+	r = _orig_run_combat(state, rng=rng, **caps)
 	if TRAJ[0] is not None:
 		TRAJ[0].append({'A': state.hp['A'], 'B': state.hp['B']})
 	return r

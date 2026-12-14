@@ -327,20 +327,41 @@ def dump_card_pool_40(out_path):
 BELIEVER_TOKEN_CID = 'RIFT'
 CURSE_TOKEN_CID = 'JU_ON'
 MAX_CHAIN_DEPTH_40 = 99  # aligned with Unity EffectChainManager
+# CombatBudgetGuard reveal budgets: NotifyReveal runs inside
+# CombatManager.RevealNextCardCore BEFORE TriggerRevealedCardEffect, so a
+# reveal that trips a cap is still counted but its effect never runs.
+MAX_REVEALS_PER_ROUND_40 = 200   # CombatBudgetGuard.maxRevealsPerRound
+MAX_TOTAL_REVEALS_40 = 1500      # CombatBudgetGuard.maxTotalReveals
+# Engine round index: roundNumRef starts at 0 and is bumped by the start-card
+# shuffle; the sim pre-increments round_num per pass, so engine round =
+# sim round_num - 1 (the cap trips when the next pass would reach it).
+MAX_ROUNDS_40 = 60               # CombatBudgetGuard.maxRounds (engine round index)
+# Sim-only non-termination stop: the engine has no in-combat spawn cap (the
+# Infinity Gate blocks such decks before serving), but one handler call can
+# request millions of spawns via the curse feedback ring, so the sim detects
+# that and stops instead of hanging the process.
+SPAWN_BLOWOUT_40 = 20000
 
 
 class _TriggerEntry:
 	"""One registry entry: a trigger owned by a card (or engine-instrumented
-	when card is None), gated by a source predicate on the event payload."""
+	when card is None), gated by a source predicate on the event payload.
 
-	__slots__ = ('card', 'handler', 'pred', 'once', 'done')
+	per_target marks a batchContextSource container (Unity
+	EffectChainManager.EffectCanBeInvoked): inside one chain generation it
+	may fire once per DISTINCT context card, so the guard key gains the
+	payload's card id."""
 
-	def __init__(self, card, handler, pred=None, once=False):
+	__slots__ = ('card', 'handler', 'pred', 'once', 'done', 'per_target')
+
+	def __init__(self, card, handler, pred=None, once=False,
+				 per_target=False):
 		self.card = card
 		self.handler = handler
 		self.pred = pred
 		self.once = once
 		self.done = False
+		self.per_target = per_target
 
 
 class EventBus40:
@@ -354,7 +375,16 @@ class EventBus40:
 	  consume the chain guard.
 	- Anti-loop: the same (card, handler) fires at most once per OPEN chain
 	  (root dispatch tree), mirroring Unity EffectChainManager; depth cap
-	  default 99 (MAX_CHAIN_DEPTH_40, per-state configurable).
+	  default 99 (MAX_CHAIN_DEPTH_40, per-state configurable). Exception:
+	  each 'attack' event is its own chain scope — guard keys recorded
+	  during an attack segment are dropped when that segment's dispatch
+	  finishes (Unity EffectChainManager.EndAttackSegmentScope removes the
+	  guard-history entries of the reactions that fired during the segment),
+	  so per-segment reactors (RELIC_HIVE, ...) fire again on the next
+	  segment of the same xN attack.
+	- batchContextSource containers (per_target=True, e.g. DEATHBED_GRANT)
+	  guard on (card, handler, payload card): once per DISTINCT context card
+	  per chain generation; same-target repeats stay blocked.
 	- One-shot entries (once=True) model nested triggers (FINAL_ESCORT):
 	  the outer trigger's handler subscribes a pending one-shot listener
 	  that fires once at the inner timing, then removes itself.
@@ -371,8 +401,10 @@ class EventBus40:
 		"""Engine-instrumentation listener (no card, no guard)."""
 		self.listeners[event].append(_TriggerEntry(None, handler))
 
-	def subscribe_trigger(self, event, card, handler, pred=None, once=False):
-		self.listeners[event].append(_TriggerEntry(card, handler, pred, once))
+	def subscribe_trigger(self, event, card, handler, pred=None, once=False,
+						  per_target=False):
+		self.listeners[event].append(_TriggerEntry(card, handler, pred, once,
+												   per_target))
 
 	def fire(self, event, payload):
 		self.fired[event] += 1
@@ -380,6 +412,11 @@ class EventBus40:
 			return
 		if self.depth == 0:
 			self.chain_guard.clear()
+		# Attack-segment scope (see the docstring bullet): snapshot on entry;
+		# keys added during THIS call are dropped in the finally below.
+		# Nested attack events keep working — a key added before the call is
+		# in the snapshot and survives; each call removes only its own adds.
+		segment_scope = set(self.chain_guard) if event == 'attack' else None
 		self.depth += 1
 		try:
 			for entry in list(self.listeners.get(event, ())):
@@ -391,7 +428,12 @@ class EventBus40:
 					continue
 				key = None
 				if entry.card is not None:
-					key = (entry.card.id, id(entry.handler))
+					if entry.per_target:
+						# batchContextSource: the context card joins the key.
+						key = (entry.card.id, id(entry.handler),
+							   payload['card'].id)
+					else:
+						key = (entry.card.id, id(entry.handler))
 					if key in self.chain_guard:
 						continue
 					self.chain_guard.add(key)
@@ -405,6 +447,8 @@ class EventBus40:
 							entries.remove(entry)
 		finally:
 			self.depth -= 1
+			if segment_scope is not None:
+				self.chain_guard &= segment_scope
 			if self.depth == 0:
 				self.chain_guard.clear()
 
@@ -503,9 +547,6 @@ class GameState40:
 		self.bus = EventBus40()
 		self.divergence = None  # reason string when an engine guard trips
 		self.rng = random.Random()  # injected/randomized per combat in drivers
-		# "Every card triggers once per round" (Start Card AlwaysBottom):
-		# keys (card.id, timing) consumed for the current round.
-		self.round_triggered = set()
 		# Damage ledger for conservation checks (Step 6): per-target-side
 		# accumulated attack damage; must equal initial HP - current HP.
 		self.damage_dealt = {'A': 0, 'B': 0}
@@ -523,6 +564,20 @@ class GameState40:
 		# Static-aura / rule-modifying passive presence (owner -> count/bool);
 		# computed once at combat setup (passives are immovable).
 		self.passive_flags = {}
+		# CombatBudgetGuard parity: the caps live on the state so
+		# reveal_top_40 can evaluate them per reveal (0 disables a cap).
+		# forced_draw names the tripped cap ('total_reveals' | 'rounds' |
+		# 'blowout', engine CombatOutcome.DrawForced) — a budget draw is a
+		# healthy sample, so it must never feed state.divergence.
+		# spawned_total backs the sim-only blowout guard (SPAWN_BLOWOUT_40).
+		self.total_reveals = 0
+		self.reveals_this_round = 0
+		self.round_force_clear = False
+		self.forced_draw = None   # 'total_reveals' | 'rounds' | 'blowout'
+		self.spawned_total = 0
+		self.max_rounds = MAX_ROUNDS_40
+		self.max_total_reveals = MAX_TOTAL_REVEALS_40
+		self.max_reveals_per_round = MAX_REVEALS_PER_ROUND_40
 
 	def _trip(self, reason):
 		if self.divergence is None:
@@ -616,11 +671,36 @@ def bury_card_40(state, card, source=None):
 def reveal_top_40(state):
 	"""Pop the alive-deck top into the reveal zone (outside the deck).
 	None = alive deck drained (normal round end: only start card + passives
-	remain below)."""
+	remain below).
+
+	Budget caps (CombatBudgetGuard.NotifyReveal, called right after the
+	reveal counters are incremented and BEFORE TriggerRevealedCardEffect):
+	they are evaluated before 'revealed' fires, so a capped card is popped
+	and counted but gets NO effect; a global cap additionally force-concludes
+	the combat as a draw (no winner, HP untouched). The card is still
+	returned so the caller settles it at the deck bottom as usual."""
 	if state.start_card_index + 1 >= len(state.deck):
 		return None
 	card = state.deck.pop()
 	card.reveal_count += 1
+	state.total_reveals += 1
+	state.reveals_this_round += 1
+	# Engine order: the global caps outrank the per-round clear, and a
+	# tripped global cap also arms the per-round clear so no later effect
+	# runs this round. Both global caps can trip on the same reveal; the
+	# engine reports the round cap then (BudgetCapConclusion).
+	round_cap = (state.max_rounds > 0
+				 and state.round_num - 1 >= state.max_rounds)
+	total_cap = (state.max_total_reveals > 0
+				 and state.total_reveals >= state.max_total_reveals)
+	if round_cap or total_cap:
+		state.forced_draw = 'rounds' if round_cap else 'total_reveals'
+		state.round_force_clear = True
+		return card
+	if (state.max_reveals_per_round > 0
+			and state.reveals_this_round >= state.max_reveals_per_round):
+		state.round_force_clear = True
+		return card
 	state.bus.fire('revealed', {'card': card})
 	return card
 
@@ -740,7 +820,10 @@ def shuffle_round_40(state, rng):
 	state.start_card_index = 0
 	place_passives_40(state)
 	state.round_num += 1
-	state.round_triggered.clear()
+	# HandleNewRoundStart mirror: the round boundary clears the per-round
+	# reveal counter and the force-clear flag, so capped effects resume.
+	state.reveals_this_round = 0
+	state.round_force_clear = False
 	for card in state.deck:
 		card.atk_mod_round = 0
 		card.attack_times_mod_round = 0
@@ -1126,16 +1209,46 @@ def spawn_to_graveyard_40(state, card, creator=None):
 	deck cards) — Unity attaches the same listeners for generated cards via
 	CombatFuncs. Before this, generated believers/curses never triggered
 	their own effects (a believer's 复活1友方 was inert)."""
+	# Blowout guards (SPAWN_BLOWOUT_40, sim-only): after a blowout every
+	# spawn is dropped; the cumulative backstop also catches many small
+	# spawns (e.g. one believer per reveal) reaching the cap without any
+	# single huge request.
+	if state.forced_draw == 'blowout':
+		return card
+	if state.spawned_total >= SPAWN_BLOWOUT_40:
+		_blowout_40(state, f'spawn_to_graveyard spawned_total='
+					f'{state.spawned_total} cid={card.cid} creator='
+					f'{creator.cid if creator else None}')
+		return card
 	state.deck.insert(0, card)
 	state.start_card_index += 1
+	state.spawned_total += 1
 	register_card_triggers_40(state, card)
 	state.bus.fire('card_generated', {'card': card, 'creator': creator})
 	return card
 
 
+def _blowout_40(state, reason):
+	"""Sim-only spawn blowout stop (SPAWN_BLOWOUT_40): trips divergence AND
+	marks the combat as a forced draw so the drivers return at once instead
+	of growing the deck without bound."""
+	state._trip('blowout: ' + reason)
+	if state.forced_draw is None:
+		state.forced_draw = 'blowout'
+
+
 def verb_spawn_believer(state, owner, count, source=None):
 	"""生成N信徒: N RIFT tokens, graveyard-side entry (spawn_to_graveyard).
-	source = the spawning card (generation creator attribution)."""
+	source = the spawning card (generation creator attribution).
+
+	Sim-only blowout guard (SPAWN_BLOWOUT_40): the engine has no in-combat
+	spawn cap (the Infinity Gate blocks such decks before serving), but a
+	handler can request millions of spawns here, so detect and stop."""
+	if count > SPAWN_BLOWOUT_40 - state.spawned_total:
+		_blowout_40(state, f'verb_spawn_believer count={count} '
+					f'source={source.cid if source else None} '
+					f'(spawned_total={state.spawned_total})')
+		return []
 	spawned = []
 	for _ in range(count):
 		token = build_card40(BELIEVER_TOKEN_CID, owner)
@@ -1208,19 +1321,21 @@ def verb_copy_self(state, card):
 
 
 def verb_trigger_deathrattle(state, target):
-	"""触发X的遗言: target stays in its graveyard, no burial event fires;
-	respects the once-per-round gate (consumes it)."""
+	"""触发X的遗言: target stays where it is, no burial event fires; only the
+	target's own deathrattle container runs (Unity DeathrattleTriggerEffect
+	calls storage.onMeBuried.RaiseSpecific(card) — no onAnyCardBuried, so
+	burial reactions like DEATHBED_GRANT do not react). Bounded by the chain
+	guard alone — the engine has no per-round trigger gate: the 'me_buried'
+	entry shares its handler object with the card's 'any_buried' entry
+	(register_card_triggers_40), so the guard key (card.id, id(handler))
+	counts a real burial and a trigger of the same card inside one chain
+	generation as ONE invocation."""
 	if target.is_passive or target.exiled:
 		return False
 	h = HANDLERS_40.get(target.cid, {})
-	f = h.get('on_buried')
-	if not f:
+	if not h.get('on_buried'):
 		return False
-	key = (target.id, 'buried')
-	if key in state.round_triggered:
-		return False
-	state.round_triggered.add(key)
-	f(state, target)
+	state.bus.fire('me_buried', {'card': target})
 	return True
 
 
@@ -1477,9 +1592,53 @@ def selftest_verbs_40():
 	assert pred_phenomenon(build_card40('WAR_TRAINER', 'A'))
 	assert not pred_curse(rift)
 
+	# --- A14 RIFT_REAPER parity (sim4 backlog 2026-12-13): container (2)
+	# reads the per-round cumulative exile counter AFTER container (1)
+	# exiled the believers (FriendlyExiledByOwnerThisRoundRef read once), so
+	# earlier self-side exiles boost too — independent single-point picks. ---
+	s6 = GameState40(hp_max=25)
+	setup_start_card_40(s6, Card40('START', 'N', is_start=True))
+	rift_fodder6 = [add_alive_40(s6, build_card40(cid, 'A'), position='top')
+					for cid in ('RIFT_ACOLYTE', 'HEXER')]
+	for c in rift_fodder6:  # real exile_card_40 calls: counter 2
+		exile_card_40(s6, c)
+	target6 = add_alive_40(s6, build_card40('GRAVE_FIST', 'A'),
+						   position='top')
+	reaper6 = build_card40('RIFT_REAPER', 'A')
+	believers6 = verb_spawn_believer(s6, 'A', 3, source=reaper6)
+	boosts6 = []
+	s6.bus.subscribe('enhanced',
+					 lambda p: boosts6.append((p['card'], p['amount'])))
+	_rift_reaper_reveal(s6, reaper6)
+	assert all(b.exiled for b in believers6), 'believer pool must be exiled'
+	assert boosts6 == [(target6, 1)] * 5, \
+		f'counter 2 + 3 exiled believers -> 5 single-point boosts: {boosts6}'
+	assert target6.enhance_total == 5
+
+	# Same counter with NO believers: the boost still fires per earlier
+	# round exile (counter read after the (empty) believer exile loop).
+	s7 = GameState40(hp_max=25)
+	setup_start_card_40(s7, Card40('START', 'N', is_start=True))
+	rift_fodder7 = [add_alive_40(s7, build_card40(cid, 'A'), position='top')
+					for cid in ('RIFT_ACOLYTE', 'HEXER')]
+	for c in rift_fodder7:
+		exile_card_40(s7, c)
+	target7 = add_alive_40(s7, build_card40('GRAVE_FIST', 'A'),
+						   position='top')
+	reaper7 = build_card40('RIFT_REAPER', 'A')
+	boosts7 = []
+	s7.bus.subscribe('enhanced',
+					 lambda p: boosts7.append((p['card'], p['amount'])))
+	_rift_reaper_reveal(s7, reaper7)
+	assert boosts7 == [(target7, 1)] * 2, \
+		f'counter 2 + no believers -> exactly 2 boosts: {boosts7}'
+	assert target7.enhance_total == 2
+
 	assert len(check_invariants_40(s3)) == 0, check_invariants_40(s3)
 	assert len(check_invariants_40(s4)) == 0, check_invariants_40(s4)
 	assert len(check_invariants_40(s5)) == 0, check_invariants_40(s5)
+	assert len(check_invariants_40(s6)) == 0, check_invariants_40(s6)
+	assert len(check_invariants_40(s7)) == 0, check_invariants_40(s7)
 	assert len(check_invariants_40(state)) == 0, check_invariants_40(state)
 	print('[sim4] selftest verbs 40 PASS: attack/enhance/bury/revive/'
 		  'spawn/exile + predicates + burial parity all ok')
@@ -1584,9 +1743,219 @@ def selftest_triggers_40():
 	verb_attack(state, punch, times=2)  # per-segment ruling test
 	assert segments == [1, 2], f'per-segment events: {segments}'
 
+	# 8) per-target batch context (A10, batchContextSource): inside ONE root
+	# dispatch tree a per-target container fires once per DISTINCT payload
+	# card (guard key card+handler+context card); same-target repeats stay
+	# blocked. The batch runs from an instrumentation listener so all fires
+	# share one root tree — top-level calls would each be their own root.
+	grant = build_card40('DEATHBED_GRANT', 'A')
+	spirit = build_card40('WEAPON_SPIRIT_4.0', 'A')
+	for passive in (grant, spirit):
+		add_alive_40(state, passive, position='top')
+	place_passives_40(state)  # engine placement: passives graveyard side
+	register_card_triggers_40(state, grant)
+	register_card_triggers_40(state, spirit)
+	victims = [add_alive_40(state, build_card40(cid, 'A'), position='top')
+			   for cid in ('GRAVE_FIST', 'RIFT_INSECT_4.0', 'ELITE_REVIVER')]
+	grant_attacks = []
+	state.bus.subscribe('attack',
+						lambda p: grant_attacks.append(p['attacker']))
+
+	def root_bury_batch(_payload):
+		bury_batch_40(state, victims)  # three 'any_buried' fires, ONE tree
+	state.bus.subscribe('root_a10', root_bury_batch)
+	state.bus.fire('root_a10', {})
+	assert grant_attacks == victims, \
+		f'one attack per distinct victim: {[a.cid for a in grant_attacks]}'
+
+	# Same card twice in one tree: the context key repeats -> second blocked.
+	grant_attacks.clear()
+	stray = add_alive_40(state, build_card40('ELITE_REVIVER', 'A'),
+						 position='top')
+
+	def root_double_bury(_payload):
+		state.bus.fire('any_buried', {'card': stray, 'source': None})
+		state.bus.fire('any_buried', {'card': stray, 'source': None})
+	state.bus.subscribe('root_a10b', root_double_bury)
+	state.bus.fire('root_a10b', {})
+	assert grant_attacks == [stray], \
+		f'same-target repeat must stay blocked: {[a.cid for a in grant_attacks]}'
+
+	# WEAPON_SPIRIT_4.0: reacts once per DISTINCT enhanced card in one tree
+	# (+1 each), while its own +1 for the SAME card stays blocked (no loop).
+	ws_a = add_alive_40(state, build_card40('GRAVE_FIST', 'A'), position='top')
+	ws_b = add_alive_40(state, build_card40('RIFT_INSECT_4.0', 'A'),
+						position='top')
+	ws_events = []
+	state.bus.subscribe('enhanced', lambda p: ws_events.append(
+		(p['card'], p['amount'], p['source'])))
+
+	def root_enhance_batch(_payload):
+		give_enhance_40(state, ws_a, 2)
+		give_enhance_40(state, ws_b, 1)
+	state.bus.subscribe('root_a10c', root_enhance_batch)
+	state.bus.fire('root_a10c', {})
+	assert ws_a.enhance_total == 3 and ws_b.enhance_total == 2, \
+		f'per-target boost: {ws_a.enhance_total}/{ws_b.enhance_total}'
+	# The spirit's reaction fire (inner) completes before the outer fire's
+	# loop reaches the instrumentation listener, so it records first.
+	assert ws_events == [(ws_a, 1, spirit), (ws_a, 2, None),
+						 (ws_b, 1, spirit), (ws_b, 1, None)], \
+		f'enhanced events: {ws_events}'
+
+	# 9) attack-segment chain scope (A9): every 'attack' event is its own
+	# chain scope (Unity EndAttackSegmentScope), so a per-segment reactor
+	# fires on EACH segment of an xN attack inside one root tree. The attack
+	# runs from an instrumentation listener so both segments share the root.
+	# 9a) RELIC_HIVE: one believer per segment.
+	s9 = GameState40(hp_max=25)
+	setup_start_card_40(s9, Card40('START', 'N', is_start=True))
+	add_alive_40(s9, build_card40('RELIC_HIVE', 'A'), position='top')
+	place_passives_40(s9)
+	striker = add_alive_40(s9, build_card40('TWIN_STRIKER', 'A'),
+						   position='top')
+	for c in s9.deck:
+		register_card_triggers_40(s9, c)
+	believers9 = []
+	s9.bus.subscribe('card_generated', lambda p: believers9.append(p['card']))
+
+	def root_attack9(_payload):
+		verb_attack(s9, striker, times=2)  # two segments, ONE root tree
+	s9.bus.subscribe('root_a9', root_attack9)
+	s9.bus.fire('root_a9', {})
+	assert len(believers9) == 2, f'per-segment believers: {len(believers9)}'
+
+	# 9b) RELIC_ATTACK_HEX: the enemy curse gains +1 per segment (total +2).
+	s9b = GameState40(hp_max=25)
+	setup_start_card_40(s9b, Card40('START', 'N', is_start=True))
+	add_alive_40(s9b, build_card40('RELIC_ATTACK_HEX', 'A'), position='top')
+	place_passives_40(s9b)
+	striker_b = add_alive_40(s9b, build_card40('TWIN_STRIKER', 'A'),
+							 position='top')
+	for c in s9b.deck:
+		register_card_triggers_40(s9b, c)
+
+	def root_attack9b(_payload):
+		verb_attack(s9b, striker_b, times=2)
+	s9b.bus.subscribe('root_a9b', root_attack9b)
+	s9b.bus.fire('root_a9b', {})
+	curses_b = [c for c in s9b.deck if c.cid == CURSE_TOKEN_CID]
+	assert len(curses_b) == 1 and curses_b[0].enhance_total == 2, \
+		f'per-segment curse boost: {[c.enhance_total for c in curses_b]}'
+
+	# 9c) RELIC_ATTACK_BURIAL: one deck-top burial per segment (total 2).
+	s9c = GameState40(hp_max=25)
+	setup_start_card_40(s9c, Card40('START', 'N', is_start=True))
+	add_alive_40(s9c, build_card40('RELIC_ATTACK_BURIAL', 'A'), position='top')
+	place_passives_40(s9c)
+	striker_c = add_alive_40(s9c, build_card40('TWIN_STRIKER', 'A'),
+							 position='top')
+	fodder9c = [add_alive_40(s9c, build_card40(cid, 'A'), position='top')
+				for cid in ('RIFT_ACOLYTE', 'HEXER')]
+	for c in s9c.deck:
+		register_card_triggers_40(s9c, c)
+	buried9c = []
+	s9c.bus.subscribe('any_buried', lambda p: buried9c.append(p['card']))
+
+	def root_attack9c(_payload):
+		verb_attack(s9c, striker_c, times=2)
+	s9c.bus.subscribe('root_a9c', root_attack9c)
+	s9c.bus.fire('root_a9c', {})
+	assert buried9c == [fodder9c[1], fodder9c[0]], \
+		f'per-segment burials: {[c.cid for c in buried9c]}'
+
+	# 10) No per-round trigger gate (engine facts 2026-12-13): the engine has
+	# no (card, timing) round gate — a card revealed, settled, revived and
+	# revealed AGAIN in the same round runs its reveal effect a second time.
+	# Each reveal is its own root dispatch tree (CombatManager resets the
+	# chain generation after every reveal), so the second fire is not
+	# blocked; the removed (card, 'revealed') round key swallowed it.
+	s10 = GameState40(hp_max=25)
+	setup_start_card_40(s10, Card40('START', 'N', is_start=True))
+	soldier10 = add_alive_40(s10, build_card40('SOLDIER_SKELETON_4.0', 'A'),
+							 position='top')
+	for c in s10.deck:
+		register_card_triggers_40(s10, c)
+	reveal_attacks10 = []
+	s10.bus.subscribe('attack',
+					  lambda p: reveal_attacks10.append(p['attacker']))
+
+	def root_reveal10(_payload):
+		assert reveal_top_40(s10) is soldier10
+		settle_revealed_to_bottom_40(s10, soldier10)
+	s10.bus.subscribe('root_no_gate', root_reveal10)
+	s10.bus.fire('root_no_gate', {})
+	assert reveal_attacks10 == [soldier10], 'first reveal effect ran'
+	# Same round: the soldier is revived (the move its own deathrattle makes)
+	# and revealed again — the reveal effect must run again.
+	revive_card_40(s10, soldier10)
+	assert s10.deck[-1] is soldier10, 'revived to deck top'
+	s10.bus.fire('root_no_gate', {})
+	assert reveal_attacks10 == [soldier10, soldier10], \
+		f'no per-round gate: {len(reveal_attacks10)} reveal effects'
+
+	# 11) "Trigger a deathrattle" obeys the chain guard alone (no per-round
+	# gate): same card + same effect component once per chain generation
+	# (EffectChainManager.EffectCanBeInvoked). The real-burial path and the
+	# trigger path share one handler object (one guard key), and a NEW root
+	# tree resets the generation. SPIKE_SKELETON_4.0's deathrattle (attack x2
+	# from the graveyard) is counted through the 'attack' instrumentation.
+	s11 = GameState40(hp_max=25)
+	setup_start_card_40(s11, Card40('START', 'N', is_start=True))
+	spike11 = add_alive_40(s11, build_card40('SPIKE_SKELETON_4.0', 'A'),
+						   position='top')
+	for c in s11.deck:
+		register_card_triggers_40(s11, c)
+	dr_attacks11 = []
+	s11.bus.subscribe('attack',
+					  lambda p: dr_attacks11.append(p['attacker']))
+
+	def root_trigger_twice(_payload):
+		assert verb_trigger_deathrattle(s11, spike11)
+		assert verb_trigger_deathrattle(s11, spike11)
+	s11.bus.subscribe('root_dr_a', root_trigger_twice)
+	s11.bus.fire('root_dr_a', {})
+	assert len(dr_attacks11) == 2, \
+		f'one run per generation: {len(dr_attacks11)} attacks'
+
+	# Real burial + trigger of the SAME card inside one root tree: one run
+	# in total (shared guard key, engine "same card + same effect component").
+	def root_bury_then_trigger(_payload):
+		assert bury_card_40(s11, spike11) is spike11
+		assert verb_trigger_deathrattle(s11, spike11)
+	s11.bus.subscribe('root_dr_b', root_bury_then_trigger)
+	s11.bus.fire('root_dr_b', {})
+	assert len(dr_attacks11) == 4, \
+		f'real burial + trigger = one run: {len(dr_attacks11)} attacks'
+
+	# DEATHBED_GRANT reacts to real burials only: the trigger path raises no
+	# onAnyCardBuried (DeathrattleTriggerEffect -> onMeBuried only), so no
+	# 'any_buried' fires and the run count rises by exactly spike's own x2
+	# attack (grant's reaction would add a third segment). And the same
+	# trigger in a LATER root tree runs again (generation reset).
+	grant11 = build_card40('DEATHBED_GRANT', 'A')
+	add_alive_40(s11, grant11, position='top')
+	place_passives_40(s11)
+	register_card_triggers_40(s11, grant11)
+	any_buried_before = s11.bus.fired['any_buried']
+
+	def root_trigger_only(_payload):
+		assert verb_trigger_deathrattle(s11, spike11)
+	s11.bus.subscribe('root_dr_c', root_trigger_only)
+	s11.bus.fire('root_dr_c', {})
+	assert s11.bus.fired['any_buried'] == any_buried_before, \
+		'trigger path must not raise onAnyCardBuried'
+	assert len(dr_attacks11) == 6, \
+		f'new generation reruns (grant silent): {len(dr_attacks11)} attacks'
+
 	assert len(check_invariants_40(state)) == 0, check_invariants_40(state)
+	assert len(check_invariants_40(s9)) == 0, check_invariants_40(s9)
+	assert len(check_invariants_40(s9b)) == 0, check_invariants_40(s9b)
+	assert len(check_invariants_40(s9c)) == 0, check_invariants_40(s9c)
+	assert len(check_invariants_40(s10)) == 0, check_invariants_40(s10)
+	assert len(check_invariants_40(s11)) == 0, check_invariants_40(s11)
 	print('[sim4] selftest triggers 40 PASS: registry/predicates/anti-loop/'
-		  'depth-cap/one-shot/per-segment all ok')
+		  'depth-cap/one-shot/per-segment/no-per-round-gate all ok')
 
 
 # ---------------------------------------------------------------------------
@@ -1596,7 +1965,7 @@ def selftest_triggers_40():
 # docs/4.0_Glossary.md; approximations are declared in
 # docs/Sim4_Approximation_Ledger.md. Clause order inside a handler follows
 # desc clause order, which matches the prefab's persistent-call order on every
-# multi-call card except GRAVE_PUNCH_4.0 (that one follows the wiring). The
+# multi-call card except GRAVE_PUNCH_4.0 (that one follows the wiring).
 # Several listeners on ONE card's OnMeXxx event fire in component order
 # (RaiseSpecific walks GetComponentsInChildren forward; Play probe
 # 2026-12-13), so desc order is the engine order there as well.
@@ -2106,13 +2475,15 @@ _handler40('GRAVE_PUPPETEER', on_revealed=_grave_puppeteer_reveal)
 
 
 # DEATHBED_GRANT 垂死反扑 被动: 友方生物被埋葬时:该友方生物攻击
+# batchContextSource: reacts once per DISTINCT buried victim per chain
+# generation (LastCardBuried context card in the guard key).
 def _deathbed_grant_event(state, card, payload):
 	if payload['card'].owner == card.owner and payload['card'].is_creature:
 		resolve_attack_40(state, payload['card'])
 
 
 _handler40('DEATHBED_GRANT',
-		   passive_events=[('any_buried', None, _deathbed_grant_event)])
+		   passive_events=[('any_buried', None, _deathbed_grant_event, True)])
 
 
 # UNDYING_WARRIOR 钉不死的人: 攻击;强化反应:复活自身
@@ -2589,10 +2960,18 @@ _handler40('SWARM_QUEEN', on_revealed=_swarm_queen_reveal)
 
 
 # RIFT_REAPER 血飨 (非生物): 放逐所有信徒,每放逐1,强化1友方实体
+# Engine parity: container (1) ExileMyCardsWithTypeID(99) finishes BEFORE
+# container (2) AttackGiverEffect.GiveAttackToXFriendly_BasedOnIntSO reads
+# FriendlyExiledByOwnerThisRoundRef ONCE and boosts that many times
+# (independent random picks, with replacement). The counter is per-round
+# cumulative, so it also counts earlier self-side exiles (a believer's own
+# ExileSelf revealed earlier in the round) — the boost can exceed the
+# believers exiled here, or be non-zero with none at all.
 def _rift_reaper_reveal(state, card):
-	pool = _believer_pool(state, card.owner)
-	for believer in pool:
+	for believer in _believer_pool(state, card.owner):
 		verb_exile(state, card, believer)
+	n = state.exiled_friendly_this_round[card.owner]
+	for _ in range(n):
 		verb_enhance(state, card, 1, pred_creature, state.rng,
 					 faction=card.owner)
 
@@ -2671,25 +3050,28 @@ _handler40('RELIC_ATTACK_HEX',
 
 
 # RELIC_DEATH_KNELL 丧钟 被动: 友方苏醒时:触发其遗言
+# batchContextSource (LastCardRevived): once per DISTINCT woken card per
+# chain generation.
 def _relic_death_knell_event(state, card, payload):
 	if payload['card'].owner == card.owner:
 		verb_trigger_deathrattle(state, payload['card'])
 
 
 _handler40('RELIC_DEATH_KNELL',
-		   passive_events=[('awaken', None, _relic_death_knell_event)])
+		   passive_events=[('awaken', None, _relic_death_knell_event, True)])
 
 
-# WEAPON_SPIRIT_4.0 妖刀 被动: 友方被强化时:强化1该友方 (chain-guarded:
-# its own +1 fires 'enhanced' again within the same root chain and is
-# blocked by the once-per-handler chain guard)
+# WEAPON_SPIRIT_4.0 妖刀 被动: 友方被强化时:强化1该友方 (per-target
+# batchContextSource: reacts once per DISTINCT enhanced card per chain; its
+# own +1 fires 'enhanced' again for the SAME card and stays blocked by the
+# card+context guard key)
 def _weapon_spirit_event(state, card, payload):
 	if payload['card'].owner == card.owner:
 		give_enhance_40(state, payload['card'], 1, source=card)
 
 
 _handler40('WEAPON_SPIRIT_4.0',
-		   passive_events=[('enhanced', None, _weapon_spirit_event)])
+		   passive_events=[('enhanced', None, _weapon_spirit_event, True)])
 
 
 # RELIC_WHITE_BANNER 引魂幡 被动: 回合开始:置顶1友方攻击力最高生物
@@ -2710,19 +3092,14 @@ def register_card_triggers_40(state, card):
 	"""Attach the card's reveal/burial/awaken handlers to the registry.
 	Returns False for handler-less cards (tokens / ledgered passives).
 
-	Every handler is gated once-per-round ((card, timing) consumed until the
-	next shuffle) — the Start Card AlwaysBottom ruling "every card triggers
-	once per round" is what keeps self-revive / re-reveal cycles bounded.
+	There is NO per-round trigger gate in the engine: the only limiter inside
+	one reveal cascade is the chain guard (Unity EffectChainManager
+	EffectCanBeInvoked — the same (card, effect component) invokes once per
+	chain generation, and CombatManager resets the generation after EVERY
+	reveal via CloseOpenedChain/ResetGenerationGuards), and cycles across
+	reveals are bounded by the budget guard (CombatBudgetGuard, mirrored by
+	run_combat_40). Handlers are therefore subscribed directly.
 	"""
-
-	def gated(timing, f):
-		def wrapped(payload):
-			key = (card.id, timing)
-			if key in state.round_triggered:
-				return
-			state.round_triggered.add(key)
-			f(state, card)
-		return wrapped
 
 	h = HANDLERS_40.get(card.cid)
 	if not h:
@@ -2730,51 +3107,59 @@ def register_card_triggers_40(state, card):
 	if h.get('on_revealed'):
 		state.bus.subscribe_trigger(
 			'revealed', card,
-			gated('revealed', h['on_revealed']),
+			lambda p, c=card, f=h['on_revealed']: f(state, c),
 			pred=lambda p, c=card: p['card'] is c)
 	if h.get('on_buried'):
-		state.bus.subscribe_trigger(
-			'any_buried', card,
-			gated('buried', h['on_buried']),
-			pred=lambda p, c=card: p['card'] is c)
+		# ONE function object subscribed to TWO events: real burials fire
+		# 'any_buried' and deathrattle triggers fire 'me_buried'
+		# (verb_trigger_deathrattle mirrors DeathrattleTriggerEffect ->
+		# storage.onMeBuried.RaiseSpecific, which raises ONLY the target's
+		# own container). Sharing the object puts both paths under one
+		# chain-guard key (card.id, id(handler)), so a real burial and a
+		# trigger of the same card inside one chain generation count as ONE
+		# invocation — the engine rule "same card + same effect component
+		# once per generation".
+		buried_f = lambda p, c=card, f=h['on_buried']: f(state, c)
+		buried_pred = lambda p, c=card: p['card'] is c
+		for timing in ('any_buried', 'me_buried'):
+			state.bus.subscribe_trigger(timing, card, buried_f,
+										pred=buried_pred)
 	if h.get('on_awaken'):
 		state.bus.subscribe_trigger(
 			'awaken', card,
-			gated('awaken', h['on_awaken']),
+			lambda p, c=card, f=h['on_awaken']: f(state, c),
 			pred=lambda p, c=card: p['card'] is c)
 	if h.get('on_enhanced'):
 		# 强化反应: fires when THIS card gets enhanced.
 		state.bus.subscribe_trigger(
 			'enhanced', card,
-			gated('enhanced', h['on_enhanced']),
+			lambda p, c=card, f=h['on_enhanced']: f(state, c),
 			pred=lambda p, c=card: p['card'] is c)
 	if h.get('on_round_start'):
 		state.bus.subscribe_trigger(
 			'round_start', card,
-			gated('round_start', h['on_round_start']))
+			lambda p, c=card, f=h['on_round_start']: f(state, c))
 	if h.get('on_events'):
-		# Card-scoped triggers on non-self timings (e.g. 敌方诅咒揭晓时);
-		# round-gated like the other card triggers. pred signature:
-		# (payload, card); handler signature: (state, card, payload).
+		# Card-scoped triggers on non-self timings (e.g. 敌方诅咒揭晓时).
+		# pred signature: (payload, card); handler signature:
+		# (state, card, payload).
 		for timing, pred, f in h['on_events']:
-			def gated_event(payload, _c=card, _st=state, _f=f, _t=timing):
-				key = (_c.id, _t)
-				if key in _st.round_triggered:
-					return
-				_st.round_triggered.add(key)
-				_f(_st, _c, payload)
-			state.bus.subscribe_trigger(
-				timing, card,
-				gated_event,
-				pred=(lambda p, c=card, pr=pred: pr(p, c)) if pred else None)
-	if h.get('passive_events'):
-		# 被动: every matching event fires, NO per-round cap (2026-08-28
-		# ruling); only the chain guard bounds a single open chain.
-		for timing, pred, f in h['passive_events']:
 			state.bus.subscribe_trigger(
 				timing, card,
 				lambda p, c=card, f=f: f(state, c, p),
-				pred=pred)
+				pred=(lambda p, c=card, pr=pred: pr(p, c)) if pred else None)
+	if h.get('passive_events'):
+		# 被动: every matching event fires, NO per-round cap (2026-08-28
+		# ruling); only the chain guard bounds a single open chain. A 4th
+		# tuple element opts the container into per-target batch context
+		# (batchContextSource): the guard key gains the payload card.
+		for passive in h['passive_events']:
+			timing, pred, f = passive[0], passive[1], passive[2]
+			per_target = passive[3] if len(passive) > 3 else False
+			state.bus.subscribe_trigger(
+				timing, card,
+				lambda p, c=card, f=f: f(state, c, p),
+				pred=pred, per_target=per_target)
 	return True
 
 
@@ -2833,30 +3218,63 @@ def apply_static_passives_40(state):
 			state.hp[owner] += bonus
 
 
-def run_combat_40(state, rng=None, max_rounds=40, max_reveals=3000):
+def run_combat_40(state, rng=None, max_rounds=MAX_ROUNDS_40,
+				  max_reveals=MAX_TOTAL_REVEALS_40,
+				  max_reveals_per_round=MAX_REVEALS_PER_ROUND_40):
 	"""Full combat driver: rounds of reveal -> resolve -> settle until a side
-	dies (HP-capped runs) or max_rounds is reached. Returns the state."""
+	dies (HP-capped runs) or the combat ends as a FORCED DRAW because a
+	budget cap tripped (CombatBudgetGuard parity: no winner, HP untouched).
+	max_rounds <= 0 disables the round cap (loop until a death or another
+	cap ends the combat). Returns the state."""
 	if rng is not None:
 		state.rng = rng
+	# Caps ride on the state so reveal_top_40 can evaluate them per reveal,
+	# the way CombatBudgetGuard.NotifyReveal does (counter already bumped).
+	state.max_rounds = max_rounds
+	state.max_total_reveals = max_reveals
+	state.max_reveals_per_round = max_reveals_per_round
 	place_passives_40(state)
-	reveals = 0
-	for _ in range(max_rounds):
+	died = False
+	pass_num = 0
+	while max_rounds <= 0 or pass_num < max_rounds:
 		shuffle_round_40(state, state.rng)
 		while True:
 			card = reveal_top_40(state)
 			if card is None:
 				break  # only the start card (+ passives) remain
-			reveals += 1
-			if reveals > max_reveals:
-				state._trip(f'max_reveals exceeded ({max_reveals})')
+			if state.forced_draw in ('total_reveals', 'rounds'):
+				return state
+			if state.forced_draw == 'blowout':
 				return state
 			# 'revealed' handlers already ran inside reveal_top_40. Going back
 			# to the bottom is NOT a burial (A1): deathrattles only fire when
 			# an effect buries the card.
 			settle_revealed_to_bottom_40(state, card)
+		if state.forced_draw == 'blowout':
+			return state
 		a, b = state.hp['A'], state.hp['B']
 		if (a is not None and a <= 0) or (b is not None and b <= 0):
+			died = True
 			break
+		# The Start Card is revealed through the same path (RevealNextCardCore
+		# counts every reveal before NotifyReveal), so the round boundary is
+		# one more reveal for the total cap, and a drained deck keeps revealing
+		# one Start Card per round. The round cap cannot trip here: the loop
+		# bound keeps the engine round index below max_rounds.
+		state.total_reveals += 1
+		if (state.max_total_reveals > 0
+				and state.total_reveals >= state.max_total_reveals):
+			state.forced_draw = 'total_reveals'
+			state.round_force_clear = True
+			return state
+		pass_num += 1
+	if not died and state.forced_draw is None and max_rounds > 0:
+		# Engine parity: maxRounds trips on the first reveal of round index
+		# max_rounds (a real card, or the Start Card of a drained deck) before
+		# any effect runs, so a combat that runs out of rounds is always a
+		# forced draw — never decided by comparing HP.
+		state.forced_draw = 'rounds'
+		state.round_force_clear = True
 	return state
 
 
@@ -3019,7 +3437,11 @@ def build_deck_40(owner, size, rng, axis=None):
 
 
 def winner_of_40(state):
-	"""Battle outcome: A / B / None(draw or undecided under no-HP)."""
+	"""Battle outcome: A / B / None(draw, forced draw or undecided under
+	no-HP). A budget-cap forced draw (CombatBudgetGuard) has no winner
+	regardless of the remaining HP."""
+	if state.forced_draw is not None:
+		return None
 	a, b = state.hp['A'], state.hp['B']
 	if a is not None and a <= 0 and b is not None and b <= 0:
 		return None
@@ -3044,13 +3466,15 @@ def run_batch_40(sessions, size, hp_max, axis=None, rng=None, sink=None):
 	for engine divergence or conservation failure.
 	sink: optional per-match callback (attribution step 1). Fires for EVERY
 	combat, healthy or diverged, with a JSON-ready dict (deck cid lists,
-	winner, rounds, hp_final, healthy flag, divergence reason, per-cid stats).
+	winner, rounds, hp_final, healthy flag, divergence reason, forced-draw
+	reason, per-cid stats).
 	"""
 	rng = rng or random.Random()
 	agg = {'rounds': 0, 'reveals': Counter(), 'dmg': Counter(),
 		   'awakens': Counter(), 'burials': Counter(),
 		   'curse_enh': Counter(), 'believers': Counter(),
-		   'wins': Counter(), 'presence': Counter(), 'combats': 0}
+		   'wins': Counter(), 'presence': Counter(), 'combats': 0,
+		   'forced_draws': Counter()}
 	diverged = 0
 	for _ in range(sessions):
 		deck_a = build_deck_40('A', size, rng, axis)
@@ -3059,6 +3483,10 @@ def run_batch_40(sessions, size, hp_max, axis=None, rng=None, sink=None):
 		stats = CombatStats(state)
 		run_combat_40(state, rng)
 		winner = winner_of_40(state)
+		# Counted before the unhealthy drop so blowouts (which trip
+		# divergence) are still visible in the forced-draw tally.
+		if state.forced_draw:
+			agg['forced_draws'][state.forced_draw] += 1
 		if sink is not None:
 			sink({
 				'deck_a': [c.cid for c in deck_a],
@@ -3069,6 +3497,7 @@ def run_batch_40(sessions, size, hp_max, axis=None, rng=None, sink=None):
 				'healthy': not (state.divergence
 								or not conservation_ok_40(state)),
 				'divergence': state.divergence,
+				'forced': state.forced_draw,
 				'stats': {
 					'dmg': dict(stats.dmg),
 					'reveals': dict(stats.reveals),
@@ -3107,7 +3536,9 @@ def run_batch_40(sessions, size, hp_max, axis=None, rng=None, sink=None):
 
 def selftest_sanity_40():
 	"""Step 6 sanity checklist: HP conservation, empty-deck basis, 12xX
-	pressure decks, loop truncation under the once-per-round gate."""
+	pressure decks, loop truncation under the budget guard (the engine has
+	no per-round trigger gate — the per-round reveal cap is what bounds a
+	flood)."""
 	rng = random.Random(600)
 
 	# 1) Conservation: ledgered damage == HP loss on every capped combat.
@@ -3119,13 +3550,20 @@ def selftest_sanity_40():
 		assert conservation_ok_40(state), f'conservation broken at combat {i}'
 	print('[sim6] sanity conservation: 30/30 combats balanced')
 
-	# 2) Empty basis: start card only -> no attacks, no HP change.
+	# 2) Empty basis: start card only -> no attacks, no HP change. The engine
+	# still reveals the Start Card once per round (RevealNextCardCore counts
+	# it), so a drained deck ends as a round-cap forced draw with both sides
+	# alive — never by comparing HP.
 	state = setup_combat_40([], [], hp_max=25)
 	run_combat_40(state, rng, max_rounds=3)
 	assert state.divergence is None
 	assert state.bus.fired['attack'] == 0
 	assert state.hp == {'A': 25, 'B': 25}
-	print('[sim6] sanity empty basis: no-card combat is inert')
+	assert state.forced_draw == 'rounds', state.forced_draw
+	assert state.total_reveals == 3, state.total_reveals
+	assert winner_of_40(state) is None
+	print('[sim6] sanity empty basis: no-card combat is inert, then a '
+		'round-cap forced draw (3 Start Card reveals)')
 
 	# 3) 12xX pressure decks: every handler cid must stay bounded.
 	for cid in sorted(HANDLERS_40):
@@ -3140,15 +3578,117 @@ def selftest_sanity_40():
 		  f'{len(HANDLERS_40)} handler cids')
 
 	# 4) Loop truncation: self-revive flood must keep rounds advancing with
-	# bounded reveals (once-per-round gate). High HP keeps it alive 6 rounds.
+	# bounded reveals. No per-round trigger gate exists in the engine, so the
+	# budget bound is the per-round reveal cap (CombatBudgetGuard
+	# .maxRevealsPerRound) times the round count. High HP keeps it alive
+	# 6 rounds.
 	deck_a = [build_card40('SOLDIER_SKELETON_4.0', 'A') for _ in range(12)]
 	deck_b = [build_card40('SOLDIER_SKELETON_4.0', 'B') for _ in range(12)]
 	state = setup_combat_40(deck_a, deck_b, hp_max=999)
 	run_combat_40(state, rng, max_rounds=6)
 	assert state.divergence is None and state.round_num == 6
-	assert state.bus.fired['revealed'] <= 12 * 2 * 6 * 3, 'reveal flood'
+	assert state.bus.fired['revealed'] <= MAX_REVEALS_PER_ROUND_40 * 6, \
+		'reveal flood'
 	print('[sim6] sanity loop truncation: self-revive flood bounded '
 		  f"({state.bus.fired['revealed']} reveals / 6 rounds)")
+
+	# 5) Per-round reveal cap (CombatBudgetGuard.maxRevealsPerRound): capped
+	# cards are still popped and settled but fire no effect; the round
+	# boundary clears the flag (HandleNewRoundStart) so effects resume.
+	rng5 = random.Random(605)
+	deck_a = [build_card40('TWIN_STRIKER', 'A') for _ in range(6)]
+	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(6)]
+	state = setup_combat_40(deck_a, deck_b, hp_max=999)
+	state.max_reveals_per_round = 3
+	fired_at_round_start = []
+	state.bus.subscribe('round_start',
+						lambda p: fired_at_round_start.append(
+							state.bus.fired['revealed']))
+	run_combat_40(state, rng5, max_rounds=2, max_reveals_per_round=3)
+	# 24 real reveals + the two rounds' Start Card reveals.
+	assert state.round_num == 2 and state.total_reveals == 26, \
+		(state.round_num, state.total_reveals)
+	assert state.forced_draw == 'rounds', state.forced_draw
+	assert state.divergence is None, state.divergence
+	assert fired_at_round_start[0] == 0 and len(fired_at_round_start) == 2, \
+		fired_at_round_start
+	fired_r1 = fired_at_round_start[1] - fired_at_round_start[0]
+	fired_r2 = state.bus.fired['revealed'] - fired_at_round_start[1]
+	# Engine formula (increment, then NotifyReveal checks >= cap): the cap-th
+	# card itself is skipped, so cap 3 fires at most 3 (exactly 2) per round.
+	assert fired_r1 <= 3 and fired_r2 <= 3, f'{fired_r1}/{fired_r2}'
+	assert fired_r1 == 2 and fired_r2 == 2, \
+		f'effects must resume next round: {fired_r1}/{fired_r2}'
+	print('[sim6] sanity budget per-round cap PASS: <=3 effects/round '
+		  '(2 fired, cap-th skipped), 24 reveals popped+settled, '
+		  'resume next round')
+
+	# 6) Total reveal cap (CombatBudgetGuard.maxTotalReveals): the combat
+	# force-concludes as a draw — the tripping card gets no effect (4 fired
+	# for 5 reveals), no HP touched, no divergence, no winner.
+	deck_a = [build_card40('TWIN_STRIKER', 'A') for _ in range(6)]
+	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(6)]
+	state = setup_combat_40(deck_a, deck_b, hp_max=999)
+	run_combat_40(state, rng5, max_reveals=5)
+	assert state.forced_draw == 'total_reveals', state.forced_draw
+	assert state.divergence is None, state.divergence
+	assert state.total_reveals == 5, state.total_reveals
+	assert state.bus.fired['revealed'] == 4, state.bus.fired['revealed']
+	assert winner_of_40(state) is None
+	print('[sim6] sanity budget total cap PASS: draw at 5 reveals, '
+		'4 effects fired, no winner')
+	# The Start Card reveal counts toward the total cap too: with one striker
+	# per side a round is 2 real reveals + 1 Start Card reveal, so cap 3 trips
+	# on the round boundary (round 1) instead of on round 2's first card.
+	deck_a = [build_card40('TWIN_STRIKER', 'A')]
+	deck_b = [build_card40('TWIN_STRIKER', 'B')]
+	state = setup_combat_40(deck_a, deck_b, hp_max=999)
+	run_combat_40(state, rng5, max_reveals=3)
+	assert state.forced_draw == 'total_reveals', state.forced_draw
+	assert state.round_num == 1, state.round_num
+	assert state.total_reveals == 3, state.total_reveals
+	assert state.bus.fired['revealed'] == 2, state.bus.fired['revealed']
+	print('[sim6] sanity budget total cap PASS: Start Card reveal counts '
+		'(cap 3 trips on the round boundary)')
+
+	# 7) Round cap (CombatBudgetGuard.maxRounds, engine round = round_num-1):
+	# exhausting max_rounds with revealable cards left force-concludes as a
+	# draw (the next round's first reveal would trip it).
+	deck_a = [build_card40('TWIN_STRIKER', 'A') for _ in range(6)]
+	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(6)]
+	state = setup_combat_40(deck_a, deck_b, hp_max=999)
+	run_combat_40(state, rng5, max_rounds=2)
+	assert state.forced_draw == 'rounds', state.forced_draw
+	assert state.round_num == 2, state.round_num
+	assert state.divergence is None, state.divergence
+	assert winner_of_40(state) is None
+	print('[sim6] sanity budget round cap PASS: 2-round bound is a draw, '
+		  'no winner')
+
+	# 8) Spawn blowout guard (sim-only, SPAWN_BLOWOUT_40): a SWARM_QUEEN with
+	# its attack pushed past the cap must trip the blowout and return fast
+	# instead of hanging on millions of spawn requests.
+	deck_a = [build_card40('SWARM_QUEEN', 'A'),
+			  build_card40('TWIN_STRIKER', 'A'),
+			  build_card40('TWIN_STRIKER', 'A')]
+	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(3)]
+	state = setup_combat_40(deck_a, deck_b, hp_max=999)
+	queen = next(c for c in state.deck if c.cid == 'SWARM_QUEEN')
+	queen.enhance_total = 30000
+	run_combat_40(state, rng5)
+	assert state.forced_draw == 'blowout', state.forced_draw
+	assert str(state.divergence).startswith('blowout'), state.divergence
+	assert state.spawned_total < SPAWN_BLOWOUT_40, state.spawned_total
+	assert len(state.deck) < 100, len(state.deck)
+	print('[sim6] sanity budget blowout PASS: queen spawn ring stopped '
+		  f'(deck={len(state.deck)}, spawned={state.spawned_total})')
+	# Single-call guard on a fresh state.
+	state2 = setup_combat_40([], [])
+	assert verb_spawn_believer(state2, 'A', 30000) == []
+	assert state2.forced_draw == 'blowout', state2.forced_draw
+	assert str(state2.divergence).startswith('blowout'), state2.divergence
+	print('[sim6] sanity budget blowout single-call PASS: 30000-spawn '
+		  'request rejected with []')
 
 
 def _per_round(counter, rounds):
@@ -3278,7 +3818,8 @@ def generate_report_40(out_dir, sessions=200):
 		agg = batches['uniform'][0]
 		lines = [f'# Sim4 报告 — {size}v{size}, HP={hp}', '',
 				 f'sessions/批次: {sessions}; uniform combats: '
-				 f'{agg["combats"]}; diverged: {batches["uniform"][1]}', '']
+				 f'{agg["combats"]}; diverged: {batches["uniform"][1]}; '
+				 f'forced_draws: {dict(agg["forced_draws"])}', '']
 		lines += _batch_table(agg, '裸强度(均匀随机环境)')
 		lines += _dual_axis_tables(batches)
 		lines += _token_lines(batches)
@@ -3325,7 +3866,8 @@ def export_matches_40(out_dir, sessions=200):
 		print(f'[sim6] matches exported: {path} ({n_lines} lines)')
 
 
-def flag_match_40(rec, max_rounds=40, max_reveals=3000):
+def flag_match_40(rec, max_rounds=MAX_ROUNDS_40,
+				  max_reveals=MAX_TOTAL_REVEALS_40):
 	"""Attribution flags for one match record (Sim4_Handoff §六.2).
 
 	Non-termination signals: per the 2026-10-06 ruling, after the per-round
@@ -3343,6 +3885,8 @@ def flag_match_40(rec, max_rounds=40, max_reveals=3000):
 		flags.append('diverged')
 	if rec.get('winner') is None:
 		flags.append('no_winner')
+	if rec.get('forced'):
+		flags.append('forced_draw')
 	if rec.get('rounds', 0) >= max_rounds:
 		flags.append('round_cap')
 	if reveals >= 0.8 * max_reveals:
@@ -3361,7 +3905,8 @@ def flag_match_40(rec, max_rounds=40, max_reveals=3000):
 PAIR_EXPORT_CONFIGS = [('6v6_hp25', 6, 25), ('10v10_hp50', 10, 50)]
 
 
-def run_pairs_40(out_dir, seeds=3, max_rounds=40, max_reveals=3000):
+def run_pairs_40(out_dir, seeds=3, max_rounds=MAX_ROUNDS_40,
+				 max_reveals=MAX_TOTAL_REVEALS_40):
 	"""Attribution step 2 (Sim4_Handoff §六.2): all-pairs enumeration.
 
 	Every unordered combat-pool pair (plus same-card pairs) runs as a
@@ -3401,6 +3946,7 @@ def run_pairs_40(out_dir, seeds=3, max_rounds=40, max_reveals=3000):
 						'healthy': not (state.divergence
 										or not conservation_ok_40(state)),
 						'divergence': state.divergence,
+						'forced': state.forced_draw,
 						'stats': {
 							'dmg': dict(stats.dmg),
 							'reveals': dict(stats.reveals),
