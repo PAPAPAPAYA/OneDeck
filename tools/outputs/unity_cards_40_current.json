@@ -124,10 +124,10 @@
  {
   "file": "GRAVE_HEXER",
   "cardTypeID": "GRAVE_HEXER",
-  "displayName": "一盒手指",
+  "displayName": "自行移动的箱子",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "强化 <b>1</b> 敌方诅咒;每回合一次,复活 <b>1</b> 友方",
+  "cardDesc": "强化 <b>1</b> 敌方诅咒;每回合一次,复活<b>1</b> 友方",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -521,13 +521,13 @@
   "rarity": "0",
   "rarityName": "common",
   "cardDesc": "强化 <b>2</b> 友方实体",
-  "printedAttack": "0",
+  "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
    "Enhance"
   ],
   "reservedTag": "None",
-  "cardType": "None",
+  "cardType": "Creature",
   "extraAttackTimes": "0",
   "folder": "0_Common"
  },
@@ -677,14 +677,14 @@
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "敌方诅咒每有 <b>1</b> 攻击力:强化<b>1</b> 友方实体",
-  "printedAttack": "0",
+  "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
    "Curse",
    "Enhance"
   ],
   "reservedTag": "None",
-  "cardType": "None",
+  "cardType": "Creature",
   "extraAttackTimes": "0",
   "folder": "1_Uncommon"
  },
@@ -934,15 +934,15 @@
   "displayName": "地下室怪物",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活 <b>1</b> 友方",
-  "printedAttack": "0",
+  "cardDesc": "埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活<b>1</b> 友方",
+  "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
    "Bury",
    "Revive"
   ],
   "reservedTag": "None",
-  "cardType": "None",
+  "cardType": "Creature",
   "extraAttackTimes": "0",
   "folder": "1_Uncommon"
  },
@@ -1112,7 +1112,7 @@
  {
   "file": "RELIC_WHITE_BANNER",
   "cardTypeID": "RELIC_WHITE_BANNER",
-  "displayName": "计划者",
+  "displayName": "计划制定",
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "被动:回合开始:置顶 <b>1</b> 友方攻击力最高实体",
@@ -1132,15 +1132,15 @@
   "displayName": "见证人",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "生成 <b>1</b> 信徒;每回合一次,复活 <b>1</b> 友方",
-  "printedAttack": "0",
+  "cardDesc": "生成 <b>1</b> 信徒;每回合一次,复活<b>1</b> 友方",
+  "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
    "Believer",
    "Revive"
   ],
   "reservedTag": "None",
-  "cardType": "None",
+  "cardType": "Creature",
   "extraAttackTimes": "0",
   "folder": "1_Uncommon"
  },
@@ -1206,24 +1206,24 @@
   "rarity": "1",
   "rarityName": "uncommon",
   "cardDesc": "生成 <b>2</b> 信徒;强化 <b>1</b> 友方实体",
-  "printedAttack": "0",
+  "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
    "Believer",
    "Enhance"
   ],
   "reservedTag": "None",
-  "cardType": "None",
+  "cardType": "Creature",
   "extraAttackTimes": "0",
   "folder": "1_Uncommon"
  },
  {
   "file": "RIFT_REVIVER",
   "cardTypeID": "RIFT_REVIVER",
-  "displayName": "监视者",
+  "displayName": "监视进行中",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "放逐 <b>1</b> 友方信徒: 每回合两次,复活 <b>2</b> 友方现象",
+  "cardDesc": "放逐 <b>1</b> 友方信徒: 每回合两次,复活<b>2</b> 友方现象",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1528,7 +1528,7 @@
    "Curse"
   ],
   "reservedTag": "None",
-  "cardType": "None",
+  "cardType": "Creature",
   "extraAttackTimes": "0",
   "folder": "1_Uncommon"
  },
@@ -1640,14 +1640,14 @@
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "埋葬所有友方;每埋葬 <b>1</b> 友方,生成<b>1</b> 信徒",
-  "printedAttack": "0",
+  "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
    "Bury",
    "Believer"
   ],
   "reservedTag": "None",
-  "cardType": "None",
+  "cardType": "Creature",
   "extraAttackTimes": "0",
   "folder": "2_Rare"
  },
@@ -1727,7 +1727,7 @@
   "displayName": "契约",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "被动:友方攻击不再造成伤害,而是强化等量敌方诅咒",
+  "cardDesc": "被动:友方攻击敌方时不再造成伤害,而是强化等量敌方诅咒",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1887,7 +1887,7 @@
  {
   "file": "SWARM_CURSER",
   "cardTypeID": "SWARM_CURSER",
-  "displayName": "唱诗班",
+  "displayName": "唱诗弥漫",
   "rarity": "2",
   "rarityName": "rare",
   "cardDesc": "生成 <b>1</b> 信徒;每有 <b>1</b> 友方信徒,强化<b>1</b> 敌方诅咒",
