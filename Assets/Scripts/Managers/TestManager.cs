@@ -106,7 +106,8 @@ namespace DefaultNamespace.Managers
 		StatusEffectDisplay,
 		DamageFloater,
 		ShopFlow,
-		Uncategorized
+		Uncategorized,
+		HpDisplayDiag
 	}
 
 		// Defaults are all false (2026-10-02): these are Play-mode debugging state, and every
@@ -147,6 +148,9 @@ namespace DefaultNamespace.Managers
 
 		[Tooltip("Log shop flow messages from ShopManager, ShopUXManager, and PhaseManager shop transitions.")]
 		public bool logShopFlow = false;
+
+		[Tooltip("Log HP display diagnostics ([HpDisplayDiag]: snapshot/commit pairs, freeze watchdog, numeric display HP source changes, and attacks skipped before onHit) from CombatInfoDisplayer, HPNumericDisplayHorizontal, and AttackAnimationManager.")]
+		public bool logHpDisplayDiag = false;
 
 		[Tooltip("Log messages whose tag is not recognized by InferCategory (new or untagged logs).")]
 		public bool logUncategorized = false;
@@ -472,6 +476,10 @@ namespace DefaultNamespace.Managers
 			{
 				return LogCategory.DamageFloater;
 			}
+			if (message.Contains("[HpDisplayDiag]"))
+			{
+				return LogCategory.HpDisplayDiag;
+			}
 			WarnUnrecognizedTag(message);
 			return LogCategory.Uncategorized;
 		}
@@ -509,6 +517,7 @@ namespace DefaultNamespace.Managers
 				case LogCategory.DamageFloater: return Me.logDamageFloater;
 				case LogCategory.ShopFlow: return Me.logShopFlow;
 				case LogCategory.Uncategorized: return Me.logUncategorized;
+				case LogCategory.HpDisplayDiag: return Me.logHpDisplayDiag;
 				default: return true;
 			}
 		}

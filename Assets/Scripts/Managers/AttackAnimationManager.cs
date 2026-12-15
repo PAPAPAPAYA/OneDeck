@@ -400,7 +400,7 @@ public void ReleaseDeckFocus()
 	private void ReportAttackSkippedBeforeHit(string reason, AttackAnimData data)
 	{
 		string attacker = data.attackerLogicalCard != null ? data.attackerLogicalCard.name : "null";
-		Debug.LogWarning("[HpDisplayDiag] Attack animation skipped before onHit (" + reason + ")"
+		TestManager.LogWarning("[HpDisplayDiag] Attack animation skipped before onHit (" + reason + ")"
 			+ " attacker=" + attacker
 			+ " hasOnHit=" + (data.onHit != null)
 			+ " frame=" + Time.frameCount);

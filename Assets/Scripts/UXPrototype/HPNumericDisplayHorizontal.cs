@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DefaultNamespace.Managers;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -453,7 +454,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 
 		if (Application.isPlaying && hp != _diagLastHp)
 		{
-			Debug.Log("[HpDisplayDiag][Number] " + side + " sourceHp " + _diagLastHp + " -> " + hp
+			TestManager.Log("[HpDisplayDiag][Number] " + side + " sourceHp " + _diagLastHp + " -> " + hp
 				+ " displayed=" + _current.displayed
 				+ " displayRootActive=" + (displayRoot != null && displayRoot.gameObject.activeInHierarchy)
 				+ " visible=" + visible

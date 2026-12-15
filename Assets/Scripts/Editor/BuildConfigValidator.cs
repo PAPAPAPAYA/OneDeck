@@ -141,6 +141,7 @@ public static class BuildConfigValidator
 		if (testManager.logStatusEffectDisplay) onSwitches.Add("logStatusEffectDisplay");
 		if (testManager.logDamageFloater) onSwitches.Add("logDamageFloater");
 		if (testManager.logShopFlow) onSwitches.Add("logShopFlow");
+		if (testManager.logHpDisplayDiag) onSwitches.Add("logHpDisplayDiag");
 		if (testManager.logUncategorized) onSwitches.Add("logUncategorized");
 
 		string detail = onSwitches.Count == 0

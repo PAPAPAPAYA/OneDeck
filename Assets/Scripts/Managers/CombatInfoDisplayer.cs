@@ -95,7 +95,7 @@ public class CombatInfoDisplayer : MonoBehaviour
 			_pendingOwnerHpCount++;
 			TestManager.Log("[DamageFloater] Snapshot frame=" + Time.frameCount
 				+ " side=player preHitHp=" + preHitHp + " pending=" + _pendingOwnerHpCount);
-			Debug.Log("[HpDisplayDiag] Snapshot frame=" + Time.frameCount
+			TestManager.Log("[HpDisplayDiag] Snapshot frame=" + Time.frameCount
 				+ " side=player preHitHp=" + preHitHp + " liveHp=" + target.hp
 				+ " pending=" + _pendingOwnerHpCount);
 		}
@@ -108,7 +108,7 @@ public class CombatInfoDisplayer : MonoBehaviour
 			_pendingEnemyHpCount++;
 			TestManager.Log("[DamageFloater] Snapshot frame=" + Time.frameCount
 				+ " side=enemy preHitHp=" + preHitHp + " pending=" + _pendingEnemyHpCount);
-			Debug.Log("[HpDisplayDiag] Snapshot frame=" + Time.frameCount
+			TestManager.Log("[HpDisplayDiag] Snapshot frame=" + Time.frameCount
 				+ " side=enemy preHitHp=" + preHitHp + " liveHp=" + target.hp
 				+ " pending=" + _pendingEnemyHpCount);
 		}
@@ -147,13 +147,13 @@ public class CombatInfoDisplayer : MonoBehaviour
 					+ " side=player hpLoss=" + hpLoss + " displayed=" + _displayedOwnerHp
 					+ " pendingLeft=" + _pendingOwnerHpCount);
 				onHpDisplayCommitted?.Invoke(true, hpLoss, _displayedOwnerHp);
-				Debug.Log("[HpDisplayDiag] Commit frame=" + Time.frameCount
+				TestManager.Log("[HpDisplayDiag] Commit frame=" + Time.frameCount
 					+ " side=player hpLoss=" + hpLoss + " displayed=" + _displayedOwnerHp
 					+ " liveHp=" + target.hp + " pendingLeft=" + _pendingOwnerHpCount);
 			}
 			else
 			{
-				Debug.LogWarning("[HpDisplayDiag] Commit WITHOUT snapshot frame=" + Time.frameCount
+				TestManager.LogWarning("[HpDisplayDiag] Commit WITHOUT snapshot frame=" + Time.frameCount
 					+ " side=player hpLoss=" + hpLoss + " liveHp=" + target.hp);
 			}
 		}
@@ -167,13 +167,13 @@ public class CombatInfoDisplayer : MonoBehaviour
 					+ " side=enemy hpLoss=" + hpLoss + " displayed=" + _displayedEnemyHp
 					+ " pendingLeft=" + _pendingEnemyHpCount);
 				onHpDisplayCommitted?.Invoke(false, hpLoss, _displayedEnemyHp);
-				Debug.Log("[HpDisplayDiag] Commit frame=" + Time.frameCount
+				TestManager.Log("[HpDisplayDiag] Commit frame=" + Time.frameCount
 					+ " side=enemy hpLoss=" + hpLoss + " displayed=" + _displayedEnemyHp
 					+ " liveHp=" + target.hp + " pendingLeft=" + _pendingEnemyHpCount);
 			}
 			else
 			{
-				Debug.LogWarning("[HpDisplayDiag] Commit WITHOUT snapshot frame=" + Time.frameCount
+				TestManager.LogWarning("[HpDisplayDiag] Commit WITHOUT snapshot frame=" + Time.frameCount
 					+ " side=enemy hpLoss=" + hpLoss + " liveHp=" + target.hp);
 			}
 		}
@@ -228,7 +228,7 @@ public class CombatInfoDisplayer : MonoBehaviour
 		_pendingEnemyHpCount = 0;
 		_displayedOwnerHp = 0;
 		_displayedEnemyHp = 0;
-		Debug.Log("[HpDisplayDiag] ClearHpDisplayLocks frame=" + Time.frameCount);
+		TestManager.Log("[HpDisplayDiag] ClearHpDisplayLocks frame=" + Time.frameCount);
 		onHpDisplayLocksCleared?.Invoke();
 	}
 
@@ -248,7 +248,7 @@ public class CombatInfoDisplayer : MonoBehaviour
 		else if (!_hpFrozenReported && Time.unscaledTime - _hpFrozenSince >= HpFreezeReportDelay)
 		{
 			_hpFrozenReported = true;
-			Debug.LogWarning("[HpDisplayDiag] HP display FROZEN for " + HpFreezeReportDelay + "s"
+			TestManager.LogWarning("[HpDisplayDiag] HP display FROZEN for " + HpFreezeReportDelay + "s"
 				+ " frame=" + Time.frameCount
 				+ " pendingPlayer=" + _pendingOwnerHpCount
 				+ " pendingEnemy=" + _pendingEnemyHpCount
