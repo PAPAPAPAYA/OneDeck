@@ -60,7 +60,6 @@ MonoBehaviour:
   cardDescPrint: {fileID: 1449661338059296717}
   cardRarityPrint: {fileID: 0}
   cardTagPrint: {fileID: 0}
-  cardStatusEffectPrint: {fileID: 0}
   ownerCardFaceSprite: {fileID: 0}
   opponentCardFaceSprite: {fileID: 0}
   infectedTintIntensity: 0.5

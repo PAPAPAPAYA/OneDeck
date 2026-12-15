@@ -143,7 +143,8 @@ public abstract class PhaseFlowTestFixture : HeadlessCombatTestFixture
 		Phase.playerUpgradeCapRef = upgradeCap;
 		Phase.upgradeSlotPurchasesRef = upgradeSlotPurchases;
 		Phase.hpMaxPurchaseBonusRef = hpMaxPurchaseBonus;
-		Phase.resultInfoDisplay = InfoDisplayer.playerStatusDisplay;
+		var resultInfoObject = CreateGameObject("PhaseFlowResultInfoDisplay");
+		Phase.resultInfoDisplay = resultInfoObject.AddComponent<TMPro.TextMeshProUGUI>();
 		// The slot-growth rule reads the run shape through PhaseManager (user ruling 2026-12-15):
 		// the shop needs the phase link and a concluded-run counter the tests can set.
 		Phase.concludedRuns = ConcludedRuns;

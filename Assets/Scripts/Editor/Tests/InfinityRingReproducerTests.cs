@@ -38,12 +38,6 @@ public class InfinityRingReproducerTests
 		_tempObjects.Clear();
 	}
 
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
-	{
-		HeadlessCombatRig.DestroySharedResources();
-	}
-
 	[Test]
 	public void Ring0913_TerminatesShallowInsteadOfOverflowing()
 	{

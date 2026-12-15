@@ -15,12 +15,6 @@ public class InfinityBatchScanTests
 
 	private static readonly int[] Seeds = { 4242 };
 
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
-	{
-		HeadlessCombatRig.DestroySharedResources();
-	}
-
 
 	[Test]
 	public void Scan_LeapingDeck_IsReportedInfiniteWithAProvenMinimum()

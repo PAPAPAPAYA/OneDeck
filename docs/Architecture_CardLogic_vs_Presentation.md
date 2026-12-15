@@ -332,7 +332,7 @@ Model (纯数据)              Presenter (逻辑)            View (表现)
 | **P2** | `CombatManager` 不再直接调 `CombatUXManager`，改为走接口/事件 | 状态机和视觉节奏分离 | 中，需梳理所有调用点 | 2 天 |
 | **P3** | 把 `CardPhysObjScript` 拆成 `CombatCardView` + `ShopCardView` | 单职责 | 中，商店和战斗都要测 | 2-3 天 |
 | **P4** | 统一 `CardFactory` 负责逻辑卡+物理卡成对创建 | 消灭同步遗漏 bug | 低，集中化 | 1 天 |
-| **P5** | `CostNEffectContainer` 返回 `CostResult` 结构体，UI 文字由 `CostResultPresenter` 写入 | 费用逻辑和显示解耦 | 低 | 0.5 天 |
+| ~~**P5**~~ | `CostNEffectContainer` 返回 `CostCheckResult`；~~UI 文字由 `CostResultPresenter` 写入~~（presenter 已于 2026-12-15 删除） | 费用逻辑和显示解耦 | 低 | 0.5 天 |
 
 ---
 
@@ -365,7 +365,7 @@ Model (纯数据)              Presenter (逻辑)            View (表现)
 - [x] 任何 `Assets/Scripts/Effects/` 下的脚本不再引用 `CombatUXManager`。
 - [x] `CombatManager` 中不再出现 `CombatUXManager.me.xxx()` 的直接调用。
 - [x] 新增/删除卡片时，只需调用一个工厂方法，无需分别创建逻辑卡和物理卡。
-- [x] 费用检查返回纯数据结构，不直接写 UI 文本。（`CostNEffectContainer.InvokeEffectEvent()` 返回 `CostCheckResult`，失败显示由 `CostResultPresenter` 处理。）
+- [x] 费用检查返回纯数据结构，不直接写 UI 文本。（`CostNEffectContainer.InvokeEffectEvent()` 返回 `CostCheckResult`；2026-12-15 起失败只保留抖动反馈，`CostResultPresenter` 已删除。）
 - [x] 表现层可以在不修改逻辑层的情况下替换动画系统（通过 `ICombatVisuals` 注入）。
 - [x] 输入锁由 CombatManager 统一管理，表现层通过 `ICombatVisuals.BlockInput/UnblockInput` 请求，禁止直接赋值。
 - [x] 可以运行一个不实例化物理卡的"无头"战斗测试（`NullCombatVisuals` + `HeadlessCombatTestFixture` EditMode 测试，28 个用例全部通过）。
@@ -385,12 +385,12 @@ Model (纯数据)              Presenter (逻辑)            View (表现)
 | P2 | `CombatManager` 不再直接调 `CombatUXManager`，改为走接口 | ✅ 完成 | `CombatManager.cs` (visuals 属性) |
 | P3 | `CardPhysObjScript` 拆分为 `CombatCardView` + `ShopCardView` | ⚠️ 基本完成（`CombatCardView` 过薄） | `CombatCardView.cs`, `ShopCardView.cs` |
 | P4 | 统一 `CardFactory` 负责逻辑卡+物理卡成对创建 | ✅ 完成 | `CardFactory.cs`, `CombatFuncs.cs` |
-| P5 | `CostNEffectContainer` 返回 `CostResult` 结构体，UI 文字由 `CostResultPresenter` 写入 | ✅ 完成 | `CostNEffectContainer.cs`, `CostResultPresenter.cs`, `CombatLog.cs`, `CombatInfoDisplayer.cs` |
+| P5 | `CostNEffectContainer` 返回 `CostCheckResult`；~~`CostResultPresenter`/`CombatLog` 写入失败文字~~（2026-12-15 删除） | ✅ 完成（原实现已清理） | `CostNEffectContainer.cs`, `CombatInfoDisplayer.cs` |
 | — | 效果结果日志与 UI 解耦 | ✅ 完成 | 所有 Effect 子类 |
 | — | 输入锁控制权责分离 | ✅ 完成 | `CombatManager.cs`, `ICombatVisuals.cs`, `CombatUXManager.cs`, `AttackAnimationManager.cs` |
 | — | 无头单元测试基础设施 | ✅ 完成 | `HeadlessCombatTestFixture.cs`, `NullCombatVisuals.cs`, `CombatManager.cs` (`SetVisualsOverride`)
 
-**P5 补充说明**：`CostCheckResult` 结构体已创建并实际投入使用。`CostNEffectContainer.InvokeEffectEvent()` 返回类型已改为 `CostCheckResult`，费用失败信息通过 `CostResultPresenter.me.PresentCostFailure()` 统一处理（包含 revealZone 判断和 `CombatLog` 写入），`CostNEffectContainer` 不再直接操作 UI。
+**P5 补充说明**：`CostCheckResult` 结构体已创建并实际投入使用。`CostNEffectContainer.InvokeEffectEvent()` 返回类型已改为 `CostCheckResult`，`CostNEffectContainer` 不再直接操作 UI。**2026-12-15 更新**：`CostResultPresenter`、`CombatLog` 与费用失败文案列表已随 B 类清理删除，`CostCheckResult` 只保留 `success`；费用不足仍由 `CostNEffectContainer` 触发卡牌抖动反馈。
 
 ### 未完成的重构
 

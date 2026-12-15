@@ -57,12 +57,6 @@ public class LoopReportUploaderTests
 		if (config != null) UnityEngine.Object.DestroyImmediate(config);
 	}
 
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
-	{
-		HeadlessCombatRig.DestroySharedResources();
-	}
-
 	[Test]
 	public void EnqueueEvidence_LocalPoolEnemy_IsSkipped()
 	{

@@ -12,12 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 272a03ea9f070854984512e23ab944ce, type: 3}
   m_Name: GameColorPalette
   m_EditorClassIdentifier: Assembly-CSharp::GameColorPalette
-  friendly: {fileID: 11400000, guid: 7aee590485d8f004ab84565129e1e177, type: 2}
-  enemy: {fileID: 11400000, guid: 73f024b06aa16084095df59216c10020, type: 2}
   damage: {fileID: 11400000, guid: 09d5d31216729844bb92e91baa2519ec, type: 2}
-  heal: {fileID: 11400000, guid: e63d0df8ae180124890ae593bea456d4, type: 2}
   shield: {fileID: 11400000, guid: 6f830690132d4dc48963690b205dceaf, type: 2}
-  highlight: {fileID: 11400000, guid: 366a0633d5cb04f4eaaa8fb8bf2862d4, type: 2}
   ownerCardColor: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   opponentCardColor: {fileID: 11400000, guid: 98c5b8e47841efc41a1c0f788c72e79e, type: 2}
   ownerTextColor: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
@@ -28,23 +24,20 @@ MonoBehaviour:
   powerTint: {fileID: 11400000, guid: 294511ee47c574442a58dd8c288f6159, type: 2}
   hpBarPlayer: {fileID: 11400000, guid: 26ce20a8085bc7e44a35331ef352fd51, type: 2}
   hpBarEnemy: {fileID: 11400000, guid: ca296abf7be675e4da84c27084cce3b6, type: 2}
-  hpBarShadow: {fileID: 11400000, guid: 95b2170f52a207a49ad23f1f4e463db0, type: 2}
   hpNormalPlayer: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
   hpNormalEnemy: {fileID: 11400000, guid: 26ce20a8085bc7e44a35331ef352fd51, type: 2}
-  hpLow: {fileID: 11400000, guid: fc2f124e26a462642afde0df97fa1354, type: 2}
+  hpLow: {fileID: 11400000, guid: ca296abf7be675e4da84c27084cce3b6, type: 2}
   hpZeroGray: {fileID: 11400000, guid: e74364fef9c21894bb806162ee62060d, type: 2}
   floaterPlayer: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
   floaterEnemy: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   floaterShadow: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
-  iconNameLabel: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
   tooltipBg: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
   tooltipText: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   resultPanelBg: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
   resultPanelText: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   shopPanelBg: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
-  cardArtBg: {fileID: 11400000, guid: 598359e5134c39c47b20ec3aec7f6611, type: 2}
   cardShadow: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
-  cardFaceDim: {fileID: 11400000, guid: 6aa62d183ef24cbf9889766cd953d9e7, type: 2}
+  cardFaceDim: {fileID: 11400000, guid: 26ce20a8085bc7e44a35331ef352fd51, type: 2}
   cardTextSoft: {fileID: 11400000, guid: 5e4eef3c417549e68ab5890dbf9c54f8, type: 2}
   slotRecess: {fileID: 11400000, guid: 2e7057f8a6dc41da9599f99984fcc01c, type: 2}
   chipBg: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
@@ -52,7 +45,6 @@ MonoBehaviour:
   buttonFace: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   hpPlateFacePlayer: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   hpPlateFaceEnemy: {fileID: 11400000, guid: 98c5b8e47841efc41a1c0f788c72e79e, type: 2}
-  hpPlateInkPlayer: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
   hpPlateInkEnemy: {fileID: 11400000, guid: 26ce20a8085bc7e44a35331ef352fd51, type: 2}
   hpPlateNamePlayer: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   hpPlateNameEnemy: {fileID: 11400000, guid: 26ce20a8085bc7e44a35331ef352fd51, type: 2}
@@ -70,7 +62,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f74da26e14f27764c8a96fe95efa3b63, type: 2}
   - {fileID: 11400000, guid: 7ca288ec5ef5622408f5c28bf49aaf39, type: 2}
   - {fileID: 11400000, guid: f3fa591ca3fa66f4f89205198415a97e, type: 2}
-  resultChartFace: {fileID: 11400000, guid: 4b3169d9d8d666e4b98f4fd73f904d4b, type: 2}
-  resultChartInk: {fileID: 11400000, guid: 582b27237719c7f49a591d14ba6371f3, type: 2}
-  resultChartMuted: {fileID: 11400000, guid: 0b5eced5acb8f1e44a0008f71fa9ca6d, type: 2}
+  resultChartFace: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
+  resultChartInk: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
+  resultChartMuted: {fileID: 11400000, guid: 5e4eef3c417549e68ab5890dbf9c54f8, type: 2}
   resultChartDrawNeutral: {fileID: 11400000, guid: e3579465be8e4ca4696699399b9a088a, type: 2}

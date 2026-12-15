@@ -32,7 +32,6 @@ namespace DefaultNamespace.Effects
 			{
 				CaptureBatchStatusEffectAnimation(new List<CardScript> { myCardScript }, amount);
 			}
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		public virtual void DoubleOwnAttack()
@@ -43,7 +42,6 @@ namespace DefaultNamespace.Effects
 			{
 				CaptureBatchStatusEffectAnimation(new List<CardScript> { myCardScript }, currentAttack);
 			}
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		/// <summary>
@@ -86,10 +84,9 @@ namespace DefaultNamespace.Effects
 
 			foreach (var t in targetCards)
 			{
-				ApplyAttackCore(t, 1, statusEffectParticlePrefab, particleYOffset, 1);
+				ApplyAttackCore(t, 1, statusEffectParticlePrefab, particleYOffset);
 			}
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 			CaptureBatchStatusEffectAnimation(targetCards, 1);
 		}
 
@@ -107,7 +104,6 @@ namespace DefaultNamespace.Effects
 				ApplyAttackCore(card, amount, statusEffectParticlePrefab, particleYOffset);
 			}
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 			CaptureBatchStatusEffectAnimation(targetCards, amount);
 		}
 
@@ -135,7 +131,6 @@ namespace DefaultNamespace.Effects
 
 			ApplyAttackCore(target, amount, statusEffectParticlePrefab, particleYOffset);
 			CaptureBatchStatusEffectAnimation(new List<CardScript> { target }, amount);
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		public virtual void GiveAttackToLastXCards()
@@ -180,7 +175,6 @@ namespace DefaultNamespace.Effects
 				ApplyAttackCore(t, statusEffectLayerCount, statusEffectParticlePrefab, particleYOffset);
 			}
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 			CaptureBatchStatusEffectAnimation(targetCards, statusEffectLayerCount);
 		}
 
@@ -207,7 +201,6 @@ namespace DefaultNamespace.Effects
 				ApplyAttackCore(t, yFriendlyLayerCount, statusEffectParticlePrefab, particleYOffset);
 			}
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 			CaptureBatchStatusEffectAnimation(targetCards, yFriendlyLayerCount);
 		}
 
@@ -237,7 +230,6 @@ namespace DefaultNamespace.Effects
 
 			if (targetCards.Count <= 0) return;
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 
 			var uniqueTargets = new List<CardScript>();
 			var projectileCountsPerTarget = new List<int>();
@@ -282,7 +274,6 @@ namespace DefaultNamespace.Effects
 			{
 				CaptureBatchStatusEffectAnimation(new List<CardScript> { target }, amount);
 			}
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		public virtual void GiveAttackToXFriendly_BasedOnStaged(int layerCount)		{
@@ -344,7 +335,6 @@ namespace DefaultNamespace.Effects
 					revealScript.ModifyAttackThisRound(delta);
 				}
 			}
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 	}
 }

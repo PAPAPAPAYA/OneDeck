@@ -22,14 +22,6 @@ namespace DefaultNamespace.Effects
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(cardToAdd, myCardScript.myStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
 			}
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
-			{
-				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.friendly.OpenTag + "你</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.friendly.OpenTag + cardToAdd.name + "</color>]");
-			}
-			else
-			{
-				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.enemy.OpenTag + cardToAdd.name + "</color>]");
-			}
 		}
 
 		public void AddCardToMe_BasedOnAttack(GameObject cardToAdd)
@@ -49,14 +41,6 @@ namespace DefaultNamespace.Effects
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(cardToAdd, myCardScript.theirStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
 			}
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
-			{
-				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.enemy.OpenTag + cardToAdd.name + "</color>]");
-			}
-			else
-			{
-				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.friendly.OpenTag + "你</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.friendly.OpenTag + cardToAdd.name + "</color>]");
-			}
 		}
 
 		public void AddSelfToMe()
@@ -66,14 +50,6 @@ namespace DefaultNamespace.Effects
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(myCard, myCardScript.myStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
 			}
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
-			{
-				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.friendly.OpenTag + "你</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]");
-			}
-			else
-			{
-				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]");
-			}
 		}
 
 		public void AddSelfToThem()
@@ -82,14 +58,6 @@ namespace DefaultNamespace.Effects
 			{
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(myCard, myCardScript.theirStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
-			}
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
-			{
-				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]");
-			}
-			else
-			{
-				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]向" + GameColorPalette.Me.friendly.OpenTag + "你</color>添加了" + GameColorPalette.Me.highlight.OpenTag + cardCount + "</color>张[" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]");
 			}
 		}
 
@@ -151,15 +119,6 @@ namespace DefaultNamespace.Effects
 						newCardScript.myStatusEffects = new List<EnumStorage.StatusEffect>(originalStatusEffects);
 					}
 				}
-			}
-			
-			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
-			{
-				AppendLog($"// [{GameColorPalette.Me.friendly.OpenTag}{myCard.name}</color>]从敌方复制了{GameColorPalette.Me.highlight.OpenTag}{cardCount}</color>张[{GameColorPalette.Me.enemy.OpenTag}{cardPrefab.name}</color>]给{GameColorPalette.Me.enemy.OpenTag}敌人</color>");
-			}
-			else
-			{
-				AppendLog($"// [{GameColorPalette.Me.enemy.OpenTag}{myCard.name}</color>]从你方复制了{GameColorPalette.Me.highlight.OpenTag}{cardCount}</color>张[{GameColorPalette.Me.friendly.OpenTag}{cardPrefab.name}</color>]给{GameColorPalette.Me.friendly.OpenTag}你</color>");
 			}
 		}
 	}

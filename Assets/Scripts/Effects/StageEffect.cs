@@ -36,17 +36,6 @@ public class StageEffect : EffectScript
 	[Tooltip("IntSO used when this card belongs to the enemy")]
 	public IntSO enemyIntSO;
 
-	private string GetCardColorTag(GameObject card)
-	{
-		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
-		return GetCardOwnerColor(cardStatus);
-	}
-
-	private string GetMyCardColorTag()
-	{
-		return GetMyCardOwnerColor();
-	}
-
 	private int GetCardIndexInCombinedDeck(GameObject card)
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
@@ -257,8 +246,6 @@ public class StageEffect : EffectScript
 
 		if (matchingCards.Count == 0)
 		{
-			string myColor = GetMyCardColorTag();
-			AppendLog($"// [<color={myColor}>{myCard.gameObject.name}</color>]置顶敌方卡牌失败(没有找到ID为'{targetCardTypeID}'的卡牌)");
 			return;
 		}
 
@@ -450,11 +437,9 @@ public class StageEffect : EffectScript
 
 	private void StageTheirSpecificCardViaSelector(string targetCardTypeID)
 	{
-		if (string.IsNullOrEmpty(targetCardTypeID))
+			if (string.IsNullOrEmpty(targetCardTypeID))
 		{
 			// Legacy parity: an empty param matches no cardTypeID at all → the failure path.
-			string emptyColor = GetMyCardColorTag();
-			AppendLog($"// [<color={emptyColor}>{myCard.gameObject.name}</color>]置顶敌方卡牌失败(没有找到ID为'{targetCardTypeID}'的卡牌)");
 			return;
 		}
 		var spec = BuildStageSpecBase();
@@ -467,8 +452,6 @@ public class StageEffect : EffectScript
 		var pool = SelectStagePool(spec);
 		if (pool.Count == 0)
 		{
-			string myColor = GetMyCardColorTag();
-			AppendLog($"// [<color={myColor}>{myCard.gameObject.name}</color>]置顶敌方卡牌失败(没有找到ID为'{targetCardTypeID}'的卡牌)");
 			return;
 		}
 		StageChosenCards(pool, 1);
@@ -527,10 +510,6 @@ public class StageEffect : EffectScript
 					}
 				}
 
-				string myColor = GetMyCardColorTag();
-				string targetColor = GetCardColorTag(targetCard);
-				AppendLog("// [<color=" + myColor + ">" + myCard.gameObject.name + "</color>]将[<color=" + targetColor + ">" +
-					targetCardScript.gameObject.name + "</color>]置顶");
 			}
 		}
 		

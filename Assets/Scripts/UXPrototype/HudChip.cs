@@ -22,7 +22,7 @@ public class HudChip : MonoBehaviour
 
 	// VISUAL-FIX(2026-09-22): the accent flag routed labels to the yellow HighlightColor;
 	//   UIKitDemo §08 chips carry no accent — every number is white. Parameter removed;
-	//   LogHighlight.asset stays for combat-log highlights only.
+	//   The log-highlight token and its combat-log consumer were removed 2026-12-15.
 	/// <summary>
 	/// Applies the read-only look from the palette: tooltip text on tooltip background.
 	/// UIKitDemo §08 chips carry no accent color — every number is white.

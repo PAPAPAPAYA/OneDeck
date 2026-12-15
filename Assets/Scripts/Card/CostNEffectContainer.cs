@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using DefaultNamespace;
 using DefaultNamespace.SOScripts;
 using UnityEditor;
@@ -61,13 +60,6 @@ public class CostNEffectContainer : MonoBehaviour
 	public ReviveEffect gateSource;
 
 	private int _costNotMetFlag = 0;
-	private readonly List<string> _costFailMessages = new();
-
-	public void SetCostNotMet(string failMessage)
-	{
-		_costNotMetFlag++;
-		_costFailMessages.Add(failMessage);
-	}
 
 	/// <summary>
 	/// Void wrapper for UnityEvent binding compatibility.
@@ -81,12 +73,11 @@ public class CostNEffectContainer : MonoBehaviour
 	public CostCheckResult InvokeEffectEvent()
 	{
 		_costNotMetFlag = 0;
-		_costFailMessages.Clear();
 		checkCostEvent?.Invoke();
 
 		if (_costNotMetFlag > 0)
 		{
-			var result = new CostCheckResult(false, new List<string>(_costFailMessages));
+			var result = new CostCheckResult(false);
 
 			// VISUAL-FIX(2026-06-07): Capture shake animation into the effect recorder system
 			// so it plays in sequence with other effects (e.g. cost-fail shake before the next
@@ -105,8 +96,6 @@ public class CostNEffectContainer : MonoBehaviour
 				EffectChainManager.Me.PopCurrentRecorder();
 			}
 
-			CostResultPresenter.me?.PresentCostFailure(result, _myCardScript, this);
-			_costFailMessages.Clear();
 			return result;
 		}
 
@@ -161,14 +150,7 @@ public class CostNEffectContainer : MonoBehaviour
 			}
 		}
 		
-		CombatInfoDisplayer.me.RefreshDeckInfo();
-		
 		_costNotMetFlag++;
-		var cardOwnerInfo = CombatInfoDisplayer.me.ReturnCardOwnerInfo(_myCardScript.myStatusRef);
-		_costFailMessages.Add(
-			"// [休息]状态已消耗," +
-			cardOwnerInfo +
-			" [" + _myCardScript.gameObject.name + "]跳过本回合\n");
 	}
 
 	public void CheckCost_Infected()
@@ -186,14 +168,12 @@ public class CostNEffectContainer : MonoBehaviour
 	{
 		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, manaRequired, EnumStorage.StatusEffect.Mana)) return;
 		_costNotMetFlag++;
-		_costFailMessages.Add("// [法力]不足,无法激活[" + _myCardScript.gameObject.name + "]\n");
 	}
 
 	public void CheckCost_Power(int powerRequired)
 	{
 		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, powerRequired, EnumStorage.StatusEffect.Power)) return;
 		_costNotMetFlag++;
-		_costFailMessages.Add("// [力量]不足,无法激活[" + _myCardScript.gameObject.name + "]\n");
 	}
 
 	[System.Obsolete("Graveyard mechanic removed; kept only for legacy prefab bindings")]
@@ -220,14 +200,12 @@ public class CostNEffectContainer : MonoBehaviour
 		if (enemyCardFound >= enemyCardCount) return;
 		
 		_costNotMetFlag++;
-		_costFailMessages.Add("// 牌库中敌方卡牌不足,无法激活[" + _myCardScript.gameObject.name + "](需要" + enemyCardCount + "张)\n");
 	}
 
 	public void CheckCost_Counter(int counterRequired)
 	{
 		if (EnumStorage.DoesListContainAmountOfStatusEffect(_myCardScript.myStatusEffects, counterRequired, EnumStorage.StatusEffect.Counter)) return;
 		_costNotMetFlag++;
-		_costFailMessages.Add("// [计数]不足,无法激活[" + _myCardScript.gameObject.name + "](需要" + counterRequired + "层)\n");
 	}
 
 	/// <summary>Met when this card's index is lower than the Start Card's (closer to the deck bottom, revealed later).</summary>
@@ -239,7 +217,6 @@ public class CostNEffectContainer : MonoBehaviour
 		if (thisCardIndex == -1)
 		{
 			_costNotMetFlag++;
-			_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]不在牌库中\n");
 			return;
 		}
 		
@@ -257,14 +234,12 @@ public class CostNEffectContainer : MonoBehaviour
 		if (startCardIndex == -1)
 		{
 			_costNotMetFlag++;
-			_costFailMessages.Add("// 牌库中没有起始牌,[" + _myCardScript.gameObject.name + "]无法激活\n");
 			return;
 		}
 		
 		if (thisCardIndex < startCardIndex) return;
 		
 		_costNotMetFlag++;
-		_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]不在起始牌之前\n");
 	}
 
 	/// <summary>Met when some enemy card matching cursedCardTypeID holds at least [powerCount] Power status effects.</summary>
@@ -274,7 +249,6 @@ public class CostNEffectContainer : MonoBehaviour
 		if (cursedCardTypeID == null || string.IsNullOrEmpty(cursedCardTypeID.value))
 		{
 			_costNotMetFlag++;
-			_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]诅咒卡牌类型ID未设置或为空\n");
 			return;
 		}
 
@@ -306,7 +280,6 @@ public class CostNEffectContainer : MonoBehaviour
 		}
 		
 		_costNotMetFlag++;
-		_costFailMessages.Add("// 牌库中没有[" + cursedCardTypeID?.value + "]敌方卡牌拥有至少" + powerCount + "层[力量]\n");
 	}
 
 	public void CheckCost_EnemyCurseCardHasAttack(int requiredAttack)
@@ -314,7 +287,6 @@ public class CostNEffectContainer : MonoBehaviour
 		if (cursedCardTypeID == null || string.IsNullOrEmpty(cursedCardTypeID.value))
 		{
 			_costNotMetFlag++;
-			_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]诅咒卡牌类型ID未设置或为空\n");
 			return;
 		}
 
@@ -337,7 +309,6 @@ public class CostNEffectContainer : MonoBehaviour
 		}
 
 		_costNotMetFlag++;
-		_costFailMessages.Add("// 牌库中没有[" + cursedCardTypeID?.value + "]敌方卡牌拥有至少" + requiredAttack + "点攻击力\n");
 	}
 
 	public void CheckCost_OwnAttack(int requiredAttack)
@@ -348,7 +319,6 @@ public class CostNEffectContainer : MonoBehaviour
 		}
 
 		_costNotMetFlag++;
-		_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]攻击力不足" + requiredAttack + "\n");
 	}
 
 	public void CheckCost_HasOwnCardOfType(int requiredCount)
@@ -356,7 +326,6 @@ public class CostNEffectContainer : MonoBehaviour
 		if (targetCardTypeID == null || string.IsNullOrEmpty(targetCardTypeID.value))
 		{
 			_costNotMetFlag++;
-			_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]目标卡牌类型ID未设置或为空\n");
 			return;
 		}
 
@@ -376,7 +345,6 @@ public class CostNEffectContainer : MonoBehaviour
 		if (matchingCardFound >= requiredCount) return;
 
 		_costNotMetFlag++;
-		_costFailMessages.Add("// 牌库中[" + targetCardTypeID.value + "]友方卡牌不足,无法激活[" + _myCardScript.gameObject.name + "](需要" + requiredCount + "张)\n");
 	}
 
 	/// <summary>
@@ -388,7 +356,6 @@ public class CostNEffectContainer : MonoBehaviour
 		if (gateSource == null) return;
 		if (!gateSource.IsGateSpent()) return;
 		_costNotMetFlag++;
-		_costFailMessages.Add("// [" + _myCardScript.gameObject.name + "]本回合复活次数已用完\n");
 	}
 
 	#endregion

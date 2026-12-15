@@ -20,14 +20,6 @@ public class RunBudgetSimTests
 		_tempObjects.Clear();
 	}
 
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
-	{
-		// The rig's shared dummy UI lives in a preview scene (never saved, so no GameScene dirt);
-		// without this call the object still leaks across test classes.
-		HeadlessCombatRig.DestroySharedResources();
-	}
-
 	[Test]
 	public void LoopingSpecimen_ReportsInfinite()
 	{

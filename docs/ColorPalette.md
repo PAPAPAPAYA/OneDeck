@@ -1,0 +1,108 @@
+# Color Palette and ColorSO
+
+Status: active - audited 2026-12-15; dead slots and log-only colours pruned 2026-12-15.
+
+Chinese usage map (per-colour consumers + merge candidates, 2026-12-15): [ColorPalette_Usage_zh-CN.md](ColorPalette_Usage_zh-CN.md).
+
+The palette has two layers. A **ColorSO asset** holds one colour and is named after that colour.
+A **GameColorPalette field** is a usage slot that points at the ColorSO. Consumers read the field
+(or its static), never an asset path and never a hex literal.
+
+## Rules
+
+- One RGBA value = one ColorSO asset. Slots that need the same colour point at the same asset.
+- ColorSO file / m_Name is an English colour word (same-hue numbered variants like `Red 1`,
+  `Red 2` are fine). Usage words are not allowed in asset names: `ButtonFace`, `CardFaceDim`,
+  `LogFriendly`, `ResultChartLine01` were retired in the 2026-12-15 audit.
+- GameColorPalette field names are the semantic layer and may be usage-based
+  (`ownerCardColor`, `cardFaceDim`, `buttonFace` ...). Several fields sharing one ColorSO is
+  intended: change the asset once and every slot follows.
+- Alpha is part of the value. Same RGB with another alpha is another colour
+  (`Navy` / `Navy Alpha`).
+- Every asset under Assets/SORefs/Colors/ must be wired by a palette field or the
+  resultChartLines array. Dead assets are deleted, not kept.
+- EditMode guards: GameColorPaletteWiringTests.cs -> ColorAssets_OneAssetPerDistinctValue,
+  EveryColorAsset_IsWiredByThePalette, MergedSlots_ShareCanonicalAssets.
+
+## Inventory 2026-12-15
+
+| ColorSO asset | RGBA hex | Palette fields |
+|---|---|---|
+| `GreyWhite` | #D1CDC8 | `ownerCardColor`, `floaterEnemy`, `tooltipText`, `resultPanelText`, `chipText`, `buttonFace`, `hpPlateFacePlayer`, `hpPlateNamePlayer`, `resultChartFace` |
+| `GreyWhite 2` | #BFBCB5 | `hpBarPlayer`, `hpNormalEnemy`, `cardFaceDim`, `hpPlateInkEnemy`, `hpPlateNameEnemy` |
+| `Cream` | #D9D5CA | `opponentTextColor` |
+| `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterShadow`, `resultPanelBg`, `resultChartInk` |
+| `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `cardShadow`, `chipBg`, `hpPlateShadow` |
+| `Red 1` | #A81D27 | `opponentCardColor`, `hpPlateFaceEnemy` |
+| `Red 2` | #801424 | `hpBarEnemy`, `hpLow` |
+| `Red` | #FF0000 | `damage` |
+| `AmberOrange` | #FF991A | `powerTint` |
+| `Gold` | #E49C00 | `startCardColor` |
+| `Ochre` | #B5893A | `resultChartLines[4]` |
+| `LimeGreen` | #66CC33 | `infectedTint` |
+| `SeaGreen` | #2F8A5F | `resultChartLines[2]` |
+| `SteelBlue` | #3F6FB5 | `resultChartLines[1]` |
+| `Cerulean` | #3A96B5 | `resultChartLines[11]` |
+| `Teal` | #2F9C95 | `resultChartLines[5]` |
+| `SlateGrey` | #5A6669 | `cardTextSoft`, `resultChartMuted` |
+| `DarkSlate` | #24353C | `slotRecess` |
+| `CoolGrey` | #8A8A90 | `hpZeroGray` |
+| `Grey` | #808080 | `shield` |
+| `SageGrey` | #8B948C | `resultChartDrawNeutral` |
+| `Amethyst` | #8A5AA0 | `resultChartLines[3]` |
+| `Orchid` | #C26599 | `resultChartLines[6]` |
+| `Olive` | #5B6E2F | `resultChartLines[7]` |
+| `Rust` | #C05A2E | `resultChartLines[8]` |
+| `Indigo` | #4F4A9E | `resultChartLines[9]` |
+| `Taupe` | #8B6E4E | `resultChartLines[10]` |
+| `BrickRed` | #B8434F | `resultChartLines[0]` |
+
+`resultChartLines` order (index 0-11): BrickRed, SteelBlue, SeaGreen, Amethyst, Ochre, Teal, Orchid, Olive, Rust, Indigo, Taupe, Cerulean.
+
+The 28 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup: 16 general colours + 12 chart lines.
+
+## 2026-12-15 audit
+
+Exact duplicate assets removed (one RGBA value, one ColorSO):
+
+| Old duplicate | Kept canonical | Palette slots rewired |
+|---|---|---|
+| ButtonFace, ChipText, TooltipText, ResultPanelText | `GreyWhite` | (slots already pointed at GreyWhite) |
+| CardFaceDim | `GreyWhite 2` (same RGBA) | `cardFaceDim` |
+| ResultChartFace (ECECE8, demo --face) | `GreyWhite` (canonical light face) | `resultChartFace` |
+
+Near-identical colours collapsed by user ruling:
+
+| Slot | Was | Now |
+|---|---|---|
+| `hpLow` | opponent-era leftover #851523 | `Red 2` #801424 |
+| `resultChartInk` | ResultChartInk #1C1E1C (demo --ink) | `Navy` #1A3037 |
+| `resultChartMuted` | ResultChartMuted #5A5E58 (demo --ink-soft) | `SlateGrey` #5A6669 |
+
+Deleted 22 dead ColorSO assets (no palette reference): ButtonFace, CardFaceDim, ChipBg, ChipText,
+FloaterEnemy, FloaterPlayer, FloaterShadow, OpponentCardColor, OpponentCardColor 2,
+OpponentCardEdgeColor, OwnerCardEdgeColor, Red (old #851523), ResultPanelBg, ResultPanelText,
+ShopPanelBg, StartCardTextColor, TooltipBg, TooltipText, UIShadow, ResultChartFace,
+ResultChartInk, ResultChartMuted.
+
+Dead-slot cleanup (2026-12-15, same day): deleted the four palette fields with no runtime consumer -
+`hpBarShadow` (`BlackAlpha`), `cardArtBg` (`Black`), `hpPlateInkPlayer` (`Navy`) and
+`iconNameLabel` (`Navy`) - plus their wiring-test asserts. `Black` and `BlackAlpha` were then
+unreferenced and deleted (34 -> 32 assets). `PaletteTint.Slot.IconNameLabel` (serialized value 8)
+is retired: the enum now pins explicit numeric values for every remaining slot so no serialized
+slot can shift (the orphan `Tpl_Avatar.prefab` was its only user). `GameColorPalette.asset` lost
+the four mapping lines; no runtime code read any of them.
+
+Log-only cleanup (2026-12-15, same day, B class): `CombatLog` and its 42 `AppendLog` call sites were
+deleted, together with `CostResultPresenter` and the inactive `CombatInfoDisplayer` text pipeline.
+The four palette fields with no remaining consumer were removed: `friendly` (`SkyBlue`),
+`enemy` (`Orange`), `heal` (`LightGreen`) and `highlight` (`Yellow`). Their assets were then
+unreferenced and deleted (32 -> 28 assets). `damage` (`Red`) and `shield` (`Grey`) remain: both still
+have visible consumers in `UsernameRegistrationPanel` / `CombatPerCardStatsTracker`.
+
+Renamed to colour descriptions (GUID unchanged): LogFriendly -> SkyBlue, LogEnemy -> Orange,
+LogDamage -> Red, LogHeal -> LightGreen, LogShield -> Grey, LogHighlight -> Yellow,
+OpponentTextColor -> Cream, StartCardColor -> Gold, InfectedTint -> LimeGreen,
+PowerTint -> AmberOrange, Shadow -> BlackAlpha, HPZeroGray -> CoolGrey, CardTextSoft -> SlateGrey,
+SlotRecess -> DarkSlate, ResultChartDrawNeutral -> SageGrey, ResultChartLine01-12 -> BrickRed,
+SteelBlue, SeaGreen, Amethyst, Ochre, Teal, Orchid, Olive, Rust, Indigo, Taupe, Cerulean.

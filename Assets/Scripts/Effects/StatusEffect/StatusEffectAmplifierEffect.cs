@@ -33,7 +33,6 @@ namespace DefaultNamespace.Effects
 				//   Regress:  Reveal a card whose onMeGotStatusEffect triggers AmplifyStatusEffectGain
 				//             Check: card pops up, projectile flies in, then slots back in
 				GiveSelfStatusEffect(extraAmount);
-				CombatInfoDisplayer.me?.RefreshDeckInfo();
 			}
 		}
 	}

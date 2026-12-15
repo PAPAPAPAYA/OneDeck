@@ -21,13 +21,9 @@ public class GameColorPalette : ScriptableObject
 		}
 	}
 
-	[Header("Log / Rich Text")]
-	public ColorSO friendly;
-	public ColorSO enemy;
+	[Header("Rich Text")]
 	public ColorSO damage;
-	public ColorSO heal;
 	public ColorSO shield;
-	public ColorSO highlight;
 
 	[Header("Physical Card")]
 	public ColorSO ownerCardColor;
@@ -42,7 +38,6 @@ public class GameColorPalette : ScriptableObject
 	[Header("HP Bar / Numeric")]
 	public ColorSO hpBarPlayer;
 	public ColorSO hpBarEnemy;
-	public ColorSO hpBarShadow;
 	public ColorSO hpNormalPlayer;
 	public ColorSO hpNormalEnemy;
 	public ColorSO hpLow;
@@ -53,9 +48,6 @@ public class GameColorPalette : ScriptableObject
 	public ColorSO floaterEnemy;
 	public ColorSO floaterShadow;
 
-	[Header("HUD Icons")]
-	public ColorSO iconNameLabel;
-
 	[Header("Overlay Panels")]
 	public ColorSO tooltipBg;
 	public ColorSO tooltipText;
@@ -64,7 +56,6 @@ public class GameColorPalette : ScriptableObject
 	public ColorSO shopPanelBg;	// translucent dark section panel — UIKitDemo 08 shop page
 
 	[Header("UI Kit / Physical UI")]
-	public ColorSO cardArtBg;	// card art zone (dark navy) — UIKitDemo --card-art
 	public ColorSO cardShadow;	// hard shadow under lifted physical faces — --shadow-c
 	public ColorSO cardFaceDim;	// disabled face — --face-dim
 	public ColorSO cardTextSoft;	// secondary card text — --ink-soft
@@ -78,7 +69,6 @@ public class GameColorPalette : ScriptableObject
 	[Header("HP Name Plate")]
 	public ColorSO hpPlateFacePlayer;
 	public ColorSO hpPlateFaceEnemy;
-	public ColorSO hpPlateInkPlayer;
 	public ColorSO hpPlateInkEnemy;
 	public ColorSO hpPlateNamePlayer;
 	public ColorSO hpPlateNameEnemy;
@@ -87,9 +77,9 @@ public class GameColorPalette : ScriptableObject
 	[Header("Result Chart (plan-result-stats-port §3)")]
 	[Tooltip("Result stats page line-chart hues, assigned per column by contributor order (demo HUES 12)")]
 	public ColorSO[] resultChartLines;
-	public ColorSO resultChartFace;			// chart card face (light) — demo --face
-	public ColorSO resultChartInk;			// text on the light face — demo --ink
-	public ColorSO resultChartMuted;		// footnotes / soft totals on the light face — demo --ink-soft
+	public ColorSO resultChartFace;			// chart card face — shares the GreyWhite light face
+	public ColorSO resultChartInk;			// text on the light face — shares Navy
+	public ColorSO resultChartMuted;		// footnotes / soft totals — shares SlateGrey
 	public ColorSO resultChartDrawNeutral;	// DRAW outcome glyph (win/lose reuse the card colors)
 
 	// Resolved HUD colors — the single source the HUD components (HPNumericDisplay,
@@ -101,7 +91,6 @@ public class GameColorPalette : ScriptableObject
 	public static Color HpZeroGrayColor => Me != null && Me.hpZeroGray != null ? Me.hpZeroGray.value : Color.white;
 	public static Color HpBarPlayerColor => Me != null && Me.hpBarPlayer != null ? Me.hpBarPlayer.value : Color.white;
 	public static Color HpBarEnemyColor => Me != null && Me.hpBarEnemy != null ? Me.hpBarEnemy.value : Color.white;
-	public static Color HpBarShadowColor => Me != null && Me.hpBarShadow != null ? Me.hpBarShadow.value : Color.white;
 
 	// Damage floater colors ("Damage Floater" group). floaterShadow is shared by
 	// both sides by design — no per-side shadow slots.
@@ -109,16 +98,11 @@ public class GameColorPalette : ScriptableObject
 	public static Color FloaterEnemyColor => Me != null && Me.floaterEnemy != null ? Me.floaterEnemy.value : Color.white;
 	public static Color FloaterShadowColor => Me != null && Me.floaterShadow != null ? Me.floaterShadow.value : Color.white;
 
-	public static Color IconNameLabelColor => Me != null && Me.iconNameLabel != null ? Me.iconNameLabel.value : Color.white;
-
 	public static Color TooltipBgColor => Me != null && Me.tooltipBg != null ? Me.tooltipBg.value : Color.white;
 	public static Color TooltipTextColor => Me != null && Me.tooltipText != null ? Me.tooltipText.value : Color.white;
 	public static Color ResultPanelBgColor => Me != null && Me.resultPanelBg != null ? Me.resultPanelBg.value : Color.white;
 	public static Color ResultPanelTextColor => Me != null && Me.resultPanelText != null ? Me.resultPanelText.value : Color.white;
 	public static Color ShopPanelBgColor => Me != null && Me.shopPanelBg != null ? Me.shopPanelBg.value : new Color(0f, 0f, 0f, 0.85f);
-
-	// Numeric accent ("HUD" usage) — emphasized numbers/prices (UI kit §1.1 price accent).
-	public static Color HighlightColor => Me != null && Me.highlight != null ? Me.highlight.value : Color.white;
 
 	// Physical card colors — the single source CardPhysObjScript reads from (it keeps
 	// no serialized color fields). White fallback keeps a miswired palette visible.
@@ -133,7 +117,6 @@ public class GameColorPalette : ScriptableObject
 
 	// UI kit / physical UI colors ("UI Kit / Physical UI" group) — card template
 	// v2 zones and the physical interaction tokens from docs/demo/UIKitDemo.html.
-	public static Color CardArtBgColor => Me != null && Me.cardArtBg != null ? Me.cardArtBg.value : Color.white;
 	public static Color CardShadowColor => Me != null && Me.cardShadow != null ? Me.cardShadow.value : Color.white;
 	public static Color CardFaceDimColor => Me != null && Me.cardFaceDim != null ? Me.cardFaceDim.value : Color.white;
 	public static Color CardTextSoftColor => Me != null && Me.cardTextSoft != null ? Me.cardTextSoft.value : Color.white;
@@ -151,7 +134,6 @@ public class GameColorPalette : ScriptableObject
 	// group; the shop mirror plate resolves the player slots via PaletteTint.
 	public static Color HpPlateFacePlayerColor => Me != null && Me.hpPlateFacePlayer != null ? Me.hpPlateFacePlayer.value : Color.white;
 	public static Color HpPlateFaceEnemyColor => Me != null && Me.hpPlateFaceEnemy != null ? Me.hpPlateFaceEnemy.value : Color.white;
-	public static Color HpPlateInkPlayerColor => Me != null && Me.hpPlateInkPlayer != null ? Me.hpPlateInkPlayer.value : Color.white;
 	public static Color HpPlateInkEnemyColor => Me != null && Me.hpPlateInkEnemy != null ? Me.hpPlateInkEnemy.value : Color.white;
 	public static Color HpPlateNamePlayerColor => Me != null && Me.hpPlateNamePlayer != null ? Me.hpPlateNamePlayer.value : Color.white;
 	public static Color HpPlateNameEnemyColor => Me != null && Me.hpPlateNameEnemy != null ? Me.hpPlateNameEnemy.value : Color.white;

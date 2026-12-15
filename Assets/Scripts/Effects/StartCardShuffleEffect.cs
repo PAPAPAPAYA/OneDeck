@@ -29,7 +29,7 @@ public class StartCardShuffleEffect : MonoBehaviour
 		CombatAnimationPace.ApplyRound(cm.roundNumRef.value);
 
 		cm.cardsRevealedThisRound = 0;
-		cm.GetComponent<CombatInfoDisplayer>()?.ClearInfo();
+		cm.GetComponent<CombatInfoDisplayer>()?.ClearHpDisplayLocks();
 
 		cm.CheckFatigueNAddFatigue();
 

@@ -7,7 +7,6 @@ using UnityEngine;
 [RequireComponent(typeof(CombatInfoDisplayer))]
 [RequireComponent(typeof(CombatFuncs))]
 [RequireComponent(typeof(CardFactory))]
-[RequireComponent(typeof(CombatLog))]
 public class CombatManager : MonoBehaviour
 {
 	#region SINGLETON
@@ -52,12 +51,6 @@ public class CombatManager : MonoBehaviour
 		{
 			var go = new GameObject("RecorderAnimationPlayer");
 			go.AddComponent<RecorderAnimationPlayer>();
-		}
-
-		if (CostResultPresenter.me == null)
-		{
-			var go = new GameObject("CostResultPresenter");
-			go.AddComponent<CostResultPresenter>();
 		}
 
 		if (CombatPerCardStatsTracker.Me == null)
@@ -183,7 +176,6 @@ public class CombatManager : MonoBehaviour
 	}
 
 	[Header("SUPPLEMENT COMPONENTS")]
-	private CombatInfoDisplayer _infoDisplayer;
 	private CombatFuncs _combatFuncs;
 
 	[Header("OVERTIME")]
@@ -256,7 +248,7 @@ public class CombatManager : MonoBehaviour
 		
 		visuals?.StopAllAnimations();
 		
-		_infoDisplayer.ClearInfo();
+		CombatInfoDisplayer.me?.ClearHpDisplayLocks();
 		foreach (var cardInstance in combinedDeckZone)
 		{
 			Destroy(cardInstance);
@@ -305,7 +297,6 @@ public class CombatManager : MonoBehaviour
 
 	private void OnEnable()
 	{
-		_infoDisplayer = GetComponent<CombatInfoDisplayer>();
 		_combatFuncs = GetComponent<CombatFuncs>();
 	}
 
@@ -358,7 +349,6 @@ public class CombatManager : MonoBehaviour
 		if (startCardInstance != null)
 			combinedDeckZone.Add(startCardInstance);
 
-		_infoDisplayer.RefreshDeckInfo();
 		// VISUAL-FIX(2026-09-11): round-start effects fired pre-shuffle at combat start
 		//   Cause:    GatherDecks raised beforeRoundStart right after assembling the deck, but the
 		//             opening shuffle only runs when the revealed Start Card's effect executes —
@@ -420,8 +410,6 @@ public class CombatManager : MonoBehaviour
 		if (!Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift)) return;
 		if (IsInputBlocked || isPlayingEffectAnimations) return;
 
-		var msg = $"{GameColorPalette.Me.damage.OpenTag}疲劳!</color> 测试快捷键触发Overtime";
-		CombatLog.me?.Append(msg);
 		AddFatigueCards();
 	}
 
@@ -430,8 +418,6 @@ public class CombatManager : MonoBehaviour
 		// Fatigue check based on round number (called before Start Card shuffle)
 		if (roundNumRef.value <= overtimeRoundThreshold) return;
 		
-		var msg = $"{GameColorPalette.Me.damage.OpenTag}疲劳!</color> 回合{roundNumRef.value} > {overtimeRoundThreshold}";
-		CombatLog.me?.Append(msg);
 		AddFatigueCards();
 	}
 	
@@ -441,8 +427,6 @@ public class CombatManager : MonoBehaviour
 		if (totalCardsRevealed < fatigueRevealThreshold) return;
 		if (totalCardsRevealed != fatigueRevealThreshold) return;
 		
-		var msg = $"{GameColorPalette.Me.damage.OpenTag}疲劳!</color> 已揭示{totalCardsRevealed}张卡牌";
-		CombatLog.me?.Append(msg);
 		AddFatigueCards();
 	}
 	
@@ -804,8 +788,6 @@ public class CombatManager : MonoBehaviour
 			return;
 		}
 
-		_infoDisplayer.RefreshDeckInfo();
-
 		if (revealZone == null && cardsRevealedThisRound == 0)
 		{
 			if (isPlayingEffectAnimations)
@@ -920,11 +902,8 @@ public class CombatManager : MonoBehaviour
 				return;
 			}
 
-			_infoDisplayer.combatTipsDisplay.text = "TAP / SPACE to reveal next card";
-			
 			visuals.InstantiateAllPhysicalCards();
 			if (!ShouldAutoConfirm()) return;
-			CombatLog.me?.Clear();
 
 			PutRevealedCardToBottom();
 
@@ -968,7 +947,6 @@ public class CombatManager : MonoBehaviour
 				return;
 			}
 
-			_infoDisplayer.combatTipsDisplay.text = "TAP / SPACE to trigger effect";
 			if (!ShouldAutoConfirm()) return;
 
 			if (IsRevealedCardStartCard())
@@ -1058,15 +1036,12 @@ public class CombatManager : MonoBehaviour
 
 		cardsRevealedThisRound++;
 		totalCardsRevealed++;
-		_infoDisplayer.ShowCardInfo(cardRevealed, cardsRevealedThisRound, cardRevealed.myStatusRef == ownerPlayerStatusRef);
-		_infoDisplayer.RefreshDeckInfo();
 		
 		CheckFatigueByRevealCount();
 
 		// L0 hard stop (2026-09-17): per-round / global fuses + passive budget telemetry
 		CombatBudgetGuard.Me?.NotifyReveal(cardsRevealedThisRound, totalCardsRevealed, combinedDeckZone.Count, roundNumRef.value);
 
-		GetComponent<CombatStatsLogger>()?.OnCardRevealed(cardRevealed);
 		RunRecorder.OnCombatCardRevealed(cardRevealed);
 
 	}
@@ -1084,7 +1059,6 @@ public class CombatManager : MonoBehaviour
 		if (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.RoundForceClearActive && !cardScript.isStartCard)
 		{
 			TestManager.Log("[CombatManager] Round force-clear active: skipping reveal effects for [" + cardScript.name + "]");
-			_infoDisplayer.RefreshDeckInfo();
 			return;
 		}
 
@@ -1113,8 +1087,6 @@ public class CombatManager : MonoBehaviour
 		{
 			GameEventStorage.me.onHostileCardRevealed.RaiseOpponent();
 		}
-		
-		_infoDisplayer.RefreshDeckInfo();
 	}
 
 	private void PutRevealedCardToBottom()
@@ -1168,7 +1140,6 @@ public class CombatManager : MonoBehaviour
 	/// </summary>
 	public void OnStartCardShuffleAnimationComplete()
 	{
-		_infoDisplayer.RefreshDeckInfo();
 		// 4.0 E3: round-end timepoint — raised after the shuffle animation settles and BEFORE
 		// HandleNewRoundStart's per-round resets, so round-end effects read the completed round
 		// (RELIC_TALLY counts this round's burials) and act on the fresh deck order
@@ -1315,7 +1286,6 @@ public class CombatManager : MonoBehaviour
 		// "TAP / SPACE to continue" prompt it would settle through. The HP path keeps it.
 		if (!forced)
 		{
-			_infoDisplayer.combatTipsDisplay.text = "COMBAT FINISHED\nTAP / SPACE to continue";
 			if (!ShouldAutoConfirm()) return;
 		}
 

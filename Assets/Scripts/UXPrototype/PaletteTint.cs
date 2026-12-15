@@ -14,32 +14,31 @@ public class PaletteTint : MonoBehaviour
 {
 	public enum Slot
 	{
-		ShopPanelBg,
-		TooltipBg,
-		TooltipText,
-		OwnerCard,
-		OwnerText,
-		CardShadow,
-		CardFaceDim,
-		CardTextSoft,
-		IconNameLabel,
-		HpNormalPlayer,
-		// Append-only (serialized by int — inserting would shift existing widgets' slots;
-		// plan-palette-chip-button-color-decoupling-2026-09-25).
-		SlotRecess,
-		ChipBg,
-		ChipText,
-		ButtonFace,
+		// Values are serialized by int: keep them stable and append new slots with the next
+		// unused number. 8 was IconNameLabel (dead palette field removed 2026-12-15); do not reuse.
+		ShopPanelBg = 0,
+		TooltipBg = 1,
+		TooltipText = 2,
+		OwnerCard = 3,
+		OwnerText = 4,
+		CardShadow = 5,
+		CardFaceDim = 6,
+		CardTextSoft = 7,
+		HpNormalPlayer = 9,
+		SlotRecess = 10,
+		ChipBg = 11,
+		ChipText = 12,
+		ButtonFace = 13,
 		// HP name plate (plan-hp-name-plate-2026-10-07): the shop mirror plate widgets.
 		// The mirror is always the player's plate, so these resolve the player slots.
-		HpPlateFace,
-		HpPlateName,
+		HpPlateFace = 14,
+		HpPlateName = 15,
 		// Enemy plates (plan-opponent-select-panel-prefab-2026-10-08): the select-page
 		// candidate plates resolve these. Colors are EXISTING assets (user ruling 2026-10-09,
 		// no new ColorSO): the palette asset already wires hpPlate*Enemy to Red 2 / GreyWhite 2.
-		HpPlateFaceEnemy,
-		HpPlateInkEnemy,
-		HpPlateNameEnemy,
+		HpPlateFaceEnemy = 16,
+		HpPlateInkEnemy = 17,
+		HpPlateNameEnemy = 18,
 	}
 
 	[Tooltip("Which GameColorPalette slot paints this GameObject's SpriteRenderer / TMP_Text.")]
@@ -96,7 +95,6 @@ public class PaletteTint : MonoBehaviour
 			case Slot.CardShadow: return GameColorPalette.CardShadowColor;
 			case Slot.CardFaceDim: return GameColorPalette.CardFaceDimColor;
 			case Slot.CardTextSoft: return GameColorPalette.CardTextSoftColor;
-			case Slot.IconNameLabel: return GameColorPalette.IconNameLabelColor;
 			case Slot.HpNormalPlayer: return GameColorPalette.HpNormalPlayerColor;
 			case Slot.SlotRecess: return GameColorPalette.SlotRecessColor;
 			case Slot.ChipBg: return GameColorPalette.ChipBgColor;

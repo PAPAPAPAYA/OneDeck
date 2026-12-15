@@ -23,7 +23,6 @@ public abstract class HeadlessCombatTestFixture
 	protected GameEventStorage GameEventStorage { get; private set; }
 	protected ValueTrackerManager ValueTrackerManager { get; private set; }
 	protected EffectChainManager EffectChainManager { get; private set; }
-	protected CombatLog CombatLog { get; private set; }
 	protected CardFactory CardFactory { get; private set; }
 	protected DeckTester DeckTester { get; private set; }
 	protected CardIDRetriever CardIDRetriever { get; private set; }
@@ -40,11 +39,6 @@ public abstract class HeadlessCombatTestFixture
 	/// differently in every editor session. Tests that need a different shape set their own seed.
 	/// </summary>
 	private const int DefaultCombatSeed = 20260101;
-
-	// Shared dummy UI to avoid repeated TextMeshProUGUI creation (triggers TLS allocator warnings)
-	private static TMPro.TextMeshProUGUI _sharedDummyText;
-	/// <summary>Long-lived preview scene holding the shared dummy UI (see SetupDummyUI).</summary>
-	private static Scene _sharedDummyScene;
 
 	//// <summary>
 	/// Isolated scene for everything this fixture creates. Building these objects in the ACTIVE
@@ -100,6 +94,12 @@ public abstract class HeadlessCombatTestFixture
 		var vtmObj = CreateGameObject("TestValueTrackerManager");
 		ValueTrackerManager = vtmObj.AddComponent<ValueTrackerManager>();
 		global::ValueTrackerManager.me = ValueTrackerManager;
+		ValueTrackerManager.ownerInGraveAmountRef = CreateScriptableObject<IntSO>();
+		ValueTrackerManager.enemyInGraveAmountRef = CreateScriptableObject<IntSO>();
+		ValueTrackerManager.ownerCursePowerCount = CreateScriptableObject<IntSO>();
+		ValueTrackerManager.enemyCursePowerCount = CreateScriptableObject<IntSO>();
+		ValueTrackerManager.totalPowerCountInDeckRef = CreateScriptableObject<IntSO>();
+		ValueTrackerManager.curseCardTypeId = CreateScriptableObject<StringSO>();
 		ValueTrackerManager.ownerCardCountInDeckRef = CreateScriptableObject<IntSO>();
 		ValueTrackerManager.enemyCardCountInDeckRef = CreateScriptableObject<IntSO>();
 		ValueTrackerManager.ownerCardsBuriedCountRef = CreateScriptableObject<IntSO>();
@@ -170,7 +170,7 @@ public abstract class HeadlessCombatTestFixture
 		GameEventStorage.onFriendlyCardGainedAttack = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onEnemyCardGainedAttack = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onThisTagResolverAttached = CreateScriptableObject<GameEvent>();
-		GameEventStorage.curseCardTypeID = CreateScriptableObject<StringSO>();
+		GameEventStorage.curseCardTypeID = ValueTrackerManager.curseCardTypeId;
 		GameEventStorage.curseCardPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
 			"Assets/Prefabs/Cards/3.0 no cost (current)/_DONT INCLUDE/Token/JU_ON.prefab");
 
@@ -192,9 +192,6 @@ public abstract class HeadlessCombatTestFixture
 		DeckTester.deckBDmgOutputs_ToOpp = new List<float>();
 		DeckTester.deckBDmgOutputs_ToSelf = new List<float>();
 
-		CombatLog = CombatManager.GetComponent<CombatLog>();
-		global::CombatLog.me = CombatLog;
-
 		CardFactory = CombatManager.GetComponent<CardFactory>();
 		CardFactory.me = CardFactory;
 		CardFactory.combatManager = CombatManager;
@@ -206,17 +203,12 @@ public abstract class HeadlessCombatTestFixture
 		CombatInfoDisplayer.me = InfoDisplayer;
 
 		// Force-set private fields on CombatManager in case OnEnable didn't fire reliably in Edit Mode
-		var infoField = typeof(CombatManager).GetField("_infoDisplayer", BindingFlags.NonPublic | BindingFlags.Instance);
-		if (infoField != null) infoField.SetValue(CombatManager, InfoDisplayer);
 		var funcsField = typeof(CombatManager).GetField("_combatFuncs", BindingFlags.NonPublic | BindingFlags.Instance);
 		if (funcsField != null) funcsField.SetValue(CombatManager, CombatFuncs);
 
 		// Force-set CombatFuncs._combatManager so ReturnPlayerCardScripts() doesn't NRE
 		var cfCmField = typeof(CombatFuncs).GetField("_combatManager", BindingFlags.NonPublic | BindingFlags.Instance);
 		if (cfCmField != null) cfCmField.SetValue(CombatFuncs, CombatManager);
-
-		// Dummy UI to prevent NullReferenceException in RefreshDeckInfo / ShowCardInfo
-		SetupDummyUI();
 
 		// Set phase to Combat so combat coroutines (e.g. PlayRecorderAnimationsAndWait) run normally in headless tests.
 		// MonoBehaviour.Update is not automatically invoked in Edit Mode tests, so this does not cause unwanted side effects.
@@ -249,21 +241,6 @@ public abstract class HeadlessCombatTestFixture
 
 		CleanupSingletons();
 		if (_scene.IsValid()) EditorSceneManager.ClosePreviewScene(_scene);
-	}
-
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
-	{
-		if (_sharedDummyText != null)
-		{
-			UnityEngine.Object.DestroyImmediate(_sharedDummyText.gameObject);
-			_sharedDummyText = null;
-		}
-		if (_sharedDummyScene.IsValid())
-		{
-			EditorSceneManager.ClosePreviewScene(_sharedDummyScene);
-			_sharedDummyScene = default(Scene);
-		}
 	}
 
 	private void CleanupSingletons()
@@ -316,12 +293,6 @@ public abstract class HeadlessCombatTestFixture
 			CombatInfoDisplayer.me = null;
 			if (cid != null && cid.gameObject != null) UnityEngine.Object.DestroyImmediate(cid.gameObject);
 		}
-		if (global::CombatLog.me != null)
-		{
-			var cl = global::CombatLog.me;
-			global::CombatLog.me = null;
-			if (cl != null && cl.gameObject != null) UnityEngine.Object.DestroyImmediate(cl.gameObject);
-		}
 		if (CombatFuncs.me != null) CombatFuncs.me = null;
 		if (CardFactory.me != null) CardFactory.me = null;
 
@@ -363,25 +334,6 @@ public abstract class HeadlessCombatTestFixture
 		_createdScriptables.Add(so);
 		so.deck = cards ?? new List<GameObject>();
 		return so;
-	}
-
-	private void SetupDummyUI()
-	{
-		if (_sharedDummyText == null)
-		{
-			if (!_sharedDummyScene.IsValid()) _sharedDummyScene = EditorSceneManager.NewPreviewScene();
-			var dummyTextObj = new GameObject("SharedDummyText");
-			SceneManager.MoveGameObjectToScene(dummyTextObj, _sharedDummyScene);
-			_sharedDummyText = dummyTextObj.AddComponent<TMPro.TextMeshProUGUI>();
-		}
-
-		InfoDisplayer.playerStatusDisplay = _sharedDummyText;
-		InfoDisplayer.enemyStatusDisplay = _sharedDummyText;
-		InfoDisplayer.revealZoneDisplay = _sharedDummyText;
-		InfoDisplayer.combatTipsDisplay = _sharedDummyText;
-		InfoDisplayer.effectResultDisplay = _sharedDummyText;
-		InfoDisplayer.playerDeckDisplay = _sharedDummyText;
-		InfoDisplayer.enemyDeckDisplay = _sharedDummyText;
 	}
 
 	#endregion

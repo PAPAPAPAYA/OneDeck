@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Navy
   m_EditorClassIdentifier: Assembly-CSharp::ColorSO
   value: {r: 0.101960786, g: 0.1882353, b: 0.21568628, a: 1}
-  description: Text color on player cards (also HP numeric normal)
+  description: Deep navy 1A3037.

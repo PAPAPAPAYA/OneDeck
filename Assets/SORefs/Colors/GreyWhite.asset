@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: GreyWhite
   m_EditorClassIdentifier: Assembly-CSharp::ColorSO
   value: {r: 0.81960785, g: 0.8039216, b: 0.78431374, a: 1}
-  description: Player card face/back color (also HP bar player, opponent text)
+  description: Light warm grey D1CDC8; the project white.

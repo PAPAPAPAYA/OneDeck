@@ -32,28 +32,6 @@ public class EffectScript : MonoBehaviour
 	}
 
 	#region Helper Methods - Card Ownership & Colors
-	protected string GetCardOwnerPrefix(PlayerStatusSO statusRef)
-	{
-		return statusRef == combatManager.ownerPlayerStatusRef
-			? GameColorPalette.Me.friendly.OpenTag + "你的</color>["
-			: GameColorPalette.Me.enemy.OpenTag + "敌方的</color>[";
-	}
-
-	protected string GetCardOwnerColor(PlayerStatusSO statusRef)
-	{
-		return statusRef == combatManager.ownerPlayerStatusRef ? GameColorPalette.Me.friendly.Hex : GameColorPalette.Me.enemy.Hex;
-	}
-
-	protected string GetMyCardOwnerPrefix()
-	{
-		return GetCardOwnerPrefix(myCardScript.myStatusRef);
-	}
-
-	protected string GetMyCardOwnerColor()
-	{
-		return GetCardOwnerColor(myCardScript.myStatusRef);
-	}
-
 	protected IntSO GetIntSOForOwner(IntSO ownerIntSO, IntSO enemyIntSO)
 	{
 		if (myCardScript == null || combatManager == null) return null;
@@ -71,19 +49,16 @@ public class EffectScript : MonoBehaviour
 		GameObject resolverPrefab,
 		ParticleSystem particlePrefab,
 		float particleYOffset,
-		int resolverCount,
-		int? logAmount = null,
-		bool suppressLog = false)
+		int resolverCount)
 	{
 		if (effect == EnumStorage.StatusEffect.None) return;
-		int actualLogAmount = logAmount ?? amount;
 
 		if (ValueTrackerManager.me != null)
 		{
 			if (ValueTrackerManager.me.lastAppliedStatusEffectRef != null)
 				ValueTrackerManager.me.lastAppliedStatusEffectRef.value = effect;
 			if (ValueTrackerManager.me.lastAppliedStatusEffectAmountRef != null)
-				ValueTrackerManager.me.lastAppliedStatusEffectAmountRef.value = actualLogAmount;
+				ValueTrackerManager.me.lastAppliedStatusEffectAmountRef.value = amount;
 		}
 
 		combatManager.lastCardGotStatusEffect = targetCardScript;
@@ -158,10 +133,6 @@ public class EffectScript : MonoBehaviour
 			});
 		}
 
-		if (!suppressLog)
-		{
-			LogStatusEffectGiven(targetCardScript, effect, actualLogAmount);
-		}
 	}
 
 	// VISUAL-FIX(2026-11-26): masked-attack cards (IgnoresAttackBuffs) still played the grant
@@ -179,19 +150,11 @@ public class EffectScript : MonoBehaviour
 		CardScript targetCardScript,
 		int amount,
 		ParticleSystem particlePrefab,
-		float particleYOffset,
-		int? logAmount = null,
-		bool suppressLog = false)
+		float particleYOffset)
 	{
 		if (targetCardScript == null || amount == 0) return false;
 
-		if (targetCardScript.IgnoresAttackBuffs)
-		{
-			LogAttackImmune(targetCardScript, logAmount ?? amount);
-			return false;
-		}
-
-		int actualLogAmount = logAmount ?? amount;
+		if (targetCardScript.IgnoresAttackBuffs) return false;
 
 		CombatPerCardStatsTracker.Me?.RecordAttackGiven(myCardScript, amount);
 		CombatPerCardStatsTracker.Me?.RecordAttackReceived(targetCardScript, amount);
@@ -227,10 +190,6 @@ public class EffectScript : MonoBehaviour
 			});
 		}
 
-		if (!suppressLog)
-		{
-			LogAttackGiven(targetCardScript, actualLogAmount);
-		}
 		return true;
 	}
 
@@ -291,13 +250,6 @@ public class EffectScript : MonoBehaviour
 		{
 			var newCard = combatManager.combinedDeckZone[0];
 			var newCardScript = newCard.GetComponent<CardScript>();
-			bool isEnemySide = targetSide == myCardScript.theirStatusRef;
-			string sideOpenTag = isEnemySide ? GameColorPalette.Me.enemy.OpenTag : GameColorPalette.Me.friendly.OpenTag;
-			string sideWord = isEnemySide ? "敌方" : "友方";
-			AppendLog(
-				"// " + GetMyCardOwnerPrefix() +
-				"<color=" + GetMyCardOwnerColor() + ">" + myCard.name + "</color>]诅咒并创建了" +
-				sideOpenTag + sideWord + "</color>[" + sideOpenTag + newCard.name + "</color>]");
 			return newCardScript;
 		}
 		return null;
@@ -363,65 +315,6 @@ public class EffectScript : MonoBehaviour
 		return true;
 	}
 
-	protected void LogAttackGiven(CardScript targetCardScript, int amount)
-	{
-		string targetCardOwnerString = GetCardOwnerPrefix(targetCardScript.myStatusRef);
-		string targetCardColor = GetCardOwnerColor(targetCardScript.myStatusRef);
-		string thisCardOwnerString = GetMyCardOwnerPrefix();
-		string thisCardColor = GetMyCardOwnerColor();
-		AppendLog(
-			"// " + thisCardOwnerString +
-			"<color=" + thisCardColor + ">" + myCard.name + "</color>]给予" +
-			targetCardOwnerString +
-			"<color=" + targetCardColor + ">" + targetCardScript.gameObject.name + "</color>]" +
-			GameColorPalette.Me.highlight.OpenTag + amount + "</color>点攻击力");
-	}
-
-	protected void LogAttackImmune(CardScript targetCardScript, int amount)
-	{
-		string targetCardOwnerString = GetCardOwnerPrefix(targetCardScript.myStatusRef);
-		string targetCardColor = GetCardOwnerColor(targetCardScript.myStatusRef);
-		string thisCardOwnerString = GetMyCardOwnerPrefix();
-		string thisCardColor = GetMyCardOwnerColor();
-		AppendLog(
-			"// " + thisCardOwnerString +
-			"<color=" + thisCardColor + ">" + myCard.name + "</color>]对" +
-			targetCardOwnerString +
-			"<color=" + targetCardColor + ">" + targetCardScript.gameObject.name + "</color>]的攻击力强化无效" +
-			GameColorPalette.Me.highlight.OpenTag + "(尝试" + (amount > 0 ? "+" : string.Empty) + amount + ",不受攻击力强化影响)</color>");
-	}
-
-	/// <summary>
-	/// Append a line to the combat log. Logic layer should use this instead of writing to effectResultString directly.
-	/// </summary>
-	protected void AppendLog(string text)
-	{
-		CombatLog.me?.Append(text);
-	}
-
-	protected void LogStatusEffectGiven(CardScript targetCardScript, EnumStorage.StatusEffect effect, int amount)
-	{
-		string targetCardOwnerString = GetCardOwnerPrefix(targetCardScript.myStatusRef);
-		string targetCardColor = GetCardOwnerColor(targetCardScript.myStatusRef);
-		string thisCardOwnerString = GetMyCardOwnerPrefix();
-		string thisCardColor = GetMyCardOwnerColor();
-		string effectNameCN = effect switch
-		{
-			EnumStorage.StatusEffect.Infected => "感染",
-			EnumStorage.StatusEffect.Mana => "法力",
-			EnumStorage.StatusEffect.HeartChanged => "心变",
-			EnumStorage.StatusEffect.Power => "力量",
-			EnumStorage.StatusEffect.Rest => "休息",
-			EnumStorage.StatusEffect.Counter => "计数",
-			_ => effect.ToString()
-		};
-		AppendLog(
-			"// " + thisCardOwnerString +
-			"<color=" + thisCardColor + ">" + myCard.name + "</color>]给予" +
-			targetCardOwnerString +
-			"<color=" + targetCardColor + ">" + targetCardScript.gameObject.name + "</color>]" +
-			GameColorPalette.Me.highlight.OpenTag + amount + "</color>层[" + effectNameCN + "]");
-	}
 	#endregion
 
 	#region Helper Methods - Visuals

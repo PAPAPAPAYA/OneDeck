@@ -24,7 +24,6 @@ namespace DefaultNamespace.Effects
 				myStatusEffectResolverScript, statusEffectParticlePrefab, particleYOffset,
 				canStatusEffectBeStacked ? powerAmount : 1);
 			CaptureBatchStatusEffectAnimation(new List<CardScript> { targetCard }, powerAmount);
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 	}
 }

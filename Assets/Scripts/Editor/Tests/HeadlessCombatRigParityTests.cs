@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -14,10 +16,18 @@ using UnityEngine;
 /// </summary>
 public class HeadlessCombatRigParityTests
 {
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
+	[Test]
+	public void Create_InitializesEverySerializedSingletonReference()
 	{
-		HeadlessCombatRig.DestroySharedResources();
+		using (var rig = HeadlessCombatRig.Create())
+		{
+			AssertReferenceFieldsInitialized(rig.ValueTrackerManager, "ValueTrackerManager");
+			AssertReferenceFieldsInitialized(rig.GameEventStorage, "GameEventStorage");
+			Assert.AreSame(rig.GameEventStorage.curseCardTypeID, rig.ValueTrackerManager.curseCardTypeId,
+				"the rig mirrors GameScene's shared curse-type asset");
+			Assert.IsNotNull(rig.GameEventStorage.curseCardPrefab,
+				"the rig must initialize curseCardPrefab at Create, not only after an optional helper");
+		}
 	}
 
 	[Test]
@@ -130,5 +140,19 @@ public class HeadlessCombatRigParityTests
 		var startCard = rig.CreateCard(true, "Start Card Stub", "START_CARD_STUB");
 		startCard.GetComponent<CardScript>().isStartCard = true;
 		return startCard;
+	}
+
+	private static void AssertReferenceFieldsInitialized(object component, string label)
+	{
+		var missing = new List<string>();
+		foreach (FieldInfo field in component.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+		{
+			if (!typeof(ScriptableObject).IsAssignableFrom(field.FieldType)
+			    && field.FieldType != typeof(GameObject)) continue;
+			if (field.GetValue(component) == null) missing.Add(label + "." + field.Name);
+		}
+		Assert.IsEmpty(missing,
+			"serialized references left null by HeadlessCombatRig would silently no-op:\n"
+			+ string.Join("\n", missing));
 	}
 }

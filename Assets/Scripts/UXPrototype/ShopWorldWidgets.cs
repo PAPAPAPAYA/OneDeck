@@ -61,8 +61,8 @@ public static class ShopWorldWidgets
 	}
 
 	// Ported from ShopChrome.CreateChip (VISUAL-FIX 2026-09-22 history): the accent flag
-	// was removed there — every chip number is white (UIKitDemo §08); LogHighlight stays
-	// combat-log only.
+	// was removed there — every chip number is white (UIKitDemo §08). The old log-highlight
+	// token and its combat-log consumer were removed 2026-12-15.
 	public static HudChip CreateChip(Transform parent, string name, Sprite sprite, TMP_FontAsset font,
 		float width, float height, float fontSize, bool darkPanel)
 	{

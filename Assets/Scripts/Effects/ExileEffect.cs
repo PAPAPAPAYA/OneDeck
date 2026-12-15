@@ -28,17 +28,6 @@ public class ExileEffect : EffectScript
 	[Tooltip("Serialized selector spec for selector mode. Parity locks forced per entry (appendix A.2): legacy Exile has NO minion filter, NO self exclusion and NO zone limits, so the base spec forces minionMode=Any + excludeSelf=false + zone=Anywhere; excludePassive is only true on the main/tag entries (Minion/WithTypeID entries never excluded passives). Predicate upgrades (creatureFilter/rarity/enhanced) read from the spec — neutral defaults equal legacy. ExileMyCardsWithTypeID's StringSO maps to typeIDFilter at flip time per §3.3.")]
 	public CardSelector targetSelector = new CardSelector();
 
-	private string GetCardColorTag(GameObject card)
-	{
-		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
-		return GetCardOwnerColor(cardStatus);
-	}
-
-	private string GetMyCardColorTag()
-	{
-		return GetMyCardOwnerColor();
-	}
-
 	public void ExileSelf()
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
@@ -330,7 +319,6 @@ public class ExileEffect : EffectScript
 		amount = Mathf.Clamp(amount, 0, cardsToExile.Count);
 		if (amount == 0) return;
 
-		string myColor = GetMyCardColorTag();
 		var exiledCards = new List<GameObject>();
 
 		for (var i = 0; i < amount; i++)
@@ -340,8 +328,6 @@ public class ExileEffect : EffectScript
 
 			var targetCardScript = targetCard.GetComponent<CardScript>();
 			if (targetCardScript == null) continue;
-
-			string targetColor = GetCardColorTag(targetCard);
 
 			// Clear reveal zone references if exiling the currently revealed card
 			// (prevents the card from being put back into the deck on next click)
@@ -355,9 +341,6 @@ public class ExileEffect : EffectScript
 			{
 				combatManager.combinedDeckZone.Remove(targetCard);
 			}
-
-			AppendLog("// [<color=" + myColor + ">" + myCard.gameObject.name + "</color>]放逐了[<color=" + targetColor + ">" +
-				targetCardScript.gameObject.name + "</color>]");
 
 			exiledCards.Add(targetCard);
 		}

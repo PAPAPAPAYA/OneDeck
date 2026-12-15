@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Red 2
   m_EditorClassIdentifier: Assembly-CSharp::ColorSO
   value: {r: 0.5019608, g: 0.078431375, b: 0.14117648, a: 1}
-  description: Opponent card face/back color (also HP bar enemy, low HP)
+  description: Deep wine red 801424.

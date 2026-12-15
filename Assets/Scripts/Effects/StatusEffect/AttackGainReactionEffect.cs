@@ -36,7 +36,6 @@ namespace DefaultNamespace.Effects
 			{
 				CaptureBatchStatusEffectAnimation(new List<CardScript> { targetCard }, attackAmount);
 			}
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		/// <summary>
@@ -53,7 +52,6 @@ namespace DefaultNamespace.Effects
 			if (extraAmount > 0)
 			{
 				GiveSelfAttack(extraAmount);
-				CombatInfoDisplayer.me?.RefreshDeckInfo();
 			}
 		}
 	}

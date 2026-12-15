@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Red 1
   m_EditorClassIdentifier: Assembly-CSharp::ColorSO
   value: {r: 0.65882355, g: 0.11372549, b: 0.15294118, a: 1}
-  description: Opponent card face/back color (also HP bar enemy, low HP)
+  description: Crimson red A81D27.

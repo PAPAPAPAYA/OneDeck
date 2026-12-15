@@ -62,9 +62,6 @@ namespace DefaultNamespace.Managers
 		[Tooltip("Card win rate tracking (card_winrate.json/CSV). Pushed to CardWinRateTracker.switchOnTracking.")]
 		public bool recordWinRate = true;
 
-		[Tooltip("Per-combat HP/deck curve CSV export (CombatLogs/). Pushed to CombatStatsLogger.exportToCSV; per-combat one-shot, not cumulative.")]
-		public bool recordCombatCSV = true;
-
 		[Header("Data Upload (server)")]
 		[Tooltip("Master upload switch. Pushed to ServerConfig.enabled; OFF = fully offline (no uploads, no opponent ghost fetch, no registration prompt). Fine-grained per-kind switches stay on ServerConfig.asset.")]
 		public bool uploadServerData = true;
@@ -87,9 +84,6 @@ namespace DefaultNamespace.Managers
 
 		[Tooltip("Optional CardWinRateTracker reference. Auto-resolves from CardWinRateTracker.Me if null.")]
 		[SerializeField] private CardWinRateTracker cardWinRateTracker;
-
-		[Tooltip("Optional CombatStatsLogger reference. Auto-resolves via FindFirstObjectByType if null (no singleton).")]
-		[SerializeField] private CombatStatsLogger combatStatsLogger;
 
 		#region Log Switches
 
@@ -197,7 +191,6 @@ namespace DefaultNamespace.Managers
 				if (deckTester != null) UnityEditor.EditorUtility.SetDirty(deckTester);
 				if (shopStatsManager != null) UnityEditor.EditorUtility.SetDirty(shopStatsManager);
 				if (cardWinRateTracker != null) UnityEditor.EditorUtility.SetDirty(cardWinRateTracker);
-				if (combatStatsLogger != null) UnityEditor.EditorUtility.SetDirty(combatStatsLogger);
 				// Only mark the asset dirty when Active is the loaded Resources asset;
 				// the in-memory fallback instance (no asset present) has nothing to persist.
 				ServerConfig config = ServerConfig.Active;
@@ -243,11 +236,6 @@ namespace DefaultNamespace.Managers
 				cardWinRateTracker.switchOnTracking = recordWinRate;
 			}
 
-			if (combatStatsLogger != null)
-			{
-				combatStatsLogger.exportToCSV = recordCombatCSV;
-			}
-
 			ServerConfig serverConfig = ServerConfig.Active;
 			if (serverConfig != null)
 			{
@@ -265,8 +253,7 @@ namespace DefaultNamespace.Managers
 				+ " autoSpace=" + (autoSpace ? "ON" : "OFF")
 				+ " animSpeed=" + combatAnimationSpeedScale
 				+ " recordData=[shop=" + (recordShopStats ? "ON" : "OFF")
-				+ " winRate=" + (recordWinRate ? "ON" : "OFF")
-				+ " combatCSV=" + (recordCombatCSV ? "ON" : "OFF") + "]"
+				+ " winRate=" + (recordWinRate ? "ON" : "OFF") + "]"
 				+ " uploadServerData=" + (uploadServerData ? "ON" : "OFF")
 				+ " includeSelfOpponentDecks=" + (includeSelfOpponentDecks ? "ON" : "OFF")
 				+ " fightOwnGhostsOnly=" + (fightOwnGhostsOnly ? "ON" : "OFF")
@@ -306,11 +293,6 @@ namespace DefaultNamespace.Managers
 			if (cardWinRateTracker == null)
 			{
 				cardWinRateTracker = CardWinRateTracker.Me;
-			}
-
-			if (combatStatsLogger == null)
-			{
-				combatStatsLogger = UnityEngine.Object.FindFirstObjectByType<CombatStatsLogger>();
 			}
 		}
 

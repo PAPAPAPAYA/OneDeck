@@ -33,12 +33,6 @@ public class InfinityTripJournalTests
 		_tempObjects.Clear();
 	}
 
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
-	{
-		HeadlessCombatRig.DestroySharedResources();
-	}
-
 	[Test]
 	public void Journal_QueuesOldestFirst_AndDrainClears()
 	{

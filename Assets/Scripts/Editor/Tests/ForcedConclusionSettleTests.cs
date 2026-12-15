@@ -34,12 +34,6 @@ public class ForcedConclusionSettleTests
 		if (rig != null) rig.Dispose();
 	}
 
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
-	{
-		HeadlessCombatRig.DestroySharedResources();
-	}
-
 	/// <summary>Plain effect-less decks + production GatherDecks (no Start Card prefab: the
 	/// shuffle's round increment is mirrored directly on the production fields below).</summary>
 	private void BuildCombat()

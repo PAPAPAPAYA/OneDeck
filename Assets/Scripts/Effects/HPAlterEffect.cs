@@ -536,14 +536,12 @@ public class HPAlterEffect : EffectScript
 
 		if (myCardScript.theirStatusRef == combatManager.ownerPlayerStatusRef)
 		{
-			AppendLog("// " + GameColorPalette.Me.enemy.OpenTag + "敌方</color>[" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]对" + GameColorPalette.Me.friendly.OpenTag + "你</color>造成了[" + GameColorPalette.Me.damage.OpenTag + (dmgAmount) + "</color>]点伤害");
 			GameEventStorage.me.onMyPlayerTookDmg?.RaiseOwner();
 			GameEventStorage.me.onTheirPlayerTookDmg?.RaiseOpponent();
 			DeckTester.me.deckBDmgOutputs_ToOpp.Add(dmgAmount);
 		}
 		else
 		{
-			AppendLog("// " + GameColorPalette.Me.friendly.OpenTag + "你的</color>[" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]对" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>造成了[" + GameColorPalette.Me.damage.OpenTag + (dmgAmount) + "</color>]点伤害");
 			GameEventStorage.me.onMyPlayerTookDmg?.RaiseOpponent();
 			GameEventStorage.me.onTheirPlayerTookDmg?.RaiseOwner();
 			DeckTester.me.deckADmgOutputs_ToOpp.Add(dmgAmount);
@@ -559,14 +557,12 @@ public class HPAlterEffect : EffectScript
 
 		if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 		{
-			AppendLog("// " + GameColorPalette.Me.friendly.OpenTag + "你的</color>[" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]对" + GameColorPalette.Me.friendly.OpenTag + "你</color>造成了[" + GameColorPalette.Me.damage.OpenTag + (dmgAmount) + "</color>]点伤害");
 			GameEventStorage.me.onMyPlayerTookDmg?.RaiseOwner();
 			GameEventStorage.me.onTheirPlayerTookDmg?.RaiseOpponent();
 			DeckTester.me.deckADmgOutputs_ToSelf.Add(dmgAmount);
 		}
 		else
 		{
-			AppendLog("// " + GameColorPalette.Me.enemy.OpenTag + "敌方</color>[" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]对" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>造成了[" + GameColorPalette.Me.damage.OpenTag + (dmgAmount) + "</color>]点伤害");
 			GameEventStorage.me.onMyPlayerTookDmg?.RaiseOpponent();
 			GameEventStorage.me.onTheirPlayerTookDmg?.RaiseOwner();
 			DeckTester.me.deckBDmgOutputs_ToSelf.Add(dmgAmount);
@@ -577,13 +573,11 @@ public class HPAlterEffect : EffectScript
 	{
 		if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 		{
-			AppendLog("// " + GameColorPalette.Me.friendly.OpenTag + "你的</color>[" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]为" + GameColorPalette.Me.friendly.OpenTag + "你</color>恢复了[" + GameColorPalette.Me.heal.OpenTag + (healAmount + healAmountAlter) + "</color>]点生命");
 			GameEventStorage.me.onMyPlayerHealed?.RaiseOwner();
 			GameEventStorage.me.onTheirPlayerHealed?.RaiseOpponent();
 		}
 		else
 		{
-			AppendLog("// " + GameColorPalette.Me.enemy.OpenTag + "敌方</color>[" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]为" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>恢复了[" + GameColorPalette.Me.heal.OpenTag + (healAmount + healAmountAlter) + "</color>]点生命");
 			GameEventStorage.me.onMyPlayerHealed?.RaiseOpponent();
 			GameEventStorage.me.onTheirPlayerHealed?.RaiseOwner();
 		}
@@ -593,13 +587,11 @@ public class HPAlterEffect : EffectScript
 	{
 		if (myCardScript.theirStatusRef == combatManager.ownerPlayerStatusRef)
 		{
-			AppendLog("// " + GameColorPalette.Me.enemy.OpenTag + "敌方</color>[" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]为" + GameColorPalette.Me.friendly.OpenTag + "你</color>恢复了[" + GameColorPalette.Me.heal.OpenTag + (healAmount + healAmountAlter) + "</color>]点生命");
 			GameEventStorage.me.onMyPlayerHealed?.RaiseOwner();
 			GameEventStorage.me.onTheirPlayerHealed?.RaiseOpponent();
 		}
 		else
 		{
-			AppendLog("// " + GameColorPalette.Me.friendly.OpenTag + "你的</color>[" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]为" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>恢复了[" + GameColorPalette.Me.heal.OpenTag + (healAmount + healAmountAlter) + "</color>]点生命");
 			GameEventStorage.me.onMyPlayerHealed?.RaiseOpponent();
 			GameEventStorage.me.onTheirPlayerHealed?.RaiseOwner();
 		}

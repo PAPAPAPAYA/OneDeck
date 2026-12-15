@@ -39,17 +39,6 @@ public class BuryEffect : EffectScript
 	[Tooltip("Serialized selector spec for selector mode. Pool entries read side/creatureFilter(except tag entries)/excludeSelf/tagFilter/sort from here, with parity-specific parts force-patched per entry (appendix A.2 drift preserved). BuryNextXCards walks via CardSelectorSolver.WalkFromSource with a fixed shape; its TEST-ONLY ignoreStartCardBoundary still applies. Legacy fields are NOT read in selector mode (except ignoreStartCardBoundary).")]
 	public CardSelector targetSelector = new CardSelector();
 
-	private string GetCardColorTag(GameObject card)
-	{
-		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
-		return GetCardOwnerColor(cardStatus);
-	}
-
-	private string GetMyCardColorTag()
-	{
-		return GetMyCardOwnerColor();
-	}
-
 	private int GetCardIndexInCombinedDeck(GameObject card)
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
@@ -549,11 +538,6 @@ public class BuryEffect : EffectScript
 				}
 
 				CombatPerCardStatsTracker.Me?.RecordBury(myCardScript, targetCardScript);
-				
-				string myColor = GetMyCardColorTag();
-				string targetColor = GetCardColorTag(targetCard);
-				AppendLog("// [<color=" + myColor + ">" + myCard.gameObject.name + "</color>]将[<color=" + targetColor + ">" +
-					targetCardScript.gameObject.name + "</color>]埋入牌库底端");
 			}
 		}
 		lastSuccessfulBuryCount = buriedCards.Count;

@@ -65,12 +65,6 @@ public class InfinityPipelineTests
 		if (_cardScene.IsValid()) EditorSceneManager.ClosePreviewScene(_cardScene);
 	}
 
-	[OneTimeTearDown]
-	public void OneTimeTearDown()
-	{
-		HeadlessCombatRig.DestroySharedResources();
-	}
-
 
 	[Test]
 	public void Attribution_EnemyDeckLoopsAlone_IsFlagged()

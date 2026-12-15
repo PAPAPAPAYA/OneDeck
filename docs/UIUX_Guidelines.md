@@ -18,15 +18,19 @@ The demo hex values are stand-ins only and are never ported. Production colors c
 |---|---|---|---|
 | `--paper` | stage gray (page background) | — not in palette | — |
 | `--panel` | section panel background | — not in palette | — |
-| `--recess` | recessed empty slot | `slotRecess` | `SlotRecess` |
+| `--recess` | recessed empty slot | `slotRecess` | `DarkSlate` |
 | `--face` | interactive face (lit) | `ownerCardColor` | `GreyWhite` |
-| `--face-dim` | disabled face | `cardFaceDim` | `CardFaceDim` |
+| `--face-dim` | disabled face | `cardFaceDim` | `GreyWhite 2` |
 | `--ink` | primary text / dark card | `ownerTextColor` | `Navy` |
-| `--ink-soft` | secondary text | `cardTextSoft` | `CardTextSoft` |
-| `--shadow-c` | hard shadow | `cardShadow` | `UIShadow` |
-| `--card-art` | card art zone (dark navy) | `cardArtBg` | `Black` |
-| tooltip bg / text | tooltip item | `tooltipBg` / `tooltipText` | `Navy` / `GreyWhite` |
-| price & numeric accent | price, emphasized numbers | `highlight` | `LogHighlight` (#FFEB04) |
+| `--ink-soft` | secondary text | `cardTextSoft` | `SlateGrey` |
+| `--shadow-c` | hard shadow | `cardShadow` | `Navy Alpha` |
+| `--card-art` (retired 2026-12-15) | card art zone (dark navy) | — not in palette | — |
+| tooltip bg / text | tooltip item | `tooltipBg` / `tooltipText` | `Navy Alpha` / `GreyWhite` |
+| ~~price & numeric accent (retired 2026-12-15)~~ | ~~price, emphasized numbers~~ | — not in palette | — |
+
+ColorSO assets are named after the colour (`GreyWhite`, `Navy Alpha`, `SlateGrey`); `GameColorPalette` field names are the usage layer. One RGBA value has exactly one ColorSO asset, shared by every slot that needs it. Inventory and rules: `docs/ColorPalette.md`.
+
+`--card-art` had no runtime consumer; its dead `cardArtBg` slot and `Black` asset were deleted 2026-12-15. The log-only colours (`friendly` SkyBlue, `enemy` Orange, `heal` LightGreen, `highlight` Yellow) and their palette fields were deleted with the combat-log pipeline on 2026-12-15.
 
 ### 1.2 Shape
 

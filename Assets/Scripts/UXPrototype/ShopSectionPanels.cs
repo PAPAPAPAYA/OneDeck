@@ -324,8 +324,8 @@ public class ShopSectionPanels : MonoBehaviour
 		_deckHeader = CreateHeader("HeaderDeck", "卡组", TextAlignmentOptions.Left, GameColorPalette.TooltipTextColor);
 		_upgradesHeader = CreateHeader("HeaderUpgrades", "商店升级", TextAlignmentOptions.Left, GameColorPalette.TooltipTextColor);
 		// VISUAL-FIX(2026-09-22): Deck panel counter (03/05) rendered yellow — it read the
-		//   log-highlight token (#FFEB04) while the UIKitDemo §08 slot-count is white
-		//   Regress: counter matches the white panel headers; LogHighlight.asset stays for combat logs
+		//   log-highlight token (#FFEB04) while the UIKitDemo §08 slot-count is white.
+		//   Regress: counter matches the white panel headers (the log-highlight token was removed 2026-12-15).
 		_deckCounterUsed = CreateHeader("DeckCounterUsed", string.Empty, TextAlignmentOptions.Right, GameColorPalette.TooltipTextColor);
 		_deckCounterUsed.fontSize = Tuning(t => t.counterUsedFontSize, CounterUsedFontSizeDefault);
 		_deckCounterTotal = CreateHeader("DeckCounterTotal", string.Empty, TextAlignmentOptions.Right, GameColorPalette.TooltipTextColor);
@@ -376,6 +376,8 @@ public class ShopSectionPanels : MonoBehaviour
 			//   Regress:  Play: drain purse + free rerolls -> reroll disabled (dim) -> regain money
 			//             or a free reroll -> face must return to ButtonFace, not white
 			//   Related:  PhysButton.SetWorldFace / ApplyDisabledVisual, RerollButton.prefab
+			//   (2026-12-15: the settle forward button now DOES disable the ExitButton; PhysButton's
+			//             structural PaletteTint restore covers that face, see its VISUAL-FIX block.)
 			// The palette Apply first is deliberate: the instance is built under an inactive
 			// root, so PaletteTint.OnEnable has not run yet and the capture must see the live
 			// palette color, not the prefab's baked-at-port-time one.

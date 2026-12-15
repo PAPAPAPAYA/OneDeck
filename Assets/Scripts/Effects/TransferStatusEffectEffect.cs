@@ -151,12 +151,7 @@ namespace DefaultNamespace.Effects
 
 			ApplyStatusEffectCore(
 				myCardScript, statusEffectToTransfer, totalTransferCount,
-				statusEffectResolverPrefab, statusEffectParticlePrefab, particleYOffset, totalTransferCount,
-				suppressLog: true);
-
-			LogTransferToSelfEffect(sourceCards, totalTransferCount, fromFriendly);
-
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
+				statusEffectResolverPrefab, statusEffectParticlePrefab, particleYOffset, totalTransferCount);
 		}
 
 		public void TransferAllAttackToHostileCurse()
@@ -249,11 +244,7 @@ namespace DefaultNamespace.Effects
 				card.ModifyAttack(-1);
 			}
 
-			ApplyAttackCore(myCardScript, totalTransferCount, statusEffectParticlePrefab, particleYOffset, suppressLog: true);
-
-			LogTransferAttackToSelfEffect(sourceCards, totalTransferCount);
-
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
+			ApplyAttackCore(myCardScript, totalTransferCount, statusEffectParticlePrefab, particleYOffset);
 		}
 
 		private List<CardScript> FindSourceCardsWithAttack()
@@ -334,68 +325,7 @@ namespace DefaultNamespace.Effects
 				}
 			}
 
-			ApplyAttackCore(targetCard, totalCount, statusEffectParticlePrefab, particleYOffset, suppressLog: true);
-
-			LogTransferAttackEffect(sourceCards, targetCard, totalCount);
-
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
-		}
-
-		private void LogTransferAttackToSelfEffect(List<CardScript> sourceCards, int totalCount)
-		{
-			string thisCardOwnerString = GetMyCardOwnerPrefix();
-			string thisCardColor = GetMyCardOwnerColor();
-
-			AppendLog(
-				"// " + thisCardOwnerString +
-				"<color=" + thisCardColor + ">" + myCard.name + "</color>]从" +
-				"<color=" + GameColorPalette.Me.friendly.Hex + ">友方</color>卡牌吸收了" +
-				GameColorPalette.Me.highlight.OpenTag + totalCount + "</color>点攻击力");
-		}
-
-		private void LogTransferAttackEffect(List<CardScript> sourceCards, CardScript targetCard, int totalCount)
-		{
-			string sourceOwner = isFromFriendly ?
-				(myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef ? "你的" : "敌方的") :
-				(myCardScript.theirStatusRef == combatManager.ownerPlayerStatusRef ? "你的" : "敌方的");
-
-			string thisCardOwnerString = GetMyCardOwnerPrefix();
-			string thisCardColor = GetMyCardOwnerColor();
-			string targetCardColor = GetCardOwnerColor(targetCard.myStatusRef);
-
-			AppendLog(
-				"// " + thisCardOwnerString +
-				"<color=" + thisCardColor + ">" + myCard.name + "</color>]将" +
-				GameColorPalette.Me.highlight.OpenTag + totalCount + "</color>点攻击力从" +
-				"<color=" + (isFromFriendly ? GameColorPalette.Me.friendly.Hex : GameColorPalette.Me.enemy.Hex) + ">" + (isFromFriendly ? "友方" : "敌方") + "</color>卡牌转移到了" +
-				"<color=" + targetCardColor + ">" + targetCard.name + "</color>]");
-		}
-
-		private string StatusEffectToCN(EnumStorage.StatusEffect effect)
-		{
-			return effect switch
-			{
-				EnumStorage.StatusEffect.Infected => "感染",
-				EnumStorage.StatusEffect.Mana => "法力",
-				EnumStorage.StatusEffect.HeartChanged => "心变",
-				EnumStorage.StatusEffect.Power => "力量",
-				EnumStorage.StatusEffect.Rest => "休息",
-				EnumStorage.StatusEffect.Counter => "计数",
-				_ => effect.ToString()
-			};
-		}
-
-		private void LogTransferToSelfEffect(List<CardScript> sourceCards, int totalCount, bool fromFriendly)
-		{
-			string thisCardOwnerString = GetMyCardOwnerPrefix();
-			string thisCardColor = GetMyCardOwnerColor();
-			string effectNameCN = StatusEffectToCN(statusEffectToTransfer);
-
-			AppendLog(
-				"// " + thisCardOwnerString +
-				"<color=" + thisCardColor + ">" + myCard.name + "</color>]从" +
-				"<color=" + (fromFriendly ? GameColorPalette.Me.friendly.Hex : GameColorPalette.Me.enemy.Hex) + ">" + (fromFriendly ? "友方" : "敌方") + "</color>卡牌吸收了" +
-				GameColorPalette.Me.highlight.OpenTag + totalCount + "</color>层[" + effectNameCN + "]");
+			ApplyAttackCore(targetCard, totalCount, statusEffectParticlePrefab, particleYOffset);
 		}
 
 		private CardScript FindHostileCurseCard()
@@ -519,31 +449,7 @@ namespace DefaultNamespace.Effects
 
 			ApplyStatusEffectCore(
 				targetCard, statusEffectToTransfer, totalCount,
-				statusEffectResolverPrefab, statusEffectParticlePrefab, particleYOffset, totalCount,
-				suppressLog: true);
-
-			LogTransferEffect(sourceCards, targetCard, totalCount);
-
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
-		}
-
-		private void LogTransferEffect(List<CardScript> sourceCards, CardScript targetCard, int totalCount)
-		{
-			string sourceOwner = isFromFriendly ?
-				(myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef ? "你的" : "敌方的") :
-				(myCardScript.theirStatusRef == combatManager.ownerPlayerStatusRef ? "你的" : "敌方的");
-
-			string thisCardOwnerString = GetMyCardOwnerPrefix();
-			string thisCardColor = GetMyCardOwnerColor();
-			string targetCardColor = GetCardOwnerColor(targetCard.myStatusRef);
-
-			string effectNameCN = StatusEffectToCN(statusEffectToTransfer);
-			AppendLog(
-				"// " + thisCardOwnerString +
-				"<color=" + thisCardColor + ">" + myCard.name + "</color>]将" +
-				GameColorPalette.Me.highlight.OpenTag + totalCount + "</color>层[" + effectNameCN + "]从" +
-				"<color=" + (isFromFriendly ? GameColorPalette.Me.friendly.Hex : GameColorPalette.Me.enemy.Hex) + ">" + (isFromFriendly ? "友方" : "敌方") + "</color>卡牌转移到了" +
-				"<color=" + targetCardColor + ">" + targetCard.name + "</color>]");
+				statusEffectResolverPrefab, statusEffectParticlePrefab, particleYOffset, totalCount);
 		}
 	}
 }

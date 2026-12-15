@@ -333,11 +333,31 @@ public class PhysButton : MonoBehaviour
 		TweenOffsetTo(PressVector, pressDuration, Ease.OutQuad);
 	}
 
+	// VISUAL-FIX(2026-12-15): the settle-mode 开始新局 button face turned pure white after the reveal
+	//   Cause:    the disabled->enabled restore wrote _faceColor, which only SetWorldFace captures;
+	//             prefab-authored faces (ExitButton, serialized _faceRenderer) never called it, so
+	//             the field kept its Color.white default instead of the PaletteTint slot's value.
+	//   Affects:  PhysButton.ApplyDisabledVisual (every PaletteTint-tinted prefab face); the
+	//             settle forward button ShopSettleMode borrows from ShopChrome
+	//   Regress:  Play: settle reveal finishes -> 开始新局 face is GreyWhite (ButtonFace), not pure
+	//             white; EditMode: PhysButtonPaletteRestoreTests
+	//   Related:  PaletteTint, Tpl_WorldButton/Face (slot 13 ButtonFace)
 	private void ApplyDisabledVisual(bool disabled)
 	{
 		if (_faceRenderer != null)
 		{
-			_faceRenderer.color = disabled ? GameColorPalette.CardFaceDimColor : _faceColor;
+			if (disabled)
+			{
+				_faceRenderer.color = GameColorPalette.CardFaceDimColor;
+			}
+			else
+			{
+				// Re-resolve the live palette slot through the face's PaletteTint. The cached
+				// capture stays the fallback for runtime-built faces that carry no tint.
+				PaletteTint paletteTint = _faceRenderer.GetComponent<PaletteTint>();
+				if (paletteTint != null) paletteTint.Apply();
+				else _faceRenderer.color = _faceColor;
+			}
 		}
 		if (disabled)
 		{

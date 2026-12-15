@@ -345,7 +345,7 @@ public static class DeterminismTracker
 		if (!Application.isPlaying) return;
 		try
 		{
-			// Same folder as the CombatStatsLogger CSVs (project root in editor, next to <game>_Data in builds).
+			// CombatLogs/ lives at the project root in the editor, next to <game>_Data in builds.
 			string dir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "CombatLogs");
 			if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
 			File.WriteAllText(Path.Combine(dir, fileName), content + "\r\n", Encoding.UTF8);

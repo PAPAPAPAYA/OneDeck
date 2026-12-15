@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using DefaultNamespace.Managers;
 using DefaultNamespace.SOScripts;
 using UnityEngine;
-using TMPro;
 
 public class CombatInfoDisplayer : MonoBehaviour
 {
@@ -17,16 +15,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 	#endregion
 	
 	public GamePhaseSO gamePhase;
-	public TextMeshProUGUI playerStatusDisplay;
-	public TextMeshProUGUI enemyStatusDisplay;
-	public TextMeshProUGUI revealZoneDisplay;
-	public TextMeshProUGUI combatTipsDisplay;
-	public TextMeshProUGUI effectResultDisplay;
-
-	public TextMeshProUGUI playerDeckDisplay;
-	public TextMeshProUGUI enemyDeckDisplay;
-
-	public bool showRevealedCardName;
 	
 	// HP display freeze: logic updates HP immediately, but the UI must not run ahead
 	// of the attack animations. Each attack snapshots (freezes) the display once, and
@@ -60,21 +48,6 @@ public class CombatInfoDisplayer : MonoBehaviour
 	{
 		if (gamePhase.Value() != EnumStorage.GamePhase.Combat) return;
 		ReportStuckHpFreeze();
-		DisplayStatusInfo();
-		effectResultDisplay.text = CombatLog.me != null ? CombatLog.me.GetRenderedText() : "";
-	}
-
-	public void ClearInfo()
-	{
-		playerStatusDisplay.text = "";
-		enemyStatusDisplay.text = "";
-		revealZoneDisplay.text = "";
-		combatTipsDisplay.text = "";
-		CombatLog.me?.Clear();
-		effectResultDisplay.text = "";
-		playerDeckDisplay.text = "";
-		enemyDeckDisplay.text = "";
-		ClearHpDisplayLocks();
 	}
 	
 	/// <summary>
@@ -260,175 +233,4 @@ public class CombatInfoDisplayer : MonoBehaviour
 		}
 	}
 
-	public string ReturnCardOwnerInfo(PlayerStatusSO statusRef)
-	{
-		if (statusRef == CombatManager.Me.ownerPlayerStatusRef)
-		{
-			return "你的";
-		}
-		else
-		{
-			return "敌方的";
-		}
-	}
-	
-	public void ShowCardInfo(CardScript cardRevealed, int cardNumber, bool ownersCard)
-	{
-		if (!showRevealedCardName) return;
-		string cardNameColor = ownersCard ? GameColorPalette.Me.friendly.Hex : GameColorPalette.Me.enemy.Hex;
-		revealZoneDisplay.text = "#" + cardNumber + "\n" +
-		                         ProcessStatusEffectInfo(cardRevealed) +
-		                         "<color=" + cardNameColor + ">" + cardRevealed.GetDisplayName() + "</color>:" +
-		                         "\n" + cardRevealed.GetCardDescForDisplay();
-	}
-
-	public void ShowStartCardInfo(int cardNumber)
-	{
-		if (!showRevealedCardName) return;
-		revealZoneDisplay.text = "#" + cardNumber + "\n" + GameColorPalette.Me.shield.OpenTag + "--- Start Card ---</color>";
-	}
-
-	public string ProcessStatusEffectInfo(CardScript card)
-	{
-		return ProcessStatusEffectInfo(card.myStatusEffects);
-	}
-
-	public string ProcessStatusEffectInfo(List<EnumStorage.StatusEffect> statusEffects)
-	{
-		var lines = new System.Collections.Generic.List<string>();
-
-		if (statusEffects.Contains(EnumStorage.StatusEffect.Rest))
-		{
-			var amount = 0;
-			foreach (var effect in statusEffects)
-			{
-				if (effect == EnumStorage.StatusEffect.Rest)
-				{
-					amount++;
-				}
-			}
-
-			lines.Add("[" + amount + " Rest Needed]");
-		}
-
-		if (statusEffects.Contains(EnumStorage.StatusEffect.Infected))
-		{
-			var infectedAmount = 0;
-			foreach (var effect in statusEffects)
-			{
-				if (effect == EnumStorage.StatusEffect.Infected)
-				{
-					infectedAmount++;
-				}
-			}
-
-			lines.Add("[" + infectedAmount + " Infected]");
-		}
-
-		if (statusEffects.Contains(EnumStorage.StatusEffect.Mana))
-		{
-			var manaAmount = 0;
-			foreach (var effect in statusEffects)
-			{
-				if (effect == EnumStorage.StatusEffect.Mana)
-				{
-					manaAmount++;
-				}
-			}
-
-			lines.Add("[" + manaAmount + " Mana]");
-		}
-
-		if (statusEffects.Contains(EnumStorage.StatusEffect.HeartChanged))
-		{
-			var heartChangeAmount = 0;
-			foreach (var effect in statusEffects)
-			{
-				if (effect == EnumStorage.StatusEffect.HeartChanged)
-				{
-					heartChangeAmount++;
-				}
-			}
-
-			lines.Add("[" + heartChangeAmount + " Heart-Changed]");
-		}
-
-		if (statusEffects.Contains(EnumStorage.StatusEffect.Power))
-		{
-			var powerAmount = 0;
-			foreach (var effect in statusEffects)
-			{
-				if (effect == EnumStorage.StatusEffect.Power)
-				{
-					powerAmount++;
-				}
-			}
-
-			lines.Add("[" + powerAmount + " Power]");
-		}
-
-		if (statusEffects.Contains(EnumStorage.StatusEffect.Counter))
-		{
-			var counterAmount = 0;
-			foreach (var effect in statusEffects)
-			{
-				if (effect == EnumStorage.StatusEffect.Counter)
-				{
-					counterAmount++;
-				}
-			}
-
-			lines.Add("[" + counterAmount + " Counter]");
-		}
-
-		return string.Join("\n", lines);
-	}
-
-	private void DisplayStatusInfo()
-	{
-		int playerHp = _pendingOwnerHpCount > 0
-			? _displayedOwnerHp
-			: CombatManager.Me.ownerPlayerStatusRef.hp;
-		int enemyHp = _pendingEnemyHpCount > 0
-			? _displayedEnemyHp
-			: CombatManager.Me.enemyPlayerStatusRef.hp;
-		
-		playerStatusDisplay.text =
-			"Your HP: " + GameColorPalette.Me.heal.OpenTag + playerHp + "</color>\n";
-		// Async-PvP: show the ghost owner when a server deck supplied the enemy side (plan §2.5)
-		string vsLine = "";
-		if (OpponentDeckCache.Current != null)
-		{
-			vsLine = "VS " + OpponentDeckCache.Current.username;
-		}
-		enemyStatusDisplay.text =
-			"Their HP: " + GameColorPalette.Me.heal.OpenTag + enemyHp + "</color>\n" + vsLine;
-	}
-
-	public void RefreshDeckInfo()
-	{
-		var playerDeckString = "";
-		foreach (var cardScript in CombatFuncs.me.ReturnPlayerCardScripts())
-		{
-			if (cardScript.isStartCard) continue;
-			
-			var statusEffectText = ProcessStatusEffectInfo(cardScript).Replace("\n", " ");
-			var playerCardString = statusEffectText + cardScript.GetDisplayName() + "\n";
-			playerDeckString += playerCardString;
-		}
-
-		playerDeckDisplay.text = playerDeckString;
-
-		var enemyDeckString = "";
-		foreach (var cardScript in CombatFuncs.me.ReturnEnemyCardScripts())
-		{
-			if (cardScript.isStartCard) continue;
-			
-			var statusEffectText = ProcessStatusEffectInfo(cardScript).Replace("\n", " ");
-			var enemyCardString = statusEffectText + cardScript.GetDisplayName() + "\n";
-			enemyDeckString += enemyCardString;
-		}
-
-		enemyDeckDisplay.text = enemyDeckString;
-	}
 }

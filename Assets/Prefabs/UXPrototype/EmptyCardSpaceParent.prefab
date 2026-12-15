@@ -59,7 +59,6 @@ MonoBehaviour:
   cardDescPrint: {fileID: 3921530853659920247}
   cardRarityPrint: {fileID: 0}
   cardTagPrint: {fileID: 0}
-  cardStatusEffectPrint: {fileID: 0}
   cardAttackPrint: {fileID: 0}
   cardDivider: {fileID: 0}
   ownerCardFaceSprite: {fileID: 0}

@@ -26,10 +26,6 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class HeadlessCombatRig : System.IDisposable
 {
-	private static TMPro.TextMeshProUGUI _sharedDummyText;
-	/// <summary>Long-lived preview scene holding the shared dummy UI (see SetupDummyUI).</summary>
-	private static Scene _sharedDummyScene;
-
 	/// <summary>
 	/// Isolated scene for everything this rig creates. Edit Mode tests that build objects in the
 	/// ACTIVE scene mark GameScene dirty, and a dirty scene makes the next Test Runner run raise
@@ -101,7 +97,6 @@ public class HeadlessCombatRig : System.IDisposable
 		dt.deckBDmgOutputs_ToSelf = new List<float>();
 
 		// RequireComponent-created singletons on the CombatManager object.
-		global::CombatLog.me = cm.GetComponent<CombatLog>();
 		var cardFactory = cm.GetComponent<CardFactory>();
 		CardFactory.me = cardFactory;
 		cardFactory.combatManager = cm;
@@ -109,14 +104,10 @@ public class HeadlessCombatRig : System.IDisposable
 		CombatInfoDisplayer.me = cm.GetComponent<CombatInfoDisplayer>();
 
 		// OnEnable does not fire reliably in Edit Mode; pin the private back-references.
-		var infoField = typeof(CombatManager).GetField("_infoDisplayer", BindingFlags.NonPublic | BindingFlags.Instance);
-		if (infoField != null) infoField.SetValue(cm, CombatInfoDisplayer.me);
 		var funcsField = typeof(CombatManager).GetField("_combatFuncs", BindingFlags.NonPublic | BindingFlags.Instance);
 		if (funcsField != null) funcsField.SetValue(cm, CombatFuncs.me);
 		var cfCmField = typeof(CombatFuncs).GetField("_combatManager", BindingFlags.NonPublic | BindingFlags.Instance);
 		if (cfCmField != null) cfCmField.SetValue(CombatFuncs.me, cm);
-
-		rig.SetupDummyUI();
 
 		// Combat phase so playback coroutines behave; Update is not driven in Edit Mode.
 		var gamePhaseSo = rig.CreateScriptableObject<GamePhaseSO>();
@@ -219,12 +210,6 @@ public class HeadlessCombatRig : System.IDisposable
 			CombatInfoDisplayer.me = null;
 			if (cid != null && cid.gameObject != null) Object.DestroyImmediate(cid.gameObject);
 		}
-		if (global::CombatLog.me != null)
-		{
-			var cl = global::CombatLog.me;
-			global::CombatLog.me = null;
-			if (cl != null && cl.gameObject != null) Object.DestroyImmediate(cl.gameObject);
-		}
 		if (CombatFuncs.me != null) CombatFuncs.me = null;
 		if (CardFactory.me != null) CardFactory.me = null;
 		if (TestManager.Me != null) TestManager.Me = null;
@@ -235,6 +220,12 @@ public class HeadlessCombatRig : System.IDisposable
 	{
 		var vtm = CreateGameObject("HeadlessValueTrackerManager").AddComponent<ValueTrackerManager>();
 		global::ValueTrackerManager.me = vtm;
+		vtm.ownerInGraveAmountRef = CreateScriptableObject<IntSO>();
+		vtm.enemyInGraveAmountRef = CreateScriptableObject<IntSO>();
+		vtm.ownerCursePowerCount = CreateScriptableObject<IntSO>();
+		vtm.enemyCursePowerCount = CreateScriptableObject<IntSO>();
+		vtm.totalPowerCountInDeckRef = CreateScriptableObject<IntSO>();
+		vtm.curseCardTypeId = CreateScriptableObject<StringSO>();
 		vtm.ownerCardCountInDeckRef = CreateScriptableObject<IntSO>();
 		vtm.enemyCardCountInDeckRef = CreateScriptableObject<IntSO>();
 		vtm.ownerCardsBuriedCountRef = CreateScriptableObject<IntSO>();
@@ -308,7 +299,9 @@ public class HeadlessCombatRig : System.IDisposable
 		ges.onFriendlyCardGainedAttack = CreateScriptableObject<GameEvent>();
 		ges.onEnemyCardGainedAttack = CreateScriptableObject<GameEvent>();
 		ges.onThisTagResolverAttached = CreateScriptableObject<GameEvent>();
-		ges.curseCardTypeID = CreateScriptableObject<StringSO>();
+		ges.curseCardTypeID = global::ValueTrackerManager.me.curseCardTypeId;
+		ges.curseCardPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+			"Assets/Prefabs/Cards/3.0 no cost (current)/_DONT INCLUDE/Token/JU_ON.prefab");
 		return ges;
 	}
 
@@ -324,29 +317,6 @@ public class HeadlessCombatRig : System.IDisposable
 		ecm.sessionNumberRef = CreateScriptableObject<IntSO>();
 		return ecm;
 	}
-
-	private void SetupDummyUI()
-	{
-		if (_sharedDummyText == null)
-		{
-			// Shared across rigs: creating a TextMeshProUGUI per run triggers TLS allocator
-			// warnings (same reason HeadlessCombatTestFixture shares one).
-			if (!_sharedDummyScene.IsValid()) _sharedDummyScene = EditorSceneManager.NewPreviewScene();
-			var dummyTextObj = new GameObject("HeadlessSharedDummyText");
-			SceneManager.MoveGameObjectToScene(dummyTextObj, _sharedDummyScene);
-			_sharedDummyText = dummyTextObj.AddComponent<TMPro.TextMeshProUGUI>();
-		}
-
-		var info = CombatInfoDisplayer.me;
-		info.playerStatusDisplay = _sharedDummyText;
-		info.enemyStatusDisplay = _sharedDummyText;
-		info.revealZoneDisplay = _sharedDummyText;
-		info.combatTipsDisplay = _sharedDummyText;
-		info.effectResultDisplay = _sharedDummyText;
-		info.playerDeckDisplay = _sharedDummyText;
-		info.enemyDeckDisplay = _sharedDummyText;
-	}
-
 
 	public GameObject CreateGameObject(string name)
 	{
@@ -487,26 +457,6 @@ public class HeadlessCombatRig : System.IDisposable
 	public void ResetBridgeCache()
 	{
 		_bridged.Clear();
-	}
-
-	/// <summary>
-	/// Destroys the shared dummy UI object and its preview scene. Editor tests MUST call this from
-	/// OneTimeTearDown: the dummy lives in a long-lived PREVIEW scene (never saved, so no GameScene
-	/// dirt and no save-modal risk), but without this call the object leaks across test classes.
-	/// A short-lived batch process can skip it (the process exit takes it away).
-	/// </summary>
-	public static void DestroySharedResources()
-	{
-		if (_sharedDummyText != null)
-		{
-			Object.DestroyImmediate(_sharedDummyText.gameObject);
-			_sharedDummyText = null;
-		}
-		if (_sharedDummyScene.IsValid())
-		{
-			EditorSceneManager.ClosePreviewScene(_sharedDummyScene);
-			_sharedDummyScene = default(Scene);
-		}
 	}
 
 	/// <summary>

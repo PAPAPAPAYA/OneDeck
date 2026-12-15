@@ -75,7 +75,6 @@ namespace DefaultNamespace.Effects
 			{
 				CapturePopUpStatusEffectChangeSlotIn(myCardScript.gameObject, statusEffectToConsume, -amountRemoved);
 			}
-			CombatInfoDisplayer.me.RefreshDeckInfo();
 		}
 
 		// VISUAL-FIX(2026-06-13): ConsumeRandomEnemyCardsStatusEffect missing batch projectile animation
@@ -143,7 +142,6 @@ namespace DefaultNamespace.Effects
 
 			CaptureBatchStatusEffectConsumeAnimation(myCard, selectedTargets, statusEffectToConsume, 1);
 
-			CombatInfoDisplayer.me.RefreshDeckInfo();
 		}
 
 		public void DestroySelf()
@@ -199,7 +197,6 @@ namespace DefaultNamespace.Effects
 					targetCard = myCardScript.gameObject
 				});
 			}
-			CombatInfoDisplayer.me.RefreshDeckInfo();
 		}
 
 		public void ConsumeRandomEnemyCardsAttack(int amount)
@@ -259,7 +256,6 @@ namespace DefaultNamespace.Effects
 
 			CaptureBatchStatusEffectConsumeAnimation(myCard, selectedTargets, EnumStorage.StatusEffect.Power, 1);
 
-			CombatInfoDisplayer.me.RefreshDeckInfo();
 		}
 
 		public void ConsumeEnemyCardWithMaxAttack(int amount)
@@ -288,7 +284,6 @@ namespace DefaultNamespace.Effects
 
 			CaptureBatchStatusEffectConsumeAnimation(myCard, new List<CardScript> { target }, EnumStorage.StatusEffect.Power, amountToRemove);
 
-			CombatInfoDisplayer.me.RefreshDeckInfo();
 		}
 	}
 }

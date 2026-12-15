@@ -31,13 +31,11 @@ namespace DefaultNamespace.Effects
 		{
 			if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 			{
-				AppendLog("// [" + GameColorPalette.Me.friendly.OpenTag + myCard.name + "</color>]为" + GameColorPalette.Me.friendly.OpenTag + "你</color>提供了[" + GameColorPalette.Me.shield.OpenTag + (shieldAmount + shieldUpAmountAlter) + "</color>]层护盾");
 				GameEventStorage.me.onMyPlayerShieldUpped?.RaiseOwner();
 				GameEventStorage.me.onTheirPlayerShieldUpped?.RaiseOpponent();
 			}
 			else
 			{
-				AppendLog("// [" + GameColorPalette.Me.enemy.OpenTag + myCard.name + "</color>]为" + GameColorPalette.Me.enemy.OpenTag + "敌人</color>提供了[" + GameColorPalette.Me.shield.OpenTag + (shieldAmount + shieldUpAmountAlter) + "</color>]层护盾");
 				GameEventStorage.me.onTheirPlayerShieldUpped?.RaiseOwner();
 				GameEventStorage.me.onMyPlayerShieldUpped?.RaiseOpponent();
 			}

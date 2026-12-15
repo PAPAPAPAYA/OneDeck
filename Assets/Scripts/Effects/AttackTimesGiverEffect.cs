@@ -23,7 +23,6 @@ namespace DefaultNamespace.Effects
 			if (times <= 0) return;
 			GrantAttackTimes(myCardScript, times, permanent: false);
 			CaptureBatchStatusEffectAnimation(new List<CardScript> { myCardScript }, times);
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		/// <summary>
@@ -36,7 +35,6 @@ namespace DefaultNamespace.Effects
 			if (times <= 0) return;
 			GrantAttackTimes(myCardScript, times, permanent: true);
 			CaptureBatchStatusEffectAnimation(new List<CardScript> { myCardScript }, times);
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		/// <summary>
@@ -70,7 +68,6 @@ namespace DefaultNamespace.Effects
 			var target = creatures[Rng.Next(RngChannel.Target, creatures.Count)];
 			GrantAttackTimes(target, times, permanent: false);
 			CaptureBatchStatusEffectAnimation(new List<CardScript> { target }, times);
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		/// <summary>
@@ -103,7 +100,6 @@ namespace DefaultNamespace.Effects
 				}
 				CaptureBatchStatusEffectAnimation(creatures, times);
 			}
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		/// <summary>
@@ -129,7 +125,6 @@ namespace DefaultNamespace.Effects
 
 			GrantAttackTimes(curseScript, times, permanent: true);
 			CaptureBatchStatusEffectAnimation(new List<CardScript> { curseScript }, times);
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		private List<CardScript> CollectFriendlyCreatures()

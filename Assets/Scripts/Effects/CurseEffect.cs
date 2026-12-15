@@ -219,16 +219,6 @@ namespace DefaultNamespace.Effects
 				CaptureBatchStatusEffectConsumeAnimation(myCard, affectedTargets, EnumStorage.StatusEffect.Power, removedAmounts, consumePos);
 			}
 
-			var thisCardOwnerString = myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef ?
-				GameColorPalette.Me.friendly.OpenTag + "Your</color> [" : GameColorPalette.Me.enemy.OpenTag + "Enemy's</color> [";
-			string thisCardColor = GetMyCardOwnerColor();
-
-			AppendLog(
-				"// " + thisCardOwnerString +
-				"<color=" + thisCardColor + ">" + myCard.name + "</color>]从被诅咒的卡牌中吸收了" +
-				GameColorPalette.Me.highlight.OpenTag + amount + "</color>点攻击力");
-
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 		}
 
 		private List<CardScript> FindAllEnemyCardsWithTypeID(string typeID)

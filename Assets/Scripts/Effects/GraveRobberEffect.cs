@@ -26,6 +26,5 @@ public class GraveRobberEffect : EffectScript
 		// count this card as "enhanced" after the hold masks everything.
 		myCardScript.attackGrowth = 0;
 		myCardScript.attackModThisRound = 0;
-		CombatInfoDisplayer.me?.RefreshDeckInfo();
 	}
 }

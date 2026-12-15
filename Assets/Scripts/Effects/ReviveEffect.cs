@@ -82,17 +82,6 @@ public class ReviveEffect : EffectScript
 		return OncePerRoundSpent();
 	}
 
-	private string GetCardColorTag(GameObject card)
-	{
-		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
-		return GetCardOwnerColor(cardStatus);
-	}
-
-	private string GetMyCardColorTag()
-	{
-		return GetMyCardOwnerColor();
-	}
-
 	private int GetCardIndexInCombinedDeck(GameObject card)
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
@@ -323,11 +312,6 @@ public class ReviveEffect : EffectScript
 				}
 
 				CombatPerCardStatsTracker.Me?.RecordRevive(myCardScript, targetCardScript);
-
-				string myColor = GetMyCardColorTag();
-			string targetColor = GetCardColorTag(targetCard);
-			AppendLog("// [<color=" + myColor + ">" + myCard.gameObject.name + "</color>]将[<color=" + targetColor + ">" +
-				targetCardScript.gameObject.name + "</color>]" + (delayedRevive ? "延迟复活至Start Card前" : "复活至牌库顶"));
 		}
 		if (revivedCards.Count == 0) return;
 		if (oncePerRound > 0) _oncePerRoundSuccesses++; // charge spent only on an actual revive; empty-grave fizzles keep it

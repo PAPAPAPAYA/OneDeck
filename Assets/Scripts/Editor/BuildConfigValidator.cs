@@ -98,7 +98,6 @@ public static class BuildConfigValidator
 			CheckFloat(results, testManager.combatAnimationSpeedScale, 1f, "TestManager.combatAnimationSpeedScale", testManager);
 			CheckBool(results, testManager.recordShopStats, true, "TestManager.recordShopStats", testManager);
 			CheckBool(results, testManager.recordWinRate, true, "TestManager.recordWinRate", testManager);
-			CheckBool(results, testManager.recordCombatCSV, true, "TestManager.recordCombatCSV", testManager);
 			CheckBool(results, testManager.uploadServerData, true, "TestManager.uploadServerData", testManager);
 			CheckLogSwitches(results, testManager);
 

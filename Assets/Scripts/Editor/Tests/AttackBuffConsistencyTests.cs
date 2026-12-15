@@ -8,8 +8,8 @@ using UnityEngine;
 /// EditMode tests for the attack-buff full-chain consistency fix (2026-11-26,
 /// plan-attack-buff-consistency-2026-11-26): masked cards (IgnoresAttackBuffs) never
 /// absorb attack growth anywhere — write gates on ModifyAttack / ModifyAttackThisRound,
-/// ApplyAttackCore immune no-op (no stats / events / AttackChange capture + immune log
-/// line), grant & drain pool pre-exclusion, and the GRAVE_ROBBER snapshot ledger clear.
+/// ApplyAttackCore immune no-op (no stats / events / AttackChange capture),
+/// grant & drain pool pre-exclusion, and the GRAVE_ROBBER snapshot ledger clear.
 /// Display-layer behavior of the same mask set is covered by AttackDisplayMaskedCardTests.
 /// </summary>
 public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
@@ -21,9 +21,9 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 	{
 		public bool LastResult;
 
-		public bool Apply(CardScript target, int amount, bool suppressLog = false)
+		public bool Apply(CardScript target, int amount)
 		{
-			LastResult = ApplyAttackCore(target, amount, null, 0f, suppressLog: suppressLog);
+			LastResult = ApplyAttackCore(target, amount, null, 0f);
 			return LastResult;
 		}
 	}
@@ -77,7 +77,7 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 
 
 	[Test]
-	public void ApplyAttackCore_OnMaskedTarget_IsLoggedImmuneNoOp()
+	public void ApplyAttackCore_OnMaskedTarget_IsImmuneNoOp()
 	{
 		var source = CreateCard(true, "Giver");
 		var probe = CreateEffect<ApplyAttackProbe>(source);
@@ -85,8 +85,6 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 
 		EffectChainManager.MakeANewEffectRecorder(source, probe.gameObject);
 		var recorder = EffectChainManager.Me.currentEffectRecorder.GetComponent<EffectRecorder>();
-		CombatLog log = global::CombatLog.me;
-		log.Clear();
 
 		bool applied = probe.Apply(target, 2);
 
@@ -94,28 +92,10 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 		Assert.AreEqual(0, target.attackGrowth, "No growth written");
 		Assert.IsNull(CombatManager.lastCardGainedAttack, "No attack-gain event state written");
 		Assert.AreEqual(0, recorder.animationRequests.Count, "No AttackChange request captured");
-		string text = log.GetRenderedText();
-		Assert.IsTrue(text.Contains("无效"), "Log carries the immune line, got: " + text);
-		Assert.IsFalse(text.Contains("给予"), "Log must not claim a grant, got: " + text);
 	}
 
 	[Test]
-	public void ApplyAttackCore_OnMaskedTarget_ImmuneLineIgnoresSuppressLog()
-	{
-		var source = CreateCard(true, "Giver");
-		var probe = CreateEffect<ApplyAttackProbe>(source);
-		var target = MaskedResolverCard(true, "Masked", 5);
-
-		CombatLog log = global::CombatLog.me;
-		log.Clear();
-
-		probe.Apply(target, 2, suppressLog: true);
-
-		Assert.IsTrue(log.GetRenderedText().Contains("无效"), "Immune line is not bound by suppressLog");
-	}
-
-	[Test]
-	public void ApplyAttackCore_OnPlainTarget_StillAppliesCapturesAndLogs()
+	public void ApplyAttackCore_OnPlainTarget_StillAppliesAndCaptures()
 	{
 		var source = CreateCard(true, "Giver");
 		var probe = CreateEffect<ApplyAttackProbe>(source);
@@ -123,8 +103,6 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 
 		EffectChainManager.MakeANewEffectRecorder(source, probe.gameObject);
 		var recorder = EffectChainManager.Me.currentEffectRecorder.GetComponent<EffectRecorder>();
-		CombatLog log = global::CombatLog.me;
-		log.Clear();
 
 		bool applied = probe.Apply(target, 2);
 
@@ -132,7 +110,6 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 		Assert.AreEqual(2, target.attackGrowth, "Growth lands on plain cards");
 		Assert.AreEqual(target, CombatManager.lastCardGainedAttack, "Event state points at the target");
 		Assert.AreEqual(1, recorder.animationRequests.Count, "AttackChange request captured");
-		Assert.IsTrue(log.GetRenderedText().Contains("给予"), "Grant line logged");
 	}
 
 

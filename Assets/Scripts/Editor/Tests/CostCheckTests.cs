@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -32,7 +30,6 @@ public class CostCheckTests : HeadlessCombatTestFixture
 		var result = cnt.InvokeEffectEvent();
 
 		Assert.IsFalse(result.success, "Mana cost should not be met with only 1 Mana stack");
-		Assert.IsNotEmpty(result.failMessages, "Should contain failure message");
 	}
 
 	[Test]

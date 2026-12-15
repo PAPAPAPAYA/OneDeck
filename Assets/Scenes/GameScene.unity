@@ -4508,7 +4508,6 @@ MonoBehaviour:
   overrideCombatSeed: 0
   recordShopStats: 0
   recordWinRate: 0
-  recordCombatCSV: 0
   uploadServerData: 0
   shuffleOrderOverride: {fileID: 1151980352}
   deckSaver: {fileID: 1855501821}
@@ -4516,7 +4515,6 @@ MonoBehaviour:
   deckTester: {fileID: 1178790012}
   shopStatsManager: {fileID: 1457153433}
   cardWinRateTracker: {fileID: 2103892656}
-  combatStatsLogger: {fileID: 1151980348}
   logCombatFlow: 0
   logInfinityDetection: 0
   logEffectChains: 0
@@ -5440,9 +5438,7 @@ GameObject:
   - component: {fileID: 1151980344}
   - component: {fileID: 1151980347}
   - component: {fileID: 1151980346}
-  - component: {fileID: 1151980348}
   - component: {fileID: 1151980350}
-  - component: {fileID: 1151980349}
   - component: {fileID: 1151980351}
   m_Layer: 0
   m_Name: CombatManager
@@ -5531,14 +5527,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   gamePhase: {fileID: 11400000, guid: f86e9b513a858df44b0bf6df49578410, type: 2}
-  playerStatusDisplay: {fileID: 1174098154}
-  enemyStatusDisplay: {fileID: 13415598}
-  revealZoneDisplay: {fileID: 434224258}
-  combatTipsDisplay: {fileID: 1501583256}
-  effectResultDisplay: {fileID: 1860532761}
-  playerDeckDisplay: {fileID: 1863541339}
-  enemyDeckDisplay: {fileID: 1976907037}
-  showRevealedCardName: 0
 --- !u!114 &1151980347
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5551,36 +5539,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ec2fe90f3b5846919602128666ca8bb2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!114 &1151980348
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1151980343}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c69b9a5278f17f94fb46b9d3cd27cd70, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DefaultNamespace.Managers.CombatStatsLogger
-  onAnyCardRevealed: {fileID: 11400000, guid: feb4324c8e4890244a64d7c6df40b02d, type: 2}
-  combatFinished: {fileID: 11400000, guid: 34451577674d3fb46b8fdd603d955905, type: 2}
-  records: []
-  exportToCSV: 0
-  outputDirectory: CombatLogs
-  printToConsole: 0
---- !u!114 &1151980349
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1151980343}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8bc54782439e60e47bdd15bc22c439d7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CombatLog
 --- !u!114 &1151980350
 MonoBehaviour:
   m_ObjectHideFlags: 0

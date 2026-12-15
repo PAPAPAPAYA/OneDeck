@@ -211,10 +211,9 @@ namespace DefaultNamespace.Effects
 			foreach (var t in targetCards)
 			{
 				ApplyStatusEffectCore(t, statusEffectToGive, 1,
-					myStatusEffectResolverScript, statusEffectParticlePrefab, particleYOffset, 1, 1);
+					myStatusEffectResolverScript, statusEffectParticlePrefab, particleYOffset, 1);
 			}
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 
 			CaptureBatchStatusEffectAnimation(targetCards, 1);
 		}
@@ -254,7 +253,6 @@ namespace DefaultNamespace.Effects
 				ApplyStatusEffectToCard(card, amount);
 			}
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 			CaptureBatchStatusEffectAnimation(targetCards, amount);
 		}
 
@@ -301,7 +299,6 @@ namespace DefaultNamespace.Effects
 				ApplyStatusEffectToCard(t, statusEffectLayerCount);
 			}
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 			CaptureBatchStatusEffectAnimation(targetCards, statusEffectLayerCount);
 		}
 
@@ -324,7 +321,6 @@ namespace DefaultNamespace.Effects
 				ApplyStatusEffectToCard(t, yFriendlyLayerCount);
 			}
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 			CaptureBatchStatusEffectAnimation(targetCards, yFriendlyLayerCount);
 		}
 
@@ -351,7 +347,6 @@ namespace DefaultNamespace.Effects
 
 			if (targetCards.Count <= 0) return;
 
-			CombatInfoDisplayer.me?.RefreshDeckInfo();
 
 			var uniqueTargets = new List<CardScript>();
 			var projectileCountsPerTarget = new List<int>();

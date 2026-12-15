@@ -102,7 +102,6 @@ GameObject:
   m_Component:
   - component: {fileID: 808750237756390291}
   - component: {fileID: 1400929899141172750}
-  - component: {fileID: 6980738868034525551}
   m_Layer: 0
   m_Name: show it's active
   m_TagString: Untagged
@@ -144,33 +143,6 @@ MonoBehaviour:
   effectEvent:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 6980738868034525551}
-        m_TargetAssemblyTypeName: DefaultNamespace.Effects.AddTextEffect, Assembly-CSharp
-        m_MethodName: AddTextWithCardPrefix
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
---- !u!114 &6980738868034525551
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5050660478999602543}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 566fd110f4efabb46b1ef302dcb6ea77, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  effectResultString: {fileID: 11400000, guid: 5a7c1c84ed1d98841916b9d65ac649dd, type: 2}
-  textToAdd: is active
-  addNewLine: 1
 --- !u!1 &8718476725744197808
 GameObject:
   m_ObjectHideFlags: 0

@@ -29,7 +29,7 @@
 | **放逐/销毁 (Exile/Destroy)** | `ExileEffect`, `MinionCostEffect`, `CardManipulationEffect` | PopUp → 移至墓地位置 + 缩小至消失 (0.3s) | `visuals.DestroyCardWithAnimation` | `ExileEffect` 会先 PopUp 让玩家看清被放逐的卡 |
 | **添加卡牌** | `AddTempCard`, `CurseEffect`(创建诅咒卡) | 新卡从生成点飞入牌堆并缩放 | `MoveToPopUpPosition` + `SlotIn` | 每个新卡都有独立的 PopUp/SlotIn |
 | **洗牌** | Start Card 触发 | 全体卡牌弧线飞到新位置 (随机延迟) | `PlayShuffleAnimation` | 通过 `showPos` 中点 |
-| **费用检查失败反馈** | `CostNEffectContainer` + `CostResultPresenter` | 卡牌左右抖动 | `AnimationRequestType.Shake` | 2026-06-07 加入 |
+| **费用检查失败反馈** | `CostNEffectContainer` | 卡牌左右抖动 | `AnimationRequestType.Shake` | 2026-06-07 加入；2026-12-15 删除 `CostResultPresenter`，仅保留抖动反馈 |
 | **给予状态效果** | `StatusEffectGiverEffect` 及其子类 (`PowerReactionEffect`, `StatusEffectAmplifierEffect`, `ManaAlterEffect`) | PopUpBatch → 抛物线飞行投射物 (0.4s，多层按层数生成，可错开发射) → SlotInBatch | `AnimationRequestType.StatusEffectProjectile` | 多目标并行飞行；逻辑阶段已同步 `ApplyStatusEffectCore`，projectile 落地后提交 `deferDisplayCommit` |
 | **诅咒增强** | `CurseEffect.ApplyPowerToCardWithProjectile` | PopUp → Projectile (单目标) → SlotIn | `AnimationRequestType.StatusEffectProjectile` | 目标诅咒卡先弹起，再被投射物命中 |
 | **消耗自身状态效果** | `ConsumeStatusEffect.ConsumeOwnStatusEffect` | PopUp → Projectile 飞向 `statusEffectConsumePos` (按层数生成) → StatusEffectChange → SlotIn | `AnimationRequestType.StatusEffectProjectile` + `customProjectileEndPosition` | 自环/吸收表现 |

@@ -19,19 +19,6 @@ public class CardManipulationEffect : EffectScript
 	[Tooltip("IntSO used when this card belongs to the enemy")]
 	public IntSO enemyIntSO;
 
-	private string GetCardColorTag(GameObject card)
-	{
-		var cardStatus = card.GetComponent<CardScript>().myStatusRef;
-		return GetCardOwnerColor(cardStatus);
-	}
-
-	private string GetMyCardColorTag()
-	{
-		return GetMyCardOwnerColor();
-	}
-
-
-	
 	#region DELAY
 	public void DelayMyCards(int amount)
 	{
@@ -72,7 +59,6 @@ public class CardManipulationEffect : EffectScript
 		amount = Mathf.Min(amount, candidates.Count);
 
 		int movedCount = 0;
-		string myColor = GetMyCardColorTag();
 		var delayedCards = new List<(GameObject card, int newIndex)>();
 
 		for (int i = 0; i < amount; i++)
@@ -88,10 +74,6 @@ public class CardManipulationEffect : EffectScript
 			_combinedDeck.Insert(newIndex, card);
 			movedCount++;
 			delayedCards.Add((card, newIndex));
-
-			var targetScript = card.GetComponent<CardScript>();
-			string targetColor = GetCardColorTag(card);
-			AppendLog($"// [<color={myColor}>{myCard.name}</color>]延迟了[<color={targetColor}>{targetScript.name}</color>]");
 		}
 
 		if (movedCount > 0)
@@ -223,8 +205,6 @@ public class CardManipulationEffect : EffectScript
 		minions = UtilityFuncManagerScript.ShuffleList(minions);
 		amount = Mathf.Min(amount, minions.Count);
 		
-		string myColor = GetMyCardColorTag();
-		
 		for (int i = 0; i < amount; i++)
 		{
 			var minion = minions[i];
@@ -252,8 +232,6 @@ public class CardManipulationEffect : EffectScript
 			for (int i = 0; i < amount; i++)
 			{
 				var minion = minions[i];
-				var minionScript = minion.GetComponent<CardScript>();
-				string minionColor = GetCardColorTag(minion);
 				
 				bool isLast = (i == amount - 1);
 				recorder.animationRequests.Add(new AnimationRequest
@@ -262,8 +240,6 @@ public class CardManipulationEffect : EffectScript
 					targetCard = minion,
 					onComplete = isLast ? (Action)(() => combatManager.visuals.UpdateAllPhysicalCardTargets()) : null
 				});
-				
-				AppendLog($"// [<color={myColor}>{myCard.name}</color>]摧毁了随从[<color={minionColor}>{minionScript.name}</color>]");
 			}
 		}
 	}
