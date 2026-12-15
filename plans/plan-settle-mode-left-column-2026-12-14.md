@@ -6,7 +6,7 @@
 
 **Spec:** the user's two mocks (2026-12-14) and the rulings below. The numbers in §Geometry are the mock measured in world units — every one of them is a Play-tunable code default, not a contract.
 
-**Status:** Stages 1-3 implemented and EditMode-verified, uncommitted; the Play check of the whole plan is pending (the user sent the work on to Stage 2 and to Stage 3 without reporting a Play result). The 2026-12-15 Play feedback is implemented too: the section-panel refit, the settle exit as a new-run first shop (R17), the starting-card offer (R18) and the slot-growth rule (R19). Supersedes the PRESENTATION half of `plans/plan-outer-loop-uiux-2026-12-04.md` §S1; its seams, predicates and exit sequence are unchanged.
+**Status:** Stages 1-3 implemented and EditMode-verified; committed 2026-12-15 as `1cb062b7` (settle UI), `914cf766` (settle exit) and `f685f373` (slot rule + panel capacity). The Play check of the whole plan is pending (the user sent the work on to Stage 2 and to Stage 3 without reporting a Play result). The 2026-12-15 Play feedback is implemented too: the section-panel refit, the settle exit as a new-run first shop (R17), the starting-card offer (R18) and the slot-growth rule (R19). Supersedes the PRESENTATION half of `plans/plan-outer-loop-uiux-2026-12-04.md` §S1; its seams, predicates and exit sequence are unchanged.
 
 ## Rulings (user, 2026-12-14)
 
