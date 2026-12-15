@@ -50,14 +50,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: SWARM_CURSER
-  displayName: "\u5531\u8BD7\u73ED"
+  displayName: "\u5531\u8BD7\u5F25\u6F2B"
   cardDesc: "\u751F\u6210 <b>1</b> \u4FE1\u5F92;\u6BCF\u6709 <b>1</b> \u53CB\u65B9\u4FE1\u5F92,\u5F3A\u5316
     <b>1</b> \u654C\u65B9\u8BC5\u5492"
   rarity: 2
   shopRollWeightMultiplier: 1
   ownerCardFaceSprite: {fileID: 21300000, guid: 511be5a987184d53a5b242fc06767792, type: 3}
   opponentCardFaceSprite: {fileID: 21300000, guid: 1fa7ca5fe8744762bcb0edf45196f346, type: 3}
-  takeUpSpace: 1
+  physicalDeckCard: 1
+  occupiesDeckSlot: 1
   isStartCard: 0
   isMinion: 0
   myStatusRef: {fileID: 0}
@@ -74,12 +75,14 @@ MonoBehaviour:
   attackTimesModThisRound: 0
   cardType: 0
   isPassive: 0
+  wildcardTypeFilter: 0
   utilityKind: 0
   utilityValue: 0
   utilityValue2: 0
   utilityRarityWeightMults: []
   reservedTag: 0
   attackSnapshotValue: -1
+  alwaysShowAttack: 0
 --- !u!114 &6051659671061708025
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -183,6 +186,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CostNEffectContainer
   cursedCardTypeID: {fileID: 11400000, guid: 07a2aa375c0142b418e46314e9b2ca22, type: 2}
   targetCardTypeID: {fileID: 0}
+  batchContextSource: 0
   checkCostEvent:
     m_PersistentCalls:
       m_Calls: []
@@ -201,6 +205,7 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+  gateSource: {fileID: 0}
 --- !u!114 &1048557558826791975
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -269,6 +274,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CostNEffectContainer
   cursedCardTypeID: {fileID: 11400000, guid: 07a2aa375c0142b418e46314e9b2ca22, type: 2}
   targetCardTypeID: {fileID: 0}
+  batchContextSource: 0
   checkCostEvent:
     m_PersistentCalls:
       m_Calls: []
@@ -287,6 +293,7 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+  gateSource: {fileID: 0}
 --- !u!114 &2776423905884807212
 MonoBehaviour:
   m_ObjectHideFlags: 0

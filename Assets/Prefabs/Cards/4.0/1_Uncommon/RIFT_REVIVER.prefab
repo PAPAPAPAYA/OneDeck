@@ -48,13 +48,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardScript
   cardID: 0
   cardTypeID: RIFT_REVIVER
-  displayName: "\u76D1\u89C6\u8005"
-  cardDesc: "\u653E\u9010 <b>1</b> \u53CB\u65B9\u4FE1\u5F92: \u6BCF\u56DE\u5408\u4E24\u6B21,\u590D\u6D3B <b>2</b> \u53CB\u65B9\u73B0\u8C61"
+  displayName: "\u76D1\u89C6\u8FDB\u884C\u4E2D"
+  cardDesc: "\u653E\u9010 <b>1</b> \u53CB\u65B9\u4FE1\u5F92: \u6BCF\u56DE\u5408\u4E24\u6B21,\u590D\u6D3B
+    <b>2</b> \u53CB\u65B9\u73B0\u8C61"
   rarity: 1
   shopRollWeightMultiplier: 1
   ownerCardFaceSprite: {fileID: 21300000, guid: 20c21002856544dabab602a88f7fd374, type: 3}
   opponentCardFaceSprite: {fileID: 21300000, guid: af265a8f411a479cba6ace3914b9c74c, type: 3}
-  takeUpSpace: 1
+  physicalDeckCard: 1
+  occupiesDeckSlot: 1
   isStartCard: 0
   isMinion: 0
   myStatusRef: {fileID: 0}
@@ -71,12 +73,14 @@ MonoBehaviour:
   attackTimesModThisRound: 0
   cardType: 0
   isPassive: 0
+  wildcardTypeFilter: 0
   utilityKind: 0
   utilityValue: 0
   utilityValue2: 0
   utilityRarityWeightMults: []
   reservedTag: 0
   attackSnapshotValue: -1
+  alwaysShowAttack: 0
 --- !u!114 &3795030322462533441
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -225,6 +229,24 @@ MonoBehaviour:
   cardTypeIDSO: {fileID: 11400000, guid: 9366c9efe6242a14fbe096e5eb4d0ddb, type: 2}
   ownerIntSO: {fileID: 0}
   enemyIntSO: {fileID: 0}
+  useTargetSelector: 0
+  targetSelector:
+    side: 0
+    zone: 2
+    minionMode: 0
+    creatureFilter: 0
+    rarityFilter: 0
+    sort: 0
+    typeIDFilter: 
+    enhancedOnly: 0
+    positiveAttackOnly: 0
+    tagFilter: 
+    excludeSelf: 1
+    excludeNeutral: 1
+    excludePassive: 1
+    excludeBottomSlot: 0
+    excludeTopSlot: 0
+    includeRevealZone: 0
 --- !u!114 &3033783065272076210
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -246,5 +268,23 @@ MonoBehaviour:
   onlyEnhanced: 0
   tagsToCheck: 
   excludeSelf: 1
+  useTargetSelector: 0
+  targetSelector:
+    side: 0
+    zone: 2
+    minionMode: 0
+    creatureFilter: 0
+    rarityFilter: 0
+    sort: 0
+    typeIDFilter: 
+    enhancedOnly: 0
+    positiveAttackOnly: 0
+    tagFilter: 
+    excludeSelf: 1
+    excludeNeutral: 1
+    excludePassive: 1
+    excludeBottomSlot: 0
+    excludeTopSlot: 0
+    includeRevealZone: 0
   oncePerRound: 2
   roundEndReviveArmed: 0
