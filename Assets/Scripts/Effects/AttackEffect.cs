@@ -59,7 +59,7 @@ public class AttackEffect : HPAlterEffect
 			{
 				DecreaseTheirHp();
 			}
-			RaiseAttackEvents(false);
+			RaiseAttackEvents();
 			if (scopeActive)
 			{
 				chainManager.EndAttackSegmentScope();
@@ -104,10 +104,10 @@ public class AttackEffect : HPAlterEffect
 				chainManager.BeginAttackSegmentScope(myCardScript.gameObject, gameObject);
 			}
 			DecreaseMyHp();
-			// Self-attacks count as attack actions for onAnyCardAttacked, but never for
-			// onAnyFriendlyCardAttacked (a friendly [attacker] attacking does not include
-			// self-damage, e.g. JU_ON burning itself).
-			RaiseAttackEvents(true);
+			// Self-attacks are attack actions for both attack-action events; the
+			// attack-reactive passives react to JU_ON / fatigue self-damage too
+			// (user ruling 2026-12-15). Delivery stays faction-scoped below.
+			RaiseAttackEvents();
 			if (scopeActive)
 			{
 				chainManager.EndAttackSegmentScope();
@@ -157,14 +157,14 @@ public class AttackEffect : HPAlterEffect
 	/// Attack-action timepoint (once per SEGMENT, per-segment redesign — the caller
 	/// wraps each segment in its own chain scope via BeginAttackSegmentScope/EndAttackSegmentScope,
 	/// so a same-card reactor fires on every segment instead of being blocked by the chain pair guard).
-	/// onAnyCardAttacked covers every attack action (self-attacks included);
-	/// onAnyFriendlyCardAttacked covers non-self attack actions only.
+	/// Both onAnyCardAttacked and onAnyFriendlyCardAttacked cover every attack action,
+	/// including self-attacks (JU_ON curse, fatigue token; user ruling 2026-12-15).
 	/// Both are delivered to the attacking card's faction: a friendly attacker raises
-	/// RaiseOwner() (friendly-side listeners hear "a friendly card attacked"), an enemy
-	/// attacker raises RaiseOpponent() — so an enemy card's self-damage never reaches
-	/// friendly listeners (e.g. BATTLE_HORN "when a friendly [attacker] attacks").
+	/// RaiseOwner(), an enemy attacker raises RaiseOpponent() — an owner-side card's
+	/// self-attack reaches only the owner-side listeners, and an enemy card's self-attack
+	/// reaches only the enemy-side listeners.
 	/// </summary>
-	private void RaiseAttackEvents(bool isSelf)
+	private void RaiseAttackEvents()
 	{
 		if (myCardScript == null || combatManager == null) return;
 		combatManager.lastCardAttacked = myCardScript;
@@ -175,18 +175,12 @@ public class AttackEffect : HPAlterEffect
 		if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
 		{
 			storage.onAnyCardAttacked?.RaiseOwner();
-			if (!isSelf)
-			{
-				storage.onAnyFriendlyCardAttacked?.RaiseOwner();
-			}
+			storage.onAnyFriendlyCardAttacked?.RaiseOwner();
 		}
 		else
 		{
 			storage.onAnyCardAttacked?.RaiseOpponent();
-			if (!isSelf)
-			{
-				storage.onAnyFriendlyCardAttacked?.RaiseOpponent();
-			}
+			storage.onAnyFriendlyCardAttacked?.RaiseOpponent();
 		}
 	}
 }

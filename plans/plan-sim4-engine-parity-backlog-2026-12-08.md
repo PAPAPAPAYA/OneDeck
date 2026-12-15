@@ -213,7 +213,7 @@ rev.5 相对 rev.4:**A13 已用 Play 探针定案,不是缺口**(§8.12)—— �
 - **A16 · 按揭晓数**:累计揭晓数**正好到 40** 的那一次(`CheckFatigueByRevealCount`):双方各插入 1 张疲劳卡。每次揭晓都计数,**包括开局那次起始卡揭晓**(见 A5 的 12-14 更正)。
 - **A16 · 按回合**:每次起始卡触发时回合序号先 +1,新序号 > 5 就再各插 1 张(`StartCardShuffleEffect:26-34`,在洗牌之前)—— 即**第 6 个正式回合起**每回合一次。(rev.6 写的「第 7 回合起」错了:当时按「第一个正式回合序号是 0」推的。)
 - **A16 · 插入位置**:牌堆底(`AddCardInTheMiddleOfCombat` → `SpawnCardForPlayer(deckIndex: 0)`),在起始卡下方,所以当回合不再翻开 —— 第 40 次揭晓时插入的那张也要等下一次洗牌。
-- **A16 · 疲劳卡** = `Assets/Prefabs/Cards/System/Fatigue.prefab`,`SYSTEM_FATIGUE` 坏兆:衍生物,`printedAttack: 1`,挂 `OnMeRevealed` → `AttackEffect.AttackSelf` → 对己方造成等于自身攻击力的伤害(攻击力 ≤ 0 时空操作);自伤攻击发 `onAnyCardAttacked`(不发 `onAnyFriendlyCardAttacked`),不过 4.0 池里没有任何卡监听前者。
+- **A16 · 疲劳卡** = `Assets/Prefabs/Cards/System/Fatigue.prefab`,`SYSTEM_FATIGUE` 坏兆:衍生物,`printedAttack: 1`,挂 `OnMeRevealed` → `AttackEffect.AttackSelf` → 对己方造成等于自身攻击力的伤害(攻击力 ≤ 0 时空操作);自伤攻击发 `onAnyCardAttacked`(12-15 拍板后也发 `onAnyFriendlyCardAttacked`,见 A18 的 12-15 注),不过 4.0 池里没有任何卡监听前者。
 - **影响**(§8.13,落地前的只读计数):10v10 HP50 下 86.8% 的对局越过 40 次揭晓;3.9% 的对局打到回合序号 6 以后。落地后的实测影响比这个估计大得多:同一批对局开 / 关疲劳,**12.0% 的胜负改变**(§8.14)—— 判死改成每次揭晓之后,对局常常只差一两点伤害。
 - **修法**:洗牌时按新回合序号插入疲劳卡;揭晓计数到 40 时插入;`SYSTEM_FATIGUE` 建 handler(自伤攻击,走攻击管道、发 `attack` 事件)。RNG 消耗序列会变,旧 digest 不可比。
 - **状态(12-14)**:✅ 已落地(Step 3,§8.14)。常量 `FATIGUE_REVEAL_THRESHOLD_40 = 40` / `OVERTIME_ROUND_THRESHOLD_40 = 5` / `FATIGUE_AMOUNT_40 = 1`(0 = 关闭,是 sim 自己的约定;引擎里按回合的那条没有关闭值)。状态上多了三个阈值字段与 `fatigue_added` 计数;`_fatigue_cards_40` / `check_fatigue_by_reveals_40` 两个函数;触发点三处(每次揭晓计数之后、每个回合末的起始卡计数之后、洗牌之前);handler `_fatigue_reveal`。疲劳卡不走 `spawn_to_graveyard_40`:引擎的 `AddFatigueCards` 不调 `RegisterGeneratedCard`,也不发 `onFriendlyMinionAdded`(`isMinion: 0`),所以没有 `card_generated` 事件、不计入 `spawned_total`。回合上限打满时,引擎还会在最后一个回合之后做一次起始卡洗牌并再加一轮疲劳,但那些卡在下一回合的第一次揭晓前不会被翻开 —— sim 的驱动器不模拟这最后一次插入,只影响 `fatigue_added` 这个计数,不影响胜负。
@@ -232,14 +232,16 @@ rev.5 相对 rev.4:**A13 已用 Play 探针定案,不是缺口**(§8.12)—— �
 
 ### A18 自伤攻击走了普通攻击的管道(12-14 设计 A16 时新增;同日落地)
 
+> **12-15 最终拍板：自伤也发。** 用户决定让三张攻击反应被动一起吃到自伤触发,引擎与 sim 均已改;下面 12-14 的「现状 / 修法 / 待拍板」保留为当时的推理记录。
+
 - **现状**:只有两张卡对自己攻击 —— 诅咒 JU_ON 和疲劳卡,都挂 `AttackEffect.AttackSelf`。引擎里 `AttackSelfTimes` 直接调 `DecreaseMyHp()`,并且 `RaiseAttackEvents(isSelf: true)` 只发 `onAnyCardAttacked`,**不发** `onAnyFriendlyCardAttacked`。sim 的 `resolve_attack_40` 对自伤和普通攻击一视同仁,所以有两处错:
 - 血契把诅咒的自伤也转成了「强化敌方诅咒」(源码注释 `AttackEffect.cs:50-53`:「self-damage (AttackSelfTimes -> DecreaseMyHp) is untouched」)。后果就是 A17 那一场:双方都不掉血,对局打不完。诅咒轴 32.4% 的对局因此改判。
-- 自伤攻击照常发 `attack` 事件,监听「友方卡攻击时」的三张被动(以血布道 RELIC_HIVE、饲咒 RELIC_ATTACK_HEX、额外的关心 RELIC_ATTACK_BURIAL)对它也触发。引擎的规则是有意的(注释:「a friendly [attacker] attacking does not include self-damage, e.g. JU_ON burning itself」;EditMode `AttackEffectTests` 断言「Self-attack never raises onAnyFriendlyCardAttacked」,战旗不得被自伤触发)。
+- 自伤攻击照常发 `attack` 事件,监听「友方卡攻击时」的三张被动(以血布道 RELIC_HIVE、饲咒 RELIC_ATTACK_HEX、额外的关心 RELIC_ATTACK_BURIAL)对它也触发。引擎的规则是有意的(注释:「a friendly [attacker] attacking does not include self-damage, e.g. JU_ON burning itself」;EditMode `AttackEffectTests` 断言「Self-attack never raises onAnyFriendlyCardAttacked」,战旗不得被自伤触发)。**这段是 12-14 的旧规则;12-15 用户拍板改为也触发,见上方 12-15 注。**
 - **修法**:`resolve_attack_40` 里标出 `is_self`,血契分支加 `and not is_self`,`attack` 事件载荷带 `self`;三张被动对 `self` 事件直接返回;`CombatStats._on_attack` 的血契跳过只针对非自伤(自伤是真伤害,要进伤害账本);`tools/outputs/_result_stats_replay.py` 的按边伤害监听同样处理。
 - **量级**(§8.14):只修这一条就改判 10.1% 的对局(诅咒轴 32.4%、均匀轴 11.3%、信徒轴 10.9%),强制平局 168 → 2,跑飞闸 1 → 0。契约 RELIC_BLOOD_PACT 的胜率因此回落(诅咒轴 59.9% → 47.6%)—— 它原来的高分有一部分是 sim 替它挡掉的自伤。
 - **待拍板 —— 引擎规则本身**:用户 12-14 问「自伤攻击应该也发友方卡攻击时的事件才合理对吧」。这是设计问题,不是配置错误:引擎现状是有意规则。实测把规则反过来(自伤也发)的影响:饲咒 RELIC_ATTACK_HEX 均匀轴 +3.3、诅咒轴 +3.7 个百分点(显著),以血布道 +1.6,额外的关心在均匀 / 复活 / 信徒轴分别 +1.5 / −1.9 / −1.5,其余在噪声内;批次胜负每 2000 场变动不超过 8 场。主会话的建议是保持现状:收益很小,而代价是惩罚(诅咒自伤)变成资源(白拿信徒和强化),还会重新引入「战旗被自伤触发」的问题。用户若决定改引擎,需要另行授权「修改代码」,改点是 `AttackEffect.RaiseAttackEvents` 去掉 `if (!isSelf)` 并同步那条 EditMode 断言;sim 侧把 `SELF_ATTACK_COUNTS_AS_FRIENDLY_40` 改为 `True` 即可,自检会自动切到新口径。
 - **卡面描述(12-15)**:契约的描述已改为「被动:友方攻击敌方时不再造成伤害,而是强化等量敌方诅咒」(`25f227eb`,prefab / Notion / 文档已同步)。sim 的卡面文本是运行时读 prefab 的,不需要改。
-- **状态(12-14)**:✅ 已落地(Step 3,§8.14),12-15 提交。开关 `SELF_ATTACK_COUNTS_AS_FRIENDLY_40 = False` 镜像引擎现行规则。
+- **状态(12-15 更新)**:✅ 已落地(Step 3,§8.14),12-15 提交。**同日用户拍板改为「自伤也发」**:`AttackEffect.RaiseAttackEvents()` 不再区分 `isSelf`(仍按攻击者阵营派发、每段一次);三张监听被动 RELIC_HIVE / RELIC_ATTACK_HEX / RELIC_ATTACK_BURIAL 全部吃到;`AttackEffectTests` 自伤断言改为「每段发两种事件 + 只到攻击者阵营」,并补三张真实 prefab 的接线回归;sim 开关 `SELF_ATTACK_COUNTS_AS_FRIENDLY_40 = True`,`selftest_triggers_40` 新增 9d/9e。血契的转化范围不变(自伤仍不被转化)。本轮未跑 Unity EditMode/Play(并行会话持有 editor claim);Python 新用例单独通过,整包 `--selftest-40` 仍被未提交卡表刷新导致的旧数值断言挡住(见二·十六)。
 
 ### A19 两个「攻击力最低」入口会选中疲劳卡、排除 0 攻实体(12-14 已改,**未提交**)
 
@@ -324,7 +326,7 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 4. ~~A15(判死粒度)是否作为下一步先做,以及 A16(疲劳)是否与它同批~~(12-14:拍板先做,成为第 3 步,已落地)。
 5. ~~A17(指数环组合)是否转给无限门禁流程(`unity-card-infinity-check`)判定~~(12-14:撤回,见 A17;是否仍要对这组牌做一次引擎侧判定由用户定)。
 6. ~~Step 3 是否提交(sim、`_result_stats_replay.py`、台账、本清单)~~(12-15:已提交)。
-7. **自伤攻击要不要也发「友方卡攻击时」事件**(引擎规则;主会话建议保持现状,详见 A18)。契约的卡面描述 12-15 已改成「友方攻击敌方时 …」,只说明血契的转化范围,不涉及这一条。
+7. ~~**自伤攻击要不要也发「友方卡攻击时」事件**(引擎规则;主会话建议保持现状,详见 A18)。~~ **2026-12-15 用户拍板：改,三张被动一起吃到自伤触发。** 已落引擎 + sim + 测试,见 A18 的 12-15 注。契约的卡面描述 12-15 已改成「友方攻击敌方时 …」,只说明血契的转化范围,不涉及这一条。
 8. 下一步是否开始第 4 步(A4 + A6 + A7 + A8)。
 9. **A19(最小攻选择器:引擎 + sim + 替罪羔羊 prefab + 测试)是否提交。** 两侧要一起提交。建议在第 4 步之前提交。
 10. **卡表刷新(12 张卡)的 sim 同步放在哪一步。** 现状:工作区里 sim 自检是红的(§6),没法用它验证第 4 / 5 步的改动。建议等卡表改动提交后,先单列一小步把 7 张改成实体的卡的 handler 与自检期望对齐(并把写死的卡表数值改成读卡表),再做第 4 步。
@@ -683,4 +685,3 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 - **提交版单独验证**:把暂存区的 sim 取出来,对着**已提交的** prefab 数据跑 `--selftest-40`,五段全绿。对着工作区的 prefab 数据则红 —— 原因是工作区里未提交的卡表刷新(§6);HEAD 版 sim 在同一处同样红,与第 3 步无关。
 - **疲劳卡与强化类(A16 的未核实项,12-15 结案)**:用户告知已查证并修改。两个「攻击力最低」入口原来会选中疲劳卡,已改成实体过滤(引擎 + sim,未提交,A19)。实测(已提交的卡表数据,8 批 × 1000 场,10v10 HP50,起始种子 `20261213`):只含第 3 步 —— 拿到疲劳卡的对局 75.7%,疲劳揭晓 11323 次、疲劳伤害 11798 点(比值 1.042,195 场对不上);加上修复 —— 疲劳揭晓 11432 次、疲劳伤害 11432 点(对不上的场 0)。胜负改动 297 场(3.71%):均匀 27、复活 15、遗言 9、信徒 19、埋葬 76、诅咒 16、强化 109、苏醒 26(每轴 1000 场)。两版都没有强制平局与跑飞。
 - **契约卡面描述**(`25f227eb`):「被动:友方攻击敌方时不再造成伤害,而是强化等量敌方诅咒」,与 A18 的引擎规则一致(只有对敌方玩家的攻击被转化)。
-

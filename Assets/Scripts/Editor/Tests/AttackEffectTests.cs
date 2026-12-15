@@ -2,6 +2,7 @@ using System.Reflection;
 using DefaultNamespace;
 using DefaultNamespace.SOScripts;
 using NUnit.Framework;
+using UnityEngine;
 
 /// <summary>
 /// EditMode tests for the attack-attribute engine (AttackEffect + CardScript attack fields).
@@ -190,12 +191,15 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 	{
 		var card = CreateCard(true, "SelfAttacker");
 		var atk = CreateEffect<AttackEffect>(card);
+		int friendlyCount = 0;
+		RegisterEventCallback(GameEventStorage.onAnyFriendlyCardAttacked, () => friendlyCount++);
 
 		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
 		atk.AttackSelf();
 		EffectChainManager.Me.CloseOpenedChain();
 
 		Assert.AreEqual(100, OwnerStatus.hp, "No self damage with 0 attack");
+		Assert.AreEqual(0, friendlyCount, "No attack action when there is nothing to resolve");
 	}
 
 	[Test]
@@ -214,7 +218,7 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		atk.Attack();
 		EffectChainManager.Me.CloseOpenedChain();
 
-		Assert.AreEqual(2, attackCount, "Per-segment redesign 2026-09-05: 2 segments -> 2 non-self attack events");
+		Assert.AreEqual(2, attackCount, "Per-segment redesign 2026-09-05: 2 segments -> 2 friendly attack events");
 	}
 
 	[Test]
@@ -248,11 +252,12 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void AttackSelf_RaisesOnAnyCardAttackedButNotFriendlyAttackEvent()
+	public void AttackSelf_RaisesBothAttackEventsOncePerSegment()
 	{
 		var card = CreateCard(true, "SelfAttacker");
 		var cs = card.GetComponent<CardScript>();
 		cs.printedAttack = 2;
+		cs.extraAttackTimes = 1;
 		var atk = CreateEffect<AttackEffect>(card);
 
 		int anyCount = 0;
@@ -264,8 +269,40 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		atk.AttackSelf();
 		EffectChainManager.Me.CloseOpenedChain();
 
-		Assert.AreEqual(1, anyCount, "Self-attack counts as an attack action for onAnyCardAttacked (1 segment -> 1 event)");
-		Assert.AreEqual(0, friendlyCount, "Self-attack never raises onAnyFriendlyCardAttacked (战旗 must not trigger on self-damage)");
+		Assert.AreEqual(96, OwnerStatus.hp, "2 segments x 2 attack = 4 self damage");
+		Assert.AreEqual(2, anyCount, "Self-attack raises onAnyCardAttacked once per segment");
+		Assert.AreEqual(2, friendlyCount, "Self-attack also raises onAnyFriendlyCardAttacked once per segment (ruling 2026-12-15)");
+	}
+
+	[Test]
+	public void AttackSelf_DeliversFriendlyEventOnlyToAttackerFaction()
+	{
+		var ownerAttacker = CreateCard(true, "OwnerSelfAttacker");
+		ownerAttacker.GetComponent<CardScript>().printedAttack = 2;
+		var ownerAttack = CreateEffect<AttackEffect>(ownerAttacker);
+
+		var enemyAttacker = CreateCard(false, "EnemySelfAttacker");
+		enemyAttacker.GetComponent<CardScript>().printedAttack = 2;
+		var enemyAttack = CreateEffect<AttackEffect>(enemyAttacker);
+
+		int ownerSideHears = 0;
+		int enemySideHears = 0;
+		RegisterEventCallback(GameEventStorage.onAnyFriendlyCardAttacked, () => ownerSideHears++);
+		RegisterEventCallback(GameEventStorage.onAnyFriendlyCardAttacked, () => enemySideHears++, EnemyStatus);
+
+		EffectChainManager.MakeANewEffectRecorder(ownerAttacker, ownerAttack.gameObject);
+		ownerAttack.AttackSelf();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(1, ownerSideHears, "Owner card's self-attack reaches owner-side listeners");
+		Assert.AreEqual(0, enemySideHears, "Owner card's self-attack must not reach enemy-side listeners");
+
+		EffectChainManager.MakeANewEffectRecorder(enemyAttacker, enemyAttack.gameObject);
+		enemyAttack.AttackSelf();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(1, ownerSideHears, "Enemy card's self-attack must not reach owner-side listeners");
+		Assert.AreEqual(1, enemySideHears, "Enemy card's self-attack reaches enemy-side listeners");
 	}
 
 	[Test]
@@ -354,5 +391,142 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		EffectChainManager.Me.CloseOpenedChain();
 
 		Assert.AreEqual(94, EnemyStatus.hp, "2 segments x 3 attack = 6 damage");
+	}
+
+	[Test]
+	public void AttackSelf_RealRelicHive_GeneratesBeliever()
+	{
+		GameObject hive = null;
+		try
+		{
+			hive = InstantiatePrefabCard("Assets/Prefabs/Cards/4.0/2_Rare/RELIC_HIVE.prefab", OwnerStatus, 201);
+			CombatManager.combinedDeckZone.Add(hive);
+			var attacker = CreateCard(true, "HiveSelfAttacker");
+			attacker.GetComponent<CardScript>().printedAttack = 1;
+			var atk = CreateEffect<AttackEffect>(attacker);
+
+			EffectChainManager.MakeANewEffectRecorder(attacker, atk.gameObject);
+			atk.AttackSelf();
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+
+			Assert.AreEqual(1, CountDeckCards("RIFT"),
+				"RELIC_HIVE's real prefab listener generates one believer from the self-attack");
+		}
+		finally
+		{
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			CombatManager.combinedDeckZone.Clear();
+			if (hive != null) UnityEngine.Object.DestroyImmediate(hive);
+		}
+	}
+
+	[Test]
+	public void AttackSelf_RealRelicAttackHex_EnhancesEnemyCurse()
+	{
+		GameObject hex = null;
+		GameObject curse = null;
+		try
+		{
+			GameEventStorage.curseCardTypeID.value = "JU_ON";
+			hex = InstantiatePrefabCard("Assets/Prefabs/Cards/4.0/2_Rare/RELIC_ATTACK_HEX.prefab", OwnerStatus, 202);
+			curse = InstantiatePrefabCard(
+				"Assets/Prefabs/Cards/3.0 no cost (current)/_DONT INCLUDE/Token/JU_ON.prefab", EnemyStatus, 203);
+			CombatManager.combinedDeckZone.Add(hex);
+			CombatManager.combinedDeckZone.Add(curse);
+			var curseScript = curse.GetComponent<CardScript>();
+
+			var attacker = CreateCard(true, "HexSelfAttacker");
+			attacker.GetComponent<CardScript>().printedAttack = 1;
+			var atk = CreateEffect<AttackEffect>(attacker);
+
+			EffectChainManager.MakeANewEffectRecorder(attacker, atk.gameObject);
+			atk.AttackSelf();
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+
+			Assert.AreEqual(1, curseScript.GetAttack(),
+				"RELIC_ATTACK_HEX's real prefab listener enhances the enemy curse from the self-attack");
+			Assert.AreEqual(99, OwnerStatus.hp, "The self-attack still damages its owner");
+			Assert.AreEqual(100, EnemyStatus.hp, "The enemy curse enhancement does not deal immediate damage");
+		}
+		finally
+		{
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			CombatManager.combinedDeckZone.Clear();
+			if (hex != null) UnityEngine.Object.DestroyImmediate(hex);
+			if (curse != null) UnityEngine.Object.DestroyImmediate(curse);
+		}
+	}
+
+	[Test]
+	public void AttackSelf_RealRelicAttackBurial_BuriesLiveZoneTop()
+	{
+		GameObject relic = null;
+		GameObject start = null;
+		GameObject bottomFodder = null;
+		GameObject topTarget = null;
+		try
+		{
+			relic = InstantiatePrefabCard("Assets/Prefabs/Cards/4.0/1_Uncommon/RELIC_ATTACK_BURIAL.prefab", OwnerStatus, 204);
+			start = CreateStartCard();
+			bottomFodder = CreateCard(true, "BottomFodder");
+			topTarget = CreateCard(true, "TopTarget");
+			CombatManager.combinedDeckZone.Add(relic);
+			CombatManager.combinedDeckZone.Add(start);
+			CombatManager.combinedDeckZone.Add(bottomFodder);
+			CombatManager.combinedDeckZone.Add(topTarget);
+
+			var attacker = CreateCard(true, "BurialSelfAttacker");
+			attacker.GetComponent<CardScript>().printedAttack = 1;
+			var atk = CreateEffect<AttackEffect>(attacker);
+
+			EffectChainManager.MakeANewEffectRecorder(attacker, atk.gameObject);
+			atk.AttackSelf();
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+
+			Assert.AreEqual(4, CombatManager.combinedDeckZone.Count, "Bury moves a card; it does not remove it");
+			Assert.AreSame(topTarget, CombatManager.combinedDeckZone[0],
+				"RELIC_ATTACK_BURIAL's real prefab listener buries the live-zone top card from the self-attack");
+			Assert.AreSame(relic, CombatManager.combinedDeckZone[1], "The passive stays below the Start Card");
+		}
+		finally
+		{
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			CombatManager.combinedDeckZone.Clear();
+			if (relic != null) UnityEngine.Object.DestroyImmediate(relic);
+			if (start != null) UnityEngine.Object.DestroyImmediate(start);
+			if (bottomFodder != null) UnityEngine.Object.DestroyImmediate(bottomFodder);
+			if (topTarget != null) UnityEngine.Object.DestroyImmediate(topTarget);
+		}
+	}
+
+	private GameObject InstantiatePrefabCard(string path, PlayerStatusSO owner, int cardId)
+	{
+		var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+		Assert.IsNotNull(prefab, "missing prefab: " + path);
+		var parent = owner == OwnerStatus ? CombatManager.playerDeckParent.transform : CombatManager.enemyDeckParent.transform;
+		var card = UnityEngine.Object.Instantiate(prefab, parent);
+		var cs = card.GetComponent<CardScript>();
+		cs.cardID = cardId;
+		cs.myStatusRef = owner;
+		cs.theirStatusRef = owner == OwnerStatus ? EnemyStatus : OwnerStatus;
+		BridgeCard(card);
+		return card;
+	}
+
+	private int CountDeckCards(string cardTypeID)
+	{
+		int count = 0;
+		foreach (var card in CombatManager.combinedDeckZone)
+		{
+			var cs = card != null ? card.GetComponent<CardScript>() : null;
+			if (cs != null && cs.cardTypeID == cardTypeID) count++;
+		}
+		return count;
 	}
 }

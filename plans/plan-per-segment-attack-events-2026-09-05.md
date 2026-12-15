@@ -29,7 +29,7 @@
 
 - **chainDepth 死代码**：`MakeANewEffectRecorder` 每次都 `chainDepth = 0`（EffectChainManager.cs:83），而每次 container 调用都先建 recorder，`>99` 深度上限永不生效。改为只在 `CloseOpenedChain` 归零、每次放行调用 +1——段级独立化后配对守卫保护被削弱，这条保险丝必须真正可用（防 A 攻击→B 反应攻击→A… 跨段递归）。
 - **血誓转化段仍触发段级攻击事件**（与 2026-08-31 裁定"攻击动作已发生，仅结算改变"一致；RELIC_HIVE 对转化段也生成信徒）。
-- **自伤 `AttackSelfTimes`**：每段触发 `onAnyCardAttacked`，永不触发 `onAnyFriendlyCardAttacked`（规则不变，粒度变段）。
+- **自伤 `AttackSelfTimes`**：每段触发 `onAnyCardAttacked`，永不触发 `onAnyFriendlyCardAttacked`（规则不变，粒度变段）。**2026-12-15 拍板改为自伤也触发 `onAnyFriendlyCardAttacked`，见 `plan-sim4-engine-parity-backlog-2026-12-08.md` A18 的 12-15 注。**
 
 ## 实施步骤
 

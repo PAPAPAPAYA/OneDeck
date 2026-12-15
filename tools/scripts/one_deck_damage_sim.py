@@ -349,9 +349,9 @@ OVERTIME_ROUND_THRESHOLD_40 = 5      # roundNumRef of the round about to start
 FATIGUE_AMOUNT_40 = 1
 FATIGUE_TOKEN_CID = 'SYSTEM_FATIGUE'
 FATIGUE_PRINTED_ATTACK_40 = 1        # Fatigue.prefab printedAttack
-# Engine rule (AttackEffect.RaiseAttackEvents): a self-attack never raises
-# onAnyFriendlyCardAttacked. Flip only if the engine rule changes.
-SELF_ATTACK_COUNTS_AS_FRIENDLY_40 = False
+# Engine rule (AttackEffect.RaiseAttackEvents): a self-attack raises both
+# onAnyCardAttacked and onAnyFriendlyCardAttacked (user ruling 2026-12-15).
+SELF_ATTACK_COUNTS_AS_FRIENDLY_40 = True
 
 
 class _TriggerEntry:
@@ -1755,9 +1755,9 @@ def selftest_verbs_40():
 	assert len(curses_sc) == 1 and curses_sc[0].atk == 4, curses_sc
 	assert len(check_invariants_40(sc)) == 0, check_invariants_40(sc)
 
-	# The friendly-attacked relics ignore self-attacks (A18:
-	# RaiseAttackEvents(isSelf) never raises onAnyFriendlyCardAttacked) but
-	# still react to normal attacks, one believer per segment.
+	# The friendly-attacked relics react to self-attacks too (2026-12-15 ruling:
+	# RaiseAttackEvents raises onAnyFriendlyCardAttacked for self-attack segments)
+	# as well as to normal attacks, one believer per segment.
 	sd = GameState40(hp_max=25)
 	setup_start_card_40(sd, Card40('START', 'N', is_start=True))
 	ju_sd = build_card40(CURSE_TOKEN_CID, 'A')
@@ -1769,13 +1769,15 @@ def selftest_verbs_40():
 	register_card_triggers_40(sd, hive_sd)
 	place_passives_40(sd)
 	settle_revealed_to_bottom_40(sd, reveal_top_40(sd))
-	if not SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
-		assert _believer_pool(sd, 'A') == [], _believer_pool(sd, 'A')
+	believers_after_self_attack = 1 if SELF_ATTACK_COUNTS_AS_FRIENDLY_40 else 0
+	assert len(_believer_pool(sd, 'A')) == believers_after_self_attack, \
+		_believer_pool(sd, 'A')
 	striker_sd = add_alive_40(sd, build_card40('TWIN_STRIKER', 'A'),
 							  position='top')
 	register_card_triggers_40(sd, striker_sd)
 	settle_revealed_to_bottom_40(sd, reveal_top_40(sd))
-	assert len(_believer_pool(sd, 'A')) == 2, _believer_pool(sd, 'A')
+	assert len(_believer_pool(sd, 'A')) == believers_after_self_attack + 2, \
+		_believer_pool(sd, 'A')
 	assert len(check_invariants_40(sd)) == 0, check_invariants_40(sd)
 
 	assert len(check_invariants_40(s3)) == 0, check_invariants_40(s3)
@@ -1787,7 +1789,7 @@ def selftest_verbs_40():
 	print('[sim4] selftest verbs 40 PASS: attack/enhance/bury/revive/'
 		  'spawn/exile + predicates + burial parity all ok')
 	print('[sim4] selftest verbs A16/A18 PASS: fatigue token self-attack, '
-		  'blood-pact self exclusion, relic self-attack guard')
+		  'blood-pact self exclusion, relic self-attack reaction')
 
 
 def selftest_triggers_40():
@@ -2009,6 +2011,47 @@ def selftest_triggers_40():
 	s9c.bus.fire('root_a9c', {})
 	assert buried9c == [fodder9c[1], fodder9c[0]], \
 		f'per-segment burials: {[c.cid for c in buried9c]}'
+
+	# 9d) Self-attacks also raise the friendly-attack event (user ruling 2026-12-15):
+	# JU_ON's own burn is an attack segment for the attack-reactive relics.
+	s9d = GameState40(hp_max=25)
+	setup_start_card_40(s9d, Card40('START', 'N', is_start=True))
+	ju9d = build_card40(CURSE_TOKEN_CID, 'A')
+	ju9d.enhance_total = 1
+	add_alive_40(s9d, ju9d, position='top')
+	add_alive_40(s9d, build_card40('RELIC_ATTACK_HEX', 'A'), position='top')
+	for c in list(s9d.deck):
+		register_card_triggers_40(s9d, c)
+	place_passives_40(s9d)
+	settle_revealed_to_bottom_40(s9d, reveal_top_40(s9d))
+	enemy_curses9d = [c for c in s9d.deck
+					  if c.cid == CURSE_TOKEN_CID and c.owner == 'B']
+	if SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
+		assert len(enemy_curses9d) == 1 and enemy_curses9d[0].enhance_total == 1, \
+			[f'{c.owner}:{c.enhance_total}' for c in enemy_curses9d]
+	else:
+		assert enemy_curses9d == [], enemy_curses9d
+
+	# 9e) RELIC_ATTACK_BURIAL: the curse self-attack buries the live-zone top.
+	s9e = GameState40(hp_max=25)
+	setup_start_card_40(s9e, Card40('START', 'N', is_start=True))
+	fodder9e = [add_alive_40(s9e, build_card40(cid, 'A'), position='top')
+				for cid in ('RIFT_ACOLYTE', 'HEXER')]
+	ju9e = build_card40(CURSE_TOKEN_CID, 'A')
+	ju9e.enhance_total = 1
+	add_alive_40(s9e, ju9e, position='top')
+	add_alive_40(s9e, build_card40('RELIC_ATTACK_BURIAL', 'A'),
+				 position='top')
+	for c in list(s9e.deck):
+		register_card_triggers_40(s9e, c)
+	place_passives_40(s9e)
+	buried9e = []
+	s9e.bus.subscribe('any_buried', lambda p: buried9e.append(p['card']))
+	settle_revealed_to_bottom_40(s9e, reveal_top_40(s9e))
+	if SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
+		assert buried9e == [fodder9e[1]], [c.cid for c in buried9e]
+	else:
+		assert buried9e == [], [c.cid for c in buried9e]
 
 	# 10) No per-round trigger gate (engine facts 2026-12-13): the engine has
 	# no (card, timing) round gate — a card revealed, settled, revived and
@@ -2858,8 +2901,8 @@ _handler40('WOKEN_HEX', on_revealed=_woken_hex_reveal,
 
 # RELIC_ATTACK_BURIAL 埋骨地 被动: 友方每次攻击时,埋葬卡组顶1卡
 def _relic_attack_burial_event(state, card, payload):
-	# A18 (AttackEffect.RaiseAttackEvents): a self-attack never raises
-	# onAnyFriendlyCardAttacked, so the friendly-attacked relics ignore it.
+	# AttackEffect.RaiseAttackEvents raises onAnyFriendlyCardAttacked for
+	# self-attacks too (user ruling 2026-12-15).
 	if payload.get('self') and not SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
 		return
 	if payload['attacker'].owner == card.owner:
