@@ -1179,24 +1179,25 @@ def verb_bury_all_friendly_40(state, source):
 						 source)
 
 
-def verb_bury_extreme_attack_40(state, source, rng, faction, highest):
+def verb_bury_extreme_attack_40(state, source, rng, faction, highest,
+								creature_only=False):
 	"""BuryCardWithMaxAttack / BuryCardWithMinAttack: ONE live-zone card of the
-	target side with the extreme attack, ties broken randomly. Only the min
-	picker requires a positive attack."""
+	target side with the extreme attack, ties broken randomly. The min picker
+	allows 0-attack cards; SACRIFICE_WEAKEST narrows its pool to creatures."""
 	pool = bury_pool_40(state, source, faction)
-	if not highest:
-		pool = [c for c in pool if c.atk > 0]
+	if creature_only:
+		pool = [c for c in pool if c.is_creature]
 	target = select_extreme_40(pool, lambda c: c.atk, rng, highest=highest)
 	return bury_card_40(state, target, source) if target else None
 
 
 def verb_give_min_attack_40(state, source, amount, rng, faction=None):
-	"""AttackGiverEffect.GiveFriendlyCardWithMinAttack: ONE friendly card with
-	the lowest POSITIVE attack gets +amount. Unlike the min-attack bury picker
-	this pool is the WHOLE deck plus the reveal-zone card (graveyard included),
-	never the source itself (includeSelf off)."""
+	"""AttackGiverEffect.GiveFriendlyCardWithMinAttack: ONE friendly CREATURE with
+	the lowest attack (0 included) gets +amount. This pool is the WHOLE deck plus
+	the reveal-zone card (graveyard included), never the source itself
+	(includeSelf off)."""
 	pool = [c for c in faction_filter(deck_pool_40(state, source), faction)
-			if c.atk > 0 and not c.is_passive and not c.is_start
+			if c.is_creature and not c.is_passive and not c.is_start
 			and c is not source]
 	target = select_extreme_40(pool, lambda c: c.atk, rng, highest=False)
 	if target is not None:
@@ -1579,13 +1580,14 @@ def selftest_verbs_40():
 		s3.deck.insert(0, c)
 		s3.start_card_index += 1
 
-	# Extreme pickers read the LIVE zone only; the min picker needs atk > 0.
+	# Extreme pickers read the LIVE zone only; the min picker is creature-only
+	# (SACRIFICE_WEAKEST) and allows 0-attack cards.
 	assert verb_bury_extreme_attack_40(s3, src, rng, 'B',
 									   highest=True) is b_mid
 	assert s3.deck[0] is b_mid and s3.deck.index(b_grave) == 1, \
 		'grave card must not be picked (its index only shifts by the insert)'
 	assert verb_bury_extreme_attack_40(s3, src, rng, 'A',
-									   highest=False) is a_strong
+									   highest=False, creature_only=True) is a_strong
 	assert s3.deck[0] is a_strong and s3.deck.index(a_grave) == 3
 	# Counters: victim-side per victim; causer-side for friendly victims.
 	assert s3.cards_buried_this_round == {'A': 1, 'B': 1}
@@ -1594,10 +1596,24 @@ def selftest_verbs_40():
 	assert s3.cards_buried_this_round == {'A': 2, 'B': 1}
 	assert s3.friendly_buried_by_this_round == {'A': 2, 'B': 0}
 	# The min-attack BOOST pool is the whole deck + reveal card (graveyard
-	# included), source excluded: lowest positive friendly attack is the
-	# grave card (2), not the source (1).
+	# included), creature-only, source excluded: lowest friendly creature
+	# attack is the grave card (2), not the source (1).
 	assert verb_give_min_attack_40(s3, src, 1, rng, faction='A') is a_grave
 	assert a_grave.atk == 3
+	# 0-attack creatures are eligible for both min-attack pickers; phenomena stay out.
+	s3b = GameState40(hp_max=25)
+	setup_start_card_40(s3b, Card40('START', 'N', is_start=True))
+	zero_creature = build_card40('TWIN_STRIKER', 'A')
+	zero_creature.printed_atk = 0
+	zero_phenom = build_card40('WAR_TRAINER', 'A')  # phenomenon, atk 0
+	add_alive_40(s3b, zero_phenom, position='top')
+	add_alive_40(s3b, zero_creature, position='top')
+	relic_src = build_card40('RELIC_TRAINER', 'A')
+	assert verb_give_min_attack_40(s3b, relic_src, 1, rng, faction='A') is zero_creature
+	assert zero_creature.atk == 1
+	assert verb_bury_extreme_attack_40(s3b, relic_src, rng, 'A',
+									   highest=False, creature_only=True) is zero_creature
+	assert is_in_graveyard_40(s3b, zero_creature)
 	# A card outside the deck (the reveal-zone card) is never buried.
 	deck_snapshot = list(s3.deck)
 	assert bury_card_40(s3, src, source=src) is None
@@ -2721,13 +2737,14 @@ _handler40('EXILE_BERSERKER', on_revealed=_exile_berserker_reveal)
 
 # SACRIFICE_WEAKEST 替罪羔羊 (非生物): 埋葬1攻击力最低友方实体;强化1该卡
 # Two independent containers with two DIFFERENT pools (they only usually land
-# on the same card): the bury picks the lowest positive attack among live-zone
-# friendlies, the boost picks the lowest positive attack among ALL friendlies
-# (graveyard included). The halves run in desc order, which is the engine's
-# component order (Play probe 2026-12-13: BURY then BOOST).
+# on the same card): the bury picks the lowest attack among live-zone friendly
+# creatures, the boost picks the lowest attack among ALL friendly creatures
+# (graveyard included). 0-attack creatures qualify in both pools. The halves
+# run in desc order, which is the engine's component order (Play probe
+# 2026-12-13: BURY then BOOST).
 def _sacrifice_weakest_reveal(state, card):
 	verb_bury_extreme_attack_40(state, card, state.rng, card.owner,
-								highest=False)
+								highest=False, creature_only=True)
 	verb_give_min_attack_40(state, card, 1, state.rng, faction=card.owner)
 
 
@@ -2836,14 +2853,9 @@ def _weakening_field_reveal(state, card):
 _handler40('WEAKENING_FIELD', on_revealed=_weakening_field_reveal)
 
 
-# RELIC_TRAINER 邪印 被动: 回合开始:强化1攻击力最低友方生物
+# RELIC_TRAINER 邪印 被动: 回合开始:强化1攻击力最低友方实体
 def _relic_trainer_round_start(state, card, _payload):
-	pool = [c for c in alive_cards(state)
-			if c.owner == card.owner and c.is_creature]
-	target = select_extreme_40(pool, lambda c: c.atk, state.rng,
-							   highest=False)
-	if target:
-		give_enhance_40(state, target, 1, source=card)
+	verb_give_min_attack_40(state, card, 1, state.rng, faction=card.owner)
 
 
 _handler40('RELIC_TRAINER',
@@ -6238,4 +6250,3 @@ if __name__ == '__main__':
 				output_path=raw_path, hp_per_side=args.hp_per_side)
 		write_report(args.deck_size_each, raw_path, rpt_path,
 					 hp_per_side=args.hp_per_side)
-

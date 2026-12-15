@@ -187,9 +187,9 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var zero = CreatureCard("Zero", 0);
 		CombatManager.combinedDeckZone = new List<GameObject> { start, zero, low };
 		effect.BuryCardWithMinAttack();
-		Assert.AreSame(low, CombatManager.combinedDeckZone[0], "positiveAttackOnly: the 0-attack card is skipped, low buried");
-		Assert.AreSame(start, CombatManager.combinedDeckZone[1], "Start Card shifts up as low leaves");
-		Assert.AreSame(zero, CombatManager.combinedDeckZone[2], "zero-attack card untouched");
+		Assert.AreSame(zero, CombatManager.combinedDeckZone[0], "min attack buried: the 0-attack creature is the lowest");
+		Assert.AreSame(start, CombatManager.combinedDeckZone[1], "Start Card shifts up as zero leaves");
+		Assert.AreSame(low, CombatManager.combinedDeckZone[2], "1-attack creature untouched");
 	}
 
 	[Test]
@@ -452,6 +452,34 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		effect.targetSelector.sort = CardSelector.SelectorSort.MaxAttack;
 		effect.BuryCardWithMaxAttack();
 		Assert.AreSame(eHigh, CombatManager.combinedDeckZone[0], "flipped: same card buried");
+	}
+
+	[Test]
+	public void PrefabFlip_SACRIFICE_WEAKEST_BuryCardWithMinAttack()
+	{
+		GameObject cardGO;
+		var effect = InstantiatePrefabEffect<BuryEffect>("Assets/Prefabs/Cards/4.0/1_Uncommon/SACRIFICE_WEAKEST.prefab", out cardGO);
+		Assert.AreEqual(EffectScript.EffectCreatureFilter.Creature, effect.creatureFilter, "prefab config: creature-only min picker");
+		Assert.AreEqual(EffectScript.EffectCreatureFilter.Creature, effect.targetSelector.creatureFilter, "prefab config: selector creatureFilter");
+		Assert.IsTrue(effect.targetFriendly, "prefab config: friendly-side min picker");
+
+		var start = CreateStartCard();
+		var zeroCreature = CreatureCard("ZeroCreature", 0);
+		var zeroPhenomenon = CreatureCard("ZeroPhenomenon", 0, EnumStorage.CardType.None);
+		var lowCreature = CreatureCard("LowCreature", 1);
+
+		CombatManager.combinedDeckZone = new List<GameObject> { start, zeroCreature, zeroPhenomenon, lowCreature };
+		effect.BuryCardWithMinAttack();
+		Assert.AreSame(zeroCreature, CombatManager.combinedDeckZone[0],
+			"legacy: 0-attack creature buried; 0-attack phenomenon filtered out by the prefab creatureFilter");
+
+		CombatManager.combinedDeckZone = new List<GameObject> { start, zeroCreature, zeroPhenomenon, lowCreature };
+		effect.useTargetSelector = true;
+		effect.targetSelector = MirrorBurySpec(effect, CardSelector.SelectorSide.Friendly,
+			EffectScript.EffectCreatureFilter.Creature, excludePassive: true);
+		effect.targetSelector.sort = CardSelector.SelectorSort.MinAttack;
+		effect.BuryCardWithMinAttack();
+		Assert.AreSame(zeroCreature, CombatManager.combinedDeckZone[0], "flipped: same card buried");
 	}
 
 	[Test]

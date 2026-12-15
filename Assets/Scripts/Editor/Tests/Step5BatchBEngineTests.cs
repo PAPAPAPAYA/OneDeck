@@ -41,22 +41,53 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void BuryCardWithMinAttack_BuriesLowestPositiveAttackFriendly()
+	public void BuryCardWithMinAttack_BuriesLowestAttackCreatureIncludingZero()
 	{
 		var stager = CreateCard(true, "Sacrificer");
 		AddCard(true, "BottomFiller", "Z", 0, true); // index 0 shield (never buryable by IsCardAtBottom)
 		AddCard(true, "F1", "A", 2, true);
 		AddCard(true, "F2", "B", 0, true);
 		AddCard(true, "F3", "C", 5, true);
+		AddCard(true, "ZeroPhenomenon", "P", 0, false);
 		CombatManager.combinedDeckZone.Add(CreateCard(true, "TopFiller"));
 
 		var bury = CreateEffect<BuryEffect>(stager);
 		bury.targetFriendly = true;
+		bury.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 		EffectChainManager.MakeANewEffectRecorder(stager, bury.gameObject);
 		bury.BuryCardWithMinAttack();
 		EffectChainManager.Me.CloseOpenedChain();
-		Assert.IsTrue(CombatManager.combinedDeckZone[0].GetComponent<CardScript>().cardTypeID == "A",
-			"lowest POSITIVE-attack friendly card (attack 2, F1) is buried");
+		Assert.IsTrue(CombatManager.combinedDeckZone[0].GetComponent<CardScript>().cardTypeID == "B",
+			"lowest-attack friendly creature (attack 0, F2) is buried even at 0 attack");
+		Assert.IsTrue(CombatManager.combinedDeckZone.Exists(c => c.GetComponent<CardScript>().cardTypeID == "P"),
+			"0-attack non-creature stays out of the creature-filtered pool");
+	}
+
+	[Test]
+	public void GiveFriendlyCardWithMinAttack_TargetsCreatureIncludingZeroAttack()
+	{
+		var giver = CreateCard(true, "Giver");
+		var zeroCreature = AddCard(true, "ZeroCreature", "ZC", 0, true);
+		var oneCreature = AddCard(true, "OneCreature", "OC", 1, true);
+		var zeroPhenomenon = AddCard(true, "ZeroPhenomenon", "ZP", 0, false);
+		var curse = AddCard(true, "Curse", "JU_ON", 1, false);
+		curse.GetComponent<CardScript>().cardType = EnumStorage.CardType.Token;
+		CombatManager.combinedDeckZone.Add(giver);
+
+		var effect = CreateEffect<DefaultNamespace.Effects.AttackGiverEffect>(giver);
+		effect.onlyTargetEnemyDamagingCards = true;
+		EffectChainManager.MakeANewEffectRecorder(giver, effect.gameObject);
+		effect.GiveFriendlyCardWithMinAttack(1);
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(1, zeroCreature.GetComponent<CardScript>().attackGrowth,
+			"0-attack creature is the lowest-attack friendly creature and receives the grant");
+		Assert.AreEqual(0, oneCreature.GetComponent<CardScript>().attackGrowth,
+			"higher-attack creature untouched");
+		Assert.AreEqual(0, zeroPhenomenon.GetComponent<CardScript>().attackGrowth,
+			"phenomenon never enters the creature-only pool");
+		Assert.AreEqual(0, curse.GetComponent<CardScript>().attackGrowth,
+			"attack-bearing token never enters the creature-only pool");
 	}
 
 	[Test]

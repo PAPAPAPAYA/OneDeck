@@ -112,9 +112,10 @@ namespace DefaultNamespace.Effects
 		}
 
 		/// <summary>
-		/// Give permanent attack to the friendly card with the lowest attack
-		/// (POWER_TRANSFER "give 1 attack to the lowest-attack friendly [attacker]").
-		/// Only friendly cards with positive attack are eligible; ties are broken randomly.
+		/// Give permanent attack to the friendly creature with the lowest attack
+		/// (RELIC_TRAINER / SACRIFICE_WEAKEST; legacy POWER_TRANSFER shares this pool).
+		/// Creature-only per the 4.0 "friendly creature" wording; 0-attack creatures stay
+		/// eligible because the glossary counts ATK 0 as attack-bearing. Ties are random.
 		/// </summary>
 		public virtual void GiveFriendlyCardWithMinAttack(int amount)
 		{
@@ -127,7 +128,7 @@ namespace DefaultNamespace.Effects
 				     MatchesTargetFilter(c, this.target) &&
 				     PassesDamageFilter(c) &&
 				     c.myStatusRef == myCardScript.myStatusRef &&
-				     c.GetAttack() > 0 &&
+				     c.IsCreature &&
 				     !c.IgnoresAttackBuffs && // masked cards are never grant targets
 				     (includeSelf || c != myCardScript));
 			if (target == null) return;

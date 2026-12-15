@@ -169,7 +169,7 @@ public class BuryEffect : EffectScript
 	{
 		if (useTargetSelector) { BuryCardWithAttackViaSelector(max: false); return; }
 		var card = CardScript.FindCardWithMinAttack(combatManager.combinedDeckZone, combatManager.revealZone,
-			c => IsBuryable(c) && CardOnTargetSide(c) && c.GetAttack() > 0);
+			c => IsBuryable(c) && CardOnTargetSide(c));
 		if (card == null) return;
 		BuryChosenCards(new List<GameObject> { card.gameObject }, 1);
 	}
@@ -457,7 +457,6 @@ public class BuryEffect : EffectScript
 		spec.excludePassive = true;     // legacy parity: IsBuryable excludes passives
 		spec.tagFilter = null;
 		spec.sort = max ? CardSelector.SelectorSort.MaxAttack : CardSelector.SelectorSort.MinAttack;
-		spec.positiveAttackOnly = !max; // legacy parity: the min picker requires positive attack
 		var pool = SelectBuryPool(spec); // side + creatureFilter from the serialized spec (flip maps targetFriendly→side)
 		if (pool.Count <= 0) return;
 		BuryChosenCards(new List<GameObject> { pool[0] }, 1);
