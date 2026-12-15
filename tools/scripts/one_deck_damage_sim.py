@@ -332,15 +332,26 @@ MAX_CHAIN_DEPTH_40 = 99  # aligned with Unity EffectChainManager
 # reveal that trips a cap is still counted but its effect never runs.
 MAX_REVEALS_PER_ROUND_40 = 200   # CombatBudgetGuard.maxRevealsPerRound
 MAX_TOTAL_REVEALS_40 = 1500      # CombatBudgetGuard.maxTotalReveals
-# Engine round index: roundNumRef starts at 0 and is bumped by the start-card
-# shuffle; the sim pre-increments round_num per pass, so engine round =
-# sim round_num - 1 (the cap trips when the next pass would reach it).
+# Engine round index: the assembled deck has the Start Card on top, so the
+# combat's FIRST reveal is the Start Card and its container runs the opening
+# shuffle (roundNumRef 0 -> 1). Played round k therefore runs at index k —
+# the same number the sim's round_num holds during pass k.
 MAX_ROUNDS_40 = 60               # CombatBudgetGuard.maxRounds (engine round index)
 # Sim-only non-termination stop: the engine has no in-combat spawn cap (the
 # Infinity Gate blocks such decks before serving), but one handler call can
 # request millions of spawns via the curse feedback ring, so the sim detects
 # that and stops instead of hanging the process.
 SPAWN_BLOWOUT_40 = 20000
+# Fatigue / overtime (CombatManager.fatigueRevealThreshold / overtimeRoundThreshold /
+# fatigueAmount, GameScene values). 0 disables a trigger.
+FATIGUE_REVEAL_THRESHOLD_40 = 40
+OVERTIME_ROUND_THRESHOLD_40 = 5      # roundNumRef of the round about to start
+FATIGUE_AMOUNT_40 = 1
+FATIGUE_TOKEN_CID = 'SYSTEM_FATIGUE'
+FATIGUE_PRINTED_ATTACK_40 = 1        # Fatigue.prefab printedAttack
+# Engine rule (AttackEffect.RaiseAttackEvents): a self-attack never raises
+# onAnyFriendlyCardAttacked. Flip only if the engine rule changes.
+SELF_ATTACK_COUNTS_AS_FRIENDLY_40 = False
 
 
 class _TriggerEntry:
@@ -523,6 +534,11 @@ def build_card40(cid, owner):
 		# Both tokens are CardType.Token in their prefabs.
 		return Card40(cid, owner, is_believer=(cid == BELIEVER_TOKEN_CID),
 					  card_type=CARD_TYPE_TOKEN)
+	if cid == FATIGUE_TOKEN_CID:
+		# Fatigue.prefab: CardType.Token, printedAttack 1, one container
+		# wired OnMeRevealed -> AttackEffect.AttackSelf (same wiring as JU_ON).
+		return Card40(cid, owner, atk=FATIGUE_PRINTED_ATTACK_40,
+					  card_type=CARD_TYPE_TOKEN)
 	info = CARD_POOL_40.get(cid)
 	if info is None:
 		raise KeyError(f'build_card40: cid not in trial table: {cid}')
@@ -578,6 +594,13 @@ class GameState40:
 		self.max_rounds = MAX_ROUNDS_40
 		self.max_total_reveals = MAX_TOTAL_REVEALS_40
 		self.max_reveals_per_round = MAX_REVEALS_PER_ROUND_40
+		# Fatigue / overtime counters (A16): the thresholds ride on the state
+		# like the budget caps so tests can tighten them; fatigue_added counts
+		# the cards each side received (engine AddFatigueCards).
+		self.fatigue_reveal_threshold = FATIGUE_REVEAL_THRESHOLD_40
+		self.overtime_round_threshold = OVERTIME_ROUND_THRESHOLD_40
+		self.fatigue_amount = FATIGUE_AMOUNT_40
+		self.fatigue_added = {'A': 0, 'B': 0}
 
 	def _trip(self, reason):
 		if self.divergence is None:
@@ -685,12 +708,17 @@ def reveal_top_40(state):
 	card.reveal_count += 1
 	state.total_reveals += 1
 	state.reveals_this_round += 1
+	# Engine order (CombatManager.RevealNextCardCore): the reveal counters
+	# bump first, then CheckFatigueByRevealCount, then NotifyReveal (the cap
+	# evaluation below) — fatigue cards join even on a capped reveal.
+	check_fatigue_by_reveals_40(state)
 	# Engine order: the global caps outrank the per-round clear, and a
 	# tripped global cap also arms the per-round clear so no later effect
 	# runs this round. Both global caps can trip on the same reveal; the
-	# engine reports the round cap then (BudgetCapConclusion).
+	# engine reports the round cap then (BudgetCapConclusion). The round cap
+	# reads roundNumRef as is: round max_rounds trips on its first reveal.
 	round_cap = (state.max_rounds > 0
-				 and state.round_num - 1 >= state.max_rounds)
+				 and state.round_num >= state.max_rounds)
 	total_cap = (state.max_total_reveals > 0
 				 and state.total_reveals >= state.max_total_reveals)
 	if round_cap or total_cap:
@@ -815,6 +843,13 @@ def shuffle_round_40(state, rng):
 	state.bus.fire('round_end', {'round': state.round_num})
 	start_card = state.deck[state.start_card_index]
 	others = [c for c in state.deck if c is not start_card]
+	# Engine order (StartCardShuffleEffect): round index += 1, then
+	# CheckFatigueNAddFatigue (new index > threshold), then the shuffle. The
+	# pre-increment round_num is the round that just ended (0 at the opening
+	# shuffle), so the engine's new index at this boundary is round_num + 1.
+	if (state.overtime_round_threshold > 0
+			and state.round_num + 1 > state.overtime_round_threshold):
+		others = list(reversed(_fatigue_cards_40(state))) + others
 	rng.shuffle(others)
 	state.deck = [start_card] + others
 	state.start_card_index = 0
@@ -896,12 +931,19 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 		return 0
 	total = 0
 	target = target_state_owner or opp(attacker.owner)
+	# A18 (AttackSelfTimes): the attacker's own owner is the target for
+	# self-attacks (JU_ON curse, fatigue token); the payload marks them so
+	# friendly-only reactors and the blood-pact converter can opt out.
+	is_self = target_state_owner is not None and \
+		target_state_owner == attacker.owner
 	blood_pact = state.passive_flags.get('blood_pact', {}).get(
 		attacker.owner, 0)
 	for segment in range(times):
-		if blood_pact:
+		if blood_pact and not is_self:
 			# RELIC_BLOOD_PACT (R): attacks deal no damage; each segment
 			# enhances the attacker's enemy curse by the same amount.
+			# Self-damage is excluded: AttackSelfTimes calls DecreaseMyHp
+			# directly, so BloodPactConvertsDamage never sees it (A18).
 			verb_enhance_enemy_curse(state, attacker, total_per_hit)
 		else:
 			if state.hp.get(target) is not None:
@@ -913,6 +955,7 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 		state.bus.fire('attack', {'attacker': attacker,
 								  'target_owner': target,
 								  'total': total_per_hit,
+								  'self': is_self,
 								  'segment': segment + 1, 'segments': times})
 	return total
 
@@ -1226,6 +1269,32 @@ def spawn_to_graveyard_40(state, card, creator=None):
 	register_card_triggers_40(state, card)
 	state.bus.fire('card_generated', {'card': card, 'creator': creator})
 	return card
+
+
+def _fatigue_cards_40(state):
+	"""New fatigue cards for both sides (session owner first), triggers
+	registered. No card_generated event and no spawned_total: the engine's
+	AddFatigueCards never calls RegisterGeneratedCard."""
+	cards = []
+	for side in ('A', 'B'):
+		for _ in range(max(state.fatigue_amount, 0)):
+			card = build_card40(FATIGUE_TOKEN_CID, side)
+			state.fatigue_added[side] += 1
+			register_card_triggers_40(state, card)
+			cards.append(card)
+	return cards
+
+
+def check_fatigue_by_reveals_40(state):
+	"""CombatManager.CheckFatigueByRevealCount: fires exactly when the total
+	reveal count (Start Card included) equals the threshold. Each card goes to
+	deck index 0, owner's first, so the enemy's ends up lowest; they sit below
+	the Start Card and wait for the next shuffle."""
+	if (state.fatigue_reveal_threshold > 0
+			and state.total_reveals == state.fatigue_reveal_threshold):
+		for card in _fatigue_cards_40(state):
+			state.deck.insert(0, card)
+			state.start_card_index += 1
 
 
 def _blowout_40(state, reason):
@@ -1634,6 +1703,81 @@ def selftest_verbs_40():
 		f'counter 2 + no believers -> exactly 2 boosts: {boosts7}'
 	assert target7.enhance_total == 2
 
+	# --- A16 fatigue token + A18 self-attack parity (sim4 audit step 3,
+	# 2026-12-14): the fatigue token is a self-attacking card (same wiring
+	# as JU_ON); blood pact never converts its damage and the
+	# friendly-attacked relics never react to it. ---
+	sa = GameState40(hp_max=25)
+	setup_start_card_40(sa, Card40('START', 'N', is_start=True))
+	fatigue_sa = build_card40(FATIGUE_TOKEN_CID, 'A')
+	assert fatigue_sa.atk == FATIGUE_PRINTED_ATTACK_40 \
+		and not fatigue_sa.is_creature \
+		and fatigue_sa.card_type == CARD_TYPE_TOKEN
+	add_alive_40(sa, fatigue_sa, position='top')
+	register_card_triggers_40(sa, fatigue_sa)
+	attack_payloads_sa = []
+	sa.bus.subscribe('attack', lambda p: attack_payloads_sa.append(p))
+	settle_revealed_to_bottom_40(sa, reveal_top_40(sa))
+	assert sa.hp['A'] == 24 and sa.hp['B'] == 25, sa.hp
+	assert len(attack_payloads_sa) == 1 and attack_payloads_sa[0]['self'], \
+		attack_payloads_sa
+	assert sa.bus.fired['card_generated'] == 0, sa.bus.fired
+	assert len(check_invariants_40(sa)) == 0, check_invariants_40(sa)
+
+	# Blood pact converts enemy-directed attacks only (A18): a self-attack
+	# keeps its HP loss and generates no curse for the opponent.
+	sb = GameState40(hp_max=25)
+	setup_start_card_40(sb, Card40('START', 'N', is_start=True))
+	ju_sb = build_card40(CURSE_TOKEN_CID, 'A')
+	ju_sb.enhance_total = 3  # atk 0 would no-op the whole attack
+	add_alive_40(sb, ju_sb, position='top')
+	register_card_triggers_40(sb, ju_sb)
+	sb.passive_flags['blood_pact'] = {'A': 1, 'B': 0}
+	settle_revealed_to_bottom_40(sb, reveal_top_40(sb))
+	assert sb.hp['A'] == 22 and sb.hp['B'] == 25, sb.hp
+	assert not [c for c in sb.deck
+				if c.cid == CURSE_TOKEN_CID and c.owner == 'B'], \
+		'self-damage must not enhance the enemy curse'
+	assert len(check_invariants_40(sb)) == 0, check_invariants_40(sb)
+
+	# Non-self attacks under blood pact still convert: no HP loss, the
+	# attacker's enemy curse carries the attack value.
+	sc = GameState40(hp_max=25)
+	setup_start_card_40(sc, Card40('START', 'N', is_start=True))
+	fist_sc = add_alive_40(sc, build_card40('GRAVE_FIST', 'A'),
+						   position='top')
+	register_card_triggers_40(sc, fist_sc)
+	sc.passive_flags['blood_pact'] = {'A': 1, 'B': 0}
+	settle_revealed_to_bottom_40(sc, reveal_top_40(sc))
+	assert sc.hp['B'] == 25, sc.hp
+	curses_sc = [c for c in sc.deck
+				 if c.cid == CURSE_TOKEN_CID and c.owner == 'B']
+	assert len(curses_sc) == 1 and curses_sc[0].atk == 4, curses_sc
+	assert len(check_invariants_40(sc)) == 0, check_invariants_40(sc)
+
+	# The friendly-attacked relics ignore self-attacks (A18:
+	# RaiseAttackEvents(isSelf) never raises onAnyFriendlyCardAttacked) but
+	# still react to normal attacks, one believer per segment.
+	sd = GameState40(hp_max=25)
+	setup_start_card_40(sd, Card40('START', 'N', is_start=True))
+	ju_sd = build_card40(CURSE_TOKEN_CID, 'A')
+	ju_sd.enhance_total = 1  # atk 0 would no-op the attack (no event at all)
+	add_alive_40(sd, ju_sd, position='top')
+	hive_sd = add_alive_40(sd, build_card40('RELIC_HIVE', 'A'),
+						   position='top')
+	register_card_triggers_40(sd, ju_sd)
+	register_card_triggers_40(sd, hive_sd)
+	place_passives_40(sd)
+	settle_revealed_to_bottom_40(sd, reveal_top_40(sd))
+	if not SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
+		assert _believer_pool(sd, 'A') == [], _believer_pool(sd, 'A')
+	striker_sd = add_alive_40(sd, build_card40('TWIN_STRIKER', 'A'),
+							  position='top')
+	register_card_triggers_40(sd, striker_sd)
+	settle_revealed_to_bottom_40(sd, reveal_top_40(sd))
+	assert len(_believer_pool(sd, 'A')) == 2, _believer_pool(sd, 'A')
+	assert len(check_invariants_40(sd)) == 0, check_invariants_40(sd)
+
 	assert len(check_invariants_40(s3)) == 0, check_invariants_40(s3)
 	assert len(check_invariants_40(s4)) == 0, check_invariants_40(s4)
 	assert len(check_invariants_40(s5)) == 0, check_invariants_40(s5)
@@ -1642,6 +1786,8 @@ def selftest_verbs_40():
 	assert len(check_invariants_40(state)) == 0, check_invariants_40(state)
 	print('[sim4] selftest verbs 40 PASS: attack/enhance/bury/revive/'
 		  'spawn/exile + predicates + burial parity all ok')
+	print('[sim4] selftest verbs A16/A18 PASS: fatigue token self-attack, '
+		  'blood-pact self exclusion, relic self-attack guard')
 
 
 def selftest_triggers_40():
@@ -2239,6 +2385,14 @@ def _ju_on_reveal(state, card):
 _handler40('JU_ON', on_revealed=_ju_on_reveal)
 
 
+# SYSTEM_FATIGUE 坏兆 (fatigue token): 揭晓时对己方攻击 — OnMeRevealed -> AttackSelf
+def _fatigue_reveal(state, card):
+	resolve_attack_40(state, card, target_state_owner=card.owner)
+
+
+_handler40(FATIGUE_TOKEN_CID, on_revealed=_fatigue_reveal)
+
+
 # ---------------------------------------------------------------------------
 # Uncommon batch (U, ~40 cards)
 # ---------------------------------------------------------------------------
@@ -2704,6 +2858,10 @@ _handler40('WOKEN_HEX', on_revealed=_woken_hex_reveal,
 
 # RELIC_ATTACK_BURIAL 埋骨地 被动: 友方每次攻击时,埋葬卡组顶1卡
 def _relic_attack_burial_event(state, card, payload):
+	# A18 (AttackEffect.RaiseAttackEvents): a self-attack never raises
+	# onAnyFriendlyCardAttacked, so the friendly-attacked relics ignore it.
+	if payload.get('self') and not SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
+		return
 	if payload['attacker'].owner == card.owner:
 		verb_bury_deck_top(state, card, 1)
 
@@ -3031,6 +3189,8 @@ _handler40('MASS_SACRIFICE', on_revealed=_mass_sacrifice_reveal)
 
 # RELIC_HIVE 以血布道 被动: 友方攻击时,生成1信徒 (每段触发)
 def _relic_hive_event(state, card, payload):
+	if payload.get('self') and not SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
+		return
 	if payload['attacker'].owner == card.owner:
 		verb_spawn_believer(state, card.owner, 1, source=card)
 
@@ -3041,6 +3201,8 @@ _handler40('RELIC_HIVE',
 
 # RELIC_ATTACK_HEX 饲咒 被动: 友方攻击时,强化1敌方诅咒 (每段触发)
 def _relic_attack_hex_event(state, card, payload):
+	if payload.get('self') and not SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
+		return
 	if payload['attacker'].owner == card.owner:
 		verb_enhance_enemy_curse(state, card, 1)
 
@@ -3171,7 +3333,7 @@ def coverage_report_40():
 	missing = sorted(set(CARD_POOL_40) - set(HANDLERS_40) - LEDGERED_40
 					 - flagged)
 	extra = sorted((set(HANDLERS_40) | LEDGERED_40) - set(CARD_POOL_40)
-				   - {'JU_ON', 'RIFT'})
+				   - {'JU_ON', 'RIFT', FATIGUE_TOKEN_CID})
 	return missing, extra
 
 
@@ -3224,6 +3386,10 @@ def run_combat_40(state, rng=None, max_rounds=MAX_ROUNDS_40,
 	"""Full combat driver: rounds of reveal -> resolve -> settle until a side
 	dies (HP-capped runs) or the combat ends as a FORCED DRAW because a
 	budget cap tripped (CombatBudgetGuard parity: no winner, HP untouched).
+	Death is checked after EVERY reveal (A15: CombatManager.RevealCards
+	confirms HP before the next reveal), so the rest of a round is never
+	revealed once a side hits 0. The engine's opening Start Card reveal
+	(counted; its effect is the first shuffle) is mirrored before the loop.
 	max_rounds <= 0 disables the round cap (loop until a death or another
 	cap ends the combat). Returns the state."""
 	if rng is not None:
@@ -3234,9 +3400,18 @@ def run_combat_40(state, rng=None, max_rounds=MAX_ROUNDS_40,
 	state.max_total_reveals = max_reveals
 	state.max_reveals_per_round = max_reveals_per_round
 	place_passives_40(state)
-	died = False
-	pass_num = 0
-	while max_rounds <= 0 or pass_num < max_rounds:
+	# Engine opening: the Start Card sits on top of the assembled deck, so it
+	# is the combat's first reveal — counted like any other reveal
+	# (RevealNextCardCore) — and its container runs the opening shuffle at
+	# the top of the loop. At round index 0 only the total cap can trip.
+	state.total_reveals += 1
+	check_fatigue_by_reveals_40(state)
+	if (state.max_total_reveals > 0
+			and state.total_reveals >= state.max_total_reveals):
+		state.forced_draw = 'total_reveals'
+		state.round_force_clear = True
+		return state
+	while True:
 		shuffle_round_40(state, state.rng)
 		while True:
 			card = reveal_top_40(state)
@@ -3250,32 +3425,32 @@ def run_combat_40(state, rng=None, max_rounds=MAX_ROUNDS_40,
 			# to the bottom is NOT a burial (A1): deathrattles only fire when
 			# an effect buries the card.
 			settle_revealed_to_bottom_40(state, card)
-		if state.forced_draw == 'blowout':
-			return state
-		a, b = state.hp['A'], state.hp['B']
-		if (a is not None and a <= 0) or (b is not None and b <= 0):
-			died = True
-			break
-		# The Start Card is revealed through the same path (RevealNextCardCore
-		# counts every reveal before NotifyReveal), so the round boundary is
-		# one more reveal for the total cap, and a drained deck keeps revealing
-		# one Start Card per round. The round cap cannot trip here: the loop
-		# bound keeps the engine round index below max_rounds.
+			if state.forced_draw == 'blowout':
+				return state   # raised inside this reveal's cascade
+			# Engine parity (A15): RevealCards confirms HP before the next
+			# reveal - a side at 0 ends the combat at once and the rest of
+			# the round is never revealed. Both sides at 0 after the same
+			# cascade is a natural draw (winner_of_40).
+			a, b = state.hp['A'], state.hp['B']
+			if (a is not None and a <= 0) or (b is not None and b <= 0):
+				return state
+		# The round's Start Card is revealed through the same path
+		# (RevealNextCardCore counts every reveal before NotifyReveal): one
+		# more reveal for the total cap, and — on a drained deck, which keeps
+		# revealing one Start Card per round — the reveal where round
+		# max_rounds trips. A round that still has cards trips the round cap
+		# earlier, on its first real reveal inside reveal_top_40, so a combat
+		# that runs out of rounds is always a forced draw, never decided by
+		# comparing HP.
 		state.total_reveals += 1
-		if (state.max_total_reveals > 0
-				and state.total_reveals >= state.max_total_reveals):
-			state.forced_draw = 'total_reveals'
+		check_fatigue_by_reveals_40(state)
+		round_cap = (state.max_rounds > 0
+					 and state.round_num >= state.max_rounds)
+		if round_cap or (state.max_total_reveals > 0
+						and state.total_reveals >= state.max_total_reveals):
+			state.forced_draw = 'rounds' if round_cap else 'total_reveals'
 			state.round_force_clear = True
 			return state
-		pass_num += 1
-	if not died and state.forced_draw is None and max_rounds > 0:
-		# Engine parity: maxRounds trips on the first reveal of round index
-		# max_rounds (a real card, or the Start Card of a drained deck) before
-		# any effect runs, so a combat that runs out of rounds is always a
-		# forced draw — never decided by comparing HP.
-		state.forced_draw = 'rounds'
-		state.round_force_clear = True
-	return state
 
 
 def selftest_combat_40():
@@ -3396,9 +3571,11 @@ class CombatStats:
 		# 2026-12-06 fidelity fix): converted hits deal NO HP loss, so Unity
 		# never reaches RecordDamage — keep them out of the damage and
 		# max-hit ledgers. The action itself still happened: attack_events
-		# counts it and per-segment reactions still fire.
-		if self.state.passive_flags.get('blood_pact', {}).get(
-				attacker.owner, 0):
+		# counts it and per-segment reactions still fire. Self-attacks are
+		# never converted (A18), so they keep their ledger entry even under
+		# blood pact.
+		if not p.get('self') and self.state.passive_flags.get(
+				'blood_pact', {}).get(attacker.owner, 0):
 			return
 		self.dmg[attacker.cid] = self.dmg[attacker.cid] + p['total']
 		if p['total'] > self.max_attack:
@@ -3551,19 +3728,22 @@ def selftest_sanity_40():
 	print('[sim6] sanity conservation: 30/30 combats balanced')
 
 	# 2) Empty basis: start card only -> no attacks, no HP change. The engine
-	# still reveals the Start Card once per round (RevealNextCardCore counts
-	# it), so a drained deck ends as a round-cap forced draw with both sides
-	# alive — never by comparing HP.
+	# reveals the Start Card once per round (RevealNextCardCore counts it),
+	# starting with the opening reveal before round 1, so a drained deck ends
+	# as a round-cap forced draw with both sides alive — never by comparing
+	# HP. max_rounds 3: opening + 3 round-boundary Start Cards = 4 reveals.
 	state = setup_combat_40([], [], hp_max=25)
 	run_combat_40(state, rng, max_rounds=3)
 	assert state.divergence is None
 	assert state.bus.fired['attack'] == 0
 	assert state.hp == {'A': 25, 'B': 25}
 	assert state.forced_draw == 'rounds', state.forced_draw
-	assert state.total_reveals == 3, state.total_reveals
+	assert state.round_num == 3, state.round_num
+	assert state.total_reveals == 4, state.total_reveals
 	assert winner_of_40(state) is None
 	print('[sim6] sanity empty basis: no-card combat is inert, then a '
-		'round-cap forced draw (3 Start Card reveals)')
+		'round-cap forced draw (opening + 3 round-boundary Start Card '
+		'reveals)')
 
 	# 3) 12xX pressure decks: every handler cid must stay bounded.
 	for cid in sorted(HANDLERS_40):
@@ -3604,27 +3784,28 @@ def selftest_sanity_40():
 	state.bus.subscribe('round_start',
 						lambda p: fired_at_round_start.append(
 							state.bus.fired['revealed']))
-	run_combat_40(state, rng5, max_rounds=2, max_reveals_per_round=3)
-	# 24 real reveals + the two rounds' Start Card reveals.
-	assert state.round_num == 2 and state.total_reveals == 26, \
+	run_combat_40(state, rng5, max_rounds=3, max_reveals_per_round=3)
+	# 2 x 24 real reveals + the opening and two round-boundary Start Card
+	# reveals (28); round 3's first reveal is where the round cap (3) trips.
+	assert state.round_num == 3 and state.total_reveals == 28, \
 		(state.round_num, state.total_reveals)
 	assert state.forced_draw == 'rounds', state.forced_draw
 	assert state.divergence is None, state.divergence
-	assert fired_at_round_start[0] == 0 and len(fired_at_round_start) == 2, \
+	assert fired_at_round_start[0] == 0 and len(fired_at_round_start) == 3, \
 		fired_at_round_start
 	fired_r1 = fired_at_round_start[1] - fired_at_round_start[0]
-	fired_r2 = state.bus.fired['revealed'] - fired_at_round_start[1]
+	fired_r2 = fired_at_round_start[2] - fired_at_round_start[1]
 	# Engine formula (increment, then NotifyReveal checks >= cap): the cap-th
 	# card itself is skipped, so cap 3 fires at most 3 (exactly 2) per round.
 	assert fired_r1 <= 3 and fired_r2 <= 3, f'{fired_r1}/{fired_r2}'
 	assert fired_r1 == 2 and fired_r2 == 2, \
 		f'effects must resume next round: {fired_r1}/{fired_r2}'
 	print('[sim6] sanity budget per-round cap PASS: <=3 effects/round '
-		  '(2 fired, cap-th skipped), 24 reveals popped+settled, '
+		  '(2 fired, cap-th skipped), 24 reveals popped+settled per round, '
 		  'resume next round')
 
 	# 6) Total reveal cap (CombatBudgetGuard.maxTotalReveals): the combat
-	# force-concludes as a draw — the tripping card gets no effect (4 fired
+	# force-concludes as a draw — the tripping card gets no effect (3 fired
 	# for 5 reveals), no HP touched, no divergence, no winner.
 	deck_a = [build_card40('TWIN_STRIKER', 'A') for _ in range(6)]
 	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(6)]
@@ -3633,37 +3814,51 @@ def selftest_sanity_40():
 	assert state.forced_draw == 'total_reveals', state.forced_draw
 	assert state.divergence is None, state.divergence
 	assert state.total_reveals == 5, state.total_reveals
-	assert state.bus.fired['revealed'] == 4, state.bus.fired['revealed']
+	assert state.bus.fired['revealed'] == 3, state.bus.fired['revealed']
 	assert winner_of_40(state) is None
 	print('[sim6] sanity budget total cap PASS: draw at 5 reveals, '
-		'4 effects fired, no winner')
-	# The Start Card reveal counts toward the total cap too: with one striker
-	# per side a round is 2 real reveals + 1 Start Card reveal, so cap 3 trips
+		  '3 effects fired, no winner')
+	# Every Start Card reveal counts, beginning with the opening one (the
+	# Start Card is on top of the assembled deck): cap 1 trips before any
+	# card is revealed.
+	state = setup_combat_40(deck_a, deck_b, hp_max=999)
+	run_combat_40(state, rng5, max_reveals=1)
+	assert state.forced_draw == 'total_reveals', state.forced_draw
+	assert state.round_num == 0 and state.total_reveals == 1, \
+		(state.round_num, state.total_reveals)
+	assert state.bus.fired['revealed'] == 0, state.bus.fired['revealed']
+	print('[sim6] sanity budget total cap PASS: opening Start Card reveal '
+		  'counts (cap 1 trips before the first shuffle)')
+	# The round-boundary Start Card reveal counts too: with one striker per
+	# side a round is 2 real reveals + 1 Start Card reveal, so cap 4 trips
 	# on the round boundary (round 1) instead of on round 2's first card.
 	deck_a = [build_card40('TWIN_STRIKER', 'A')]
 	deck_b = [build_card40('TWIN_STRIKER', 'B')]
 	state = setup_combat_40(deck_a, deck_b, hp_max=999)
-	run_combat_40(state, rng5, max_reveals=3)
+	run_combat_40(state, rng5, max_reveals=4)
 	assert state.forced_draw == 'total_reveals', state.forced_draw
 	assert state.round_num == 1, state.round_num
-	assert state.total_reveals == 3, state.total_reveals
+	assert state.total_reveals == 4, state.total_reveals
 	assert state.bus.fired['revealed'] == 2, state.bus.fired['revealed']
 	print('[sim6] sanity budget total cap PASS: Start Card reveal counts '
-		'(cap 3 trips on the round boundary)')
+		  '(cap 4 trips on the round boundary)')
 
-	# 7) Round cap (CombatBudgetGuard.maxRounds, engine round = round_num-1):
-	# exhausting max_rounds with revealable cards left force-concludes as a
-	# draw (the next round's first reveal would trip it).
+	# 7) Round cap (CombatBudgetGuard.maxRounds; roundNumRef during round k
+	# == the sim's round_num): round max_rounds trips on its FIRST reveal,
+	# before any effect of that round runs. Round 1 plays in full (12
+	# effects), then round 2's first reveal force-concludes as a draw.
 	deck_a = [build_card40('TWIN_STRIKER', 'A') for _ in range(6)]
 	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(6)]
 	state = setup_combat_40(deck_a, deck_b, hp_max=999)
 	run_combat_40(state, rng5, max_rounds=2)
 	assert state.forced_draw == 'rounds', state.forced_draw
 	assert state.round_num == 2, state.round_num
+	assert state.total_reveals == 15, state.total_reveals
+	assert state.bus.fired['revealed'] == 12, state.bus.fired['revealed']
 	assert state.divergence is None, state.divergence
 	assert winner_of_40(state) is None
-	print('[sim6] sanity budget round cap PASS: 2-round bound is a draw, '
-		  'no winner')
+	print('[sim6] sanity budget round cap PASS: round 2 first reveal is a '
+		  'draw, no winner')
 
 	# 8) Spawn blowout guard (sim-only, SPAWN_BLOWOUT_40): a SWARM_QUEEN with
 	# its attack pushed past the cap must trip the blowout and return fast
@@ -3689,6 +3884,130 @@ def selftest_sanity_40():
 	assert str(state2.divergence).startswith('blowout'), state2.divergence
 	print('[sim6] sanity budget blowout single-call PASS: 30000-spawn '
 		  'request rejected with []')
+
+	# 9) A15: death is checked after EVERY reveal (CombatManager.RevealCards
+	# confirms HP before the next reveal). With hp_max 1 the first reveal's
+	# x2 attack kills the opposing player, so the round stops after one
+	# reveal and the rest is never revealed.
+	deck_a = [build_card40('TWIN_STRIKER', 'A') for _ in range(6)]
+	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(6)]
+	state = setup_combat_40(deck_a, deck_b, hp_max=1)
+	first_revealed = []
+	state.bus.subscribe('revealed',
+						lambda p: first_revealed.append(p['card'].owner))
+	run_combat_40(state, rng, max_rounds=2)
+	assert state.bus.fired['revealed'] == 1, state.bus.fired['revealed']
+	assert state.round_num == 1, state.round_num
+	assert state.forced_draw is None, state.forced_draw
+	assert len(alive_cards(state)) == 11, len(alive_cards(state))
+	# The winner is the first revealed card's OWNER: its attack killed the
+	# opposing player.
+	assert winner_of_40(state) == first_revealed[0], \
+		(winner_of_40(state), first_revealed)
+	print('[sim6] sanity A15 single death PASS: 1 reveal ends the round, '
+		  f'11 alive, winner {winner_of_40(state)}')
+
+	# 10) A15: both sides at 0 after the SAME reveal cascade is a natural
+	# draw (CombatOutcomeResolver.Resolve). The listener stands for a
+	# "hit back when damaged" reaction and drives the attacker's owner to 0
+	# inside the same cascade.
+	deck_a = [build_card40('TWIN_STRIKER', 'A') for _ in range(6)]
+	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(6)]
+	state = setup_combat_40(deck_a, deck_b, hp_max=1)
+	hit_back_done = []
+
+	def _hit_back(p):
+		if hit_back_done:
+			return
+		hit_back_done.append(p)
+		state.hp[p['attacker'].owner] -= 1
+		state.damage_dealt[p['attacker'].owner] += 1
+	state.bus.subscribe('attack', _hit_back)
+	reveals10 = []
+	state.bus.subscribe('revealed', lambda p: reveals10.append(p['card']))
+	run_combat_40(state, rng, max_rounds=2)
+	assert len(reveals10) == 1, len(reveals10)
+	assert state.hp['A'] <= 0 and state.hp['B'] <= 0, state.hp
+	assert winner_of_40(state) is None, winner_of_40(state)
+	assert conservation_ok_40(state)
+	print('[sim6] sanity A15 natural draw PASS: mutual death inside one '
+		  'cascade is a draw, ledger balanced')
+
+	# 11) A16 reveal-count trigger (CheckFatigueByRevealCount): fires exactly
+	# when total_reveals == threshold, once per combat; the cards land below
+	# the Start Card (enemy's lowest) and wait for the next shuffle. Every
+	# reveal counts, starting with the opening Start Card reveal (reveal #1),
+	# so threshold 3 is the second real card of round 1.
+	deck_a = [build_card40('TWIN_STRIKER', 'A') for _ in range(2)]
+	deck_b = [build_card40('TWIN_STRIKER', 'B') for _ in range(2)]
+	state = setup_combat_40(deck_a, deck_b, hp_max=999)
+	state.fatigue_reveal_threshold = 3
+	state.overtime_round_threshold = 0
+	records = []
+	state.bus.subscribe('revealed', lambda p: records.append(
+		(state.total_reveals, [c.cid for c in state.deck[:2]],
+		 [c.owner for c in state.deck[:2]], state.start_card_index)))
+	stats = CombatStats(state)
+	run_combat_40(state, rng, max_rounds=3)
+	tri = [r for r in records if r[0] == 3]
+	prev = [r for r in records if r[0] == 2]
+	assert len(tri) == 1 and len(prev) == 1, (len(tri), len(prev))
+	assert tri[0][1] == [FATIGUE_TOKEN_CID, FATIGUE_TOKEN_CID], tri[0][1]
+	assert tri[0][2] == ['B', 'A'], tri[0][2]
+	# +3 = the two fatigue inserts below the Start Card + the previous
+	# reveal's own settle (+1: records are taken pre-settle).
+	assert tri[0][3] == prev[0][3] + 3, (tri[0][3], prev[0][3])
+	assert state.fatigue_added == {'A': 1, 'B': 1}, state.fatigue_added
+	assert stats.reveals[FATIGUE_TOKEN_CID] == 2, stats.reveals
+	assert state.forced_draw == 'rounds', state.forced_draw
+	assert state.total_reveals == 14, state.total_reveals
+	# Threshold 0 disables the trigger entirely.
+	state0 = setup_combat_40(deck_a, deck_b, hp_max=999)
+	state0.fatigue_reveal_threshold = 0
+	state0.overtime_round_threshold = 0
+	run_combat_40(state0, rng, max_rounds=2)
+	assert state0.fatigue_added == {'A': 0, 'B': 0}, state0.fatigue_added
+	print('[sim6] sanity A16 reveal-count PASS: fatigue at total_reveals==3 '
+		  '(opening Start Card counted) below the Start Card (B lowest), '
+		  'once per combat, revealed once each next round, threshold 0 inert')
+
+	# 12) A16 round trigger (CheckFatigueNAddFatigue): round k runs at engine
+	# index k (the opening Start Card reveal already ran one increment), so at
+	# the shuffle that opens pass p the engine has just incremented to
+	# p = round_num + 1, and the check is p > threshold. Start Card only,
+	# threshold 1, 5-round cap (4 rounds played): the shuffles read round_num
+	# 0..4 (new index 1..5), so passes 2..5 add one card per side; the cards
+	# pile up and the played passes reveal 1, then 2, then 3 per side.
+	state = setup_combat_40([], [], hp_max=999)
+	state.fatigue_reveal_threshold = 0
+	state.overtime_round_threshold = 1
+	rounds_one = []
+	state.bus.subscribe('round_end',
+						lambda p: rounds_one.append(p['round']))
+	stats = CombatStats(state)
+	run_combat_40(state, rng, max_rounds=5)
+	assert rounds_one == [0, 1, 2, 3, 4], rounds_one
+	assert state.fatigue_added == {'A': 4, 'B': 4}, state.fatigue_added
+	assert stats.reveals[FATIGUE_TOKEN_CID] == 12, stats.reveals
+	assert state.hp == {'A': 993, 'B': 993}, state.hp
+	assert state.forced_draw == 'rounds', state.forced_draw
+	assert conservation_ok_40(state)
+	# Production values on the same empty deck: threshold 5. A 6-round cap
+	# plays rounds 1-5 and reveals no fatigue card (the first ones join for
+	# round 6, whose first reveal is the cap); an 8-round cap plays rounds
+	# 1-7, so round 6 reveals 1 per side and round 7 reveals 2 per side.
+	for max_rounds, added, reveals, hp in ((6, 1, 0, 999), (7, 2, 2, 998),
+										   (8, 3, 6, 996)):
+		state = setup_combat_40([], [], hp_max=999)
+		stats = CombatStats(state)
+		run_combat_40(state, rng, max_rounds=max_rounds)
+		assert state.fatigue_added == {'A': added, 'B': added}, state.fatigue_added
+		assert stats.reveals[FATIGUE_TOKEN_CID] == reveals, stats.reveals
+		assert state.hp == {'A': hp, 'B': hp}, state.hp
+		assert state.forced_draw == 'rounds', state.forced_draw
+	print('[sim6] sanity A16 round PASS: threshold 1 adds at the shuffles '
+		  f'reading round_num 1..4 (saw {rounds_one}); threshold 5 first '
+		  'adds for round 6 (6/7/8-round caps: 0/2/6 fatigue reveals)')
 
 
 def _per_round(counter, rounds):

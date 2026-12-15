@@ -1,27 +1,30 @@
 """ResultStatsDemoV3 dataset capture (v4) — scan, score, pick, emit.
 
 History:
-  2026-12-05  identity-based replay of one sim4 match (seed from its own
-              batch_seed) with per-side CombatStats subclass; featured the
-              22-round revive war. Two sim fidelity gaps were found and
-              post-filtered here (atk<=0 no-op / blood-pact ledger).
-  2026-12-06  sim source FIXED (user ruling 修改代码): resolve_attack_40
-              no-ops the whole action when the attack attribute (self_atk
-              terms) <= 0, and CombatStats excludes blood-pact-converted
-              hits from dmg/max_attack. Consequence: any gate-affected
-              match shifts the shared rng stream, so every downstream
-              match identity (decks + winner + hp) in a batch moves —
-              identity-based replay can no longer find the old target.
-  2026-12-06  this version: scan whole batches under the FIXED sim,
-              capture per-side stats AND per-round HP trajectories for
-              every match, score candidates, and emit the best one as
-              result_stats_demo_match.json. The per-side attack filters
-              are kept as tripwires (they are no-ops under the fixed
-              sim) and still report meta.fidelity_dropped.
+- 2026-12-05: identity-based replay of one sim4 match (seed from its own
+batch_seed) with a per-side CombatStats subclass; featured the 22-round
+revive war. Two sim fidelity gaps were found and post-filtered here
+(atk<=0 no-op / blood-pact ledger).
+- 2026-12-06: sim source FIXED (user ruling 修改代码): resolve_attack_40
+no-ops the whole action when the attack attribute (self_atk terms) <= 0,
+and CombatStats excludes blood-pact-converted hits from dmg/max_attack.
+Consequence: any gate-affected match shifts the shared rng stream, so
+every downstream match identity (decks + winner + hp) in a batch moves —
+identity-based replay can no longer find the old target.
+- 2026-12-06: this version scans whole batches under the FIXED sim,
+captures per-side stats AND per-round HP trajectories for every match,
+scores candidates, and emits the best one as result_stats_demo_match.json.
+The per-side attack filters are kept as tripwires (they are no-ops under
+the fixed sim) and still report meta.fidelity_dropped.
+- 2026-12-14: sim engine-parity step 3 (A15 death per reveal, A16 fatigue,
+A18 self-attacks). The attack payload carries 'self'; self-attacks are
+never converted by blood pact, so the per-side blood-pact tripwire skips
+non-self hits only, same as CombatStats._on_attack. Fatigue reveals of
+SYSTEM_FATIGUE appear in the per-side ledgers like any other card.
 
 Batch-level engine-parity evidence (2026-12-06, curse batch hp25):
-  negative-dmg records 55 -> 0; blood-pact side unique-cid dmg entries 0;
-  unhealthy 8 -> 2; verbs/triggers/combat/sanity selftests all green.
+negative-dmg records 55 -> 0; blood-pact side unique-cid dmg entries 0;
+unhealthy 8 -> 2; verbs/triggers/combat/sanity selftests all green.
 
 Scoring (for a readable demo page): decided by KILL, 18-40 rounds, both
 sides deal damage (>= 20), no RELIC_BLOOD_PACT in either deck (avoids the
@@ -139,8 +142,10 @@ class PerSideStats(sim.CombatStats):
 			self.dropped_nogate += 1
 			return
 		# Tripwire 2 (fixed in sim 2026-12-06): blood-pact hits must not be
-		# counted into the damage ledger anymore.
-		if self._st.passive_flags.get('blood_pact', {}).get(a.owner, 0):
+		# counted into the damage ledger anymore. Self-attacks are never
+		# converted (sim A18, 2026-12-14), so they keep their ledger entry.
+		if not p.get('self') and self._st.passive_flags.get(
+				'blood_pact', {}).get(a.owner, 0):
 			self.dropped_bloodpact += 1
 			return
 		key = (a.cid, a.owner, p['target_owner'])
