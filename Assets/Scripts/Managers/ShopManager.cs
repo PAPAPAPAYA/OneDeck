@@ -401,13 +401,20 @@ public class ShopManager : MonoBehaviour
 		ShopSectionPanels.RefreshIfActive();
 	}
 
+	/// <summary>Per-visit Shop stream seed, shared by EnterShop and the settle exit: Rng.NewRun
+	/// drops the stream and its cold start ignores the -odseed override.</summary>
+	private void InitShopStreamForThisVisit()
+	{
+		int shopSeedOverride = TestManager.Me != null ? TestManager.Me.overrideCombatSeed : 0;
+		Rng.InitShop(Rng.ShopSeedForSession(GetSessionNum(), shopSeedOverride));
+	}
+
 	public void EnterShop()
 	{
 		// Per-visit Shop seed (2026-12-06): the Shop channel is no longer re-seeded at combat
 		// start. Re-seeding here makes Shop N independent of Shop N-1; rerolls continue this
 		// stream. -odseed repros keep per-session variation via hash(override, session).
-		int shopSeedOverride = TestManager.Me != null ? TestManager.Me.overrideCombatSeed : 0;
-		Rng.InitShop(Rng.ShopSeedForSession(GetSessionNum(), shopSeedOverride));
+		InitShopStreamForThisVisit();
 		if (GetSessionNum() == 0) _rarePity.Reset(); // fresh-run safety net; ResetRun also clears
 
 		// Clean up possible residual instances (just in case)
@@ -445,14 +452,25 @@ public class ShopManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Settle-mode exit (plan S1): ResetRun already ran, so regenerate the shelf for the NEW run and
-	/// keep the SAME shop visit (no extra payday, no second EnterShop).
+	/// Settle-mode exit (plan S1): ResetRun already ran, so this is the new run's FIRST shop entry
+	/// in state terms. The visit stays open (no second EnterShop call, no second visit record), so
+	/// the state steps EnterShop runs after a reset must run here, or the new run starts on stale
+	/// values: the per-visit Shop stream, the baseline growth (slot caps + hpMax recompute) and the
+	/// first shop's payday (user ruling 2026-12-15).
 	/// </summary>
 	public void RebuildShelfAfterSettle()
 	{
+		// The scene's shop-enter event offers the new run's starting card ahead of EnterShop; the
+		// exit bypasses that event, so the offer must be made here.
+		StartingCardManager.Me?.TryGiveStartingCard();
+		InitShopStreamForThisVisit();
 		// ResetRun already replaced the deck/slots with their defaults: recompute the utility bonus
 		// from the NEW deck before rolling, and respawn the deck band (cards + empty slots) with it.
 		RefreshUtilityBonus();
+		ApplyBaselineGrowth();
+		RunRecorder.OnShopEnter(purse.value);
+		purse.value += GetCurrentPayday();
+		RunRecorder.OnPayday(purse.value);
 		GenerateShopItems();
 		ApplyBoardDiscount();
 		ShopUXManager.Instance?.InstantiatePlayerDeckPhysCards();

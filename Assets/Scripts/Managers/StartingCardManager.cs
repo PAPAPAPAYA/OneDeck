@@ -18,8 +18,13 @@ namespace DefaultNamespace.Managers
 		
 		private bool _hasGivenStartingCardThisRun;
 
+		/// <summary>The scene instance. The settle-mode exit offers the starting card outside the
+		/// shop-enter event, so it needs a handle that event listeners normally get for free.</summary>
+		public static StartingCardManager Me;
+
 		private void OnEnable()
 		{
+			Me = this;
 			_hasGivenStartingCardThisRun = false;
 		}
 
