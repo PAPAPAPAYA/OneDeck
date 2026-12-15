@@ -132,6 +132,7 @@ public static class BuildConfigValidator
 	{
 		List<string> onSwitches = new List<string>();
 		if (testManager.logCombatFlow) onSwitches.Add("logCombatFlow");
+		if (testManager.logInfinityDetection) onSwitches.Add("logInfinityDetection");
 		if (testManager.logEffectChains) onSwitches.Add("logEffectChains");
 		if (testManager.logAnimationPlayback) onSwitches.Add("logAnimationPlayback");
 		if (testManager.logVisualSync) onSwitches.Add("logVisualSync");
