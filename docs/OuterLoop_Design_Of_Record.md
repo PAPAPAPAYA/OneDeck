@@ -163,18 +163,26 @@ count whatever their results.
 
 ## 7. Deck-Size & Upgrade-Slot Curves (isomorphic)
 
-- **Deck**: granted slots **2** start, +1 at G4 (->3) and G8 (->4); ceiling starts at **10** and rises
-  on the fixed ladder: G4 -> 11, G6 -> 12, G10 -> 13, G20 -> 14. Slot grants and ceiling raises are
-  separate knobs; nothing in this curve is purchasable.
-- **Upgrade slots (utility passives) mirror it exactly** (2026-12-13): `upgradeCap` starts at **2**,
-  +1 at G4 (->3) and G8 (->4); `upgradeCapGrowthPerStep` goes to **0**; `maxUpgradeSlots` rides the
-  same ceiling ladder (G4/G6/G10/G20 -> 11/12/13/14).
-- **Prerequisites**: the starter deck must shrink from 3 cards (3x ZOMBIE) to **2** -
-  3 occupying cards at a 2-slot cap would deadlock the first shop - and the per-session free growth
-  must be zeroed (`deckSizeGrowthPerStep` / `sessionsPerDeckSizeStep`).
-- **Today's engine values (the delta to close, verified 2026-12-13)**: `PlayerDeckSizeRef` start **3**
-  (`valueOg`), `deckSizeGrowthPerStep` **1/session**, `MaxDeckSizeRef` **12**; `PlayerUpgradeCapRef`
-  start **3**, `upgradeCapGrowthPerStep` **1/session**, `MaxUpgradeSlotsRef` **12**.
+- **Rule (user ruling 2026-12-15, supersedes the 2026-12-13 split)** - deck slots and upgrade slots
+  are isomorphic and BOTH curves read `min( base 2 + milestone grants + per-battle growth + meter
+  purchases , ceiling(G) )`.
+  - Milestone grants: +1 at each reached value of the run-shape ladder `runTierStartGames` (G4, G8).
+  - Per-battle growth stays in the engine: +1 per session (`deckSizeGrowthPerStep` /
+    `upgradeCapGrowthPerStep` = 1, one step per session).
+  - Meter purchases stay IN-RUN and purchasable (user ruling 2026-12-15, "计量卡可局内购买"):
+    the deck-slot card and 添龛 keep rolling on the shelf and fill slots up to the tiered ceiling.
+  - Ceiling: the assets' base **10** + 1 per reached value of `PhaseManager.slotCeilingGames`
+    (G4 / G6 / G10 / G20 -> 11 / 12 / 13 / 14). The live ceiling IntSOs (`MaxDeckSizeRef`,
+    `MaxUpgradeSlotsRef`) are rewritten on every shop entry, so every consumer reads the tiered value.
+  - G of the run in play: during the settle-mode visit the run has just ended and `concludedRuns`
+    already advanced, so the concluded run is graded one run back (`PhaseManager.GamesForCurrentRun`,
+    the rule `BattlesForCurrentRun` already uses).
+  - Net effect at a run end versus the old rule (base 3, +1/session, ceiling 12): G1-3 = 6 (was 7);
+    G4-7 = 10 (was 10); G8+ = 14, capped at 12 / 13 / 14 for G8-9 / G10-19 / G20+ (was 13 capped at 12).
+- **Engine values (2026-12-15)**: `PlayerDeckSizeRef` / `PlayerUpgradeCapRef` `valueOg` **2**;
+  `MaxDeckSizeRef` / `MaxUpgradeSlotsRef` `valueOg` **10**; growth 1/session kept.
+  Tests: `SlotGrowthRuleTests` (pure helpers, shop-entry flow, settle visit vs exit, production
+  asset + scene wiring).
 - The ceiling is the unlock axis; filling slots still costs in-run money (meter-card pipeline
   untouched) - non-buyers stay at their granted slots.
 - In-run retuning required when this lands: shop economy absorption, `fatigueRevealThreshold` /
@@ -225,7 +233,7 @@ count whatever their results.
   "starting HP max", in-run card = "this run's HP max" - `IncreaseHpMax` already exists as a card).
 - **Implementation hook**: account upgrades are additive inputs into `UtilityShopBonus.Compute`
   (recomputed from the deck on enter/buy/sell) + `UtilityShopBonusTests` coverage.
-- **Do-NOT list**: deck slots as free gifts (grants/ceiling only, per 7), account-level upgrade-cap
+- **Do-NOT list**: deck slots as free gifts (grants/ceiling only, per 7; amended 2026-12-15: the per-battle free growth stays and the meter cards stay purchasable in-run - Appendix C), account-level upgrade-cap
   value (in-run system, would stack), rarity weights (owned by 5), out-of-run versions of
   UTILITY_TAG_* (owned by the utility pack), cross-run money (per-run economy independence), death-cheats.
 - **Deferred (art-heavy)**: card backs, art variants (pipeline exists), titles, ghost plate decorations.
@@ -406,6 +414,23 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 - Full tables: `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (verbatim history).
 
 ## Appendix C - Decision log (newest first)
+
+**2026-12-15 (slot curves combined; user ruling)**
+1. Deck slots AND upgrade slots read one combined curve: base 2 + milestone grants (G4 / G8, the
+   run-shape ladder) + per-battle growth (KEPT at 1 per session) + meter purchases, clamped to the
+   tiered ceiling. Supersedes item 5 of 2026-12-13 ("free growth zeroed") and the 12-13 §7 split.
+2. Ceiling: asset base 10, +1 at G4 / G6 / G10 / G20 (`PhaseManager.slotCeilingGames`), written on
+   the live ceiling IntSOs at every shop entry. The settle visit grades the concluded run; the
+   settle exit grades the new run.
+3. Starter deck is 2 cards (`PlayerDefaultDeckRef`), so a fresh account opens 02/02 - the same free
+   slots per shop as the old 03/03 on base 3. The starter deck and the base move together
+   (`SlotGrowthRuleTests.Production_DefaultDeckFitsTheSlotsAFreshAccountIsGranted`).
+4. The Do-NOT "deck slots as free gifts" is amended: the per-battle free growth stays in the engine.
+5. Meter cards stay purchasable IN-RUN (user ruling 2026-12-15, "计量卡可局内购买"): the deck-slot
+   card and 添龛 are shop offers as before; the tiered ceiling is what caps them.
+6. The Upgrades panel can draw every granted slot: `ShopUXManager.utilityPanelMaxSlots` 9 -> 14
+   (code default and the GameScene value). The deck band has no such cap - it wraps by `objPerRow`
+   (3), so 13-14 deck slots are a fifth row on the scrolling page.
 
 **2026-12-13 (meta roster final)**
 1. Sink DELETED; every upgrade is in-run (8).

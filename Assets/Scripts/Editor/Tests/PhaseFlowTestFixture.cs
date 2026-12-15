@@ -21,6 +21,7 @@ public abstract class PhaseFlowTestFixture : HeadlessCombatTestFixture
 	protected IntSO SessionNum { get; private set; }
 	protected IntSO Purse { get; private set; }
 	protected IntSO DeckSize { get; private set; }
+	protected IntSO ConcludedRuns { get; private set; }
 
 	[SetUp]
 	public override void SetUp()
@@ -56,6 +57,7 @@ public abstract class PhaseFlowTestFixture : HeadlessCombatTestFixture
 		SessionNum = MakeInt(0);
 		Purse = MakeInt(14);
 		DeckSize = MakeInt(3);
+		ConcludedRuns = MakeInt(0);
 
 		var wins = MakeInt(0);
 		var winCon = MakeInt(6);
@@ -142,6 +144,10 @@ public abstract class PhaseFlowTestFixture : HeadlessCombatTestFixture
 		Phase.upgradeSlotPurchasesRef = upgradeSlotPurchases;
 		Phase.hpMaxPurchaseBonusRef = hpMaxPurchaseBonus;
 		Phase.resultInfoDisplay = InfoDisplayer.playerStatusDisplay;
+		// The slot-growth rule reads the run shape through PhaseManager (user ruling 2026-12-15):
+		// the shop needs the phase link and a concluded-run counter the tests can set.
+		Phase.concludedRuns = ConcludedRuns;
+		Shop.phaseManager = Phase;
 
 		Phase.onEnterShopPhase = new UnityEvent();
 		Phase.onExitShopPhase = new UnityEvent();

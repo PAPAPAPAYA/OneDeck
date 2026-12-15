@@ -11,6 +11,7 @@ public class ShopManager : MonoBehaviour
 	private void Awake()
 	{
 		me = this;
+		if (phaseManager == null) phaseManager = FindFirstObjectByType<PhaseManager>(FindObjectsInactive.Include);
 	}
 	#endregion
 
@@ -34,6 +35,8 @@ public class ShopManager : MonoBehaviour
 	[Header("flow ref")]
 	public GamePhaseSO gamePhaseRef;
 	public IntSO sessionNum;
+	[Tooltip("Run-shape owner (concluded runs / milestone ladders). Null keeps the legacy uncapped-by-tier slot formula.")]
+	public PhaseManager phaseManager;
 
 	[Header("player ref")]
 	public DeckSO playerDeckRef;
@@ -659,24 +662,38 @@ public class ShopManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Applies baseline growth at shop entry: deckSize formula (deckSizeOg + per-session +
-	/// purchases, clamped to the static maxDeckSize ceiling) and the hpMax recompute.
+	/// Applies baseline growth at shop entry: deckSize formula (deckSizeOg + milestone grant +
+	/// per-session + purchases, clamped to the tiered maxDeckSize ceiling) and the hpMax recompute.
+	/// Without a wired phaseManager the legacy formula and ceilings are kept exactly.
 	/// </summary>
 	private void ApplyBaselineGrowth()
 	{
 		int session = GetSessionNum();
+		int grantBonus = phaseManager != null ? phaseManager.SlotGrantBonus() : 0;
+		int ceilingBonus = phaseManager != null ? phaseManager.SlotCeilingBonus() : 0;
 		if (deckSize != null)
 		{
+			if (phaseManager != null && maxDeckSize != null)
+			{
+				// The tiered ceiling must land on the LIVE IntSO: every consumer (meter-card
+				// gates, DeckSizeIncreaseEffect / UpgradeCapIncreaseEffect clamps, board
+				// generation) reads max*.value, never the formula argument (user ruling 2026-12-15).
+				maxDeckSize.value = maxDeckSize.valueOg + ceilingBonus;
+			}
 			int purchases = deckSlotPurchasesRef != null ? deckSlotPurchasesRef.value : 0;
 			int ceiling = maxDeckSize != null ? maxDeckSize.value : 16;
-			deckSize.value = UtilityShopBonus.ComputeDeckSize(deckSize.valueOg, session, deckSizeGrowthPerStep, sessionsPerDeckSizeStep, purchases, ceiling);
+			deckSize.value = UtilityShopBonus.ComputeDeckSize(deckSize.valueOg, session, deckSizeGrowthPerStep, sessionsPerDeckSizeStep, purchases, ceiling, grantBonus);
 			ShopUXManager.Instance?.SpawnAdditionalEmptySpaces();
 		}
 		if (upgradeCap != null)
 		{
+			if (phaseManager != null && maxUpgradeSlots != null)
+			{
+				maxUpgradeSlots.value = maxUpgradeSlots.valueOg + ceilingBonus;
+			}
 			int upgradePurchases = upgradeSlotPurchasesRef != null ? upgradeSlotPurchasesRef.value : 0;
 			int upgradeCeiling = maxUpgradeSlots != null ? maxUpgradeSlots.value : 16;
-			upgradeCap.value = UtilityShopBonus.ComputeUpgradeCap(upgradeCap.valueOg, session, upgradeCapGrowthPerStep, sessionsPerUpgradeCapStep, upgradePurchases, upgradeCeiling);
+			upgradeCap.value = UtilityShopBonus.ComputeUpgradeCap(upgradeCap.valueOg, session, upgradeCapGrowthPerStep, sessionsPerUpgradeCapStep, upgradePurchases, upgradeCeiling, grantBonus);
 		}
 		ApplyHpMaxFromDeck();
 	}

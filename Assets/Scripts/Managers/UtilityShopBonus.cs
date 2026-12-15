@@ -275,9 +275,26 @@ public static class UtilityShopBonus
 		return hpMaxOg + StepGrowth(sessionNum, hpMaxGrowthPerStep, sessionsPerHpMaxStep) + (bonus != null ? bonus.hpMaxBonus : 0) + Mathf.Max(0, purchaseBonus) + Mathf.Max(0, metaHpBonus);
 	}
 
-	public static int ComputeDeckSize(int deckSizeOg, int sessionNum, int deckSizeGrowthPerStep, int sessionsPerDeckSizeStep, int slotPurchases, int ceiling)
+	/// <summary>
+	/// How many ladder thresholds the milestone counter G has reached (each reached value
+	/// contributes +1). Null or empty ladder = 0. Shared by the slot-grant ladder
+	/// (runTierStartGames) and the slot-ceiling ladder (slotCeilingGames) - user ruling 2026-12-15.
+	/// </summary>
+	public static int MilestoneBonus(int concludedRuns, int[] tierStartGames)
 	{
-		int value = deckSizeOg + StepGrowth(sessionNum, deckSizeGrowthPerStep, sessionsPerDeckSizeStep) + Mathf.Max(0, slotPurchases);
+		if (tierStartGames == null || tierStartGames.Length == 0) return 0;
+		int g = Mathf.Max(0, concludedRuns);
+		int reached = 0;
+		foreach (int threshold in tierStartGames)
+		{
+			if (threshold <= g) reached++;
+		}
+		return reached;
+	}
+
+	public static int ComputeDeckSize(int deckSizeOg, int sessionNum, int deckSizeGrowthPerStep, int sessionsPerDeckSizeStep, int slotPurchases, int ceiling, int milestoneBonus = 0)
+	{
+		int value = deckSizeOg + StepGrowth(sessionNum, deckSizeGrowthPerStep, sessionsPerDeckSizeStep) + Mathf.Max(0, slotPurchases) + Mathf.Max(0, milestoneBonus);
 		return Mathf.Clamp(value, 1, Mathf.Max(1, ceiling));
 	}
 
@@ -290,9 +307,9 @@ public static class UtilityShopBonus
 	/// Upgrade-slot cap recompute at shop entry: identical capped-growth math as the deck
 	/// size (plans/plan-upgrade-slot-cap-2026-09-30.md). Thin alias keeps call sites readable.
 	/// </summary>
-	public static int ComputeUpgradeCap(int upgradeCapOg, int sessionNum, int upgradeCapGrowthPerStep, int sessionsPerUpgradeCapStep, int slotPurchases, int ceiling)
+	public static int ComputeUpgradeCap(int upgradeCapOg, int sessionNum, int upgradeCapGrowthPerStep, int sessionsPerUpgradeCapStep, int slotPurchases, int ceiling, int milestoneBonus = 0)
 	{
-		return ComputeDeckSize(upgradeCapOg, sessionNum, upgradeCapGrowthPerStep, sessionsPerUpgradeCapStep, slotPurchases, ceiling);
+		return ComputeDeckSize(upgradeCapOg, sessionNum, upgradeCapGrowthPerStep, sessionsPerUpgradeCapStep, slotPurchases, ceiling, milestoneBonus);
 	}
 
 	/// <summary>

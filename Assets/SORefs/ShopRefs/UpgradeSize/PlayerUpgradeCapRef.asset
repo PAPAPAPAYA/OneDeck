@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a3b874ada8e4469ea42cee10707255e4, type: 3}
   m_Name: PlayerUpgradeCapRef
   m_EditorClassIdentifier: Assembly-CSharp::IntSO
-  value: 3
-  valueOg: 3
+  value: 2
+  valueOg: 2
   resetOnStart: 1
   description: 'player upgrade-slot cap (utility passive limit): upgradeCapOg + per-session
     growth + upgrade-slot meter purchases, clamped to MaxUpgradeSlotsRef'

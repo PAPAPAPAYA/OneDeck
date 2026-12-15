@@ -70,8 +70,19 @@ public class ShopUXManager : MonoBehaviour
 	public float utilityPanelYOffset = 4.5f;
 	[Tooltip("Uniform scale multiplier for utility cards inside the panel (1 = full size, deck-panel parity). Applied on spawn and on buy.")]
 	public float utilityPanelCardScale = 1f;
-	[Tooltip("Maximum recessed utility-panel frames drawn (visible capacity: 3 cols x 3 rows = 9). Frames = min(upgradeCap, this); the N/M counter still reads the true cap.")]
-	public int utilityPanelMaxSlots = 9;
+	// VISUAL-FIX(2026-12-15): granted upgrade slots above 9 were not drawn - the N/M counter
+	// could read 11/12 while the panel showed 9 frames.
+	//   Cause:    utilityPanelMaxSlots (9, the 3x3 visible capacity of the 09-30 panel) stayed
+	//             below the ceilings the slot rule reaches from G8 on (12-14); frames =
+	//             min(upgradeCap, this).
+	//   Affects:  ShopUXManager.utilityPanelMaxSlots (code default + the GameScene value)
+	//   Regress:  shop visit with upgradeCap > 9 (G8+ account, or a raised cap through 添龛): the
+	//             Upgrades panel draws one frame per granted slot (5 rows at 14) and the counter
+	//             agrees with the frame count; with upgradeCap <= 9 nothing changes. The deck
+	//             band has no such cap: it wraps by objPerRow (13-14 slots = 5 rows).
+	//   Related:  plans/plan-settle-mode-left-column-2026-12-14.md (R19), SlotGrowthRuleTests
+	[Tooltip("Maximum recessed utility-panel frames drawn. Frames = min(upgradeCap, this); the N/M counter still reads the true cap. Must cover the highest ceiling of the slot rule (base 10 + the 4-rung ladder = 14).")]
+	public int utilityPanelMaxSlots = 14;
 
 	[Header("Utility Roll Feedback")]
 	[Tooltip("Master switch for the shop roll-feedback animations (plans/plan-utility-panel-topright-2026-12-05.md step 2): hit = emphasize, miss = combat-style custom shake, staggered per card.")]

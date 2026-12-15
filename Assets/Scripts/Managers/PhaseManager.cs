@@ -25,6 +25,8 @@ public class PhaseManager : MonoBehaviour
 	public int[] runWinTargets = { 2, 4, 6 };
 	[Tooltip("Game counts where tier 2 and tier 3 begin.")]
 	public int[] runTierStartGames = { 4, 8 };
+	[Tooltip("Deck-size / upgrade-cap ceilings rise by 1 at each of these G values, on top of the assets' base (user ruling 2026-12-15).")]
+	public int[] slotCeilingGames = { 4, 6, 10, 20 };
 	[Tooltip("Concluded runs so far (the milestone counter G). resetOnStart must stay OFF.")]
 	public IntSO concludedRuns;
 
@@ -96,6 +98,25 @@ public class PhaseManager : MonoBehaviour
 		int g = ConcludedRuns;
 		if (_isRunEnded && g > 0) g--;
 		return BattlesForTier(TierForConcludedRuns(g));
+	}
+	/// <summary>G of the run in play. During the settle-mode visit the run has just ended and
+	/// concludedRuns already advanced, so step back one run - the same rule BattlesForCurrentRun
+	/// uses - so the slot curves grade the concluded run, not the next one.</summary>
+	public int GamesForCurrentRun()
+	{
+		int g = ConcludedRuns;
+		if (_isRunEnded && g > 0) g--;
+		return g;
+	}
+	/// <summary>+1 per reached run-shape threshold ({4, 8}) - the slot-grant ladder.</summary>
+	public int SlotGrantBonus()
+	{
+		return UtilityShopBonus.MilestoneBonus(GamesForCurrentRun(), runTierStartGames);
+	}
+	/// <summary>+1 per reached ceiling threshold ({4, 6, 10, 20}) on top of the assets' base.</summary>
+	public int SlotCeilingBonus()
+	{
+		return UtilityShopBonus.MilestoneBonus(GamesForCurrentRun(), slotCeilingGames);
 	}
 
 	#region Enter/Exit Events

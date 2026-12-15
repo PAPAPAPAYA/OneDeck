@@ -936,6 +936,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   gamePhaseRef: {fileID: 11400000, guid: f86e9b513a858df44b0bf6df49578410, type: 2}
   sessionNum: {fileID: 11400000, guid: ddc84abce9dd11346a80cbe0a1d66751, type: 2}
+  phaseManager: {fileID: 0}
   playerDeckRef: {fileID: 11400000, guid: 1848b5e0c0f17294083067ba8feb5f94, type: 2}
   deckSize: {fileID: 11400000, guid: 5d8206d31569a6444abf0be2c2b14e7a, type: 2}
   maxDeckSize: {fileID: 11400000, guid: 1b23377a77881764ca4c963cab7b2c33, type: 2}
@@ -2542,7 +2543,7 @@ MonoBehaviour:
   utilityPanelXOffset: 2.9
   utilityPanelYOffset: 4.5
   utilityPanelCardScale: 1
-  utilityPanelMaxSlots: 9
+  utilityPanelMaxSlots: 14
   utilityRollFeedbackEnabled: 1
   emphasizeScale: 1.2
   emphasizeHalfDuration: 0.25
@@ -10077,6 +10078,7 @@ MonoBehaviour:
   runBattles: 04000000070000000a000000
   runWinTargets: 020000000400000006000000
   runTierStartGames: 0400000008000000
+  slotCeilingGames: 04000000060000000a00000014000000
   concludedRuns: {fileID: 11400000, guid: 25c866c40b174c98a5ab136c16ec27a3, type: 2}
   metaConfig: {fileID: 11400000, guid: 8a64bb80fc3c11f4cb6f6c9620ab7ac6, type: 2}
   playerStatusRef: {fileID: 11400000, guid: 84acef08f82913949bdb9d8c11a8c317, type: 2}
