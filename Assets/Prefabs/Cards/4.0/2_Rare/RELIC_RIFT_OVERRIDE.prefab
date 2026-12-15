@@ -80,6 +80,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ValueSetterEffect
   targetIntSO: {fileID: 11400000, guid: 2bc8c6bff6aa549408354c6334d4494a, type: 2}
+  enemySideIntSO: {fileID: 11400000, guid: c5f9224af6f2d194c8c045209503b109, type: 2}
   value: 1
 --- !u!1 &7565803387686092202
 GameObject:

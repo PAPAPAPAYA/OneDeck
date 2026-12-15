@@ -234,6 +234,135 @@ public class EffectScript : MonoBehaviour
 		return true;
 	}
 
+	// Shared curse-strengthening core for CurseEffect components and AttackEffect's blood-pact
+	// conversion (attack cards carry no CurseEffect of their own; the config comes from GameEventStorage).
+	protected void EnhanceEnemyCurseWithConfig(StringSO curseCardTypeID, GameObject curseCardPrefab,
+		ParticleSystem particlePrefab, float particleYOffset, int attackAmount)
+	{
+		if (curseCardTypeID == null || string.IsNullOrEmpty(curseCardTypeID.value)) return;
+		if (attackAmount <= 0) return;
+
+		CardScript targetCard = FindCardWithTypeID(curseCardTypeID.value, myCardScript.theirStatusRef);
+		bool isNewlyCreated = false;
+		if (targetCard == null)
+		{
+			if (curseCardPrefab == null) return;
+			targetCard = CreateCurseCardForSide(curseCardPrefab, myCardScript.theirStatusRef);
+			isNewlyCreated = true;
+		}
+		if (targetCard != null)
+		{
+			ApplyAttackToCardWithProjectileCore(targetCard, attackAmount, isNewlyCreated, particlePrefab, particleYOffset);
+		}
+	}
+
+	protected CardScript FindCardWithTypeID(string typeID, PlayerStatusSO side)
+	{
+		if (combatManager == null || myCardScript == null) return null;
+		foreach (var card in combatManager.combinedDeckZone)
+		{
+			var cardScript = card != null ? card.GetComponent<CardScript>() : null;
+			if (cardScript == null) continue;
+			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) continue;
+			if (cardScript.myStatusRef == side && cardScript.cardTypeID == typeID)
+			{
+				return cardScript;
+			}
+		}
+
+		if (combatManager.revealZone != null)
+		{
+			var revealCardScript = combatManager.revealZone.GetComponent<CardScript>();
+			if (revealCardScript != null &&
+			    !CombatManager.ShouldSkipEffectProcessing(revealCardScript) &&
+			    revealCardScript.myStatusRef == side &&
+			    revealCardScript.cardTypeID == typeID)
+			{
+				return revealCardScript;
+			}
+		}
+		return null;
+	}
+
+	protected CardScript CreateCurseCardForSide(GameObject cardToCreate, PlayerStatusSO targetSide)
+	{
+		CombatFuncs.me.AddCard_TargetSpecific(cardToCreate, targetSide, myCardScript);
+		if (combatManager.combinedDeckZone.Count > 0)
+		{
+			var newCard = combatManager.combinedDeckZone[0];
+			var newCardScript = newCard.GetComponent<CardScript>();
+			bool isEnemySide = targetSide == myCardScript.theirStatusRef;
+			string sideOpenTag = isEnemySide ? GameColorPalette.Me.enemy.OpenTag : GameColorPalette.Me.friendly.OpenTag;
+			string sideWord = isEnemySide ? "敌方" : "友方";
+			AppendLog(
+				"// " + GetMyCardOwnerPrefix() +
+				"<color=" + GetMyCardOwnerColor() + ">" + myCard.name + "</color>]诅咒并创建了" +
+				sideOpenTag + sideWord + "</color>[" + sideOpenTag + newCard.name + "</color>]");
+			return newCardScript;
+		}
+		return null;
+	}
+
+	protected bool ApplyAttackToCardWithProjectileCore(CardScript targetCard, int amount, bool isNewlyCreated,
+		ParticleSystem particlePrefab, float particleYOffset)
+	{
+		if (targetCard == null || amount <= 0) return false;
+		if (!ApplyAttackCore(targetCard, amount, particlePrefab, particleYOffset)) return false;
+
+		if (targetCard.cardTypeID == GameEventStorage.me?.curseCardTypeID?.value)
+		{
+			if (targetCard.myStatusRef == combatManager.enemyPlayerStatusRef)
+			{
+				GameEventStorage.me?.onEnemyCurseCardGainedAttack?.RaiseOwner();
+			}
+			else
+			{
+				GameEventStorage.me?.onEnemyCurseCardGainedAttack?.RaiseOpponent();
+			}
+		}
+
+		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
+		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
+		if (recorder != null)
+		{
+			if (isNewlyCreated)
+			{
+				int deckIndex = CombatManager.Me != null ? CombatManager.Me.combinedDeckZone.IndexOf(targetCard.gameObject) : -1;
+				if (deckIndex < 0) deckIndex = 0;
+
+				recorder.animationRequests.Add(new AnimationRequest
+				{
+					type = AnimationRequestType.MoveToPopUpPosition,
+					targetCard = targetCard.gameObject,
+					targetIndex = deckIndex
+				});
+			}
+			else
+			{
+				recorder.animationRequests.Add(new AnimationRequest
+				{
+					type = AnimationRequestType.PopUp,
+					targetCard = targetCard.gameObject
+				});
+			}
+
+			recorder.animationRequests.Add(new AnimationRequest
+			{
+				type = AnimationRequestType.StatusEffectProjectile,
+				attackerCard = myCard,
+				targetCard = targetCard.gameObject,
+				projectileCount = amount
+			});
+
+			recorder.animationRequests.Add(new AnimationRequest
+			{
+				type = AnimationRequestType.SlotIn,
+				targetCard = targetCard.gameObject
+			});
+		}
+		return true;
+	}
+
 	protected void LogAttackGiven(CardScript targetCardScript, int amount)
 	{
 		string targetCardOwnerString = GetCardOwnerPrefix(targetCardScript.myStatusRef);

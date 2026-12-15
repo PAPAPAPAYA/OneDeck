@@ -204,9 +204,9 @@ public class CardScript : MonoBehaviour
 	}
 
 	/// <summary>
-	/// RELIC_GRAVE_CURSE override: -1 when not applicable, otherwise the graveyard friendly
-	/// card count (index below the start card, all friendly cards — creatures and non-creatures).
-	/// Applies when this card is an ENEMY-side curse card + the OWNER side's override flag is armed.
+	/// RELIC_GRAVE_CURSE override: -1 when not applicable, otherwise the armed side's graveyard
+	/// card count (index below the start card, all cards — creatures and non-creatures).
+	/// A side's flag arms the override for the OPPOSITE side's curse card.
 	/// </summary>
 	private int GetCurseAttackOverride()
 	{
@@ -216,11 +216,15 @@ public class CardScript : MonoBehaviour
 		var storage = GameEventStorage.me;
 		if (storage == null || storage.curseCardTypeID == null || string.IsNullOrEmpty(storage.curseCardTypeID.value)) return -1;
 		if (cardTypeID != storage.curseCardTypeID.value) return -1;
-		// This card is hostile to the OWNER side (the side whose passive is on the board);
-		// the owner side's flag arms the override for cards owned by the OTHER side.
-		if (myStatusRef == cm.ownerPlayerStatusRef) return -1;
-		var flag = tracker.curseAttackOverrideOwnerThisRoundRef;
-		if (flag == null || flag.value <= 0) return -1;
+		if (myStatusRef == cm.ownerPlayerStatusRef)
+		{
+			if (cm.enemyPlayerStatusRef == null) return -1;
+			var enemyFlag = tracker.curseAttackOverrideEnemyThisRoundRef;
+			if (enemyFlag == null || enemyFlag.value <= 0) return -1;
+			return CountGraveyardCardsOf(cm.enemyPlayerStatusRef);
+		}
+		var ownerFlag = tracker.curseAttackOverrideOwnerThisRoundRef;
+		if (ownerFlag == null || ownerFlag.value <= 0) return -1;
 		return CountGraveyardCardsOf(cm.ownerPlayerStatusRef);
 	}
 

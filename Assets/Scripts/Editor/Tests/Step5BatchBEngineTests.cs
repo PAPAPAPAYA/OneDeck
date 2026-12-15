@@ -525,6 +525,28 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
+	public void GraveCurse_EnemyOwnedOverride_SetsOwnerCurseAttackFromEnemyGraveyard()
+	{
+		GameEventStorage.curseCardTypeID.value = "JU_ON";
+		var startCard = CreateCard(true, "StartCard");
+		startCard.GetComponent<CardScript>().isStartCard = true;
+		AddCard(false, "E1", "A", 0, false);
+		AddCard(false, "E2", "B", 0, false);
+		CombatManager.combinedDeckZone.Add(startCard);
+		var ownerCurse = CreateCard(true, "OwnerCurse", "JU_ON");
+		ownerCurse.GetComponent<CardScript>().attackGrowth = 4;
+		CombatManager.combinedDeckZone.Add(ownerCurse);
+
+		ValueTrackerManager.curseAttackOverrideEnemyThisRoundRef.value = 1;
+		Assert.AreEqual(2, ownerCurse.GetComponent<CardScript>().GetAttack(),
+			"enemy-owned override: owner curse attack = enemy graveyard card count");
+		ValueTrackerManager.curseAttackOverrideEnemyThisRoundRef.value = 0;
+		ValueTrackerManager.curseAttackOverrideOwnerThisRoundRef.value = 1;
+		Assert.AreEqual(4, ownerCurse.GetComponent<CardScript>().GetAttack(),
+			"owner-side flag must not override the owner's own curse");
+	}
+
+	[Test]
 	public void GraveRobber_SnapshotsStrongestEnemyAttack()
 	{
 		var robber = CreateCard(true, "GraveRobber");
@@ -599,9 +621,6 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(juOn);
 
 		var atk = CreateEffect<AttackEffect>(attacker);
-		var curse = CreateEffect<DefaultNamespace.Effects.CurseEffect>(attacker);
-		curse.cardTypeID = GameEventStorage.curseCardTypeID;
-		atk.curseEngine = curse;
 
 		int attackEvents = 0;
 		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
@@ -628,6 +647,69 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		atk.AttackSelf();
 		EffectChainManager.Me.CloseOpenedChain();
 		Assert.AreEqual(97, OwnerStatus.hp, "self-damage unaffected by the pact (3 dmg on own player)");
+	}
+
+	[Test]
+	public void BloodPact_ConvertsEachAttackSegment_AndCreatesMissingEnemyCurseThroughGlobalConfig()
+	{
+		GameEventStorage.curseCardTypeID.value = "JU_ON";
+		Assert.IsNotNull(GameEventStorage.curseCardPrefab, "production GameEventStorage.curseCardPrefab wiring");
+
+		var attacker = CreateCard(true, "MultiAttacker");
+		var cs = attacker.GetComponent<CardScript>();
+		cs.printedAttack = 3;
+		cs.cardType = EnumStorage.CardType.Creature;
+		cs.extraAttackTimes = 1;
+		CombatManager.combinedDeckZone.Add(attacker);
+
+		var atk = CreateEffect<AttackEffect>(attacker);
+		int attackEvents = 0;
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
+
+		ValueTrackerManager.bloodPactOwnerThisRoundRef.value = 1;
+		EffectChainManager.MakeANewEffectRecorder(attacker, atk.gameObject);
+		atk.Attack();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(100, EnemyStatus.hp, "no HP loss under blood pact");
+		Assert.AreEqual(2, attackEvents, "each attack segment raises its own attack event");
+		var enemyCurse = CombatManager.combinedDeckZone.Find(c =>
+			c != null && c.GetComponent<CardScript>() != null &&
+			c.GetComponent<CardScript>().cardTypeID == "JU_ON" &&
+			c.GetComponent<CardScript>().myStatusRef == EnemyStatus);
+		Assert.IsNotNull(enemyCurse, "missing enemy curse is created by the global curse prefab config");
+		Assert.AreEqual(6, enemyCurse.GetComponent<CardScript>().attackGrowth, "3 attack x 2 segments -> 6 curse enhancement");
+	}
+
+	[Test]
+	public void BloodPact_EnemySideFlagConvertsEnemyAttack_AndNonAttackDamageStillApplies()
+	{
+		GameEventStorage.curseCardTypeID.value = "JU_ON";
+		var enemyAttacker = CreateCard(false, "EnemyAttacker");
+		enemyAttacker.GetComponent<CardScript>().printedAttack = 3;
+		enemyAttacker.GetComponent<CardScript>().cardType = EnumStorage.CardType.Creature;
+		var ownerCurse = CreateCard(true, "OwnerCurse", "JU_ON");
+		CombatManager.combinedDeckZone.Add(enemyAttacker);
+		CombatManager.combinedDeckZone.Add(ownerCurse);
+
+		var atk = CreateEffect<AttackEffect>(enemyAttacker);
+		ValueTrackerManager.bloodPactEnemyThisRoundRef.value = 1;
+		EffectChainManager.MakeANewEffectRecorder(enemyAttacker, atk.gameObject);
+		atk.Attack();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(100, OwnerStatus.hp, "enemy attack converted by the enemy-side flag");
+		Assert.AreEqual(3, ownerCurse.GetComponent<CardScript>().attackGrowth, "attacker's enemy curse (owner curse) +3");
+
+		ValueTrackerManager.bloodPactEnemyThisRoundRef.value = 0;
+		var hpAlter = CreateEffect<HPAlterEffect>(enemyAttacker);
+		var baseDmg = CreateScriptableObject<IntSO>();
+		baseDmg.value = 4;
+		hpAlter.baseDmg = baseDmg;
+		EffectChainManager.MakeANewEffectRecorder(enemyAttacker, hpAlter.gameObject);
+		hpAlter.DecreaseTheirHp();
+		EffectChainManager.Me.CloseOpenedChain();
+		Assert.AreEqual(96, OwnerStatus.hp, "non-attack damage is not converted");
 	}
 
 	[Test]

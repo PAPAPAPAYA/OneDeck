@@ -334,4 +334,3 @@ MonoBehaviour:
   damageDisplayKey: 
   dynamicDmgDisplaySource: 0
   dynamicDmgDisplayMultiplyByPower: 0
-  curseEngine: {fileID: 0}

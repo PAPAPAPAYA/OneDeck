@@ -2912,6 +2912,7 @@ MonoBehaviour:
   onFriendlyCardRevived: {fileID: 11400000, guid: 2f147ac1487e415097597cd11eb4d6bd, type: 2}
   onEnemyCardRevived: {fileID: 11400000, guid: ff28e0466cfd49298eb521097f6f26cc, type: 2}
   curseCardTypeID: {fileID: 11400000, guid: 07a2aa375c0142b418e46314e9b2ca22, type: 2}
+  curseCardPrefab: {fileID: 1808145013887896563, guid: 670314465ad32b1469ca4556495e4456, type: 3}
   onEnemyCurseCardRevealed: {fileID: 11400000, guid: 60c44989abfa91a41bcc3e450ac57bc7, type: 2}
   onEnemyCurseCardGotPower: {fileID: 11400000, guid: 67fa492ab00f0c240b7a21e2e75b1d6a, type: 2}
   onEnemyCurseCardGainedAttack: {fileID: 11400000, guid: be90df813ce22ac4288fe1a320b7617d, type: 2}

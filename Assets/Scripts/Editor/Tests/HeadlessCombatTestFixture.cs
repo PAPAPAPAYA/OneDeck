@@ -171,6 +171,8 @@ public abstract class HeadlessCombatTestFixture
 		GameEventStorage.onEnemyCardGainedAttack = CreateScriptableObject<GameEvent>();
 		GameEventStorage.onThisTagResolverAttached = CreateScriptableObject<GameEvent>();
 		GameEventStorage.curseCardTypeID = CreateScriptableObject<StringSO>();
+		GameEventStorage.curseCardPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+			"Assets/Prefabs/Cards/3.0 no cost (current)/_DONT INCLUDE/Token/JU_ON.prefab");
 
 		var ecmObj = CreateGameObject("TestEffectChainManager");
 		EffectChainManager = ecmObj.AddComponent<EffectChainManager>();

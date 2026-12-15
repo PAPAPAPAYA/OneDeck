@@ -401,6 +401,8 @@ public class HeadlessCombatRig : System.IDisposable
 	public void EnableProductionTriggerWiring()
 	{
 		GameEventStorage.curseCardTypeID.value = "JU_ON";
+		GameEventStorage.curseCardPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+			"Assets/Prefabs/Cards/3.0 no cost (current)/_DONT INCLUDE/Token/JU_ON.prefab");
 	}
 
 	public void BridgeAllCards()

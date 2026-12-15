@@ -54,6 +54,8 @@ public class GameEventStorage : MonoBehaviour
 
 	[Header("curse related")]
 	public StringSO curseCardTypeID;
+	[Tooltip("Global curse card prefab for curse enhancements that have no per-card CurseEffect (blood pact conversion)")]
+	public GameObject curseCardPrefab;
 	public GameEvent onEnemyCurseCardRevealed; // Triggered when an enemy curse card is revealed
 	public GameEvent onEnemyCurseCardGotPower; // Triggered when an enemy curse card gains Power
 	public GameEvent onEnemyCurseCardGainedAttack; // Triggered when an enemy curse card gains permanent attack (attack-attribute redesign)

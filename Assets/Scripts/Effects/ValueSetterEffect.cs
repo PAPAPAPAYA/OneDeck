@@ -8,16 +8,27 @@ using UnityEngine;
 /// </summary>
 public class ValueSetterEffect : EffectScript
 {
-	[Tooltip("IntSO to set")]
+	[Tooltip("IntSO to set when the card belongs to the owner (player) side")]
 	public IntSO targetIntSO;
+	[Tooltip("IntSO to set when the card belongs to the enemy side; falls back to targetIntSO when unset")]
+	public IntSO enemySideIntSO;
 	[Tooltip("Value to write")]
 	public int value = 1;
 
 	public void SetIntSO()
 	{
-		if (targetIntSO != null)
+		IntSO target = ResolveTargetIntSO();
+		if (target != null)
 		{
-			targetIntSO.value = value;
+			target.value = value;
 		}
+	}
+
+	private IntSO ResolveTargetIntSO()
+	{
+		if (enemySideIntSO == null || myCardScript == null) return targetIntSO;
+		var cm = combatManager != null ? combatManager : CombatManager.Me;
+		if (cm == null) return targetIntSO;
+		return myCardScript.myStatusRef == cm.ownerPlayerStatusRef ? targetIntSO : enemySideIntSO;
 	}
 }

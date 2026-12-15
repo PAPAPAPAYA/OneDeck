@@ -189,4 +189,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ValueSetterEffect
   targetIntSO: {fileID: 11400000, guid: 8dc53c20f8b89394f94bad2d78760a05, type: 2}
+  enemySideIntSO: {fileID: 11400000, guid: 81f7807c86733844d80f25cd7181e8b9, type: 2}
   value: 1

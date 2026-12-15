@@ -67,9 +67,6 @@ public class AttackEffect : HPAlterEffect
 		}
 	}
 
-	[Tooltip("CurseEffect that receives the blood-pact enhancement (same child GO)")]
-	public DefaultNamespace.Effects.CurseEffect curseEngine;
-
 	private bool BloodPactConvertsDamage()
 	{
 		if (myCardScript == null || combatManager == null || myCardScript.myStatusRef == null) return false;
@@ -83,9 +80,10 @@ public class AttackEffect : HPAlterEffect
 
 	private void EnhanceCurseForBloodPact()
 	{
-		if (curseEngine == null) return;
+		var storage = GameEventStorage.me;
+		if (storage == null) return;
 		int amount = myCardScript != null ? myCardScript.GetAttack() : 0;
-		curseEngine.EnhanceCurse(amount);
+		EnhanceEnemyCurseWithConfig(storage.curseCardTypeID, storage.curseCardPrefab, null, 0f, amount);
 	}
 
 	public void AttackSelf()

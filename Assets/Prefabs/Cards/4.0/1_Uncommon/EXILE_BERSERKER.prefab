@@ -184,7 +184,6 @@ MonoBehaviour:
   damageDisplayKey: 
   dynamicDmgDisplaySource: 0
   dynamicDmgDisplayMultiplyByPower: 0
-  curseEngine: {fileID: 0}
 --- !u!1 &8720350429079250851
 GameObject:
   m_ObjectHideFlags: 0

@@ -133,4 +133,87 @@ public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 
 		Assert.IsEmpty(failures, "prefab smoke failures:\n" + string.Join("\n", failures));
 	}
+
+	[Test]
+	public void PassiveValueSetter_Prefabs_ArmTheOwnersSideThroughRealAfterShuffleListener()
+	{
+		var cases = new (string path, string ownerRefName, string enemyRefName)[]
+		{
+			("Assets/Prefabs/Cards/4.0/2_Rare/RELIC_BLOOD_PACT.prefab", "BloodPactOwnerThisRoundRef", "BloodPactEnemyThisRoundRef"),
+			("Assets/Prefabs/Cards/4.0/1_Uncommon/RELIC_GRAVE_CURSE.prefab", "CurseAttackOverrideOwnerThisRoundRef", "CurseAttackOverrideEnemyThisRoundRef"),
+			("Assets/Prefabs/Cards/4.0/2_Rare/RELIC_RIFT_OVERRIDE.prefab", "RiftOverrideOwnerThisRoundRef", "RiftOverrideEnemyThisRoundRef"),
+			("Assets/Prefabs/Cards/4.0/2_Rare/RELIC_GRAVE_LORD.prefab", "GraveCreatureAuraOwnerThisRoundRef", "GraveCreatureAuraEnemyThisRoundRef"),
+		};
+
+		var created = new List<GameObject>();
+		var records = new List<(string label, IntSO ownerRef, IntSO enemyRef, bool isOwner)>();
+		int nextCardID = 1;
+		try
+		{
+			foreach (var c in cases)
+			{
+				var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(c.path);
+				Assert.IsNotNull(prefab, "missing prefab: " + c.path);
+				foreach (bool isOwner in new[] { true, false })
+				{
+					var card = UnityEngine.Object.Instantiate(prefab, CombatManager.playerDeckParent.transform);
+					created.Add(card);
+					card.name = prefab.name + (isOwner ? "_Owner" : "_Enemy");
+					var cardScript = card.GetComponent<CardScript>();
+					cardScript.cardID = nextCardID++;
+					cardScript.myStatusRef = isOwner ? OwnerStatus : EnemyStatus;
+					cardScript.theirStatusRef = isOwner ? EnemyStatus : OwnerStatus;
+					if (cardScript.myStatusEffects == null) cardScript.myStatusEffects = new List<EnumStorage.StatusEffect>();
+					if (cardScript.myTags == null) cardScript.myTags = new List<EnumStorage.Tag>();
+
+					var setter = card.GetComponentInChildren<ValueSetterEffect>(true);
+					Assert.IsNotNull(setter, prefab.name + " has no ValueSetterEffect");
+					Assert.AreEqual(c.ownerRefName, setter.targetIntSO != null ? setter.targetIntSO.name : "<null>",
+						prefab.name + " owner-side flag target");
+					Assert.AreEqual(c.enemyRefName, setter.enemySideIntSO != null ? setter.enemySideIntSO.name : "<null>",
+						prefab.name + " enemy-side flag target");
+
+					var ownerRef = CreateScriptableObject<IntSO>();
+					var enemyRef = CreateScriptableObject<IntSO>();
+					setter.targetIntSO = ownerRef;
+					setter.enemySideIntSO = enemyRef;
+					CombatManager.combinedDeckZone.Add(card);
+					BridgeCard(card);
+					records.Add((prefab.name + (isOwner ? "/owner" : "/enemy"), ownerRef, enemyRef, isOwner));
+				}
+			}
+
+			GameEventStorage.afterShuffle.Raise();
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+
+			foreach (var r in records)
+			{
+				Assert.AreEqual(r.isOwner ? 1 : 0, r.ownerRef.value, r.label + " owner-side flag");
+				Assert.AreEqual(r.isOwner ? 0 : 1, r.enemyRef.value, r.label + " enemy-side flag");
+			}
+		}
+		finally
+		{
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			foreach (var card in created)
+			{
+				if (card != null) UnityEngine.Object.DestroyImmediate(card);
+			}
+			CombatManager.combinedDeckZone.Clear();
+		}
+	}
+
+	[Test]
+	public void RelicBloodPact_Description_MatchesRuledText_AndStaysWithinPoolCeiling()
+	{
+		var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cards/4.0/2_Rare/RELIC_BLOOD_PACT.prefab");
+		Assert.IsNotNull(prefab, "RELIC_BLOOD_PACT prefab missing");
+		var cardScript = prefab.GetComponent<CardScript>();
+		Assert.AreEqual("被动:友方攻击敌方时不再造成伤害,而是强化等量敌方诅咒", cardScript.cardDesc,
+			"RELIC_BLOOD_PACT cardDesc");
+		string visible = System.Text.RegularExpressions.Regex.Replace(cardScript.cardDesc, "<.*?>", string.Empty);
+		Assert.LessOrEqual(visible.Length, 30, "4.0 pool visible-description ceiling (30 chars)");
+	}
 }
