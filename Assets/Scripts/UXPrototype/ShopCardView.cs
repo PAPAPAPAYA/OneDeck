@@ -137,7 +137,7 @@ public class ShopCardView : MonoBehaviour
 		bool affordable = !isShopItem
 			|| (ShopManager.me != null && ShopManager.me.purse != null
 				&& ShopManager.me.purse.value >= ShopManager.me.GetEffectiveBuyPrice(_cardPhysObj.cardImRepresenting));
-		priceButton.SetDisabled(!affordable);
+		priceButton.SetDisabled(SellButtonDisabled(isShopItem, affordable, ShopSettleMode.Active));
 		_cardPhysObj.SetFaceDimmed(!affordable);
 		priceButton.SetWorldAction(isShopItem ? _buyAction : _sellAction);
 		priceButton.hoverText = isShopItem ? "买入" : "售出";
@@ -822,6 +822,16 @@ public class ShopCardView : MonoBehaviour
 
 	#endregion
 
+	/// <summary>
+	/// The settle mode locks selling on the player's cards only (deck side): shelf cards keep
+	/// their buy button semantics, and the face dim stays keyed to affordability alone so a
+	/// locked deck card never renders as unaffordable.
+	/// </summary>
+	public static bool SellButtonDisabled(bool isShopItem, bool affordable, bool settleActive)
+	{
+		return !affordable || (!isShopItem && settleActive);
+	}
+
 	private void TryPurchase()
 	{
 		if (ShopManager.me != null)
@@ -832,6 +842,7 @@ public class ShopCardView : MonoBehaviour
 
 	private void TrySell()
 	{
+		if (ShopSettleMode.Active) return;
 		if (ShopManager.me == null || _cardPhysObj.cardImRepresenting == null) return;
 
 		int cardIndex = GetPlayerCardIndex();

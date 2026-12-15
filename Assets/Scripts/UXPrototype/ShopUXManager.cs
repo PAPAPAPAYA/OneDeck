@@ -8,12 +8,29 @@ public class ShopUXManager : MonoBehaviour
 {
 	#region Singleton
 	public static ShopUXManager Instance;
-	
+
 	private void Awake()
 	{
 		Instance = this;
 	}
 	#endregion
+
+	/// <summary>
+	/// Deck panel's pinned top edge while the settle mode runs (world Y); null = authored
+	/// playerDeckPos. Set once by ShopSettleMode.Activate before the deck band spawns, cleared
+	/// by Exit / OnDisable so it cannot outlive the mode.
+	/// </summary>
+	public static float? SettleDeckPanelTopY;
+
+	/// <summary>
+	/// Exact inverse of ShopSectionPanels.FitPanel's top edge (panel top = content max.y +
+	/// topPadding + headerHeight, above-half from cardScale): the deck band centre Y whose top
+	/// card row puts the panel's top edge at panelTop.
+	/// </summary>
+	public static float DeckBandCenterYForPanelTop(float panelTop, float cardScale, float topPadding, float headerHeight)
+	{
+		return panelTop - (ShopSectionPanels.FaceAboveHalfHeightFactor * cardScale + topPadding + headerHeight);
+	}
 	
 	public float xOffset;
 	public float yOffset;
@@ -460,10 +477,19 @@ public class ShopUXManager : MonoBehaviour
 	/// <summary>
 	/// Deck band origin. A single-row shelf keeps the deck at playerDeckPos (today's layout);
 	/// a wrapped shelf shifts the whole band down by one pitch per extra shelf row, keeping a
-	/// constant gap between the lowest shelf row and the top deck row.
+	/// constant gap between the lowest shelf row and the top deck row. The settle-mode pin
+	/// overrides the Y wholesale: the mode owns the panel stack above the deck, so the shelf
+	/// push does not apply while it runs.
 	/// </summary>
 	private Vector3 CurrentDeckPos()
 	{
+		if (SettleDeckPanelTopY.HasValue)
+		{
+			float topPadding = panels != null ? panels.topPadding : 0.35f;
+			float headerHeight = panels != null ? panels.headerHeight : 1.2f;
+			float y = DeckBandCenterYForPanelTop(SettleDeckPanelTopY.Value, physCardSize.x, topPadding, headerHeight);
+			return new Vector3(playerDeckPos.x, y, playerDeckPos.z);
+		}
 		int perRow = Mathf.Max(1, objPerRow);
 		int shelfRows = Mathf.CeilToInt((float)_spawnedShopCards.Count / perRow);
 		return playerDeckPos + new Vector3(0f, -Mathf.Max(0, shelfRows - 1) * yOffset, 0f);
@@ -798,6 +824,21 @@ public class ShopUXManager : MonoBehaviour
 		// before this spawn (scene event order), so LastRollOutcomes is current; the coroutine
 		// waits out the phase transition (capped) before the staggered playback.
 		PlayUtilityRollFeedbackEntry(ShopManager.me != null ? ShopManager.me.LastRollOutcomes : null);
+
+		// VISUAL-FIX(2026-12-15): in settle mode the section panels stayed at their pre-settle
+		// position (the deck panel under the card-back packs) or stayed hidden (the upgrades panel)
+		// while the deck cards already sat on the pinned band.
+		//   Cause:    the only refit after the deck band spawns rides the SHELF spawn's trailing
+		//             RelayoutDeckBand, and a settle visit has no shelf: InstantiateShopPhysCards
+		//             returns on the empty board before reaching it.
+		//   Affects:  ShopUXManager.InstantiatePlayerDeckPhysCards, ShopSectionPanels.RefreshLayout,
+		//             the settle-mode deck pin (SettleDeckPanelTopY)
+		//   Regress:  run-end with >= 1 pick: the deck header band sits below the pack panel and the
+		//             upgrades panel + header + N/M counter are drawn around their frames; 0-pack
+		//             run-end: the deck panel sits directly under the XP bar; after start-new-run the
+		//             panels return to the shelf layout.
+		//   Related:  plans/plan-settle-mode-left-column-2026-12-14.md (deck pin)
+		if (SettleDeckPanelTopY.HasValue) RelayoutDeckBand();
 	}
 
 	/// <summary>

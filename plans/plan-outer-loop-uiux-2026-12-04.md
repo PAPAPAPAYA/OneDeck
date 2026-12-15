@@ -49,6 +49,16 @@ Transitions:
 
 ### S1 - 商店结算模式 (ShopSettleMode, new; 12-09 rework - the +2H settle page is retired)
 
+> **Superseded in part (2026-12-15).** The PRESENTATION half of this section is replaced by
+> `plans/plan-settle-mode-left-column-2026-12-14.md`: the settle UI is left-column page content of
+> the shop page, [确认] is removed (the borrowed top-left button is the only forward control), and
+> the graduation memorial is retired - what opens after graduation is a ranked mode to be designed
+> later. The seams, the predicates and the exit sequence below are unchanged, with one addition on
+> the exit: `ShopManager.RebuildShelfAfterSettle` now also runs the state steps of a normal new-run
+> first shop (per-visit Shop stream, slot caps + max HP recompute, the first shop's payday) and
+> makes the starting-card offer (user rulings 2026-12-15). The slot rule itself lives in
+> `docs/OuterLoop_Design_Of_Record.md` §7.
+
 - NOT a world page any more: settle mode is a presentation state of the EXISTING shop page
   (world Y 0). Enable flag `settleModeEnabled` on `PhaseTransitionConfigSO` (next to
   `selectionPageEnabled`; renamed from the retired `settlePageEnabled`).

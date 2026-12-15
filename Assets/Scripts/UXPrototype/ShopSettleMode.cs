@@ -6,15 +6,25 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// S1 (plan E2): the shop's SETTLE MODE. A run-end landing suppresses the shelf and walks the stored
-/// MetaSettleSession: one row of face-down packs per pick -> 选择 -> the claimed cards fly out into a
-/// spread -> flip each card -> [确认] -> next pick -> ResetRunForNewRun() -> the shelf regenerates for
+/// The shop's SETTLE MODE (S1): a run-end landing suppresses the shelf and walks the stored
+/// MetaSettleSession — one row of card-back packs per pick -> 选择 -> the claimed cards fly onto
+/// the pack row inside the panel -> flip each card -> the borrowed top-left button (下一卡包 /
+/// 开始新局) walks to the next pick or exits -> ResetRunForNewRun() -> the shelf regenerates for
 /// the new run in the SAME visit.
 ///
-/// World-space only (the 2026-09-18 shop hard rule): packs are PhysButtons over sliced card backs,
-/// spread cards are physical cards using the shared CardPhysObjScript flip, the bar is world TMP.
-/// The seams (TryActivate / Active / ShouldActivate / ShouldDeferReset / Exit) are E2a's, unchanged:
-/// the visual layer lives behind them, so a later restyle never touches the settlement logic.
+/// The stage is LEFT-COLUMN page content: stage root at (playerDeckPos.x, ContentTopY), column
+/// sharing both edges of the Shop/Deck panels — LV chip + XP bar row, then the 卡包 panel, then
+/// the pinned 卡组 panel. No page dim. The pool check (R16) decides at Activate whether the pack
+/// panel shows at all; a no-pack / graduated run-end lands directly in the LV-row-only layout
+/// with the top-left button lit as 开始新局. The top-left button is BORROWED for the whole mode
+/// (disabled, still reading 离开商店, during pick/reveal); Exit restores the authored label,
+/// action and enabled state via ShopChrome.BindDefaultLeaveShopAction.
+///
+/// World-space only (the shop hard rule): packs are non-interactive face stacks + one label
+/// PhysButton each, spread cards are physical cards using the shared CardPhysObjScript flip, the
+/// header and labels are world TMP. The seams (TryActivate / Active / ShouldActivate / Exit) are
+/// unchanged: the visual layer lives behind them, so a restyle never touches the settlement
+/// logic. The reset-deferral predicate is PhaseManager.ShouldDeferResetToSettleMode.
 /// </summary>
 public class ShopSettleMode : MonoBehaviour
 {
@@ -24,41 +34,46 @@ public class ShopSettleMode : MonoBehaviour
 	public static bool Active { get; private set; }
 
 	/// <summary>
-	/// World layout of the stage, relative to the stage root (stageY). Play-tunable: the values are
-	/// read on every build, so an Inspector edit applies on the next settle visit.
+	/// Left-column stage layout, stage-local Y measured DOWN from the stage root. Play-tunable:
+	/// the values are read on every build, so an Inspector edit applies on the next settle visit.
 	/// </summary>
 	[Serializable]
 	public class Layout
 	{
-		public float stageY = -0.7f;
-		public float panelTopRel = 2.95f;
-		public float panelBottomRel = -3.05f;
-		public float panelSidePad = 0.6f;
-		public float headerRel = 2.55f;
-		public float barRel = 1.75f;
-		public float packRel = -0.6f;
-		public float labelRel = -2.6f;
-		public float packScaleFactor = 0.85f;
+		public float topInset = 0f;
+		public float lvRowHeight = 0.98f;
+		public float lvChipWidth = 2.1f;
+		public float lvChipGap = 0.17f;
+		public float lvFontSize = 5.0f;
+		public float panelTopGap = 0.11f;
+		public float panelHeight = 6.0f;
+		public float panelSidePad = 0.45f;
+		[Range(0.2f, 1f)] public float headerCounterScale = 0.72f;
+		public float packRel = -3.2f;
+		public float packScaleFactor = 0.9f;
 		public float packPitch = 2.9f;
-		public float spreadScaleFactor = 1.05f;
-		public float spreadPitch = 3.2f;
-		public float spreadRel = -0.6f;
-		public float confirmRel = -3.3f;
-		public float confirmWidth = 2.6f;
-		public float confirmHeight = 0.72f;
-		public float lvChipWidth = 1.5f;
-		public float lvChipHeight = 0.62f;
-		[Range(0f, 1f)] public float dimAlpha = 0.45f;
+		public float packGap = 0.3f;
+		public float packRestShadow = 0.1f;
+		public float labelRel = -5.4f;
+		public float labelWidth = 1.25f;
+		public float labelHeight = 0.62f;
+		public float labelFontSize = 4.0f;
+		public float spreadScaleFactor = 1.0f;
+		public float deckGap = 0.37f;
+		public float hiddenDeckGap = 0.37f;
+		public float exitFlight = 0.32f;
 	}
 
 	public Layout layout = new Layout();
 
-	// Stage z ladder (camera looks +z: smaller z = nearer): dim < panel < packs < spread < confirm.
-	private const float DimZ = -0.15f;
+	// Stage z ladder (camera looks +z: smaller z = nearer): panel < label < packs < spread.
 	private const float PanelZ = -0.22f;
+	private const float LabelZ = -0.32f;
 	private const float PackZ = -0.3f;
 	private const float SpreadZ = -0.4f;
-	private const float ConfirmZ = -0.45f;
+
+	private const string StartNewRunText = "开始新局";
+	private const string NextPackText = "下一卡包";
 
 	private MetaSettleSession _session;
 	private ShopManager _shop;
@@ -67,18 +82,25 @@ public class ShopSettleMode : MonoBehaviour
 	private Vector3 _sz = Vector3.one * 0.8f;
 
 	private Transform _stage;
-	private TextMeshPro _counterUsed;
-	private TextMeshPro _counterTotal;
+	private TextMeshPro _header;
+	private SpriteRenderer _packPanel;
 	private HudChip _lvChip;
-	private SpriteRenderer _xpFill;
-	private float _xpBarWidth;
-	private PhysButton _confirm;
-	private TextMeshPro _body;
+	private SpriteRenderer _xpCap;
+	private SpriteRenderer _xpBody;
+	private float _xpTrackLeft;
+	private float _xpTrackW;
+	private float _xpRadius;
+	private float _rowPitch;
 	private PhysButton _leaveButton;
+	private string _leaveLabelRest;
 	private bool _leaveWasDisabled;
+	private bool _forwardReady;
 	private bool _endState;
+	private bool _panelShown;
 	private bool _gateHeld;
+	private bool _exitScheduled;
 	private bool _stageOk;
+	private static Sprite _unitSprite;
 
 	private readonly List<PhysButton> _packButtons = new List<PhysButton>();
 	private readonly List<TextMeshPro> _packLabels = new List<TextMeshPro>();
@@ -91,15 +113,6 @@ public class ShopSettleMode : MonoBehaviour
 	public static bool ShouldActivate(bool settleModeEnabled, bool driverAvailable, bool hasPendingSession)
 	{
 		return settleModeEnabled && driverAvailable && hasPendingSession;
-	}
-
-	/// <summary>
-	/// The reset deferral predicate. It MUST stay identical to ShouldActivate's inputs (12-09 review
-	/// P1): a flagged-but-bypassed run-end keeps the inline reset.
-	/// </summary>
-	public static bool ShouldDeferReset(bool isRunEnded, bool settleModeEnabled, bool driverAvailable)
-	{
-		return isRunEnded && settleModeEnabled && driverAvailable;
 	}
 
 	private static ShopSettleMode Ensure(ShopManager shop)
@@ -131,7 +144,17 @@ public class ShopSettleMode : MonoBehaviour
 		var ux = ShopUXManager.Instance;
 		if (ux != null && ux.physCardSize.sqrMagnitude > 0f) _sz = ux.physCardSize;
 		Active = true;
-		DisableLeaveShop(true);
+		// The pin must land before ShopUXManager.InstantiatePlayerDeckPhysCards runs (EnterShop
+		// calls TryActivate first), so the deck band is born on the pinned position and the 卡组
+		// panel never moves mid-visit.
+		bool exhausted = IsExhausted();
+		_panelShown = PackPanelShown(_session != null ? _session.Picks.Count : 0, !exhausted);
+		if (ux != null)
+		{
+			float contentTop = ContentTopY(ux.shopItemPos.y, ux.physCardSize.x, PanelTopPad(), PanelHeaderHeight());
+			ShopUXManager.SettleDeckPanelTopY = contentTop + layout.topInset + DeckPanelTopFor(layout, _panelShown);
+		}
+		BorrowLeaveButton();
 		BuildStage();
 		// A stage that could not build (missing chrome sprite/font) must not strand the reset:
 		// Exit still runs ResetRunForNewRun and rebuilds the shelf.
@@ -181,14 +204,21 @@ public class ShopSettleMode : MonoBehaviour
 		return Mathf.Max(1, MetaRollService.PackSize(pickIndex, cfg));
 	}
 
-	/// <summary>Header counter: the CURRENT pick (1-based) over this run-end's grant.</summary>
-	public static string CounterUsedText(int pickNumber) { return pickNumber + "/"; }
+	/// <summary>Header: title, then the counter at headerCounterScale of the header size.</summary>
+	public static string HeaderCounterText(int pickNumber, int total)
+	{
+		int pct = Mathf.RoundToInt((Me != null ? Me.layout.headerCounterScale : 0.72f) * 100f);
+		return "卡包 <size=" + pct + "%>" + pickNumber + "/" + total + "</size>";
+	}
 
-	/// <summary>Completed picks = LV (the grant banked before this run-end + claimed this session).</summary>
-	public static int CompletedPicks(MetaSettleSession session)
+	/// <summary>
+	/// Completed picks = LV. countAllPicks (a graduated run-end, R16) counts the grants the session
+	/// carries even though none can be claimed, so LV keeps step with the XP bar.
+	/// </summary>
+	public static int CompletedPicks(MetaSettleSession session, bool countAllPicks = false)
 	{
 		if (session == null) return 0;
-		return session.FirstPickIndex - 1 + session.CurrentPick;
+		return session.FirstPickIndex - 1 + (countAllPicks ? session.Picks.Count : session.CurrentPick);
 	}
 
 	/// <summary>
@@ -204,14 +234,63 @@ public class ShopSettleMode : MonoBehaviour
 		return Mathf.Clamp01((progress.careerXp - from) / next);
 	}
 
-	/// <summary>Panel width: the widest pack row plus padding, never narrower than the bar row.</summary>
-	public static float PanelWidthFor(int slots, float packWidth, float pitch, float pad)
+	/// <summary>Half width of the left column: both edges shared with the Shop/Deck panels' overhang.</summary>
+	public static float ColumnHalfWidth(float xOffset, float faceScale, float sidePadding)
 	{
-		float rowW = (Mathf.Max(1, slots) - 1) * pitch + packWidth;
-		return Mathf.Max(9.4f, rowW + pad * 2f);
+		return xOffset + ShopSectionPanels.FaceHalfWidthFactor * faceScale + sidePadding;
 	}
 
-	/// <summary>Roster display names (the pack faces and the graduation memorial).</summary>
+	/// <summary>
+	/// Top edge of the hidden Shop panel, level with the 商店升级 panel's top (both rows authored
+	/// at the same y). NOT ShopChrome.BandBottomWorldY — that is the clearance limit, half a unit
+	/// above the panels.
+	/// </summary>
+	public static float ContentTopY(float shopItemY, float faceScale, float topPadding, float headerHeight)
+	{
+		return shopItemY + ShopSectionPanels.FaceAboveHalfHeightFactor * faceScale + topPadding + headerHeight;
+	}
+
+	/// <summary>
+	/// The pack row shrinks inside the panel instead of widening it (R12): an unfitted row keeps
+	/// the base pitch at scale 1; a wider row compresses so (count-1)*pitch + faceWidth*scale
+	/// equals the inner width.
+	/// </summary>
+	public static void RowFit(int count, float innerWidth, float faceWidth, float basePitch, float minGap,
+		out float pitch, out float scale)
+	{
+		pitch = basePitch;
+		scale = 1f;
+		if (count <= 1 || faceWidth <= 0f) return;
+		if ((count - 1) * basePitch + faceWidth <= innerWidth + 0.0001f) return;
+		float fitted = (innerWidth - (count - 1) * minGap) / count;
+		pitch = fitted + minGap;
+		scale = fitted / faceWidth;
+	}
+
+	/// <summary>The pack panel draws only when picks can actually claim something (R16).</summary>
+	public static bool PackPanelShown(int pickCount, bool somethingToUnlock)
+	{
+		return pickCount > 0 && somethingToUnlock;
+	}
+
+	/// <summary>
+	/// The borrowed button's label (R5/R16): 下一卡包 only while another pick can still claim
+	/// something; the last pick and an exhausted pool both read 开始新局 and exit on press.
+	/// </summary>
+	public static string ForwardLabel(bool picksRemain, bool somethingLeftToUnlock)
+	{
+		return picksRemain && somethingLeftToUnlock ? NextPackText : StartNewRunText;
+	}
+
+	/// <summary>卡组 panel top (stage-local): under the pack panel, or under the LV row when it is hidden.</summary>
+	public static float DeckPanelTopFor(Layout layout, bool panelShown)
+	{
+		return panelShown
+			? -layout.lvRowHeight - layout.panelTopGap - layout.panelHeight - layout.deckGap
+			: -layout.lvRowHeight - layout.hiddenDeckGap;
+	}
+
+	/// <summary>Roster display names (the 升级 pack face).</summary>
 	public static string MetaName(string id)
 	{
 		switch (id)
@@ -231,13 +310,77 @@ public class ShopSettleMode : MonoBehaviour
 	private static Sprite SpriteOf() { return ShopUXManager.Instance != null ? ShopUXManager.Instance.chromeSprite : null; }
 	private static TMP_FontAsset FontOf() { return ShopUXManager.Instance != null ? ShopUXManager.Instance.chromeFont : null; }
 
+	private static float PanelTopPad()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.topPadding : 0.35f;
+	}
+
+	private static float PanelHeaderHeight()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.headerHeight : 1.2f;
+	}
+
+	private static float PanelHeaderFontSize()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.headerFontSize : 3.2f;
+	}
+
+	private static float PanelHeaderLeftMargin()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.headerLeftMargin : 0.25f;
+	}
+
+	private static float PanelSidePad()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.sidePadding : 0.55f;
+	}
+
+	// The settle labels follow the section panels' bold ruling (ShopSectionPanels.ApplySharedStyle):
+	// a wired bold SDF asset carries the weight itself, unwired bold falls back to TMP synthetic
+	// bold on the regular asset — never both.
+	private void ResolveLabelFont(TMP_FontAsset chromeFont, out TMP_FontAsset labelFont, out FontStyles labelStyle)
+	{
+		var ux = ShopUXManager.Instance;
+		bool bold = ux != null && ux.panels != null && ux.panels.fontBold;
+		TMP_FontAsset boldFont = ux != null && ux.panels != null ? ux.panels.boldFont : null;
+		labelFont = bold && boldFont != null ? boldFont : chromeFont;
+		labelStyle = bold && boldFont == null ? FontStyles.Bold : FontStyles.Normal;
+	}
+
+	private float ColumnCenterX()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null ? ux.playerDeckPos.x : 0f;
+	}
+
+	private float ColumnContentTop()
+	{
+		var ux = ShopUXManager.Instance;
+		float itemY = ux != null ? ux.shopItemPos.y : 0f;
+		float faceScale = ux != null ? ux.physCardSize.x : _sz.x;
+		return ContentTopY(itemY, faceScale, PanelTopPad(), PanelHeaderHeight());
+	}
+
+	private float ColumnHalfWidth()
+	{
+		var ux = ShopUXManager.Instance;
+		float xOffset = ux != null ? ux.xOffset : 2.9f;
+		float faceScale = ux != null ? ux.physCardSize.x : _sz.x;
+		return ColumnHalfWidth(xOffset, faceScale, PanelSidePad());
+	}
+
 	private void BuildStage()
 	{
 		if (_stage != null) Destroy(_stage.gameObject);
 		var root = new GameObject("ShopSettleStage");
 		_stage = root.transform;
 		_stage.SetParent(transform, false);
-		_stage.localPosition = new Vector3(0f, layout.stageY, 0f);
+		_stage.localPosition = new Vector3(ColumnCenterX(), ColumnContentTop() + layout.topInset, 0f);
 
 		Sprite sprite = SpriteOf();
 		TMP_FontAsset font = FontOf();
@@ -249,90 +392,94 @@ public class ShopSettleMode : MonoBehaviour
 		}
 		_stageOk = true;
 
-		BuildDim(sprite);
-		float packW = 3.3f * _sz.x * layout.packScaleFactor;
-		float panelWidth = PanelWidthFor(WidestRow(), packW, layout.packPitch, layout.panelSidePad);
-		float panelHeight = layout.panelTopRel - layout.panelBottomRel;
-		ShopWorldWidgets.CreateSliced(_stage, "Panel", sprite, GameColorPalette.ShopPanelBgColor,
-			new Vector3(0f, (layout.panelTopRel + layout.panelBottomRel) * 0.5f, PanelZ),
-			new Vector2(panelWidth, panelHeight));
+		// VISUAL-FIX(2026-12-14): the settle stage was a centered modal over a page dim — the 卡包
+		//   panel landed across the column seam and over the 商店升级 panel's empty-slot frames, and
+		//   the 0-pack branch drew an empty panel with a "0/ 0" counter
+		//   Cause:    stage root at x = 0 with width max(9.4, pack row), ignoring the page's two
+		//             columns; the 0-pack branch reused the same stage
+		//   Affects:  ShopSettleMode.BuildStage / BuildPacks / RenderPick (visual layer only; the
+		//             TryActivate / Exit seams are untouched)
+		//   Regress:  Play: end a run that granted picks - LV row / 卡包 panel / 卡组 panel stack in
+		//             the left column, 商店升级 untouched on the right, no dim; end a run with 0 picks -
+		//             no 卡包 panel, 卡组 directly under the XP bar, 开始新局 lit; a 4-pack row stays
+		//             inside the column
+		float halfW = ColumnHalfWidth();
+		BuildLvRow(sprite, font, halfW);
 
-		CreateHeader(font, panelWidth);
-		_lvChip = ShopWorldWidgets.CreateChip(_stage, "LvChip", sprite, font,
-			layout.lvChipWidth, layout.lvChipHeight, 1.7f, true);
+		float panelTop = -layout.lvRowHeight - layout.panelTopGap;
+		_packPanel = ShopWorldWidgets.CreateSliced(_stage, "PackPanel", sprite, GameColorPalette.ShopPanelBgColor,
+			new Vector3(0f, panelTop - layout.panelHeight * 0.5f, PanelZ),
+			new Vector2(halfW * 2f, layout.panelHeight));
+		_header = CreateHeader(font, halfW, panelTop);
+	}
+
+	private void BuildLvRow(Sprite sprite, TMP_FontAsset font, float halfW)
+	{
+		TMP_FontAsset labelFont;
+		FontStyles labelStyle;
+		ResolveLabelFont(font, out labelFont, out labelStyle);
+
+		float w = halfW * 2f;
+		float rowCenterY = -layout.lvRowHeight * 0.5f;
+		_lvChip = ShopWorldWidgets.CreateChip(_stage, "LvChip", sprite, labelFont,
+			layout.lvChipWidth, layout.lvRowHeight, layout.lvFontSize, true);
 		_lvChip.transform.localPosition = new Vector3(
-			-panelWidth * 0.5f + 0.35f + layout.lvChipWidth * 0.5f, layout.barRel, PanelZ - 0.03f);
-		CreateXpBar(sprite, panelWidth);
+			-w * 0.5f + layout.lvChipWidth * 0.5f, rowCenterY, PanelZ - 0.03f);
+		ApplyChipStyle(_lvChip, labelStyle);
 
-		_body = ShopWorldWidgets.CreateWorldLabel(_stage, "Body", font, string.Empty, 2.2f,
-			GameColorPalette.TooltipTextColor, TextAlignmentOptions.Center,
-			new Vector2(panelWidth - 0.8f, 3.6f), new Vector2(0.5f, 0.5f),
-			new Vector3(0f, -0.35f, PanelZ - 0.04f));
-		_body.enableWordWrapping = true;
-		_body.gameObject.SetActive(false);
+		float trackLeft = -w * 0.5f + layout.lvChipWidth + layout.lvChipGap;
+		_xpTrackLeft = trackLeft;
+		_xpTrackW = w * 0.5f - trackLeft;
+		ShopWorldWidgets.CreateSliced(_stage, "XpTrack", sprite, GameColorPalette.ShopPanelBgColor,
+			new Vector3(trackLeft + _xpTrackW * 0.5f, rowCenterY, PanelZ - 0.03f),
+			new Vector2(_xpTrackW, layout.lvRowHeight));
+		_xpRadius = SpriteRadius(sprite);
+		_xpCap = ShopWorldWidgets.CreateSliced(_stage, "XpCap", sprite, GameColorPalette.ChipTextColor,
+			new Vector3(trackLeft, rowCenterY, PanelZ - 0.04f), new Vector2(0.02f, layout.lvRowHeight));
 
-		CreateConfirm(font, sprite);
+		var bodyGo = new GameObject("XpBody", typeof(SpriteRenderer));
+		bodyGo.transform.SetParent(_stage, false);
+		_xpBody = bodyGo.GetComponent<SpriteRenderer>();
+		_xpBody.sprite = UnitSprite();
+		_xpBody.color = GameColorPalette.ChipTextColor;
+		_xpBody.transform.localPosition = new Vector3(trackLeft, rowCenterY, PanelZ - 0.05f);
+		ApplyXpFill();
 	}
 
-	private int WidestRow()
+	// The XP fill needs two sprites because a sliced fill rounds BOTH ends: the sliced cap carries
+	// the rounded start, the flat-scaled unit sprite gives the flat leading edge.
+	private static Sprite UnitSprite()
 	{
-		int widest = 0;
-		if (_session != null)
-			for (int i = 0; i < _session.Picks.Count; i++)
-				widest = Mathf.Max(widest, _session.Picks[i].Row.Count);
-		return Mathf.Max(3, widest);
+		if (_unitSprite == null)
+			_unitSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 4f, 4f),
+				new Vector2(0.5f, 0.5f), 4f);
+		return _unitSprite;
 	}
 
-	private void BuildDim(Sprite sprite)
+	private static float SpriteRadius(Sprite sprite)
 	{
-		Camera cam = Camera.main;
-		float halfH = cam != null ? cam.orthographicSize : 6.06f;
-		float halfW = cam != null ? halfH * cam.aspect : 10.7f;
-		Vector3 camPos = cam != null ? cam.transform.position : Vector3.zero;
-		float bottom = camPos.y - halfH - 0.5f;
-		float top = ShopChrome.BandBottomWorldY();
-		if (top > camPos.y + halfH || top <= bottom + 0.5f) top = camPos.y + halfH;
-		Color dimColor = GameColorPalette.ShopPanelBgColor;
-		dimColor.a = layout.dimAlpha;
-		Vector3 world = new Vector3(camPos.x, (bottom + top) * 0.5f, 0f);
-		ShopWorldWidgets.CreateSliced(_stage, "Dim", sprite, dimColor,
-			world - _stage.position + new Vector3(0f, 0f, DimZ),
-			new Vector2(halfW * 2f + 2f, top - bottom));
+		return sprite != null && sprite.pixelsPerUnit > 0f ? sprite.border.x / sprite.pixelsPerUnit : 0.08f;
 	}
 
-	private void CreateHeader(TMP_FontAsset font, float panelWidth)
+	private static void ApplyChipStyle(HudChip chip, FontStyles style)
 	{
-		ShopWorldWidgets.CreateWorldLabel(_stage, "Header", font, "卡包", 3.2f,
-			GameColorPalette.TooltipTextColor, TextAlignmentOptions.Left,
-			new Vector2(3f, 0.9f), new Vector2(0f, 0.5f),
-			new Vector3(-panelWidth * 0.5f + 0.35f, layout.headerRel, PanelZ - 0.04f));
-		_counterUsed = ShopWorldWidgets.CreateWorldLabel(_stage, "CounterUsed", font, string.Empty, 5f,
-			GameColorPalette.TooltipTextColor, TextAlignmentOptions.Right,
-			new Vector2(2f, 0.9f), new Vector2(1f, 0.5f),
-			new Vector3(panelWidth * 0.5f - 0.95f, layout.headerRel, PanelZ - 0.04f));
-		_counterTotal = ShopWorldWidgets.CreateWorldLabel(_stage, "CounterTotal", font, string.Empty, 2.6f,
-			GameColorPalette.TooltipTextColor, TextAlignmentOptions.Right,
-			new Vector2(1.4f, 0.9f), new Vector2(1f, 0.5f),
-			new Vector3(panelWidth * 0.5f - 0.3f, layout.headerRel, PanelZ - 0.04f));
+		if (style == FontStyles.Normal || chip == null) return;
+		TextMeshPro label = chip.GetComponentInChildren<TextMeshPro>(true);
+		if (label != null) label.fontStyle = style;
 	}
 
-	private void CreateXpBar(Sprite sprite, float panelWidth)
+	private TextMeshPro CreateHeader(TMP_FontAsset font, float halfW, float panelTop)
 	{
-		_xpBarWidth = panelWidth - 2.4f;
-		ShopWorldWidgets.CreateSliced(_stage, "XpTrack", sprite, GameColorPalette.ChipBgColor,
-			new Vector3(0.9f, layout.barRel, PanelZ - 0.03f), new Vector2(_xpBarWidth, 0.5f));
-		_xpFill = ShopWorldWidgets.CreateSliced(_stage, "XpFill", sprite, GameColorPalette.ChipTextColor,
-			new Vector3(0.9f, layout.barRel, PanelZ - 0.04f), new Vector2(0.02f, 0.38f));
-	}
-
-	private void CreateConfirm(TMP_FontAsset font, Sprite sprite)
-	{
-		_confirm = ShopWorldWidgets.CreateWorldButton(_stage, "Confirm", font, sprite, "确 认",
-			0f, layout.confirmRel, layout.confirmWidth, layout.confirmHeight, 2.4f, 0.06f, 0.1f, out _);
-		_confirm.transform.localPosition = new Vector3(0f, layout.confirmRel, ConfirmZ);
-		_confirm.SetWorldAction(OnConfirm);
-		_confirm.SetDisabled(true);
-		_confirm.gameObject.SetActive(false);
+		TMP_FontAsset labelFont;
+		FontStyles labelStyle;
+		ResolveLabelFont(font, out labelFont, out labelStyle);
+		TextMeshPro header = ShopWorldWidgets.CreateWorldLabel(_stage, "Header", labelFont, string.Empty,
+			PanelHeaderFontSize(), GameColorPalette.TooltipTextColor, TextAlignmentOptions.Left,
+			new Vector2(4f, 0.9f), new Vector2(0f, 0.5f),
+			new Vector3(-halfW + PanelSidePad() + PanelHeaderLeftMargin(),
+				panelTop - PanelTopPad() - PanelHeaderHeight() * 0.5f, PanelZ - 0.04f));
+		header.fontStyle = labelStyle;
+		return header;
 	}
 
 	// ------------------------------------------------------------------ pick row
@@ -340,41 +487,46 @@ public class ShopSettleMode : MonoBehaviour
 	private void RenderPick()
 	{
 		if (_session == null) { Exit(); return; }
-		_endState = false;
 		ClearPacks();
 		ClearSpread();
-		_body.gameObject.SetActive(false);
-		if (_confirm != null) _confirm.SetWorldAction(OnConfirm);
 
-		if (_session.Picks.Count == 0)
-		{
-			ShowNoPack();
-			return;
-		}
-		if (_session.AllClaimed)
-		{
-			if (HasUnownedCards()) { Exit(); return; }
-			ShowGraduation();
-			return;
-		}
+		if (!_panelShown) { ShowNoPack(); return; }
+		if (_session.AllClaimed || IsExhausted()) { Exit(); return; }
 
-		RefreshBar(_session.CurrentPick + 1);
-		if (_confirm != null) _confirm.gameObject.SetActive(false);
+		_endState = false;
+		if (_packPanel != null) _packPanel.gameObject.SetActive(true);
+		if (_header != null)
+		{
+			_header.gameObject.SetActive(true);
+			_header.text = HeaderCounterText(_session.CurrentPick + 1, _session.Picks.Count);
+		}
+		RefreshBar(CompletedPicks(_session));
+		SetForward(false);
 		BuildPacks(_session.Picks[_session.CurrentPick].Row);
 	}
 
-	private void RefreshBar(int pickNumber)
+	private void RefreshBar(int lv)
 	{
-		if (_counterUsed == null || _counterTotal == null || _lvChip == null || _xpFill == null) return;
-		_counterUsed.text = CounterUsedText(pickNumber);
-		_counterTotal.text = _session.Picks.Count.ToString();
-		_lvChip.SetText("LV" + Mathf.Min(CompletedPicks(_session), 31));
+		if (_lvChip == null) return;
+		_lvChip.SetText("LV" + Mathf.Min(lv, 31));
+		ApplyXpFill();
+	}
+
+	private void ApplyXpFill()
+	{
+		if (_xpCap == null || _xpBody == null) return;
 		float frac = XpBar01(MetaProgressStore.Current, _cfg);
-		float w = Mathf.Max(0.02f, _xpBarWidth * frac);
-		Vector2 size = _xpFill.size;
-		_xpFill.size = new Vector2(w, size.y);
-		Vector3 pos = _xpFill.transform.localPosition;
-		_xpFill.transform.localPosition = new Vector3(0.9f - _xpBarWidth * 0.5f + 0.1f + w * 0.5f, pos.y, pos.z);
+		float r = _xpRadius;
+		float fill = Mathf.Clamp(_xpTrackW * frac, 2f * r, _xpTrackW - r);
+		float centerY = -layout.lvRowHeight * 0.5f;
+		float capW = Mathf.Min(fill, 2f * r);
+		_xpCap.size = new Vector2(capW, layout.lvRowHeight);
+		_xpCap.transform.localPosition = new Vector3(
+			_xpTrackLeft + capW * 0.5f, centerY, _xpCap.transform.localPosition.z);
+		float bodyW = fill - r;
+		_xpBody.transform.localScale = new Vector3(bodyW, layout.lvRowHeight, 1f);
+		_xpBody.transform.localPosition = new Vector3(
+			_xpTrackLeft + r + bodyW * 0.5f, centerY, _xpBody.transform.localPosition.z);
 	}
 
 	private void BuildPacks(List<MetaOffer> row)
@@ -382,37 +534,54 @@ public class ShopSettleMode : MonoBehaviour
 		Sprite sprite = SpriteOf();
 		TMP_FontAsset font = FontOf();
 		if (sprite == null || font == null || row == null) return;
-		float packW = 3.3f * _sz.x * layout.packScaleFactor;
-		float packH = 4.7f * _sz.y * layout.packScaleFactor;
+		TMP_FontAsset labelFont;
+		FontStyles labelStyle;
+		ResolveLabelFont(font, out labelFont, out labelStyle);
+
+		float faceW = 3.3f * _sz.x * layout.packScaleFactor;
+		float faceH = 4.7f * _sz.y * layout.packScaleFactor;
+		float inner = ColumnHalfWidth() * 2f - layout.panelSidePad * 2f;
+		RowFit(row.Count, inner, faceW, layout.packPitch, layout.packGap, out _rowPitch, out float rowScale);
+		float packW = faceW * rowScale;
+		float packH = faceH * rowScale;
 		int pickIndex = _session.FirstPickIndex + _session.CurrentPick;
 		for (int i = 0; i < row.Count; i++)
 		{
 			int index = i;
 			var offer = row[i];
 			string text = OfferLabel(offer);
-			float x = (i - (row.Count - 1) * 0.5f) * layout.packPitch;
-			var button = ShopWorldWidgets.CreateWorldButton(_stage, "Pack" + i, font, sprite, text,
-				x, layout.packRel, packW, packH, 1.7f, 0.06f, 0.1f, out TextMeshPro labelTmp);
-			button.transform.localPosition = new Vector3(x, layout.packRel, PackZ);
+			float x = (i - (row.Count - 1) * 0.5f) * _rowPitch;
+
+			SpriteRenderer packFace;
+			ShopWorldWidgets.CreateWorldFace(_stage, "Pack" + i, sprite, GameColorPalette.OwnerCardColor,
+				new Vector3(x, layout.packRel, PackZ), new Vector2(packW, packH),
+				layout.packRestShadow, out packFace);
+			BuildStack(packFace.transform.parent, sprite, packW, packH, PackDepth(offer, pickIndex, _cfg));
+
+			var button = ShopWorldWidgets.CreateWorldButton(_stage, "PackLabel" + i, labelFont, sprite, text,
+				x, layout.labelRel, layout.labelWidth, layout.labelHeight, layout.labelFontSize,
+				0.06f, 0.1f, out TextMeshPro labelTmp);
+			button.transform.localPosition = new Vector3(x, layout.labelRel, LabelZ);
 			button.SetWorldAction(() => OnChoosePack(index));
-
-			Transform faceTr = button.transform.Find("Visual/Face");
-			SpriteRenderer face = faceTr != null ? faceTr.GetComponent<SpriteRenderer>() : null;
-			if (face != null)
-			{
-				face.color = GameColorPalette.OwnerCardColor;
-				button.SetWorldFace(face);
-			}
-			BuildStack(button.transform.Find("Visual"), sprite, packW, packH,
-				PackDepth(offer, pickIndex, _cfg));
-
+			button.hoverText = "选择";
+			float labelFaceW = layout.labelWidth;
 			if (labelTmp != null)
 			{
-				labelTmp.rectTransform.pivot = new Vector2(0.5f, 1f);
-				labelTmp.rectTransform.sizeDelta = new Vector2(packW + 1f, 0.8f);
-				labelTmp.rectTransform.localPosition = new Vector3(0f, layout.labelRel - layout.packRel, 0f);
-				labelTmp.alignment = TextAlignmentOptions.Top;
+				// Probe the preferred width BEFORE the final SetText: GetPreferredValues(string)
+				// measures in place and clobbers TMP's internal text array, and the plain text
+				// setter early-outs on an identical string — only SetText re-parses for sure.
+				Vector2 preferred = labelTmp.GetPreferredValues(text);
+				float rectW = Mathf.Min(preferred.x + 0.3f, _rowPitch - 0.15f);
+				labelTmp.rectTransform.sizeDelta = new Vector2(rectW, layout.labelHeight);
+				labelTmp.enableAutoSizing = true;
+				labelTmp.fontSizeMin = 1.5f;
+				labelTmp.fontSizeMax = layout.labelFontSize;
+				labelTmp.SetText(text);
+				// The face follows the fitted label but never drops under the base width.
+				labelFaceW = Mathf.Max(layout.labelWidth, rectW);
 			}
+			button.ConfigureWorldFaceSize(new Vector2(labelFaceW, layout.labelHeight), Vector2.zero);
+
 			_packButtons.Add(button);
 			_packLabels.Add(labelTmp);
 			_packNames.Add(text);
@@ -454,7 +623,7 @@ public class ShopSettleMode : MonoBehaviour
 		var pick = _session.Picks[_session.CurrentPick];
 		if (offerIndex < 0 || offerIndex >= pick.Row.Count) return;
 		var offer = pick.Row[offerIndex];
-		Vector3 from = new Vector3((offerIndex - (pick.Row.Count - 1) * 0.5f) * layout.packPitch,
+		Vector3 from = new Vector3((offerIndex - (pick.Row.Count - 1) * 0.5f) * _rowPitch,
 			layout.packRel, SpreadZ) + _stage.position;
 
 		var claimed = MetaSettleService.ClaimPick(_session, MetaProgressStore.Current,
@@ -466,6 +635,7 @@ public class ShopSettleMode : MonoBehaviour
 		RevealClaimed(claimed, offer, from);
 	}
 
+	// The spread lands ON the pack row's slots (R9): same fitted pitch, same stage-local centre.
 	private void RevealClaimed(List<string> claimed, MetaOffer offer, Vector3 from)
 	{
 		int n = claimed != null ? claimed.Count : 0;
@@ -475,16 +645,15 @@ public class ShopSettleMode : MonoBehaviour
 		_flipped = 0;
 		for (int i = 0; i < n; i++)
 		{
-			Vector3 slot = new Vector3((i - (n - 1) * 0.5f) * layout.spreadPitch, layout.spreadRel, SpreadZ)
+			Vector3 slot = new Vector3((i - (n - 1) * 0.5f) * _rowPitch, layout.packRel, SpreadZ)
 				+ _stage.position;
 			bool spawned = offer != null && offer.Kind == MetaOfferKind.Meta
 				? SpawnTile(claimed[i], slot, spreadScale, i)
 				: SpawnCard(claimed[i], slot, spreadScale, from, i);
 			if (spawned) _spreadTotal++;
 		}
-		// Nothing could be spawned (headless / unwired prefab): never leave the confirm unreachable.
+		// Nothing could be spawned (headless / unwired prefab): never strand the walk.
 		if (_spreadTotal == 0) { RenderPick(); return; }
-		UpdateConfirm();
 	}
 
 	private bool SpawnCard(string typeID, Vector3 slot, float spreadScale, Vector3 from, int index)
@@ -582,26 +751,11 @@ public class ShopSettleMode : MonoBehaviour
 	private void OnCardFlipped()
 	{
 		_flipped++;
-		UpdateConfirm();
+		if (_flipped >= _spreadTotal)
+			SetForward(true, ForwardLabel(HasNextPickToWalk(), !IsExhausted()));
 	}
 
-	private void UpdateConfirm()
-	{
-		if (_confirm == null) return;
-		bool ready = _flipped >= _spreadTotal;
-		_confirm.gameObject.SetActive(ready);
-		_confirm.SetDisabled(!ready);
-	}
-
-	private void OnConfirm()
-	{
-		if (_endState) { Exit(); return; }
-		if (_flipped < _spreadTotal) return;
-		FlySpreadAway();
-		RenderPick();
-	}
-
-	/// <summary>Confirmed cards fly toward the ❚❚ corner (demo 12-13) and are destroyed just off-screen.</summary>
+	/// <summary>Forwarded cards fly toward the ❚❚ corner (demo 12-13) and are destroyed just off-screen.</summary>
 	private void FlySpreadAway()
 	{
 		Camera cam = Camera.main;
@@ -628,7 +782,7 @@ public class ShopSettleMode : MonoBehaviour
 		var tiles = new List<GameObject>(_tiles);
 		_cards.Clear();
 		_tiles.Clear();
-		DOVirtual.DelayedCall(0.32f, () =>
+		DOVirtual.DelayedCall(layout.exitFlight, () =>
 		{
 			foreach (var go in cards) if (go != null) Destroy(go);
 			foreach (var go in tiles) if (go != null) Destroy(go);
@@ -647,67 +801,28 @@ public class ShopSettleMode : MonoBehaviour
 
 	// ------------------------------------------------------------------ end states
 
-	private bool HasUnownedCards()
+	// Recomputed on every read (entry + after each pick): a claim can exhaust the pool mid-walk,
+	// and the verdict must see the owned set as of NOW, not as of Activate.
+	private bool IsExhausted()
 	{
 		var pool = MetaPoolProvider.Build(_pool);
-		return MetaRollService.AvailableKinds(MetaProgressStore.Current, pool).Count > 0;
+		return !MetaRollService.HasUnowned(MetaProgressStore.Current, pool);
 	}
 
 	private void ShowNoPack()
 	{
 		_endState = true;
-		RefreshBar(0);
-		if (_body != null)
-		{
-			_body.text = "本局无卡包\n<size=70%>获得 +" + _session.Xp.ToString("0.#") + " XP</size>\n"
-				+ "<size=70%>距下一卡包还需 " + XpToNext() + " XP</size>";
-			_body.gameObject.SetActive(true);
-		}
-		if (_confirm == null) return;
-		_confirm.gameObject.SetActive(true);
-		_confirm.SetDisabled(false);
-	}
-
-	private void ShowGraduation()
-	{
-		_endState = true;
-		RefreshBar(_session.Picks.Count);
-		var progress = MetaProgressStore.Current;
-		var parts = new List<string>
-		{
-			"生命 " + TiersOf(progress, "hp"),
-			"资金 " + TiersOf(progress, "funds"),
-			"收入 " + TiersOf(progress, "income"),
-			"增益 " + TiersOf(progress, "xp"),
-			"定向 " + TiersOf(progress, "dir"),
-			"刷新 " + TiersOf(progress, "refresh")
-		};
-		_body.text = "毕业 · 全收集纪念\n<size=70%>所有卡池耗尽, 卡包退场</size>\n"
-			+ "<size=55%>" + string.Join(" · ", parts.ToArray()) + "</size>";
-		if (_body != null) _body.gameObject.SetActive(true);		if (_confirm == null) return;
-		_confirm.gameObject.SetActive(true);
-		_confirm.SetDisabled(false);
-	}
-
-	private string TiersOf(MetaProgress progress, string id)
-	{
-		int tier = progress != null ? progress.MetaTier(id) : 0;
-		int cap = _cfg != null ? _cfg.RosterCap(id) : 0;
-		return tier + "/" + cap;
-	}
-
-	private string XpToNext()
-	{
-		var progress = MetaProgressStore.Current;
-		if (progress == null || _cfg == null) return "?";
-		float need = MetaRollService.CumNeed(progress.picksGranted + 1, _cfg);
-		return Mathf.Max(0f, Mathf.Ceil(need - progress.careerXp)).ToString("0");
+		if (_packPanel != null) _packPanel.gameObject.SetActive(false);
+		if (_header != null) _header.gameObject.SetActive(false);
+		RefreshBar(CompletedPicks(_session, true));
+		SetForward(true, StartNewRunText);
 	}
 
 	// ------------------------------------------------------------------ exit
 
 	public void Exit()
 	{
+		if (!Active) return;
 		// Plan E5: the settlement is final here - persist the mirror and post the commit BEFORE the
 		// session is dropped (the openId lives only on it).
 		if (_session != null)
@@ -720,9 +835,12 @@ public class ShopSettleMode : MonoBehaviour
 		if (_stage != null) Destroy(_stage.gameObject);
 		_stage = null;
 		ReleaseGate();
-		DisableLeaveShop(false);
+		RestoreLeaveButton();
+		ShopUXManager.SettleDeckPanelTopY = null;
 		_session = null;
 		_endState = false;
+		_forwardReady = false;
+		_exitScheduled = false;
 		Active = false;
 		MetaProgressStore.PendingSettlement = null;
 
@@ -732,20 +850,96 @@ public class ShopSettleMode : MonoBehaviour
 		if (_shop != null) _shop.RebuildShelfAfterSettle();
 	}
 
-	/// <summary>离开商店 is refused for the whole mode (plan S1): disabled = dim + deny wiggle.</summary>
-	private void DisableLeaveShop(bool disabled)
+	// ------------------------------------------------------------------ top-left button (borrowed)
+
+	// The page's only forward control (R5). The authored LeaveShop action and label are held for
+	// the whole mode and restored on exit; while disabled the button keeps reading 离开商店 (R6).
+	private void BorrowLeaveButton()
 	{
-		if (disabled)
+		if (_leaveButton != null) return;
+		_leaveButton = ShopChrome.FindLeaveShopButton();
+		if (_leaveButton == null) return;
+		_leaveLabelRest = _leaveButton.label != null ? _leaveButton.label.text : null;
+		_leaveWasDisabled = _leaveButton.IsDisabled;
+		_leaveButton.SetWorldAction(OnForward);
+		SetForward(false);
+	}
+
+	private void SetForward(bool ready, string text = null)
+	{
+		_forwardReady = ready;
+		if (_leaveButton == null) return;
+		if (_leaveButton.label != null && !string.IsNullOrEmpty(_leaveLabelRest))
+			_leaveButton.label.text = ready ? text : _leaveLabelRest;
+		_leaveButton.SetDisabled(!ready);
+	}
+
+	// One predicate feeds both the lit label and the press action, so they cannot disagree.
+	private bool HasNextPickToWalk()
+	{
+		return _session != null && !_session.AllClaimed && !IsExhausted();
+	}
+
+	private void OnForward()
+	{
+		if (!_forwardReady) return;
+		_forwardReady = false;
+		if (_endState) { Exit(); return; }
+		if (HasNextPickToWalk())
 		{
-			if (_leaveButton != null) return;
-			_leaveButton = ShopChrome.FindLeaveShopButton();
-			if (_leaveButton == null) return;
-			_leaveWasDisabled = _leaveButton.IsDisabled;
-			_leaveButton.SetDisabled(true);
+			FlySpreadAway();
+			RenderPick();
 			return;
 		}
-		if (_leaveButton != null && !_leaveWasDisabled) _leaveButton.SetDisabled(false);
+		ScheduleExit();
+	}
+
+	// SetDisabled directly (not SetForward) so the label keeps reading 开始新局 through the
+	// flight (R6); a delayed exit must not stack or survive a disable/destroy.
+	private void ScheduleExit()
+	{
+		if (_exitScheduled) return;
+		_exitScheduled = true;
+		_forwardReady = false;
+		HoldGate();
+		if (_leaveButton != null) _leaveButton.SetDisabled(true);
+		FlySpreadAway();
+		DOVirtual.DelayedCall(layout.exitFlight, () =>
+		{
+			if (!_exitScheduled) return;
+			_exitScheduled = false;
+			Exit();
+		});
+	}
+
+	private void HoldGate()
+	{
+		if (_gateHeld) return;
+		ShopInputGate.Block();
+		_gateHeld = true;
+	}
+
+	private void RestoreLeaveButton()
+	{
+		ShopChrome.BindDefaultLeaveShopAction();
+		if (_leaveButton != null)
+		{
+			if (_leaveButton.label != null && !string.IsNullOrEmpty(_leaveLabelRest))
+				_leaveButton.label.text = _leaveLabelRest;
+			if (!_leaveWasDisabled) _leaveButton.SetDisabled(false);
+		}
 		_leaveButton = null;
+		_leaveLabelRest = null;
+		_forwardReady = false;
+	}
+
+	private void OnDisable()
+	{
+		// The pin must not outlive the component: a scene change without Exit would pin the next
+		// shop's deck band to this visit's layout.
+		ShopUXManager.SettleDeckPanelTopY = null;
+		// DOVirtual outlives the component: a pending delayed Exit must not fire after disable.
+		_exitScheduled = false;
 	}
 
 	private void ReleaseGate()

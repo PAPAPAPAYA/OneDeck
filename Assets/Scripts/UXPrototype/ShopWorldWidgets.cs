@@ -81,6 +81,41 @@ public static class ShopWorldWidgets
 	}
 
 	/// <summary>
+	/// Non-interactive world card face: CreateWorldButton's hierarchy invariant (Root /
+	/// Shadow z +0.04 lower-right by restShadow / Visual / Face z +0.02) minus collider,
+	/// PhysButton and label — for stacks that must not take clicks (settle packs click on
+	/// their label button instead).
+	/// </summary>
+	public static void CreateWorldFace(Transform parent, string name, Sprite sprite, Color faceColor,
+		Vector3 localPosition, Vector2 size, float restShadow, out SpriteRenderer face)
+	{
+		GameObject rootGo = new GameObject(name);
+		rootGo.transform.SetParent(parent, false);
+		rootGo.transform.localPosition = localPosition;
+
+		GameObject visualGo = new GameObject("Visual");
+		visualGo.transform.SetParent(rootGo.transform, false);
+
+		GameObject shadowGo = new GameObject("Shadow", typeof(SpriteRenderer));
+		shadowGo.transform.SetParent(rootGo.transform, false);
+		shadowGo.transform.localPosition = new Vector3(restShadow, -restShadow, 0.04f);
+		SpriteRenderer shadow = shadowGo.GetComponent<SpriteRenderer>();
+		shadow.sprite = sprite;
+		shadow.drawMode = SpriteDrawMode.Sliced;
+		shadow.color = GameColorPalette.CardShadowColor;
+		shadow.size = size;
+
+		GameObject faceGo = new GameObject("Face", typeof(SpriteRenderer));
+		faceGo.transform.SetParent(visualGo.transform, false);
+		faceGo.transform.localPosition = new Vector3(0f, 0f, 0.02f);
+		face = faceGo.GetComponent<SpriteRenderer>();
+		face.sprite = sprite;
+		face.drawMode = SpriteDrawMode.Sliced;
+		face.color = faceColor;
+		face.size = size;
+	}
+
+	/// <summary>
 	/// World physical button (exit / options / reroll). Position and size are arguments;
 	/// callers re-apply sizes live via PhysButton.ConfigureWorldFaceSize on retune (the
 	/// BoxCollider2D rides on the root and follows for free).

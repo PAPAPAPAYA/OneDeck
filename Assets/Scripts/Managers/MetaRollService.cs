@@ -142,6 +142,19 @@ namespace DefaultNamespace.Managers
 			return false;
 		}
 
+		/// <summary>
+		/// True while some pool card is still unowned - the SAME filter Materialize fills mixed
+		/// packs from. AvailableKinds only sees the directed kinds, so a card matching no kind is
+		/// invisible to it; graduation verdicts must read this instead.
+		/// </summary>
+		public static bool HasUnowned(MetaProgress progress, List<MetaCardRef> pool)
+		{
+			if (progress == null || pool == null) return false;
+			for (int i = 0; i < pool.Count; i++)
+				if (!progress.owned.Contains(pool[i].TypeID)) return true;
+			return false;
+		}
+
 		/// <summary>Kinds that still hold an unowned card (4.3: an exhausted kind is never rolled).</summary>
 		public static List<int> AvailableKinds(MetaProgress progress, List<MetaCardRef> pool)
 		{

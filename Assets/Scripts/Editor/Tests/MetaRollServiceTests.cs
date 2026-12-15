@@ -193,6 +193,25 @@ public class MetaRollServiceTests
 	// ------------------------------------------------------------------ packs
 
 	[Test]
+	public void HasUnowned_TracksTheWholePool_NotJustTheDirectedKinds()
+	{
+		Assert.IsTrue(MetaRollService.HasUnowned(p, pool));
+		Assert.IsFalse(MetaRollService.HasUnowned(p, null), "a missing pool graduates (nothing to unlock)");
+		Assert.IsFalse(MetaRollService.HasUnowned(null, pool));
+
+		// Every pool card matching a directed kind is owned, but one kindless card is not:
+		// AvailableKinds would report graduation, the pool check must not (R16's exact filter).
+		var kindless = new MetaCardRef { TypeID = "KL_U", Rarity = EnumStorage.Rarity.Uncommon, Tags = System.Array.Empty<EnumStorage.Tag>() };
+		OwnAll(p, pool);
+		var kindlessPool = new List<MetaCardRef>(pool) { kindless };
+		Assert.AreEqual(0, MetaRollService.AvailableKinds(p, kindlessPool).Count, "precondition: no directed kind holds an unowned card");
+		Assert.IsTrue(MetaRollService.HasUnowned(p, kindlessPool));
+
+		p.owned.Add(kindless.TypeID);
+		Assert.IsFalse(MetaRollService.HasUnowned(p, kindlessPool));
+	}
+
+	[Test]
 	public void Packs_DoNotRepeatWithinOneRunEnd()
 	{
 		cfg.goldChance = 0f;

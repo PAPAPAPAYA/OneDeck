@@ -96,6 +96,25 @@ public class ShopChrome : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Re-wires the LeaveShop button to the binder's Execute(key) — the same line
+	/// ShopHudBinder.Collect runs. A mode that borrowed the button (ShopSettleMode's forward
+	/// control) calls this on exit so the authored action returns without a page rebuild.
+	/// </summary>
+	public static void BindDefaultLeaveShopAction()
+	{
+		if (_page == null || _instance == null || _instance._binder == null) return;
+		var bindings = _page.GetComponentsInChildren<HudActionBinding>(true);
+		for (int i = 0; i < bindings.Length; i++)
+		{
+			HudActionBinding binding = bindings[i];
+			if (binding == null || binding.key != HudActionBinding.ActionKey.LeaveShop || binding.button == null)
+				continue;
+			HudActionBinding.ActionKey key = binding.key;
+			binding.button.SetWorldAction(() => _instance._binder.Execute(key));
+		}
+	}
+
+	/// <summary>
 	/// Builds the chrome once (idempotent) from the authored page prefab; shows it when
 	/// the game is already in Shop phase (the enter-shop UnityEvent may fire before
 	/// ShopUXManager.Start).

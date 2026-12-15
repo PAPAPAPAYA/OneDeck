@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DefaultNamespace.Managers;
 using NUnit.Framework;
 using UnityEngine;
@@ -92,11 +93,108 @@ public class ShopSettleModeTests
 	[Test]
 	public void CounterAndLv_TrackThisRunEndsGrant_NotTheCareerTotal()
 	{
-		Assert.AreEqual("3/", ShopSettleMode.CounterUsedText(3));
+		Assert.AreEqual("卡包 <size=72%>3/4</size>", ShopSettleMode.HeaderCounterText(3, 4));
 		var session = new MetaSettleSession { FirstPickIndex = 4 };
 		Assert.AreEqual(3, ShopSettleMode.CompletedPicks(session), "nothing claimed yet: LV = banked picks");
 		session.CurrentPick = 2;
 		Assert.AreEqual(5, ShopSettleMode.CompletedPicks(session), "LV ticks up as each pick confirms");
+	}
+
+	[Test]
+	public void CompletedPicks_CountsGrantedPicksOnAGraduatedSession()
+	{
+		var session = new MetaSettleSession { FirstPickIndex = 1 };
+		for (int i = 0; i < 3; i++) session.Picks.Add(new MetaSettlePick());
+		Assert.AreEqual(0, ShopSettleMode.CompletedPicks(session), "the walk itself counts claims only");
+		Assert.AreEqual(3, ShopSettleMode.CompletedPicks(session, true), "a graduated run-end's LV counts its grants (R16)");
+		session.CurrentPick = 2;
+		Assert.AreEqual(2, ShopSettleMode.CompletedPicks(session));
+	}
+
+	[Test]
+	public void PackPanelShown_NeedsPicksAndSomethingToUnlock()
+	{
+		Assert.IsFalse(ShopSettleMode.PackPanelShown(0, true), "a 0-pack run-end has nothing to draw (R4)");
+		Assert.IsFalse(ShopSettleMode.PackPanelShown(3, false), "an exhausted pool never shows the panel (R16)");
+		Assert.IsFalse(ShopSettleMode.PackPanelShown(0, false));
+		Assert.IsTrue(ShopSettleMode.PackPanelShown(3, true));
+	}
+
+	[Test]
+	public void ForwardLabel_LastPickOrExhaustedPoolReadsStartNewRun_OtherwiseNextPack()
+	{
+		Assert.AreEqual("下一卡包", ShopSettleMode.ForwardLabel(true, true), "picks remain and something is left to unlock");
+		Assert.AreEqual("开始新局", ShopSettleMode.ForwardLabel(false, true), "the last pick");
+		Assert.AreEqual("开始新局", ShopSettleMode.ForwardLabel(true, false), "the pool ran dry mid-walk (R16)");
+		Assert.AreEqual("开始新局", ShopSettleMode.ForwardLabel(false, false));
+	}
+
+	[Test]
+	public void ContentTopY_IsLevelWithTheUpgradesPanelTop()
+	{
+		Assert.AreEqual(2.94f, ShopSettleMode.ContentTopY(-0.2f, 0.8f, 0.02f, 1.24f), 0.001f);
+	}
+
+	[Test]
+	public void ColumnAndRowFit_KeepTheWideRowInsideTheLeftColumn()
+	{
+		Assert.AreEqual(4.67f, ShopSettleMode.ColumnHalfWidth(2.9f, 0.8f, 0.45f), 0.001f,
+			"xOffset + face half width + side padding = the Shop/Deck panels' overhang");
+		float inner = ShopSettleMode.ColumnHalfWidth(2.9f, 0.8f, 0.45f) * 2f - 2f * 0.45f;
+		float face = 3.3f * 0.8f * 0.9f;
+
+		ShopSettleMode.RowFit(3, inner, face, 2.9f, 0.3f, out float pitch3, out float scale3);
+		Assert.AreEqual(2.9f, pitch3, 0.001f, "the early row keeps the base pitch");
+		Assert.AreEqual(1f, scale3, 0.001f);
+
+		ShopSettleMode.RowFit(4, inner, face, 2.9f, 0.3f, out float pitch4, out float scale4);
+		Assert.Less(pitch4, 2.9f, "a G8+ row compresses instead of widening the panel (R12)");
+		Assert.AreEqual(inner, 3f * pitch4 + face * scale4, 0.01f, "the fitted row spans exactly the inner width");
+	}
+
+	[Test]
+	public void DeckPanelTop_BelowThePackPanel_OrUnderTheBarWhenHidden()
+	{
+		var layout = new ShopSettleMode.Layout();
+		float shown = ShopSettleMode.DeckPanelTopFor(layout, true);
+		Assert.AreEqual(-7.46f, shown, 0.01f, "deckGap below the pack panel bottom");
+		float hidden = ShopSettleMode.DeckPanelTopFor(layout, false);
+		Assert.AreEqual(-1.35f, hidden, 0.01f, "hiddenDeckGap below the LV row bottom");
+		Assert.Less(shown, hidden);
+	}
+
+	[Test]
+	public void SellLock_FollowsTheMode_AndNeverTouchesShelfCards()
+	{
+		Assert.IsFalse(ShopCardView.SellButtonDisabled(true, true, true), "shelf card during the mode: buy stays live");
+		Assert.IsTrue(ShopCardView.SellButtonDisabled(false, true, true), "deck card during the mode: sell locked (R15)");
+		Assert.IsFalse(ShopCardView.SellButtonDisabled(false, true, false), "deck card outside the mode: sell live");
+		Assert.IsTrue(ShopCardView.SellButtonDisabled(true, false, false), "unaffordable shelf card: disabled as before");
+		Assert.IsTrue(ShopCardView.SellButtonDisabled(false, false, true), "unaffordable deck card: disabled either way");
+	}
+
+	[Test]
+	public void DeckBandCenterYForPanelTop_IsFitPanelsInverse()
+	{
+		float halfW = ShopSectionPanels.FaceHalfWidthFactor * 0.8f;
+		float above = ShopSectionPanels.FaceAboveHalfHeightFactor * 0.8f;
+		float below = ShopSectionPanels.FaceBelowHalfHeightFactor * 0.8f;
+		foreach (float bandY in new[] { 0f, -1.55f, -7.66f })
+		{
+			// The top deck row sits at bandY (as the pinned band would); FitPanel derives the
+			// panel top from it, so the inverse must land back on bandY.
+			var centers = new List<Vector3>
+			{
+				new Vector3(-2.9f, bandY, 0f),
+				new Vector3(0f, bandY, 0f),
+				new Vector3(2.9f, bandY - 4.5f, 0f),
+				new Vector3(-2.9f, bandY - 9f, 0f)
+			};
+			Bounds bounds = ShopSectionPanels.ComputeContentBounds(centers, halfW, above, below);
+			float panelTop = bounds.max.y + 0.35f + 1.2f;
+			float back = ShopUXManager.DeckBandCenterYForPanelTop(panelTop, 0.8f, 0.35f, 1.2f);
+			Assert.AreEqual(bandY, back, 0.001f, "round trip through FitPanel's top edge");
+		}
 	}
 
 	[Test]
@@ -121,14 +219,5 @@ public class ShopSettleModeTests
 		{
 			UnityEngine.Object.DestroyImmediate(cfg);
 		}
-	}
-
-	[Test]
-	public void PanelWidth_GrowsWithTheWideRow()
-	{
-		float narrow = ShopSettleMode.PanelWidthFor(3, 2.244f, 2.9f, 0.6f);
-		float wide = ShopSettleMode.PanelWidthFor(5, 2.244f, 2.9f, 0.6f);
-		Assert.AreEqual(9.4f, narrow, 0.001f, "the early row keeps the minimum width");
-		Assert.AreEqual(15.044f, wide, 0.01f, "four gaps + pack + padding for the run-10 first row");
 	}
 }

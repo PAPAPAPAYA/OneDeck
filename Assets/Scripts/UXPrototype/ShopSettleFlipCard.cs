@@ -6,7 +6,9 @@ using UnityEngine;
 /// CardPhysObjScript squash flip (the same one combat/shop use); roster (升级) tiles are runtime
 /// panels with no CardPhysObjScript, so they swap back/face under a matching scaleX squash.
 /// A tile is not clickable while its spawn tween runs, but a click in that window is QUEUED, not
-/// dropped: dropping it left the confirm dark until the player clicked the same tile again
+/// dropped: dropping it left the pick unflipped, so the mode's forward control (the in-panel
+/// [确认] of the time; the borrowed top-left button since 2026-12-14) never lit until the player
+/// clicked the same tile again
 /// (2026-12-13 Play probe: 升级 pack spawn 0.42 s, click at 2 frames -> dead).
 /// </summary>
 public class ShopSettleFlipCard : MonoBehaviour
