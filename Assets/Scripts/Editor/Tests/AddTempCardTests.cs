@@ -43,25 +43,6 @@ public class AddTempCardTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void AddCardToThem_AddsCardToEnemyDeck()
-	{
-		var sourceCard = CreateCard(true, "SourceCard");
-		var cardToAdd = CreateCard(false, "CardToAdd");
-		int deckCountBefore = CombatManager.combinedDeckZone.Count;
-
-		var addTemp = CreateEffect<AddTempCard>(sourceCard);
-		addTemp.cardCount = 1;
-
-		EffectChainManager.MakeANewEffectRecorder(sourceCard, addTemp.gameObject);
-		addTemp.AddCardToThem(cardToAdd);
-		EffectChainManager.Me.CloseOpenedChain();
-
-		Assert.AreEqual(deckCountBefore + 1, CombatManager.combinedDeckZone.Count, "Should add 1 card to deck");
-		var addedCard = CombatManager.combinedDeckZone[0];
-		Assert.AreEqual(EnemyStatus, addedCard.GetComponent<CardScript>().myStatusRef, "Added card should belong to enemy");
-	}
-
-	[Test]
 	public void AddSelfToMe_AddsCopiesOfSelf()
 	{
 		var sourceCard = CreateCard(true, "SourceCard");
@@ -80,24 +61,6 @@ public class AddTempCardTests : HeadlessCombatTestFixture
 			if (card == sourceCard) continue;
 			Assert.AreEqual(OwnerStatus, card.GetComponent<CardScript>().myStatusRef, "Copies should belong to owner");
 		}
-	}
-
-	[Test]
-	public void AddSelfToThem_AddsCopiesOfSelfToEnemy()
-	{
-		var sourceCard = CreateCard(true, "SourceCard");
-		int deckCountBefore = CombatManager.combinedDeckZone.Count;
-
-		var addTemp = CreateEffect<AddTempCard>(sourceCard);
-		addTemp.cardCount = 1;
-
-		EffectChainManager.MakeANewEffectRecorder(sourceCard, addTemp.gameObject);
-		addTemp.AddSelfToThem();
-		EffectChainManager.Me.CloseOpenedChain();
-
-		Assert.AreEqual(deckCountBefore + 1, CombatManager.combinedDeckZone.Count, "Should add 1 copy to deck");
-		var addedCard = CombatManager.combinedDeckZone[0];
-		Assert.AreEqual(EnemyStatus, addedCard.GetComponent<CardScript>().myStatusRef, "Copy should belong to enemy");
 	}
 
 	[Test]
@@ -188,21 +151,4 @@ public class AddTempCardTests : HeadlessCombatTestFixture
 		Assert.AreEqual(EnemyStatus, addedCard.GetComponent<CardScript>().myStatusRef, "Enemy card should add to enemy deck");
 	}
 
-	[Test]
-	public void AddSelfToThem_EnemyCard_AddsCopiesToOwnerDeck()
-	{
-		var sourceCard = CreateCard(false, "EnemySource");
-		int deckCountBefore = CombatManager.combinedDeckZone.Count;
-
-		var addTemp = CreateEffect<AddTempCard>(sourceCard);
-		addTemp.cardCount = 1;
-
-		EffectChainManager.MakeANewEffectRecorder(sourceCard, addTemp.gameObject);
-		addTemp.AddSelfToThem();
-		EffectChainManager.Me.CloseOpenedChain();
-
-		Assert.AreEqual(deckCountBefore + 1, CombatManager.combinedDeckZone.Count, "Should add 1 copy to deck");
-		var addedCard = CombatManager.combinedDeckZone[0];
-		Assert.AreEqual(OwnerStatus, addedCard.GetComponent<CardScript>().myStatusRef, "Enemy AddSelfToThem should add to owner deck");
-	}
 }

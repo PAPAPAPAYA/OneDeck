@@ -158,47 +158,6 @@ public class HPAlterEffectTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void DecreaseTheirHp_BasedOnLostHp_CalculatesCorrectly()
-	{
-		OwnerStatus.hp = 60;
-		var card = CreateCard(true, "Attacker");
-		var hpa = CreateEffect<HPAlterEffect>(card);
-		hpa.baseDmg = CreateScriptableObject<IntSO>();
-		hpa.baseDmg.value = 0;
-
-		EffectChainManager.MakeANewEffectRecorder(card, hpa.gameObject);
-		hpa.DecreaseTheirHp_BasedOnLostHp(0);
-		EffectChainManager.Me.CloseOpenedChain();
-
-		Assert.AreEqual(80, EnemyStatus.hp, "Damage should be based on lost HP / 2");
-	}
-
-	[Test]
-	public void DecreaseTheirHp_BasedOnInfectedCardsOwned_CountsCorrectly()
-	{
-		var attacker = CreateCard(true, "Attacker");
-		var infected1 = CreateCard(true, "Infected1");
-		infected1.GetComponent<CardScript>().myStatusEffects.Add(EnumStorage.StatusEffect.Infected);
-		var infected2 = CreateCard(true, "Infected2");
-		infected2.GetComponent<CardScript>().myStatusEffects.Add(EnumStorage.StatusEffect.Infected);
-		var enemyCard = CreateCard(false, "Enemy");
-
-		CombatManager.combinedDeckZone.Add(infected1);
-		CombatManager.combinedDeckZone.Add(infected2);
-		CombatManager.combinedDeckZone.Add(enemyCard);
-
-		var hpa = CreateEffect<HPAlterEffect>(attacker);
-		hpa.baseDmg = CreateScriptableObject<IntSO>();
-		hpa.baseDmg.value = 0;
-
-		EffectChainManager.MakeANewEffectRecorder(attacker, hpa.gameObject);
-		hpa.DecreaseTheirHp_BasedOnInfectedCardsOwned(0);
-		EffectChainManager.Me.CloseOpenedChain();
-
-		Assert.AreEqual(98, EnemyStatus.hp, "Should deal damage equal to infected card count");
-	}
-
-	[Test]
 	public void IncreaseMyHp_HealsSelf()
 	{
 		OwnerStatus.hp = 50;

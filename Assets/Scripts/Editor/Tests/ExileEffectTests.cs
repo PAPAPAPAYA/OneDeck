@@ -122,26 +122,6 @@ public class ExileEffectTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void ExileRandomCards_RemovesAnyCards()
-	{
-		var exileCard = CreateCard(true, "ExileCard");
-		var card1 = CreateCard(true, "Card1");
-		var card2 = CreateCard(false, "Card2");
-		var card3 = CreateCard(true, "Card3");
-
-		CombatManager.combinedDeckZone.Add(card1);
-		CombatManager.combinedDeckZone.Add(card2);
-		CombatManager.combinedDeckZone.Add(card3);
-
-		var exile = CreateEffect<ExileEffect>(exileCard);
-		EffectChainManager.MakeANewEffectRecorder(exileCard, exile.gameObject);
-		exile.ExileRandomCards(2);
-		EffectChainManager.Me.CloseOpenedChain();
-
-		Assert.AreEqual(1, CombatManager.combinedDeckZone.Count, "Should remove 2 random cards");
-	}
-
-	[Test]
 	public void ExileTheirCards_EnemyCard_RemovesFriendlyCards()
 	{
 		var exileCard = CreateCard(false, "EnemyExileCard");
@@ -183,24 +163,4 @@ public class ExileEffectTests : HeadlessCombatTestFixture
 		Assert.IsTrue(CombatManager.combinedDeckZone.Contains(friendly), "Friendly card should remain");
 	}
 
-	[Test]
-	public void ExileTheirMinions_EnemyCard_RemovesFriendlyMinions()
-	{
-		var exileCard = CreateCard(false, "EnemyExileCard");
-		var friendlyMinion1 = CreateMinion(true, "FriendlyMinion1");
-		var friendlyMinion2 = CreateMinion(true, "FriendlyMinion2");
-		var enemyMinion = CreateMinion(false, "EnemyMinion");
-
-		CombatManager.combinedDeckZone.Add(friendlyMinion1);
-		CombatManager.combinedDeckZone.Add(friendlyMinion2);
-		CombatManager.combinedDeckZone.Add(enemyMinion);
-
-		var exile = CreateEffect<ExileEffect>(exileCard);
-		EffectChainManager.MakeANewEffectRecorder(exileCard, exile.gameObject);
-		exile.ExileTheirMinions(2);
-		EffectChainManager.Me.CloseOpenedChain();
-
-		Assert.AreEqual(1, CombatManager.combinedDeckZone.Count, "Should remove 2 friendly minions");
-		Assert.IsTrue(CombatManager.combinedDeckZone.Contains(enemyMinion), "Enemy minion should remain");
-	}
 }

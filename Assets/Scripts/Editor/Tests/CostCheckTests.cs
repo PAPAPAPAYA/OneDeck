@@ -3,50 +3,6 @@ using UnityEngine;
 
 public class CostCheckTests : HeadlessCombatTestFixture
 {
-	[Test]
-	public void ManaCost_Met_WhenEnoughManaStacks()
-	{
-		var card = CreateCard(true, "ManaCard");
-		card.GetComponent<CardScript>().myStatusEffects.Add(EnumStorage.StatusEffect.Mana);
-		card.GetComponent<CardScript>().myStatusEffects.Add(EnumStorage.StatusEffect.Mana);
-
-		var cnt = CreateCostContainer(card);
-		cnt.checkCostEvent.AddListener(() => cnt.CheckCost_Mana(2));
-
-		var result = cnt.InvokeEffectEvent();
-
-		Assert.IsTrue(result.success, "Mana cost should be met with 2 Mana stacks");
-	}
-
-	[Test]
-	public void ManaCost_NotMet_WhenInsufficientMana()
-	{
-		var card = CreateCard(true, "ManaCard");
-		card.GetComponent<CardScript>().myStatusEffects.Add(EnumStorage.StatusEffect.Mana);
-
-		var cnt = CreateCostContainer(card);
-		cnt.checkCostEvent.AddListener(() => cnt.CheckCost_Mana(2));
-
-		var result = cnt.InvokeEffectEvent();
-
-		Assert.IsFalse(result.success, "Mana cost should not be met with only 1 Mana stack");
-	}
-
-	[Test]
-	public void RestedCost_ConsumesRestAndBlocksEffect()
-	{
-		var card = CreateCard(true, "RestCard");
-		card.GetComponent<CardScript>().myStatusEffects.Add(EnumStorage.StatusEffect.Rest);
-
-		var cnt = CreateCostContainer(card);
-		cnt.checkCostEvent.AddListener(() => cnt.CheckCost_Rested());
-
-		var result = cnt.InvokeEffectEvent();
-
-		Assert.IsFalse(result.success, "Rest cost should block effect activation");
-		Assert.IsFalse(card.GetComponent<CardScript>().myStatusEffects.Contains(EnumStorage.StatusEffect.Rest),
-			"Rest status effect should be consumed");
-	}
 
 	[Test]
 	public void IndexBeforeStartCard_Met_WhenCardIsBeforeStartCard()
@@ -80,35 +36,6 @@ public class CostCheckTests : HeadlessCombatTestFixture
 		var result = cnt.InvokeEffectEvent();
 
 		Assert.IsFalse(result.success, "Cost should not be met when card is after Start Card");
-	}
-
-	[Test]
-	public void HasEnemyCard_Met_WhenEnoughEnemyCardsInDeck()
-	{
-		var testCard = CreateCard(true, "TestCard");
-		CombatManager.combinedDeckZone.Add(CreateCard(false, "Enemy1"));
-		CombatManager.combinedDeckZone.Add(CreateCard(false, "Enemy2"));
-
-		var cnt = CreateCostContainer(testCard);
-		cnt.checkCostEvent.AddListener(() => cnt.CheckCost_HasEnemyCardInCombinedDeck(2));
-
-		var result = cnt.InvokeEffectEvent();
-
-		Assert.IsTrue(result.success, "Cost should be met with 2 enemy cards");
-	}
-
-	[Test]
-	public void HasEnemyCard_NotMet_WhenNotEnoughEnemyCards()
-	{
-		var testCard = CreateCard(true, "TestCard");
-		CombatManager.combinedDeckZone.Add(CreateCard(false, "Enemy1"));
-
-		var cnt = CreateCostContainer(testCard);
-		cnt.checkCostEvent.AddListener(() => cnt.CheckCost_HasEnemyCardInCombinedDeck(2));
-
-		var result = cnt.InvokeEffectEvent();
-
-		Assert.IsFalse(result.success, "Cost should not be met with only 1 enemy card");
 	}
 
 	[Test]

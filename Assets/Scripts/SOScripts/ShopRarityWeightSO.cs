@@ -30,20 +30,5 @@ namespace DefaultNamespace.Managers
 			return 1f;
 		}
 
-		public void GetOddsPercents(out float commonPct, out float uncommonPct, out float rarePct)
-		{
-			float common = GetWeight(EnumStorage.Rarity.Common);
-			float uncommon = GetWeight(EnumStorage.Rarity.Uncommon);
-			float rare = GetWeight(EnumStorage.Rarity.Rare);
-			float total = common + uncommon + rare;
-			if (total <= 0f)
-			{
-				commonPct = uncommonPct = rarePct = 0f;
-				return;
-			}
-			commonPct = common / total * 100f;
-			uncommonPct = uncommon / total * 100f;
-			rarePct = rare / total * 100f;
-		}
 	}
 }

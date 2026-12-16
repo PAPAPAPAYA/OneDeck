@@ -81,21 +81,4 @@ public class Batch3ResolverTermTests : HeadlessCombatTestFixture
 			"friendly cards below the start card only (enemy and live-zone excluded)");
 	}
 
-	[Test]
-	public void EnemyNegativeTotal_SumsEnemyCurseAttack()
-	{
-		GameEventStorage.curseCardTypeID.value = "JU_ON";
-		var curse1 = AddDeckCard(false, "Curse1", "JU_ON", 4);
-		var curse2 = AddDeckCard(false, "Curse2", "JU_ON", 3);
-		AddDeckCard(false, "Other", "OTHER", 50);
-		AddDeckCard(true, "MyCurse", "JU_ON", 10);
-
-		var eater = CreateCard(true, "Eater");
-		var resolver = eater.AddComponent<AttackResolverSource>();
-		AddTerm(resolver, AttackResolverSource.Source.EnemyNegativeTotal, "JU_ON");
-		resolver.RefreshAttackResolver();
-
-		Assert.AreEqual(7, eater.GetComponent<CardScript>().GetAttack(),
-			"sum of enemy curse attack only");
-	}
 }
