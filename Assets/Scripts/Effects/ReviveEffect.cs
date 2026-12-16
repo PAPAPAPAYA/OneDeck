@@ -233,6 +233,7 @@ public class ReviveEffect : EffectScript
 		spec.excludeBottomSlot = false;
 		spec.excludeTopSlot = false;
 		if (!useTags) spec.tagFilter = null;
+		else spec.requireTagMatch = true;
 		if (!string.IsNullOrEmpty(SelectorTypeIDOverride)) spec.typeIDFilter = SelectorTypeIDOverride;
 		return spec;
 	}

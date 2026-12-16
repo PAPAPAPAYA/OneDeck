@@ -187,8 +187,9 @@ public static class CardSelectorSolver
 				: EnumStorage.Rarity.Rare;
 			if (cs.rarity != wanted) return false;
 		}
-		if (spec.tagFilter != null && spec.tagFilter.Count > 0
-			&& (cs.myTags == null || !cs.myTags.Any(spec.tagFilter.Contains))) return false;
+		var tagFilterActive = spec.tagFilter != null && spec.tagFilter.Count > 0;
+		if (spec.requireTagMatch && !tagFilterActive) return false;
+		if (tagFilterActive && (cs.myTags == null || !cs.myTags.Any(spec.tagFilter.Contains))) return false;
 		return true;
 	}
 

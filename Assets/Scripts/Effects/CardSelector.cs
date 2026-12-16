@@ -35,8 +35,12 @@ public class CardSelector
 	public bool enhancedOnly = false;
 	[Tooltip("True = only cards with GetAttack() > 0 (min-attack pickers)")]
 	public bool positiveAttackOnly = false;
-	[Tooltip("Any-match tag filter; null/empty = no filter (legacy tagsToCheck semantics)")]
+	[Tooltip("Any-match tag filter; null/empty = no filter for ordinary entries. WithTag entries require a match and treat null/empty as matching nothing.")]
 	public List<EnumStorage.Tag> tagFilter;
+	// Runtime-only marker for WithTag entry methods: legacy tagsToCheck compared with
+	// Contains(tagToCheck), so an empty filter matched nothing rather than acting as a wildcard.
+	[System.NonSerialized]
+	public bool requireTagMatch;
 	public bool excludeSelf = true;
 
 	// Fixed exclusion block. Legacy entry methods differ per method — Step 2-4 adoption must
@@ -65,6 +69,7 @@ public class CardSelector
 		copy.enhancedOnly = enhancedOnly;
 		copy.positiveAttackOnly = positiveAttackOnly;
 		copy.tagFilter = tagFilter != null ? new List<EnumStorage.Tag>(tagFilter) : null;
+		copy.requireTagMatch = requireTagMatch;
 		copy.excludeSelf = excludeSelf;
 		copy.excludeNeutral = excludeNeutral;
 		copy.excludePassive = excludePassive;

@@ -399,6 +399,7 @@ public class StageEffect : EffectScript
 		spec.minionMode = CardSelector.SelectorMinion.Exclude;
 		spec.excludePassive = true;
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any; // legacy parity: no creatureFilter here
+		spec.requireTagMatch = true;
 		StageChosenCards(SelectStagePool(spec), amount); // tagFilter + excludeSelf from the serialized spec
 	}
 
@@ -409,6 +410,7 @@ public class StageEffect : EffectScript
 		spec.minionMode = CardSelector.SelectorMinion.Exclude;
 		spec.excludePassive = true;
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any; // legacy parity
+		spec.requireTagMatch = true;
 		StageChosenCards(SelectStagePool(spec), amount);
 	}
 
@@ -419,6 +421,7 @@ public class StageEffect : EffectScript
 		spec.minionMode = CardSelector.SelectorMinion.Exclude;
 		spec.excludePassive = true;
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any; // legacy parity
+		spec.requireTagMatch = true;
 		StageChosenCards(SelectStagePool(spec), amount);
 	}
 
@@ -429,6 +432,7 @@ public class StageEffect : EffectScript
 		spec.minionMode = CardSelector.SelectorMinion.Only;
 		spec.excludePassive = true;
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any; // legacy parity
+		spec.tagFilter = null;
 		spec.sort = CardSelector.SelectorSort.KeepOrder;            // legacy parity: no shuffle
 		spec.typeIDFilter = string.IsNullOrEmpty(targetCardTypeID) ? "" : targetCardTypeID; // method param overrides
 		var pool = SelectStagePool(spec);

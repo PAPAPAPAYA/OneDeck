@@ -291,9 +291,7 @@ public class ExileEffect : EffectScript
 		var spec = BuildExileSpecBase();
 		spec.side = side;
 		spec.excludePassive = true;
-		// tagFilter passes through from the serialized spec (flip maps legacy tagToCheck=X →
-		// tagFilter=[X]). NOTE an unconfigured spec (null/empty) filters nothing, while the
-		// legacy tagToCheck default (None) matched nothing — configured-prefab parity only.
+		spec.requireTagMatch = true; // null/empty must match nothing, as legacy tagToCheck=None did
 		int startCardIndex;
 		_combinedDeck = combatManager.combinedDeckZone;
 		ExileChosenCards(CardSelectorSolver.Select(_combinedDeck, myCardScript, spec, out startCardIndex), amount);

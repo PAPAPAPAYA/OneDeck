@@ -12,20 +12,30 @@ public class RiftOverrideAwareReviveEffect : ReviveEffect
 {
 	public void FriendRiftRevealOrOverride()
 	{
-		if (IsSideOverrideActive())
+		if (!IsSideOverrideActive())
 		{
-			var storage = GameEventStorage.me;
-			if (storage != null && storage.curseCardTypeID != null && !string.IsNullOrEmpty(storage.curseCardTypeID.value))
-			{
-				// Selector mode reads targetSelector (SelectorTypeIDOverride layered on top of
-				// typeIDFilter); legacy mode mutates the typeIDFilter field as before.
-				if (useTargetSelector) SelectorTypeIDOverride = storage.curseCardTypeID.value;
-				else typeIDFilter = storage.curseCardTypeID.value;
-			}
+			ReviveMyCards(1);
+			return;
+		}
+		var storage = GameEventStorage.me;
+		var curseTypeID = storage != null && storage.curseCardTypeID != null ? storage.curseCardTypeID.value : null;
+		if (string.IsNullOrEmpty(curseTypeID))
+		{
 			ReviveTheirCards(1);
 			return;
 		}
-		ReviveMyCards(1);
+		if (useTargetSelector)
+		{
+			var previousOverride = SelectorTypeIDOverride;
+			SelectorTypeIDOverride = curseTypeID;
+			try { ReviveTheirCards(1); }
+			finally { SelectorTypeIDOverride = previousOverride; }
+			return;
+		}
+		var previousTypeIDFilter = typeIDFilter;
+		typeIDFilter = curseTypeID;
+		try { ReviveTheirCards(1); }
+		finally { typeIDFilter = previousTypeIDFilter; }
 	}
 
 	private bool IsSideOverrideActive()

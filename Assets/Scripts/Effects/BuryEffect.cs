@@ -408,6 +408,7 @@ public class BuryEffect : EffectScript
 		spec.side = CardSelector.SelectorSide.Both;
 		spec.excludePassive = false;                              // legacy parity
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any; // legacy parity: tag entries skip creatureFilter
+		spec.requireTagMatch = true;
 		BuryChosenCards(SelectBuryPool(spec), amount);            // tagFilter + excludeSelf from the serialized spec
 	}
 
@@ -417,6 +418,7 @@ public class BuryEffect : EffectScript
 		spec.side = CardSelector.SelectorSide.Friendly;
 		spec.excludePassive = false;                              // legacy parity
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any; // legacy parity
+		spec.requireTagMatch = true;
 		BuryChosenCards(SelectBuryPool(spec), amount);
 	}
 
@@ -426,6 +428,7 @@ public class BuryEffect : EffectScript
 		spec.side = CardSelector.SelectorSide.Enemy;
 		spec.excludePassive = false;                              // legacy parity
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any; // legacy parity
+		spec.requireTagMatch = true;
 		BuryChosenCards(SelectBuryPool(spec), amount);
 	}
 
@@ -435,6 +438,7 @@ public class BuryEffect : EffectScript
 		spec.side = CardSelector.SelectorSide.Friendly;
 		spec.excludePassive = true;                                 // legacy parity: BuryAllMyCards DOES exclude passives
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any; // legacy parity
+		spec.tagFilter = null;
 		spec.sort = CardSelector.SelectorSort.KeepOrder;            // legacy parity: no shuffle
 		var pool = SelectBuryPool(spec);
 		BuryChosenCards(pool, pool.Count);
