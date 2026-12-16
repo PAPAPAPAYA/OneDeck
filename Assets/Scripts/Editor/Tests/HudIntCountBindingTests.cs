@@ -3,6 +3,7 @@ using System.Reflection;
 using DefaultNamespace.Managers;
 using NUnit.Framework;
 using TMPro;
+using UnityEditor;
 using UnityEngine;
 
 /// <summary>
@@ -46,6 +47,18 @@ public class HudIntCountBindingTests
 		_spawned.Add(go);
 		TMP_Text tmp = go.AddComponent<TextMeshProUGUI>();
 		HudIntCountBinding binding = go.AddComponent<HudIntCountBinding>();
+		binding.format = format;
+		binding.target = tmp;
+		text = tmp;
+		return binding;
+	}
+
+	private TravelHoldBinding CreateTravelBinding(string format, out TMP_Text text)
+	{
+		GameObject go = new GameObject("TravelMoneyBinding");
+		_spawned.Add(go);
+		TMP_Text tmp = go.AddComponent<TextMeshProUGUI>();
+		TravelHoldBinding binding = go.AddComponent<TravelHoldBinding>();
 		binding.format = format;
 		binding.target = tmp;
 		text = tmp;
@@ -201,6 +214,35 @@ public class HudIntCountBindingTests
 	}
 
 	[Test]
+	public void TravelHold_TickConsumesNothing_FullWindowPlaysAfterRelease()
+	{
+		TravelHoldBinding binding = CreateTravelBinding("${0}", out TMP_Text text);
+		binding.SetTarget(0);
+		binding.SetTarget(100); // the travel-start push — counting from 0
+		binding.hold = true;
+		for (int i = 0; i < 10; i++) binding.Tick(HudCountUp.Seconds / 10f);
+		Assert.AreEqual("$0", text.text); // the descent consumes no roll time
+		binding.hold = false; // landing
+		binding.Tick(HudCountUp.Seconds * 0.5f);
+		Assert.AreEqual("$75", text.text); // the full window is still ahead: OutQuad(0.5) = 0.75
+		for (int i = 0; i < 10; i++) binding.Tick(HudCountUp.Seconds / 10f);
+		Assert.AreEqual("$100", text.text);
+	}
+
+	[Test]
+	public void ProductionTravelHold_DefaultsOpenWithoutDriver()
+	{
+		// No PhaseTransitionDriver exists in Edit Mode (runtime-built) — the production
+		// IsTravelHold must read open, so in-shop ticks and the legacy hard cut roll as before.
+		Assert.IsFalse(PhaseTransitionDriver.IsTransitioning);
+		HudIntCountBinding binding = CreateBinding("${0}", out TMP_Text text);
+		binding.SetTarget(0);
+		binding.SetTarget(100);
+		binding.Tick(HudCountUp.Seconds * 0.5f);
+		Assert.AreEqual("$75", text.text);
+	}
+
+	[Test]
 	public void SiblingTextBinding_SuppliesFormatAndTarget()
 	{
 		GameObject chip = new GameObject("InheritedChip");
@@ -324,4 +366,47 @@ public class HudIntCountBindingTests
 		Assert.AreEqual("\u2726\u2726 20%", uncommonText.text);
 		Assert.AreEqual("\u2726\u2726\u2726 40%", rareText.text);
 	}
+
+	[Test]
+	public void LiveShopHudPage_CountedChips_HaveMatchingBindings()
+	{
+		var page = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/ShopHud/ShopHudPage.prefab");
+		Assert.IsNotNull(page, "missing live ShopHudPage prefab");
+		var counters = page.GetComponentsInChildren<HudIntCountBinding>(true);
+		var expected = new[]
+		{
+			HudTextBinding.BindingKey.Money,
+			HudTextBinding.BindingKey.Income,
+			HudTextBinding.BindingKey.RarityCommon,
+			HudTextBinding.BindingKey.RarityUncommon,
+			HudTextBinding.BindingKey.RarityRare
+		};
+
+		foreach (var key in expected)
+		{
+			HudIntCountBinding counter = null;
+			foreach (var candidate in counters)
+			{
+				if (candidate.key == key) { counter = candidate; break; }
+			}
+			Assert.IsNotNull(counter, "live ShopHudPage has no counted chip for " + key);
+			var textBinding = counter.GetComponent<HudTextBinding>();
+			Assert.IsNotNull(textBinding, key + " counted chip has no sibling HudTextBinding");
+			Assert.AreEqual(key, textBinding.key, key + " counter/text binding keys must match");
+			Assert.IsNotNull(textBinding.target, key + " counted chip has no TMP target");
+		}
+	}
+}
+
+/// <summary>
+/// Test double: overrides IsTravelHold with a settable flag so EditMode tests can fake a
+/// phase travel without a PhaseTransitionDriver instance (the real driver is runtime-built
+/// and does not exist in Edit Mode).
+/// </summary>
+internal class TravelHoldBinding : HudIntCountBinding
+{
+	/// <summary>Set true to fake an in-flight phase travel.</summary>
+	public bool hold;
+
+	protected override bool IsTravelHold() => hold;
 }
