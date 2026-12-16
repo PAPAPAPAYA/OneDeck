@@ -97,11 +97,12 @@ Transitions:
       "距下一卡包还需 X XP"; the graduation memorial screen renders NO combo/XP bar at all
       (12-09 review: the old "full bar at graduation" clause had no surface to live on).
     - 卡包 panel: header 卡包 n/m - n = the CURRENT pick (1-based, 12-09 ruling), m = picks
-      granted by this run-end; K=3 slots under it, K=4 from G8 (the run-10 settle's first row is K+1 - see the
-      S1 EXCEPTION).
+      granted by this run-end; K=3 slots under it, K=4 from G8 (the run-10 settle's first row has
+      5 slots = K=4 + the fixed extra offer - see the S1 EXCEPTION).
 - Picks (the COUNT is economy doc 6.2; the mode never computes XP or grants): the run-end's stored
   picks are walked in order - offer row -> reveal -> [确认] -> next pick's row; when the last pick is
-  confirmed the mode exits. The run-10 settle's first row is K+1 (see the EXCEPTION below).
+  confirmed the mode exits. The run-10 settle's first row has 5 slots: K=4 plus the fixed XP offer
+  (see the EXCEPTION below).
 - Exit = the [确认] of the last pick's reveal, or the single [确认] of a no-pack run-end (2026-12-05:
   there is NO separate [开始下一局] button): -> fire `ResetRun` through the new public entry
   `PhaseManager.ResetRunForNewRun()` (full contents unchanged, S5), THEN
@@ -143,8 +144,9 @@ Transitions:
   economy doc 8). No lane picker. Composition comes from S5 - the mode is a PRESENTATION of
   already-rolled rows,
   it never rolls.
-  EXCEPTION (12-11 ruling): the run-10 settle's FIXED first offer of the XP-gain purchase rides
-  as an EXTRA 4th slot (K+1) on the settle's FIRST pick row, APPENDED after the 3 slots; taking it
+  EXCEPTION (12-11 ruling; slot count restated 2026-12-15): the run-10 settle's FIXED first offer of
+  the XP-gain purchase rides as an EXTRA slot on the settle's FIRST pick row, APPENDED after the
+  current K slots - 5 slots at G8+ (K=4 + the fixed offer); taking it
   or skipping both close the fixed offer - continuation runs through the meta pool (opening run > 10).
   A run-10 settle with ZERO picks never surfaces the fixed offer (counts as skipped - pool fallback).
 - Meta pack (2026-12-13: UNIFORM with every other pack; roster + behaviour in economy doc 8): a
@@ -307,7 +309,7 @@ Transitions:
   Supply: 10%/slot = 27.1% per
   K=3 row, 34.4% per K=4 row (K=4 from G8). The pool opens strictly after the run-10 settle (S5).
 - Roster (14 slots = 7 packs) - every cap is TUNABLE DATA in a config asset, never hardcoded:
-  - XP gain: `player_meta` tier; #1 is the fixed extra 4th slot on the run-10 settle's first row;
+  - XP gain: `player_meta` tier; #1 is the fixed extra 5th slot on the run-10 settle's first row (K=4 + fixed);
     the multiplier reads the purchase count.
   - Directed upgrade: `player_meta` tier read by the row's p.
   - Starting HP+: ADDITIVE INPUT into `UtilityShopBonus.ComputeHpMax` (the shop re-computes hpMax on
@@ -452,7 +454,7 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
   `settleModeEnabled` on `PhaseTransitionConfigSO`, and the PhaseManager defer predicate - when
   `settleModeEnabled && PhaseTransitionDriver.Available` the run-end stores the session instead of
   auto-claiming; every bypass path keeps the inline auto-claim (predicate equality, 12-09 review P1).
-  The run-10 first row carries the fixed XP offer as the K+1 slot. Evidence: `MetaSettleSessionTests`
+  The run-10 first row carries the fixed XP offer as its 5th slot (K=4 + fixed). Evidence: `MetaSettleSessionTests`
   (7); full EditMode 1070 = 1069/0/1.
 - E2a DONE 2026-12-13 (the settle loop is playable, plain visuals): `ShopSettleMode` component
   (runtime uGUI overlay): `TryActivate` on the run-end landing, shelf suppression
@@ -586,7 +588,7 @@ then the collection view (lane progress / unlocked grid; replay = v2; saved deck
   graded XP boundaries (overflow >= target+2 x2 / on-target x1 / below x0.5; the upgrade multiplies
   win XP only); XP pure functions (thresholds at slope 0.5, picks per run-end = every crossed
   threshold, no cap, no carry, abandoned run = 0); XP-upgrade supply (12-11 mixed: one fixed
-  run-10 offer as an extra 4th slot on the settle's FIRST pick row, appended after the 3 slots
+  run-10 offer as an extra 5th slot on the settle's FIRST pick row (K=4 + fixed)
   (a zero-pick run-10 = skipped), consuming the pick if taken; pool continuation from run 11 for
   every unbought purchase, XP priority over the directed upgrade; a skipped G10 offer falls back
   to the pool, keeping x2 reachable); no Common in any pack; bypass auto-claim

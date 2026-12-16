@@ -8,6 +8,8 @@
 
 **Status:** Stages 1-3 implemented and EditMode-verified; committed 2026-12-15 as `1cb062b7` (settle UI), `914cf766` (settle exit) and `f685f373` (slot rule + panel capacity). The Play check of the whole plan is pending (the user sent the work on to Stage 2 and to Stage 3 without reporting a Play result). The 2026-12-15 Play feedback is implemented too: the section-panel refit, the settle exit as a new-run first shop (R17), the starting-card offer (R18) and the slot-growth rule (R19). Supersedes the PRESENTATION half of `plans/plan-outer-loop-uiux-2026-12-04.md` §S1; its seams, predicates and exit sequence are unchanged.
 
+> **2026-12-16 supersession — reveal window only:** `plans/plan-settle-centered-reveal-dim-2026-12-16.md` rewords **R1** for the reveal: the page itself has no dim, but from a pick until the spread's fade-out a momentary full-viewport world-layer Navy-alpha dim sits behind the centered spread, and the chrome stays bright (an explicitly enlarged preview also draws above it). **R9** is superseded inside that window — claimed cards land in a screen-centered row, not on the pack row's slots; the flip flow is unchanged. **R15** stays in force: card enlarge is still available, because the dim has no collider and adds no input gate. The wheel is locked only while this dim is visible or fading out.
+
 ## Rulings (user, 2026-12-14)
 
 Marked **(default)** = proposed by the agent and not struck by the user; strike to change.
@@ -23,7 +25,7 @@ Marked **(default)** = proposed by the agent and not struck by the user; strike 
 - **R9** After a pick the stack's cards fly out INTO the pack panel, onto the pack row's slots, face-down; the player clicks each one to flip it. Panel frame and header stay.
 - **R10** Header reads `卡包 n/m` inline (title, then a smaller counter): n = current pick (1-based), m = picks granted by this run-end.
 - **R11** Styling per the mock: LV chip = dark translucent chip with a large bold white `LVnn`; XP bar = chip height, dark translucent track, white full-height fill with a FLAT leading edge; header, LV text and pack labels use the shop's bold SDF (the `卡组` / `商店升级` header font).
-- **R12 (default)** A 4-pack row (G8+, and the run-10 K+1 row) keeps the column width: pack pitch and size shrink to fit. The panel never reaches the `商店升级` panel.
+- **R12 (default)** A 4-slot row (G8+) and the 5-slot run-10 first row (K=4 + the fixed XP offer) keep the column width: pack pitch and size shrink to fit. The panel never reaches the `商店升级` panel.
 - **R13 — STRUCK (user)** The 0-pack state shows no hint line: LV row, then the `卡组` panel directly under it.
 - **R14 — STRUCK, then resolved (user)** The graduation memorial screen (`毕业 · 全收集纪念`) is removed altogether. After the last pick the mode exits like any other; nothing replaces it for now — the intended follow-up is a ranked mode that opens after graduation, to be designed later.
 - **R15 (user)** During the mode the sell (price) buttons on the player's cards are not clickable — the standard disabled refusal (dim, deny wiggle, no action). The `商店升级` panel's passive cards carry the same button class and are locked with it. Card enlarge stays available (user-confirmed).
@@ -52,15 +54,15 @@ Anchor: stage root at (`ShopUXManager.playerDeckPos.x`, `ContentTopY`, 0). Stage
 | Element | Local top | Height | Notes |
 |---|---|---|---|
 | LV chip + XP track | 0 | 0.98 | LV chip 2.1 wide at the left edge, 0.17 gap, track runs to the right edge |
-| `卡包` panel | -1.09 | 6.0 | header centre -0.64 (mirrors `topPadding + headerHeight / 2`); pack row centre -3.2; label buttons centre -5.4 |
-| `卡组` panel top — pack panel shown | -7.46 | — | pack panel bottom (-7.09) minus 0.37 |
+| `卡包` panel | -1.09 | 5.42 today | bottom = label bottom − `panels.bottomPadding` (scene: −5.71 − 0.8 = −6.51; fallback 0.5 → 5.12 tall); header centre -0.64 (mirrors `topPadding + headerHeight / 2`); pack row centre -3.2; label buttons centre -5.4 |
+| `卡组` panel top — pack panel shown | -6.88 | — | pack panel bottom (-6.51) minus 0.37 |
 | `卡组` panel top — pack panel hidden | -1.35 | — | LV row bottom (-0.98) minus 0.37 |
 
-Deck band centre = panel top − (`FaceAboveHalfHeightFactor × physCardSize.x + panels.topPadding + panels.headerHeight`) = top − 3.14. World Y: shown = -7.66 (today -6.30, i.e. 1.36 down); hidden = -1.55 (4.75 up). The view spans y ∈ [-6.06, +6.06] at rest: shown, the `卡组` header row is on screen and ~0.3 of the cards; hidden, the whole first deck row is on screen with its price row.
+Deck band centre = panel top − (`FaceAboveHalfHeightFactor × physCardSize.x + panels.topPadding + panels.headerHeight`) = top − 3.14. World Y: shown = -7.08 (normal shop: -6.30); hidden = -1.55 (4.75 up). The view spans y ∈ [-6.06, +6.06] at rest: shown, the `卡组` header row is on screen; hidden, the whole first deck row is on screen with its price row.
 
 XP fill = a rounded cap (sliced chrome sprite, width `min(fill, 2r)`) at the track's left + a square body (simple-mode unit sprite) from `r` to the fill's end, `r = sprite.border.x / sprite.pixelsPerUnit`. Two sprites because a sliced fill rounds BOTH ends; the body gives the flat leading edge. Fill width ∈ [`2r`, `trackW − r`].
 
-Pack row: 3 packs at pitch 2.9, size 0.9 × physCardSize (2.38 × 3.38). `RowFit` shrinks wider rows: `fitted = (inner − (n − 1) × gap) / n`, pitch = `fitted + gap` (4 packs → scale 0.79, pitch 2.19).
+Pack row: 3 packs at pitch 2.9, size 0.9 × physCardSize (2.38 × 3.38). `RowFit` shrinks wider rows: `fitted = (inner − (n − 1) × gap) / n`, pitch = `fitted + gap` (4 slots → scale 0.79, pitch 2.19; the 5-slot run-10 first row shrinks further).
 
 Spread slots = the pack row's slots at the shop-card scale (`physCardSize`), so the cards land where the packs stood.
 
@@ -146,7 +148,7 @@ LV = completed picks (unchanged). XP bar = `XpBar01` (unchanged). `MetaSettleSer
 | `lvChipGap` | 0.17 | chip → track |
 | `lvFontSize` | 5.0 | |
 | `panelTopGap` | 0.11 | LV row bottom → pack panel top |
-| `panelHeight` | 6.0 | |
+| shared `panels.bottomPadding` | 0.8 scene / 0.5 fallback | no duplicated `panelHeight`: pack panel bottom = label bottom − this padding |
 | `panelSidePad` | 0.45 | |
 | `headerCounterScale` | 0.72 | `n/m` as a fraction of the header size |
 | `packRel` | -3.2 | pack row centre below the panel top |
@@ -162,7 +164,7 @@ LV = completed picks (unchanged). XP bar = `XpBar01` (unchanged). `MetaSettleSer
 | `hiddenDeckGap` | 0.37 | LV row bottom → Deck panel top (pack panel hidden) |
 | `exitFlight` | 0.32 | fly-away time before `Exit` |
 
-Header font size, top padding and header height are READ from `ShopUXManager.panels`, not duplicated, so the `卡包` header cannot drift from `卡组` / `商店升级`.
+Header font size, top padding, header height and bottom padding are READ from `ShopUXManager.panels`, not duplicated, so the `卡包` panel cannot drift from `卡组` / `商店升级`.
 
 ## Tests (EditMode)
 
@@ -245,6 +247,7 @@ Implemented (flash-implementer dispatch, then a main-session review of every cha
 - **Fixed - the starting card.** User: "起始卡还是要补一下，读PlayerDefaultDeckRef". A normal entry offers the new run's starting card through the scene's shop-enter event (`StartingCardManager.TryGiveStartingCard`); the settle exit bypasses that event, so `RebuildShelfAfterSettle` now makes the offer itself, first. It reaches the scene instance through a new static pointer (`StartingCardManager.Me`), and the new run's deck starts from the cards `PlayerDefaultDeckRef` holds. Tests added to `SettleExitShopRefreshTests` (6 in all; the parity test now reads the production `PlayerDefaultDeckRef`): `Exit_OffersTheNewRunsStartingCard` ran red on the old code ("Missing <FLOW_STARTING_CARD>"), then green; `Scene_RunsTheStartingCardOfferAheadOfEnterShop` pins the scene's listener order. Evidence: targeted `SettleExitShopRefreshTests` + `PhaseFlowTests` 11/11. The full suite runs again together with the slot rule (R19).
 - **Implemented - the slot-growth rule (R19).** User: "卡位成长的规则结合一下：按场成长+基础2+G4/G8各+1", then the ruling "两种卡位，上限也分档". Implemented by a flash-implementer dispatch, then a main-session review of every changed region (no review fix was needed). RED is the sub-agent's run on the unwired engine (helpers in, `ApplyBaselineGrowth` not reading them, old assets): `SlotGrowthRuleTests` 7 = 4 passed / 3 failed - `ShopEntry_AppliesGrantsAndTieredCeilings` ("G4: deck slots carry the milestone grant / Expected: 4 / But was: 3"), `SettleVisit_GradesTheConcludedRun_TheExitGradesTheNewRun`, `ProductionAssets_CarryTheRuledBases` ("Expected: 2 / But was: 3"); the main session did not re-run the red. Main-session additions after the review: `Production_DefaultDeckFitsTheSlotsAFreshAccountIsGranted` (the base-2 rule needs the 2-card default deck) and a scene pin of `slotCeilingGames`. That pin first failed on the main session's own full run through a decode bug in the test (Unity writes int arrays as little-endian hex; the test read big-endian and got 67108864 for 4) - fixed, product code untouched. Evidence, main session's own runs after the fix: compile clean (Assembly-CSharp 10:12:54 > `ShopManager.cs` 10:12:12; Assembly-CSharp-Editor 10:23:06.042 > `SlotGrowthRuleTests.cs` 10:23:05.305); targeted 11 groups 82/82; `SlotGrowthRuleTests` 8/8; full suite 1133 = 1132 passed / 0 failed / 1 skipped (1125 before the rule = 1124 / 0 / 1, + 8; the skip is the pre-existing `RecorderAnimationPlayerTests.PlayRecordersCoroutine_…`). Play check pending.
 - **Implemented - the Upgrades panel capacity (R21) and the meter-card ruling (R20).** User: "升级面板和卡组面板的空位最大上限我理解都要调大？计量卡可局内购买，更新文档". Facts first: the deck band has no frame cap (cards + empty frames = `deckSize`, 3 per row, the scroll range follows the content), so only the Upgrades panel carries one (`utilityPanelMaxSlots`, 9 in the code default and in the scene). `SlotGrowthRuleTests.UpgradePanel_CanDrawEverySlotTheCeilingAllows` was written first and ran red ("the code default of utilityPanelMaxSlots must cover the highest ceiling / Expected: >= 14 / But was: 9"); then the default and the scene value went 9 -> 14 (VISUAL-FIX(2026-12-15), checklist row 184). The design of record now states that meter cards stay purchasable in-run (§7, the Do-NOT amendment, the decision log). Evidence: compile clean (Assembly-CSharp 18:13:22 > `ShopUXManager.cs` 18:13:20); targeted 4 groups 34/34; full suite 1134 = 1133 passed / 0 failed / 1 skipped. Play check pending. Incident, main session: a script meant to append row 184 opened the checklist with `'wb'` before its content expression failed and truncated the file to 0 bytes. It was rebuilt from HEAD (as CRLF) plus row 183, which matches the pre-truncation size byte for byte (228,393), then row 184 was added; `git diff` shows exactly rows 183 and 184. No effect in production until `StartingDeckTestPoolRef.deck` holds cards.
+- **Fixed - the pack panel's empty footer band.** User Play screenshot 2026-12-15: after the planned footer buttons were removed the 卡包 panel still reserved a 6.0-tall body, leaving 1.38 below the label row vs the shared section-panel `bottomPadding` (0.8 in GameScene). `Layout.panelHeight` is gone; `PackPanelBottomFor(layout, panels.bottomPadding)` now derives the panel bottom from the label row and the SAME shared tuning `ShopSectionPanels` reads, `BuildStage` sizes the panel from it, and `DeckPanelTopFor(..., bottomPadding)` moves the pinned 卡组 panel up with it (height 5.42; 卡组 top -6.88 local / band centre Y -7.08, 0.58 up). No-pack branch untouched. Evidence: compile clean (Assembly-CSharp 21:15:46 / Assembly-CSharp-Editor 21:15:47 > both sources 21:14:36); targeted `ShopSettleModeTests` 16/16 including new `PackPanelBottom_LeavesOnlyTheSharedBottomPaddingBelowTheLabelRow`; full EditMode 1139 = 1138 passed / 0 failed / 1 skipped (the pre-existing `RecorderAnimationPlayerTests.PlayRecordersCoroutine_SameSourceMultipleRecorders_PopsUpOnce`). Play check pending.
 
 ## Stage 3 status (2026-12-15)
 
@@ -265,7 +268,7 @@ Settle sessions come from the E6 probe injection (checklist row 180).
 | 3 | `下一卡包` | Cards fly to ❚❚; next row; header n/m steps; the button dims back to `离开商店` |
 | 4 | `开始新局` | Cards fly, then the new run's shop page: shelf + deck respawn; deck slots and upgrade frames at the new run's start (base 2 + the G grants: 02 / 02 below G4, 03 / 03 at G4-7, 04 / 04 from G8; the Upgrades panel draws one frame per granted slot); HP max as a normal new-run first shop (with the permanent HP bonus); purse = start funds + first-shop payday; panels back on the shelf layout; the button reads `离开商店`, enabled; LV row gone |
 | 5 | 0-pack run-end | No `卡包` panel and no text; `卡组` panel directly under the XP bar; `开始新局` lit at once |
-| 6 | 4-pack row (G8+, or the run-10 first row) with long kind names | Fits the column; nothing over `商店升级`; every label sits inside its button |
+| 6 | 4-slot row (G8+) and the 5-slot run-10 first row (K=4 + fixed XP) with long kind names | Fits the column; nothing over `商店升级`; every label sits inside its button |
 | 7 | Wheel down / up in the pick state | Deck cards reachable and back |
 | 8 | Hover the disabled button | Deny wiggle, no action |
 | 9 | Hover / click a Deck card's sell button and an Upgrades passive's sell button during the mode | Both dimmed, deny wiggle, no sale; after `开始新局` the respawned cards' buttons work again |

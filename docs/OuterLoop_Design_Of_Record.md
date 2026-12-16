@@ -146,7 +146,8 @@ count whatever their results.
 - **Pack size by pick index**: picks 1-5 open 2 cards, later picks 3.
 - **Rows**: one fresh row per pick (K=3, K=4 from G8).
 - **Meta purchases consume picks** (8): XP gain is TWO purchases (+50% each, 1 -> 1.5 -> 2); #1 is
-  offered once at the run-10 settle as an extra 4th slot on the first row; #2 comes from the pool.
+  offered once at the run-10 settle as an extra 5th slot on the first row (K=4 from G8 plus the fixed
+  slot); #2 comes from the pool.
   The win multiplier reads the purchase COUNT, never a calendar cut.
 - **OPEN (15.1)**: the historical "31 grant slots = 29 packs + 2 purchases" does NOT count the
   directed upgrade's two purchases or the 13 other roster slots; the consistent count is higher.
@@ -204,7 +205,7 @@ count whatever their results.
 
 | Upgrade | Slots | Per slot | Hook |
 |---|---|---|---|
-| XP gain | 2 | +50% win XP (1 -> 1.5 -> 2) | #1 fixed at the run-10 settle (extra 4th slot); multiplier reads purchase count |
+| XP gain | 2 | +50% win XP (1 -> 1.5 -> 2) | #1 fixed at the run-10 settle (extra 5th slot: K=4 + fixed); multiplier reads purchase count |
 | Directed upgrade | 2 | +0.125 directed probability (0.75 -> 1.0) | reads as the row's p |
 | Starting HP+ | 3 | +2 max HP | ADDITIVE INPUT to `UtilityShopBonus.ComputeHpMax` (the shop recomputes on enter/buy/sell, so a one-shot write is overwritten) |
 | Starting funds+ | 3 | +2 starting purse | applied AFTER `purseRef.ResetToDefault()` (the purse is a run-scoped IntSO and is NOT recomputed - a one-shot is correct here) |
