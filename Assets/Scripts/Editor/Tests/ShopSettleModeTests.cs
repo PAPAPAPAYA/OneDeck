@@ -156,11 +156,25 @@ public class ShopSettleModeTests
 	public void DeckPanelTop_BelowThePackPanel_OrUnderTheBarWhenHidden()
 	{
 		var layout = new ShopSettleMode.Layout();
-		float shown = ShopSettleMode.DeckPanelTopFor(layout, true);
-		Assert.AreEqual(-7.46f, shown, 0.01f, "deckGap below the pack panel bottom");
-		float hidden = ShopSettleMode.DeckPanelTopFor(layout, false);
+		float shown = ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f);
+		Assert.AreEqual(-6.88f, shown, 0.01f, "deckGap below the label row and the shared bottomPadding");
+		float hidden = ShopSettleMode.DeckPanelTopFor(layout, false, 0.8f);
 		Assert.AreEqual(-1.35f, hidden, 0.01f, "hiddenDeckGap below the LV row bottom");
 		Assert.Less(shown, hidden);
+	}
+
+	[Test]
+	public void PackPanelBottom_LeavesOnlyTheSharedBottomPaddingBelowTheLabelRow()
+	{
+		var layout = new ShopSettleMode.Layout();
+		float labelBottom = layout.labelRel - layout.labelHeight * 0.5f;
+		foreach (float padding in new[] { 0.5f, 0.8f })
+		{
+			float bottom = ShopSettleMode.PackPanelBottomFor(layout, padding);
+			Assert.AreEqual(labelBottom - padding, bottom, 0.0001f);
+			Assert.AreEqual(bottom - layout.deckGap, ShopSettleMode.DeckPanelTopFor(layout, true, padding), 0.0001f,
+				"卡组 follows the panel bottom for the same shared padding");
+		}
 	}
 
 	[Test]

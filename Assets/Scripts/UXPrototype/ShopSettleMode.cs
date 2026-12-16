@@ -46,7 +46,6 @@ public class ShopSettleMode : MonoBehaviour
 		public float lvChipGap = 0.17f;
 		public float lvFontSize = 5.0f;
 		public float panelTopGap = 0.11f;
-		public float panelHeight = 6.0f;
 		public float panelSidePad = 0.45f;
 		[Range(0.2f, 1f)] public float headerCounterScale = 0.72f;
 		public float packRel = -3.2f;
@@ -152,7 +151,7 @@ public class ShopSettleMode : MonoBehaviour
 		if (ux != null)
 		{
 			float contentTop = ContentTopY(ux.shopItemPos.y, ux.physCardSize.x, PanelTopPad(), PanelHeaderHeight());
-			ShopUXManager.SettleDeckPanelTopY = contentTop + layout.topInset + DeckPanelTopFor(layout, _panelShown);
+			ShopUXManager.SettleDeckPanelTopY = contentTop + layout.topInset + DeckPanelTopFor(layout, _panelShown, PanelBottomPad());
 		}
 		BorrowLeaveButton();
 		BuildStage();
@@ -282,11 +281,17 @@ public class ShopSettleMode : MonoBehaviour
 		return picksRemain && somethingLeftToUnlock ? NextPackText : StartNewRunText;
 	}
 
+	/// <summary>Bottom edge of the pack panel: the label row plus the section panels' shared bottom padding.</summary>
+	public static float PackPanelBottomFor(Layout layout, float bottomPadding)
+	{
+		return layout.labelRel - layout.labelHeight * 0.5f - bottomPadding;
+	}
+
 	/// <summary>卡组 panel top (stage-local): under the pack panel, or under the LV row when it is hidden.</summary>
-	public static float DeckPanelTopFor(Layout layout, bool panelShown)
+	public static float DeckPanelTopFor(Layout layout, bool panelShown, float bottomPadding)
 	{
 		return panelShown
-			? -layout.lvRowHeight - layout.panelTopGap - layout.panelHeight - layout.deckGap
+			? PackPanelBottomFor(layout, bottomPadding) - layout.deckGap
 			: -layout.lvRowHeight - layout.hiddenDeckGap;
 	}
 
@@ -314,6 +319,12 @@ public class ShopSettleMode : MonoBehaviour
 	{
 		var ux = ShopUXManager.Instance;
 		return ux != null && ux.panels != null ? ux.panels.topPadding : 0.35f;
+	}
+
+	private static float PanelBottomPad()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.bottomPadding : 0.5f;
 	}
 
 	private static float PanelHeaderHeight()
@@ -406,10 +417,20 @@ public class ShopSettleMode : MonoBehaviour
 		float halfW = ColumnHalfWidth();
 		BuildLvRow(sprite, font, halfW);
 
+		// VISUAL-FIX(2026-12-15): the settle pack panel kept an empty footer band after the
+		//   planned footer buttons were removed — the label row to panel bottom gap was 1.38
+		//   instead of the Shop/Deck/Upgrades panels' shared bottomPadding
+		//   Cause:    BuildStage and DeckPanelTopFor used a fixed panelHeight (6.0f)
+		//   Affects:  ShopSettleMode.BuildStage / DeckPanelTopFor (卡包 panel bottom + 卡组 pin)
+		//   Regress:  Play: end a run with picks — the 卡包 panel ends bottomPadding (0.8 in the
+		//             scene) below the label row and 卡组 starts deckGap (0.37) under the panel,
+		//             with no extra empty band; the 0-pack layout is unchanged
 		float panelTop = -layout.lvRowHeight - layout.panelTopGap;
+		float panelBottom = PackPanelBottomFor(layout, PanelBottomPad());
+		float panelHeight = panelTop - panelBottom;
 		_packPanel = ShopWorldWidgets.CreateSliced(_stage, "PackPanel", sprite, GameColorPalette.ShopPanelBgColor,
-			new Vector3(0f, panelTop - layout.panelHeight * 0.5f, PanelZ),
-			new Vector2(halfW * 2f, layout.panelHeight));
+			new Vector3(0f, (panelTop + panelBottom) * 0.5f, PanelZ),
+			new Vector2(halfW * 2f, panelHeight));
 		_header = CreateHeader(font, halfW, panelTop);
 	}
 
