@@ -86,7 +86,7 @@ MonoBehaviour:
   ignoreStartCardBoundary: 0
   creatureFilter: 0
   targetFriendly: 1
-  useTargetSelector: 0
+  useTargetSelector: 1
   targetSelector:
     side: 0
     zone: 2
@@ -101,7 +101,7 @@ MonoBehaviour:
     excludeSelf: 1
     excludeNeutral: 1
     excludePassive: 1
-    excludeBottomSlot: 0
+    excludeBottomSlot: 1
     excludeTopSlot: 0
     includeRevealZone: 0
   lastSuccessfulBuryCount: 0

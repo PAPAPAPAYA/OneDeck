@@ -81,6 +81,24 @@ MonoBehaviour:
   cardTypeIDSO: {fileID: 11400000, guid: 9366c9efe6242a14fbe096e5eb4d0ddb, type: 2}
   ownerIntSO: {fileID: 0}
   enemyIntSO: {fileID: 0}
+  useTargetSelector: 1
+  targetSelector:
+    side: 0
+    zone: 0
+    minionMode: 1
+    creatureFilter: 0
+    rarityFilter: 0
+    sort: 0
+    typeIDFilter: RIFT
+    enhancedOnly: 0
+    positiveAttackOnly: 0
+    tagFilter: 
+    excludeSelf: 0
+    excludeNeutral: 1
+    excludePassive: 1
+    excludeBottomSlot: 0
+    excludeTopSlot: 0
+    includeRevealZone: 0
 --- !u!1 &6766167410957291032
 GameObject:
   m_ObjectHideFlags: 0

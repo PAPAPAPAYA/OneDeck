@@ -178,10 +178,10 @@ MonoBehaviour:
   onlyEnhanced: 0
   tagsToCheck: 06000000
   excludeSelf: 1
-  useTargetSelector: 0
+  useTargetSelector: 1
   targetSelector:
     side: 0
-    zone: 2
+    zone: 1
     minionMode: 0
     creatureFilter: 0
     rarityFilter: 0
@@ -189,7 +189,7 @@ MonoBehaviour:
     typeIDFilter: 
     enhancedOnly: 0
     positiveAttackOnly: 0
-    tagFilter: 
+    tagFilter: 06000000
     excludeSelf: 1
     excludeNeutral: 1
     excludePassive: 1

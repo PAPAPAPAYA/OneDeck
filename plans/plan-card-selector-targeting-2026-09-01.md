@@ -50,7 +50,7 @@ public class CardSelector
 	public string typeIDFilter = "";                       // 空 = 不过滤（信徒=RIFT 精确匹配）
 	public bool enhancedOnly = false;                      // 【被强化】= attackGrowth > 0，派生判定
 	public bool positiveAttackOnly = false;                // GetAttack() > 0（BuryCardWithMinAttack / GiveFriendlyCardWithMinAttack 正攻约束）
-	public List<EnumStorage.Tag> tagFilter;                // any-match，空/null = 不过滤（现 tagsToCheck 语义；solver 与 fixture 需 null 容忍）
+	public List<EnumStorage.Tag> tagFilter;                // any-match；普通入口空/null = 不过滤，*WithTag 入口由入口置 requireTagMatch=true，空/null = 不匹配任何人（2026-12-16 修正）
 	public bool excludeSelf = true;
 
 	// 固定排除块：逐项可关；迁移时按附录 A parity 表逐方法锁，不一刀切默认
@@ -156,13 +156,27 @@ public CardSelector targetSelector = new CardSelector();
 
 ### 7.3 Legacy 清理判据执行状态
 
-- 判据 1「无 prefab 使用 `tagsToCheck` 语义」：**✓ 成立**（2026-10-06 复扫：四类全部 prefab 的 tagToCheck/tagFilter 均无非零配置）。
+- 判据 1「无 prefab 使用 `tagsToCheck` 语义」：**✓ 成立**（2026-10-06 复扫：四类全部 prefab 的 tagToCheck/tagFilter 均无非零配置）。*已被 2026-12-16 §8 的现场扫描推翻（`RIFT_SHEPHERD` 的 `tagsToCheck: 06000000` 等），此处保留为历史记录。*
 - 判据 2「GUID 扫描 legacy 字段 prefab 引用清零」：**未达成**——翻转积压 = **74 个组件实例**（Bury 28 / Stage 20 / Exile 4 / Revive 22，含非默认 legacy 配置；其中 `oncePerRound` / `delayedRevive` 为执行侧配置、翻转时不迁移，`targetFriendly` 仅 picker 入口需要映射为 side）。字段/分支删除推迟到积压逐卡清零后（翻转映射按 §3.3 与附录 A.2 执行）。
 - 结论：**legacy 路径与字段全部保留，本计划不删任何代码**。
 
 ### 7.4 AGENTS.md 引用行
 
 **跳过**：当前 31737/32768 字节，加一行（~150B）后余量 <1 KB，违反「Keep ≥ 1 KB headroom」硬规则；§5 预案「超限不动」生效。新卡规范以本节为准（铺卡批量脚本与 unity-card-factory skill 后续引用此处）。
+
+## 8. 2026-12-16 加固记录
+
+- **WithTag 空过滤语义修正**：`CardSelector.tagFilter` 的 `null`/空列表对普通入口仍为「不过滤」；`*WithTag` 入口的 selector 分支改由非序列化字段 `CardSelector.requireTagMatch` 标记，空过滤 = 不匹配任何卡（fizzle，不抛异常）。`Clone()` 会复制该标记和 tag 列表。迁移工具与测试 fixture 因此必须在 `*WithTag` selector 路径保留一个非空 tagFilter，否则视为迁移错误。
+- **RiftOverrideAwareReviveEffect 残留修复**：selector 路径曾把 `SelectorTypeIDOverride` 留在实例上，后续普通 Revive 入口会误用旧的 typeID；legacy 路径同样会改 `typeIDFilter`。现在两条路径都在 `try/finally` 中恢复原值，提前 return 也会恢复。
+- **迁移/校验工具**：`CardSelectorMigrationTool` 只做静态分析/候选枚举；`Tools/Card Selector/Validate Legacy Migration` 是只读校验，`Migrate Eligible Prefabs` 才会写 prefab。判定标准包括：组件监听绑定、已有 selector 跳过、入口↔spec 冲突检测、typeID 来源有效性检查。2026-12-16 全量扫描 `Assets/Prefabs/Cards`：298 个 prefab、118 个组件实例；试点前 101 个可迁移、0 冲突、17 个跳过、0 个已启用 selector；试点后为 100 个可迁移、1 个已启用 selector。该候选数与 §7.3 的旧「74」口径不一致，不能再把旧数字当作迁移清单；旧结论「无 prefab 使用 tagsToCheck 语义」也被 `RIFT_SHEPHERD` 的 `tagsToCheck: 06000000` 推翻。旧 §7.3 保留为历史记录，以本节和现场扫描结果为准。
+- **试点**：`Assets/Prefabs/Cards/4.0/0_Common/RIFT_SHEPHERD.prefab` 的 `revive 1 believer`（`ReviveMyCardsWithTag`）是首个真实试点。迁移后只改 `useTargetSelector: 0→1`、`zone: 2→1`（GraveSide）、`tagFilter: → 06000000`（Believer）；legacy 字段与 `tagsToCheck` 原样保留，可回退。相关回归（ReviveOncePerRoundPrefabTests、CardPrefabSmokeTests、CardRefTooltipBlocksTests、ReviveEffectSelectorTests、ReviveEffectTests 及新增测试）全绿。
+- **回归测试**：新增 `Assets/Scripts/Editor/Tests/CardSelectorHardeningTests.cs`（WithTag 空过滤四家族、solver 语义、RiftOverride 恢复）与 `Assets/Scripts/Editor/Tests/CardSelectorMigrationTests.cs`（迁移分析、冲突与跳过）。
+
+- **默认扫描范围收口与候选口径更正（2026-12-16）**：`CardSelectorMigrationTool.IsInDefaultScope` 将 `Assets/Prefabs/Cards` 默认扫描（以及基于它的菜单候选）收紧到 production：排除 `_DEPRECATED`、`_DONT INCLUDE`、`-1_Test`、`_Recycle Bin`、`_Test Cards` 五个目录（大小写不敏感，仍保留 `_UTILITY` 与 `_Default cards`）。排除 110 个非 production prefab 后，全量扫描从 298 prefab / 118 组件变为 188 prefab / 104 组件：试点后、首批前 **91 eligible / 0 conflict / 1 already / 12 skipped**（91 取代早先 93 与 100 两个口径；多出的 2 个候选是原先混入的测试 prefab）。`CardSelectorMigrationTests` 新增 scope 回归，8/8 通过。
+- **首批迁移（2026-12-16，25 prefab / 29 组件）**：只处理 4.0 中所有 eligible 组件均属于 `ReviveMyCards` / `ReviveTheirCards` / `BuryMyCards` / `BuryTheirCards` 的 prefab，共应用 25 个 prefab：ReviveMy 16、ReviveTheir 4、BuryMy 6、BuryTheir 3；0 失败。混合 prefab（含特殊入口）不纳入，等后续专项批次。应用后扫描：**188 prefab / 104 组件，eligible 62、conflict 0、already 30、skipped 12**；剩余 62 = 44 个 3.0 + 18 个 4.0，包含 max/min attack、BuryNextXCards、WithTag、ExileMyCardsWithTypeID、StageTheirSpecificCard 等形态。
+- **最小 diff 与回归**：Unity `SaveAsPrefabAsset` 会顺带写回失效默认字段，已按 apply 前备份剥离这些重序列化噪声；最终 25 个 prefab 仅保留 `useTargetSelector` 与 `targetSelector` 字段改动（335 insertions / 29 deletions），legacy 字段与 `tagsToCheck` 保持原样。资产刷新后扫描确认 selector 数值生效；EditMode 全量 **1127 total / 1126 passed / 0 failed / 1 skipped**（2026-12-16）。
+- **4.0 特殊入口与混合批次（2026-12-16，13 prefab / 18 组件）**：完成 4.0 剩余全部 eligible prefab：`BuryNextXCards` 6（含 `BuryNextXCards_BasedOnAttack` 绑定 1）、`BuryMyCardsWithTag` 1、`BuryCardWithMaxAttack` 1、`BuryCardWithMinAttack` 1、`StageCardWithMaxAttack` 1、`ExileMyCardsWithTypeID` 3，另有混合 prefab 内的普通入口 5（`ReviveMyCards` 3、`BuryMyCards` 1、`BuryTheirCards` 1）。13 个文件只保留 selector 字段差异（172 insertions / 28 deletions）；max/min picker 的 `sort` 与 Stage max 的 `zone` 由入口运行时覆盖，迁移工具不写入这些硬编码项。刷新后扫描：**188 prefab / 104 组件，eligible 44、conflict 0、already 48、skipped 12**，即 4.0 eligible 已清零，剩余 44 个全部在 3.0。
+- **特殊入口回归**：`BuryStageSelectorTests` 的 4 个 PrefabFlip（`RIFT_GUIDE_4.0`、`KINGSLAYER`、`SACRIFICE_WEAKEST`、`RELIC_WHITE_BANNER`）先断言 prefab 已启用 selector，再显式关闭 `useTargetSelector` 保留 legacy 对照，随后启用 selector 并直接使用 prefab 迁移后的 `targetSelector`（删除手工镜像 spec 的 helper）。相关 EditMode 定向 **79 passed / 0 failed**；全量 **1129 total / 1128 passed / 0 failed / 1 skipped**（跳过项为既有 `RecorderAnimationPlayerTests.PlayRecordersCoroutine_SameSourceMultipleRecorders_PopsUpOnce`）。
 
 ## 附录 A：Step 0 parity 审计（2026-10-04，基于当时 main 全量复核）
 
