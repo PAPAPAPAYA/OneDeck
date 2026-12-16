@@ -191,6 +191,25 @@ public class ShopSectionPanels : MonoBehaviour
 		_instance.RefreshRerollState();
 	}
 
+	/// <summary>
+	/// R2: the settle mode is page content in the left column, so the shelf trio (panel, header,
+	/// reroll) is hidden for the whole mode and restored on exit — E2a relied on the dim that the
+	/// 12-14 left-column rework removed.
+	/// </summary>
+	public static void SetShelfVisibleIfActive(bool visible)
+	{
+		if (_instance == null) return;
+		_instance.SetShelfVisible(visible);
+	}
+
+	/// <summary>Hides or shows the shop shelf panel, its header and the reroll button (R2).</summary>
+	public void SetShelfVisible(bool visible)
+	{
+		if (_shopPanel != null) _shopPanel.gameObject.SetActive(visible);
+		if (_shopHeader != null) _shopHeader.gameObject.SetActive(visible);
+		if (_rerollButton != null) _rerollButton.gameObject.SetActive(visible);
+	}
+
 	/// <summary>Re-fit all three panels around the current content (call after every relayout).</summary>
 	public void RefreshLayout()
 	{

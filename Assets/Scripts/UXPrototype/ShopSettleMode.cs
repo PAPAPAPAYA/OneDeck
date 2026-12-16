@@ -143,6 +143,15 @@ public class ShopSettleMode : MonoBehaviour
 		var ux = ShopUXManager.Instance;
 		if (ux != null && ux.physCardSize.sqrMagnitude > 0f) _sz = ux.physCardSize;
 		Active = true;
+		// VISUAL-FIX(2026-12-16): the settle mode left the shop shelf panel and reroll button
+		//   visible next to the pack panel.
+		//   Cause:    E2a's shelf suppression only stopped card generation; the full-screen dim
+		//             that visually covered the shelf was removed by the 12-14 left-column
+		//             rework, and the R2 hiding (no Shop panel, no reroll) was never implemented.
+		//   Affects:  ShopSettleMode.Activate / Exit; ShopSectionPanels.SetShelfVisible
+		//   Regress:  Play: a settle seed hides the shelf trio, 开始新局/exit restores it (OLM-1d)
+		//   Related:  plan-settle-mode-left-column-2026-12-14.md R2, OuterLoopMatrixProbe OLM-1d
+		ShopSectionPanels.SetShelfVisibleIfActive(false);
 		// The pin must land before ShopUXManager.InstantiatePlayerDeckPhysCards runs (EnterShop
 		// calls TryActivate first), so the deck band is born on the pinned position and the 卡组
 		// panel never moves mid-visit.
@@ -857,6 +866,7 @@ public class ShopSettleMode : MonoBehaviour
 		_stage = null;
 		ReleaseGate();
 		RestoreLeaveButton();
+		ShopSectionPanels.SetShelfVisibleIfActive(true);
 		ShopUXManager.SettleDeckPanelTopY = null;
 		_session = null;
 		_endState = false;
