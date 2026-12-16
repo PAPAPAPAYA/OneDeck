@@ -1,0 +1,588 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using DefaultNamespace.Managers;
+using TMPro;
+using UnityEngine;
+
+namespace OneDeckPlayTools
+{
+	[Serializable]
+	public sealed class OuterLoopRect
+	{
+		public float xMin;
+		public float yMin;
+		public float xMax;
+		public float yMax;
+		public bool valid;
+
+		public static OuterLoopRect Invalid()
+		{
+			return new OuterLoopRect();
+		}
+
+		public static OuterLoopRect FromBounds(Bounds b)
+		{
+			return new OuterLoopRect
+			{
+				xMin = b.min.x,
+				yMin = b.min.y,
+				xMax = b.max.x,
+				yMax = b.max.y,
+				valid = true
+			};
+		}
+
+		public float Width { get { return valid ? xMax - xMin : 0f; } }
+		public float Height { get { return valid ? yMax - yMin : 0f; } }
+		public float CenterX { get { return valid ? (xMin + xMax) * 0.5f : 0f; } }
+		public float CenterY { get { return valid ? (yMin + yMax) * 0.5f : 0f; } }
+
+		public bool Overlaps(OuterLoopRect other, float padding = 0f)
+		{
+			if (!valid || other == null || !other.valid) return false;
+			return xMin < other.xMax - padding && xMax > other.xMin + padding
+				&& yMin < other.yMax - padding && yMax > other.yMin + padding;
+		}
+
+		public bool Contains(OuterLoopRect inner, float tolerance = 0.001f)
+		{
+			if (!valid || inner == null || !inner.valid) return false;
+			return inner.xMin >= xMin - tolerance && inner.xMax <= xMax + tolerance
+				&& inner.yMin >= yMin - tolerance && inner.yMax <= yMax + tolerance;
+		}
+
+		public override string ToString()
+		{
+			return valid
+				? "[" + xMin.ToString("0.###") + "," + yMin.ToString("0.###") + " .. " + xMax.ToString("0.###") + "," + yMax.ToString("0.###") + "]"
+				: "[invalid]";
+		}
+	}
+
+	[Serializable]
+	public sealed class OuterLoopNamedRect
+	{
+		public string name;
+		public OuterLoopRect rect;
+		public bool active;
+		public bool onScreen;
+	}
+
+	[Serializable]
+	public sealed class OuterLoopPackSnapshot
+	{
+		public string restLabel;
+		public string currentLabel;
+		public string hoverText;
+		public OuterLoopRect faceRect;
+		public OuterLoopRect labelRect;
+		public OuterLoopRect buttonRect;
+	}
+
+	[Serializable]
+	public sealed class OuterLoopSpreadSnapshot
+	{
+		public string kind;
+		public string objectName;
+		public bool flipped;
+		public bool faceUp;
+		public OuterLoopRect rect;
+		public bool active;
+	}
+
+	[Serializable]
+	public sealed class OuterLoopSellSnapshot
+	{
+		public string group;
+		public int index;
+		public string typeId;
+		public bool hasPriceButton;
+		public bool disabled;
+		public string priceText;
+		public bool enlarged;
+	}
+
+	/// <summary>Read-only snapshot of the live settle page; plain serializable data for the window and probes.</summary>
+	[Serializable]
+	public sealed class OuterLoopUiSnapshot
+	{
+		public int frame;
+		public float unscaledTime;
+		public bool modeActive;
+		public bool stageOk;
+		public bool panelShown;
+		public bool endState;
+		public bool forwardReady;
+		public bool exitScheduled;
+		public int currentPick;
+		public int pickCount;
+		public int firstPickIndex;
+		public int games;
+		public int spreadTotal;
+		public int flipped;
+		public string headerRaw = "";
+		public string headerPlain = "";
+		public bool headerActive;
+		public string lvText = "";
+		public float xpBar01;
+		public string leaveButtonLabel = "";
+		public string leaveRestLabel = "";
+		public bool leaveButtonDisabled;
+		public bool leavePointerOver;
+		public Vector3 leaveVisualOffset;
+		public bool dimActive;
+		public bool shopPanelActive;
+		public bool deckPanelActive;
+		public bool upgradesPanelActive;
+		public bool rerollVisible;
+		public bool rerollActive;
+		public bool deckHeaderActive;
+		public bool upgradesHeaderActive;
+		public bool deckCounterActive;
+		public bool upgradeCounterActive;
+		public string deckHeaderText = "";
+		public string upgradeHeaderText = "";
+		public string deckCounterText = "";
+		public string upgradeCounterText = "";
+		public int shopBoardCount;
+		public int shopPhysCount;
+		public int playerPhysCount;
+		public int deckSlotFrameCount;
+		public int utilityPhysCount;
+		public int utilitySlotFrameCount;
+		public int deckSlotRowCount;
+		public int utilitySlotRowCount;
+		public int utilityPanelMaxSlots;
+		public int deckSize;
+		public int maxDeckSize;
+		public int upgradeCap;
+		public int maxUpgradeSlots;
+		public int purse;
+		public int hp;
+		public int hpMax;
+		public int concludedRuns;
+		public int sessionNum;
+		public bool isRunEnded;
+		public bool pendingSettlement;
+		public int ownedCount;
+		public int progressPicksGranted;
+		public float careerXp;
+		public float scrollOffsetY;
+		public float scrollMinY;
+		public float scrollMaxY;
+		public int playerCardsOnScreen;
+		public bool shopInputGateBlocked;
+		public List<OuterLoopPackSnapshot> packs = new List<OuterLoopPackSnapshot>();
+		public List<OuterLoopSpreadSnapshot> spread = new List<OuterLoopSpreadSnapshot>();
+		public List<OuterLoopNamedRect> rects = new List<OuterLoopNamedRect>();
+		public List<OuterLoopSellSnapshot> sells = new List<OuterLoopSellSnapshot>();
+		public List<string> deckTypeIds = new List<string>();
+		public List<string> utilityTypeIds = new List<string>();
+
+		public OuterLoopNamedRect FindRect(string name)
+		{
+			for (int i = 0; i < rects.Count; i++)
+				if (rects[i].name == name) return rects[i];
+			return null;
+		}
+
+		public OuterLoopRect Rect(string name)
+		{
+			OuterLoopNamedRect found = FindRect(name);
+			return found != null && found.rect != null ? found.rect : OuterLoopRect.Invalid();
+		}
+
+		public string ToJson()
+		{
+			return JsonUtility.ToJson(this, true);
+		}
+
+		public string ToSummary()
+		{
+			var sb = new StringBuilder();
+			sb.AppendLine("frame=" + frame + " modeActive=" + modeActive + " stageOk=" + stageOk + " panelShown=" + panelShown
+				+ " pick=" + currentPick + "/" + pickCount + " endState=" + endState + " forwardReady=" + forwardReady);
+			sb.AppendLine("header=[" + headerPlain + "] lv=[" + lvText + "] xp=" + xpBar01.ToString("0.###")
+				+ " leave=[" + leaveButtonLabel + "] disabled=" + leaveButtonDisabled);
+			sb.AppendLine("packs=" + packs.Count + " spread=" + spreadTotal + " flipped=" + flipped
+				+ " shopBoard=" + shopBoardCount + " shopPhys=" + shopPhysCount + " playerPhys=" + playerPhysCount
+				+ " deckSlots=" + deckSlotFrameCount + " utilityPhys=" + utilityPhysCount + " utilitySlots=" + utilitySlotFrameCount);
+			sb.AppendLine("deckSize=" + deckSize + "/" + maxDeckSize + " upgradeCap=" + upgradeCap + "/" + maxUpgradeSlots
+				+ " panelMax=" + utilityPanelMaxSlots + " deckCounter=[" + deckCounterText + "] upgradeCounter=[" + upgradeCounterText + "]");
+			sb.AppendLine("purse=" + purse + " hp=" + hp + "/" + hpMax + " concludedRuns=" + concludedRuns + " isRunEnded=" + isRunEnded
+				+ " scroll=" + scrollOffsetY.ToString("0.###") + " min=" + scrollMinY.ToString("0.###") + " max=" + scrollMaxY.ToString("0.###")
+				+ " deckOnScreen=" + playerCardsOnScreen);
+			return sb.ToString();
+		}
+	}
+
+	/// <summary>
+	/// The ONE reflection/geometry adapter for the settle page. Reads the rendered scene (world
+	/// bounds from live renderers), not Layout defaults. A missing member throws so probes fail loud.
+	/// </summary>
+	public static class OuterLoopUiSnapshotReader
+	{
+		public static OuterLoopUiSnapshot Capture()
+		{
+			var s = new OuterLoopUiSnapshot
+			{
+				frame = Time.frameCount,
+				unscaledTime = Time.unscaledTime,
+				shopInputGateBlocked = ShopInputGate.Blocked
+			};
+			Camera cam = Camera.main;
+			ShopManager shop = ShopManager.me;
+			ShopUXManager ux = ShopUXManager.Instance;
+			PhaseManager phase = UnityEngine.Object.FindFirstObjectByType<PhaseManager>(FindObjectsInactive.Include);
+			MetaProgress progress = MetaProgressStore.Current;
+
+			if (progress != null)
+			{
+				s.ownedCount = progress.owned.Count;
+				s.progressPicksGranted = progress.picksGranted;
+				s.careerXp = progress.careerXp;
+			}
+			s.pendingSettlement = MetaProgressStore.PendingSettlement != null;
+
+			if (phase != null)
+			{
+				s.isRunEnded = phase.IsRunEnded;
+				s.concludedRuns = phase.ConcludedRuns;
+				s.sessionNum = phase.sessionNum != null ? phase.sessionNum.value : 0;
+				s.purse = phase.purseRef != null ? phase.purseRef.value : 0;
+				if (phase.playerStatusRef != null)
+				{
+					s.hp = phase.playerStatusRef.hp;
+					s.hpMax = phase.playerStatusRef.hpMax;
+				}
+				if (ShopSettleMode.Me != null && phase.metaConfig != null && progress != null)
+					s.xpBar01 = ShopSettleMode.XpBar01(progress, phase.metaConfig);
+			}
+
+			if (shop != null)
+			{
+				s.shopBoardCount = shop.currentShopItemDeckRef != null && shop.currentShopItemDeckRef.deck != null
+					? shop.currentShopItemDeckRef.deck.Count : 0;
+				s.deckSize = shop.deckSize != null ? shop.deckSize.value : 0;
+				s.maxDeckSize = shop.maxDeckSize != null ? shop.maxDeckSize.value : 0;
+				s.upgradeCap = shop.upgradeCap != null ? shop.upgradeCap.value : 0;
+				s.maxUpgradeSlots = shop.maxUpgradeSlots != null ? shop.maxUpgradeSlots.value : 0;
+				if (shop.playerDeckRef != null && shop.playerDeckRef.deck != null)
+				{
+					for (int i = 0; i < shop.playerDeckRef.deck.Count; i++)
+					{
+						GameObject go = shop.playerDeckRef.deck[i];
+						CardScript cs = go != null ? go.GetComponent<CardScript>() : null;
+						s.deckTypeIds.Add(cs != null ? cs.cardTypeID : "null");
+					}
+				}
+			}
+
+			if (ux != null)
+			{
+				s.shopPhysCount = ux.SpawnedShopCards.Count;
+				s.playerPhysCount = ux.SpawnedPlayerCards.Count;
+				s.deckSlotFrameCount = ux.SpawnedEmptySlots.Count;
+				s.utilityPhysCount = ux.SpawnedUtilityCards.Count;
+				s.utilitySlotFrameCount = ux.SpawnedUtilitySlots.Count;
+				s.deckSlotRowCount = CountRows(ux.SpawnedEmptySlots);
+				s.utilitySlotRowCount = CountRows(ux.SpawnedUtilitySlots);
+				s.utilityPanelMaxSlots = ux.utilityPanelMaxSlots;
+				s.scrollOffsetY = ux.CameraScrollOffsetY;
+				s.scrollMaxY = ux.cameraMaxY;
+				s.scrollMinY = (float)OuterLoopPlayReflection.Call(ux, "ComputeDynamicMinY");
+				for (int i = 0; i < ux.SpawnedPlayerCards.Count; i++)
+					if (IsOnScreen(ux.SpawnedPlayerCards[i], cam)) s.playerCardsOnScreen++;
+				for (int i = 0; i < ux.SpawnedUtilityCards.Count; i++)
+				{
+					CardPhysObjScript phys = ux.SpawnedUtilityCards[i] != null
+						? ux.SpawnedUtilityCards[i].GetComponent<CardPhysObjScript>() : null;
+					CardScript cs = phys != null ? phys.cardImRepresenting : null;
+					if (cs != null) s.utilityTypeIds.Add(cs.cardTypeID);
+				}
+				AddSells(s, "deck", ux.SpawnedPlayerCards);
+				AddSells(s, "upgrades", ux.SpawnedUtilityCards);
+			}
+
+			ShopSectionPanels panels = ShopSectionPanels.Instance;
+			if (panels != null)
+			{
+				SpriteRenderer shopPanel = OuterLoopPlayReflection.GetField<SpriteRenderer>(panels, "_shopPanel");
+				SpriteRenderer deckPanel = OuterLoopPlayReflection.GetField<SpriteRenderer>(panels, "_deckPanel");
+				SpriteRenderer upgradesPanel = OuterLoopPlayReflection.GetField<SpriteRenderer>(panels, "_upgradesPanel");
+				TextMeshPro shopHeader = OuterLoopPlayReflection.GetField<TextMeshPro>(panels, "_shopHeader");
+				TextMeshPro deckHeader = OuterLoopPlayReflection.GetField<TextMeshPro>(panels, "_deckHeader");
+				TextMeshPro upgradesHeader = OuterLoopPlayReflection.GetField<TextMeshPro>(panels, "_upgradesHeader");
+				TextMeshPro deckUsed = OuterLoopPlayReflection.GetField<TextMeshPro>(panels, "_deckCounterUsed");
+				TextMeshPro deckTotal = OuterLoopPlayReflection.GetField<TextMeshPro>(panels, "_deckCounterTotal");
+				TextMeshPro upUsed = OuterLoopPlayReflection.GetField<TextMeshPro>(panels, "_upgradeCounterUsed");
+				TextMeshPro upTotal = OuterLoopPlayReflection.GetField<TextMeshPro>(panels, "_upgradeCounterTotal");
+				PhysButton reroll = OuterLoopPlayReflection.GetField<PhysButton>(panels, "_rerollButton");
+
+				AddRect(s, "ShopPanel", shopPanel != null ? shopPanel.gameObject : null, cam);
+				AddRect(s, "DeckPanel", deckPanel != null ? deckPanel.gameObject : null, cam);
+				AddRect(s, "UpgradesPanel", upgradesPanel != null ? upgradesPanel.gameObject : null, cam);
+				AddRect(s, "ShopHeader", shopHeader != null ? shopHeader.gameObject : null, cam);
+				AddRect(s, "DeckHeader", deckHeader != null ? deckHeader.gameObject : null, cam);
+				AddRect(s, "UpgradesHeader", upgradesHeader != null ? upgradesHeader.gameObject : null, cam);
+				AddRect(s, "DeckCounterUsed", deckUsed != null ? deckUsed.gameObject : null, cam);
+				AddRect(s, "DeckCounterTotal", deckTotal != null ? deckTotal.gameObject : null, cam);
+				AddRect(s, "UpgradeCounterUsed", upUsed != null ? upUsed.gameObject : null, cam);
+				AddRect(s, "UpgradeCounterTotal", upTotal != null ? upTotal.gameObject : null, cam);
+				AddRect(s, "RerollButton", reroll != null ? reroll.gameObject : null, cam);
+
+				s.shopPanelActive = shopPanel != null && shopPanel.gameObject.activeInHierarchy;
+				s.deckPanelActive = deckPanel != null && deckPanel.gameObject.activeInHierarchy;
+				s.upgradesPanelActive = upgradesPanel != null && upgradesPanel.gameObject.activeInHierarchy;
+				s.rerollVisible = reroll != null && reroll.gameObject.activeInHierarchy;
+				s.rerollActive = s.rerollVisible && !reroll.IsDisabled;
+				s.deckHeaderActive = deckHeader != null && deckHeader.gameObject.activeInHierarchy;
+				s.upgradesHeaderActive = upgradesHeader != null && upgradesHeader.gameObject.activeInHierarchy;
+				s.deckCounterActive = deckUsed != null && deckUsed.gameObject.activeInHierarchy;
+				s.upgradeCounterActive = upUsed != null && upUsed.gameObject.activeInHierarchy;
+				s.deckHeaderText = deckHeader != null ? deckHeader.text : "";
+				s.upgradeHeaderText = upgradesHeader != null ? upgradesHeader.text : "";
+				s.deckCounterText = (deckUsed != null ? deckUsed.text : "") + (deckTotal != null ? deckTotal.text : "");
+				s.upgradeCounterText = (upUsed != null ? upUsed.text : "") + (upTotal != null ? upTotal.text : "");
+			}
+
+			PhysButton leave = ShopChrome.FindLeaveShopButton();
+			if (leave != null)
+			{
+				s.leaveButtonLabel = leave.label != null ? leave.label.text : "";
+				s.leaveButtonDisabled = leave.IsDisabled;
+				s.leavePointerOver = leave.IsPointerOver;
+				Transform visual = OuterLoopPlayReflection.GetField<Transform>(leave, "_visualGroup");
+				if (visual != null) s.leaveVisualOffset = visual.localPosition;
+				AddRect(s, "LeaveButton", leave.gameObject, cam);
+			}
+
+			ShopSettleMode mode = ShopSettleMode.Me;
+			if (mode != null)
+			{
+				s.modeActive = ShopSettleMode.Active;
+				s.stageOk = OuterLoopPlayReflection.GetField<bool>(mode, "_stageOk");
+				s.panelShown = OuterLoopPlayReflection.GetField<bool>(mode, "_panelShown");
+				s.endState = OuterLoopPlayReflection.GetField<bool>(mode, "_endState");
+				s.forwardReady = OuterLoopPlayReflection.GetField<bool>(mode, "_forwardReady");
+				s.exitScheduled = OuterLoopPlayReflection.GetField<bool>(mode, "_exitScheduled");
+				s.spreadTotal = OuterLoopPlayReflection.GetField<int>(mode, "_spreadTotal");
+				s.flipped = OuterLoopPlayReflection.GetField<int>(mode, "_flipped");
+				MetaSettleSession session = OuterLoopPlayReflection.GetField<MetaSettleSession>(mode, "_session");
+				if (session != null)
+				{
+					s.currentPick = session.CurrentPick;
+					s.pickCount = session.Picks.Count;
+					s.firstPickIndex = session.FirstPickIndex;
+					s.games = session.Games;
+				}
+
+				Transform stage = OuterLoopPlayReflection.GetField<Transform>(mode, "_stage");
+				TextMeshPro header = OuterLoopPlayReflection.GetField<TextMeshPro>(mode, "_header");
+				if (header != null)
+				{
+					s.headerRaw = header.text;
+					s.headerPlain = StripTags(header.text);
+					s.headerActive = header.gameObject.activeInHierarchy;
+					AddRect(s, "PackHeader", header.gameObject, cam);
+				}
+				SpriteRenderer packPanel = OuterLoopPlayReflection.GetField<SpriteRenderer>(mode, "_packPanel");
+				AddRect(s, "PackPanel", packPanel != null ? packPanel.gameObject : null, cam);
+				HudChip lv = OuterLoopPlayReflection.GetField<HudChip>(mode, "_lvChip");
+				if (lv != null)
+				{
+					TMP_Text label = lv.GetComponentInChildren<TMP_Text>(true);
+					s.lvText = label != null ? label.text : "";
+					AddRect(s, "LvChip", lv.gameObject, cam);
+				}
+				if (stage != null)
+				{
+					AddRect(s, "XpTrack", FindChild(stage, "XpTrack"), cam);
+					AddRect(s, "XpCap", FindChild(stage, "XpCap"), cam);
+					GameObject dim = FindChild(stage, "Dim");
+					s.dimActive = dim != null && dim.activeInHierarchy;
+				}
+
+				List<PhysButton> packButtons = OuterLoopPlayReflection.GetField<List<PhysButton>>(mode, "_packButtons");
+				List<TextMeshPro> packLabels = OuterLoopPlayReflection.GetField<List<TextMeshPro>>(mode, "_packLabels");
+				List<string> packNames = OuterLoopPlayReflection.GetField<List<string>>(mode, "_packNames");
+				if (packButtons != null)
+				{
+					for (int i = 0; i < packButtons.Count; i++)
+					{
+						PhysButton button = packButtons[i];
+						TextMeshPro label = packLabels != null && i < packLabels.Count ? packLabels[i] : null;
+						var packs = new OuterLoopPackSnapshot
+						{
+							restLabel = packNames != null && i < packNames.Count ? packNames[i] : "",
+							currentLabel = label != null ? label.text : "",
+							hoverText = button != null ? button.hoverText : "",
+							buttonRect = RectOf(button != null ? button.gameObject : null),
+							labelRect = RectOf(label != null ? label.gameObject : null),
+							faceRect = RectOf(stage != null ? FindChild(stage, "Pack" + i) : null)
+						};
+						s.packs.Add(packs);
+						AddRect(s, "PackFace[" + i + "]", GetByPath(stage, "Pack" + i), cam);
+						AddRect(s, "PackLabel[" + i + "]", label != null ? label.gameObject : null, cam);
+					}
+				}
+
+				List<GameObject> cards = OuterLoopPlayReflection.GetField<List<GameObject>>(mode, "_cards");
+				List<GameObject> tiles = OuterLoopPlayReflection.GetField<List<GameObject>>(mode, "_tiles");
+				AddSpread(s, "card", cards, cam);
+				AddSpread(s, "tile", tiles, cam);
+			}
+
+			if (mode == null || !s.modeActive)
+			{
+				// After Exit() the stage is destroyed. Do not leave stale names claiming a live stage.
+				s.headerActive = false;
+			}
+			return s;
+		}
+
+		private static void AddSells(OuterLoopUiSnapshot s, string group, IReadOnlyList<GameObject> cards)
+		{
+			if (cards == null) return;
+			for (int i = 0; i < cards.Count; i++)
+			{
+				GameObject go = cards[i];
+				if (go == null) continue;
+				ShopCardView view = go.GetComponent<ShopCardView>();
+				PhysButton price = view != null ? OuterLoopPlayReflection.GetField<PhysButton>(view, "_priceButton") : null;
+				CardPhysObjScript phys = go.GetComponent<CardPhysObjScript>();
+				CardScript script = phys != null ? phys.cardImRepresenting : null;
+				s.sells.Add(new OuterLoopSellSnapshot
+				{
+					group = group,
+					index = i,
+					typeId = script != null ? script.cardTypeID : "",
+					hasPriceButton = price != null,
+					disabled = price != null && price.IsDisabled,
+					priceText = price != null && price.label != null ? price.label.text : "",
+					enlarged = view != null && view.IsEnlarged
+				});
+			}
+		}
+
+		private static void AddSpread(OuterLoopUiSnapshot s, string kind, List<GameObject> list, Camera cam)
+		{
+			if (list == null) return;
+			for (int i = 0; i < list.Count; i++)
+			{
+				GameObject go = list[i];
+				if (go == null) continue;
+				ShopSettleFlipCard flip = go.GetComponent<ShopSettleFlipCard>();
+				CardPhysObjScript phys = go.GetComponent<CardPhysObjScript>();
+				s.spread.Add(new OuterLoopSpreadSnapshot
+				{
+					kind = kind,
+					objectName = go.name,
+					flipped = flip != null && flip.Flipped,
+					faceUp = phys != null && phys.isFaceUp,
+					rect = RectOf(go),
+					active = go.activeInHierarchy
+				});
+				AddRect(s, "Spread[" + kind + i + "]", go, cam);
+			}
+		}
+
+		private static void AddRect(OuterLoopUiSnapshot s, string name, GameObject go, Camera cam)
+		{
+			if (go == null) return;
+			s.rects.Add(new OuterLoopNamedRect
+			{
+				name = name,
+				rect = RectOf(go),
+				active = go.activeInHierarchy,
+				onScreen = IsOnScreen(go, cam)
+			});
+		}
+
+		private static GameObject FindChild(Transform parent, string name)
+		{
+			if (parent == null) return null;
+			Transform child = parent.Find(name);
+			return child != null ? child.gameObject : null;
+		}
+
+		private static GameObject GetByPath(Transform parent, string name)
+		{
+			return FindChild(parent, name);
+		}
+
+		public static OuterLoopRect RectOf(GameObject go)
+		{
+			if (go == null) return OuterLoopRect.Invalid();
+			Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
+			bool any = false;
+			Bounds bounds = default(Bounds);
+			for (int i = 0; i < renderers.Length; i++)
+			{
+				Renderer r = renderers[i];
+				if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+				if (!any)
+				{
+					bounds = r.bounds;
+					any = true;
+				}
+				else
+				{
+					bounds.Encapsulate(r.bounds);
+				}
+			}
+			return any ? OuterLoopRect.FromBounds(bounds) : OuterLoopRect.Invalid();
+		}
+
+		private static bool IsOnScreen(GameObject go, Camera cam)
+		{
+			if (go == null || cam == null || !go.activeInHierarchy) return false;
+			Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
+			for (int i = 0; i < renderers.Length; i++)
+			{
+				Renderer r = renderers[i];
+				if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+				Bounds b = r.bounds;
+				Vector3 p = cam.WorldToViewportPoint(b.center);
+				if (p.z > 0f && p.x >= 0f && p.x <= 1f && p.y >= 0f && p.y <= 1f) return true;
+			}
+			return false;
+		}
+
+		private static int CountRows(IReadOnlyList<GameObject> objects)
+		{
+			if (objects == null) return 0;
+			var rows = new HashSet<int>();
+			for (int i = 0; i < objects.Count; i++)
+			{
+				if (objects[i] == null) continue;
+				rows.Add(Mathf.RoundToInt(objects[i].transform.position.y * 10f));
+			}
+			return rows.Count;
+		}
+
+		private static string StripTags(string raw)
+		{
+			if (string.IsNullOrEmpty(raw)) return "";
+			var sb = new StringBuilder(raw.Length);
+			bool inTag = false;
+			for (int i = 0; i < raw.Length; i++)
+			{
+				char c = raw[i];
+				if (c == '<')
+				{
+					inTag = true;
+					continue;
+				}
+				if (c == '>')
+				{
+					inTag = false;
+					continue;
+				}
+				if (!inTag) sb.Append(c);
+			}
+			return sb.ToString();
+		}
+	}
+}

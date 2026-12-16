@@ -261,6 +261,17 @@ Polled components read stale values when the player loop is frozen. In every pro
 
 Snapshot the SO/field before mutating, restore in the same coroutine. Branch on `null` refs explicitly — a missing SO should produce `[PROBE SKIP]`, never a silent pass.
 
+### 5.5 Outer-loop settle matrix (editor-only Playground, 2026-12-15)
+
+For the settle-mode `Verification matrix (Play)` (plan-settle-mode-left-column-2026-12-14.md, condensed into RegressionChecklist row 185) and its in-scope row 184, use the editor-only harness instead of writing a new one-off probe:
+
+- Open `Tools/Outer Loop Playground` or call `OneDeckPlayTools.OuterLoopPlayFixtures.Seed(OneDeckPlayTools.OuterLoopPreset.G1_ThreePicks)` from `execute_code` while in Play Mode, GameScene, Shop phase. Files: `Assets/Scripts/Editor/PlayTools/` (`OuterLoopPlayFixtures`, `OuterLoopUiSnapshot`, `OuterLoopProbeKit`, `OuterLoopMatrixProbe`, `OuterLoopPlaygroundWindow`).
+- Presets: `G1_ThreePicks`, `G1_LastPick`, `G1_ZeroPacks`, `G4_Exit`, `G8_WideRow` (4-slot), `G10_FixedXp5` (run-10 first row = 5 slots), `Graduated_WithPicks`, `G21_MaxSlots` (14 deck/upgrade frames for row 184). `Seed(preset, seed, includeUtilityPassive)` builds a real session with `MetaSettleService.BeginSession`, sets `concludedRuns` + `_isRunEnded`, then re-enters through `ShopManager.EnterShop()` and the two physical-spawn calls the listener makes. It is **T3(progress/session/phase) + T2(EnterShop/spawn)**; it never proves the real run-end landing.
+- The sandbox swaps `ServerConfig.Active` to a disabled in-memory clone and points `MetaProgressStore` / `RunRecorder` / `OpponentDeckCache` / `UploadOutbox` overrides at `%TEMP%/OneDeck_OuterLoopPlayTools/session-<time>/`. No real mirror, journal or outbox is written. The play-exit hook / explicit End Sandbox button calls `RestoreSandbox()`; never restore while a seeded mode is still live (window close in Play keeps the sandbox, otherwise a later 开始新局 would write the seed to the real mirror). A fresh Play session is the clean reset.
+- `OuterLoopMatrixProbe.StartRun()` (window button or `execute_code`) runs OLM-1..10 + OLM-184 and logs `[PROBE PASS|FAIL|SKIP] ... tier=T3(seed)+T2(driver/snapshot)`. Its PASS lines are not the T1 acceptance: real cursor raycast/hover, the real mouse wheel, the real run-end landing and the visual judgement stay manual.
+- Row 7 uses the approved editor-only seam `ShopUXManager.ApplyScrollDeltaForProbe(float)`, which feeds the shared `ApplyScrollDelta(float)` path of `HandleCameraScroll`. Do not set the camera rig directly. Row 183 is explicitly out of scope; row 184 is `OLM-184` + `G21_MaxSlots`.
+- Reference: [references/outerloop-settle-matrix-probe.cs](references/outerloop-settle-matrix-probe.cs).
+
 ## 6. Compiling a whole acceptance batch
 
 Procedure:

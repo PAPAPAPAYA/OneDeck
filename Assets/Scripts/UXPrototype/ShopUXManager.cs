@@ -1009,20 +1009,29 @@ public class ShopUXManager : MonoBehaviour
 
 	private void HandleCameraScroll()
 	{
+		ApplyScrollDelta(Input.GetAxis("Mouse ScrollWheel"));
+	}
+
+	/// <summary>
+	/// Shared scroll path: the real wheel and the editor-only probe seam both come here, so the
+	/// gates, dynamic clamp, camera write and enlarged-card notify are exercised identically.
+	/// Returns the actually applied camera-rig delta (zero when a gate, the enlarged lock or the clamp rejected it).
+	/// </summary>
+	private float ApplyScrollDelta(float scrollInput)
+	{
 		if (!enableCameraScroll || _mainCamera == null || _scrollTarget == null)
-			return;
+			return 0f;
 		// Scroll owns the camera only on the shop page, and never while the transition driver
 		// does (it tweens the same rig). Pre-transition this was ungated, so wheel input during
 		// combat yanked the camera back toward the shop clamp range (plan §4 arbitration).
 		if (PhaseTransitionDriver.IsTransitioning)
-			return;
+			return 0f;
 		if (_phaseManager != null && _phaseManager.currentGamePhaseRef != null
 			&& _phaseManager.currentGamePhaseRef.Value() != EnumStorage.GamePhase.Shop)
-			return;
+			return 0f;
 		
-		float scrollInput = Input.GetAxis("Mouse ScrollWheel");
 		if (Mathf.Abs(scrollInput) < 0.001f)
-			return;
+			return 0f;
 
 		// VISUAL-FIX(2026-10-02): Wheel scroll during an enlarge preview left the centered card
 		//   Cause:    EnlargeCard tweened to the fixed world enlargedPosition once and nothing
@@ -1042,7 +1051,7 @@ public class ShopUXManager : MonoBehaviour
 		_enlargedScrollScratch.Clear();
 		CollectEnlargedViews(_enlargedScrollScratch);
 		if (_enlargedScrollScratch.Count > 0 && blockScrollWhileEnlarged)
-			return;
+			return 0f;
 		
 		float minYOffset = useDynamicScrollBounds ? ComputeDynamicMinY() : cameraMinY;
 		Vector3 cameraPos = _scrollTarget.position;
@@ -1062,7 +1071,20 @@ public class ShopUXManager : MonoBehaviour
 		}
 		
 		_scrollTarget.position = cameraPos;
+		return appliedDelta;
 	}
+
+#if UNITY_EDITOR
+	/// <summary>
+	/// Editor-only probe seam (plans/plan-outer-loop-play-matrix-tooling-2026-12-15.md §6.1):
+	/// feeds a synthetic wheel delta through ApplyScrollDelta, the same path the real wheel uses.
+	/// T2 evidence only - the OS Mouse ScrollWheel read stays the T1 manual check.
+	/// </summary>
+	public float ApplyScrollDeltaForProbe(float scrollInput)
+	{
+		return ApplyScrollDelta(scrollInput);
+	}
+#endif
 	
 	public void ResetCameraPosition()
 	{

@@ -1,0 +1,340 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using DefaultNamespace.Managers;
+using UnityEditor;
+using UnityEngine;
+
+namespace OneDeckPlayTools
+{
+	public enum OuterLoopPreset
+	{
+		G1_ThreePicks,
+		G1_LastPick,
+		G1_ZeroPacks,
+		G4_Exit,
+		G8_WideRow,
+		G10_FixedXp5,
+		Graduated_WithPicks,
+		G21_MaxSlots
+	}
+
+	public sealed class OuterLoopPresetInfo
+	{
+		public readonly OuterLoopPreset preset;
+		public readonly string name;
+		public readonly int games;
+		public readonly int granted;
+		public readonly int purchases;
+		public readonly bool allOwned;
+		public readonly bool searchLongLabel;
+
+		public OuterLoopPresetInfo(OuterLoopPreset preset, string name, int games, int granted, int purchases, bool allOwned, bool searchLongLabel)
+		{
+			this.preset = preset;
+			this.name = name;
+			this.games = games;
+			this.granted = granted;
+			this.purchases = purchases;
+			this.allOwned = allOwned;
+			this.searchLongLabel = searchLongLabel;
+		}
+	}
+
+	/// <summary>
+	/// Editor-only Play fixtures for the outer-loop settle matrix (plan
+	/// plans/plan-outer-loop-play-matrix-tooling-2026-12-15.md). Seeds are T3/T2: they build a real
+	/// session through MetaSettleService.BeginSession and re-enter through ShopManager.EnterShop,
+	/// then call the same physical-spawn methods the shop-entry listener calls. They never prove
+	/// the real run-end landing; that stays a T1 Play check.
+	///
+	/// The sandbox swaps ServerConfig.Active to an in-memory disabled clone and points every touched
+	/// file seam at a temp folder before any progress/session mutation. No real mirror, outbox or
+	/// run journal is written. A fresh Play session is the clean reset; End Sandbox restores the statics.
+	/// </summary>
+	public static class OuterLoopPlayFixtures
+	{
+		private static readonly OuterLoopPresetInfo[] PresetInfos =
+		{
+			new OuterLoopPresetInfo(OuterLoopPreset.G1_ThreePicks, "G1_ThreePicks", 1, 3, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G1_LastPick, "G1_LastPick", 1, 1, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G1_ZeroPacks, "G1_ZeroPacks", 1, 0, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G4_Exit, "G4_Exit", 4, 1, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G8_WideRow, "G8_WideRow", 8, 1, 0, false, true),
+			new OuterLoopPresetInfo(OuterLoopPreset.G10_FixedXp5, "G10_FixedXp5", 10, 1, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.Graduated_WithPicks, "Graduated_WithPicks", 10, 2, 0, true, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G21_MaxSlots, "G21_MaxSlots", 21, 0, 10, false, false)
+		};
+
+		private static bool _sandboxActive;
+		private static string _sandboxDir;
+		private static ServerConfig _originalServerConfig;
+		private static ServerConfig _sandboxServerConfig;
+		private static string _previousMetaOverride;
+		private static string _previousRunOverride;
+		private static string _previousOpponentOverride;
+		private static string _previousOutboxOverride;
+
+		public static bool SandboxActive { get { return _sandboxActive; } }
+		public static string SandboxDir { get { return _sandboxDir; } }
+		public static string LastPresetName { get; private set; } = "";
+		public static int LastSeedUsed { get; private set; }
+		public static string LastSummary { get; private set; } = "";
+		public static OuterLoopPresetInfo[] Presets { get { return PresetInfos; } }
+
+		[InitializeOnLoadMethod]
+		private static void InstallPlayModeHook()
+		{
+			EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+			EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+		}
+
+		private static void OnPlayModeStateChanged(PlayModeStateChange change)
+		{
+			if (change == PlayModeStateChange.ExitingPlayMode) RestoreSandbox();
+		}
+
+		public static OuterLoopPresetInfo Info(OuterLoopPreset preset)
+		{
+			for (int i = 0; i < PresetInfos.Length; i++)
+				if (PresetInfos[i].preset == preset) return PresetInfos[i];
+			throw new ArgumentOutOfRangeException("preset");
+		}
+
+		public static bool CanSeed(out string reason)
+		{
+			if (!EditorApplication.isPlaying)
+			{
+				reason = "not in Play Mode";
+				return false;
+			}
+			if (ShopSettleMode.Active)
+			{
+				reason = "ShopSettleMode is already active";
+				return false;
+			}
+			PhaseManager phase = UnityEngine.Object.FindFirstObjectByType<PhaseManager>(FindObjectsInactive.Include);
+			ShopManager shop = ShopManager.me;
+			if (phase == null || shop == null || ShopUXManager.Instance == null)
+			{
+				reason = "missing PhaseManager / ShopManager / ShopUXManager";
+				return false;
+			}
+			if (phase.currentGamePhaseRef == null || phase.currentGamePhaseRef.Value() != EnumStorage.GamePhase.Shop)
+			{
+				reason = "not in the Shop phase";
+				return false;
+			}
+			if (phase.metaConfig == null)
+			{
+				reason = "PhaseManager.metaConfig is null";
+				return false;
+			}
+			PhaseTransitionConfigSO cfg = PhaseTransitionConfigSO.Me;
+			if (cfg == null || !cfg.settleModeEnabled)
+			{
+				reason = "PhaseTransitionConfigSO.settleModeEnabled is off";
+				return false;
+			}
+			if (!PhaseTransitionDriver.Available)
+			{
+				reason = "PhaseTransitionDriver.Available is false (transition bypass: disabled/batch/seed/null visuals)";
+				return false;
+			}
+			reason = "";
+			return true;
+		}
+
+		/// <summary>
+		/// Builds a fresh progress/session for the preset and enters the settle visit. seed = 0 picks
+		/// a default seed (G8_WideRow searches 1..64 for the longest rolled kind label and records it).
+		/// includeUtilityPassive adds one slot-free utility passive to the live deck so the row-9
+		/// Upgrades-panel sell lock has a target; ResetRun restores the default deck on exit.
+		/// </summary>
+		public static bool Seed(OuterLoopPreset preset, int seed = 0, bool includeUtilityPassive = false)
+		{
+			string reason;
+			if (!CanSeed(out reason))
+			{
+				Debug.LogWarning("[OUTERLOOP SEED FAIL] " + preset + " - " + reason);
+				return false;
+			}
+
+			try
+			{
+				EnsureSandbox();
+				PhaseManager phase = UnityEngine.Object.FindFirstObjectByType<PhaseManager>(FindObjectsInactive.Include);
+				ShopManager shop = ShopManager.me;
+				OuterLoopPresetInfo info = Info(preset);
+				MetaConfigSO cfg = phase.metaConfig;
+				List<MetaCardRef> pool = MetaPoolProvider.Build(shop.shopPoolRef);
+				if (pool == null || pool.Count == 0)
+				{
+					Debug.LogWarning("[OUTERLOOP SEED FAIL] " + preset + " - MetaPoolProvider.Build returned an empty pool");
+					return false;
+				}
+
+				if (includeUtilityPassive) EnsureUtilityPassive(shop);
+
+				var progress = new MetaProgress();
+				if (info.allOwned)
+				{
+					for (int i = 0; i < pool.Count; i++) progress.owned.Add(pool[i].TypeID);
+				}
+				MetaProgressStore.Replace(progress);
+
+				int chosenSeed = ChooseSeed(info, progress, pool, cfg, seed);
+				MetaSettleSession session = MetaSettleService.BeginSession(progress, pool, cfg, info.games,
+					new System.Random(chosenSeed), progress.picksGranted + 1, info.granted, 0f);
+
+				if (phase.concludedRuns != null) phase.concludedRuns.value = info.games;
+				OuterLoopPlayReflection.SetField(phase, "_isRunEnded", true);
+				if (shop.deckSlotPurchasesRef != null) shop.deckSlotPurchasesRef.value = info.purchases;
+				if (shop.upgradeSlotPurchasesRef != null) shop.upgradeSlotPurchasesRef.value = info.purchases;
+
+				// Probes capture synchronously at rest, so the fixture's settle visit skips the entry
+				// animation for exactly this EnterShop call without leaking the shared SO edit.
+				PhaseTransitionConfigSO transitionCfg = PhaseTransitionConfigSO.Me;
+				bool entryXpAnimWas = transitionCfg.settleEntryXpAnim;
+				transitionCfg.settleEntryXpAnim = false;
+				try { shop.EnterShop(); }
+				finally { transitionCfg.settleEntryXpAnim = entryXpAnimWas; }
+				ShopUXManager ux = ShopUXManager.Instance;
+				ux.InstantiatePlayerDeckPhysCards();
+				ux.InstantiateShopPhysCards();
+
+				if (!ShopSettleMode.Active)
+				{
+					Debug.LogWarning("[OUTERLOOP SEED FAIL] " + info.name + " - EnterShop did not activate ShopSettleMode");
+					return false;
+				}
+
+				string row0 = RowSummary(session);
+				LastPresetName = info.name;
+				LastSeedUsed = chosenSeed;
+				LastSummary = info.name + " G=" + info.games + " granted=" + info.granted + " seed=" + chosenSeed
+					+ " purchases=" + info.purchases + " firstRow=" + row0 + " tier=T3(progress/session/phase)";
+				Debug.Log("[OUTERLOOP SEED] " + LastSummary);
+				return true;
+			}
+			catch (Exception e)
+			{
+				Debug.LogError("[OUTERLOOP SEED FAIL] " + preset + " - " + e.GetType().Name + ": " + e.Message);
+				Debug.LogException(e);
+				return false;
+			}
+		}
+
+		/// <summary>Leaves an active seeded settle via the production exit and waits for a fresh seed.</summary>
+		public static void ForceExitForProbe()
+		{
+			if (ShopSettleMode.Active && ShopSettleMode.Me != null) ShopSettleMode.Me.Exit();
+		}
+
+		public static void EnsureSandbox()
+		{
+			if (_sandboxActive) return;
+			_sandboxDir = Path.Combine(Path.GetTempPath(), "OneDeck_OuterLoopPlayTools",
+				"session-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+			Directory.CreateDirectory(_sandboxDir);
+
+			_originalServerConfig = ServerConfig.Active;
+			_sandboxServerConfig = UnityEngine.Object.Instantiate(_originalServerConfig);
+			_sandboxServerConfig.name = "OuterLoopPlayToolServerConfig";
+			_sandboxServerConfig.hideFlags = HideFlags.DontSave;
+			_sandboxServerConfig.enabled = false;
+			_sandboxServerConfig.uploadMetaCommits = false;
+			ServerConfig.Active = _sandboxServerConfig;
+
+			_previousMetaOverride = MetaProgressStore.OverrideFilePathForTests;
+			_previousRunOverride = RunRecorder.OverrideDirectoryForTests;
+			_previousOpponentOverride = OpponentDeckCache.OverrideDirectoryForTests;
+			_previousOutboxOverride = UploadOutbox.OverrideFilePathForTests;
+
+			MetaProgressStore.OverrideFilePathForTests = Path.Combine(_sandboxDir, "meta_progress.json");
+			RunRecorder.OverrideDirectoryForTests = _sandboxDir;
+			OpponentDeckCache.OverrideDirectoryForTests = _sandboxDir;
+			UploadOutbox.OverrideFilePathForTests = Path.Combine(_sandboxDir, "outbox.json");
+			_sandboxActive = true;
+			Debug.Log("[OUTERLOOP SANDBOX] temp=" + _sandboxDir + " server=disabled-clone; overrides=meta,runs,opponent-cache,outbox");
+		}
+
+		public static void RestoreSandbox()
+		{
+			if (!_sandboxActive) return;
+			ServerConfig.Active = _originalServerConfig;
+			MetaProgressStore.OverrideFilePathForTests = _previousMetaOverride;
+			RunRecorder.OverrideDirectoryForTests = _previousRunOverride;
+			OpponentDeckCache.OverrideDirectoryForTests = _previousOpponentOverride;
+			UploadOutbox.OverrideFilePathForTests = _previousOutboxOverride;
+			if (_sandboxServerConfig != null) UnityEngine.Object.DestroyImmediate(_sandboxServerConfig);
+			_sandboxServerConfig = null;
+			_originalServerConfig = null;
+			_sandboxActive = false;
+			Debug.Log("[OUTERLOOP SANDBOX] restored");
+		}
+
+		private static int ChooseSeed(OuterLoopPresetInfo info, MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg, int requested)
+		{
+			if (requested > 0 || !info.searchLongLabel) return requested > 0 ? requested : 1;
+			int bestSeed = 1;
+			int bestLength = -1;
+			for (int candidate = 1; candidate <= 64; candidate++)
+			{
+				MetaSettleSession trial = MetaSettleService.BeginSession(progress, pool, cfg, info.games,
+					new System.Random(candidate), progress.picksGranted + 1, info.granted, 0f);
+				int longest = 0;
+				if (trial.Picks.Count > 0)
+				{
+					for (int i = 0; i < trial.Picks[0].Row.Count; i++)
+						longest = Math.Max(longest, ShopSettleMode.OfferLabel(trial.Picks[0].Row[i]).Length);
+				}
+				if (longest > bestLength)
+				{
+					bestLength = longest;
+					bestSeed = candidate;
+				}
+				if (bestLength >= 4) break;
+			}
+			return bestSeed;
+		}
+
+		private static string RowSummary(MetaSettleSession session)
+		{
+			if (session == null || session.Picks.Count == 0) return "(no picks)";
+			var sb = new StringBuilder();
+			var row = session.Picks[0].Row;
+			for (int i = 0; i < row.Count; i++)
+			{
+				if (i > 0) sb.Append('|');
+				sb.Append(ShopSettleMode.OfferLabel(row[i]));
+			}
+			return sb.ToString();
+		}
+
+		private static void EnsureUtilityPassive(ShopManager shop)
+		{
+			DeckSO deck = shop.playerDeckRef;
+			if (deck == null || deck.deck == null) return;
+			for (int i = 0; i < deck.deck.Count; i++)
+			{
+				GameObject go = deck.deck[i];
+				CardScript script = go != null ? go.GetComponent<CardScript>() : null;
+				if (script != null && script.IsUtilityPassive) return;
+			}
+			DeckSO pool = shop.shopPoolRef;
+			if (pool == null || pool.deck == null) return;
+			for (int i = 0; i < pool.deck.Count; i++)
+			{
+				GameObject go = pool.deck[i];
+				CardScript script = go != null ? go.GetComponent<CardScript>() : null;
+				if (script != null && script.IsUtilityPassive)
+				{
+					deck.deck.Add(go);
+					return;
+				}
+			}
+		}
+	}
+}

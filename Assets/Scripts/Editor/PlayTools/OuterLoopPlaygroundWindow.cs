@@ -1,0 +1,154 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace OneDeckPlayTools
+{
+	/// <summary>
+	/// Editor-only Play entry for the outer-loop settle matrix. Preset buttons seed the sandboxed
+	/// T3/T2 states; the same tools are callable from execute_code via OuterLoopPlayFixtures.
+	/// This window is not a player build surface and never creates or edits scene assets.
+	/// </summary>
+	public sealed class OuterLoopPlaygroundWindow : EditorWindow
+	{
+		private int _seed;
+		private bool _includeUtility;
+		private string _lastAction = "";
+		private OuterLoopUiSnapshot _snapshot;
+		private string _snapshotError = "";
+		private Vector2 _scroll;
+		private double _nextRefresh;
+
+		[MenuItem("Tools/Outer Loop Playground")]
+		public static void Open()
+		{
+			GetWindow<OuterLoopPlaygroundWindow>("Outer Loop Playground");
+		}
+
+		private void OnEnable()
+		{
+			EditorApplication.update += Tick;
+			EditorApplication.playModeStateChanged += OnPlayModeChanged;
+		}
+
+		private void OnDisable()
+		{
+			EditorApplication.update -= Tick;
+			EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+			// Never lift the sandbox while seeded state is still live: a later 开始新局 would Save
+			// the seeded progress to the real mirror. Play exit (fixture hook / this window's
+			// handler) or the explicit End Sandbox button restores the statics.
+			if (!EditorApplication.isPlaying) OuterLoopPlayFixtures.RestoreSandbox();
+		}
+
+		private void OnPlayModeChanged(PlayModeStateChange change)
+		{
+			if (change == PlayModeStateChange.ExitingPlayMode)
+			{
+				OuterLoopPlayFixtures.RestoreSandbox();
+				_snapshot = null;
+				Repaint();
+			}
+		}
+
+		private void Tick()
+		{
+			if (!EditorApplication.isPlaying) return;
+			if (EditorApplication.timeSinceStartup < _nextRefresh) return;
+			_nextRefresh = EditorApplication.timeSinceStartup + 0.3;
+			RefreshSnapshot();
+			Repaint();
+		}
+
+		private void RefreshSnapshot()
+		{
+			try
+			{
+				_snapshot = OuterLoopUiSnapshotReader.Capture();
+				_snapshotError = "";
+			}
+			catch (System.Exception e)
+			{
+				_snapshot = null;
+				_snapshotError = e.GetType().Name + ": " + e.Message;
+			}
+		}
+
+		private void Seed(OuterLoopPreset preset)
+		{
+			_lastAction = OuterLoopPlayFixtures.Seed(preset, _seed, _includeUtility)
+				? "Seeded " + preset + " - " + OuterLoopPlayFixtures.LastSummary
+				: "Seed failed: " + preset + " (see Console)";
+			RefreshSnapshot();
+			Repaint();
+		}
+
+		private void OnGUI()
+		{
+			EditorGUILayout.LabelField("Outer Loop Playground (Editor-only)", EditorStyles.boldLabel);
+			EditorGUILayout.HelpBox(
+				"Play Mode, Shop phase only. Seeds are T3 (progress/session/phase) + T2 (EnterShop/spawn/drivers). "
+				+ "They do not prove the real run-end landing, real cursor/wheel or visual judgement; those stay T1 manual.",
+				MessageType.Info);
+
+			EditorGUILayout.LabelField("Play Mode", EditorApplication.isPlaying ? "yes" : "no");
+			EditorGUILayout.LabelField("Sandbox", OuterLoopPlayFixtures.SandboxActive
+				? OuterLoopPlayFixtures.SandboxDir : "(not active - started on first seed)");
+
+			string reason;
+			bool canSeed = OuterLoopPlayFixtures.CanSeed(out reason);
+			if (!canSeed) EditorGUILayout.HelpBox("Seed unavailable: " + reason, MessageType.Warning);
+
+			_seed = Mathf.Max(0, EditorGUILayout.IntField("Seed (0 = auto)", _seed));
+			_includeUtility = EditorGUILayout.Toggle("Include utility passive (row 9)", _includeUtility);
+
+			using (new EditorGUI.DisabledScope(!canSeed || OuterLoopMatrixProbe.Running))
+			{
+				EditorGUILayout.LabelField("Presets", EditorStyles.boldLabel);
+				OuterLoopPresetInfo[] presets = OuterLoopPlayFixtures.Presets;
+				for (int i = 0; i < presets.Length; i++)
+				{
+					if (GUILayout.Button(presets[i].name)) Seed(presets[i].preset);
+				}
+				if (GUILayout.Button("Run auto subset (OLM-1..10 + OLM-184)"))
+				{
+					OuterLoopMatrixProbe.StartRun();
+					_lastAction = "Auto subset started - watch the Console for [PROBE ...]";
+				}
+			}
+
+			using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
+			{
+				if (GUILayout.Button("Refresh snapshot")) RefreshSnapshot();
+			}
+			using (new EditorGUI.DisabledScope(EditorApplication.isPlaying && ShopSettleMode.Active))
+			{
+				if (GUILayout.Button("End sandbox / restore statics")) OuterLoopPlayFixtures.RestoreSandbox();
+			}
+
+			if (!string.IsNullOrEmpty(_lastAction)) EditorGUILayout.HelpBox(_lastAction, MessageType.None);
+			if (!string.IsNullOrEmpty(OuterLoopPlayFixtures.LastSummary))
+				EditorGUILayout.LabelField("Last seed", OuterLoopPlayFixtures.LastSummary);
+			if (OuterLoopMatrixProbe.Running)
+				EditorGUILayout.HelpBox("Matrix probe is running...", MessageType.Info);
+			else if (!string.IsNullOrEmpty(OuterLoopMatrixProbe.LastSummary))
+				EditorGUILayout.LabelField("Last probe", OuterLoopMatrixProbe.LastSummary);
+
+			EditorGUILayout.LabelField("Live snapshot", EditorStyles.boldLabel);
+			if (!string.IsNullOrEmpty(_snapshotError))
+				EditorGUILayout.HelpBox("Snapshot error: " + _snapshotError, MessageType.Error);
+			_scroll = EditorGUILayout.BeginScrollView(_scroll, GUILayout.MinHeight(140f));
+			if (_snapshot != null) EditorGUILayout.TextArea(_snapshot.ToSummary(), GUILayout.ExpandHeight(true));
+			else EditorGUILayout.LabelField("(enter Play Mode in GameScene, or press Refresh)");
+			EditorGUILayout.EndScrollView();
+
+			using (new EditorGUI.DisabledScope(_snapshot == null))
+			{
+				if (GUILayout.Button("Copy snapshot JSON"))
+				{
+					EditorGUIUtility.systemCopyBuffer = _snapshot != null ? _snapshot.ToJson() : "";
+					_lastAction = "Snapshot JSON copied";
+				}
+			}
+		}
+	}
+}
