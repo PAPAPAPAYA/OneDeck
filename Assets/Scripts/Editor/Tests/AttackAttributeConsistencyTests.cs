@@ -5,7 +5,8 @@ using NUnit.Framework;
 using UnityEditor;
 
 /// <summary>
-/// EditMode prefab audit for the attack-attribute transitional invariants (phase-3 review #4):
+/// EditMode prefab audit for the attack-attribute transitional invariants (phase-3 review #4),
+/// across both live card pools (3.0 legacy + 4.0 current):
 /// 1. No active card may bind legacy Power-granting methods — AttackEffect does not count
 ///    Power layers, so a mixed card silently loses damage.
 /// 2. No active card carries PowerReactionEffect / StatusEffectAmplifierEffect components.
@@ -13,7 +14,11 @@ using UnityEditor;
 /// </summary>
 public class AttackAttributeConsistencyTests
 {
-	private const string ActiveCardFolder = "Assets/Prefabs/Cards/3.0 no cost (current)";
+	private static readonly string[] ActiveCardFolders =
+	{
+		"Assets/Prefabs/Cards/3.0 no cost (current)",
+		"Assets/Prefabs/Cards/4.0"
+	};
 
 	private static readonly string[] LegacyPowerGrantingMethods =
 	{
@@ -31,9 +36,13 @@ public class AttackAttributeConsistencyTests
 
 	private static string[] ActivePrefabPaths()
 	{
-		return AssetDatabase.FindAssets("t:Prefab", new[] { ActiveCardFolder })
-			.Select(AssetDatabase.GUIDToAssetPath)
-			.Where(p => p.EndsWith(".prefab") && !p.Contains("_DONT INCLUDE"))
+		return ActiveCardFolders
+			.SelectMany(folder => AssetDatabase.FindAssets("t:Prefab", new[] { folder })
+				.Select(AssetDatabase.GUIDToAssetPath))
+			.Where(p => p.EndsWith(".prefab")
+				&& !p.Contains("_DONT INCLUDE")
+				&& !p.Contains("/-1_Test/"))
+			.Distinct()
 			.OrderBy(p => p)
 			.ToArray();
 	}
@@ -51,8 +60,9 @@ public class AttackAttributeConsistencyTests
 	/// </summary>
 	private static string AnyPrefabText(string cardId)
 	{
-		var path = AssetDatabase.FindAssets("t:Prefab", new[] { ActiveCardFolder })
-			.Select(AssetDatabase.GUIDToAssetPath)
+		var path = ActiveCardFolders
+			.SelectMany(folder => AssetDatabase.FindAssets("t:Prefab", new[] { folder })
+				.Select(AssetDatabase.GUIDToAssetPath))
 			.FirstOrDefault(p => p.EndsWith(".prefab") && Path.GetFileNameWithoutExtension(p) == cardId);
 		Assert.IsNotNull(path, "Prefab not found anywhere under the card folder: " + cardId);
 		return File.ReadAllText(path);

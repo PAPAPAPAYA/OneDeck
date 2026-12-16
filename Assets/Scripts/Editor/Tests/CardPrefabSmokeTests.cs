@@ -8,10 +8,12 @@ using UnityEngine;
 
 /// <summary>
 /// Pool-wide prefab smoke: every active 4.0 card prefab is instantiated with its REAL serialized
-/// listener/container wiring, bridged through HeadlessCardBridge, and its effect containers are
-/// invoked once. Purpose is the wiring layer the per-effect unit tests bypass: broken listener
-/// event references, missing container back-references, and effects that throw on a real card.
-/// A successful container must produce at least one EffectRecorder, so a silent no-op fails.
+/// listener/container wiring, bridged through HeadlessCardBridge, and driven through the mounted
+/// GameEventListener responses. This is the wiring layer the per-effect unit tests bypass:
+/// broken listener events, missing persistent targets/methods, and effects that throw on a real
+/// card. A listener response must reach an EffectRecorder, so a silently inert chain fails.
+/// Cards without listeners (utility passives driven directly by code) keep a direct-container
+/// fallback for exception coverage only; that fallback is not listener-wiring proof.
 /// </summary>
 public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 {
@@ -42,7 +44,11 @@ public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 		{
 			foreach (var listener in prefab.GetComponentsInChildren<GameEventListener>(true))
 			{
-				if (listener.@event == null) continue;
+				if (listener.@event == null)
+				{
+					failures.Add(prefab.name + " -> GameEventListener has no event");
+					continue;
+				}
 				listenersChecked++;
 				if (!HeadlessCardBridge.HasFixtureMapping(listener.@event))
 				{
@@ -53,6 +59,52 @@ public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 				if (mapped == null && !listener.@event.name.Contains("SentToGrave"))
 				{
 					failures.Add(prefab.name + " -> " + listener.@event.name + " (fixture event missing)");
+				}
+
+				int responseCount = listener.response != null ? listener.response.GetPersistentEventCount() : 0;
+				if (responseCount == 0)
+				{
+					failures.Add(prefab.name + " -> " + listener.@event.name + " listener has no persistent response");
+					continue;
+				}
+				for (int i = 0; i < responseCount; i++)
+				{
+					var target = listener.response.GetPersistentTarget(i);
+					string method = listener.response.GetPersistentMethodName(i);
+					if (target == null)
+					{
+						failures.Add(prefab.name + " -> " + listener.@event.name + " response[" + i + "] has a null target");
+					}
+					else if (!(target is CostNEffectContainer))
+					{
+						failures.Add(prefab.name + " -> " + listener.@event.name + " response[" + i
+							+ "] targets " + target.GetType().Name + " instead of CostNEffectContainer");
+					}
+					else if (string.IsNullOrEmpty(method))
+					{
+						failures.Add(prefab.name + " -> " + listener.@event.name + " response[" + i + "] has no method");
+					}
+				}
+			}
+
+			foreach (var container in prefab.GetComponentsInChildren<CostNEffectContainer>(true))
+			{
+				int effectCount = container.effectEvent != null ? container.effectEvent.GetPersistentEventCount() : 0;
+				if (effectCount == 0)
+				{
+					failures.Add(prefab.name + " -> " + container.name + " effectEvent has no persistent call");
+					continue;
+				}
+				for (int i = 0; i < effectCount; i++)
+				{
+					if (container.effectEvent.GetPersistentTarget(i) == null)
+					{
+						failures.Add(prefab.name + " -> " + container.name + " effectEvent[" + i + "] has a null target");
+					}
+					if (string.IsNullOrEmpty(container.effectEvent.GetPersistentMethodName(i)))
+					{
+						failures.Add(prefab.name + " -> " + container.name + " effectEvent[" + i + "] has no method");
+					}
 				}
 			}
 		}
@@ -73,6 +125,7 @@ public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 		foreach (var prefab in prefabs)
 		{
 			GameObject card = null;
+			var bridgedListeners = new List<(GameEventListener listener, GameEvent fixtureEvent)>();
 			try
 			{
 				card = UnityEngine.Object.Instantiate(prefab, CombatManager.playerDeckParent.transform);
@@ -91,27 +144,51 @@ public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 
 				CombatManager.combinedDeckZone.Add(card);
 				BridgeCard(card);
+				foreach (var listener in card.GetComponentsInChildren<GameEventListener>(true))
+				{
+					if (listener != null && listener.@event != null)
+					{
+						bridgedListeners.Add((listener, listener.@event));
+					}
+				}
 
 				var revealed = RevealTopCard();
 				Assert.AreSame(card, revealed != null ? revealed.gameObject : null,
 					"the card under test must be the revealed card");
 
-				var containers = card.GetComponentsInChildren<CostNEffectContainer>(true);
-				if (containers.Length == 0) continue;
-
 				int closedBefore = EffectChainManager.closedEffectRecorders.Count;
-				bool anySuccess = false;
-				foreach (var container in containers)
+				var listeners = card.GetComponentsInChildren<GameEventListener>(true);
+				var containers = card.GetComponentsInChildren<CostNEffectContainer>(true);
+				if (listeners.Length > 0)
 				{
-					var result = container.InvokeEffectEvent();
-					anySuccess |= result.success;
-				}
-				EffectChainManager.Me.CloseOpenedChain();
-
-				if (anySuccess)
-				{
+					foreach (var listener in listeners)
+					{
+						if (listener == null) break;
+						Assert.IsNotNull(listener.@event, prefab.name + ": listener event is null");
+						listener.OnEventRaised();
+					}
+					EffectChainManager.Me.CloseOpenedChain();
 					Assert.Greater(EffectChainManager.closedEffectRecorders.Count, closedBefore,
-						prefab.name + ": a successful container invocation must capture at least one EffectRecorder");
+						prefab.name + ": real listener responses must reach at least one EffectRecorder");
+				}
+				else if (containers.Length > 0)
+				{
+					bool anySuccess = false;
+					foreach (var container in containers)
+					{
+						var result = container.InvokeEffectEvent();
+						anySuccess |= result.success;
+					}
+					EffectChainManager.Me.CloseOpenedChain();
+					if (anySuccess)
+					{
+						Assert.Greater(EffectChainManager.closedEffectRecorders.Count, closedBefore,
+							prefab.name + ": successful direct-container fallback must capture an EffectRecorder");
+					}
+				}
+				else
+				{
+					continue;
 				}
 			}
 			catch (Exception ex)
@@ -120,9 +197,17 @@ public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 			}
 			finally
 			{
+				// EditMode's DestroyImmediate does not reliably run OnDisable, so manually bridged
+				// listeners would otherwise stay in the fixture event lists and contaminate the
+				// next prefab with MissingReferenceExceptions.
+				foreach (var bridged in bridgedListeners)
+				{
+					if (bridged.fixtureEvent != null) bridged.fixtureEvent.UnregisterListener(bridged.listener);
+				}
 				CombatManager.revealZone = null;
 				EffectChainManager.Me.CloseOpenedChain();
 				EffectChainManager.Me.ResetGenerationGuards();
+				if (card != null) UnityEngine.Object.DestroyImmediate(card);
 				foreach (var remaining in CombatManager.combinedDeckZone.ToList())
 				{
 					if (remaining != null) UnityEngine.Object.DestroyImmediate(remaining);
@@ -172,6 +257,12 @@ public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 						prefab.name + " owner-side flag target");
 					Assert.AreEqual(c.enemyRefName, setter.enemySideIntSO != null ? setter.enemySideIntSO.name : "<null>",
 						prefab.name + " enemy-side flag target");
+					Assert.IsTrue(AssetDatabase.GetAssetPath(setter.targetIntSO)
+							.EndsWith("/" + c.ownerRefName + ".asset", StringComparison.Ordinal),
+						prefab.name + " owner-side flag target must be the named combat-ref asset");
+					Assert.IsTrue(AssetDatabase.GetAssetPath(setter.enemySideIntSO)
+							.EndsWith("/" + c.enemyRefName + ".asset", StringComparison.Ordinal),
+						prefab.name + " enemy-side flag target must be the named combat-ref asset");
 
 					var ownerRef = CreateScriptableObject<IntSO>();
 					var enemyRef = CreateScriptableObject<IntSO>();
@@ -195,6 +286,125 @@ public class CardPrefabSmokeTests : HeadlessCombatTestFixture
 		}
 		finally
 		{
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			foreach (var card in created)
+			{
+				if (card != null) UnityEngine.Object.DestroyImmediate(card);
+			}
+			CombatManager.combinedDeckZone.Clear();
+		}
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public void BloodPact_RealPassiveAndAttacker_ConvertDamage_ThenRoundResetRestoresIt(bool attackerIsOwner)
+	{
+		const string passivePath = "Assets/Prefabs/Cards/4.0/2_Rare/RELIC_BLOOD_PACT.prefab";
+		const string attackerPath = "Assets/Prefabs/Cards/4.0/0_Common/RIFT_SHEPHERD.prefab";
+		const string cursePath = "Assets/Prefabs/Cards/3.0 no cost (current)/_DONT INCLUDE/Token/JU_ON.prefab";
+
+		var passivePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(passivePath);
+		var attackerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(attackerPath);
+		var cursePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(cursePath);
+		Assert.IsNotNull(passivePrefab, "missing prefab: " + passivePath);
+		Assert.IsNotNull(attackerPrefab, "missing prefab: " + attackerPath);
+		Assert.IsNotNull(cursePrefab, "missing prefab: " + cursePath);
+
+		var created = new List<GameObject>();
+		try
+		{
+			GameEventStorage.curseCardTypeID.value = "JU_ON";
+			var attackerSide = attackerIsOwner ? OwnerStatus : EnemyStatus;
+			var targetSide = attackerIsOwner ? EnemyStatus : OwnerStatus;
+
+			var passive = UnityEngine.Object.Instantiate(passivePrefab, CombatManager.playerDeckParent.transform);
+			var attacker = UnityEngine.Object.Instantiate(attackerPrefab, CombatManager.playerDeckParent.transform);
+			var curse = UnityEngine.Object.Instantiate(cursePrefab, CombatManager.playerDeckParent.transform);
+			created.Add(passive);
+			created.Add(attacker);
+			created.Add(curse);
+
+			var passiveScript = passive.GetComponent<CardScript>();
+			var attackerScript = attacker.GetComponent<CardScript>();
+			var curseScript = curse.GetComponent<CardScript>();
+			passiveScript.cardID = 101;
+			attackerScript.cardID = 102;
+			curseScript.cardID = 103;
+			passiveScript.myStatusRef = attackerSide;
+			passiveScript.theirStatusRef = targetSide;
+			attackerScript.myStatusRef = attackerSide;
+			attackerScript.theirStatusRef = targetSide;
+			curseScript.myStatusRef = targetSide;
+			curseScript.theirStatusRef = attackerSide;
+			if (passiveScript.myStatusEffects == null) passiveScript.myStatusEffects = new List<EnumStorage.StatusEffect>();
+			if (passiveScript.myTags == null) passiveScript.myTags = new List<EnumStorage.Tag>();
+			if (attackerScript.myStatusEffects == null) attackerScript.myStatusEffects = new List<EnumStorage.StatusEffect>();
+			if (attackerScript.myTags == null) attackerScript.myTags = new List<EnumStorage.Tag>();
+			if (curseScript.myStatusEffects == null) curseScript.myStatusEffects = new List<EnumStorage.StatusEffect>();
+			if (curseScript.myTags == null) curseScript.myTags = new List<EnumStorage.Tag>();
+
+			var setter = passive.GetComponentInChildren<ValueSetterEffect>(true);
+			Assert.IsNotNull(setter, "RELIC_BLOOD_PACT has no ValueSetterEffect");
+			setter.targetIntSO = ValueTrackerManager.bloodPactOwnerThisRoundRef;
+			setter.enemySideIntSO = ValueTrackerManager.bloodPactEnemyThisRoundRef;
+
+			CombatManager.combinedDeckZone.Add(passive);
+			CombatManager.combinedDeckZone.Add(curse);
+			CombatManager.combinedDeckZone.Add(attacker);
+			BridgeCard(passive);
+			BridgeCard(curse);
+			BridgeCard(attacker);
+
+			int attackEvents = 0;
+			RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++, attackerSide);
+
+			GameEventStorage.afterShuffle.Raise();
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			Assert.AreEqual(attackerIsOwner ? 1 : 0, ValueTrackerManager.bloodPactOwnerThisRoundRef.value,
+				"real afterShuffle listener arms the owner-side flag only for an owner passive");
+			Assert.AreEqual(attackerIsOwner ? 0 : 1, ValueTrackerManager.bloodPactEnemyThisRoundRef.value,
+				"real afterShuffle listener arms the enemy-side flag only for an enemy passive");
+
+			Assert.AreSame(attacker, RevealTopCard().gameObject, "the real attacker is the revealed card");
+			int attack = attackerScript.GetAttack();
+			int segments = attackerScript.GetAttackTimes();
+			Assert.Greater(attack, 0, "attacker must have attack for conversion to be observable");
+			Assert.Greater(segments, 0, "attacker must resolve at least one segment");
+			int hpBefore = targetSide.hp;
+			int curseGrowthBefore = curseScript.attackGrowth;
+
+			TriggerRevealedCard();
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			Assert.AreEqual(hpBefore, targetSide.hp, "armed pact converts every segment instead of dealing damage");
+			Assert.AreEqual(curseGrowthBefore + attack * segments, curseScript.attackGrowth,
+				"armed pact enhances the opposing curse by the resolved attack of every segment");
+			Assert.AreEqual(segments, attackEvents, "each converted segment still raises the attack event");
+
+			CombatManager.OnStartCardShuffleAnimationComplete();
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			Assert.AreEqual(0, ValueTrackerManager.bloodPactOwnerThisRoundRef.value,
+				"real round boundary clears the owner-side flag");
+			Assert.AreEqual(0, ValueTrackerManager.bloodPactEnemyThisRoundRef.value,
+				"real round boundary clears the enemy-side flag");
+
+			int normalAttack = attackerScript.GetAttack();
+			int normalSegments = attackerScript.GetAttackTimes();
+			int eventsBeforeNormalAttack = attackEvents;
+			TriggerRevealedCard();
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			Assert.AreEqual(hpBefore - normalAttack * normalSegments, targetSide.hp,
+				"after the production reset the same real attacker deals damage again");
+			Assert.AreEqual(eventsBeforeNormalAttack + normalSegments, attackEvents,
+				"unarmed attacks keep raising their per-segment attack events");
+		}
+		finally
+		{
+			CombatManager.revealZone = null;
 			EffectChainManager.Me.CloseOpenedChain();
 			EffectChainManager.Me.ResetGenerationGuards();
 			foreach (var card in created)
