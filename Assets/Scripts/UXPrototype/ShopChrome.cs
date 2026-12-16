@@ -96,6 +96,23 @@ public class ShopChrome : MonoBehaviour
 	}
 
 	/// <summary>
+	/// The page's pinned ❚❚ Options button — the settle fly-away target. Resolved through the
+	/// authored HudActionBinding so a prefab rename never breaks the lookup.
+	/// </summary>
+	public static Transform FindOptionsButton()
+	{
+		if (_page == null) return null;
+		var bindings = _page.GetComponentsInChildren<HudActionBinding>(true);
+		for (int i = 0; i < bindings.Length; i++)
+		{
+			if (bindings[i] != null && bindings[i].key == HudActionBinding.ActionKey.Options
+				&& bindings[i].button != null)
+				return bindings[i].button.transform;
+		}
+		return null;
+	}
+
+	/// <summary>
 	/// Re-wires the LeaveShop button to the binder's Execute(key) — the same line
 	/// ShopHudBinder.Collect runs. A mode that borrowed the button (ShopSettleMode's forward
 	/// control) calls this on exit so the authored action returns without a page rebuild.

@@ -529,6 +529,22 @@ public class ShopSettleMode : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Fly-away point for the flipped spread: the options button's live pinned world position
+	/// when chrome exists, else the legacy viewport corner, else the headless constant. The
+	/// z is always re-pinned to the spread plane so a page-plane z never sends cards behind it.
+	/// </summary>
+	public static Vector3 ResolveFlyAwayTarget(Transform options, Camera cam, float stageZ)
+	{
+		Vector3 target = options != null
+			? options.position
+			: cam != null
+				? cam.ViewportToWorldPoint(new Vector3(0.94f, 0.9f, 10f))
+				: new Vector3(9.2f, 4.6f, 0f);
+		target.z = SpreadZ + stageZ;
+		return target;
+	}
+
+	/// <summary>
 	/// Top edge of the hidden Shop panel, level with the 商店升级 panel's top (both rows authored
 	/// at the same y). NOT ShopChrome.BandBottomWorldY — that is the clearance limit, half a unit
 	/// above the panels.
@@ -1080,14 +1096,25 @@ public class ShopSettleMode : MonoBehaviour
 			SetForward(true, ForwardLabel(HasNextPickToWalk(), !IsExhausted()));
 	}
 
-	/// <summary>Forwarded cards fly toward the ❚❚ corner (demo 12-13) and are destroyed just off-screen.</summary>
+	/// <summary>
+	/// Forwarded cards fly to the live ❚❚ options button (fallback: the legacy viewport corner)
+	/// and are destroyed just off-screen once the exit flight completes.
+	/// </summary>
 	private void FlySpreadAway()
 	{
-		Camera cam = Camera.main;
-		Vector3 target = cam != null
-			? cam.ViewportToWorldPoint(new Vector3(0.94f, 0.9f, 10f))
-			: new Vector3(9.2f, 4.6f, 0f);
-		target.z = SpreadZ + _stage.position.z;
+		// VISUAL-FIX(2026-12-16): flipped settle cards vanished at a hardcoded point below/left
+		//   of the pinned ❚❚ button instead of flying onto it.
+		//   Cause:    E2b hardcoded a viewport corner (0.94, 0.9); HudViewportPin moves the
+		//             button by its collider footprint and insets, so the corner drifts with
+		//             aspect ratio. The outer-loop S1 "live position" clause was never ported.
+		//   Affects:  ShopSettleMode.FlySpreadAway (both forward call sites); ShopChrome.FindOptionsButton
+		//   Regress:  Play: settle page → flip every spread card → press 下一卡包 / 开始新局 →
+		//             cards fly onto the ❚❚ button and vanish there, not at a blank corner;
+		//             no-chrome and no-camera paths keep the old fallbacks.
+		//   Related:  plan-settle-fly-options-button-2026-12-16.md; HudViewportPin
+		Transform options = ShopChrome.FindOptionsButton();
+		Vector3 target = ResolveFlyAwayTarget(options, Camera.main, _stage.position.z);
+		Debug.Log($"[SettleFly] target={target} options={(options != null ? options.position.ToString() : "null")}");
 		foreach (var card in _cards)
 		{
 			if (card == null) continue;
