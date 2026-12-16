@@ -101,14 +101,41 @@ public class ShopSettleModeTests
 	}
 
 	[Test]
-	public void CompletedPicks_CountsGrantedPicksOnAGraduatedSession()
+	public void CompletedPicks_IsClaimsOnlyOnAGraduatedSession()
 	{
 		var session = new MetaSettleSession { FirstPickIndex = 1 };
 		for (int i = 0; i < 3; i++) session.Picks.Add(new MetaSettlePick());
-		Assert.AreEqual(0, ShopSettleMode.CompletedPicks(session), "the walk itself counts claims only");
-		Assert.AreEqual(3, ShopSettleMode.CompletedPicks(session, true), "a graduated run-end's LV counts its grants (R16)");
+		Assert.AreEqual(0, ShopSettleMode.CompletedPicks(session), "entry LV counts banked claims only before the first claim");
+		session.CurrentPick = 1;
+		Assert.AreEqual(1, ShopSettleMode.CompletedPicks(session));
 		session.CurrentPick = 2;
 		Assert.AreEqual(2, ShopSettleMode.CompletedPicks(session));
+		session.CurrentPick = 3;
+		Assert.AreEqual(3, ShopSettleMode.CompletedPicks(session));
+	}
+
+	[Test]
+	public void EntryAnimationToggle_DefaultsOn_AndOffStillHasTheSameClaimsOnlyState()
+	{
+		var cfg = ScriptableObject.CreateInstance<PhaseTransitionConfigSO>();
+		try
+		{
+			Assert.IsTrue(cfg.settleEntryXpAnim, "authored default");
+			Assert.IsTrue(ShopSettleMode.EntryAnimationEnabled(cfg));
+			Assert.IsTrue(ShopSettleMode.EntryAnimationEnabled(null), "a missing config keeps the default");
+			cfg.settleEntryXpAnim = false;
+			Assert.IsFalse(ShopSettleMode.EntryAnimationEnabled(cfg));
+
+			var session = new MetaSettleSession { FirstPickIndex = 1 };
+			session.Picks.Add(new MetaSettlePick());
+			session.Picks.Add(new MetaSettlePick());
+			Assert.AreEqual(0, ShopSettleMode.CompletedPicks(session),
+				"the synchronous OFF path renders the same claims-only LV as the ON path after its intro");
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(cfg);
+		}
 	}
 
 	[Test]
@@ -228,10 +255,188 @@ public class ShopSettleModeTests
 
 			p.careerXp = 9f;
 			Assert.AreEqual(1f, ShopSettleMode.XpBar01(p, cfg), 0.001f, "clamped");
+
+			foreach (float xp in new[] { 0f, 0.5f, 2f, 2.5f, 4f, 6.3f, 9f })
+			{
+				foreach (int picks in new[] { 0, 1, 2, 5 })
+				{
+					p.careerXp = xp;
+					p.picksGranted = picks;
+					Assert.AreEqual(ShopSettleMode.XpBar01(p, cfg),
+						ShopSettleMode.XpBar01(xp, picks, cfg), 0.0001f,
+						"the entry path paints the same fill as the at-rest path at xp=" + xp + " picks=" + picks);
+				}
+			}
+			Assert.AreEqual(0f, ShopSettleMode.XpBar01(3f, 2, null), 0.0001f);
 		}
 		finally
 		{
 			UnityEngine.Object.DestroyImmediate(cfg);
 		}
 	}
+
+	// ---------------------------------------------------------------- settle entry XP animation
+
+	[Test]
+	public void XpEntryAnimPlan_LeftoverPositionIsOneMovingBeat_WithNoClaimOrHold()
+	{
+		var cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
+		try
+		{
+			XpEntryAnimPlanResult plan = ShopSettleMode.XpEntryAnimPlan(1.2f, 1.6f, 1,
+				cfg, 3.5f, 0.35f, 0.12f, 0f);
+			Assert.AreEqual(1.2f, plan.fromXp, 0.0001f);
+			Assert.AreEqual(1, plan.waypoints.Count);
+			XpEntryAnimWaypoint wp = plan.waypoints[0];
+			Assert.AreEqual(1.6f, wp.toXp, 0.0001f);
+			Assert.IsFalse(wp.crossesThreshold);
+			Assert.AreEqual(0, wp.packsAfter);
+			Assert.AreEqual(0.35f, wp.moveDur, 0.0001f);
+			Assert.AreEqual(0f, wp.holdSec, 0.0001f);
+			Assert.AreEqual(1f, plan.popScale, 0.0001f);
+
+			XpEntryAnimPlanResult atThreshold = ShopSettleMode.XpEntryAnimPlan(1.2f, 2f, 1,
+				cfg, 3.5f, 0.35f, 0.12f, 0f);
+			Assert.AreEqual(1, atThreshold.waypoints.Count, "landing exactly on a threshold adds no zero-length leftover");
+			Assert.IsTrue(atThreshold.waypoints[0].crossesThreshold);
+			Assert.AreEqual(1, atThreshold.waypoints[0].packsAfter);
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(cfg);
+		}
+	}
+
+	[Test]
+	public void XpEntryAnimPlan_MultiPickRisesThresholdByThreshold_ThenOneLeftover()
+	{
+		var cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
+		try
+		{
+			// Default slope .5: CumNeed(1..4) = 1, 2, 4, 6. Ending at 6.5 grants four picks and leaves 0.5.
+			XpEntryAnimPlanResult plan = ShopSettleMode.XpEntryAnimPlan(0.2f, 6.5f, 0,
+				cfg, 3.5f, 0.35f, 0.12f, 0.23f);
+			Assert.AreEqual(5, plan.waypoints.Count);
+			float[] expectedXp = { 1f, 2f, 4f, 6f, 6.5f };
+			for (int i = 0; i < expectedXp.Length; i++)
+			{
+				XpEntryAnimWaypoint wp = plan.waypoints[i];
+				Assert.AreEqual(expectedXp[i], wp.toXp, 0.0001f);
+				Assert.AreEqual(i < 4, wp.crossesThreshold);
+				Assert.AreEqual(i < 4 ? i + 1 : 4, wp.packsAfter);
+				Assert.AreEqual(0.35f, wp.moveDur, 0.0001f, "natural cadence while the budget fits");
+				Assert.AreEqual(i < 4 ? 0.12f : 0f, wp.holdSec, 0.0001f);
+			}
+			Assert.AreEqual(1f, plan.popScale, 0.0001f);
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(cfg);
+		}
+	}
+
+	[Test]
+	public void XpEntryAnimPlan_CompressesMovesAndHoldsIntoTheWholeBudget()
+	{
+		var cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
+		try
+		{
+			const float budget = 1f;
+			const float naturalMove = 0.35f;
+			const float naturalHold = 0.12f;
+			const float popIn = 0.3f;
+			float finalXp = MetaRollService.CumNeed(40, cfg);
+			XpEntryAnimPlanResult plan = ShopSettleMode.XpEntryAnimPlan(0f, finalXp, 0,
+				cfg, budget, naturalMove, naturalHold, popIn);
+			Assert.AreEqual(40, plan.waypoints.Count);
+			float total = popIn * plan.popScale;
+			for (int i = 0; i < plan.waypoints.Count; i++)
+			{
+				XpEntryAnimWaypoint wp = plan.waypoints[i];
+				Assert.IsTrue(wp.crossesThreshold);
+				Assert.AreEqual(i + 1, wp.packsAfter);
+				Assert.AreEqual(plan.waypoints[0].moveDur, wp.moveDur, 0.00001f);
+				Assert.AreEqual(plan.waypoints[0].holdSec, wp.holdSec, 0.00001f);
+				Assert.Less(wp.moveDur, naturalMove);
+				Assert.Less(wp.holdSec, naturalHold);
+				total += wp.moveDur + wp.holdSec;
+			}
+			Assert.AreEqual(1f, plan.popScale, 0.0001f, "the pop-in still fits, so only the bars compress");
+			Assert.AreEqual(budget, total, 0.001f, "compressed beats still spend exactly the budget");
+			Assert.AreEqual(naturalMove / naturalHold, plan.waypoints[0].moveDur / plan.waypoints[0].holdSec, 0.001f,
+				"move and hold compress by the same factor");
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(cfg);
+		}
+	}
+
+	[Test]
+	public void XpEntryAnimPlan_SkipsTheBarsWhenPopInAloneExceedsTheBudget()
+	{
+		var cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
+		try
+		{
+			const float budget = 1f;
+			const float popIn = 2.5f;
+			XpEntryAnimPlanResult plan = ShopSettleMode.XpEntryAnimPlan(0.2f, 2.2f, 0,
+				cfg, budget, 0.35f, 0.12f, popIn);
+			Assert.AreEqual(3, plan.waypoints.Count, "thresholds and the leftover still exist so every claim is counted");
+			Assert.AreEqual(budget / popIn, plan.popScale, 0.0001f);
+			float total = popIn * plan.popScale;
+			foreach (XpEntryAnimWaypoint wp in plan.waypoints)
+			{
+				Assert.AreEqual(0f, wp.moveDur, 0.0001f);
+				Assert.AreEqual(0f, wp.holdSec, 0.0001f);
+				total += wp.moveDur + wp.holdSec;
+			}
+			Assert.IsTrue(plan.waypoints[0].crossesThreshold);
+			Assert.IsTrue(plan.waypoints[1].crossesThreshold);
+			Assert.IsFalse(plan.waypoints[2].crossesThreshold);
+			Assert.LessOrEqual(total, budget + 0.0001f);
+			Assert.AreEqual(budget, total, 0.0001f);
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(cfg);
+		}
+	}
+
+	[Test]
+	public void XpEntryAnimPlan_ClampsOnlyTheStart_AndThresholdCountMatchesPicksCrossed()
+	{
+		var cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
+		try
+		{
+			// With two banked picks the current segment is [CumNeed(2), CumNeed(3)] = [2, 4].
+			Assert.AreEqual(2f, ShopSettleMode.XpEntryAnimPlan(0f, 2.5f, 2, cfg, 3.5f, 0.35f, 0.12f, 0f).fromXp,
+				0.0001f, "drift below the segment starts full at its lower threshold");
+			Assert.AreEqual(2.5f, ShopSettleMode.XpEntryAnimPlan(2.5f, 2.8f, 2, cfg, 3.5f, 0.35f, 0.12f, 0f).fromXp,
+				0.0001f, "a mid-segment start is left where it is");
+			Assert.AreEqual(4f, ShopSettleMode.XpEntryAnimPlan(9f, 9f, 2, cfg, 3.5f, 0.35f, 0.12f, 0f).fromXp,
+				0.0001f, "drift into the next segment clamps to its upper bound");
+
+			for (int prePicks = 0; prePicks <= 4; prePicks++)
+			{
+				for (int step = 0; step <= 80; step++)
+				{
+					float finalXp = Mathf.Max(MetaRollService.CumNeed(prePicks, cfg), step * 0.25f);
+					int expected = MetaRollService.PicksCrossed(finalXp, prePicks, cfg);
+					XpEntryAnimPlanResult plan = ShopSettleMode.XpEntryAnimPlan(
+						MetaRollService.CumNeed(prePicks, cfg), finalXp, prePicks,
+						cfg, 3.5f, 0.35f, 0.12f, 0f);
+					int actual = 0;
+					foreach (XpEntryAnimWaypoint wp in plan.waypoints) if (wp.crossesThreshold) actual++;
+					Assert.AreEqual(expected, actual,
+						"threshold beats must match PicksCrossed at prePicks=" + prePicks + " finalXp=" + finalXp);
+				}
+			}
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(cfg);
+		}
+	}
+
 }

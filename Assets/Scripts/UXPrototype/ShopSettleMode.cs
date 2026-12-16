@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using DefaultNamespace.Managers;
 using DG.Tweening;
@@ -26,6 +27,23 @@ using UnityEngine;
 /// unchanged: the visual layer lives behind them, so a restyle never touches the settlement
 /// logic. The reset-deferral predicate is PhaseManager.ShouldDeferResetToSettleMode.
 /// </summary>
+[Serializable]
+public struct XpEntryAnimWaypoint
+{
+	public float toXp;
+	public bool crossesThreshold;
+	public int packsAfter;
+	public float moveDur;
+	public float holdSec;
+}
+
+public sealed class XpEntryAnimPlanResult
+{
+	public readonly List<XpEntryAnimWaypoint> waypoints = new List<XpEntryAnimWaypoint>();
+	public float popScale = 1f;
+	public float fromXp;
+}
+
 public class ShopSettleMode : MonoBehaviour
 {
 	public static ShopSettleMode Me { get; private set; }
@@ -60,6 +78,12 @@ public class ShopSettleMode : MonoBehaviour
 		public float spreadScaleFactor = 1.0f;
 		public float deckGap = 0.37f;
 		public float hiddenDeckGap = 0.37f;
+		public float xpSegmentDur = 0.35f;
+		public float xpCrossHold = 0.12f;
+		public float xpAnimBudget = 3.5f;
+		public float packPopDur = 0.16f;
+		public float packPopStagger = 0.07f;
+		public float packPopOvershoot = 2.2f;
 		public float exitFlight = 0.32f;
 	}
 
@@ -99,9 +123,17 @@ public class ShopSettleMode : MonoBehaviour
 	private bool _gateHeld;
 	private bool _exitScheduled;
 	private bool _stageOk;
+	private bool _entryAnimRunning;
+	private Coroutine _entryAnimRoutine;
+	private XpEntryAnimPlanResult _entryPlan;
+	private int _entryPrePicks;
+	private int _entryCrossed;
+	private float _entryAnimatedXp;
+	private float _entryPopScale = 1f;
 	private static Sprite _unitSprite;
 
 	private readonly List<PhysButton> _packButtons = new List<PhysButton>();
+	private readonly List<Transform> _packFaceRoots = new List<Transform>();
 	private readonly List<TextMeshPro> _packLabels = new List<TextMeshPro>();
 	private readonly List<string> _packNames = new List<string>();
 	private readonly List<GameObject> _cards = new List<GameObject>();
@@ -167,7 +199,183 @@ public class ShopSettleMode : MonoBehaviour
 		// A stage that could not build (missing chrome sprite/font) must not strand the reset:
 		// Exit still runs ResetRunForNewRun and rebuilds the shelf.
 		if (!_stageOk) { Exit(); return; }
+		if (EntryAnimationEnabled()) BeginEntryAnimation();
+		else RenderPick();
+	}
+
+	// ------------------------------------------------------------------ entry animation
+
+	/// <summary>Entry animation is presentation-only: the settle semantics are identical when it is off.</summary>
+	public static bool EntryAnimationEnabled(PhaseTransitionConfigSO cfg)
+	{
+		return cfg == null || cfg.settleEntryXpAnim;
+	}
+
+	private bool EntryAnimationEnabled() { return EntryAnimationEnabled(PhaseTransitionConfigSO.Me); }
+
+	private int EntryPackCount()
+	{
+		if (!_panelShown || _session == null) return 0;
+		int index = _session.CurrentPick;
+		if (index < 0 || index >= _session.Picks.Count) return 0;
+		MetaSettlePick pick = _session.Picks[index];
+		return pick != null && pick.Row != null ? pick.Row.Count : 0;
+	}
+
+	private void BeginEntryAnimation()
+	{
+		if (_entryAnimRunning) return;
+		MetaProgress progress = MetaProgressStore.Current;
+		int packCount = EntryPackCount();
+		float popDur = Mathf.Max(0f, layout.packPopDur);
+		float popStagger = Mathf.Max(0f, layout.packPopStagger);
+		float popInSec = packCount > 0 ? popDur + (packCount - 1) * popStagger : 0f;
+		int prePicks = progress.picksGranted - _session.PicksGranted;
+		_entryPlan = XpEntryAnimPlan(progress.careerXp - _session.Xp, progress.careerXp, prePicks,
+			_cfg, layout.xpAnimBudget, layout.xpSegmentDur, layout.xpCrossHold, popInSec);
+		_entryPrePicks = Mathf.Max(0, prePicks);
+		_entryAnimatedXp = _entryPlan.fromXp;
+		_entryCrossed = 0;
+		_entryPopScale = _entryPlan.popScale;
+		_entryAnimRunning = true;
+
+		if (_lvChip != null) _lvChip.SetText("LV" + Mathf.Min(CompletedPicks(_session), 31));
+		if (!_panelShown)
+		{
+			if (_packPanel != null) _packPanel.gameObject.SetActive(false);
+			if (_header != null) _header.gameObject.SetActive(false);
+		}
+		ApplyEntryFrame();
+		HoldGate();
+		_entryAnimRoutine = StartCoroutine(EntryAnimationRoutine());
+	}
+
+	private void ApplyEntryFrame()
+	{
+		if (_header != null)
+		{
+			_header.gameObject.SetActive(_panelShown);
+			_header.text = _panelShown && _entryCrossed >= 1 ? HeaderCounterText(1, _entryCrossed) : string.Empty;
+		}
+		ApplyXpFillValues(_entryAnimatedXp, _entryPrePicks + _entryCrossed);
+	}
+
+	private IEnumerator EntryAnimationRoutine()
+	{
+		yield return null;
+		float timeoutAt = Time.unscaledTime + 3f;
+		while (PhaseTransitionDriver.IsTransitioning && Time.unscaledTime < timeoutAt)
+			yield return null;
+		if (!_entryAnimRunning) yield break;
+
+		List<XpEntryAnimWaypoint> waypoints = _entryPlan != null ? _entryPlan.waypoints : null;
+		if (waypoints != null)
+		{
+			for (int i = 0; i < waypoints.Count; i++)
+			{
+				XpEntryAnimWaypoint wp = waypoints[i];
+				float fromXp = _entryAnimatedXp;
+				if (wp.moveDur > 0f && fromXp != wp.toXp)
+				{
+					float elapsed = 0f;
+					while (elapsed < wp.moveDur)
+					{
+						elapsed += Time.unscaledDeltaTime;
+						float k = Mathf.Clamp01(elapsed / wp.moveDur);
+						_entryAnimatedXp = Mathf.LerpUnclamped(fromXp, wp.toXp, EaseOutQuad(k));
+						ApplyEntryFrame();
+						yield return null;
+					}
+				}
+				_entryAnimatedXp = wp.toXp;
+				if (wp.crossesThreshold) _entryCrossed++;
+				ApplyEntryFrame();
+				if (wp.crossesThreshold)
+				{
+					float held = 0f;
+					while (held < wp.holdSec)
+					{
+						held += Time.unscaledDeltaTime;
+						yield return null;
+					}
+				}
+			}
+		}
+		if (!_entryAnimRunning) yield break;
+
 		RenderPick();
+		if (!_entryAnimRunning || !Active) yield break;
+		for (int i = 0; i < _packButtons.Count; i++) SetPackPopScale(i, 0f);
+		yield return EntryPackPopRoutine();
+		if (!_entryAnimRunning || !Active) yield break;
+
+		_entryAnimRunning = false;
+		_entryAnimRoutine = null;
+		_entryPlan = null;
+		ReleaseGate();
+	}
+
+	private IEnumerator EntryPackPopRoutine()
+	{
+		int count = Mathf.Min(_packFaceRoots.Count, _packButtons.Count);
+		if (count <= 0) yield break;
+		float duration = Mathf.Max(0f, layout.packPopDur) * _entryPopScale;
+		float stagger = Mathf.Max(0f, layout.packPopStagger) * _entryPopScale;
+		float total = duration + (count - 1) * stagger;
+		if (total <= 0f)
+		{
+			for (int i = 0; i < count; i++) SetPackPopScale(i, 1f);
+			yield break;
+		}
+
+		for (int i = 0; i < count; i++) SetPackPopScale(i, 0f);
+		float elapsed = 0f;
+		while (elapsed < total)
+		{
+			elapsed += Time.unscaledDeltaTime;
+			for (int i = 0; i < count; i++)
+			{
+				float local = elapsed - i * stagger;
+				float scale = local <= 0f
+					? 0f
+					: duration <= 0f || local >= duration
+						? 1f
+						: EaseOutBack(local / duration, layout.packPopOvershoot);
+				SetPackPopScale(i, scale);
+			}
+			yield return null;
+		}
+		for (int i = 0; i < count; i++) SetPackPopScale(i, 1f);
+	}
+
+	private void SetPackPopScale(int index, float scale)
+	{
+		Vector3 value = Vector3.one * scale;
+		if (index < _packFaceRoots.Count && _packFaceRoots[index] != null)
+			_packFaceRoots[index].localScale = value;
+		if (index < _packButtons.Count && _packButtons[index] != null)
+			_packButtons[index].transform.localScale = value;
+	}
+
+	private static float EaseOutQuad(float t)
+	{
+		return 1f - (1f - t) * (1f - t);
+	}
+
+	private static float EaseOutBack(float t, float overshoot)
+	{
+		float shifted = t - 1f;
+		return 1f + (overshoot + 1f) * shifted * shifted * shifted + overshoot * shifted * shifted;
+	}
+
+	private void StopEntryAnimation()
+	{
+		if (_entryAnimRoutine != null) StopCoroutine(_entryAnimRoutine);
+		_entryAnimRoutine = null;
+		_entryAnimRunning = false;
+		_entryPlan = null;
+		for (int i = 0; i < _packFaceRoots.Count && i < _packButtons.Count; i++) SetPackPopScale(i, 1f);
+		ReleaseGate();
 	}
 
 	// ------------------------------------------------------------------ static helpers (tested)
@@ -219,14 +427,11 @@ public class ShopSettleMode : MonoBehaviour
 		return "卡包 <size=" + pct + "%>" + pickNumber + "/" + total + "</size>";
 	}
 
-	/// <summary>
-	/// Completed picks = LV. countAllPicks (a graduated run-end, R16) counts the grants the session
-	/// carries even though none can be claimed, so LV keeps step with the XP bar.
-	/// </summary>
-	public static int CompletedPicks(MetaSettleSession session, bool countAllPicks = false)
+	/// <summary>Completed picks = LV = the picks actually confirmed this visit (never unclaimed grants).</summary>
+	public static int CompletedPicks(MetaSettleSession session)
 	{
 		if (session == null) return 0;
-		return session.FirstPickIndex - 1 + (countAllPicks ? session.Picks.Count : session.CurrentPick);
+		return session.FirstPickIndex - 1 + session.CurrentPick;
 	}
 
 	/// <summary>
@@ -235,11 +440,86 @@ public class ShopSettleMode : MonoBehaviour
 	/// </summary>
 	public static float XpBar01(MetaProgress progress, MetaConfigSO cfg)
 	{
-		if (progress == null || cfg == null) return 0f;
-		int next = MetaRollService.Need(progress.picksGranted + 1, cfg);
+		if (progress == null) return 0f;
+		return XpBar01(progress.careerXp, progress.picksGranted, cfg);
+	}
+
+	/// <summary>Fill against an explicit career state so the entry animation need not write the store.</summary>
+	public static float XpBar01(float careerXp, int picksGranted, MetaConfigSO cfg)
+	{
+		if (cfg == null) return 0f;
+		int next = MetaRollService.Need(picksGranted + 1, cfg);
 		if (next <= 0) return 1f;
-		float from = MetaRollService.CumNeed(progress.picksGranted, cfg);
-		return Mathf.Clamp01((progress.careerXp - from) / next);
+		float from = MetaRollService.CumNeed(picksGranted, cfg);
+		return Mathf.Clamp01((careerXp - from) / next);
+	}
+
+	/// <summary>
+	/// Pure entry-curve planner. Threshold waypoints stay on the threshold (the arrival tick adds
+	/// the claim), then an optional leftover waypoint rises toward banked progress. The total
+	/// budget covers movement, threshold holds and the scaled pack pop-in.
+	/// </summary>
+	public static XpEntryAnimPlanResult XpEntryAnimPlan(float preCareerXp, float finalCareerXp,
+		int prePicksGranted, MetaConfigSO cfg, float budgetSec, float xpSegmentDur, float xpHold,
+		float popInSec)
+	{
+		var result = new XpEntryAnimPlanResult { popScale = 1f, fromXp = preCareerXp };
+		if (cfg == null) return result;
+
+		int prePicks = Mathf.Max(0, prePicksGranted);
+		float lower = MetaRollService.CumNeed(prePicks, cfg);
+		float upper = MetaRollService.CumNeed(prePicks + 1, cfg);
+		result.fromXp = Mathf.Clamp(preCareerXp, lower, upper);
+
+		int granted = MetaRollService.PicksCrossed(finalCareerXp, prePicks, cfg);
+		bool leftover = finalCareerXp > MetaRollService.CumNeed(prePicks + granted, cfg);
+		int waypointCount = granted + (leftover ? 1 : 0);
+		float moveDur = Mathf.Max(0f, xpSegmentDur);
+		float holdSec = Mathf.Max(0f, xpHold);
+		float budget = Mathf.Max(0f, budgetSec);
+		float popIn = Mathf.Max(0f, popInSec);
+		float naturalBar = waypointCount * moveDur + granted * holdSec;
+
+		if (popIn > budget)
+		{
+			moveDur = 0f;
+			holdSec = 0f;
+			result.popScale = budget / popIn;
+		}
+		else
+		{
+			float barBudget = budget - popIn;
+			if (naturalBar > barBudget)
+			{
+				float scale = naturalBar > 0f ? barBudget / naturalBar : 1f;
+				moveDur *= scale;
+				holdSec *= scale;
+			}
+		}
+
+		for (int k = 1; k <= granted; k++)
+		{
+			result.waypoints.Add(new XpEntryAnimWaypoint
+			{
+				toXp = MetaRollService.CumNeed(prePicks + k, cfg),
+				crossesThreshold = true,
+				packsAfter = k,
+				moveDur = moveDur,
+				holdSec = holdSec
+			});
+		}
+		if (leftover)
+		{
+			result.waypoints.Add(new XpEntryAnimWaypoint
+			{
+				toXp = finalCareerXp,
+				crossesThreshold = false,
+				packsAfter = granted,
+				moveDur = moveDur,
+				holdSec = 0f
+			});
+		}
+		return result;
 	}
 
 	/// <summary>Half width of the left column: both edges shared with the Shop/Deck panels' overhang.</summary>
@@ -545,7 +825,18 @@ public class ShopSettleMode : MonoBehaviour
 	private void ApplyXpFill()
 	{
 		if (_xpCap == null || _xpBody == null) return;
-		float frac = XpBar01(MetaProgressStore.Current, _cfg);
+		PaintXp(XpBar01(MetaProgressStore.Current, _cfg));
+	}
+
+	private void ApplyXpFillValues(float careerXp, int picksGranted)
+	{
+		if (_xpCap == null || _xpBody == null) return;
+		PaintXp(XpBar01(careerXp, picksGranted, _cfg));
+	}
+
+	private void PaintXp(float frac)
+	{
+		if (_xpCap == null || _xpBody == null) return;
 		float r = _xpRadius;
 		float fill = Mathf.Clamp(_xpTrackW * frac, 2f * r, _xpTrackW - r);
 		float centerY = -layout.lvRowHeight * 0.5f;
@@ -586,6 +877,7 @@ public class ShopSettleMode : MonoBehaviour
 			ShopWorldWidgets.CreateWorldFace(_stage, "Pack" + i, sprite, GameColorPalette.OwnerCardColor,
 				new Vector3(x, layout.packRel, PackZ), new Vector2(packW, packH),
 				layout.packRestShadow, out packFace);
+			_packFaceRoots.Add(packFace.transform.parent.parent);
 			BuildStack(packFace.transform.parent, sprite, packW, packH, PackDepth(offer, pickIndex, _cfg));
 
 			var button = ShopWorldWidgets.CreateWorldButton(_stage, "PackLabel" + i, labelFont, sprite, text,
@@ -640,7 +932,10 @@ public class ShopSettleMode : MonoBehaviour
 			button.gameObject.SetActive(false);
 			Destroy(button.gameObject);
 		}
+		foreach (var faceRoot in _packFaceRoots)
+			if (faceRoot != null) Destroy(faceRoot.gameObject);
 		_packButtons.Clear();
+		_packFaceRoots.Clear();
 		_packLabels.Clear();
 		_packNames.Clear();
 	}
@@ -844,7 +1139,7 @@ public class ShopSettleMode : MonoBehaviour
 		_endState = true;
 		if (_packPanel != null) _packPanel.gameObject.SetActive(false);
 		if (_header != null) _header.gameObject.SetActive(false);
-		RefreshBar(CompletedPicks(_session, true));
+		RefreshBar(CompletedPicks(_session));
 		SetForward(true, StartNewRunText);
 	}
 
@@ -860,6 +1155,7 @@ public class ShopSettleMode : MonoBehaviour
 			MetaProgressStore.Save();
 			MetaStateClient.CommitSettlement(_session, MetaProgressStore.Current);
 		}
+		StopEntryAnimation();
 		ClearPacks();
 		ClearSpread();
 		if (_stage != null) Destroy(_stage.gameObject);
@@ -966,6 +1262,7 @@ public class ShopSettleMode : MonoBehaviour
 
 	private void OnDisable()
 	{
+		StopEntryAnimation();
 		// The pin must not outlive the component: a scene change without Exit would pin the next
 		// shop's deck band to this visit's layout.
 		ShopUXManager.SettleDeckPanelTopY = null;

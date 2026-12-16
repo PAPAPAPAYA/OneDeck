@@ -53,6 +53,8 @@ public class PhaseTransitionConfigSO : ScriptableObject
 	[Header("Shop settle mode (plan-outer-loop S1, 2026-12-09)")]
 	[Tooltip("Settle-mode master switch: a run-end Result lands in the shop's settle mode (pack offers) instead of the normal shelf. Requires the transition driver; OFF keeps the legacy run-end reset + shelf.")]
 	public bool settleModeEnabled = false;
+	[Tooltip("Animate the settle entry: rise from the pre-run XP to the banked state, tick the counter at each threshold, then pop the pack row in. OFF = immediate banked render without pop-in.")]
+	public bool settleEntryXpAnim = true;
 
 	[Header("Opponent select page (plan-opponent-select-page-2026-10-06 §4.3/§4.6, 2026-10-10)")]
 	[Tooltip("Select-page master switch (independent of the transition master above). Off = 离开商店 goes straight to combat, today's behavior.")]
