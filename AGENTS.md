@@ -58,7 +58,7 @@ Route new work by capability domain; god files (`CombatManager` / `RecorderAnima
 | Combat orchestration (zones / fatigue / throne / input block) | Child component on the CombatManager GameObject behind the `CombatManager.Me` facade — do not grow `CombatManager.cs` |
 | Combat presentation / visuals | Own component or `CombatUXManager.<Area>.cs` partial — never the `CombatUXManager.cs` main file |
 | Animation playback | `RecorderAnimationPlayer` per-request-type coroutines / partials; pre-play pure computation → static planner class |
-| Shop generation | `ShopBoardPipeline` (pure, injected Random); shop state/UI → `ShopManager` / `ShopUXManager` |
+| Shop generation | `ShopBoardPipeline` (pure, injected Random); shop state → `ShopManager`; shop interaction/presentation → `ShopUXManager.<Area>.cs` partial or standalone component (e.g. `PhysButton` binding component, `ShopSectionPanels`-style new file) — never the `ShopUXManager.cs` main file |
 
 Clean-as-You-Code rule: edits inside the three god files stay bug-fix sized; feature-sized additions must land in a new/partial file or child component, wiring through the existing facade singletons.
 
