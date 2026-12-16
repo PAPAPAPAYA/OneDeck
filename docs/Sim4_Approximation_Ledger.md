@@ -12,17 +12,17 @@
 |---|---|------|------|
 | E1 | 攻击目标 | 恒为对方玩家(本作无阻断/嘲讽位) | 精确 |
 | E2 | 目标选取 | 省略谓词=随机(裁定:战斗中无玩家选择点) | 精确 |
-| E3 | 强化 / 埋葬目标池 | **两个池**(2026-12-13 Step 1 拆开):强化池=全牌堆(含墓地)+ 揭晓区卡,锚定 `StatusEffectGiverEffect.CollectFriendlyCards`;**埋葬池=起始卡以上的活跃区**,不含墓区卡、揭晓区卡、被动与源卡自身(`BuryEffect` 各入口 + 4.0 池 `excludeSelf` 全为 1) | 精确(埋葬池 12-13 逐入口核对) |
+| E3 | 强化 / 埋葬目标池 | **两个池**(2026-12-13 Step 1 拆开):强化池=全牌堆(含墓地)+ 揭晓区卡,**不含源卡自身**(2026-12-15,清单 A20:4.0 池 20 个友方增益块全部 `includeSelf: 0`,`StatusEffectGiverEffect.CollectFriendlyCards` 跳过 `myCard`),锚定 `CollectFriendlyCards`;**埋葬池=起始卡以上的活跃区**,不含墓区卡、揭晓区卡、被动与源卡自身(`BuryEffect` 各入口 + 4.0 池 `excludeSelf` 全为 1) | 精确(埋葬池 12-13 逐入口核对;强化池不含自身 12-15 逐块扫描 prefab) |
 | E4 | 复活目标池 | 墓地侧(裁定:复活来源区),落牌顶并触发苏醒 | 精确 |
-| E5 | 触发门控 | **没有每回合硬门**(2026-12-13 Step 2,清单 A2 / A5 / A9 / A10 / A14):同一(卡, handler)每次揭晓一代只触发一次,揭晓边界清零(`EffectChainManager.EffectCanBeInvoked`);攻击每一段结束时解除本段内触发的反应,下一段可再触发(`EndAttackSegmentScope`);`batchContextSource` 容器按不同的上下文卡各触发一次;链深度上限 99。复活组件的每回合计次(`ReviveEffect.oncePerRound`)与预算守卫照引擎:每回合第 200 次揭晓起本轮跳过效果;累计 1500 次揭晓(含开局那次起始卡揭晓)或引擎回合序号到 60(= sim `round_num`;第 60 回合的第一次揭晓就触发)→ 强制平局,不改 HP、无胜者。**判死(2026-12-14 Step 3,清单 A15)**:每次揭晓结算完就查双方 HP(`CombatManager.cs:917-921`),有一方 ≤ 0 即结束;同一次揭晓后双方都 ≤ 0 = 自然平局 | 精确(链守卫两条语义与三阈值逐条对过源码;回合序号的口径 12-14 更正过一次,见二·十六;疲劳见 E13) |
+| E5 | 触发门控 | **没有每回合硬门**(2026-12-13 Step 2,清单 A2 / A5 / A9 / A10 / A14):同一(卡, handler)每次揭晓一代只触发一次,揭晓边界清零(`EffectChainManager.EffectCanBeInvoked`);攻击每一段结束时解除本段内触发的反应,下一段可再触发(`EndAttackSegmentScope`);`batchContextSource` 容器按不同的上下文卡各触发一次;链深度上限 99。复活组件的每回合计次(`ReviveEffect.oncePerRound`,**按组件实例**计 —— 2026-12-15 Step 4,清单 A8:组件表运行时读 prefab(`REVIVE_COMPONENTS_40`,27 张卡带复活组件、14 张带门),门键 = 卡 + 组件槽;窒息与多重复活各有一个带门、一个不带门的组件)与预算守卫照引擎:每回合第 200 次揭晓起本轮跳过效果;累计 1500 次揭晓(含开局那次起始卡揭晓)或引擎回合序号到 60(= sim `round_num`;第 60 回合的第一次揭晓就触发)→ 强制平局,不改 HP、无胜者。**判死(2026-12-14 Step 3,清单 A15)**:每次揭晓结算完就查双方 HP(`CombatManager.cs:917-921`),有一方 ≤ 0 即结束;同一次揭晓后双方都 ≤ 0 = 自然平局 | 精确(链守卫两条语义与三阈值逐条对过源码;回合序号的口径 12-14 更正过一次,见二·十六;疲劳见 E13) |
 | E6 | 墓地语义 | 循环等待区(下轮洗回,非死区);放逐=唯一永久离场且回弹卡不进墓地不可复活。**揭晓后回底不是埋葬**(2026-12-13):只落位,不发 `onMeBuried` / `onAnyCardBuried` / `onFriendlyCardBuried`,不记埋葬计数与统计;遗言只在被效果埋葬(或「触发遗言」)时发动 | 精确 |
 | E7 | 被动卡 | 每次洗牌强制置于起始卡下方墓地侧,永不被揭晓、不可被移动/复活/埋葬 | 精确(裁定级) |
 | E8 | 信徒 token | RIFT,生成位置=**墓地侧**(源码实锤:CurseEffect 生成卡读回 combinedDeckZone[0]=牌堆底;要等下轮洗牌才会揭晓,本轮不进场)。节奏(用户确认 09-09):侍僧稳态 **+1/轮**(揭晓生成);被复活触发苏醒时**再 +1**。无硬上限,但当前伤害水平 2-4 轮终局,增殖不构成问题,暂不设护栏(12-13 补:sim 自有一道跑飞闸 `SPAWN_BLOWOUT_40`,用来让批量统计跑得完 —— 引擎战斗内没有数量上限;被闸拦下的场**不等于**引擎会卡死的场,见二·十五 / 二·十六) | 精确 |
-| E9 | 诅咒 | (用户确认 09-09)JU_ON **非组内原生**:每卡组至多 1 张,只能由「强化敌方诅咒」效果生成(无则生成入敌方墓地侧、有则原地强化,放逐后可再生成);base ATK=0(prefab 实测),揭晓时攻击自身侧,靠强化成长;**自伤攻击**(2026-12-14,清单 A18;2026-12-15 用户拍板改规则):引擎里诅咒的自伤不经过血契转化;自伤也发 `onAnyFriendlyCardAttacked`(与普通攻击一样按攻击者阵营、每段一次,以血布道 / 饲咒 / 额外的关心三张被动都触发;`AttackEffect.RaiseAttackEvents()` 不再以 `isSelf` 排除),sim 照镜像(开关 `SELF_ATTACK_COUNTS_AS_FRIENDLY_40 = True`) | 精确 |
+| E9 | 诅咒 | (用户确认 09-09)JU_ON **非组内原生**:每卡组至多 1 张,只能由「强化敌方诅咒」效果生成(无则生成入敌方墓地侧、有则原地强化,放逐后可再生成);base ATK=0(prefab 实测),揭晓时攻击自身侧,靠强化成长;**自伤攻击**(2026-12-14,清单 A18;2026-12-15 用户拍板改规则):引擎里诅咒的自伤不经过血契转化;自伤也发 `onAnyFriendlyCardAttacked`(与普通攻击一样按攻击者阵营、每段一次,以血布道 / 饲咒 / 额外的关心三张被动都触发;`AttackEffect.RaiseAttackEvents()` 不再以 `isSelf` 排除),sim 照镜像(开关 `SELF_ATTACK_COUNTS_AS_FRIENDLY_40 = True`)。**咒速(2026-12-15,清单 A21)**:恶化 RELIC_CURSE_HASTE 的「敌方诅咒攻击次数 +1」挂在 `onEnemyCurseCardRevealed` 上,晚于诅咒自己的自伤 —— 触发它的那一下不吃加成;加成永久,同一张诅咒以后每次被揭晓都再加 1(每张恶化各一次) | 精确 |
 | E10 | 苏醒 | 仅复活/延迟复活引发;回响回弹、置顶不触发(裁定);延迟复活落起始卡前一格 | 精确 |
 | E11 | 不建模项 | 疲劳 / overtime 原记在这里,**2026-12-14 已建模**(清单 A16,见 E13)。仍未建模:护盾/Rest/Counter(3.0 遗留状态)、商店环境、回合结束触发与嵌套挂起(范围内无用例,框架已备 once 监听)。预算守卫已建模(见 E5) | 未建模(仅余上述几项) |
 | E12 | 数值来源 | 多 term 攻击入口已备(self_atk/fixed);计数器型来源(攻击力=信徒数等)Common 未用 | 精确(范围内) |
-| E13 | 疲劳 / overtime | (2026-12-14 Step 3,清单 A16)照生产参数(`fatigueRevealThreshold` 40 / `overtimeRoundThreshold` 5 / `fatigueAmount` 1):**累计揭晓正好第 40 次**时(含开局那次起始卡揭晓)、之后**每个回合开始前只要引擎回合序号 > 5**(即第 6 回合起),双方各在牌堆底(起始卡下方)插入 1 张坏兆 `SYSTEM_FATIGUE`;先插本场玩家的一侧,再插对面;都先于洗牌,所以要等之后的回合才会翻开(`CombatManager.cs:428-475`、`StartCardShuffleEffect.cs:26-34`)。疲劳卡不走生成卡登记,不发 `onFriendlyMinionAdded`。sim 常量 `FATIGUE_REVEAL_THRESHOLD_40` / `OVERTIME_ROUND_THRESHOLD_40` / `FATIGUE_AMOUNT_40`(0 = 关,是 sim 自己的约定;引擎里按回合的那条没有关闭值) | 精确(两条判定、插入位置、伤害对过源码与 prefab;没有 Play 实测。疲劳卡不被「强化 N 友方实体」选中已查证:引擎按实体过滤;sim 侧对应的最小攻选择器修复 12-15 仍未提交,见二·十六) |
+| E13 | 疲劳 / overtime | (2026-12-14 Step 3,清单 A16)照生产参数(`fatigueRevealThreshold` 40 / `overtimeRoundThreshold` 5 / `fatigueAmount` 1):**累计揭晓正好第 40 次**时(含开局那次起始卡揭晓)、之后**每个回合开始前只要引擎回合序号 > 5**(即第 6 回合起),双方各在牌堆底(起始卡下方)插入 1 张坏兆 `SYSTEM_FATIGUE`;先插本场玩家的一侧,再插对面;都先于洗牌,所以要等之后的回合才会翻开(`CombatManager.cs:428-475`、`StartCardShuffleEffect.cs:26-34`)。疲劳卡不走生成卡登记,不发 `onFriendlyMinionAdded`。sim 常量 `FATIGUE_REVEAL_THRESHOLD_40` / `OVERTIME_ROUND_THRESHOLD_40` / `FATIGUE_AMOUNT_40`(0 = 关,是 sim 自己的约定;引擎里按回合的那条没有关闭值) | 精确(两条判定、插入位置、伤害对过源码与 prefab;没有 Play 实测。疲劳卡不被「强化 N 友方实体」选中已查证:引擎按实体过滤;sim 侧对应的最小攻选择器修复 12-15 已提交 `60a48b69`,见二·十六 / 二·十七) |
 
 ## 二、逐卡台账
 
@@ -36,7 +36,7 @@
 | SOLDIER_SKELETON_4.0 | 骸骨哨兵 | 攻击;遗言:复活自身 | 精确 | 遗言只受链守卫约束(每次揭晓一代一次),没有每回合限制(12-13 Step 2 去掉了 E5 的回合硬门) |
 | WOKEN_BLADE | 尸变 | 攻击;苏醒:攻击x2 | 精确 | 苏醒攻击为独立一次 x2 结算 |
 | WAKING_FIGHTER | 回魂尸 | 攻击;苏醒:强化自身1 | 精确 | |
-| LAST_GIFT | 遗赠 | 攻击;遗言:强化2友方生物 | 精确 | 强化N=数值+随机1目标(E2) |
+| LAST_GIFT | 遗赠 | 攻击;遗言:强化2友方生物 | 精确 | 强化N=数值+随机1目标(E2);遗言的强化池不含自身(2026-12-15,清单 A20) |
 | GRAVE_DREDGER | 掘墓人 | 攻击;埋葬卡组顶3卡 | 精确 | 埋卡组顶不触发揭晓 |
 | GRAVE_FIST | 血祭 | 埋葬1友方;攻击 | 精确 | 埋葬池=活跃区友方,不含自身(12-13,prefab `excludeSelf=1`) |
 | GRAVE_PUNCH_4.0 | 剜心祭 | 埋葬1友方;攻击x2 | 精确 | 同上;容器顺序按接线=先攻击后埋葬(12-13) |
@@ -50,7 +50,7 @@
 | ELITE_REVIVER | 镀金圣髑 | 攻击;复活1被强化过的友方生物 | 精确 | 【被强化】=enhance_total>0 永久标记 |
 | RIFT_SHEPHERD | 牧羊人 | 攻击;复活1张tag为[信徒]的友方卡 | 精确 | 谓词=信徒 tag 或 token 身份 |
 | CURSE_REVIVER | 收蛊人 | 攻击;复活1敌方诅咒 | 近似 | 敌方无诅咒时失效;依赖 E9 组牌配比 |
-| GRAVE_HEXER | 降头师 | 复活1友方;强化1敌方诅咒 | 精确 | 非生物无攻击(09-08 重设计后);省略谓词=随机友方;诅咒生成同 E9 |
+| GRAVE_HEXER | 自行移动的箱子(旧名 降头师) | 复活1友方;强化1敌方诅咒 | 精确 | 非生物无攻击(09-08 重设计后);省略谓词=随机友方;诅咒生成同 E9 |
 
 ### 诅咒强化/信徒系(精确)
 
@@ -60,8 +60,8 @@
 | RIFT_ACOLYTE | 侍僧 | 攻击;生成1信徒;苏醒:生成1信徒 | 精确 | 生成入墓地侧(E8);稳态+1/轮、苏醒再+1(用户确认) |
 | RIFT_INSECT_4.0 | 新皈依者 | 攻击;生成1信徒 | 精确 | 生成入墓地侧(E8) |
 | SACRIFICIAL_SPIRIT | 活殉 | 埋葬1友方;强化4敌方诅咒 | 精确 | 非生物无攻击(09-08 重设计后);埋葬池=活跃区友方不含自身(12-13);诅咒生成同 E9 |
-| BLACKSMITH_4.0 | 骨匠 | 攻击;强化1友方生物 | 精确 | |
-| WAR_TRAINER | 开刃 | 强化2友方生物 | 精确 | 非生物、无攻击、会被正常揭晓 |
+| BLACKSMITH_4.0 | 骨匠 | 攻击;强化1友方生物 | 精确 | 强化池不含自身(2026-12-15,清单 A20) |
+| WAR_TRAINER | 灯人(旧名 开刃) | 强化2友方实体 | 精确 | 2026-12-15 卡表刷新起是**实体**(攻击 1);没有攻击容器,被正常揭晓时不造成伤害;可被「实体」类效果选中;强化池不含自身(A20) |
 
 ### 系统/商店卡(按机制建模)
 
@@ -93,7 +93,7 @@
 | R3 | 回响X | **废弃不实现**:CURSE_ECHO 为备用卡,不在引擎池 |
 | R4 | 生成卡落点 | 一切生成(信徒/诅咒/**复制自身**)均进墓地侧,统一 spawn_to_graveyard_40 |
 | R5 | 「本回合」限定 | desc 带「本回合」→ 回合边界清一次(如 EXILE_BERSERKER 攻击次数、WEAKENING_FIELD 弱化);**无限定 → 永续**(如 COMBO_STARTER 强化反应:攻击次数+1 永久叠加)。判据=desc 原文,Unity 侧实现为 attackModThisRound/attackTimesModThisRound 槽位 |
-| R6 | attackGrowth(源码定论) | =**永久攻击力变化累计账本**(CardScript.ModifyAttack:强化/弱化/转移/虹吸,stackable,combat 内不清);GetAttack=printedAttack+attackGrowth+attackModThisRound+墓地光环;attackModThisRound=本回合槽位,Unity 注释「cleared at each round start」;ELITE_REVIVER 的「被强化过的」谓词在 Unity 侧=attackGrowth>0(ReviveEffect:113),与 sim 的 enhance_total>0 同构。**注意**:弱化走同一账本可为负,U 批若引入弱化,【被强化】谓词需改带符号判断。**2026-11-26 分歧注记**:屏蔽攻击卡(IgnoresAttackBuffs:动态 resolver/夺攻快照/诅咒覆盖,plan-attack-buff-consistency-2026-11-26)在 Unity 侧 growth 账本恒 0(写口门+夺攻清账),强化对其为「免疫 no-op」;sim 的 verb_set_attack 是账本吸收差值、无此概念——涉屏蔽卡的 enhance_total 轨迹与 ELITE_REVIVER 池构成在两侧可分歧,复算需按 Unity 新语义 |
+| R6 | attackGrowth(源码定论) | =**永久攻击力变化累计账本**(CardScript.ModifyAttack:强化/弱化/转移/虹吸,stackable,combat 内不清);GetAttack=printedAttack+attackGrowth+attackModThisRound+墓地光环;attackModThisRound=本回合槽位,Unity 注释「cleared at each round start」;ELITE_REVIVER 的「被强化过的」谓词在 Unity 侧=attackGrowth>0(ReviveEffect:113),与 sim 的 enhance_total>0 同构。**注意**:弱化走同一账本可为负,U 批若引入弱化,【被强化】谓词需改带符号判断。**2026-11-26 分歧注记**:屏蔽攻击卡(IgnoresAttackBuffs:动态 resolver/夺攻快照/诅咒覆盖,plan-attack-buff-consistency-2026-11-26)在 Unity 侧 growth 账本恒 0(写口门+夺攻清账),强化对其为「免疫 no-op」;sim 的 verb_set_attack 是账本吸收差值、无此概念——涉屏蔽卡的 enhance_total 轨迹与 ELITE_REVIVER 池构成在两侧可分歧,复算需按 Unity 新语义。**2026-12-15 已对齐(Step 4,清单 A6)**:`verb_set_attack` 删除;解析器卡(人头人 / 招魂者 / 模仿者 / 爬行人)存 `resolved_atk`(不进账本),邀请的小丑的夺攻快照存 `attack_snapshot` 并清掉两个账本;屏蔽卡(`attack_masked_40`)不收强化、不被「所有实体本回合 −N」改写、不进友方给予池。伤害入账口径同日对齐(清单 A4):HP 钳 0,台账与统计记实际掉血。**2026-12-16 补件已对齐(清单 A6)**:四张解析器卡改由 prefab 运行时读入,`attack_now_40` 每次求值重算且按卡 id 缓存、重入回到持值;别的卡(人头人、模仿者抄最高攻、邀请的小丑的选牌与快照、最高 / 最低攻选择器)读到的都是实时攻击力,不再用上一次揭晓的旧值。1200 场独立探针 88574 次调用零不符,详见清单 A6。 |
 | R7 | 攻击转化每段 | 源码测试实证:3 段攻击→3 次独立+1 强化(每次一段一个转化),与 09-05 每段触发裁定同构 |
 
 ## 二·六、R1-R7 全池 DB 验证(2026-09-09,全稀有度扫描)
@@ -240,17 +240,47 @@
 - **受影响的卡**:平局消失后同轴批次里几乎每张卡都向 50% 回归(+8 ~ +20),只有相对位置有意义。真正掉下去的是契约 RELIC_BLOOD_PACT(诅咒轴 59.9 → 47.6、信徒轴 68.3 → 52.7、均匀轴 57.5 → 51.8)—— 原来的高分有一部分是 sim 替它挡掉的自伤;内心的黑暗 DOOM_HERALD 在诅咒 / 复活轴都是最高(63.5 / 71.1)。
 - **A17 撤回**:二·十五记的「指数环」是 A18 这条 sim 缺陷造成的假象,引擎里没有这个环(清单 A17)。
 - **连带改动**:`tools/outputs/_result_stats_replay.py` 的按边伤害监听同车对齐(血契的跳过只针对非自伤)。
-- **12-15 · 疲劳卡与强化类 —— 已查证并修改**(用户告知)。原来会选中疲劳卡的是两个「攻击力最低」入口:禁药 / 替罪羔羊的强化半边(`AttackGiverEffect.GiveFriendlyCardWithMinAttack`,池是 `GetAttack() > 0`)与替罪羔羊的埋葬半边(`BuryEffect` 的最小攻埋葬)。已改成实体过滤、允许 0 攻实体(引擎 + sim + 替罪羔羊 prefab 的 `creatureFilter` + 测试,**未提交**,清单 A19)。实测(已提交的卡表数据,8 批 × 1000 场):只含第 3 步时疲劳伤害 / 疲劳揭晓 = 1.042(195 场对不上),加上修复后 = 1.000;胜负改动 3.7%(强化轴 10.9%、埋葬轴 7.6%)。
+- **12-15 · 疲劳卡与强化类 —— 已查证并修改**(用户告知)。原来会选中疲劳卡的是两个「攻击力最低」入口:禁药 / 替罪羔羊的强化半边(`AttackGiverEffect.GiveFriendlyCardWithMinAttack`,池是 `GetAttack() > 0`)与替罪羔羊的埋葬半边(`BuryEffect` 的最小攻埋葬)。已改成实体过滤、允许 0 攻实体(引擎 + sim + 替罪羔羊 prefab 的 `creatureFilter` + 测试,清单 A19;同日已提交 `60a48b69`)。实测(已提交的卡表数据,8 批 × 1000 场):只含第 3 步时疲劳伤害 / 疲劳揭晓 = 1.042(195 场对不上),加上修复后 = 1.000;胜负改动 3.7%(强化轴 10.9%、埋葬轴 7.6%)。
 - **12-15 · 契约卡面描述**(`25f227eb`):「被动:友方攻击敌方时不再造成伤害,而是强化等量敌方诅咒」—— 只有对敌方玩家的攻击被转化,与 A18 一致。
-- **12-15 · 最小攻选择器(清单 A19)没有随第 3 步提交**:sim 里是 5 个差异块,留在工作区,和引擎两侧配套一起提交。在它提交之前,已提交的 sim 里替罪羔羊 / 禁药仍可能选中疲劳卡。
-- **12-15 · 工作区自检变红,与第 3 步无关**:工作区里未提交的卡表刷新(7 张卡从现象改成实体并带 1 点攻击 —— CURSE_THIRST_SHAMAN_4.0 / KINGSLAYER / MASS_SACRIFICE / REVIVE_SUMMONER / RIFT_PRIEST / WAR_TRAINER / WOKEN_HEX;另有 4 张改名)让 `selftest_verbs_40` 写死的卡表数值过期。已提交的 HEAD 版 sim 在同一处同样失败;第 3 步的提交版对着已提交的 prefab 数据五段全绿。sim 同步这批卡表(7 张卡的 handler 加自检期望)之前,工作区里不能用自检验证后续改动。
+- **12-15 · 最小攻选择器(清单 A19)没有随第 3 步提交**:sim 里是 5 个差异块,留在工作区,和引擎两侧配套一起提交 —— 同日稍后已提交 `60a48b69`。在它提交之前,已提交的 sim 里替罪羔羊 / 禁药仍可能选中疲劳卡。
+- **12-15 · 工作区自检变红,与第 3 步无关**:工作区里未提交的卡表刷新(7 张卡从现象改成实体并带 1 点攻击 —— CURSE_THIRST_SHAMAN_4.0 / KINGSLAYER / MASS_SACRIFICE / REVIVE_SUMMONER / RIFT_PRIEST / WAR_TRAINER / WOKEN_HEX;另有 4 张改名)让 `selftest_verbs_40` 写死的卡表数值过期。已提交的 HEAD 版 sim 在同一处同样失败;第 3 步的提交版对着已提交的 prefab 数据五段全绿。sim 同步这批卡表(7 张卡的 handler 加自检期望)之前,工作区里不能用自检验证后续改动 —— 同日稍后卡表已提交(`6da2b3b1`)、sim 已同步,见二·十七。
 - **仍未核实**(静态读代码,没有 Play):`AddCardInTheMiddleOfCombat` 的 `triggerMinionEvent: belongsToSessionOwner` 只对本地玩家的疲劳卡为真,是不是有意要问引擎侧;打满回合上限时引擎在最后一个回合之后还会再插一轮疲劳卡,sim 不模拟,只影响 `fatigue_added` 计数,不影响胜负。
 - **没有做的验证**:全部是 sim 自检、反向验证与批量对比,没有进 Play;结算页对账(`_result_stats_replay.py`)只做了功能检查,没有整批重跑。
+
+## 二·十七、卡表同步与强化池不含自身(2026-12-15)
+
+依据 `plans/plan-sim4-engine-parity-backlog-2026-12-08.md` §8.15。卡表刷新(7 张卡改成实体、4 张改名)由另一会话完成并于 12-15 提交(`6da2b3b1`);sim 的卡表运行时读 prefab,自动跟上。本节记 sim 侧的跟随与同步时新查出的 **A20**。主会话自己改、自己验证;全部是静态读 prefab 与源码,没有做 Play 实测。
+
+- **7 张改成实体的卡**:灯人 WAR_TRAINER(攻击 1,强化 2 友方实体)、施洗者 RIFT_PRIEST(攻击 1,生成 1 信徒 + 给 1 友方 +1 攻击)、落寞小丑 CURSE_THIRST_SHAMAN_4.0(攻击 1,友方实体攻击力 += 敌方诅咒攻击力)、地下室怪物 KINGSLAYER(攻击 1,埋葬最强敌方 + 复活 1 友方)、见证人 REVIVE_SUMMONER(攻击 1,复活 1 友方 + 生成 1 信徒)、螳螂人 WOKEN_HEX(攻击 0,蛊 1 / 苏醒:蛊 2)、转化者 MASS_SACRIFICE(攻击 1,献祭 + 生成)。逐张核对 prefab 的监听器接线:**7 张都没有攻击容器**,变成实体后自己被揭晓时不多出攻击,sim 的 handler 行为不变。变的是它们从此进入「实体」谓词的候选池 —— 敌我的强化、最小攻 / 最高攻选择器、带实体过滤的埋葬与献祭。
+- **A20 · 引擎规则**:`StatusEffectGiverEffect.includeSelf` 默认 0;`CollectFriendlyCards` 在这个旗标下跳过 `myCard`,揭晓区的卡只在 `includeSelf || revealZone != myCard` 时才加入,所以源卡自己在哪个区都不会成为目标。4.0 三池 20 个友方增益块(脚本名含 `Giver` / `Enhance` / `Reaction` / `AttackGain`)全部序列化 `includeSelf: 0`。
+- **A20 · sim 原来的做法**:`verb_enhance` 从 `deck_pool_40`(全牌堆 + 揭晓区卡)取候选,不排除源卡。旧卡表上只有骨匠 BLACKSMITH_4.0 与遗赠 LAST_GIFT 真会踩到(源卡满足谓词时有概率把强化花在自己身上);刷新后灯人 / 施洗者 / 落寞小丑也自己满足自己的谓词,单独在场时**必定**强化自己。其余入口逐个查过不受影响:COMBO_GRANTER 走 `alive_cards`、战旗 BATTLE_HORN 的源是现象、`verb_give_min_attack_40` 已排除源、攻次授予只写自身。
+- **A20 · 改法**:`verb_enhance` 的候选池去掉 `source`;见 E3。
+- **自检**:`selftest_verbs_40` 里写死的卡表数值改成读卡表;0 攻现象的样例从灯人换成降灵会 SPIRIT_CALLER;新增一节 —— 灯人单独被揭晓时不强化任何人、HP 不动、不发攻击事件;旁边有连体人作为唯一其它候选时连体人 +2。
+- **反向验证**:两条。把含源卡的旧池在内存里装回去 → 「单独」断言失败;把「灯人揭晓时攻击」装进 handler 注册表 → 「无攻击容器」断言失败。两条最初都不敏感(断言依赖随机抽签;补丁打在模块属性上而注册表持有原函数),改成确定性写法后才生效。
+- **量级**(10v10 HP50,8 批 × 2000 场,细表见清单 §8.15;**12-15 晚更正**:原跑法的均匀轴是镜像对局,这里是两侧独立发牌的重测值):卡表刷新(两侧都按正确规则)改判 12.9%(强化轴 24.8%、信徒轴 15.9%);A20 在旧卡表上改判 5.0%,在新卡表上改判 10.2%(强化轴 22.6%)。强化轴 2000 场里旧池把强化落在源卡自己身上的比例:旧卡表 4.6%,新卡表 14.6%。三张改成实体的强化类卡胜率下降:施洗者 57.1 → 54.0、灯人 56.3 → 53.4、落寞小丑 48.7 → 46.8(各超过 2 个标准误);原因没有单独量,推断是被敌方实体类效果选中、并与真正的攻击卡分摊友方强化。
+- **4 张改名**(卡面文本与 handler 无关,sim 自动跟新名):GRAVE_HEXER 自行移动的箱子、RELIC_WHITE_BANNER 计划制定、RIFT_REVIVER 监视进行中、SWARM_CURSER 唱诗弥漫。
+- **状态**:已落地,12-16 随 Step 4 收尾一起提交(原清单待拍板 11 已解决)。
+
+## 二·十八、Step 4:伤害口径、强化屏蔽、触发顺序、组件级复活门(2026-12-15 主体 → 12-16 A22 + A6 补件收尾,已提交)
+
+依据 `plans/plan-sim4-engine-parity-backlog-2026-12-08.md` §8.16(rev.10 是最终证据,rev.9 是交接稿)。主会话自己改、自己验证;12-16 用户拍板 A22 引擎接线后,补齐 A6 补件并重跑全部验证,与 Step 4 合并成一笔提交。引擎侧只动 `REANIMATOR.prefab` 与 `AttackResolverSourceTests.cs`;其余在 sim、回放包装、本台账与计划。全部是静态读源码 / prefab、sim 自检与 A22 的 Unity EditMode prefab 接线测试,**没有做引擎侧 Play Mode 实测**。
+
+- **A4 · 伤害口径**:`HPAlterEffect.ProcessDamage` 把 HP 钳在 `[0, hpMax]`,`DecreaseTheirHp` / `DecreaseMyHp` 的 `actualHpLoss` 与全场仅两处 `RecordDamage` 记实际掉血;伤害事件与战斗日志仍用名义值。sim:每段攻击 `state.hp[target] = max(0, before - total)`,事件多一个 `actual` 字段(本段实际掉血;血契转化段为 0 —— 转化不调用 `DecreaseTheirHp`,引擎走不到 `RecordDamage`),`damage_dealt` 与 `CombatStats.dmg` 记 `actual`。守恒检查照旧成立。回放工具同步改读 `actual`,击杀判定从「有负血」改成「败方正好 0」。量级:16000 场零改判;台账 1345496 → 1234386(−8.3%,全是过杀);改之前 12310 场终局 HP 为负,最低 −952,改后为 0 场。
+- **A6 · 强化屏蔽**:`CardScript.IgnoresAttackBuffs` = 夺攻快照 ∨ 挂了 `AttackResolverSource` ∨ 诅咒覆盖;命中后 `ModifyAttack` / `ModifyAttackThisRound` / `ApplyAttackCore` 全是 no-op,友方给予池预排除。sim:`attack_masked_40` —— 快照 `attack_snapshot`、解析器卡(`ATTACK_RESOLVER_CARDS_40`,运行时读 prefab,补件后含爬行人共四张)、被沉没覆盖的诅咒;`give_enhance_40` 直接返回,`verb_enhance` / 最小攻授予 / 落寞小丑快速路径 /「所有实体本回合 −N」跳过屏蔽卡;见 R6。顺带修掉人头人「先攻击后存值」的顺序错(打的是上一次揭晓剩下的值)。直接读数(修之前,16000 场):271038 次强化里 4736 次落在解析器卡上,「所有实体本回合 −N」落到解析器卡上 3061 次 —— 引擎里全是 no-op。
+- **A6 · 实时解析补件(12-16 完成)**:四张解析器卡(人头人 / 招魂者 / 模仿者 / 爬行人)的读者改为调用 `attack_now_40(state, card, _resolving=None, _cache=None)`:在 prefab 运行时读入的 parser 上按当前状态求值,按卡实例 `id` 缓存本代结果,重入保护防同卡循环(模仿者抄模仿者),算出后写 `resolved_atk` 并按 id 回填缓存。`verb_attack` 走实时值,不再使用卡面 / 上次揭晓的持值;`verb_set_attack` 与手写 `REVIVE_ONCE_PER_ROUND` 类静态表已删。12-16 对 11 个读取点逐一核对,原先「模仿者约 5% / 邀请的小丑约 4% 揭晓读错」的缺口关闭;由 12 张模仿者同场引发的阶乘展开也改为缓存后的线性求值(压力段 90 个 handler cid 全稳)。量级(12-16 全量重跑):A6 层 V1→V2 改判 1089 场(6.81%),其中含补件;爬行人实时读数另见 A22。
+- **A7 · 触发顺序**:引擎的 `CardTriggerOrderConfig` 只决定实例化顺序(未配置的卡按牌组顺序先实例化,配置卡在后、`triggerOrder` 大的先,`CardTriggerOrderManager`),`GatherDecks` 先本方后对方,`GameEvent.Raise` / `RaiseOwner` / `RaiseOpponent` 逆序触发,`RaiseSpecific` 正序。sim:登记按「本方 → 对方、每方按引擎实例化顺序」,每次派发排一次 —— 目标卡自己的 `RaiseSpecific` 条目最先,跨卡条目按登记序号新的在前,探针最后(引擎是三趟分开 raise,sim 合成一次派发 = 一代链守卫,是近似)。配置表现只有禁药 10 / 计划制定 20。12-16 最终量级:A7 层 V4→V5 改判 425 场(2.66%);独立手算 220502 次派发(83168 条跨卡)全部满足引擎顺序。
+- **A8 · 组件级复活门**:`ReviveEffect.oncePerRound` 与 `_oncePerRoundSuccesses` 是组件实例字段,一批复活成功才扣一次。sim:`REVIVE_COMPONENTS_40[cid] = {子物体名: oncePerRound}`,`verb_revive(..., slot=)`;窒息(复活 1 友方 = 门 1;复活 1 敌方诅咒 = 无门)与多重复活(揭晓复活 = 门 1;苏醒复活 = 无门)原来共用一个卡级充能,先触发的把后面的挡掉。手写 `REVIVE_ONCE_PER_ROUND` 删除(14 张卡的值与 prefab 一致)。最终量级:A8 层 V3→V4 改判 612 场(3.83%);由 B → 最终,窒息作为复活来源友方 6419 → 5952、敌方诅咒 48 → 2651,多重复活友方 10638 → 13287。
+- **A21 · 咒速时点**:见 E9。sim 原来是从第一次揭晓起就生效的常驻光环。最终量级:A21 层 V5→V6 改判 106 场(0.66%)。
+- **A22 · 爬行人接入解析器(12-16 已落地)**:`REANIMATOR.prefab` 根节点接入 `AttackResolverSource`(唯一 term `source: 7` = `RevivedFriendlyThisRoundCount`,本回合本方成功复活的次数);sim 删掉 `RULE_ATTACK_UNWIRED_40` 的按卡面例外,四张解析器卡统一走 prefab 运行时读入。真实 prefab 的 Unity EditMode 测试新增两条:组件 / source 7 / 攻击属性 / 忽略强化,以及按持有者读本方计数(敌方计数变化不影响);`AttackResolverSourceTests` 17/17 通过。最终量级:爬行人实时读数层 V2→V3 改判 103 场(0.64%,交互中它自己的胜率 45.8 → 47.6)。
+- **总账量级**(10v10 HP50,8 批 × 2000 场,两侧独立发牌,同牌组同种子,起始种子 `20261213`;细表见 §8.16):整步 B→最终改判 **1854 场(11.59%)** = A6 补件+主体 1089(6.81%)+ 爬行人实时读数 103(0.64%)+ A8 612(3.83%)+ A7 425(2.66%)+ A21 106(0.66%)+ A4 0。对比基线 B 与全关 V0 总计一致、逐场无差。超过 1.5 个标准误的卡(B→最终):窒息 47.2 → 52.0、人头人 47.3 → 50.9、响应复活 45.7 → 47.6、爬行人 45.8 → 47.6、落寞小丑 46.8 → 45.3、墓地诅咒 41.6 → 40.0、末日先驱 64.2 → 62.3。旧 rev.9 的 10.9% / 6.1% /「窒息 52.4、人头人 50.3」等数字全部作废。
+- **验证**:`--selftest-40` 五段全绿 **18 条 PASS**;反向验证 `verify_step4.py` 13 条旧行为逐条装回全部被检出(0 不敏感、0 崩溃);独立手算 1200 场:39495 次攻击事件都对应一次钳在 [0, 初始 HP] 内的 HP 写入,名义伤害 105928 / 实扣 92526(过杀 12.7%),18298 次强化没有一次落在屏蔽卡上、回合末 2170 张屏蔽卡账本全 0,20706 张卡登记顺序零场不符,220502 次派发(83168 条跨卡)全部满足引擎顺序,274 次带恶化的诅咒揭晓攻次全对,`HAND CHECKS DONE, fails = 0`。独立实时读取探针 `resolver_reader_probe_final.py`(1200 场):`GRAVE_ROBBER` 揭晓 517 次、选到目标 466 次,持值与快照 466/466 与实时值一致(旧静态 `card.atk` 会错 1071 次);四张解析器实际被读 1347 / 979 / 941 / 1699 次,`attack_now_40` 最外层 77176 次、含重入 88574 次,与独立实时值不符 **0** 次(PASS)。`engine_pins.py` 27 条 PASS、0 失败;三份非 Unity 文本文件 CRLF+Tab+UTF-8 格式检查 OK。日志均在 §8.16 指名的 `_final.log`。
+- **回放工具**:第 4 步已改两处 —— `dmg_by` / `r_dmg` / `r_dmg_self` 读 `actual`;击杀判定从「`min(hp) >= 0` 淘汰」改成 `> 0`(HP 钳 0 后败方正好 0,旧判定会筛掉所有对局)。12-16 实测 1400 场击杀分布,回合下限从 10 放宽到 **4**(上限 40 不变)后有 **8 个候选**(下限 10 时 0 个);`replay_check_final.py` 选出 pick 0 的 8 项核对全过(败方 HP 正好 0,A 侧 50 掉血 = 账本敌方 33 + 自伤 17,其中 5 点来自无行的 `SYSTEM_FATIGUE`;B 侧 44 = 44 + 0;曲线加总等于行合计)。入库的 `result_stats_demo_match.json` 还是 12-07 的旧数据,本笔没有重出;疲劳卡无行、`meta.hp_max` 写死 50 等批量回放遗留仍留给后续演示工作。
+- **状态**:✅ 已落地并提交(12-16 收尾,含 A22 + A6 补件;原「未提交」与 A6 遗留均已关闭)。没有做引擎侧 Play Mode 实测,也没有重出演示 JSON。
 
 ## 三、验收
 
 - 覆盖:30/30 + JU_ON 全部「有 handler 或台账条目」,零静默跳过(`coverage_report_40` 强制)
-- 入口:`python one_deck_damage_sim.py --selftest-40`(引擎 / 动词 / 触发 / 战斗 / 健全性五段;2026-12-13 Step 1 / Step 2、12-14 Step 3 后五段全绿。12-15 注:sim 的卡表是运行时读 prefab 的,工作区里未提交的卡表刷新还没同步,所以工作区里自检是红的 —— 已提交的 sim 对着已提交的 prefab 数据是绿的,见二·十六)
+- 入口:`python one_deck_damage_sim.py --selftest-40`(引擎 / 动词 / 触发 / 战斗 / 健全性五段;2026-12-13 Step 1 / Step 2、12-14 Step 3 后五段全绿。12-15 注:sim 的卡表是运行时读 prefab 的,卡表刷新提交后 sim 已同步,工作区里五段重新全绿,见二·十七。12-15 晚:Step 4 落地后 18 条 PASS;12-16 A22 + A6 补件收尾后重跑 18 条 PASS、反向 13 条全检出、独立手算 fails=0,见二·十八与 §8.16)
 - 用户已拍板(09-09):JU_ON 无原生配比、每卡组至多 1 张、由强化敌方诅咒生成;侍僧稳态 +1/轮、苏醒再 +1。信徒增殖暂不设护栏(E8)
 - Step 6 前剩余:无(可直接进校准与报告)
-- **2026-12-14 Step 3 后**:会成批改判胜负的三项(判死粒度 A15、生产疲劳 A16、自伤攻击 A18)已对齐,**逐卡胜率从这一步起才可读**;此前产出的胜率与平局数字(10-06 四配置报告、归因三步、Step 1 / Step 2 的前后对比)都带着假平局,不能直接衔接。仍未对齐的细项见清单 §7 第 4 ~ 7 步与 A19(最小攻选择器,未提交);引擎侧没有做 Play 实测,结算页对账(`_result_stats_replay.py` 整批重跑)还没做;12 张卡的卡表刷新(未提交)sim 还没同步。
+- **2026-12-14 Step 3 后**:会成批改判胜负的三项(判死粒度 A15、生产疲劳 A16、自伤攻击 A18)已对齐,**逐卡胜率从这一步起才可读**;此前产出的胜率与平局数字(10-06 四配置报告、归因三步、Step 1 / Step 2 的前后对比)都带着假平局,不能直接衔接。仍未对齐的细项见清单 §7 第 5 ~ 7 步(第 4 步 12-15 主体落地,12-16 A22 + A6 补件收尾后重跑全量并已提交,见二·十八与 §8.16;A19 最小攻选择器与卡表刷新 12-15 已提交,sim 已同步并补了 A20,见二·十七);引擎侧没有做 Play 实测,结算页对账(`_result_stats_replay.py` 整批重跑)还没做。

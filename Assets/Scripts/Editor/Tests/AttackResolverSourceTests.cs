@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using DefaultNamespace;
 using DefaultNamespace.SOScripts;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 /// <summary>
@@ -10,6 +12,36 @@ using UnityEngine;
 /// </summary>
 public class AttackResolverSourceTests : HeadlessCombatTestFixture
 {
+	private const string ReanimatorPrefabPath = "Assets/Prefabs/Cards/4.0/1_Uncommon/REANIMATOR.prefab";
+	private readonly List<GameObject> _instantiated = new List<GameObject>();
+
+	public override void TearDown()
+	{
+		foreach (var obj in _instantiated)
+		{
+			if (obj != null)
+				Object.DestroyImmediate(obj);
+		}
+		_instantiated.Clear();
+		base.TearDown();
+	}
+
+	private GameObject InstantiateReanimator(bool isOwner)
+	{
+		var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ReanimatorPrefabPath);
+		Assert.IsNotNull(prefab, "REANIMATOR prefab missing: " + ReanimatorPrefabPath);
+		var card = Object.Instantiate(prefab);
+		_instantiated.Add(card);
+
+		var cs = card.GetComponent<CardScript>();
+		Assert.IsNotNull(cs, "REANIMATOR root CardScript missing");
+		cs.myStatusRef = isOwner ? OwnerStatus : EnemyStatus;
+		cs.theirStatusRef = isOwner ? EnemyStatus : OwnerStatus;
+		cs.myStatusEffects = new List<EnumStorage.StatusEffect>();
+		cs.myTags = new List<EnumStorage.Tag>();
+		return card;
+	}
+
 	private AttackResolverSource.Term AddTerm(AttackResolverSource resolver, AttackResolverSource.Source source, string cardTypeID = null)
 	{
 		var term = new AttackResolverSource.Term { source = source, cardTypeID = cardTypeID };
@@ -296,5 +328,48 @@ public class AttackResolverSourceTests : HeadlessCombatTestFixture
 			"Friendly carrier reads enemy carrier (cut to base 0 inside the evaluation) — cross-faction cycle terminates");
 		Assert.AreEqual(0, enemy.GetComponent<CardScript>().GetAttack(),
 			"Enemy carrier queried directly reads friendly carrier (cut to base 0) — terminates");
+	}
+
+	[Test]
+	public void ReanimatorPrefab_CarriesLiveRevivedFriendlyThisRoundResolver()
+	{
+		var card = InstantiateReanimator(true);
+		var cs = card.GetComponent<CardScript>();
+		var resolver = card.GetComponent<AttackResolverSource>();
+
+		Assert.IsNotNull(resolver, "REANIMATOR must carry the AttackResolverSource component");
+		Assert.AreEqual(1, resolver.terms.Count, "REANIMATOR's card face defines exactly one term: friendly revives this round");
+		Assert.AreEqual(AttackResolverSource.Source.RevivedFriendlyThisRoundCount, resolver.terms[0].source);
+		Assert.IsTrue(string.IsNullOrEmpty(resolver.terms[0].cardTypeID), "revived-friendly count is not restricted by cardTypeID");
+
+		// OnEnable does not run for prefab instances in EditMode; the component exposes the bind explicitly.
+		resolver.RefreshAttackResolver();
+		Assert.IsTrue(cs.HasAttackAttribute, "the wired resolver gives REANIMATOR an attack attribute");
+		Assert.IsTrue(cs.IgnoresAttackBuffs, "a resolver carrier is one of the buff-mask cards");
+
+		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 2;
+		ValueTrackerManager.enemyRevivedCountThisRoundRef.value = 7;
+		Assert.AreEqual(2, cs.GetAttack(), "owner-side REANIMATOR reads friendly revives this round, not the enemy counter");
+
+		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 4;
+		Assert.AreEqual(4, cs.GetAttack(), "AttackEffect reads the same live resolver value every time");
+	}
+
+	[Test]
+	public void ReanimatorPrefab_ResolverIsFactionRelativeForOwnerAndEnemy()
+	{
+		var owner = InstantiateReanimator(true);
+		var enemy = InstantiateReanimator(false);
+		owner.GetComponent<AttackResolverSource>().RefreshAttackResolver();
+		enemy.GetComponent<AttackResolverSource>().RefreshAttackResolver();
+
+		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 2;
+		ValueTrackerManager.enemyRevivedCountThisRoundRef.value = 5;
+		Assert.AreEqual(2, owner.GetComponent<CardScript>().GetAttack(), "owner-side REANIMATOR reads the owner revive counter");
+		Assert.AreEqual(5, enemy.GetComponent<CardScript>().GetAttack(), "enemy-side REANIMATOR reads the enemy revive counter");
+
+		ValueTrackerManager.enemyRevivedCountThisRoundRef.value = 6;
+		Assert.AreEqual(2, owner.GetComponent<CardScript>().GetAttack(), "enemy revive changes must not leak into the owner's attack");
+		Assert.AreEqual(6, enemy.GetComponent<CardScript>().GetAttack(), "enemy-side value still updates live");
 	}
 }

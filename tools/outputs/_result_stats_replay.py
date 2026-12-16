@@ -26,10 +26,11 @@ Batch-level engine-parity evidence (2026-12-06, curse batch hp25):
 negative-dmg records 55 -> 0; blood-pact side unique-cid dmg entries 0;
 unhealthy 8 -> 2; verbs/triggers/combat/sanity selftests all green.
 
-Scoring (for a readable demo page): decided by KILL, 18-40 rounds, both
-sides deal damage (>= 20), no RELIC_BLOOD_PACT in either deck (avoids the
-"BP side shows no damage" explanation layer), >= 12 distinct reveals,
->= 380 total reveals, lead changes and a late kill preferred.
+Scoring (for a readable demo page): decided by KILL, 4-40 rounds (the 4
+floor keeps the short demo-population matches in view; sim4 rounds have a
+median of 3), both sides deal at least 12 damage, no RELIC_BLOOD_PACT, at
+least 3 damaging cards, >= 8 distinct reveals, >= 120 total reveals, real
+enhancement activity, and lead changes / longer matches preferred.
 
 Output: tools/outputs/result_stats_demo_match.json
 """
@@ -149,12 +150,18 @@ class PerSideStats(sim.CombatStats):
 			self.dropped_bloodpact += 1
 			return
 		key = (a.cid, a.owner, p['target_owner'])
-		self.dmg_by[key] = self.dmg_by.get(key, 0) + p['total']
+		# Backlog A4 (2026-12-15): the damage ledger is the HP the victim
+		# actually lost — overkill past 0 HP is not damage, exactly like the
+		# settlement page rows (CombatPerCardStatsTracker.RecordDamage gets
+		# HPAlterEffect's actualHpLoss). Older sims without the field keep
+		# the nominal amount.
+		actual = p.get('actual', p['total'])
+		self.dmg_by[key] = self.dmg_by.get(key, 0) + actual
 		k3 = (a.cid, a.owner, self._st.round_num)
 		if p['target_owner'] != a.owner:
-			self.r_dmg[k3] = self.r_dmg.get(k3, 0) + p['total']
+			self.r_dmg[k3] = self.r_dmg.get(k3, 0) + actual
 		else:
-			self.r_dmg_self[k3] = self.r_dmg_self.get(k3, 0) + p['total']
+			self.r_dmg_self[k3] = self.r_dmg_self.get(k3, 0) + actual
 		k2 = (a.cid, a.owner)
 		ev, seg = self.attacks_by.get(k2, (0, 0))
 		self.attacks_by[k2] = (ev + 1, seg + p['segments'])
@@ -234,9 +241,11 @@ def score(rec, traj, enh_total=0):
 	why = []
 	if winner is None:
 		return None
-	if min(hp['A'], hp['B']) >= 0:
+	# A kill ends with the loser at exactly 0: HP clamps at 0 since backlog A4
+	# (2026-12-15), the old "< 0" test would have rejected every match.
+	if min(hp['A'], hp['B']) > 0:
 		return None  # want a kill, not a timeout judgment
-	if not (10 <= rounds <= 40):
+	if not (4 <= rounds <= 40):
 		return None
 	if 'RELIC_BLOOD_PACT' in decks:
 		return None

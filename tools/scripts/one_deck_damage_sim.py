@@ -108,19 +108,11 @@ def card_rarity(cid):
 # ---------------------------------------------------------------------------
 TRIAL_RARITY_DIRS = ('0_Common', '1_Uncommon', '2_Rare')
 
-# Mirror of Unity ReviveEffect.oncePerRound (per-round revive gate, 2026-09-20;
-# gate-mirror cost check 2026-09-21): cid -> N successful revive BATCHES per
-# card instance per round (one batch may revive several cards); absent cid =
-# unlimited. Charges reopen at every round start; an empty-grave fizzle keeps
-# the charge; a spent gate fizzles the whole batch. Values read from prefabs
-# 2026-10-06 (Sim4 drift sync, docs/Sim4_Handoff_2026-09-16.md).
-REVIVE_ONCE_PER_ROUND = {
-	'ELITE_REVIVER': 1, 'SPIRIT_CALLER': 2, 'RELIC_CURSE_REVIVAL': 3,
-	'RIFT_REVIVER': 2, 'DUO_REVIVER': 1, 'MASS_REVIVER': 1,
-	'BEAST_REVIVER': 1, 'GRAVE_HEXER': 1, 'RIFT_SHEPHERD': 1,
-	'CURSE_SUMMONER': 1, 'KINGSLAYER': 1, 'REVIVE_SUMMONER': 1,
-	'SOUL_TRADER': 1, 'NECROMANCER': 1,
-}
+# Unity ReviveEffect.oncePerRound (per-round revive gate, 2026-09-20) is read
+# from the prefabs at run time, per COMPONENT (REVIVE_COMPONENTS_40, backlog
+# A8): the gate is an instance field, so the key is the card plus the
+# component. The hand-written cid table it replaced was card-level and could
+# not express a card that pairs a gated revive with an ungated one.
 RARITY_DIR_TO_NAME = {'0_Common': 'normal', '1_Uncommon': 'uncommon',
 					  '2_Rare': 'rare'}
 
@@ -275,6 +267,128 @@ def _load_card_pool_40():
 CARD_POOL_40 = _load_card_pool_40()
 
 
+# ---------------------------------------------------------------------------
+# Component facts read from the prefabs at run time (engine parity step 4,
+# 2026-12-15). Prefabs reference scripts by guid only, so the three script
+# guids are pinned here; selftest_40 re-reads the .cs.meta files and fails
+# loudly if Unity re-imports one of them under a new guid.
+# ---------------------------------------------------------------------------
+_SCRIPT_GUIDS_40 = {
+	'Effects/ReviveEffect.cs': '5bddc72b2099c374583edd4d0a65f9b5',
+	'Effects/RiftOverrideAwareReviveEffect.cs':
+		'f98795a5e48a8034dbab161af415f61b',
+	'Effects/AttackResolverSource.cs': '8f0a3c2b9d1e4f5a6b7c8d9e0f1a2b3c',
+}
+# CardTriggerOrderConfig, wired on CombatManager (GameScene).
+_TRIGGER_ORDER_CONFIG_REL_40 = os.path.join('Assets', 'SORefs',
+											'CardTriggerOrderConfig.asset')
+_BLOCK_HEAD_RE_40 = re.compile(r'^--- !u!(\d+) &(-?\d+).*$', re.M)
+
+
+def _repo_root_40():
+	return os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+
+
+def _load_component_facts_40():
+	"""Per-card component facts for the 4.0 trial pool.
+
+	REVIVE_COMPONENTS_40[cid] = {child GO name: ReviveEffect.oncePerRound}.
+	The child GO name identifies the component instance inside its card (the
+	sim's gate slot); a prefab written before the oncePerRound field existed
+	serializes none, which is the default 0 = unlimited.
+	ATTACK_RESOLVER_CARDS_40 = cids carrying an AttackResolverSource: their
+	GetAttack() resolves live, which masks them from every buff write
+	(CardScript.IgnoresAttackBuffs, backlog A6).
+	"""
+	root = _repo_root_40()
+	revive_guids = {guid for path, guid in _SCRIPT_GUIDS_40.items()
+					if path.endswith('ReviveEffect.cs')}
+	resolver_guid = _SCRIPT_GUIDS_40['Effects/AttackResolverSource.cs']
+	revive, resolvers = {}, set()
+	for rarity_dir in TRIAL_RARITY_DIRS:
+		full_dir = os.path.join(root, 'Assets', 'Prefabs', 'Cards', '4.0',
+								rarity_dir)
+		if not os.path.isdir(full_dir):
+			continue
+		for fname in sorted(os.listdir(full_dir)):
+			if not fname.endswith('.prefab'):
+				continue
+			with open(os.path.join(full_dir, fname), 'r', encoding='utf-8',
+					  errors='ignore') as f:
+				text = f.read()
+			marks = list(_BLOCK_HEAD_RE_40.finditer(text))
+			go_name, bodies = {}, []
+			for i, m in enumerate(marks):
+				body = text[m.end():(marks[i + 1].start()
+									 if i + 1 < len(marks) else len(text))]
+				if m.group(1) == '1':
+					n = re.search(r'^  m_Name: (.*)$', body, re.M)
+					go_name[m.group(2)] = n.group(1).strip() if n else ''
+				elif m.group(1) == '114':
+					bodies.append(body)
+			for body in bodies:
+				sg = re.search(r'^  m_Script: \{fileID: \d+, guid: ([0-9a-f]{32})',
+							   body, re.M)
+				if not sg:
+					continue
+				if sg.group(1) == resolver_guid:
+					resolvers.add(fname[:-7])
+				elif sg.group(1) in revive_guids:
+					go = re.search(r'^  m_GameObject: \{fileID: (-?\d+)\}', body,
+								   re.M)
+					slot = go_name.get(go.group(1), '') if go else ''
+					# top-level field only (2-space indent); nested blocks such
+					# as targetSelector repeat same-named fields
+					once = re.search(r'^  oncePerRound: (-?\d+)\s*$', body, re.M)
+					slots = revive.setdefault(fname[:-7], {})
+					if slot in slots:
+						raise ValueError(
+							f'[sim4] {fname}: two revive components under the '
+							f'same child GO {slot!r}; the per-component gate '
+							f'cannot tell them apart')
+					slots[slot] = int(once.group(1)) if once else 0
+	return revive, resolvers
+
+
+def _load_trigger_order_40():
+	"""CardTriggerOrderConfig.asset: cid -> triggerOrder. Smaller fires first
+	among the configured cards; the first entry wins on a duplicate
+	(CardTriggerOrderManager). Empty when the asset is absent."""
+	path = os.path.join(_repo_root_40(), _TRIGGER_ORDER_CONFIG_REL_40)
+	if not os.path.isfile(path):
+		return {}
+	with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+		text = f.read()
+	entries = re.findall(r'^\s*- cardTypeID: (\S+)\s*\n\s+triggerOrder: (-?\d+)\s*$',
+						 text, re.M)
+	out = {}
+	for cid, order in entries:
+		out.setdefault(cid, int(order))
+	return out
+
+
+REVIVE_COMPONENTS_40, ATTACK_RESOLVER_CARDS_40 = _load_component_facts_40()
+TRIGGER_ORDER_40 = _load_trigger_order_40()
+
+
+def engine_instantiation_order_40(cards):
+	"""One side's listener registration order (CombatManager.InstantiateDeckSide
+	+ CardTriggerOrderManager.BuildInstantiationOrder): unconfigured cards in
+	deck-list order first, then the configured ones by triggerOrder DESCENDING
+	(later instantiation triggers earlier because GameEvent.Raise walks the
+	listener list backwards), ties in deck order. combinedDeckZone keeps the
+	deck-list order, so only the registration uses the returned list."""
+	if not TRIGGER_ORDER_40:
+		return list(cards)
+	configured = [(i, c) for i, c in enumerate(cards)
+				  if c.cid in TRIGGER_ORDER_40]
+	if not configured:
+		return list(cards)
+	configured.sort(key=lambda pair: (-TRIGGER_ORDER_40[pair[1].cid], pair[0]))
+	return ([c for c in cards if c.cid not in TRIGGER_ORDER_40]
+			+ [c for _, c in configured])
+
+
 def dump_card_pool_40(out_path):
 	"""Write the trial card table as JSON and print a load summary.
 
@@ -363,16 +477,22 @@ class _TriggerEntry:
 	may fire once per DISTINCT context card, so the guard key gains the
 	payload's card id."""
 
-	__slots__ = ('card', 'handler', 'pred', 'once', 'done', 'per_target')
+	__slots__ = ('card', 'handler', 'pred', 'once', 'done', 'per_target',
+				 'specific', 'seq')
 
 	def __init__(self, card, handler, pred=None, once=False,
-				 per_target=False):
+				 per_target=False, specific=False, seq=-1):
 		self.card = card
 		self.handler = handler
 		self.pred = pred
 		self.once = once
 		self.done = False
 		self.per_target = per_target
+		# specific = the card's own OnMeXxx container (Unity RaiseSpecific:
+		# component order on the one target card); seq = the owner's listener
+		# registration sequence (see EventBus40.fire).
+		self.specific = specific
+		self.seq = seq
 
 
 class EventBus40:
@@ -399,6 +519,10 @@ class EventBus40:
 	- One-shot entries (once=True) model nested triggers (FINAL_ESCORT):
 	  the outer trigger's handler subscribes a pending one-shot listener
 	  that fires once at the inner timing, then removes itself.
+	- Dispatch order mirrors the engine (2026-12-15, backlog A7): the target
+	  card's own entries (RaiseSpecific) first, then cross-card entries newest
+	  registered first (GameEvent.Raise walks the listener list backwards).
+	  See _dispatch_order_40.
 	"""
 
 	def __init__(self):
@@ -413,9 +537,40 @@ class EventBus40:
 		self.listeners[event].append(_TriggerEntry(None, handler))
 
 	def subscribe_trigger(self, event, card, handler, pred=None, once=False,
-						  per_target=False):
+						  per_target=False, specific=False):
 		self.listeners[event].append(_TriggerEntry(card, handler, pred, once,
-												   per_target))
+													per_target, specific,
+													card.reg_seq))
+
+	@staticmethod
+	def _dispatch_order_40(entries):
+		"""Engine firing order for one event (backlog A7).
+
+		Unity raises a card moment in up to three passes: RaiseSpecific(target)
+		runs the target's own listeners in component order (OnMeRevealed /
+		OnMeBuried / OnMeRevived / OnMeGainedAttack), then the Raise() /
+		RaiseOwner() / RaiseOpponent() passes run the global listener list
+		BACKWARDS — the listener registered last fires first. Registration is
+		the deck instantiation sequence (CombatManager.GatherDecks, reshaped by
+		engine_instantiation_order_40), extended by every card spawned
+		mid-combat. The sim merges those passes into one dispatch (one chain
+		generation), so: the target's own entries, then cross-card entries
+		newest first; several entries of one card on one event reverse with
+		subscription order (its later component registers later and fires
+		first). A one-shot entry keeps its owner's sequence, so an armed
+		listener fires where its card was instantiated, not where it was
+		armed. Instrumentation listeners (no card) run last: a nested card
+		reaction therefore completes before an outer event reaches them."""
+		own, cross, probes = [], [], []
+		for pos, entry in enumerate(entries):
+			if entry.card is None:
+				probes.append(entry)
+			elif entry.specific:
+				own.append(entry)
+			else:
+				cross.append((entry.seq, pos, entry))
+		cross.sort(key=lambda t: (t[0], t[1]), reverse=True)
+		return own + [entry for _, _, entry in cross] + probes
 
 	def fire(self, event, payload):
 		self.fired[event] += 1
@@ -430,7 +585,7 @@ class EventBus40:
 		segment_scope = set(self.chain_guard) if event == 'attack' else None
 		self.depth += 1
 		try:
-			for entry in list(self.listeners.get(event, ())):
+			for entry in self._dispatch_order_40(self.listeners.get(event, ())):
 				if entry.once and entry.done:
 					continue
 				if entry.card is not None and entry.card.exiled:
@@ -469,7 +624,8 @@ class Card40:
 				 'atk_mod_round', 'attack_times_base', 'attack_times_mod_round',
 				 'card_type', 'is_believer', 'is_passive', 'echo_bounce',
 				 'echo_counter', 'exiled', 'reveal_count', 'is_start', 'tags',
-				 'rarity', 'revive_gate_round', 'revive_gate_spent')
+				 'rarity', 'revive_gate', 'attack_snapshot', 'resolved_atk',
+				 'reg_seq')
 	_id_counter = 0
 
 	def __init__(self, cid, owner, atk=0, attack_times=1, card_type=0,
@@ -497,17 +653,35 @@ class Card40:
 		self.is_start = is_start
 		self.tags = list(tags or [])
 		self.rarity = rarity
-		# Per-round revive gate (ReviveEffect.oncePerRound mirror): lazy
-		# stamp off state.round_num — reading a new round reopens the gate.
-		self.revive_gate_round = -1
-		self.revive_gate_spent = 0
+		# Per-component revive gate (ReviveEffect.oncePerRound mirror, backlog
+		# A8): component slot (child GO name) -> [round stamped, batches
+		# spent]; lazy stamping off state.round_num — reading a new round
+		# reopens the gate.
+		self.revive_gate = {}
+		# CardScript.attackSnapshotValue (-1 = none): GRAVE_ROBBER's held value.
+		self.attack_snapshot = None
+		# Latest live resolution of a rule-defined attack (attack_now_40):
+		# CURSE_EATER / GRAVE_GIANT / MIMIC_BLADE / REANIMATOR. None = plain
+		# ledger attack. The property is stateless, so it shows this cached
+		# value; every attack and every attack selector re-resolves.
+		self.resolved_atk = None
+		# Listener registration sequence (engine instantiation order). The
+		# bus dispatches cross-card listeners by it, newest first.
+		self.reg_seq = -1
 
 	@property
 	def atk(self):
-		# 2026-12-06 engine parity floor: CardScript.GetAttack() clamps at 0 (negative
-		# attack is an illegal state; ledgers keep raw values, later buffs repay the
-		# debt). The ledgers below stay signed — only the read is floored, mirroring the
-		# engine exactly. (The sim does not model the grave aura term; see the R6 note.)
+		# CardScript.GetAttack(): the snapshot hold and the live resolver
+		# replace the ledger sum (both are buff-masked, so their growth and
+		# round ledgers stay 0); the plain branch is printedAttack +
+		# attackGrowth + attackModThisRound. 2026-12-06 engine parity floor:
+		# the read clamps at 0 (negative attack is an illegal state; ledgers
+		# keep raw values, later buffs repay the debt). (The grave aura term
+		# is applied by resolve_attack_40.)
+		if self.attack_snapshot is not None:
+			return self.attack_snapshot
+		if self.resolved_atk is not None:
+			return max(0, self.resolved_atk)
 		return max(0, self.printed_atk + self.enhance_total + self.atk_mod_round)
 
 	@property
@@ -601,6 +775,9 @@ class GameState40:
 		self.overtime_round_threshold = OVERTIME_ROUND_THRESHOLD_40
 		self.fatigue_amount = FATIGUE_AMOUNT_40
 		self.fatigue_added = {'A': 0, 'B': 0}
+		# Listener registration sequence: cards register in the engine's
+		# instantiation order (register_card_triggers_40, backlog A7).
+		self.next_reg_seq = 0
 
 	def _trip(self, reason):
 		if self.divergence is None:
@@ -730,7 +907,29 @@ def reveal_top_40(state):
 		state.round_force_clear = True
 		return card
 	state.bus.fire('revealed', {'card': card})
+	_grant_curse_haste_40(state, card)
 	return card
+
+
+def _grant_curse_haste_40(state, card):
+	"""RELIC_CURSE_HASTE 被动: 敌方诅咒攻击次数 +1 (AttackTimesGiverEffect.
+	GiveRevealedCurseAttackTimes(1), bound to onEnemyCurseCardRevealed).
+
+	CombatManager.TriggerRevealedCardEffect raises onAnyCardRevealed, then the
+	card's own OnMeRevealed, then the hostile-curse event — so the burn that
+	triggers the grant is NOT hasted. The grant is permanent on the curse
+	instance (CardScript.ModifyAttackTimes) and is given again on every later
+	reveal of that curse: its burns run 1, 2, 3, ... hits; every enemy haste
+	passive grants once per reveal. The sim used to add a flat aura from the
+	first reveal (backlog A21)."""
+	if card.cid != CURSE_TOKEN_CID:
+		return
+	for side in ('A', 'B'):
+		if side == card.owner:
+			continue
+		n = state.passive_flags.get('curse_haste', {}).get(side, 0)
+		if n:
+			card.attack_times_base += n
 
 
 def revive_card_40(state, card, source=None):
@@ -808,10 +1007,94 @@ def exile_card_40(state, card):
 	return card
 
 
+def attack_masked_40(state, card):
+	"""CardScript.IgnoresAttackBuffs (backlog A6): a snapshot hold
+	(GRAVE_ROBBER after its reveal), a live AttackResolverSource (CURSE_EATER
+	/ GRAVE_GIANT / MIMIC_BLADE / REANIMATOR, read from the prefabs), or an
+	active RELIC_GRAVE_CURSE override (a side's flag arms it for the OPPOSITE
+	side's curse). Every buff write path is a no-op for a masked card —
+	ApplyAttackCore returns before stats and events, ModifyAttack /
+	ModifyAttackThisRound return — and the friendly giver pools (all
+	AttackGiverEffect in the 4.0 pool) pre-exclude it, so a grant never lands
+	on it."""
+	if card.attack_snapshot is not None \
+			or card.cid in ATTACK_RESOLVER_CARDS_40:
+		return True
+	if card.cid == CURSE_TOKEN_CID:
+		for side in ('A', 'B'):
+			if side != card.owner and state.passive_flags.get(
+					'grave_curse', {}).get(side):
+				return True
+	return False
+
+
+def attack_now_40(state, card, _resolving=None, _cache=None):
+	"""CardScript.GetAttack() as ANY reader sees it at this moment (backlog A6).
+
+	A rule-defined attack resolves on every read, not only on the carrier's
+	own reveal: Unity AttackResolverSource recomputes its terms on every
+	GetAttack() call, and every reader goes through it — the carrier's attack
+	(AttackEffect.AttackTimes), the strongest / weakest attack selectors
+	(CardScript.FindCardWithExtremeAttack), the revive-by-attack sort
+	(ReviveSortBy.MaxAttack), the grave robber's hold (revived.GetAttack()).
+	CURSE_EATER = enemy curses' attack total (EnemyNegativeTotal), GRAVE_GIANT
+	= friendly cards in the graveyard (GraveyardFriendlyCount), MIMIC_BLADE =
+	highest attack among its side's other cards (FriendlyHighest), and
+	REANIMATOR = friendly revives this round (RevivedFriendlyThisRoundCount,
+	wired to its prefab since backlog A22). Re-entrancy (two MIMIC_BLADE
+	reading each other) falls back to the plain read, like
+	CardScript.GetAttack()'s reentrancy guard. The lookup cache lives for ONE
+	outermost read: with many MIMIC_BLADEs on one side, a fresh walk for
+	every read enumerates every path through the rest of the side (the 12x
+	pressure deck). Each card resolves at most once per read; nothing is
+	reused across reads because the board changes between them. Every other
+	card is its plain read (Card40.atk). The resolved value is also cached on
+	the card, so a stateless Card40.atk read between two resolutions still
+	shows the latest one."""
+	if _cache is None:
+		_cache = {}
+	if _resolving is None:
+		_resolving = set()
+	key = id(card)
+	if key in _resolving:
+		return max(0, card.printed_atk + card.enhance_total
+				   + card.atk_mod_round)
+	if key in _cache:
+		return _cache[key]
+	cid = card.cid
+	if cid == 'CURSE_EATER':
+		value = sum(c.atk for c in deck_pool_40(state, card)
+					if c.cid == CURSE_TOKEN_CID and c.owner == opp(card.owner))
+	elif cid == 'GRAVE_GIANT':
+		value = sum(1 for c in graveyard_cards(state) if c.owner == card.owner)
+	elif cid == 'MIMIC_BLADE':
+		_resolving.add(key)
+		try:
+			value = max((attack_now_40(state, c, _resolving, _cache) for c in
+						 faction_filter(deck_pool_40(state, card), card.owner)
+						 if c is not card), default=0)
+		finally:
+			_resolving.discard(key)
+	elif cid == 'REANIMATOR':
+		value = state.revived_friendly_this_round[card.owner]
+	else:
+		value = card.atk
+		_cache[key] = value
+		return value
+	value = max(0, value)
+	card.resolved_atk = value
+	_cache[key] = value
+	return value
+
+
 def give_enhance_40(state, card, amount, source=None):
 	"""强化N: permanent +N via the enhance ledger (Unity attackGrowth);
-	tracks the 【被强化】 predicate."""
+	tracks the 【被强化】 predicate. A masked target is immune
+	(EffectScript.ApplyAttackCore, backlog A6): no ledger write, no stats,
+	no events."""
 	if amount <= 0:
+		return card
+	if attack_masked_40(state, card):
 		return card
 	card.enhance_total += amount
 	state.bus.fire('enhanced', {'card': card, 'amount': amount,
@@ -890,20 +1173,23 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 		return 0
 	if times is None:
 		times = attacker.attack_times
-		if attacker.cid == CURSE_TOKEN_CID:
-			# RELIC_CURSE_HASTE (R): enemy curse attack times +1 aura.
-			times += state.passive_flags.get('curse_haste', {}).get(
-				opp(attacker.owner), 0)
 	if terms is None:
 		terms = [('self_atk',)]
 	total_per_hit = 0
 	card_atk_total = 0  # attack-attribute component only (engine GetAttack())
 	for term in terms:
 		if term[0] == 'self_atk':
-			atk = attacker.atk
-			if attacker.is_creature and attacker in state.deck and \
-					is_in_graveyard_40(state, attacker):
-				# RELIC_GRAVE_LORD (R): graveyard creatures atk +1 aura.
+			# read live: a rule-defined attack (CURSE_EATER / GRAVE_GIANT /
+			# MIMIC_BLADE / REANIMATOR) resolves at the attack, whatever
+			# made it attack (attack_now_40, backlog A6)
+			atk = attack_now_40(state, attacker)
+			# RELIC_GRAVE_LORD (R): graveyard creatures atk +1 aura
+			# (CardScript.GetGraveCreatureAttackAura). GetAttack() adds it on
+			# the plain and resolver branches only — a snapshot hold
+			# (GRAVE_ROBBER) returns the held value as is.
+			if (attacker.is_creature and attacker.attack_snapshot is None
+					and attacker in state.deck
+					and is_in_graveyard_40(state, attacker)):
 				atk += state.passive_flags.get('grave_lord', {}).get(
 					attacker.owner, 0)
 			if attacker.cid == CURSE_TOKEN_CID:
@@ -939,6 +1225,10 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 	blood_pact = state.passive_flags.get('blood_pact', {}).get(
 		attacker.owner, 0)
 	for segment in range(times):
+		# actual = HP the victim loses in this segment (backlog A4): 0 for a
+		# blood-pact conversion (no DecreaseTheirHp call, so Unity never
+		# reaches RecordDamage) and for the part of a hit past 0 HP.
+		actual = 0
 		if blood_pact and not is_self:
 			# RELIC_BLOOD_PACT (R): attacks deal no damage; each segment
 			# enhances the attacker's enemy curse by the same amount.
@@ -947,14 +1237,22 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 			verb_enhance_enemy_curse(state, attacker, total_per_hit)
 		else:
 			if state.hp.get(target) is not None:
-				state.hp[target] -= total_per_hit
-			state.damage_dealt[target] += total_per_hit
+				# HPAlterEffect.ProcessDamage: clamp at 0; the HP actually
+				# lost is what the per-card stats record. The damage events
+				# still carry the nominal amount.
+				before = state.hp[target]
+				state.hp[target] = max(0, before - total_per_hit)
+				actual = before - state.hp[target]
+			else:
+				actual = total_per_hit  # no-HP runs keep the nominal ledger
+			state.damage_dealt[target] += actual
 		total += total_per_hit
 		# 2026-09-05 ruling: attack events fire PER SEGMENT (攻击xN -> N
 		# reaction windows), not once per resolution.
 		state.bus.fire('attack', {'attacker': attacker,
 								  'target_owner': target,
 								  'total': total_per_hit,
+								  'actual': actual,
 								  'self': is_self,
 								  'segment': segment + 1, 'segments': times})
 	return total
@@ -1123,8 +1421,17 @@ def verb_attack(state, card, times=None, terms=None):
 
 
 def verb_enhance(state, source, amount, predicate, rng, faction=None):
-	"""强化N[目标]: ONE random target gets +amount (N = amount, not count)."""
-	pool = faction_filter(deck_pool_40(state, source), faction)
+	"""强化N[目标]: ONE random target gets +amount (N = amount, not count).
+	The source itself is never a candidate, whatever zone it is in: every
+	friendly giver in the 4.0 pool serializes includeSelf = 0, and
+	StatusEffectGiverEffect.CollectFriendlyCards drops myCard on that flag
+	(reveal-zone source included). Matters once a giver is itself a creature
+	(2026-12-15 refresh made WAR_TRAINER / RIFT_PRIEST / CURSE_THIRST_SHAMAN
+	creatures): without this it could spend the enhancement on itself.
+	Buff-masked cards are not candidates either (AttackGiverEffect removes
+	them from every friendly pool, backlog A6)."""
+	pool = [c for c in faction_filter(deck_pool_40(state, source), faction)
+			if c is not source and not attack_masked_40(state, c)]
 	targets = select_targets_40(state, pool, predicate, rng, count=1)
 	if not targets:
 		return None
@@ -1187,7 +1494,8 @@ def verb_bury_extreme_attack_40(state, source, rng, faction, highest,
 	pool = bury_pool_40(state, source, faction)
 	if creature_only:
 		pool = [c for c in pool if c.is_creature]
-	target = select_extreme_40(pool, lambda c: c.atk, rng, highest=highest)
+	target = select_extreme_40(pool, lambda c: attack_now_40(state, c), rng,
+							   highest=highest)
 	return bury_card_40(state, target, source) if target else None
 
 
@@ -1195,36 +1503,68 @@ def verb_give_min_attack_40(state, source, amount, rng, faction=None):
 	"""AttackGiverEffect.GiveFriendlyCardWithMinAttack: ONE friendly CREATURE with
 	the lowest attack (0 included) gets +amount. This pool is the WHOLE deck plus
 	the reveal-zone card (graveyard included), never the source itself
-	(includeSelf off)."""
+	(includeSelf off) and never a buff-masked card (IgnoresAttackBuffs,
+	backlog A6): a masked card would waste the grant, so the engine skips it
+	and the grant lands on the next lowest."""
 	pool = [c for c in faction_filter(deck_pool_40(state, source), faction)
 			if c.is_creature and not c.is_passive and not c.is_start
-			and c is not source]
+			and c is not source and not attack_masked_40(state, c)]
 	target = select_extreme_40(pool, lambda c: c.atk, rng, highest=False)
 	if target is not None:
 		give_enhance_40(state, target, amount, source=source)
 	return target
 
 
-def revive_gate_open(state, card):
-	"""Mirror of Unity ReviveEffect.IsGateSpent (read-only, no charge spent):
-	lazy per-round stamp off state.round_num; True = charges still available.
-	Ungated cids are always open."""
-	n = REVIVE_ONCE_PER_ROUND.get(card.cid, 0)
+def _revive_gate_slot_40(state, card, slot):
+	"""Resolve the revive component a batch belongs to (backlog A8).
+
+	Returns (slot name, oncePerRound). An explicit slot must exist on the
+	card; without one the card must have exactly one revive component (the
+	single-component cards infer it). An unknown slot or an ambiguous card
+	trips — a typo in a handler must never open a gate silently."""
+	comps = REVIVE_COMPONENTS_40.get(card.cid)
+	if slot is not None:
+		if comps is None or slot not in comps:
+			state._trip(f'revive gate slot {card.cid}/{slot!r} is not a '
+						f'revive component of that card')
+			return None, 0
+		return slot, comps[slot]
+	if not comps:
+		return None, 0
+	if len(comps) != 1:
+		state._trip(f'revive gate needs a slot: {card.cid} has '
+					f'{sorted(comps)}')
+		return None, 0
+	only = next(iter(comps))
+	return only, comps[only]
+
+
+def revive_gate_open(state, card, slot=None):
+	"""Mirror of Unity ReviveEffect.IsGateSpent for ONE component instance
+	(read-only, no charge spent): lazy per-round stamp off state.round_num;
+	True = charges still available. Ungated components are always open."""
+	slot, n = _revive_gate_slot_40(state, card, slot)
 	if not n:
 		return True
-	if card.revive_gate_round != state.round_num:
-		card.revive_gate_round = state.round_num
-		card.revive_gate_spent = 0
-	return card.revive_gate_spent < n
+	stamp = card.revive_gate.get(slot)
+	if stamp is None or stamp[0] != state.round_num:
+		stamp = card.revive_gate[slot] = [state.round_num, 0]
+	return stamp[1] < n
 
 
-def verb_revive(state, source, predicate, rng, faction=None, count=1):
+def verb_revive(state, source, predicate, rng, faction=None, count=1,
+				slot=None):
 	"""复活N[目标]: graveyard-side pool only (passives excluded — they are
 	immovable and non-revivable); fires awaken per card.
-	Per-round gate (ReviveEffect.oncePerRound mirror): a spent gate fizzles
-	the whole batch up front; the charge is spent ONCE per batch that revives
-	at least one card (Unity ReviveChosenCards), empty-grave fizzles keep it."""
-	if not revive_gate_open(state, source):
+	Per-round gate per COMPONENT (ReviveEffect.oncePerRound, instance field
+	_oncePerRoundSuccesses; backlog A8): a spent gate fizzles the whole batch
+	up front; the charge is spent ONCE per batch that revives at least one
+	card (Unity ReviveChosenCards), empty-grave fizzles keep it. `slot` is
+	the component's child GO name — required for a card whose several revive
+	components are not gated alike (CURSE_SUMMONER / NECROMANCER), inferred
+	for single-component cards."""
+	gate_slot, gate_n = _revive_gate_slot_40(state, source, slot)
+	if gate_n and not revive_gate_open(state, source, gate_slot):
 		return []
 	pool = [c for c in graveyard_cards(state) if not c.is_passive]
 	pool = faction_filter(pool, faction)
@@ -1233,8 +1573,8 @@ def verb_revive(state, source, predicate, rng, faction=None, count=1):
 		revive_card_40(state, t, source=source)
 		if t.owner == source.owner:
 			state.revived_friendly_this_round[source.owner] += 1
-	if targets and source.cid in REVIVE_ONCE_PER_ROUND:
-		source.revive_gate_spent += 1
+	if targets and gate_n:
+		source.revive_gate[gate_slot][1] += 1
 	return targets
 
 
@@ -1353,11 +1693,15 @@ def verb_exile(state, source, card):
 	return exile_card_40(state, card)
 
 
-def verb_set_attack(state, card, value):
-	"""攻击力=X: adjust the permanent ledger so computed ATK == value
-	(mirrors Unity: attackGrowth absorbs the delta; the 本回合 slot is
-	untouched)."""
-	card.enhance_total = value - card.printed_atk - card.atk_mod_round
+def verb_hold_attack_40(state, card, value):
+	"""攻击力变为X (GraveRobberEffect.ReviveStrongestEnemyAndSnapshot): hold
+	the value on the card (CardScript.attackSnapshotValue) and erase the
+	ledger residue — attackGrowth and the round slot. From here on the card is
+	buff-masked: the hold replaces its attack identity and no grant lands on
+	it (backlog A6)."""
+	card.attack_snapshot = max(0, value)
+	card.enhance_total = 0
+	card.atk_mod_round = 0
 	return card
 
 
@@ -1376,9 +1720,11 @@ def verb_add_attack_times(state, card, n, permanent=True):
 
 
 def verb_weaken_all_creatures(state, n=1):
-	"""所有生物本回合攻击力-N: round slot (本回合限定), both sides."""
+	"""所有生物本回合攻击力-N: round slot (本回合限定), both sides. A
+	buff-masked creature is immune (CardScript.ModifyAttackThisRound,
+	backlog A6)."""
 	for c in state.deck:
-		if c.is_creature:
+		if c.is_creature and not attack_masked_40(state, c):
 			c.atk_mod_round -= n
 
 
@@ -1438,20 +1784,24 @@ def selftest_verbs_40():
 	state = GameState40(hp_max=25)
 	setup_start_card_40(state, Card40('START', 'N', is_start=True))
 
-	# Side A: three creatures + one non-creature; side B: curse + creature.
+	# Side A: three creatures + one phenomenon; side B: curse + creature.
+	# (SPIRIT_CALLER, not WAR_TRAINER: the 2026-12-15 card refresh turned
+	# WAR_TRAINER into a 1-attack creature.)
 	a_cards = [build_card40(cid, 'A') for cid in
-			   ('BLACKSMITH_4.0', 'LAST_GIFT', 'BEAST_REVIVER', 'WAR_TRAINER')]
+			   ('BLACKSMITH_4.0', 'LAST_GIFT', 'BEAST_REVIVER', 'SPIRIT_CALLER')]
 	b_cards = [build_card40(cid, 'B') for cid in ('JU_ON', 'TWIN_STRIKER')]
 	for card in a_cards + b_cards:
 		add_alive_40(state, card, position='top')
 	blacksmith = a_cards[0]
+	base_atk = {c.cid: c.atk for c in a_cards}
 
-	# 强化N semantics: N is amount, ONE random friendly creature target.
+	# 强化N semantics: N is amount, ONE random friendly creature target —
+	# never the giver itself (includeSelf = 0 across the 4.0 pool).
 	target = verb_enhance(state, blacksmith, 1, pred_creature, rng,
 						  faction='A')
 	assert target is not None and target.card_type == CARD_TYPE_CREATURE
-	assert target.atk == (2 if target.cid == 'BLACKSMITH_4.0' else
-						  (1 if target.cid == 'LAST_GIFT' else 1)) + 1
+	assert target is not blacksmith, 'a giver never enhances itself'
+	assert target.atk == base_atk[target.cid] + 1, (target.cid, target.atk)
 	assert target.is_enhanced and target.enhance_total == 1
 	enhanced_creature = target
 
@@ -1525,24 +1875,21 @@ def selftest_verbs_40():
 	dmg = verb_attack(state, punch)
 	assert dmg == 4 and state.hp['B'] == 25 - 4, f'attack {dmg}'
 
-	# U verbs: set_attack (signed ledger), weaken round-clear, copy-self,
-	# attack_times permanent vs 本回合.
+	# U verbs: the 2026-12-06 read floor on a plain ledger (weaken),
+	# round-clear, copy-self, attack_times permanent vs 本回合. (The old
+	# set_attack / signed-ledger checks ran on MIMIC_BLADE; they went with
+	# backlog A6 — a resolver card never takes a ledger write, see the mask
+	# block at the end of this selftest.)
 	r2 = random.Random(999)
 	state2 = GameState40(hp_max=None)
 	setup_start_card_40(state2, Card40('START', 'N', is_start=True))
-	mimic = build_card40('MIMIC_BLADE', 'A')  # printed 0
-	add_alive_40(state2, mimic, position='top')
-	verb_set_attack(state2, mimic, 5)
-	assert mimic.atk == 5 and mimic.is_enhanced and mimic.enhance_total == 5
-	verb_set_attack(state2, mimic, 0)
-	assert mimic.atk == 0 and not mimic.is_enhanced, 'signed ledger'
-	verb_weaken_all_creatures(state2, 1)
-	# 2026-12-06 floor parity: the read floors at 0, the round ledger keeps the raw -1.
-	assert mimic.atk == 0 and mimic.atk_mod_round == -1 and not mimic.is_enhanced, 'weaken hits round slot'
-	shuffle_round_40(state2, r2)
-	assert mimic.atk == 0 and mimic.atk_mod_round == 0, '本回合 cleared'
 	robot = build_card40('EXILE_BERSERKER', 'A')  # creature, printed 1
 	add_alive_40(state2, robot, position='top')
+	verb_weaken_all_creatures(state2, 1)
+	# 2026-12-06 floor parity: the read floors at 0, the round ledger keeps the raw -1.
+	assert robot.atk == 0 and robot.atk_mod_round == -1 and not robot.is_enhanced, 'weaken hits round slot'
+	shuffle_round_40(state2, r2)
+	assert robot.atk == 1 and robot.atk_mod_round == 0, '本回合 cleared'
 	verb_double_attack(state2, robot)
 	assert robot.atk == 2 and robot.enhance_total == 1, '翻倍 as enhancement'
 	verb_add_attack_times(state2, robot, 1, permanent=True)
@@ -1563,7 +1910,7 @@ def selftest_verbs_40():
 	src.printed_atk = 1
 	a_strong = build_card40('BLACKSMITH_4.0', 'A')
 	a_strong.printed_atk = 3
-	a_zero = build_card40('WAR_TRAINER', 'A')  # phenomenon, atk 0
+	a_zero = build_card40('SPIRIT_CALLER', 'A')  # phenomenon, atk 0
 	b_mid = build_card40('TWIN_STRIKER', 'B')
 	b_mid.printed_atk = 5
 	x1 = build_card40('HEXER', 'A')  # live top two: batch fodder
@@ -1605,7 +1952,7 @@ def selftest_verbs_40():
 	setup_start_card_40(s3b, Card40('START', 'N', is_start=True))
 	zero_creature = build_card40('TWIN_STRIKER', 'A')
 	zero_creature.printed_atk = 0
-	zero_phenom = build_card40('WAR_TRAINER', 'A')  # phenomenon, atk 0
+	zero_phenom = build_card40('SPIRIT_CALLER', 'A')  # phenomenon, atk 0
 	add_alive_40(s3b, zero_phenom, position='top')
 	add_alive_40(s3b, zero_creature, position='top')
 	relic_src = build_card40('RELIC_TRAINER', 'A')
@@ -1654,7 +2001,7 @@ def selftest_verbs_40():
 	s5 = GameState40(hp_max=25)
 	setup_start_card_40(s5, Card40('START', 'N', is_start=True))
 	phenomena = [build_card40(cid, 'B') for cid in
-				 ('WAR_TRAINER', 'SACRIFICE_WEAKEST', 'GRAVE_HEXER')]
+				 ('SPIRIT_CALLER', 'SACRIFICE_WEAKEST', 'GRAVE_HEXER')]
 	foe_creature = build_card40('TWIN_STRIKER', 'B')
 	friend = build_card40('RIFT_INSECT_4.0', 'A')
 	for c in phenomena + [foe_creature, friend]:
@@ -1674,8 +2021,33 @@ def selftest_verbs_40():
 	assert not pred_phenomenon(rift) and not pred_creature(rift)
 	ju_on = build_card40('JU_ON', 'B')
 	assert not pred_phenomenon(ju_on) and pred_curse(ju_on)
-	assert pred_phenomenon(build_card40('WAR_TRAINER', 'A'))
+	assert pred_phenomenon(build_card40('SPIRIT_CALLER', 'A'))
 	assert not pred_curse(rift)
+
+	# --- 2026-12-15 card refresh: WAR_TRAINER / RIFT_PRIEST /
+	# CURSE_THIRST_SHAMAN_4.0 are CREATURES now (printed attack 1) and kept
+	# their wiring — no attack container — so they read as creatures, never
+	# deal damage on reveal, and never spend the enhancement on themselves
+	# (includeSelf = 0 on every 4.0 friendly giver). ---
+	for cid in ('WAR_TRAINER', 'RIFT_PRIEST', 'CURSE_THIRST_SHAMAN_4.0'):
+		assert pred_creature(build_card40(cid, 'A')), cid
+	sr = GameState40(hp_max=25)
+	setup_start_card_40(sr, Card40('START', 'N', is_start=True))
+	trainer_r = add_alive_40(sr, build_card40('WAR_TRAINER', 'A'), position='top')
+	register_card_triggers_40(sr, trainer_r)
+	settle_revealed_to_bottom_40(sr, reveal_top_40(sr))
+	assert sr.hp == {'A': 25, 'B': 25}, 'no attack container: no reveal damage'
+	assert sr.bus.fired['attack'] == 0, sr.bus.fired
+	assert trainer_r.enhance_total == 0, 'alone: a giver never enhances itself'
+	# Sole other candidate, so the pick is not left to the rng.
+	striker_r = add_alive_40(sr, build_card40('TWIN_STRIKER', 'A'), position='top')
+	register_card_triggers_40(sr, striker_r)
+	sr.deck.remove(trainer_r)
+	sr.deck.append(trainer_r)  # back on top for a second reveal
+	settle_revealed_to_bottom_40(sr, reveal_top_40(sr))
+	assert striker_r.enhance_total == 2 and trainer_r.atk == 1, (
+		striker_r.enhance_total, trainer_r.atk)
+	assert sr.bus.fired['attack'] == 0 and sr.hp == {'A': 25, 'B': 25}
 
 	# --- A14 RIFT_REAPER parity (sim4 backlog 2026-12-13): container (2)
 	# reads the per-round cumulative exile counter AFTER container (1)
@@ -1796,6 +2168,232 @@ def selftest_verbs_40():
 		_believer_pool(sd, 'A')
 	assert len(check_invariants_40(sd)) == 0, check_invariants_40(sd)
 
+	# --- Engine parity step 4 (2026-12-15). ---
+	# Pinned script guids vs the .cs.meta files: the component loaders would
+	# silently read nothing if Unity re-imported a script under a new guid.
+	for rel40, pinned40 in _SCRIPT_GUIDS_40.items():
+		with open(os.path.join(_repo_root_40(), 'Assets', 'Scripts',
+							   rel40 + '.meta'), 'r', encoding='utf-8',
+				  errors='ignore') as f40:
+			guid40 = re.search(r'^guid: ([0-9a-f]{32})', f40.read(400), re.M)
+		assert guid40 and guid40.group(1) == pinned40, (rel40, pinned40)
+
+	# A4: HP clamps at 0 (HPAlterEffect.ProcessDamage); the damage ledgers
+	# record the HP actually lost (CombatPerCardStatsTracker.RecordDamage);
+	# the attack events keep the nominal amount.
+	s4a = GameState40(hp_max=25)
+	setup_start_card_40(s4a, Card40('START', 'N', is_start=True))
+	s4a.hp['B'] = 3
+	stats4 = CombatStats(s4a)
+	actuals4 = []
+	s4a.bus.subscribe('attack',
+					   lambda p: actuals4.append((p['total'], p['actual'])))
+	big4 = Card40('TEST_BIG', 'A', atk=5, attack_times=3,
+				  card_type=CARD_TYPE_CREATURE)
+	add_alive_40(s4a, big4, position='top')
+	assert resolve_attack_40(s4a, big4) == 15, 'nominal total is returned'
+	assert actuals4 == [(5, 3), (5, 0), (5, 0)], actuals4
+	assert s4a.hp['B'] == 0 and s4a.damage_dealt['B'] == 3, (
+		s4a.hp, s4a.damage_dealt)
+	assert stats4.dmg['TEST_BIG'] == 3 and stats4.max_attack == 5, (
+		stats4.dmg, stats4.max_attack)
+	s4a.hp_initial = {'A': 25, 'B': 3}
+	assert conservation_ok_40(s4a)
+
+	# A6: buff-masked cards (CardScript.IgnoresAttackBuffs).
+	assert ATTACK_RESOLVER_CARDS_40 == {
+		'CURSE_EATER', 'GRAVE_GIANT', 'MIMIC_BLADE',
+		'REANIMATOR'}, ATTACK_RESOLVER_CARDS_40
+	s6 = GameState40(hp_max=25)
+	setup_start_card_40(s6, Card40('START', 'N', is_start=True))
+	mimic6 = build_card40('MIMIC_BLADE', 'A')  # resolver carrier
+	trainer6 = build_card40('RELIC_TRAINER', 'A')
+	add_alive_40(s6, mimic6, position='top')
+	assert attack_masked_40(s6, mimic6)
+	# sole creature candidate and masked -> nothing to enhance (the pick is
+	# random among candidates, so this is the deterministic form of the
+	# pool-exclusion check)
+	assert verb_enhance(s6, trainer6, 1, pred_creature, _random.Random(6),
+						faction='A') is None, 'giver pool skips masked cards'
+	fist6 = build_card40('GRAVE_FIST', 'A')    # plain creature
+	add_alive_40(s6, fist6, position='top')
+	fist_base6 = fist6.atk
+	assert not attack_masked_40(s6, fist6)
+	enhanced6 = []
+	s6.bus.subscribe('enhanced', lambda p: enhanced6.append(p['card'].cid))
+	give_enhance_40(s6, mimic6, 3, source=fist6)
+	assert mimic6.enhance_total == 0 and enhanced6 == [], \
+		'masked: no ledger write, no event'
+	assert verb_enhance(s6, trainer6, 1, pred_creature, _random.Random(6),
+						faction='A') is fist6, 'giver pool skips masked cards'
+	assert verb_give_min_attack_40(s6, trainer6, 1, _random.Random(6),
+									faction='A') is fist6, \
+		'min-attack picker skips masked cards'
+	assert fist6.atk == fist_base6 + 2 and fist6.enhance_total == 2
+	verb_weaken_all_creatures(s6, 1)
+	assert fist6.atk_mod_round == -1 and mimic6.atk_mod_round == 0, \
+		'masked: weaken is a no-op'
+	fist6.atk_mod_round = 0
+	# GRAVE_ROBBER: unmasked until its first reveal, then held + masked.
+	robber6 = build_card40('GRAVE_ROBBER', 'A')
+	assert not attack_masked_40(s6, robber6)
+	give_enhance_40(s6, robber6, 1, source=fist6)
+	assert robber6.enhance_total == 1
+	verb_hold_attack_40(s6, robber6, 7)
+	assert robber6.atk == 7 and robber6.enhance_total == 0 \
+		and not robber6.is_enhanced
+	n_enh6 = len(enhanced6)
+	give_enhance_40(s6, robber6, 5, source=fist6)
+	assert robber6.atk == 7 and robber6.enhance_total == 0, 'hold is buff-masked'
+	# RELIC_GRAVE_CURSE override masks the opposite side's curse.
+	curse6 = build_card40(CURSE_TOKEN_CID, 'B')
+	assert not attack_masked_40(s6, curse6)
+	s6.passive_flags = {'grave_curse': {'A': 1, 'B': 0}}
+	assert attack_masked_40(s6, curse6)
+	give_enhance_40(s6, curse6, 2, source=fist6)
+	assert curse6.enhance_total == 0 and len(enhanced6) == n_enh6
+	s6.passive_flags = {}
+	# Resolver cards read live, by the attack itself.
+	s6e = GameState40(hp_max=25)
+	setup_start_card_40(s6e, Card40('START', 'N', is_start=True))
+	eater6 = build_card40('CURSE_EATER', 'A')
+	curse6e = build_card40(CURSE_TOKEN_CID, 'B')
+	curse6e.enhance_total = 4
+	for c in (curse6e, eater6):
+		add_alive_40(s6e, c, position='top')
+	register_card_triggers_40(s6e, eater6)
+	settle_revealed_to_bottom_40(s6e, reveal_top_40(s6e))
+	assert s6e.hp['B'] == 25 - 4 and eater6.enhance_total == 0, (
+		s6e.hp, eater6.enhance_total)
+	# REANIMATOR is a resolver carrier since its prefab was wired (A22).
+	s6r = GameState40(hp_max=25)
+	setup_start_card_40(s6r, Card40('START', 'N', is_start=True))
+	rea6 = build_card40('REANIMATOR', 'A')
+	add_alive_40(s6r, rea6, position='top')
+	register_card_triggers_40(s6r, rea6)
+	s6r.revived_friendly_this_round['A'] = 2
+	settle_revealed_to_bottom_40(s6r, reveal_top_40(s6r))
+	assert s6r.hp['B'] == 23 and rea6.enhance_total == 0, (
+		s6r.hp, rea6.enhance_total)
+	# A6: the live value is what EVERY reader sees (attack_now_40), not only
+	# the carrier's own reveal.
+	# (a) CURSE_EATER attacked outside its reveal: the hit is the enemy
+	# curse's attack now, whatever value the card resolved last.
+	eater6.resolved_atk = 1
+	verb_attack(s6e, eater6)
+	assert s6e.hp['B'] == 25 - 8, s6e.hp
+	# (b) MIMIC_BLADE copies a resolver card's LIVE value. 招魂者 resolved 1
+	# at its own reveal (one friendly body below the start card); it then
+	# returned to the bottom itself and three more bodies were buried, so
+	# the graveyard count is 5 (the cached value is still 1).
+	inert6 = next(cid for cid in sorted(CARD_POOL_40)
+				  if not CARD_POOL_40[cid]['is_creature']
+				  and not CARD_POOL_40[cid]['printed_attack']
+				  and CARD_POOL_40[cid]['take_up_space']
+				  and not CARD_POOL_40[cid]['is_passive']
+				  and not CARD_POOL_40[cid]['is_start_card']
+				  and cid not in REVIVE_COMPONENTS_40)
+	s6m = GameState40(hp_max=25)
+	setup_start_card_40(s6m, Card40('START', 'N', is_start=True))
+	bodies6 = [build_card40(inert6, 'A') for _ in range(4)]
+	giant6 = build_card40('GRAVE_GIANT', 'A')
+	for c in bodies6 + [giant6]:
+		add_alive_40(s6m, c, position='top')
+	register_card_triggers_40(s6m, giant6)
+	bury_card_40(s6m, bodies6[0])
+	settle_revealed_to_bottom_40(s6m, reveal_top_40(s6m))
+	assert s6m.hp['B'] == 24 and giant6.resolved_atk == 1, (s6m.hp, giant6.resolved_atk)
+	for c in bodies6[1:]:
+		bury_card_40(s6m, c)
+	assert giant6.atk == 1 and attack_now_40(s6m, giant6) == 5, (
+		giant6.atk, attack_now_40(s6m, giant6))
+	mimic6b = build_card40('MIMIC_BLADE', 'A')
+	add_alive_40(s6m, mimic6b, position='top')
+	register_card_triggers_40(s6m, mimic6b)
+	settle_revealed_to_bottom_40(s6m, reveal_top_40(s6m))
+	assert s6m.hp['B'] == 24 - 2 * 5 and mimic6b.enhance_total == 0, (
+		s6m.hp, mimic6b.enhance_total)
+	# (c) GRAVE_ROBBER picks the strongest enemy on the live attack and holds
+	# the revived card's live attack: the enemy 招魂者 in the graveyard counts
+	# itself + 2 bodies (3, the cached value is none), and once revived only
+	# the 2 bodies remain (2).
+	s6g = GameState40(hp_max=25)
+	setup_start_card_40(s6g, Card40('START', 'N', is_start=True))
+	xbodies6 = [build_card40(inert6, 'B') for _ in range(2)]
+	xgiant6 = build_card40('GRAVE_GIANT', 'B')
+	robber6c = build_card40('GRAVE_ROBBER', 'A')
+	for c in xbodies6 + [xgiant6, robber6c]:
+		add_alive_40(s6g, c, position='top')
+	for c in xbodies6 + [xgiant6]:
+		bury_card_40(s6g, c)
+	register_card_triggers_40(s6g, robber6c)
+	settle_revealed_to_bottom_40(s6g, reveal_top_40(s6g))
+	assert not is_in_graveyard_40(s6g, xgiant6) \
+		and robber6c.attack_snapshot == 2 and s6g.hp['B'] == 23 \
+		and xgiant6.enhance_total == 0, (
+			is_in_graveyard_40(s6g, xgiant6), robber6c.attack_snapshot, s6g.hp)
+	assert len(check_invariants_40(s6m)) == 0, check_invariants_40(s6m)
+	assert len(check_invariants_40(s6g)) == 0, check_invariants_40(s6g)
+
+	# A8: the revive gate is per COMPONENT instance (ReviveEffect.
+	# oncePerRound), read from the prefabs.
+	assert sorted(c for c, slots in REVIVE_COMPONENTS_40.items()
+				  if any(slots.values())) == [
+		'BEAST_REVIVER', 'CURSE_SUMMONER', 'DUO_REVIVER', 'ELITE_REVIVER',
+		'GRAVE_HEXER', 'KINGSLAYER', 'MASS_REVIVER', 'NECROMANCER',
+		'RELIC_CURSE_REVIVAL', 'REVIVE_SUMMONER', 'RIFT_REVIVER',
+		'RIFT_SHEPHERD', 'SOUL_TRADER', 'SPIRIT_CALLER']
+	assert REVIVE_COMPONENTS_40['CURSE_SUMMONER'] == {
+		'revive 1 friend': 1, 'revive enemy curse': 0}
+	assert REVIVE_COMPONENTS_40['NECROMANCER'] == {
+		'awaken revive 1': 0, 'revive 1 friendly': 1}
+	s8 = GameState40(hp_max=25)
+	setup_start_card_40(s8, Card40('START', 'N', is_start=True))
+	friend8 = build_card40('TWIN_STRIKER', 'A')
+	xcurse8 = build_card40(CURSE_TOKEN_CID, 'B')
+	summoner8 = build_card40('CURSE_SUMMONER', 'A')
+	for c in (friend8, xcurse8, summoner8):
+		add_alive_40(s8, c, position='top')
+	bury_card_40(s8, friend8)
+	bury_card_40(s8, xcurse8)
+	register_card_triggers_40(s8, summoner8)
+	# one reveal: the friendly revive spends ITS charge, the curse revive
+	# (a second, ungated component) still runs
+	settle_revealed_to_bottom_40(s8, reveal_top_40(s8))
+	assert not is_in_graveyard_40(s8, friend8), 'revive 1 friend'
+	assert not is_in_graveyard_40(s8, xcurse8), 'curse revive is not gated'
+	friend8b = build_card40('LAST_GIFT', 'A')
+	add_alive_40(s8, friend8b, position='top')
+	bury_card_40(s8, friend8b)
+	s8.deck.remove(summoner8)
+	s8.deck.append(summoner8)
+	settle_revealed_to_bottom_40(s8, reveal_top_40(s8))
+	assert is_in_graveyard_40(s8, friend8b), 'friendly revive: once per round'
+	assert summoner8.revive_gate == {'revive 1 friend': [s8.round_num, 1]}
+	# NECROMANCER: the awaken revive is a second, ungated component.
+	s8n = GameState40(hp_max=25)
+	setup_start_card_40(s8n, Card40('START', 'N', is_start=True))
+	necro8 = build_card40('NECROMANCER', 'A')
+	mates8 = [build_card40(cid, 'A') for cid in ('GRAVE_FIST', 'TWIN_STRIKER')]
+	for c in mates8 + [necro8]:
+		add_alive_40(s8n, c, position='top')
+		bury_card_40(s8n, c)
+	register_card_triggers_40(s8n, necro8)
+	assert verb_revive(s8n, build_card40('BLACKSMITH_4.0', 'A'),
+					   lambda c: c is necro8, _random.Random(8), faction='A')
+	assert sum(1 for c in mates8
+			   if not is_in_graveyard_40(s8n, c)) == 1, 'awaken: revive 1 friendly'
+	s8n.deck.remove(necro8)
+	s8n.deck.append(necro8)
+	settle_revealed_to_bottom_40(s8n, reveal_top_40(s8n))
+	assert all(not is_in_graveyard_40(s8n, c) for c in mates8), \
+		'reveal: revive 1 friendly has its own charge'
+	# a typo in a slot name, or an ambiguous card, trips instead of opening
+	for slot8 in ('no such slot', None):
+		s8t = GameState40(hp_max=25)
+		assert revive_gate_open(s8t, summoner8, slot8), 'falls back to open'
+		assert s8t.divergence is not None, (slot8, s8t.divergence)
+
 	assert len(check_invariants_40(s3)) == 0, check_invariants_40(s3)
 	assert len(check_invariants_40(s4)) == 0, check_invariants_40(s4)
 	assert len(check_invariants_40(s5)) == 0, check_invariants_40(s5)
@@ -1806,6 +2404,8 @@ def selftest_verbs_40():
 		  'spawn/exile + predicates + burial parity all ok')
 	print('[sim4] selftest verbs A16/A18 PASS: fatigue token self-attack, '
 		  'blood-pact self exclusion, relic self-attack reaction')
+	print('[sim4] selftest verbs step 4 PASS: HP clamp + actual damage (A4), '
+		  'buff mask (A6), per-component revive gate (A8)')
 
 
 def selftest_triggers_40():
@@ -2153,6 +2753,102 @@ def selftest_triggers_40():
 	assert len(dr_attacks11) == 6, \
 		f'new generation reruns (grant silent): {len(dr_attacks11)} attacks'
 
+	# --- Engine parity step 4 (2026-12-15, backlog A7): dispatch order. ---
+	# 10) Engine instantiation sequence (CardTriggerOrderManager): the
+	# unconfigured cards in deck order, then the configured ones by
+	# triggerOrder DESC; the listener list fires backwards, so the smallest
+	# triggerOrder fires first and the enemy side (instantiated after the
+	# owner side) fires before it on a global Raise.
+	assert TRIGGER_ORDER_40 == {'RELIC_TRAINER': 10,
+								'RELIC_WHITE_BANNER': 20}, TRIGGER_ORDER_40
+	deck10 = [build_card40(cid, 'A') for cid in (
+		'RELIC_WHITE_BANNER', 'TWIN_STRIKER', 'RELIC_TRAINER', 'GRAVE_FIST')]
+	assert [c.cid for c in engine_instantiation_order_40(deck10)] == [
+		'TWIN_STRIKER', 'GRAVE_FIST', 'RELIC_WHITE_BANNER', 'RELIC_TRAINER']
+	s10b = GameState40(hp_max=25)
+	setup_start_card_40(s10b, Card40('START', 'N', is_start=True))
+	# side A's deck = deck10 + the hatchery; side B's deck = one trainer
+	deck10b = deck10 + [build_card40('RIFT_HATCHERY', 'A')]
+	deck10c = [build_card40('RELIC_TRAINER', 'B')]
+	for c in deck10b + deck10c:
+		add_alive_40(s10b, c, position='top')
+	for c in (engine_instantiation_order_40(deck10b)
+			  + engine_instantiation_order_40(deck10c)):
+		register_card_triggers_40(s10b, c)
+	trace10 = []
+	for e in s10b.bus.listeners['round_start']:
+		def wrap10(p, _o=e.handler, _c=e.card):
+			trace10.append((_c.owner, _c.cid))
+			return _o(p)
+		e.handler = wrap10
+	s10b.bus.fire('round_start', {'round': 1})
+	assert trace10 == [('B', 'RELIC_TRAINER'), ('A', 'RELIC_TRAINER'),
+					   ('A', 'RELIC_WHITE_BANNER'), ('A', 'RIFT_HATCHERY')], trace10
+
+	# 11) One dispatch = the target's own RaiseSpecific listeners in
+	# component order, then the Raise()-type listeners newest-registered
+	# first; a one-shot armed later fires where its OWNER was registered.
+	bus11 = EventBus40()
+	c_own11, c_old11, c_new11 = (build_card40(cid, 'A') for cid in (
+		'TWIN_STRIKER', 'GRAVE_FIST', 'GRAVE_DREDGER'))
+	c_own11.reg_seq, c_old11.reg_seq, c_new11.reg_seq = 0, 1, 3
+	trace11 = []
+	bus11.subscribe_trigger('ev', c_own11, lambda p: trace11.append('own-1'),
+							specific=True)
+	bus11.subscribe_trigger('ev', c_own11, lambda p: trace11.append('own-2'),
+							specific=True)
+	bus11.subscribe_trigger('ev', c_old11, lambda p: trace11.append('old'))
+	bus11.subscribe_trigger('ev', c_new11, lambda p: trace11.append('armed'),
+							once=True)
+	bus11.fire('ev', {'card': c_own11})
+	assert trace11 == ['own-1', 'own-2', 'armed', 'old'], trace11
+	trace11.clear()
+	bus11.fire('ev', {'card': c_own11})
+	assert trace11 == ['own-1', 'own-2', 'old'], trace11
+
+	# 12) Real cards: a buried card's own deathrattle runs BEFORE the burial
+	# reactions whatever the registration order (BuryEffect raises onMeBuried,
+	# then onAnyCardBuried, then onFriendlyCardBuried).
+	for first12, second12 in (('LAST_GIFT', 'RELIC_CHAIN_BURIAL'),
+							  ('RELIC_CHAIN_BURIAL', 'LAST_GIFT')):
+		s12 = GameState40(hp_max=25)
+		setup_start_card_40(s12, Card40('START', 'N', is_start=True))
+		by_cid12 = {'LAST_GIFT': build_card40('LAST_GIFT', 'A'),
+					'RELIC_CHAIN_BURIAL': build_card40('RELIC_CHAIN_BURIAL', 'A')}
+		add_alive_40(s12, by_cid12['LAST_GIFT'], position='top')
+		add_alive_40(s12, build_card40('TWIN_STRIKER', 'A'), position='top')
+		register_card_triggers_40(s12, by_cid12[first12])
+		register_card_triggers_40(s12, by_cid12[second12])
+		trace12 = []
+		for e in s12.bus.listeners['any_buried']:
+			def wrap12(p, _o=e.handler, _c=e.card):
+				trace12.append(_c.cid)
+				return _o(p)
+			e.handler = wrap12
+		bury_card_40(s12, by_cid12['LAST_GIFT'],
+					 source=by_cid12['RELIC_CHAIN_BURIAL'])
+		assert trace12[0] == 'LAST_GIFT', (first12, trace12)
+		assert 'RELIC_CHAIN_BURIAL' in trace12, (first12, trace12)
+		assert len(check_invariants_40(s12)) == 0, check_invariants_40(s12)
+
+	# 13) RELIC_CURSE_HASTE (backlog A21): the +1 attack times is granted by
+	# onEnemyCurseCardRevealed, which CombatManager.TriggerRevealedCardEffect
+	# raises AFTER the curse's own OnMeRevealed — the burn that triggers it
+	# is not hasted. Permanent, granted again on every later reveal.
+	s13 = GameState40(hp_max=25)
+	setup_start_card_40(s13, Card40('START', 'N', is_start=True))
+	ju13 = build_card40(CURSE_TOKEN_CID, 'B')
+	ju13.enhance_total = 1
+	add_alive_40(s13, ju13, position='top')
+	register_card_triggers_40(s13, ju13)
+	s13.passive_flags = {'curse_haste': {'A': 1, 'B': 0}}
+	settle_revealed_to_bottom_40(s13, reveal_top_40(s13))
+	assert s13.hp['B'] == 24 and ju13.attack_times == 2, (s13.hp, ju13.attack_times)
+	shuffle_round_40(s13, _random.Random(13))  # the grant persists across rounds
+	settle_revealed_to_bottom_40(s13, reveal_top_40(s13))
+	assert s13.hp['B'] == 22 and ju13.attack_times == 3, (s13.hp, ju13.attack_times)
+	assert len(check_invariants_40(s13)) == 0, check_invariants_40(s13)
+
 	assert len(check_invariants_40(state)) == 0, check_invariants_40(state)
 	assert len(check_invariants_40(s9)) == 0, check_invariants_40(s9)
 	assert len(check_invariants_40(s9b)) == 0, check_invariants_40(s9b)
@@ -2161,6 +2857,8 @@ def selftest_triggers_40():
 	assert len(check_invariants_40(s11)) == 0, check_invariants_40(s11)
 	print('[sim4] selftest triggers 40 PASS: registry/predicates/anti-loop/'
 		  'depth-cap/one-shot/per-segment/no-per-round-gate all ok')
+	print('[sim4] selftest triggers step 4 PASS: dispatch order (A7), '
+		  'curse haste timing (A21)')
 
 
 # ---------------------------------------------------------------------------
@@ -2427,7 +3125,7 @@ _handler40('WOKEN_BLADE', on_revealed=_woken_blade_reveal,
 		   on_awaken=_woken_blade_awaken)
 
 
-# WAR_TRAINER 点眼的扎纸匠/开刃 (非生物, no attack): 强化2友方生物
+# WAR_TRAINER (creature since the 2026-12-15 card refresh, no attack container): 强化2友方生物
 def _war_trainer_reveal(state, card):
 	verb_enhance(state, card, 2, pred_creature, state.rng, faction=card.owner)
 
@@ -2477,9 +3175,13 @@ _handler40('RIFT', on_revealed=_rift_reveal)
 
 
 # REANIMATOR 百鬼夜行: 攻击;攻击力=本回合复活友方数
+# AttackResolverSource.Source.RevivedFriendlyThisRoundCount, carried by the
+# prefab since A22 (2026-12-16). The value is live and read BY the attack —
+# this round's friendly revive count at THIS reveal. (The sim used to attack
+# first and then store the count, hitting with the previous reveal's value.)
 def _reanimator_reveal(state, card):
+	card.resolved_atk = attack_now_40(state, card)
 	verb_attack(state, card)
-	verb_set_attack(state, card, state.revived_friendly_this_round[card.owner])
 
 
 _handler40('REANIMATOR', on_revealed=_reanimator_reveal)
@@ -2517,7 +3219,8 @@ def _final_escort_buried(state, card):
 	def do(_payload):
 		pool = [c for c in graveyard_cards(state)
 				if c.owner == card.owner and c.is_creature]
-		t = select_extreme_40(pool, lambda c: c.atk, state.rng)
+		t = select_extreme_40(pool, lambda c: attack_now_40(state, c),
+							  state.rng)
 		if t:
 			revive_card_40(state, t, source=card)
 	state.bus.subscribe_trigger('round_end', card, do, once=True)
@@ -2541,13 +3244,22 @@ _handler40('DEATHBED_PORTER', on_revealed=_deathbed_porter_reveal,
 		   on_buried=_deathbed_porter_buried)
 
 
-# NECROMANCER 招魂执事 (非生物): 复活1友方;苏醒:复活1友方
+# NECROMANCER 招魂执事 (非生物): 每回合一次,复活1友方;苏醒:复活1友方
+# Two ReviveEffect instances: only the reveal one is gated (oncePerRound 1);
+# the awaken one never is, and it shares no charge with the first (backlog
+# A8). Separate handler objects keep their chain-guard keys apart too.
 def _necromancer_reveal(state, card):
-	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner)
+	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner,
+				slot='revive 1 friendly')
+
+
+def _necromancer_awaken(state, card):
+	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner,
+				slot='awaken revive 1')
 
 
 _handler40('NECROMANCER', on_revealed=_necromancer_reveal,
-		   on_awaken=_necromancer_reveal)
+		   on_awaken=_necromancer_awaken)
 
 
 # AWAKENED_REAPER 勾魂人: 攻击;苏醒:埋葬1敌方
@@ -2618,7 +3330,7 @@ def _soul_trader_reveal(state, card):
 _handler40('SOUL_TRADER', on_revealed=_soul_trader_reveal)
 
 
-# REVIVE_SUMMONER 复活见证人 (非生物): 复活1友方;生成1信徒
+# REVIVE_SUMMONER (creature since the 2026-12-15 card refresh, no attack container): 复活1友方;生成1信徒
 def _revive_summoner_reveal(state, card):
 	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner)
 	verb_spawn_believer(state, card.owner, 1, source=card)
@@ -2650,11 +3362,12 @@ _handler40('RELIC_TALLY',
 		   passive_events=[('round_end', None, _relic_tally_round_end)])
 
 
-# GRAVE_GIANT 骸骨巨人: 攻击力=墓地友方数量;攻击
+# GRAVE_GIANT 招魂者: 攻击力=墓地友方数量;攻击 (AttackResolverSource term
+# GraveyardFriendlyCount). GetAttack() resolves live — for this attack and for
+# every other reader (attack_now_40) — and the carrier is buff-masked (backlog
+# A6): the value never enters the enhance ledger.
 def _grave_giant_reveal(state, card):
-	verb_set_attack(state, card,
-					sum(1 for c in graveyard_cards(state)
-						if c.owner == card.owner))
+	card.resolved_atk = attack_now_40(state, card)
 	verb_attack(state, card)
 
 
@@ -2716,10 +3429,16 @@ _handler40('UNDYING_WARRIOR', on_revealed=_undying_warrior_reveal,
 def _grave_robber_reveal(state, card):
 	pool = [c for c in graveyard_cards(state)
 			if c.owner == opp(card.owner) and not c.is_passive]
-	target = select_extreme_40(pool, lambda c: c.atk, state.rng)
+	# both reads go through GetAttack(): the strongest ENEMY is picked on the
+	# live attack (ReviveSortBy.MaxAttack) and the revived card is read live
+	target = select_extreme_40(pool, lambda c: attack_now_40(state, c),
+							   state.rng)
 	if target:
 		revive_card_40(state, target, source=card)
-		verb_set_attack(state, card, target.atk)
+		# GraveRobberEffect reads the revived card AFTER the awaken events
+		# (so awaken buffs are part of the hold), then the hold masks the
+		# card from every later grant.
+		verb_hold_attack_40(state, card, attack_now_40(state, target))
 	verb_attack(state, card)
 
 
@@ -2763,7 +3482,7 @@ def _flurry_reviver_reveal(state, card):
 _handler40('FLURRY_REVIVER', on_revealed=_flurry_reviver_reveal)
 
 
-# KINGSLAYER 火刑柱 (非生物): 埋葬1攻击力最高敌方;每回合一次,复活1友方
+# KINGSLAYER (creature since the 2026-12-15 card refresh, no attack container): 埋葬1攻击力最高敌方;每回合一次,复活1友方
 # The bury pool is the live zone only (a grave card is never re-buried). The
 # halves run in desc order, which is the engine's component order (Play probe
 # 2026-12-13: BURY then REVIVE).
@@ -2785,12 +3504,11 @@ def _curse_gardener_reveal(state, card):
 _handler40('CURSE_GARDENER', on_revealed=_curse_gardener_reveal)
 
 
-# MIMIC_BLADE 模仿犯: 攻击力=友方最高攻击力;攻击x2
+# MIMIC_BLADE 模仿者: 攻击力=友方最高攻击力;攻击x2 (AttackResolverSource term
+# FriendlyHighest, carrier excluded; no rng — HighestAttack is a plain max).
+# Live resolver, buff-masked (backlog A6).
 def _mimic_blade_reveal(state, card):
-	pool = faction_filter(deck_pool_40(state, card), card.owner)
-	best = select_extreme_40(pool, lambda c: c.atk, state.rng)
-	if best:
-		verb_set_attack(state, card, best.atk)
+	card.resolved_atk = attack_now_40(state, card)
 	verb_attack(state, card)  # attack_times = 2 from prefab
 
 
@@ -2799,7 +3517,7 @@ _handler40('MIMIC_BLADE', on_revealed=_mimic_blade_reveal)
 
 
 
-# RIFT_PRIEST 施洗者 (非生物): 生成2信徒;强化1友方生物
+# RIFT_PRIEST (creature since the 2026-12-15 card refresh, no attack container): 生成2信徒;强化1友方生物
 def _rift_priest_reveal(state, card):
 	verb_spawn_believer(state, card.owner, 2, source=card)
 	verb_enhance(state, card, 1, pred_creature, state.rng, faction=card.owner)
@@ -2808,12 +3526,14 @@ def _rift_priest_reveal(state, card):
 _handler40('RIFT_PRIEST', on_revealed=_rift_priest_reveal)
 
 
-# CURSE_EATER 吞蛊人: 攻击;攻击力=敌方诅咒攻击力
+# CURSE_EATER 人头人: 攻击;攻击力=敌方诅咒攻击力 (AttackResolverSource term
+# EnemyNegativeTotal). The resolver is read BY the attack — GetAttack() inside
+# AttackTimes — so the value is the enemy curse's attack at THIS reveal (the
+# sim used to attack first and then store the value, hitting with the one left
+# over from the previous reveal). Live resolver, buff-masked (backlog A6).
 def _curse_eater_reveal(state, card):
+	card.resolved_atk = attack_now_40(state, card)
 	verb_attack(state, card)
-	curses = [c for c in state.deck
-			  if c.cid == CURSE_TOKEN_CID and c.owner == opp(card.owner)]
-	verb_set_attack(state, card, curses[0].atk if curses else 0)
 
 
 _handler40('CURSE_EATER', on_revealed=_curse_eater_reveal)
@@ -2898,7 +3618,7 @@ def _rift_reviver_reveal(state, card):
 _handler40('RIFT_REVIVER', on_revealed=_rift_reviver_reveal)
 
 
-# WOKEN_HEX 咒茧 (非生物): 强化1敌方诅咒;苏醒:强化2敌方诅咒
+# WOKEN_HEX (creature with attack 0 since the 2026-12-15 card refresh, no attack container): 强化1敌方诅咒;苏醒:强化2敌方诅咒
 def _woken_hex_reveal(state, card):
 	verb_enhance_enemy_curse(state, card, 1)
 
@@ -2925,16 +3645,21 @@ _handler40('RELIC_ATTACK_BURIAL',
 		   passive_events=[('attack', None, _relic_attack_burial_event)])
 
 
-# CURSE_SUMMONER 走阴人 (非生物): 复活1友方;复活1敌方诅咒
+# CURSE_SUMMONER 走阴人 (非生物): 每回合一次,复活1友方;复活1敌方诅咒
+# Two ReviveEffect instances: only the friendly revive is gated (oncePerRound
+# 1); the enemy-curse revive never is (backlog A8 — the card-level gate used
+# to let the first revive spend the charge and fizzle the second).
 def _curse_summoner_reveal(state, card):
-	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner)
-	verb_revive(state, card, pred_curse, state.rng, faction=opp(card.owner))
+	verb_revive(state, card, lambda c: True, state.rng, faction=card.owner,
+				slot='revive 1 friend')
+	verb_revive(state, card, pred_curse, state.rng, faction=opp(card.owner),
+				slot='revive enemy curse')
 
 
 _handler40('CURSE_SUMMONER', on_revealed=_curse_summoner_reveal)
 
 
-# CURSE_THIRST_SHAMAN_4.0 噬咒萨满 (非生物):
+# CURSE_THIRST_SHAMAN_4.0 (creature since the 2026-12-15 card refresh, no attack container):
 # 敌方诅咒每有1攻击力:强化1友方生物
 # Large-n fast path (ledger-noted approximation): the literal loop is O(n)
 # full verb calls; for huge n the uniform per-point picks converge to a
@@ -2954,7 +3679,7 @@ def _curse_thirst_shaman_reveal(state, card):
 		return
 	creatures = [c for c in state.deck
 				 if c.owner == card.owner and c.is_creature
-				 and not c.is_passive]
+				 and not c.is_passive and not attack_masked_40(state, c)]
 	if not creatures:
 		return
 	base, rem = divmod(max(n, 0), len(creatures))
@@ -3023,7 +3748,8 @@ def _doom_herald_reveal(state, card):
 	verb_attack(state, card)
 	pool = [c for c in graveyard_cards(state)
 			if c.owner == opp(card.owner) and not c.is_passive]
-	target = select_extreme_40(pool, lambda c: c.atk, state.rng)
+	target = select_extreme_40(pool, lambda c: attack_now_40(state, c),
+							   state.rng)
 	if target:
 		revive_card_40(state, target, source=card)
 	verb_enhance_enemy_curse(state, card, 3)
@@ -3231,7 +3957,7 @@ def _duo_reviver_reveal(state, card):
 _handler40('DUO_REVIVER', on_revealed=_duo_reviver_reveal)
 
 
-# MASS_SACRIFICE 集体自焚 (非生物): 埋葬所有友方;每埋葬1友方,生成1信徒
+# MASS_SACRIFICE (creature since the 2026-12-15 card refresh, no attack container): 埋葬所有友方;每埋葬1友方,生成1信徒
 # One believer per card that actually moved (BuryEffect.lastSuccessfulBuryCount).
 def _mass_sacrifice_reveal(state, card):
 	buried = verb_bury_all_friendly_40(state, card)
@@ -3295,7 +4021,8 @@ _handler40('WEAPON_SPIRIT_4.0',
 def _relic_white_banner_round_start(state, card, _payload):
 	pool = [c for c in alive_cards(state)
 			if c.owner == card.owner and c.is_creature]
-	target = select_extreme_40(pool, lambda c: c.atk, state.rng)
+	target = select_extreme_40(pool, lambda c: attack_now_40(state, c),
+							   state.rng)
 	if target:
 		stage_to_top_40(state, target)
 
@@ -3321,11 +4048,18 @@ def register_card_triggers_40(state, card):
 	h = HANDLERS_40.get(card.cid)
 	if not h:
 		return False
+	if card.reg_seq < 0:
+		# Listener registration sequence (engine instantiation order, A7).
+		card.reg_seq = state.next_reg_seq
+		state.next_reg_seq += 1
+	# The card's own OnMeXxx entries are RaiseSpecific targets: they run
+	# before the cross-card listeners of the same engine moment, in component
+	# order (EventBus40._dispatch_order_40).
 	if h.get('on_revealed'):
 		state.bus.subscribe_trigger(
 			'revealed', card,
 			lambda p, c=card, f=h['on_revealed']: f(state, c),
-			pred=lambda p, c=card: p['card'] is c)
+			pred=lambda p, c=card: p['card'] is c, specific=True)
 	if h.get('on_buried'):
 		# ONE function object subscribed to TWO events: real burials fire
 		# 'any_buried' and deathrattle triggers fire 'me_buried'
@@ -3340,18 +4074,18 @@ def register_card_triggers_40(state, card):
 		buried_pred = lambda p, c=card: p['card'] is c
 		for timing in ('any_buried', 'me_buried'):
 			state.bus.subscribe_trigger(timing, card, buried_f,
-										pred=buried_pred)
+										pred=buried_pred, specific=True)
 	if h.get('on_awaken'):
 		state.bus.subscribe_trigger(
 			'awaken', card,
 			lambda p, c=card, f=h['on_awaken']: f(state, c),
-			pred=lambda p, c=card: p['card'] is c)
+			pred=lambda p, c=card: p['card'] is c, specific=True)
 	if h.get('on_enhanced'):
 		# 强化反应: fires when THIS card gets enhanced.
 		state.bus.subscribe_trigger(
 			'enhanced', card,
 			lambda p, c=card, f=h['on_enhanced']: f(state, c),
-			pred=lambda p, c=card: p['card'] is c)
+			pred=lambda p, c=card: p['card'] is c, specific=True)
 	if h.get('on_round_start'):
 		state.bus.subscribe_trigger(
 			'round_start', card,
@@ -3397,6 +4131,12 @@ def setup_combat_40(deck_a, deck_b, hp_max=None):
 	setup_start_card_40(state, Card40('START', 'N', is_start=True))
 	for card in list(deck_a) + list(deck_b):
 		add_alive_40(state, card, position='top')
+	# combinedDeckZone keeps the deck-list order above; the LISTENERS register
+	# in the engine's instantiation sequence (CombatManager.GatherDecks: side
+	# A, then side B; engine_instantiation_order_40 per side), because every
+	# Raise()-type event fires listeners newest-registered first (backlog A7).
+	for card in (engine_instantiation_order_40(list(deck_a))
+				 + engine_instantiation_order_40(list(deck_b))):
 		register_card_triggers_40(state, card)
 	_apply_passive_flags_40(state)
 	apply_static_passives_40(state)
@@ -3632,7 +4372,9 @@ class CombatStats:
 		if not p.get('self') and self.state.passive_flags.get(
 				'blood_pact', {}).get(attacker.owner, 0):
 			return
-		self.dmg[attacker.cid] = self.dmg[attacker.cid] + p['total']
+		# Backlog A4 (CombatPerCardStatsTracker.RecordDamage gets the HP the
+		# victim actually lost): overkill past 0 HP is not damage.
+		self.dmg[attacker.cid] = self.dmg[attacker.cid] + p['actual']
 		if p['total'] > self.max_attack:
 			self.max_attack = p['total']
 
@@ -4429,7 +5171,7 @@ def _card_feature_vec_40(cid, copies=1):
 		'is_creature': 1.0 if info['is_creature'] else 0.0,
 		'printed_attack': float(info['printed_attack'] or 0),
 		'segments': float(1 + (info['extra_attack_times'] or 0)),
-		'gate': 1.0 if REVIVE_ONCE_PER_ROUND.get(cid, 0) else 0.0,
+		'gate': 1.0 if any(REVIVE_COMPONENTS_40.get(cid, {}).values()) else 0.0,
 		'copies': float(copies),
 		'rarity_uncommon': 1.0 if info['rarity'] == '1_Uncommon' else 0.0,
 		'rarity_rare': 1.0 if info['rarity'] == '2_Rare' else 0.0,
