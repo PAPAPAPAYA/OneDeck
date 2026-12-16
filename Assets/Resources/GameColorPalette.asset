@@ -37,6 +37,7 @@ MonoBehaviour:
   resultPanelText: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   shopPanelBg: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
   cardShadow: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
+  settleDim: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
   cardFaceDim: {fileID: 11400000, guid: 26ce20a8085bc7e44a35331ef352fd51, type: 2}
   cardTextSoft: {fileID: 11400000, guid: 5e4eef3c417549e68ab5890dbf9c54f8, type: 2}
   slotRecess: {fileID: 11400000, guid: 2e7057f8a6dc41da9599f99984fcc01c, type: 2}

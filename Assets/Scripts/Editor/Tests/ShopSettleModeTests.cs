@@ -439,4 +439,48 @@ public class ShopSettleModeTests
 		}
 	}
 
+	[Test]
+	public void SpreadSlotX_CentersTheRowOnTheCapturedCamera()
+	{
+		const float centerX = 3.4f;
+		const float pitch = 2.9f;
+		Assert.AreEqual(centerX, ShopSettleMode.SpreadSlotX(0, 1, centerX, pitch), 0.0001f,
+			"a single card sits on the captured camera centre");
+		Assert.AreEqual(centerX - pitch * 0.5f, ShopSettleMode.SpreadSlotX(0, 2, centerX, pitch), 0.0001f,
+			"two cards straddle the centre");
+		Assert.AreEqual(centerX + pitch * 0.5f, ShopSettleMode.SpreadSlotX(1, 2, centerX, pitch), 0.0001f,
+			"two cards straddle the centre");
+		Assert.AreEqual(centerX, ShopSettleMode.SpreadSlotX(1, 3, centerX, pitch), 0.0001f,
+			"an odd row centres its middle card");
+		Assert.AreEqual(pitch,
+			ShopSettleMode.SpreadSlotX(2, 3, centerX, pitch) - ShopSettleMode.SpreadSlotX(1, 3, centerX, pitch),
+			0.0001f, "every pair uses the fixed spread pitch");
+		Assert.AreEqual(centerX - pitch, ShopSettleMode.SpreadSlotX(0, 3, centerX, pitch), 0.0001f);
+	}
+
+	[Test]
+	public void DimRect_CoversTheLiveViewport_AtRestScrolledAndWideAspect()
+	{
+		Rect rest = ShopSettleMode.DimRect(Vector3.zero, 6.06f, 16f / 9f);
+		Assert.AreEqual(0f, rest.center.x, 0.0001f);
+		Assert.AreEqual(0f, rest.center.y, 0.0001f);
+		Assert.AreEqual(2f * 6.06f * 16f / 9f, rest.width, 0.001f, "width = 2 * ortho * aspect");
+		Assert.AreEqual(12.12f, rest.height, 0.001f, "height = 2 * ortho");
+		Assert.AreEqual(-6.06f, rest.yMin, 0.001f);
+		Assert.AreEqual(6.06f, rest.yMax, 0.001f);
+
+		Vector3 scrolledCentre = new Vector3(2.4f, -3.7f, 0f);
+		Rect scrolled = ShopSettleMode.DimRect(scrolledCentre, 6.06f, 16f / 9f);
+		Assert.AreEqual(scrolledCentre.x, scrolled.center.x, 0.0001f, "the quad follows the scrolled camera x");
+		Assert.AreEqual(scrolledCentre.y, scrolled.center.y, 0.0001f, "the quad follows the scrolled camera y");
+		Assert.AreEqual(rest.width, scrolled.width, 0.001f);
+		Assert.AreEqual(rest.height, scrolled.height, 0.001f);
+		Assert.Less(scrolled.yMin, rest.yMin, "the scrolled-in area stays covered");
+
+		Rect wide = ShopSettleMode.DimRect(scrolledCentre, 6.06f, 21f / 9f);
+		Assert.AreEqual(2f * 6.06f * 21f / 9f, wide.width, 0.001f, "a wider aspect widens the quad");
+		Assert.AreEqual(wide.width, wide.height * 21f / 9f, 0.001f);
+		Assert.Less(wide.xMin, scrolled.xMin, "the full wider viewport is covered");
+		Assert.AreEqual(scrolled.yMin, wide.yMin, 0.001f, "aspect does not change the vertical bounds");
+	}
 }

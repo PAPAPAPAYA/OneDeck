@@ -32,7 +32,7 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 | `GreyWhite 2` | #BFBCB5 | `hpBarPlayer`, `hpNormalEnemy`, `cardFaceDim`, `hpPlateInkEnemy`, `hpPlateNameEnemy` |
 | `Cream` | #D9D5CA | `opponentTextColor` |
 | `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterShadow`, `resultPanelBg`, `resultChartInk` |
-| `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `cardShadow`, `chipBg`, `hpPlateShadow` |
+| `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `cardShadow`, `chipBg`, `hpPlateShadow`, `settleDim` |
 | `Red 1` | #A81D27 | `opponentCardColor`, `hpPlateFaceEnemy` |
 | `Red 2` | #801424 | `hpBarEnemy`, `hpLow` |
 | `Red` | #FF0000 | `damage` |

@@ -57,6 +57,7 @@ public class GameColorPalette : ScriptableObject
 
 	[Header("UI Kit / Physical UI")]
 	public ColorSO cardShadow;	// hard shadow under lifted physical faces — --shadow-c
+	public ColorSO settleDim;	// settle reveal full-viewport dim — shares Navy Alpha
 	public ColorSO cardFaceDim;	// disabled face — --face-dim
 	public ColorSO cardTextSoft;	// secondary card text — --ink-soft
 	public ColorSO slotRecess;	// recessed empty deck slot — --recess
@@ -118,6 +119,7 @@ public class GameColorPalette : ScriptableObject
 	// UI kit / physical UI colors ("UI Kit / Physical UI" group) — card template
 	// v2 zones and the physical interaction tokens from docs/demo/UIKitDemo.html.
 	public static Color CardShadowColor => Me != null && Me.cardShadow != null ? Me.cardShadow.value : Color.white;
+	public static Color SettleDimColor => Me != null && Me.settleDim != null ? Me.settleDim.value : Color.white;
 	public static Color CardFaceDimColor => Me != null && Me.cardFaceDim != null ? Me.cardFaceDim.value : Color.white;
 	public static Color CardTextSoftColor => Me != null && Me.cardTextSoft != null ? Me.cardTextSoft.value : Color.white;
 	public static Color SlotRecessColor => Me != null && Me.slotRecess != null ? Me.slotRecess.value : Color.white;

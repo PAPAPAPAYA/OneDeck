@@ -8,16 +8,18 @@ using UnityEngine;
 
 /// <summary>
 /// The shop's SETTLE MODE (S1): a run-end landing suppresses the shelf and walks the stored
-/// MetaSettleSession — one row of card-back packs per pick -> 选择 -> the claimed cards fly onto
-/// the pack row inside the panel -> flip each card -> the borrowed top-left button (下一卡包 /
-/// 开始新局) walks to the next pick or exits -> ResetRunForNewRun() -> the shelf regenerates for
-/// the new run in the SAME visit.
+/// MetaSettleSession — one row of card-back packs per pick -> 选择 -> the claimed cards fly to a
+/// row centered on the live viewport, over a momentary full-viewport dim -> flip each card -> the
+/// borrowed top-left button (下一卡包 / 开始新局) walks to the next pick or exits ->
+/// ResetRunForNewRun() -> the shelf regenerates for the new run in the SAME visit.
 ///
 /// The stage is LEFT-COLUMN page content: stage root at (playerDeckPos.x, ContentTopY), column
 /// sharing both edges of the Shop/Deck panels — LV chip + XP bar row, then the 卡包 panel, then
-/// the pinned 卡组 panel. No page dim. The pool check (R16) decides at Activate whether the pack
-/// panel shows at all; a no-pack / graduated run-end lands directly in the LV-row-only layout
-/// with the top-left button lit as 开始新局. The top-left button is BORROWED for the whole mode
+/// the pinned 卡组 panel. The persistent page has no dim; only the reveal window dims the world
+/// while the authored chrome, the spread and an enlarged card preview stay bright. The pool check
+/// (R16) decides at Activate whether the pack panel shows at all; a no-pack / graduated run-end
+/// lands directly in the LV-row-only layout with the top-left button lit as 开始新局. The
+/// top-left button is BORROWED for the whole mode
 /// (disabled, still reading 离开商店, during pick/reveal); Exit restores the authored label,
 /// action and enabled state via ShopChrome.BindDefaultLeaveShopAction.
 ///
@@ -52,6 +54,12 @@ public class ShopSettleMode : MonoBehaviour
 	public static bool Active { get; private set; }
 
 	/// <summary>
+	/// True from a reveal dim fade-in start until its fade-out completes or the mode cleans up.
+	/// ShopUXManager's wheel gate reads this so reveal geometry cannot slide with the camera.
+	/// </summary>
+	public static bool RevealDimVisible => Me != null && Me._revealDimVisible;
+
+	/// <summary>
 	/// Left-column stage layout, stage-local Y measured DOWN from the stage root. Play-tunable:
 	/// the values are read on every build, so an Inspector edit applies on the next settle visit.
 	/// </summary>
@@ -76,6 +84,9 @@ public class ShopSettleMode : MonoBehaviour
 		public float labelHeight = 0.62f;
 		public float labelFontSize = 4.0f;
 		public float spreadScaleFactor = 1.0f;
+		public float spreadPitch = 2.9f;
+		public float dimFadeIn = 0.2f;
+		public float dimFadeOut = 0.25f;
 		public float deckGap = 0.37f;
 		public float hiddenDeckGap = 0.37f;
 		public float xpSegmentDur = 0.35f;
@@ -89,10 +100,11 @@ public class ShopSettleMode : MonoBehaviour
 
 	public Layout layout = new Layout();
 
-	// Stage z ladder (camera looks +z: smaller z = nearer): panel < label < packs < spread.
+	// Stage z ladder (camera looks +z: smaller z = nearer; far -> near): panel < packs < label < dim < spread.
 	private const float PanelZ = -0.22f;
 	private const float LabelZ = -0.32f;
 	private const float PackZ = -0.3f;
+	private const float DimZ = -0.35f;
 	private const float SpreadZ = -0.4f;
 
 	private const string StartNewRunText = "开始新局";
@@ -105,6 +117,9 @@ public class ShopSettleMode : MonoBehaviour
 	private Vector3 _sz = Vector3.one * 0.8f;
 
 	private Transform _stage;
+	private SpriteRenderer _dim;
+	private Tween _dimFade;
+	private bool _revealDimVisible;
 	private TextMeshPro _header;
 	private SpriteRenderer _packPanel;
 	private HudChip _lvChip;
@@ -528,6 +543,20 @@ public class ShopSettleMode : MonoBehaviour
 		return xOffset + ShopSectionPanels.FaceHalfWidthFactor * faceScale + sidePadding;
 	}
 
+	/// <summary>Centre-aligned reveal row: fixed spread pitch, independent of the squeezed pack row.</summary>
+	public static float SpreadSlotX(int index, int count, float centerX, float pitch)
+	{
+		return centerX + (index - (count - 1) * 0.5f) * pitch;
+	}
+
+	/// <summary>Full-viewport world rect from the live camera at claim: centre, half-height, aspect.</summary>
+	public static Rect DimRect(Vector3 center, float orthographicSize, float aspect)
+	{
+		float halfWidth = orthographicSize * aspect;
+		return new Rect(center.x - halfWidth, center.y - orthographicSize, halfWidth * 2f,
+			orthographicSize * 2f);
+	}
+
 	/// <summary>
 	/// Fly-away point for the flipped spread: the options button's live pinned world position
 	/// when chrome exists, else the legacy viewport corner, else the headless constant. The
@@ -692,6 +721,9 @@ public class ShopSettleMode : MonoBehaviour
 
 	private void BuildStage()
 	{
+		KillRevealDimFade();
+		_dim = null;
+		_revealDimVisible = false;
 		if (_stage != null) Destroy(_stage.gameObject);
 		var root = new GameObject("ShopSettleStage");
 		_stage = root.transform;
@@ -976,18 +1008,32 @@ public class ShopSettleMode : MonoBehaviour
 		RevealClaimed(claimed, offer, from);
 	}
 
-	// The spread lands ON the pack row's slots (R9): same fitted pitch, same stage-local centre.
+	// VISUAL-FIX(2026-12-16): the settle reveal spread landed back on the squeezed pack row inside
+	//   the left column and the world stayed undimmed, so there was no screen-centered reveal.
+	//   Cause:    RevealClaimed reused the pack row's fitted pitch and never read the live camera;
+	//             the 12-14 left-column rework also removed the earlier page dim.
+	//   Affects:  ShopSettleMode.RevealClaimed / ShowRevealDim / FlySpreadAway; ShopUXManager's
+	//             wheel gate (reveal-only lock)
+	//   Regress:  Play: pick a pack at rest and after scrolling the deck view down — the dim
+	//             covers the full viewport, the cards land centered, the wheel holds until fade-out
+	//             completes, deck-card enlarge still works, and a no-pack run-end has no dim.
 	private void RevealClaimed(List<string> claimed, MetaOffer offer, Vector3 from)
 	{
 		int n = claimed != null ? claimed.Count : 0;
 		if (n == 0) { RenderPick(); return; }
+		Camera cam = Camera.main;
+		Vector3 center = cam != null
+			? cam.transform.position
+			: _stage.position + new Vector3(0f, layout.packRel, 0f);
+		float orthographicSize = cam != null ? cam.orthographicSize : 1f;
+		float aspect = cam != null ? cam.aspect : 1f;
 		float spreadScale = _sz.x * layout.spreadScaleFactor;
 		_spreadTotal = 0;
 		_flipped = 0;
 		for (int i = 0; i < n; i++)
 		{
-			Vector3 slot = new Vector3((i - (n - 1) * 0.5f) * _rowPitch, layout.packRel, SpreadZ)
-				+ _stage.position;
+			Vector3 slot = new Vector3(SpreadSlotX(i, n, center.x, layout.spreadPitch), center.y,
+				_stage.position.z + SpreadZ);
 			bool spawned = offer != null && offer.Kind == MetaOfferKind.Meta
 				? SpawnTile(claimed[i], slot, spreadScale, i)
 				: SpawnCard(claimed[i], slot, spreadScale, from, i);
@@ -995,6 +1041,75 @@ public class ShopSettleMode : MonoBehaviour
 		}
 		// Nothing could be spawned (headless / unwired prefab): never strand the walk.
 		if (_spreadTotal == 0) { RenderPick(); return; }
+		ShowRevealDim(center, orthographicSize, aspect);
+	}
+
+	private void ShowRevealDim(Vector3 center, float orthographicSize, float aspect)
+	{
+		KillRevealDimFade();
+		if (_dim == null)
+		{
+			var go = new GameObject("SettleRevealDim");
+			go.transform.SetParent(_stage, false);
+			_dim = go.AddComponent<SpriteRenderer>();
+			_dim.sprite = UnitSprite();
+		}
+		Rect rect = DimRect(center, orthographicSize, aspect);
+		_dim.transform.localPosition = new Vector3(rect.center.x - _stage.position.x,
+			rect.center.y - _stage.position.y, DimZ);
+		_dim.transform.localScale = new Vector3(rect.width, rect.height, 1f);
+		Color full = GameColorPalette.SettleDimColor;
+		Color start = full;
+		start.a = 0f;
+		_dim.color = start;
+		_revealDimVisible = true;
+		_dimFade = DOTween.To(() => _dim.color, color =>
+		{
+			if (_dim != null) _dim.color = color;
+		}, full, Mathf.Max(0f, layout.dimFadeIn)).SetEase(Ease.Linear);
+	}
+
+	private void FadeRevealDimOut()
+	{
+		KillRevealDimFade();
+		if (_dim == null) { _revealDimVisible = false; return; }
+		Color target = _dim.color;
+		target.a = 0f;
+		if (layout.dimFadeOut <= 0f || _dim.color.a <= 0f)
+		{
+			_dim.color = target;
+			_revealDimVisible = false;
+			return;
+		}
+		_dimFade = DOTween.To(() => _dim.color, color =>
+		{
+			if (_dim != null) _dim.color = color;
+		}, target, layout.dimFadeOut).SetEase(Ease.Linear).OnComplete(() =>
+		{
+			if (_dim != null) _dim.color = target;
+			_dimFade = null;
+			_revealDimVisible = false;
+		});
+	}
+
+	private void KillRevealDimFade()
+	{
+		if (_dimFade == null) return;
+		_dimFade.Kill();
+		_dimFade = null;
+	}
+
+	private void ClearRevealDim(bool dropReference)
+	{
+		KillRevealDimFade();
+		if (_dim != null)
+		{
+			Color color = _dim.color;
+			color.a = 0f;
+			_dim.color = color;
+		}
+		_revealDimVisible = false;
+		if (dropReference) _dim = null;
 	}
 
 	private bool SpawnCard(string typeID, Vector3 slot, float spreadScale, Vector3 from, int index)
@@ -1102,6 +1217,7 @@ public class ShopSettleMode : MonoBehaviour
 	/// </summary>
 	private void FlySpreadAway()
 	{
+		FadeRevealDimOut();
 		// VISUAL-FIX(2026-12-16): flipped settle cards vanished at a hardcoded point below/left
 		//   of the pinned ❚❚ button instead of flying onto it.
 		//   Cause:    E2b hardcoded a viewport corner (0.94, 0.9); HudViewportPin moves the
@@ -1185,6 +1301,7 @@ public class ShopSettleMode : MonoBehaviour
 		StopEntryAnimation();
 		ClearPacks();
 		ClearSpread();
+		ClearRevealDim(true);
 		if (_stage != null) Destroy(_stage.gameObject);
 		_stage = null;
 		ReleaseGate();
@@ -1295,6 +1412,7 @@ public class ShopSettleMode : MonoBehaviour
 		ShopUXManager.SettleDeckPanelTopY = null;
 		// DOVirtual outlives the component: a pending delayed Exit must not fire after disable.
 		_exitScheduled = false;
+		ClearRevealDim(false);
 	}
 
 	private void ReleaseGate()

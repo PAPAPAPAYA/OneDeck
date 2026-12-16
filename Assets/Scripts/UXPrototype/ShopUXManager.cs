@@ -1026,6 +1026,16 @@ public class ShopUXManager : MonoBehaviour
 		// combat yanked the camera back toward the shop clamp range (plan §4 arbitration).
 		if (PhaseTransitionDriver.IsTransitioning)
 			return 0f;
+		// VISUAL-FIX(2026-12-16): the settle reveal dim and centered spread were placed from the
+		//   live camera captured at claim, so a wheel mid-reveal slid them off that viewport.
+		//   Cause:    ApplyScrollDelta had no settle-reveal guard; the dim is world-space geometry
+		//             built for the captured viewport and the spread slots do not follow scroll.
+		//   Affects:  ShopUXManager.ApplyScrollDelta; ShopSettleMode.RevealDimVisible
+		//   Regress:  Play: pick a pack then wheel — the camera holds until fade-out completes (or
+		//             Exit / OnDisable), then wheel works again; deck-card enlarge stays available
+		//             during the reveal (this lock must not hold ShopInputGate).
+		if (ShopSettleMode.RevealDimVisible)
+			return 0f;
 		if (_phaseManager != null && _phaseManager.currentGamePhaseRef != null
 			&& _phaseManager.currentGamePhaseRef.Value() != EnumStorage.GamePhase.Shop)
 			return 0f;
