@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
-using DefaultNamespace.Managers;
 
 public static class CardTypeIDValidator
 {
@@ -40,18 +39,19 @@ public static class CardTypeIDValidator
 		{
 			hasIssue = true;
 			string paths = string.Join(", ", kvp.Value);
-			TestManager.LogWarning($"[CardTypeIDValidator] Duplicate cardTypeID \"{kvp.Key}\" found in: {paths}",
+			// Editor diagnostics must stay visible regardless of TestManager's runtime log switches.
+			Debug.LogWarning($"[CardTypeIDValidator] Duplicate cardTypeID \"{kvp.Key}\" found in: {paths}",
 				AssetDatabase.LoadAssetAtPath<Object>(kvp.Value[0]));
 		}
 
 		foreach (string path in emptyIdPaths)
 		{
 			hasIssue = true;
-			TestManager.LogWarning($"[CardTypeIDValidator] Empty cardTypeID in: {path}",
-				AssetDatabase.LoadAssetAtPath<Object>(path)); 
+			Debug.LogWarning($"[CardTypeIDValidator] Empty cardTypeID in: {path}",
+				AssetDatabase.LoadAssetAtPath<Object>(path));
 		}
 
-			if (!hasIssue)
-				TestManager.Log("[CardTypeIDValidator] All cardTypeIDs are valid. No duplicates or empty IDs found."); 
+		if (!hasIssue)
+			Debug.Log("[CardTypeIDValidator] All cardTypeIDs are valid. No duplicates or empty IDs found.");
 	}
 }

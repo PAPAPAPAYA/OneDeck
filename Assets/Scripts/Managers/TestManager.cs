@@ -125,7 +125,7 @@ namespace DefaultNamespace.Managers
 		[Tooltip("Log visual/deck sync messages from CombatUXManager and CardPhysObjScript.")]
 		public bool logVisualSync = false;
 
-		[Tooltip("Log editor tool messages from EnemyDeckRecorder and CardTypeIDValidator.")]
+		[Tooltip("Log editor tool messages from EnemyDeckRecorder. CardTypeIDValidator's validation output always logs directly.")]
 		public bool logEditorTools = false;
 
 		[Tooltip("Log TestManager internal messages.")]
