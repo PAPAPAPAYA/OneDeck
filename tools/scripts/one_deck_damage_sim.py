@@ -371,6 +371,135 @@ REVIVE_COMPONENTS_40, ATTACK_RESOLVER_CARDS_40 = _load_component_facts_40()
 TRIGGER_ORDER_40 = _load_trigger_order_40()
 
 
+# Effect containers are the independent trigger units in Unity.  The old sim
+# registered one handler per card and counted "reveals"; this table records how
+# many prefab listeners actually reach an effect container for each card/event.
+_AG_EVENT_META_GUID_RE_40 = re.compile(r'^guid: ([0-9a-f]{32})\s*$', re.M)
+_AG_SCRIPT_RE_40 = re.compile(
+	r'^  m_Script: \{fileID: \d+, guid: ([0-9a-f]{32})', re.M)
+_AG_EVENT_RE_40 = re.compile(
+	r'^  event: \{fileID: 11400000, guid: ([0-9a-f]{32}), type: 2\}', re.M)
+_AG_TARGET_RE_40 = re.compile(
+	r'^\s+- m_Target: \{fileID: (-?\d+)\}', re.M)
+_AG_COST_RE_40 = re.compile(
+	r'^  checkCostEvent:\n(.*?)^  effectEvent:', re.M | re.S)
+_AG_GATE_RE_40 = re.compile(r'^  gateSource: \{fileID: (-?\d+)\}', re.M)
+_AG_BATCH_RE_40 = re.compile(r'^  batchContextSource: (-?\d+)', re.M)
+
+
+def _load_container_wiring_40():
+	"""Read GameEventListener → CostNEffectContainer wiring from prefabs.
+
+	The returned map is per cid:
+		{event stem: [container record, ...]}
+	A record keeps the cost/gate fields needed to decide whether a container
+	actually opens.  Token prefabs are included because they are trigger effects
+	too, even though they are not in CARD_POOL_40.
+	"""
+	root = _repo_root_40()
+	event_root = os.path.join(root, 'Assets', 'SORefs', 'GameEvents')
+	event_by_guid = {}
+	for dirpath, _dirnames, filenames in os.walk(event_root):
+		for fname in filenames:
+			if not fname.endswith('.asset.meta'):
+				continue
+			with open(os.path.join(dirpath, fname), 'r', encoding='utf-8',
+					  errors='ignore') as f:
+				m = _AG_EVENT_META_GUID_RE_40.search(f.read())
+			if m:
+				event_by_guid[m.group(1)] = fname[:-len('.asset.meta')]
+	card_guid = 'f47b4b127fc943869d9dbca8f00704e8'
+	listener_guid = '3cc6290dc6e64dadb7d801d93a3ba7a2'
+	container_guid = 'a21da06ba55646f29c59d9dbf90834b3'
+	paths = []
+	for rarity_dir in TRIAL_RARITY_DIRS:
+		full_dir = os.path.join(root, 'Assets', 'Prefabs', 'Cards', '4.0',
+								rarity_dir)
+		if os.path.isdir(full_dir):
+			paths.extend(os.path.join(full_dir, n) for n in sorted(os.listdir(full_dir))
+						 if n.endswith('.prefab'))
+	token_dir = os.path.join(root, 'Assets', 'Prefabs', 'Cards',
+							   '3.0 no cost (current)', '_DONT INCLUDE', 'Token')
+	for token in ('JU_ON.prefab', 'RIFT.prefab'):
+		path = os.path.join(token_dir, token)
+		if os.path.isfile(path):
+			paths.append(path)
+	wiring = {}
+	for path in paths:
+		with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+			text = f.read()
+		marks = list(_BLOCK_HEAD_RE_40.finditer(text))
+		blocks = {}
+		for i, m in enumerate(marks):
+			body = text[m.end():(marks[i + 1].start()
+								 if i + 1 < len(marks) else len(text))]
+			blocks[m.group(2)] = (m.group(1), body)
+		scripts, cid = {}, None
+		for anchor, (typ, body) in blocks.items():
+			if typ != '114':
+				continue
+			sm = _AG_SCRIPT_RE_40.search(body)
+			if not sm:
+				continue
+			scripts[anchor] = sm.group(1)
+			if sm.group(1) == card_guid:
+				cm = _CID_RE.search(body)
+				if cm:
+					cid = cm.group(1)
+		if cid is None or cid == 'SYSTEM_INCREASE_UPGRADE_CAP':
+			continue
+		event_by_container = {}
+		for anchor, (typ, body) in blocks.items():
+			if scripts.get(anchor) != listener_guid:
+				continue
+			em = _AG_EVENT_RE_40.search(body)
+			if not em:
+				raise ValueError(f'[sim4] {os.path.basename(path)}: listener '
+								 'without event reference')
+			ev = event_by_guid.get(em.group(1))
+			if not ev:
+				raise ValueError(f'[sim4] {os.path.basename(path)}: unknown '
+								 f'event guid {em.group(1)}')
+			response = body.split('  response:', 1)[1]
+			targets = _AG_TARGET_RE_40.findall(response)
+			for target in targets:
+				if target in event_by_container:
+					raise ValueError(f'[sim4] {cid}: container {target} has '
+									 'more than one listener target')
+				event_by_container[target] = ev
+		by_event = {}
+		for anchor, (typ, body) in blocks.items():
+			if scripts.get(anchor) != container_guid:
+				continue
+			ev = event_by_container.get(anchor)
+			if not ev:
+				raise ValueError(f'[sim4] {cid}: effect container {anchor} has '
+								 'no listener')
+			cost_match = _AG_COST_RE_40.search(body)
+			costs = (re.findall(r'm_MethodName: (\w+)', cost_match.group(1))
+					 if cost_match else [])
+			gate_match = _AG_GATE_RE_40.search(body)
+			batch_match = _AG_BATCH_RE_40.search(body)
+			record = {
+				'event': ev,
+				'cost_checks': costs,
+				'gate_source': int(gate_match.group(1)) if gate_match else 0,
+				'batch_context_source': (int(batch_match.group(1))
+										 if batch_match else 0),
+			}
+			by_event.setdefault(ev, []).append(record)
+		wiring[cid] = by_event
+	return wiring
+
+
+CONTAINER_WIRING_40 = _load_container_wiring_40()
+for _cid, _by_event in CONTAINER_WIRING_40.items():
+	if _cid in CARD_POOL_40:
+		CARD_POOL_40[_cid]['containers_by_event'] = {
+			ev: len(records) for ev, records in _by_event.items()
+		}
+
+
 def engine_instantiation_order_40(cards):
 	"""One side's listener registration order (CombatManager.InstantiateDeckSide
 	+ CardTriggerOrderManager.BuildInstantiationOrder): unconfigured cards in
@@ -778,6 +907,11 @@ class GameState40:
 		# Listener registration sequence: cards register in the engine's
 		# instantiation order (register_card_triggers_40, backlog A7).
 		self.next_reg_seq = 0
+		# One entry per CostNEffectContainer invocation that passed its cost
+		# check and chain guard (including effects that later fizzle).
+		self.trigger_counts = Counter()
+		self.trigger_counts_by_round = Counter()
+		self.trigger_event_counts = Counter()
 
 	def _trip(self, reason):
 		if self.divergence is None:
@@ -1151,6 +1285,7 @@ def shuffle_round_40(state, rng):
 		state.friendly_buried_by_this_round[side] = 0
 		state.revived_friendly_this_round[side] = 0
 	state.bus.fire('round_start', {'round': state.round_num})
+	state.bus.fire('after_shuffle', {'round': state.round_num})
 
 
 def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
@@ -2588,6 +2723,9 @@ def selftest_triggers_40():
 	s9.bus.subscribe('root_a9', root_attack9)
 	s9.bus.fire('root_a9', {})
 	assert len(believers9) == 2, f'per-segment believers: {len(believers9)}'
+	assert s9.bus.fired['attack'] == 2, f'attack segments: {dict(s9.bus.fired)}'
+	assert s9.trigger_counts[('RELIC_HIVE', 'A')] == 2, \
+		f'A9 reaction containers: {dict(s9.trigger_counts)}'
 
 	# 9b) RELIC_ATTACK_HEX: the enemy curse gains +1 per segment (total +2).
 	s9b = GameState40(hp_max=25)
@@ -2606,6 +2744,9 @@ def selftest_triggers_40():
 	curses_b = [c for c in s9b.deck if c.cid == CURSE_TOKEN_CID]
 	assert len(curses_b) == 1 and curses_b[0].enhance_total == 2, \
 		f'per-segment curse boost: {[c.enhance_total for c in curses_b]}'
+	assert s9b.bus.fired['attack'] == 2, f'attack segments: {dict(s9b.bus.fired)}'
+	assert s9b.trigger_counts[('RELIC_ATTACK_HEX', 'A')] == 2, \
+		f'A9 reaction containers: {dict(s9b.trigger_counts)}'
 
 	# 9c) RELIC_ATTACK_BURIAL: one deck-top burial per segment (total 2).
 	s9c = GameState40(hp_max=25)
@@ -2627,6 +2768,9 @@ def selftest_triggers_40():
 	s9c.bus.fire('root_a9c', {})
 	assert buried9c == [fodder9c[1], fodder9c[0]], \
 		f'per-segment burials: {[c.cid for c in buried9c]}'
+	assert s9c.bus.fired['attack'] == 2, f'attack segments: {dict(s9c.bus.fired)}'
+	assert s9c.trigger_counts[('RELIC_ATTACK_BURIAL', 'A')] == 2, \
+		f'A9 reaction containers: {dict(s9c.trigger_counts)}'
 
 	# 9d) Self-attacks also raise the friendly-attack event (user ruling 2026-12-15):
 	# JU_ON's own burn is an attack segment for the attack-reactive relics.
@@ -3217,6 +3361,7 @@ def _final_escort_reveal(state, card):
 def _final_escort_buried(state, card):
 	# Nested trigger: arm a one-shot round_end listener.
 	def do(_payload):
+		_record_trigger_containers_40(state, card, 'BeforeStartCardReveal')
 		pool = [c for c in graveyard_cards(state)
 				if c.owner == card.owner and c.is_creature]
 		t = select_extreme_40(pool, lambda c: attack_now_40(state, c),
@@ -3773,7 +3918,7 @@ _handler40('HEXBLADE', on_revealed=_hexblade_reveal)
 
 # RELIC_CURSE_GRAVE 勾魂簿 被动: 敌方诅咒揭晓时,埋葬1敌方
 def _relic_curse_grave_event(state, card, payload):
-	if payload['card'].cid == CURSE_TOKEN_CID 			and payload['card'].owner == opp(card.owner):
+	if payload['card'].cid == CURSE_TOKEN_CID and payload['card'].owner == opp(card.owner):
 		verb_bury_targets(state, card, lambda c: True, state.rng,
 						  faction=opp(card.owner))
 
@@ -3784,7 +3929,7 @@ _handler40('RELIC_CURSE_GRAVE',
 
 # RELIC_CURSE_REVIVAL 耳语唤尸 被动: 敌方诅咒揭晓时,复活1友方
 def _relic_curse_revival_event(state, card, payload):
-	if payload['card'].cid == CURSE_TOKEN_CID 			and payload['card'].owner == opp(card.owner):
+	if payload['card'].cid == CURSE_TOKEN_CID and payload['card'].owner == opp(card.owner):
 		verb_revive(state, card, lambda c: True, state.rng,
 					faction=card.owner)
 
@@ -4032,6 +4177,76 @@ _handler40('RELIC_WHITE_BANNER',
 							_relic_white_banner_round_start)])
 
 
+def _container_cost_open_40(state, card, record):
+	"""Whether a CostNEffectContainer with this wiring passes its cost check."""
+	for check in record['cost_checks']:
+		if check == 'CheckCost_HasOwnCardOfType':
+			if not _believer_pool(state, card.owner):
+				return False
+		elif check == 'CheckCost_ReviveGateOpen':
+			if not revive_gate_open(state, card):
+				return False
+		else:
+			raise ValueError(f'[sim4] unmodelled trigger cost: {check}')
+	if record['gate_source'] and not revive_gate_open(state, card):
+		return False
+	return True
+
+
+def _record_trigger_containers_40(state, card, event):
+	"""Book each opened CostNEffectContainer for the current combat/round."""
+	records = CONTAINER_WIRING_40.get(card.cid, {}).get(event, ())
+	n = sum(1 for record in records
+			if _container_cost_open_40(state, card, record))
+	if not n:
+		return
+	state.trigger_counts[(card.cid, card.owner)] += n
+	state.trigger_counts_by_round[(card.cid, card.owner,
+								   state.round_num)] += n
+	state.trigger_event_counts[(card.cid, card.owner, event)] += n
+
+
+def _run_counted_trigger_40(state, card, event, handler, *args):
+	_record_trigger_containers_40(state, card, event)
+	return handler(*args)
+
+
+def _passive_trigger_allowed_40(card, timing, payload):
+	"""Listener-side conditions that the sim checks inside passive handlers."""
+	cid = card.cid
+	if timing == 'attack':
+		if payload.get('self') and not SELF_ATTACK_COUNTS_AS_FRIENDLY_40:
+			return False
+		return payload['attacker'].owner == card.owner
+	if timing == 'any_buried':
+		card_owner_matches = payload['card'].owner == card.owner
+		if cid == 'DEATHBED_GRANT':
+			return card_owner_matches and payload['card'].is_creature
+		return card_owner_matches
+	if timing == 'awaken':
+		return payload['card'].owner == card.owner
+	if timing == 'enhanced':
+		return payload['card'].owner == card.owner
+	if timing == 'revealed':
+		return (payload['card'].cid == CURSE_TOKEN_CID
+				and payload['card'].owner == opp(card.owner))
+	return True
+
+
+_AFTER_SHUFFLE_COUNTER_CIDS_40 = {
+	'RELIC_GRAVE_CURSE', 'RELIC_BLOOD_PACT', 'RELIC_GRAVE_LORD',
+	'RELIC_RIFT_OVERRIDE',
+}
+
+
+def _subscribe_count_only_trigger_40(state, card, timing, event, pred=None,
+									 per_target=False):
+	def count_trigger(_payload):
+		_record_trigger_containers_40(state, card, event)
+	state.bus.subscribe_trigger(timing, card, count_trigger, pred=pred,
+								per_target=per_target)
+
+
 def register_card_triggers_40(state, card):
 	"""Attach the card's reveal/burial/awaken handlers to the registry.
 	Returns False for handler-less cards (tokens / ledgered passives).
@@ -4046,8 +4261,11 @@ def register_card_triggers_40(state, card):
 	"""
 
 	h = HANDLERS_40.get(card.cid)
-	if not h:
+	has_extra = (card.cid in _AFTER_SHUFFLE_COUNTER_CIDS_40
+				 or card.cid in ('EXILE_BERSERKER', 'RELIC_CURSE_HASTE'))
+	if not h and not has_extra:
 		return False
+	h = h or {}
 	if card.reg_seq < 0:
 		# Listener registration sequence (engine instantiation order, A7).
 		card.reg_seq = state.next_reg_seq
@@ -4058,7 +4276,9 @@ def register_card_triggers_40(state, card):
 	if h.get('on_revealed'):
 		state.bus.subscribe_trigger(
 			'revealed', card,
-			lambda p, c=card, f=h['on_revealed']: f(state, c),
+			(lambda p, c=card, f=h['on_revealed']:
+				_run_counted_trigger_40(state, c, 'OnMeRevealed', f,
+										state, c)),
 			pred=lambda p, c=card: p['card'] is c, specific=True)
 	if h.get('on_buried'):
 		# ONE function object subscribed to TWO events: real burials fire
@@ -4070,7 +4290,8 @@ def register_card_triggers_40(state, card):
 		# trigger of the same card inside one chain generation count as ONE
 		# invocation — the engine rule "same card + same effect component
 		# once per generation".
-		buried_f = lambda p, c=card, f=h['on_buried']: f(state, c)
+		buried_f = (lambda p, c=card, f=h['on_buried']:
+			_run_counted_trigger_40(state, c, 'OnMeBuried', f, state, c))
 		buried_pred = lambda p, c=card: p['card'] is c
 		for timing in ('any_buried', 'me_buried'):
 			state.bus.subscribe_trigger(timing, card, buried_f,
@@ -4078,26 +4299,36 @@ def register_card_triggers_40(state, card):
 	if h.get('on_awaken'):
 		state.bus.subscribe_trigger(
 			'awaken', card,
-			lambda p, c=card, f=h['on_awaken']: f(state, c),
+			(lambda p, c=card, f=h['on_awaken']:
+				_run_counted_trigger_40(state, c, 'OnMeRevived', f, state, c)),
 			pred=lambda p, c=card: p['card'] is c, specific=True)
 	if h.get('on_enhanced'):
 		# 强化反应: fires when THIS card gets enhanced.
 		state.bus.subscribe_trigger(
 			'enhanced', card,
-			lambda p, c=card, f=h['on_enhanced']: f(state, c),
+			(lambda p, c=card, f=h['on_enhanced']:
+				_run_counted_trigger_40(state, c, 'OnMeGainedAttack', f,
+										state, c)),
 			pred=lambda p, c=card: p['card'] is c, specific=True)
 	if h.get('on_round_start'):
 		state.bus.subscribe_trigger(
 			'round_start', card,
-			lambda p, c=card, f=h['on_round_start']: f(state, c))
+			(lambda p, c=card, f=h['on_round_start']:
+				_run_counted_trigger_40(state, c, 'BeforeRoundFinished', f,
+										state, c)))
 	if h.get('on_events'):
 		# Card-scoped triggers on non-self timings (e.g. 敌方诅咒揭晓时).
 		# pred signature: (payload, card); handler signature:
 		# (state, card, payload).
 		for timing, pred, f in h['on_events']:
+			event = {'revealed': 'OnHostileCurseRevealed'}.get(timing)
+			if not event:
+				raise ValueError(f'[sim4] no count event mapping for '
+								 f'{card.cid} on_events {timing}')
 			state.bus.subscribe_trigger(
 				timing, card,
-				lambda p, c=card, f=f: f(state, c, p),
+				(lambda p, c=card, f=f, ev=event:
+					_run_counted_trigger_40(state, c, ev, f, state, c, p)),
 				pred=(lambda p, c=card, pr=pred: pr(p, c)) if pred else None)
 	if h.get('passive_events'):
 		# 被动: every matching event fires, NO per-round cap (2026-08-28
@@ -4107,10 +4338,35 @@ def register_card_triggers_40(state, card):
 		for passive in h['passive_events']:
 			timing, pred, f = passive[0], passive[1], passive[2]
 			per_target = passive[3] if len(passive) > 3 else False
+			event = {
+				'attack': 'onAnyFriendlyCardAttacked',
+				'any_buried': 'OnFriendlyCardBuried',
+				'awaken': 'OnFriendlyCardRevived',
+				'enhanced': 'OnFriendlyCardGainedAttack',
+				'round_start': 'BeforeRoundFinished',
+				'round_end': 'BeforeStartCardReveal',
+				'revealed': 'OnHostileCurseRevealed',
+			}[timing]
 			state.bus.subscribe_trigger(
 				timing, card,
-				lambda p, c=card, f=f: f(state, c, p),
+				(lambda p, c=card, f=f, ev=event, tm=timing:
+					_run_counted_trigger_40(state, c, ev, f, state, c, p)
+					if _passive_trigger_allowed_40(c, tm, p)
+					else f(state, c, p)),
 				pred=pred, per_target=per_target)
+	if card.cid in _AFTER_SHUFFLE_COUNTER_CIDS_40:
+		_subscribe_count_only_trigger_40(state, card, 'after_shuffle',
+										 'AfterShuffle')
+	if card.cid == 'EXILE_BERSERKER':
+		_subscribe_count_only_trigger_40(
+			state, card, 'any_exiled', 'OnFriendlyCardExiled',
+			pred=lambda p, c=card: p['card'].owner == c.owner,
+			per_target=True)
+	if card.cid == 'RELIC_CURSE_HASTE':
+		_subscribe_count_only_trigger_40(
+			state, card, 'revealed', 'OnHostileCurseRevealed',
+			pred=lambda p, c=card: (p['card'].cid == CURSE_TOKEN_CID
+									and p['card'].owner == opp(c.owner)))
 	return True
 
 
@@ -4139,7 +4395,6 @@ def setup_combat_40(deck_a, deck_b, hp_max=None):
 				 + engine_instantiation_order_40(list(deck_b))):
 		register_card_triggers_40(state, card)
 	_apply_passive_flags_40(state)
-	apply_static_passives_40(state)
 	state.hp_initial = dict(state.hp)
 	return state
 
@@ -4163,16 +4418,6 @@ PASSIVE_PRESENCE_DEF_40 = {
 	'grave_lord': ('RELIC_GRAVE_LORD',),
 	'grave_curse': ('RELIC_GRAVE_CURSE',),
 }
-
-
-def apply_static_passives_40(state):
-	"""SYSTEM_INCREASE_HP_MAX: max HP +4 per owned instance (HP-cap runs)."""
-	for owner in ('A', 'B'):
-		bonus = 4 * sum(1 for c in state.deck
-						if c.cid == 'SYSTEM_INCREASE_HP_MAX'
-						and c.owner == owner)
-		if bonus and state.hp.get(owner) is not None:
-			state.hp[owner] += bonus
 
 
 def run_combat_40(state, rng=None, max_rounds=MAX_ROUNDS_40,
@@ -4266,8 +4511,8 @@ def selftest_combat_40():
 		'BEAST_REVIVER', 'SPIRIT_CALLER', 'RIFT_INSECT_4.0')]
 
 	state = setup_combat_40(deck_a, deck_b, hp_max=25)
-	# HP_MAX static: A owns one -> 25 + 4.
-	assert state.hp['A'] == 29, f'HP_MAX static not applied: {state.hp}'
+	# HP_MAX is a shop-purchase grant, not a combat-start aura.
+	assert state.hp['A'] == 25, f'combat-start HP changed: {state.hp}'
 	run_combat_40(state, rng, max_rounds=12)
 	assert state.divergence is None, f'divergence: {state.divergence}'
 	assert len(check_invariants_40(state)) == 0, check_invariants_40(state)
@@ -4318,7 +4563,13 @@ AXIS_TAG_40 = {
 
 
 class CombatStats:
-	"""Per-combat stats collected from bus events (no engine coupling)."""
+	"""Per-combat stats collected from bus events (no engine coupling).
+
+	The original cid-only counters drive the balance report.  The *_by,
+	per-round ledgers, triggers and attack snapshots are the main-source
+	contract for the result screen and for the match export (B4).  Tuple
+	keys stay Python-side; match records use settlement_rows_40().
+	"""
 
 	def __init__(self, state):
 		self.state = state  # kept for passive-flag reads (blood-pact filter)
@@ -4332,36 +4583,88 @@ class CombatStats:
 		self.curse_enh = Counter()   # source cid -> amount
 		self.attack_events = 0
 		self.max_attack = 0          # largest single attack (all segments)
+		# B2: populated by the live count-only triggers, then read here by
+		# the result-screen and match-export layers instead of raw reveals.
+		self.triggers = state.trigger_counts
+		self.r_trig = state.trigger_counts_by_round
+		# B4: per-side and per-round settlement ledgers (formerly
+		# PerSideStats in the replay capture).
+		self.reveals_by = Counter()  # (cid, owner) -> reveals
+		self.dmg_by = Counter()      # (cid, owner, victim_owner) -> actual
+		self.attacks_by = {}         # (cid, owner) -> (events, segments)
+		self.awakens_by = Counter()  # (cid, owner) -> times revived
+		self.revive_sources = Counter()  # source cid -> revives triggered
+		self.burials_by = Counter()  # (cid, owner) -> times buried
+		self.generated_by = self.generated
+		self.enh_by = Counter()      # curse target only: (source, owner) -> amount
+		self.enh_giv_by = Counter()  # all targets: (source, owner, round) -> amount
+		self.enh_rec_by = Counter()  # all targets: (target, owner, round) -> amount
+		self.gen_src_by = Counter()  # (creator cid, owner, round) -> count
+		self.max_hit = 0
+		self.dropped_nogate = 0
+		self.dropped_bloodpact = 0
+		self.r_dmg = Counter()       # (cid, owner, round) -> non-self actual
+		self.r_dmg_self = Counter()  # (cid, owner, round) -> self actual
+		self.r_buried = Counter()    # (cid, owner, round) -> times buried
+		self.r_enh = Counter()       # curse-target source amounts by round
+		self.r_rev = Counter()       # (source cid, source owner, round) -> revives
+		self.r_gen = Counter()       # (cid, owner, round) -> generated
+		self.bury_src_by = Counter()  # (source, source_owner, victim_owner, round)
 		bus = state.bus
-		bus.subscribe('revealed', lambda p: self.reveals.__setitem__(
-			p['card'].cid, self.reveals[p['card'].cid] + 1))
+		bus.subscribe('revealed', self._on_revealed)
 		bus.subscribe('attack', self._on_attack)
-		bus.subscribe('awaken', lambda p: self.awakens.__setitem__(
-			p['card'].cid, self.awakens[p['card'].cid] + 1))
+		bus.subscribe('awaken', self._on_awaken)
 		bus.subscribe('any_buried', self._on_buried)
 		bus.subscribe('card_generated', self._on_generated)
 		bus.subscribe('enhanced', self._on_enhanced)
 
+	def _on_revealed(self, p):
+		c = p['card']
+		self.reveals[c.cid] += 1
+		self.reveals_by[(c.cid, c.owner)] += 1
+
+	def _on_awaken(self, p):
+		c = p['card']
+		self.awakens[c.cid] += 1
+		self.awakens_by[(c.cid, c.owner)] += 1
+		source = p.get('source_cid') or '(none)'
+		self.revive_sources[source] += 1
+		self.r_rev[(source, p.get('source_owner') or c.owner,
+				   self.state.round_num)] += 1
+
 	def _on_generated(self, p):
-		self.generated[(p['card'].cid, p['card'].owner)] = \
-			self.generated[(p['card'].cid, p['card'].owner)] + 1
+		c = p['card']
+		rnd = self.state.round_num
+		self.generated[(c.cid, c.owner)] += 1
+		self.r_gen[(c.cid, c.owner, rnd)] += 1
 		# Engine parity (2026-12-07 fidelity fix 4): Unity
 		# RegisterGeneratedCard credits the creator's CardsGenerated.
 		if p.get('creator'):
-			self.gen_by[p['creator'].cid] = self.gen_by[p['creator'].cid] + 1
+			creator = p['creator']
+			self.gen_by[creator.cid] += 1
+			self.gen_src_by[(creator.cid, creator.owner, rnd)] += 1
 
 	def _on_buried(self, p):
-		self.burials[p['card'].cid] = self.burials[p['card'].cid] + 1
+		c = p['card']
+		rnd = self.state.round_num
+		self.burials[c.cid] += 1
+		self.burials_by[(c.cid, c.owner)] += 1
+		self.r_buried[(c.cid, c.owner, rnd)] += 1
 		# Engine parity (2026-12-06 fidelity fix 3): attribute the burial to
 		# its source (Unity RecordBury). 'any_buried' only fires for real
 		# BuryEffect moves — the reveal-to-bottom settle is not a burial and
 		# never reaches this ledger.
 		if p.get('source'):
-			self.bury_by[p['source'].cid] = self.bury_by[p['source'].cid] + 1
+			source = p['source']
+			self.bury_by[source.cid] += 1
+			self.bury_src_by[(source.cid, source.owner, c.owner, rnd)] += 1
 
 	def _on_attack(self, p):
 		attacker = p['attacker']
 		self.attack_events += 1
+		if p['total'] <= 0:
+			self.dropped_nogate += 1
+			return
 		# RELIC_BLOOD_PACT parity (AttackEffect.BloodPactConvertsDamage,
 		# 2026-12-06 fidelity fix): converted hits deal NO HP loss, so Unity
 		# never reaches RecordDamage — keep them out of the damage and
@@ -4371,16 +4674,139 @@ class CombatStats:
 		# blood pact.
 		if not p.get('self') and self.state.passive_flags.get(
 				'blood_pact', {}).get(attacker.owner, 0):
+			self.dropped_bloodpact += 1
 			return
 		# Backlog A4 (CombatPerCardStatsTracker.RecordDamage gets the HP the
 		# victim actually lost): overkill past 0 HP is not damage.
-		self.dmg[attacker.cid] = self.dmg[attacker.cid] + p['actual']
+		actual = p.get('actual', p['total'])
+		self.dmg[attacker.cid] += actual
+		self.dmg_by[(attacker.cid, attacker.owner, p['target_owner'])] += actual
+		rnd = self.state.round_num
+		key = (attacker.cid, attacker.owner, rnd)
+		if p['target_owner'] != attacker.owner:
+			self.r_dmg[key] += actual
+		else:
+			self.r_dmg_self[key] += actual
+		key2 = (attacker.cid, attacker.owner)
+		ev, seg = self.attacks_by.get(key2, (0, 0))
+		self.attacks_by[key2] = (ev + 1, seg + p['segments'])
 		if p['total'] > self.max_attack:
 			self.max_attack = p['total']
+			self.max_hit = p['total']
 
 	def _on_enhanced(self, p):
-		if p['card'].cid == CURSE_TOKEN_CID and p.get('source'):
-			self.curse_enh[p['source'].cid] += p['amount']
+		t = p['card']
+		rnd = self.state.round_num
+		source = p.get('source')
+		if source:
+			self.enh_giv_by[(source.cid, source.owner, rnd)] += p['amount']
+		self.enh_rec_by[(t.cid, t.owner, rnd)] += p['amount']
+		if t.cid == CURSE_TOKEN_CID and source:
+			self.curse_enh[source.cid] += p['amount']
+			self.enh_by[(source.cid, source.owner)] += p['amount']
+			self.r_enh[(source.cid, source.owner, rnd)] += p['amount']
+
+
+def settlement_rows_40(stats, deck_a, deck_b):
+	"""Build the JSON-ready result-screen rows from a finished CombatStats.
+
+	This is the one row-shaping implementation shared by the batch export
+	and the result-stats replay capture.  Keys mirror the Unity chart
+	contract: damage to opponent/self, triggers, burial caused/suffered,
+	revive caused/suffered, attack given/received, generation, plus the
+	attack event/segment telemetry and sparse per-round buckets.
+	"""
+	rows = {}
+	for side, deck in (('A', deck_a), ('B', deck_b)):
+		for card in deck:
+			key = (card.cid, side)
+			rows.setdefault(key, {'copies': 0, 'generated': 0})
+			rows[key]['copies'] += 1
+	for (cid, owner), n in stats.generated_by.items():
+		key = (cid, owner)
+		rows.setdefault(key, {'copies': 0, 'generated': 0})
+		rows[key]['generated'] += n
+
+	out_rows = []
+	for (cid, side), info in sorted(rows.items()):
+		enemy = 'B' if side == 'A' else 'A'
+		ev, seg = stats.attacks_by.get((cid, side), (0, 0))
+
+		def rounds_of(d):
+			return sorted((k[2], v) for k, v in d.items()
+						  if k[0] == cid and k[1] == side and v > 0)
+
+		rev_rounds = sorted((k[2], v) for k, v in stats.r_rev.items()
+							if k[0] == cid and k[1] == side and v > 0)
+		bury_pairs = [(k[2], k[3], v)
+					  for k, v in stats.bury_src_by.items()
+					  if k[0] == cid and k[1] == side]
+		bury_by = sum(v for _vo, _r, v in bury_pairs)
+		bury_f = sum(v for vo, _r, v in bury_pairs if vo == side)
+		bury_e = sum(v for vo, _r, v in bury_pairs if vo != side)
+		bury_rounds = {}
+		for _vo, rnd, v in bury_pairs:
+			bury_rounds[rnd] = bury_rounds.get(rnd, 0) + v
+		giv_pairs = sorted((k[2], v) for k, v in stats.enh_giv_by.items()
+						   if k[0] == cid and k[1] == side and v > 0)
+		rec_pairs = sorted((k[2], v) for k, v in stats.enh_rec_by.items()
+						   if k[0] == cid and k[1] == side and v > 0)
+		out_rows.append({
+			'cid': cid, 'side': side,
+			'copies': info['copies'], 'generated': info['generated'],
+			'dmgOpp': stats.dmg_by.get((cid, side, enemy), 0),
+			'dmgSelf': stats.dmg_by.get((cid, side, side), 0),
+			'trig': stats.triggers.get((cid, side), 0),
+			'buried': stats.burials_by.get((cid, side), 0),
+			'revived': stats.awakens_by.get((cid, side), 0),
+			'curseEnh': stats.enh_by.get((cid, side), 0),
+			'attackEvents': ev, 'attackSegments': seg,
+			'buryBy': bury_by, 'buryF': bury_f, 'buryE': bury_e,
+			'revSrc': sum(v for k, v in stats.r_rev.items()
+						  if k[0] == cid and k[1] == side),
+			'genBy': sum(v for k, v in stats.gen_src_by.items()
+						 if k[0] == cid and k[1] == side),
+			'enhG': sum(v for _r, v in giv_pairs),
+			'enhRec': sum(v for _r, v in rec_pairs),
+			'rounds': {
+				'dmg': rounds_of(stats.r_dmg),
+				'dmgSelf': rounds_of(stats.r_dmg_self),
+				'trig': rounds_of(stats.r_trig),
+				'buried': rounds_of(stats.r_buried),
+				'rev': rev_rounds,
+				'bury': sorted(bury_rounds.items()),
+				'gen': sorted((k[2], v) for k, v in stats.r_gen.items()
+							  if k[0] == cid and k[1] == side and v > 0),
+				'enhG': giv_pairs,
+				'enhRec': rec_pairs,
+				'genBy': sorted((k[2], v) for k, v in stats.gen_src_by.items()
+								if k[0] == cid and k[1] == side and v > 0),
+			},
+		})
+	return out_rows
+
+
+def _combat_stats_record_40(stats, deck_a, deck_b):
+	"""Serialize one combat's stats for the match JSONL export."""
+	return {
+		'dmg': dict(stats.dmg),
+		'reveals': dict(stats.reveals),
+		'awakens': dict(stats.awakens),
+		'burials': dict(stats.burials),
+		'gen_by': dict(stats.gen_by),
+		'bury_by': dict(stats.bury_by),
+		'curse_enh': dict(stats.curse_enh),
+		'max_attack': stats.max_attack,
+		'believers': {f'{cid}|{owner}': n for (cid, owner), n
+					  in stats.generated.items()},
+		'triggers': {f'{cid}|{owner}': n for (cid, owner), n
+					 in sorted(stats.triggers.items())},
+		'fidelity_dropped': {
+			'atk_le_0_noop': stats.dropped_nogate,
+			'blood_pact_converted': stats.dropped_bloodpact,
+		},
+		'rows': settlement_rows_40(stats, deck_a, deck_b),
+	}
 
 
 def conservation_ok_40(state):
@@ -4472,19 +4898,7 @@ def run_batch_40(sessions, size, hp_max, axis=None, rng=None, sink=None):
 								or not conservation_ok_40(state)),
 				'divergence': state.divergence,
 				'forced': state.forced_draw,
-				'stats': {
-					'dmg': dict(stats.dmg),
-					'reveals': dict(stats.reveals),
-					'awakens': dict(stats.awakens),
-					'burials': dict(stats.burials),
-							'gen_by': dict(stats.gen_by),
-					'gen_by': dict(stats.gen_by),
-					'bury_by': dict(stats.bury_by),
-					'curse_enh': dict(stats.curse_enh),
-					'max_attack': stats.max_attack,
-					'believers': {f'{cid}|{owner}': n for (cid, owner), n
-								  in stats.generated.items()},
-				},
+				'stats': _combat_stats_record_40(stats, deck_a, deck_b),
 			})
 		if state.divergence or not conservation_ok_40(state):
 			diverged += 1

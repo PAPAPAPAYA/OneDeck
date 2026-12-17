@@ -1,6 +1,14 @@
-# sim4 引擎对齐欠账清单(2026-12-08 盘点 → 12-13 复核 rev.2 → 12-13 二次核实 rev.3 → 12-13 Step 1 落地 rev.4 → 12-13 A13 探针定案 rev.5 → 12-13 Step 2 落地 rev.6 → 12-14 Step 3 落地 rev.7 → 12-15 Step 3 提交 → 12-15 卡表同步 + A20 rev.8 → 12-15 Step 4 交接稿 rev.9 → 12-16 Step 4 收尾(A22 + A6 补件)rev.10)
+# sim4 引擎对齐欠账清单(2026-12-08 盘点 → 12-13 复核 rev.2 → 12-13 二次核实 rev.3 → 12-13 Step 1 落地 rev.4 → 12-13 A13 探针定案 rev.5 → 12-13 Step 2 落地 rev.6 → 12-14 Step 3 落地 rev.7 → 12-15 Step 3 提交 → 12-15 卡表同步 + A20 rev.8 → 12-15 Step 4 交接稿 rev.9 → 12-16 Step 4 收尾(A22 + A6 补件)rev.10 → 12-17 Step 5 落地 rev.11)
 
-状态:rev.10(2026-12-16,**Step 4 收尾完成,随本文件所在提交一并入库**)。相对 rev.9:**用户 12-16 拍板 A22 爬行人按卡面在引擎侧接 `AttackResolverSource`;随后完成 A6 的实时解析补件,重跑全部验证,并把这两项与 rev.9 的 Step 4 合并为一笔提交**(§8.16)。rev.9 的交接待办全部关闭;第 5 步(统计层并入主源等)未开始。
+状态:rev.11(2026-12-17,**Step 5 的 B1 + B2 + B3 + B4 + C3 + C6 已落地并通过本地验证;改动在工作树,尚未提交;第 6 步未开始**)(§8.17)。
+- **改动范围(仅 Step 5)**:`tools/scripts/one_deck_damage_sim.py`、`tools/outputs/_result_stats_replay.py`、新增 `tools/scripts/test_sim40.py`、`docs/Sim4_Approximation_Ledger.md`、本清单。没有改引擎、prefab 或 Unity 测试,没有跑 Unity / Play Mode;工作区其他会话的改动不在本步内,也未触碰。
+- **B1 + B4 已落地**:按边、按回合的统计并入主源 `CombatStats`,捕获工具不再有 `PerSideStats` monkey-patch、也不重复订阅 `enhanced`;`run_batch_40` 的每条记录直接带 `stats['rows']`(结算页 10 个指标 × 边 × 回合),捕获工具只保留选场与 JSON 输出。新增测试证明一次强化只记一笔;回放冒烟的 `JU_ON(A).enhRec = 46` 与唯一来源 `RELIC_TALLY(B).enhG = 46` 一致。
+- **B2 已落地**:sim 运行时解析 prefab 的 `GameEventListener → CostNEffectContainer` 接线,`CombatStats.triggers[(cid, 边)]` / `r_trig` 计通过费用与链守卫的容器调用数,原始 `reveals` 与 `reveals_by` 保留;费用卡、被动反应、攻次分段、每回合被动及新增 `after_shuffle` 时机均有回归测试。`trig` 与 `rounds.trig` 改读容器计数。全池对照结果与费用卡/反应映射见 §8.17 和 §4 的 B2 注。
+- **B3 + C3 + C6 已落地**:回归测试固化「揭晓回底不算被葬、真实埋葬计一次」;删除过期 `apply_static_passives_40`,把过期的 HP 29 断言改为 25,在既有 A9 攻击段回归中补反应触发数断言;清理两处行内 Tab 与 `gen_by` 重复键。
+- **验证**:`test_sim40.py` 10/10 OK;`--selftest-40` 五段全绿、18 条 PASS;`--export-matches-40` 冒烟得到 4 个文件 × 8 条 = 32 条记录,行/回合/触发总数校验通过;捕获工具在临时目录冒烟成功(22 行,353 触发数对账相等),没有覆盖入库的 `result_stats_demo_match.json`。完整数字与剩余边界见 §8.17。
+- **下一步**:第 6 步 C5 + C1 + B6(归档、快照/reconcile、重导出与演示数据重出)尚未开始;本步没有新增拍板事项。
+
+rev.10 记录(已提交):(2026-12-16,**Step 4 收尾完成,随本文件所在提交一并入库**)。相对 rev.9:**用户 12-16 拍板 A22 爬行人按卡面在引擎侧接 `AttackResolverSource`;随后完成 A6 的实时解析补件,重跑全部验证,并把这两项与 rev.9 的 Step 4 合并为一笔提交**(§8.16)。rev.9 的交接待办全部关闭。
 - **本笔提交范围(仅这 6 个文件)**:`tools/scripts/one_deck_damage_sim.py`(卡表同步 + A20 + Step 4 的 A4/A6/A7/A8/A21 + A6 补件 + A22 的 sim 跟随)、`tools/outputs/_result_stats_replay.py`(A4 伤害口径/击杀判定 + 演示候选回合下限)、`Assets/Prefabs/Cards/4.0/1_Uncommon/REANIMATOR.prefab`(根节点挂 `AttackResolverSource`,`source: 7`)、`Assets/Scripts/Editor/Tests/AttackResolverSourceTests.cs`(真实 prefab 两条接线回归)、`docs/Sim4_Approximation_Ledger.md`、本清单。工作区里其他会话的未提交改动不在本笔提交内,也未触碰。
 - **A22(已落地)**:`REANIMATOR` 根节点接入 `AttackResolverSource` 的 `RevivedFriendlyThisRoundCount`;sim 的四张解析器卡改由 prefab 运行时读取(人头人 / 招魂者 / 模仿者 / 爬行人),删除 `RULE_ATTACK_UNWIRED_40`。Unity 编译后 `AttackResolverSourceTests` 17/17 通过(新增真实 prefab 的攻值、阵营相对两条断言);`engine_pins.py` 修正旧「没有 resolver」的过期断言后 0 失败。
 - **A6 补件(已完成)**:`attack_now_40` —— 任何人读解析器卡都按当前牌面实时求值(不再只在卡自己揭晓时刷新);同一次最外层求值用按 `id(card)` 的结果缓存 + 重入守卫,最多每卡一次,12×模仿者压力不再阶乘爆炸。全量自检 18 条 PASS;独立探针 88,574 次实际读取与独立实时求值 0 不符。
@@ -303,15 +311,15 @@ rev.5 相对 rev.4:**A13 已用 Play 探针定案,不是缺口**(§8.12)—— �
 
 Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim 侧是 `CombatStats` + 捕获工具 `tools/outputs/_result_stats_replay.py`。
 
-- **B1 捕获工具把「强化 / 被强化」记了两遍**:`_on_enh_all` 被订阅两次(`:98`、`:127`),每次强化事件 `enhG` / `enhRec` 各加两份。数据自证:JU_ON(B) 的 `enhRec=14`,而唯一来源 GRAVE_HEXER 的 `curseEnh=7`。演示页「强化 / 被强化」两组图全部翻倍(信徒 A 实收 4 记成 8)。Unity 页不受影响,只影响 sim 出的演示数据。
-- **B2「揭晓」改为容器触发数(12-13 拍板:做)**。
+- **B1 捕获工具把「强化 / 被强化」记了两遍**(✅ 12-17 已修,见 §8.17):`_on_enh_all` 被订阅两次(`:98`、`:127`),每次强化事件 `enhG` / `enhRec` 各加两份。数据自证:JU_ON(B) 的 `enhRec=14`,而唯一来源 GRAVE_HEXER 的 `curseEnh=7`。演示页「强化 / 被强化」两组图全部翻倍(信徒 A 实收 4 记成 8)。Unity 页不受影响,只影响 sim 出的演示数据。
+- **B2「揭晓」改为容器触发数(12-13 拍板:做;✅ 12-17 已落地,见 §8.17)**。
 	- 口径:结算页「揭晓 ×N」读 `TriggerCount` = 通过费用检查、通过链守卫的效果容器调用次数(`CombatChartPackBuilder.cs:161`;`CostNEffectContainer.cs:134`)。sim 现在记的是揭晓次数(`CombatStats:2728`、捕获工具 `:371`)。
 	- 引擎计数规则(按代码):效果落空也计(空坟复活、门已用完的复活);费用不成立不计(手术、监视者);被链守卫拦下不计;被动卡的反应容器每次反应各计一次。
 	- 接线事实(12-13 扫描 4.0 三池,§8.9):157 个效果容器,95 张卡带监听器,每个容器恰好接在一个 (卡, 事件) 上。每卡容器数 0/1/2/3 = 18/40/48/7 张。挂在「揭晓」上的 112 个容器分布在 74 张卡上(1 个 40 张、2 个 30 张、3 个 4 张)—— 这 34 张卡的「揭晓」会是真揭晓次数的 2-3 倍。非揭晓时机多容器的只有伞菇人(遗言上 2 个)。带费用的容器 2 个(A11、监视者)。衍生物:JU_ON 1 个容器、RIFT 2 个。
 	- 做法:(1) `_load_card_pool_40` 解析每个 prefab 的「监听器 → 容器」接线,落 `containers_by_event`;(2) `register_card_triggers_40` 按 (事件 → 容器数) 登记计数触发器,与效果 handler 解耦 —— handler 有没有产生效果不影响计数,谓词 / 费用 / 守卫规则跟引擎容器一致;(3) `CombatStats` 新增 `triggers[(cid, 边)]` 供结算页口径使用,`reveals` 保留(报告里的揭晓次数仍是真揭晓数);导出行与捕获工具的 `trig` 改读它;(4) 事件名映射表:OnMeRevealed / OnMeBuried / OnMeRevived / OnMeGainedAttack → 自身的 revealed / any_buried / awaken / enhanced;OnHostileCurseRevealed、OnFriendlyCardBuried、OnFriendlyCardRevived、OnFriendlyCardGainedAttack、onAnyFriendlyCardAttacked、OnFriendlyCardExiled → 对应事件加阵营谓词;BeforeRoundFinished → round_start;BeforeStartCardReveal → round_end;AfterShuffle → 新增 after_shuffle 时机;OnMeBought → 商店(战斗外)。
 	- 读法提醒(Unity 侧,按代码推断、未在结算页目视确认):按这个口径,挂在 AfterShuffle 上的 4 张被动(契约、骷髅诅咒、骨孩、伪信徒)每回合各 +1,蘑菇人的「回合结束」容器每回合结束各 +1(是否 armed 的判断在效果内部),它们都会以一条每回合 +1 的线出现在「揭晓」图里。这是结算页现有行为,sim 照镜像;若不想要,改的是引擎侧。
-- **B3「被葬」口径**:引擎 `TimesBuried` 只在 `BuryEffect.cs:552` 记;sim 的 `burials` 对每个 `any_buried` 计数,含回底(演示场「被葬 430」≈ 揭晓 445)。随 A1 一并解决。
-- **B4 按边统计层留在 monkey-patch 里**:`PerSideStats` 只存在于捕获工具(`:61`);`--export-matches-40` 的行仍是按 cid 全局合并(`run_batch_40:2852-2864`,且 `gen_by` 键写了两遍,`:2857-2858`)。应把按边、按回合分桶并入 sim 主源的 `CombatStats`,导出行直接带结算页 10 个指标 × 边 × 回合,捕获工具退化成「选场 + 出 JSON」。
+- **B3「被葬」口径**(✅ 12-17 已核实并补回归,见 §8.17):引擎 `TimesBuried` 只在 `BuryEffect.cs:552` 记;sim 的 `burials` 对每个 `any_buried` 计数,含回底(演示场「被葬 430」≈ 揭晓 445)。随 A1 一并解决。
+- **B4 按边统计层留在 monkey-patch 里**(✅ 12-17 已修,见 §8.17):`PerSideStats` 只存在于捕获工具(`:61`);`--export-matches-40` 的行仍是按 cid 全局合并(`run_batch_40:2852-2864`,且 `gen_by` 键写了两遍,`:2857-2858`)。应把按边、按回合分桶并入 sim 主源的 `CombatStats`,导出行直接带结算页 10 个指标 × 边 × 回合,捕获工具退化成「选场 + 出 JSON」。
 - **B5 其余对齐点**。已对齐、不用动:回合盖章(sim `round_num` 与 `roundNumRef.value` 同口径,回合结束事件都在自增前发)。要对齐:(a) 零值行 —— 引擎为牌组里每张非被动卡预建全零行(`RegisterDeckComposition`),sim 只出非零行,可由 deck_a / deck_b 推出;(b) 生成卡归边 —— 引擎 12-12 裁决按**进入的牌组**归边、生成功劳记创造者(`CombatPerCardStatsTracker.cs:252-259`),sim 捕获层已是这个口径;(c) hpMax —— 引擎按侧可变(基础 25 + 增强每张 +8),sim 由配置定死,捕获工具输出里 `hp_max` 硬编码 50(`:406`);HP50 档约等于买了 3 张增强。
 - **B6 演示数据要重出**:A 组修完后 `result_stats_demo_match.json` 与 demo HTML 数据块都要重出;现在这份(埋葬 165 / 被葬 430 / 生成 222 / 强化翻倍)不能再当任何参照。
 
@@ -319,10 +327,10 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 
 - **C1 重导出(旧 3.1)+ 归档(12-13 拍板:归档,不覆盖)**:现状不变 —— `matches/` `pairs/` `regression/` 与四份报告全是 10-06 旧物理。改为等 A 组修完再导,否则要导两遍。归档做法(§8.10):14 个已入库文件 `git mv` 到 `tools/outputs/sim4/archive/2026-10-06_attribution/`,附一份 README 写明产出时的物理(修复①-⑥ 之前、A1-A12 之前)与旧命名波;文件名自带日期的 Notion 快照与 `prefab_card_table_common.json` 留在原地;库外只有文档提到这些路径,没有代码依赖。`result_stats_demo_match.json`(12-07)是另一条线,按 B6 重出时移入 `archive/2026-12-07_result-stats-demo/`。
 - **C2 归因 P1-P5 重验(旧 3.2)**:不变,但理由更强 —— 蛊噬自乘环 1.24e51 与超模/欠模榜都建立在 A1 / A2 的物理上;遗言轴(金针菇人 +12.4、伞菇人 +13.9 进超模;真菌城市、真菌爆发进欠模)直接受 A1 影响,复活轴受 A2 / A12 影响。
-- **C3 自检与一键入口(旧 3.3)**:`selftest_40` 仍在 `:847` 挂(StopIteration)。补查两处同类残留:`apply_static_passives_40`(`:2611-2618`,增强每张 +4 HP)是死代码且口径过期 —— 增强已是购买时 +8、不进战斗池;`selftest_combat_40:2664-2665` 的 `hp == 29` 把过期口径固化成了断言。连带:`run_sim4.bat` 菜单 1 先跑 `--selftest-40`,失败即 `goto fail`,所以**一键报表入口现在也是坏的**。修的时候三处一起改,并补一条 A9 的反应断言。12-13 实测:verbs / triggers / combat / sanity 四段全绿。
+- **C3 自检与一键入口(旧 3.3)**(✅ 12-17 已修,见 §8.17):`selftest_40` 仍在 `:847` 挂(StopIteration)。补查两处同类残留:`apply_static_passives_40`(`:2611-2618`,增强每张 +4 HP)是死代码且口径过期 —— 增强已是购买时 +8、不进战斗池;`selftest_combat_40:2664-2665` 的 `hp == 29` 把过期口径固化成了断言。连带:`run_sim4.bat` 菜单 1 先跑 `--selftest-40`,失败即 `goto fail`,所以**一键报表入口现在也是坏的**。修的时候三处一起改,并补一条 A9 的反应断言。12-13 实测:verbs / triggers / combat / sanity 四段全绿。
 - **C4 文档同步**:台账 `docs/Sim4_Approximation_Ledger.md` 的 E3 / E6(Step 1)、E5 / E11(Step 2)、E5 / E8 / E9 / E11 / E13(Step 3)、E3 / E13 与逐卡表 + 二·十七(12-15 卡表同步 + A20)+ E5 / E9 / R6 与二·十八(12-15 Step 4)已改写,逐卡表里骸骨哨兵一行已更新。**剩**:其余逐卡「精确」标注按 A 组结论全量复核;`docs/Sim4_Handoff_2026-09-16.md` 加指针与归档路径(第 23 行还写着旧的回合硬门,已过期)。
 - **C5 卡名与快照**:`notion_full_snapshot_2026-10-06.json` 仍是旧命名波,需重拉 Notion 快照并跑 `sim4_reconcile_pool.py`;10-06 的报告、归因页、演示 JSON 里也都是旧名。补一条(12-13):sim 源里 handler 上方引用的卡名与 cardDesc 也是旧命名波的旧文案(如 RIFT_REAPER 注释写「血飨」,prefab 现名圣骸),重拉快照时一并刷新;对照接线时以 cid 和 prefab 为准。
-- **C6 小清理**:RELIC_CURSE_GRAVE / RELIC_CURSE_REVIVAL 两个 handler 的 if 条件行里混入了行内 Tab(`:2252`、`:2263`);B4 提到的重复键。
+- **C6 小清理**(✅ 12-17 已修,见 §8.17):RELIC_CURSE_GRAVE / RELIC_CURSE_REVIVAL 两个 handler 的 if 条件行里混入了行内 Tab(`:2252`、`:2263`);B4 提到的重复键。
 
 ## 6. 未核实项
 
@@ -351,7 +359,7 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 3. ~~A15 + A16~~(✅ 12-14 已落地,12-15 提交,证据见 §8.14;同车并入 A18 与 A5 的回合口径更正)—— 判死粒度 + 生产疲劳 + 自伤攻击管道。落地后 16000 场平局 14、强制平局 0、跑飞 0,A 方胜率占比 49% ~ 52%。提交范围不含 A19(最小攻选择器)—— 它与引擎两侧配套,12-15 已单独提交(`60a48b69`);同日卡表刷新也已提交(`6da2b3b1`)。
 3′. ~~卡表同步 + A20~~(✅ 12-15 已落地;12-16 与 Step 4 收尾一并提交,证据见 §8.15)。sim 跟上 12-15 的卡表刷新,强化池去掉源卡自身;它是第 4 步前后对比的基线。
 4. ~~A4 + A6 + A7 + A8~~ —— **✅ 2026-12-16 已完成并提交,证据见 §8.16**。小项一批(A13 已定案,不是缺口;A14 已并入第 2 步),同车并入 A21(咒速时点)、A22 爬行人引擎接 `AttackResolverSource` 与 A6 的实时解析补件。
-5. B1 + B2 + B3 + B4 + C3 + C6 —— 统计层并入主源、揭晓改容器触发数、导出带按边按回合指标、自检与一键入口修好。
+5. ~~B1 + B2 + B3 + B4 + C3 + C6~~ —— **✅ 2026-12-17 已落地并通过本地验证,尚未提交,证据见 §8.17**。统计层并入主源、揭晓改容器触发数、导出带按边按回合指标、自检与一键入口修好。
 6. C5 + C1 + B6 —— 归档 10-06 数据、重拉快照、reconcile、重导出、演示数据重出。
 7. C2 —— 归因三步重跑,再看 P1-P5。
 
@@ -375,6 +383,7 @@ Unity 侧的合同是 `CombatPerCardStatsTracker` + `CombatChartPackBuilder`,sim
 - 2026-12-15(晚):第 4 步落地(A4 + A6 + A7 + A8,外加 A21;A22 记为待拍板)。主会话自纠两处:① §8.15 的均匀轴是镜像对局,重测后更正;② 回放工具的击杀判定在 HP 钳 0 后会筛掉所有对局,改了一行(`min(hp) >= 0` → `> 0`)。随后做 A6 补件时健全性段卡死,用户「暂停,将当前进度更新到文档,我让新会话接手」—— 工作区恢复成已验证状态,补件草稿另存。
 - 2026-12-16:用户拍板 A22 爬行人按卡面在引擎侧接 `AttackResolverSource`(授权改 prefab 并补测试);指示「先接 A22 → 完成 A6 实时解析补件 → 全量重验 → 合成一笔提交,先不要开第 5 步」。并遵循 12-15「Step 4 及先前 sim 卡表同步 / A20 改动不拆 hunk,同笔提交」的口径;12-16 实际完成并验证。
 - 2026-12-16:回放演示候选下限放宽 —— 用户「回放演示筛选的下限放宽吧,你看看实际分布看多少回合合适」。实测 1400 场:回合 1~9 的分布 42/447/418/290/115/46/22/11/4,12 回合 1 场;下限 4 得 8 个候选(下限 1~3 有 10 个,上限仍为 40)。据此把 sim 捕获工具的 `_result_stats_replay.py` 筛选改成 `4 <= rounds <= 40`;入库的 12-07 演示 JSON 没有重出(属于后续演示数据更新)。
+- 2026-12-17:用户「继续」恢复第 5 步,授权按原清单修改代码;主会话完成 B1 + B2 + B3 + B4 + C3 + C6 并验证,证据见 §8.17。未新增范围拍板;第 6 步尚未开始。
 
 待拍板:
 
@@ -901,3 +910,28 @@ sim 的卡表是运行时读 prefab 的,类型与攻击力自动跟上;变成实
 - 仍未重出 `tools/outputs/result_stats_demo_match.json`(12-07 旧数据保持不变);已知缺口仍记录:疲劳卡没有行(`SYSTEM_FATIGUE` 不走 `card_generated`),回放核对时要把它的伤害单列补齐;`meta.hp_max` 仍写死 50;批量行 tripwire 的非零来自血契转化。这些是后续 B / 回放演示工作,不在本笔。
 
 **没有做的验证**:全部是 sim 自检、反向验证、独立手算、实时读取探针、批量对比与源码 pin,加上 A22 的两条 Unity EditMode prefab 接线测试(17/17);**没有引擎侧 Play Mode 实测**,也没有重出演示 JSON。
+
+### 8.17 Step 5 落地证据(2026-12-17,工作树)
+
+**状态**:B1 + B2 + B3 + B4 + C3 + C6 已在工作树完成并通过本地验证;尚未提交。改动仅 `tools/scripts/one_deck_damage_sim.py`、`tools/outputs/_result_stats_replay.py`、新增 `tools/scripts/test_sim40.py`、`docs/Sim4_Approximation_Ledger.md`、本清单。未改引擎 / prefab / Unity 测试,未跑 Unity 或 Play Mode。
+
+**B1 + B4 · 统计层并入主源**。`CombatStats` 现在直接维护原先只在捕获工具里的按边、按回合桶:`reveals_by`、`dmg_by`、`attacks_by`、`awakens_by`、`revive_sources`、`burials_by`、`generated_by`、`enh_by`、`enh_giv_by`、`enh_rec_by`、`gen_src_by`、`max_hit`、`drop` 计数及 `r_dmg/r_dmg_self/r_buried/r_rev/r_gen/r_enh`;另加 `triggers` / `r_trig`。`settlement_rows_40(stats, deck_a, deck_b)` 统一生成 10 个结算指标 × 边 × 回合的行,`run_batch_40` 每条 sink 记录的 `stats['rows']` 直接可用;`_result_stats_replay.py` 从 448 行降到 236 行,只保留 HP 轨迹探针、选场、计分与 JSON 输出,不再有 `PerSideStats`、重复的 `enhanced` 订阅或自带桶。一次强化只记一笔:冒烟样本 `JU_ON(A).enhRec = 46` 等于唯一来源 `RELIC_TALLY(B).enhG = 46`,旧的双计会得到 92。因统计值纠正,旧 rev.10 记录的「8 个候选」是用翻倍口径算的;按新口径同一冒烟扫描得到 **2 个候选**,pick 0 仍通过并成功输出 JSON。
+
+**B2 · 容器触发数**。`_load_container_wiring_40` 运行时解析 prefab 的 `GameEventListener → CostNEffectContainer` 接线;`CARD_POOL_40[cid]['containers_by_event']` 保存每卡每事件容器数,`CONTAINER_WIRING_40` 保存事件、费用方法、`gateSource`/`batchContextSource` 等元数据。口径与计划一致:原始 `reveals` / `reveals_by` 保留;`triggers[(cid,边)]`、`r_trig[(cid,边,回合)]`、`triggers` 行字段只计通过费用和链守卫的容器调用,效果落空仍计。`EventBus40` 新增 `after_shuffle` 时机,在 `shuffle_round_40` 的 `round_end`/`round_start` 边界之后派发;`shuffle_round_40` 已将新 per-round 计数归零并重新触发。
+
+- **接线对照**:运行时 `CARD_POOL_40` 有 112 张(排除 `SYSTEM_INCREASE_UPGRADE_CAP`,它是旧 §8.9 的 113 张中多出的那张)。112 张的容器数分布 **0/1/2/3 = 18/39/48/7**,总容器数 **156**,其中 94 张至少有 1 个容器;另有 token `JU_ON` 1 个、`RIFT` 2 个,合计 159 个。`DOOM_HERALD`、`GRAVE_MILLER`、`GRAVE_TOGETHER_4.0` 各 3 个揭晓容器;`GRAVE_DREDGER` 等 2 个;`DEATHBED_PORTER` 为 `OnMeRevealed:1` + `OnMeBuried:2`。逐 handler 对照确认多出的容器均为已知多容器卡、`FINAL_ESCORT` 的嵌套 `BeforeStartCardReveal`、`SYSTEM_INCREASE_*` 的商店购买,或 token;没有未解释的事件缺失。
+- **事件与阵营**:`OnMeRevealed/OnMeBuried/OnMeRevived/OnMeGainedAttack` → revealed/any_buried/awaken/enhanced;`OnHostileCurseRevealed`、`OnFriendlyCardBuried`、`OnFriendlyCardRevived`、`OnFriendlyCardGainedAttack`、`onAnyFriendlyCardAttacked`、`OnFriendlyCardExiled` → 对应事件 + 引擎同款阵营谓词;`BeforeRoundFinished` → round_start,`BeforeStartCardReveal` → round_end;`AfterShuffle` → after_shuffle;`OnMeBought` 属战斗外。被动反应沿用 `EventBus40` 的 `per_target`/守卫;`RELIC_GRAVE_CURSE`、`RELIC_BLOOD_PACT`、`RELIC_GRAVE_LORD`、`RELIC_RIFT_OVERRIDE` 是只计数、无 handler 的 4 张 AfterShuffle 被动;`RELIC_CURSE_HASTE` 与 `EXILE_BERSERKER` 的额外事件由专门计数器补上。
+- **费用与守卫**:`RIFT_GUIDE_4.0` 无信徒不计数,有 `RIFT` 时计 1 并放逐信徒;`RIFT_REVIVER` 门耗尽不计,开放时计 1;未知费用方法会抛错而不是静默漏计。反应计数在 `EventBus40` 接受调用后、实际 handler 执行前完成,不改变 handler 是否产生效果。
+- **测试值**:`DOOM_HERALD` 单次揭晓 `reveals=1`、`triggers=3`、行 `trig=3`、`rounds.trig=[(1,3)]`;`GRAVE_DREDGER` 的容器分布为 2;`TWIN_STRIKER` 三段攻击(每段 3 段伤害)下三张攻击反应被动各计数 3;敌方诅咒揭晓时 `CURSE_THIRST_BEAST_4.0` 与 `RELIC_CURSE_HASTE` 各 1;一轮结束后 4 张 AfterShuffle 被动与 `RELIC_TALLY`/`RELIC_TRAINER`/`RELIC_WHITE_BANNER`/`RIFT_HATCHERY` 各计数 1。
+- **边界**:AfterShuffle 被动与蘑菇人在 Unity 结算页上的实际显示仍未做 Play 目视确认(计划 §6 保留);本步只验证 sim 镜像与引擎接线/源码规则一致。
+
+**B3 + C3 + C6**。既有 `CombatStats` 只在真实 `any_buried` 记 `burials_by`;新回归用 `BATTLE_HORN` 回底后再 `bury_card_40(HEXER)`:回底不给 `burials_by` / `r_buried` 加数,真实埋葬只让 HEXER +1。删除 `apply_static_passives_40` 及其调用;过期的 `hp == 29` 断言改为当前已提交卡表的 25;在既有 A9 攻击分段回归的三个被动上各加 `trigger_counts == 2`(并断言 `bus.fired['attack']==2`);清掉两个 handler 条件行的内嵌 Tab;重复的 `gen_by` 键随统一记录生成消失。`git diff --check` 对三个 Python 文件干净,全部 CRLF。
+
+**终验输出**:
+
+- `python -X utf8 tools/scripts/test_sim40.py` → **10 tests, OK**(日志 `%TEMP%\sim4_step5_tests_final.log`)。覆盖:运行时 prefab 接线分布;多容器触发数 vs 原始揭晓;回底非埋葬/真实埋葬;十张被动/反应与阵营;AfterShuffle;带费用容器;一次强化单账本;真实批量 sink 的行/回合/触发一致性。
+- `python -X utf8 tools/scripts/one_deck_damage_sim.py --selftest-40` → 退出 0,**18 条 PASS**,五段全绿(日志 `%TEMP%\sim4_step5_selftest_final.log`),含新增 A9 反应断言和 90 个 handler 压力段。
+- `export_matches_40(<临时目录>, sessions=1)` → 0.08 秒生成 4 个 jsonl 各 8 条共 **32 条记录**;每条 `stats['rows']` 都存在,行 `trig` 总和等于 `sum(stats['triggers'].values())`;行仍含 `rounds` 的 10 个键(`dmg,dmgSelf,trig,buried,rev,bury,gen,enhG,enhRec,genBy`)。
+- `_result_stats_replay` 冒烟(把 `rp.HERE` 指向临时目录,未写入库 JSON):3.3 秒,7 批 × 200 场 = 1400 场,**2 个候选**,选 0 号(`bury`,5 回合,胜者 B,总揭晓 177);输出 22 行,行 `trig` 合计 **353** 与回合 `trig` 合计一致,meta 仍为 `B / 5 / 177`,`enh_recv_by_side={'A':46,'B':0}`。入库的旧 `tools/outputs/result_stats_demo_match.json` 和 demo HTML 未重出(归 B6)。
+
+**未做**:Unity 编译 / EditMode / Play(本步没有引擎改动);`run_sim4.bat` 本身没有另外执行(其菜单 1 调用的 `--selftest-40` 已绿);归档、快照/reconcile、重导出、演示数据重出(第 6 步)。当前无提交。
