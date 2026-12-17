@@ -5,7 +5,8 @@ Frozen decision record for OneDeck UI interaction feel, distilled from the execu
 ## R0. Light Source (inviolable)
 
 - Global light source is **top-left**. Every interactive element lifts toward the top-left on hover; its hard shadow stays anchored at the bottom-right "ground" position.
-- Recessed elements (empty slots) invert this: inner shading sits at the top-left.
+- Recessed elements with an inner shadow (e.g. the username input field) invert this: shading sits at the top-left.
+- Empty card-slot wells are the flat exception (2026-12-17, 3.5): a textless, borderless, flat translucent navy groove with no inner shading and no shadow.
 - No element (card, button, tooltip, popup, slot) may cast a shadow that violates this convention.
 
 ## 1. Design Tokens
@@ -18,7 +19,8 @@ The demo hex values are stand-ins only and are never ported. Production colors c
 |---|---|---|---|
 | `--paper` | stage gray (page background) | — not in palette | — |
 | `--panel` | section panel background | — not in palette | — |
-| `--recess` | recessed empty slot | `slotRecess` | `DarkSlate` |
+| `--recess` | username input-field recess | `slotRecess` | `DarkSlate` |
+| `--slot-well` (new 2026-12-17) | empty card-slot well (flat, textless) | `emptySlotWell` | `Navy Faint` (#1A3037 @ 0.42) |
 | `--face` | interactive face (lit) | `ownerCardColor` | `GreyWhite` |
 | `--face-dim` | disabled face | `cardFaceDim` | `GreyWhite 2` |
 | `--ink` | primary text / dark card | `ownerTextColor` | `Navy` |
@@ -35,6 +37,7 @@ ColorSO assets are named after the colour (`GreyWhite`, `Navy Alpha`, `SlateGrey
 ### 1.2 Shape
 
 - Corner radius (demo px, map to Unity UI corners): button 8, card 10, chip 6.
+- Empty card-slot wells reuse the real card face's `RoundedCorner` 9-slice sprite at the identical footprint (3.2 x 4.6 at rest) so filling a slot does not jump the outline.
 
 ## 2. Physical Interaction Model (`.phys` state machine)
 
@@ -133,7 +136,7 @@ Layout rules:
 ### 3.5 Read-only & Recessed
 
 - HUD chips and numeric displays are flat: no shadow, no displacement, default cursor.
-- Empty deck slots are **recessed**: inner shadow at the top-left (same light source, inverted), non-interactive.
+- Empty deck / upgrade slots are **flat recessed wells** (refreshed 2026-12-17, `plans/plan-empty-card-slot-refresh-2026-12-17.md`): textless rounded dark wells — no inner shadow, no outline, no drop shadow, no collider or hover state. They reuse the real card face's `RoundedCorner` 9-slice at the same footprint, tinted `emptySlotWell` (`Navy Faint`, Navy @ 42%) over the translucent Navy Alpha section panels. They remain non-interactive background objects.
 
 ### 3.6 Shop Page Layout (2026-09-05 mockup)
 
@@ -145,7 +148,7 @@ Layout rules:
 - **Direction change (2026-09-18, `plans/plan-world-entity-shop-chrome-2026-09-18.md`): the bar (and reroll/exit) moved from this canvas to a world-space header strip with world buttons — "Shop Canvas" is deleted from the shop. Chips stay flat/read-only (R2 converse) as world `HudChip`s. Plan has motivation + migration order.
 - **Chrome v2 + section panels (2026-09-18, `plans/plan-shop-panels-port-2026-09-18.md`)**: the annotated layout shipped — chrome top bar rows ([avatar+username / HP / $] | [✦/✦✦/✦✦✦ rarity-odds % from the active `ShopRarityWeightSO`] | [Wins / Hearts / +$N/combat]) with Exit + options placeholder; the deck chip moved into the Deck panel header as a `03/05` counter, and the reroll button moved into the Shop panel header. Three runtime-built translucent `ShopSectionPanels` (Shop/Deck/Upgrades) wrap the rows; owned utility passives (`occupiesDeckSlot` = false) render in the Upgrades row below the deck band. Wins/Hearts = `PhaseManager.wins/winCon/hearts/heartMax`; username = `PlayerIdentity.Username`. Adaptations: the annotated layout's icons `❚❚` (U+275A, options) / `🜲` (U+1F732, wins — not the demo's ▦) / `♥` (U+2665, hearts) are outside every bundled static font atlas (✦ only). fontTools-verified: `♥`/`❚` exist in Noto Sans Symbols 2 (✦-style fallback-atlas bake can provide them); `🜲` exists in NO bundled font — Wins/Hearts use full-word labels and the options button shows "||" until the atlas is baked.
 
-- **Chrome v3 — §08 row order + combat-HUD reuse + glyph completion (2026-09-19, `plans/plan-shop-topbar-combat-hud-reuse-2026-09-19.md`)**: the top bar is now the §08 three-row column — row 0 = **离开商店** | the reused combat avatar+username | the reused combat horizontal HP display | money chip … **❚❚** (all level); row 1 = rarity odds; row 2 = **🜲** wins / **♥** hearts / `+$N/ROUND` — rows 1-2 left-aligned on the HUD column. The avatar (`CombatIconPresenter` player side) and the HP pill (`HPNumericDisplayHorizontal` player side) are the SAME combat components, re-anchored per phase from `ShopTopBarLayout` viewport constants and restored on combat entry; both stay read-only (`raycastTarget` = false), preserving the single physics input pipeline. Chrome copy is Chinese (离开商店 / 商店 / 卡组 / 商店升级 / 重掷 $N / 空卡位 / 从商店购买卡牌). The v0.12 glyph TODO is resolved: `♥` U+2665 and `❚` U+275A are baked into `NotoSansSymbols2 SDF`; `🜲` U+1F732 comes from the new `NotoSansSymbolsAlchemical SDF` (Noto Sans Symbols, OFL), appended last on the `RobotoCondensed-Regular SDF` fallback chain. `PlayerIconShopScale` is 0.28, not the combat 0.4 — the icon's `small shadow` child is 222×306, so a larger shop scale clips it at the viewport top.
+- **Chrome v3 — §08 row order + combat-HUD reuse + glyph completion (2026-09-19, `plans/plan-shop-topbar-combat-hud-reuse-2026-09-19.md`)**: the top bar is now the §08 three-row column — row 0 = **离开商店** | the reused combat avatar+username | the reused combat horizontal HP display | money chip … **❚❚** (all level); row 1 = rarity odds; row 2 = **🜲** wins / **♥** hearts / `+$N/ROUND` — rows 1-2 left-aligned on the HUD column. The avatar (`CombatIconPresenter` player side) and the HP pill (`HPNumericDisplayHorizontal` player side) are the SAME combat components, re-anchored per phase from `ShopTopBarLayout` viewport constants and restored on combat entry; both stay read-only (`raycastTarget` = false), preserving the single physics input pipeline. Chrome copy is Chinese (离开商店 / 商店 / 卡组 / 商店升级 / 重掷 $N; the old 空卡位 / 从商店购买卡牌 slot copy was retired by the 2026-12-17 slot refresh). The v0.12 glyph TODO is resolved: `♥` U+2665 and `❚` U+275A are baked into `NotoSansSymbols2 SDF`; `🜲` U+1F732 comes from the new `NotoSansSymbolsAlchemical SDF` (Noto Sans Symbols, OFL), appended last on the `RobotoCondensed-Regular SDF` fallback chain. `PlayerIconShopScale` is 0.28, not the combat 0.4 — the icon's `small shadow` child is 222×306, so a larger shop scale clips it at the viewport top.
 - **Chrome v4 — whole bar is page content, wheel-scrolls away (2026-09-21, `plans/plan-shop-topbar-world-scroll-2026-09-21.md`)**: the entire top bar — chips, **离开商店**/**❚❚** buttons, and the avatar+username / HP pill as world mirrors (`ShopPageHud`, runtime-built under the `ShopChrome` root) — is fixed to the shop PAGE; the wheel scroll (camera rig Y) takes it away with the cards. The camera-pinned `ShopChromeAnchor` is deleted (`Build()` writes the root position once; `BandBottomWorldY` is build-captured). The canvas combat pieces hide in a settled shop (presenter handoff rule: `inCombat || inResult || (inShop && IsTransitioning)`) and fly as shared elements during transitions exactly as before. Scrolled-shop exit path: scroll back up (the wheel restores the bar) — a scrolled-down shop intentionally shows no exit button, and the Space shortcut was removed 2026-10-02 (user ruling: 离开商店 button is the only shop→combat trigger). HP pill value changes (HP utility buy/sell moves hpMax mid-visit) play a plain ~0.3 s integer count-up, no odometer strips.
 - **Known-open (2026-09-19)**: the Shop panel header row（商店 + 重掷 $2）sits inside the chrome band (world Y 4.33 vs band bottom 3.46). This is cosmetic — `ShopChrome.CheckShelfClearance` guards shelf *cards*, not the panel header, and the header no longer collides with any chrome element (nearest is the HUD-column chips at X −3.01 vs the header at −4.82). Moving it below the band requires lowering the shelf ~1.4u, which at the current scene pitches (`shopItemPos.y` 1.50 / `playerDeckPos.y` −3.40 / `yOffset` 4.5) would push the shelf's price buttons into the deck row and the deck panel ~0.2u off-screen — it needs a shop-pitch re-tune, not a header nudge. Note also that `shopItemPos`/`playerDeckPos` are **scene-serialized** (`GameScene.unity`), not code constants.
 - **HP name plate (2026-10-07, §3.7)**: the avatar+username block and the horizontal HP pill merged into the **HP name plate** — `CombatIconPresenter` is deleted and `HPNumericDisplayHorizontal` renders the plate; the v3/v4 avatar / HP-pill reuse bullets above describe the pre-plate history.

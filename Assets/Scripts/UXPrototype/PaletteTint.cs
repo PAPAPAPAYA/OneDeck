@@ -39,6 +39,8 @@ public class PaletteTint : MonoBehaviour
 		HpPlateFaceEnemy = 16,
 		HpPlateInkEnemy = 17,
 		HpPlateNameEnemy = 18,
+		// Empty card-slot well (plan-empty-card-slot-refresh-2026-12-17).
+		EmptySlotWell = 19,
 	}
 
 	[Tooltip("Which GameColorPalette slot paints this GameObject's SpriteRenderer / TMP_Text.")]
@@ -105,6 +107,7 @@ public class PaletteTint : MonoBehaviour
 			case Slot.HpPlateFaceEnemy: return GameColorPalette.HpPlateFaceEnemyColor;
 			case Slot.HpPlateInkEnemy: return GameColorPalette.HpPlateInkEnemyColor;
 			case Slot.HpPlateNameEnemy: return GameColorPalette.HpPlateNameEnemyColor;
+			case Slot.EmptySlotWell: return GameColorPalette.EmptySlotWellColor;
 			default: return Color.white;
 		}
 	}

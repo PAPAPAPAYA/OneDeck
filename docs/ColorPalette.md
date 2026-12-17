@@ -1,6 +1,6 @@
 # Color Palette and ColorSO
 
-Status: active - audited 2026-12-15; dead slots and log-only colours pruned 2026-12-15.
+Status: active - audited 2026-12-15; dead slots and log-only colours pruned 2026-12-15; empty-slot well token added 2026-12-17.
 
 Chinese usage map (per-colour consumers + merge candidates, 2026-12-15): [ColorPalette_Usage_zh-CN.md](ColorPalette_Usage_zh-CN.md).
 
@@ -24,7 +24,7 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 - EditMode guards: GameColorPaletteWiringTests.cs -> ColorAssets_OneAssetPerDistinctValue,
   EveryColorAsset_IsWiredByThePalette, MergedSlots_ShareCanonicalAssets.
 
-## Inventory 2026-12-15
+## Inventory 2026-12-17
 
 | ColorSO asset | RGBA hex | Palette fields |
 |---|---|---|
@@ -33,6 +33,7 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 | `Cream` | #D9D5CA | `opponentTextColor` |
 | `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterShadow`, `resultPanelBg`, `resultChartInk` |
 | `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `cardShadow`, `chipBg`, `hpPlateShadow`, `settleDim` |
+| `Navy Faint` | #1A3037 @ 0.42 | `emptySlotWell` |
 | `Red 1` | #A81D27 | `opponentCardColor`, `hpPlateFaceEnemy` |
 | `Red 2` | #801424 | `hpBarEnemy`, `hpLow` |
 | `Red` | #FF0000 | `damage` |
@@ -45,7 +46,7 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 | `Cerulean` | #3A96B5 | `resultChartLines[11]` |
 | `Teal` | #2F9C95 | `resultChartLines[5]` |
 | `SlateGrey` | #5A6669 | `cardTextSoft`, `resultChartMuted` |
-| `DarkSlate` | #24353C | `slotRecess` |
+| `DarkSlate` | #24353C | `slotRecess` (username input-field recess only) |
 | `CoolGrey` | #8A8A90 | `hpZeroGray` |
 | `Grey` | #808080 | `shield` |
 | `SageGrey` | #8B948C | `resultChartDrawNeutral` |
@@ -59,7 +60,12 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 
 `resultChartLines` order (index 0-11): BrickRed, SteelBlue, SeaGreen, Amethyst, Ochre, Teal, Orchid, Olive, Rust, Indigo, Taupe, Cerulean.
 
-The 28 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup: 16 general colours + 12 chart lines.
+The 29 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup: 17 general colours + 12 chart lines. The 2026-12-17 empty-slot refresh added `Navy Faint` / `emptySlotWell`.
+
+## 2026-12-17 empty-slot refresh
+
+- Added `Navy Faint` (#1A3037 @ 0.42) -> `emptySlotWell`. `EmptyCardSpace.prefab` and the nested instance in `EmptyCardSpaceParent.prefab` use it on `PhysicalCardFace` via `PaletteTint.Slot.EmptySlotWell` (value 19, append-only). It is deliberately not merged with `Navy Alpha` (same RGB, lower alpha) or `DarkSlate` (different RGB, opaque).
+- `slotRecess` (`DarkSlate`) now only colours the username registration input-field recess; it no longer colours shop empty slots. The old inset strips and slot label copy were removed from the prefabs.
 
 ## 2026-12-15 audit
 

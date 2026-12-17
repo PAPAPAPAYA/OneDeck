@@ -60,7 +60,8 @@ public class GameColorPalette : ScriptableObject
 	public ColorSO settleDim;	// settle reveal full-viewport dim — shares Navy Alpha
 	public ColorSO cardFaceDim;	// disabled face — --face-dim
 	public ColorSO cardTextSoft;	// secondary card text — --ink-soft
-	public ColorSO slotRecess;	// recessed empty deck slot — --recess
+	public ColorSO slotRecess;	// registration input-field recess — --recess
+	public ColorSO emptySlotWell;	// empty deck / upgrade slot well — flat rounded recess
 
 	[Header("Shop Top Bar Widgets")]
 	public ColorSO chipBg;
@@ -123,6 +124,7 @@ public class GameColorPalette : ScriptableObject
 	public static Color CardFaceDimColor => Me != null && Me.cardFaceDim != null ? Me.cardFaceDim.value : Color.white;
 	public static Color CardTextSoftColor => Me != null && Me.cardTextSoft != null ? Me.cardTextSoft.value : Color.white;
 	public static Color SlotRecessColor => Me != null && Me.slotRecess != null ? Me.slotRecess.value : Color.white;
+	public static Color EmptySlotWellColor => Me != null && Me.emptySlotWell != null ? Me.emptySlotWell.value : Color.white;
 
 	// Shop top bar widget colors ("Shop Top Bar Widgets" group) — chips and button
 	// faces decoupled from the tooltip/card slots
