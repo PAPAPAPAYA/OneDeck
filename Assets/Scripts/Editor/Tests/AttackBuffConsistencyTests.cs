@@ -159,8 +159,7 @@ public class AttackBuffConsistencyTests : HeadlessCombatTestFixture
 		carrier.attackModThisRound = 2;
 		var robber = CreateEffect<GraveRobberEffect>(carrier.gameObject);
 		var reviver = CreateEffect<ReviveEffect>(carrier.gameObject);
-		reviver.useTargetSelector = false;
-		reviver.sortBy = ReviveEffect.ReviveSortBy.MaxAttack;
+		reviver.targetSelector = new CardSelector { sort = CardSelector.SelectorSort.MaxAttack };
 		robber.reviveEngine = reviver;
 
 		var enemyGrave = PlainCreatureCard(false, "EnemyGrave", 7);

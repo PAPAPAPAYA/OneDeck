@@ -77,11 +77,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 48fd28867eaa8fc44bcf68c773e7d076, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ExileEffect
-  tagToCheck: 0
-  cardTypeIDSO: {fileID: 11400000, guid: 9366c9efe6242a14fbe096e5eb4d0ddb, type: 2}
   ownerIntSO: {fileID: 0}
   enemyIntSO: {fileID: 0}
-  useTargetSelector: 1
   targetSelector:
     side: 0
     zone: 0

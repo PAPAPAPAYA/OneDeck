@@ -8,13 +8,6 @@ public class BuryEffect : EffectScript
 {
 	private List<GameObject> _combinedDeck;
 
-	[Header("Tag Configuration")]
-	public List<EnumStorage.Tag> tagsToCheck;
-
-	[Header("Self Exclusion")]
-	[Tooltip("If true, the source card will not be selected when burying multiple cards")]
-	public bool excludeSelf = true;
-
 	[Header("Based on IntSO")]
 	[Tooltip("IntSO used when this card belongs to the owner/player")]
 	public IntSO ownerIntSO;
@@ -27,17 +20,12 @@ public class BuryEffect : EffectScript
 	// in BuryNextXCards - not a production feature. Revisit/remove once the test concludes.
 	public bool ignoreStartCardBoundary = false;
 
-	[Header("Creature Filter (4.0 step-5)")]
-	[Tooltip("Narrow BuryMyCards/BuryTheirCards pools (and the max/min attack pickers) to creatures or non-creatures")]
-	public EffectScript.EffectCreatureFilter creatureFilter = EffectScript.EffectCreatureFilter.Any;
-	[Tooltip("For the max/min attack pickers: true = friendly cards, false = enemy cards")]
-	public bool targetFriendly = true;
-
-	[Header("Unified Target Selector (plan-card-selector-targeting §3.3)")]
-	[Tooltip("True = build pools via CardSelectorSolver + targetSelector; False = legacy per-entry bodies (existing prefabs).")]
-	public bool useTargetSelector = false;
-	[Tooltip("Serialized selector spec for selector mode. Pool entries read side/creatureFilter(except tag entries)/excludeSelf/tagFilter/sort from here, with parity-specific parts force-patched per entry (appendix A.2 drift preserved). BuryNextXCards walks via CardSelectorSolver.WalkFromSource with a fixed shape; its TEST-ONLY ignoreStartCardBoundary still applies. Legacy fields are NOT read in selector mode (except ignoreStartCardBoundary).")]
+	[Header("Unified Target Selector")]
+	[Tooltip("Shared selection config. Entry methods force their historical zone, side, filter and sort locks at runtime. BuryNextXCards is a positional walk.")]
 	public CardSelector targetSelector = new CardSelector();
+
+	[HideInInspector]
+	public int lastSuccessfulBuryCount;
 
 	private int GetCardIndexInCombinedDeck(GameObject card)
 	{
@@ -47,8 +35,7 @@ public class BuryEffect : EffectScript
 
 	private bool IsCardAtBottom(GameObject card)
 	{
-		int index = GetCardIndexInCombinedDeck(card);
-		return index == 0;
+		return GetCardIndexInCombinedDeck(card) == 0;
 	}
 
 	private int GetStartCardIndex()
@@ -76,68 +63,17 @@ public class BuryEffect : EffectScript
 		var cardToBury = transform.parent.gameObject;
 		if (IsCardAtBottom(cardToBury)) return;
 		if (IsCardBelowStartCard(cardToBury)) return;
-		var cardsToBury = new List<GameObject> { cardToBury };
-		BuryChosenCards(cardsToBury, 1);
-	}
-
-	private bool CardHasAnyMatchingTag(CardScript cardScript)
-	{
-		if (tagsToCheck == null || tagsToCheck.Count == 0) return false;
-		foreach (var tag in tagsToCheck)
-		{
-			if (cardScript.myTags.Contains(tag)) return true;
-		}
-		return false;
+		BuryChosenCards(new List<GameObject> { cardToBury }, 1);
 	}
 
 	public void BuryCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { BuryCardsWithTagViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsWithTag = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
-
-		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
-		{
-			var card = cardsWithTag[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!CardHasAnyMatchingTag(cardScript) || IsCardAtBottom(card) || cardScript.isMinion || CombatManager.ShouldSkipEffectProcessing(cardScript) || (excludeSelf && card == myCard) || IsCardBelowStartCard(card))
-			{
-				cardsWithTag.RemoveAt(i);
-			}
-		}
-
-		cardsWithTag = UtilityFuncManagerScript.ShuffleList(cardsWithTag);
-		BuryChosenCards(cardsWithTag, amount);
+		BuryCardsWithTagViaSelector(amount);
 	}
 
 	public void BuryMyCards(int amount)
 	{
-		if (useTargetSelector) { BuryMyCardsViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var myCards = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, myCards, true);
-
-		for (int i = myCards.Count - 1; i >= 0; i--)
-		{
-			var card = myCards[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.myStatusRef != myCardScript.myStatusRef || IsCardAtBottom(card) || cardScript.isMinion || (excludeSelf && card == myCard) || IsCardBelowStartCard(card) || !PassesCreatureFilter(cardScript))
-			{
-				myCards.RemoveAt(i);
-			}
-		}
-
-		myCards = UtilityFuncManagerScript.ShuffleList(myCards);
-		BuryChosenCards(myCards, amount);
-	}
-
-	private bool PassesCreatureFilter(CardScript cardScript)
-	{
-		if (creatureFilter == EffectScript.EffectCreatureFilter.Creature && !cardScript.IsCreature) return false;
-		if (creatureFilter == EffectScript.EffectCreatureFilter.Phenomenon && cardScript.cardType != EnumStorage.CardType.None) return false;
-		if (creatureFilter == EffectScript.EffectCreatureFilter.Token && cardScript.cardType != EnumStorage.CardType.Token) return false;
-		return true;
+		BuryMyCardsViaSelector(amount);
 	}
 
 	public void BuryNextXCards_BasedOnAttack()
@@ -147,20 +83,12 @@ public class BuryEffect : EffectScript
 
 	public void BuryCardWithMaxAttack()
 	{
-		if (useTargetSelector) { BuryCardWithAttackViaSelector(max: true); return; }
-		var card = CardScript.FindCardWithMaxAttack(combatManager.combinedDeckZone, combatManager.revealZone,
-			c => IsBuryable(c) && CardOnTargetSide(c));
-		if (card == null) return;
-		BuryChosenCards(new List<GameObject> { card.gameObject }, 1);
+		BuryCardWithAttackViaSelector(max: true);
 	}
 
 	public void BuryCardWithMinAttack()
 	{
-		if (useTargetSelector) { BuryCardWithAttackViaSelector(max: false); return; }
-		var card = CardScript.FindCardWithMinAttack(combatManager.combinedDeckZone, combatManager.revealZone,
-			c => IsBuryable(c) && CardOnTargetSide(c));
-		if (card == null) return;
-		BuryChosenCards(new List<GameObject> { card.gameObject }, 1);
+		BuryCardWithAttackViaSelector(max: false);
 	}
 
 	public void BuryMyCards_CountBasedOnFriendlyBuried(int baseCount)
@@ -176,84 +104,19 @@ public class BuryEffect : EffectScript
 		BuryMyCards(baseCount - buriedThisRound);
 	}
 
-	private bool CardOnTargetSide(CardScript cardScript)
-	{
-		return targetFriendly
-			? cardScript.myStatusRef == myCardScript.myStatusRef
-			: cardScript.myStatusRef != myCardScript.myStatusRef;
-	}
-
-	private bool IsBuryable(CardScript cardScript)
-	{
-		if (cardScript == null || CombatManager.ShouldSkipEffectProcessing(cardScript)) return false;
-		if (cardScript.isMinion || cardScript.isPassive) return false;
-		if (!PassesCreatureFilter(cardScript)) return false;
-		if (excludeSelf && cardScript == myCardScript) return false;
-		if (IsCardAtBottom(cardScript.gameObject) || IsCardBelowStartCard(cardScript.gameObject)) return false;
-		return true;
-	}
-
 	public void BuryMyCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { BuryMyCardsWithTagViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsWithTag = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
-
-		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
-		{
-			var card = cardsWithTag[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!CardHasAnyMatchingTag(cardScript) || CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.myStatusRef != myCardScript.myStatusRef || IsCardAtBottom(card) || cardScript.isMinion || (excludeSelf && card == myCard) || IsCardBelowStartCard(card))
-			{
-				cardsWithTag.RemoveAt(i);
-			}
-		}
-
-		cardsWithTag = UtilityFuncManagerScript.ShuffleList(cardsWithTag);
-		BuryChosenCards(cardsWithTag, amount);
+		BuryMyCardsWithTagViaSelector(amount);
 	}
 
 	public void BuryTheirCards(int amount)
 	{
-		if (useTargetSelector) { BuryTheirCardsViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var theirCards = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, theirCards, true);
-
-		for (int i = theirCards.Count - 1; i >= 0; i--)
-		{
-			var card = theirCards[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.myStatusRef == myCardScript.myStatusRef || IsCardAtBottom(card) || cardScript.isMinion || IsCardBelowStartCard(card) || !PassesCreatureFilter(cardScript))
-			{
-				theirCards.RemoveAt(i);
-			}
-		}
-
-		theirCards = UtilityFuncManagerScript.ShuffleList(theirCards);
-		BuryChosenCards(theirCards, amount);
+		BuryTheirCardsViaSelector(amount);
 	}
 
 	public void BuryTheirCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { BuryTheirCardsWithTagViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsWithTag = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
-
-		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
-		{
-			var card = cardsWithTag[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!CardHasAnyMatchingTag(cardScript) || CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.myStatusRef == myCardScript.myStatusRef || IsCardAtBottom(card) || cardScript.isMinion || IsCardBelowStartCard(card))
-			{
-				cardsWithTag.RemoveAt(i);
-			}
-		}
-
-		cardsWithTag = UtilityFuncManagerScript.ShuffleList(cardsWithTag);
-		BuryChosenCards(cardsWithTag, amount);
+		BuryTheirCardsWithTagViaSelector(amount);
 	}
 
 	public void BuryTheirCards_BasedOnIntSO()
@@ -272,22 +135,7 @@ public class BuryEffect : EffectScript
 
 	public void BuryAllMyCards()
 	{
-		if (useTargetSelector) { BuryAllMyCardsViaSelector(); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var myCards = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, myCards, true);
-
-		for (int i = myCards.Count - 1; i >= 0; i--)
-		{
-			var card = myCards[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive || cardScript.myStatusRef != myCardScript.myStatusRef || IsCardAtBottom(card) || cardScript.isMinion || (excludeSelf && card == myCard) || IsCardBelowStartCard(card))
-			{
-				myCards.RemoveAt(i);
-			}
-		}
-
-		BuryChosenCards(myCards, myCards.Count);
+		BuryAllMyCardsViaSelector();
 	}
 
 	public void BuryNextXCards(int amount)
@@ -295,70 +143,8 @@ public class BuryEffect : EffectScript
 		// Entry log BEFORE the amount guard: an amount<=0 silent return must be visible here.
 		TestManager.Log("[BuryEffect] BuryNextXCards ENTER amount=" + amount + " myCard=" + (myCard != null ? myCard.name : "null"));
 		if (amount <= 0) return;
-		if (useTargetSelector) { BuryNextXCardsViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		TestManager.Log("[BuryEffect] BuryNextXCards START amount=" + amount + " myCard=" + myCard.name + " inReveal=" + (combatManager.revealZone != null && combatManager.revealZone == myCard) + " deckCount=" + _combinedDeck.Count);
-		int startIndex;
-		// 4.0 passive cards live below the Start Card permanently. Their BuryNextXCards targets
-		// the live-zone deck top, so route them through the top-start branch; the below-Start-Card
-		// source guard exists to stop grave cards digging the grave and must not apply to passives
-		// (RELIC_CHAIN_BURIAL regression).
-		if ((combatManager.revealZone != null && combatManager.revealZone == myCard) || (myCardScript != null && myCardScript.isPassive))
-		{
-			startIndex = _combinedDeck.Count - 1;
-		}
-		else
-		{
-			int currentIndex = -1;
-			for (int i = 0; i < _combinedDeck.Count; i++)
-			{
-				if (_combinedDeck[i] == myCard)
-				{
-					currentIndex = i;
-					break;
-				}
-			}
-			if (currentIndex < 0) return;
-			// TEST-ONLY: bypassed when ignoreStartCardBoundary is on.
-			if (!ignoreStartCardBoundary && IsCardBelowStartCard(myCard))
-			{
-				TestManager.Log("[BuryEffect] BuryNextXCards blocked: source below Start Card");
-				return;
-			}
-			startIndex = currentIndex - 1;
-		}
-		int startCardIndex = GetStartCardIndex();
-		// TEST-ONLY: lets the loop dig past the Start Card down to index 0.
-		int loopLowerBound = !ignoreStartCardBoundary && startCardIndex >= 0 ? startCardIndex : 0;
-		var cardsToBury = new List<GameObject>();
-		int cardsFound = 0;
-		for (int i = startIndex; i >= loopLowerBound && cardsFound < amount; i--)
-		{
-			var targetCard = _combinedDeck[i];
-			var targetCardScript = targetCard.GetComponent<CardScript>();
-			if (targetCardScript == null) continue;
-			// TEST-ONLY: lets the neutral Start Card become a valid target.
-			if (!ignoreStartCardBoundary && CombatManager.ShouldSkipEffectProcessing(targetCardScript)) continue;
-			if (targetCardScript.isPassive) continue; // 4.0 passive cards are immovable, even past the Start Card boundary
-			if (targetCardScript.isMinion) continue;
-			if (IsCardAtBottom(targetCard)) continue;
-			cardsToBury.Add(targetCard);
-			cardsFound++;
-		}
-		if (cardsToBury.Count > 0)
-		{
-			TestManager.Log("[BuryEffect] BuryNextXCards found cardsToBury=" + cardsToBury.Count + " cards=" + string.Join(",", cardsToBury.ConvertAll(c => c.name)));
-			BuryChosenCards(cardsToBury, cardsToBury.Count);
-		}
-		else
-		{
-			TestManager.Log("[BuryEffect] BuryNextXCards found NO cards to bury");
-		}
+		BuryNextXCardsViaSelector(amount);
 	}
-
-	[HideInInspector]
-	public int lastSuccessfulBuryCount;
-
 	#region CardSelector path (Step 3, plan §3.3)
 
 	/// <summary>
@@ -450,7 +236,7 @@ public class BuryEffect : EffectScript
 		spec.excludePassive = true;     // legacy parity: IsBuryable excludes passives
 		spec.tagFilter = null;
 		spec.sort = max ? CardSelector.SelectorSort.MaxAttack : CardSelector.SelectorSort.MinAttack;
-		var pool = SelectBuryPool(spec); // side + creatureFilter from the serialized spec (flip maps targetFriendly→side)
+		var pool = SelectBuryPool(spec); // side + creatureFilter from the serialized spec
 		if (pool.Count <= 0) return;
 		BuryChosenCards(new List<GameObject> { pool[0] }, 1);
 		// Note: includeRevealZone stays off on purpose. Legacy passes revealZone to the

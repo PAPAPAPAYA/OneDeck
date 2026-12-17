@@ -8,10 +8,9 @@ using UnityEngine;
 /// Pure serializable data — all resolution (faction relativity, zone membership, deck lookups)
 /// happens in CardSelectorSolver at evaluation time against live combat state, mirroring the
 /// AttackResolverSource "resolve relativity at evaluation" precedent.
-/// Effects adopt it additively: `useTargetSelector` (default false) + `targetSelector`; the
-/// hardcoded differences between entry methods of one component (exclusion sets, sort,
-/// keep-order, take-all) are layered as spec patches inside each entry method per the
-/// plan §3.3 construction mode. Count stays in entry-method parameters — never here.
+/// Hardcoded differences between entry methods of one component (exclusion sets, sort,
+/// keep-order, take-all) are layered as runtime spec patches inside each entry method.
+/// Count stays in entry-method parameters — never here.
 /// </summary>
 [System.Serializable]
 public class CardSelector
@@ -41,6 +40,10 @@ public class CardSelector
 	// Contains(tagToCheck), so an empty filter matched nothing rather than acting as a wildcard.
 	[System.NonSerialized]
 	public bool requireTagMatch;
+	// Revive's fatigue wildcard exception predates the unified selector. Keep it scoped to
+	// that family through BuildSelectorSpec instead of weakening type filters everywhere.
+	[System.NonSerialized]
+	public bool allowWildcardTypeBypass;
 	public bool excludeSelf = true;
 
 	// Fixed exclusion block. Legacy entry methods differ per method — Step 2-4 adoption must
@@ -70,6 +73,7 @@ public class CardSelector
 		copy.positiveAttackOnly = positiveAttackOnly;
 		copy.tagFilter = tagFilter != null ? new List<EnumStorage.Tag>(tagFilter) : null;
 		copy.requireTagMatch = requireTagMatch;
+		copy.allowWildcardTypeBypass = allowWildcardTypeBypass;
 		copy.excludeSelf = excludeSelf;
 		copy.excludeNeutral = excludeNeutral;
 		copy.excludePassive = excludePassive;

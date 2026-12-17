@@ -9,23 +9,14 @@ public class ExileEffect : EffectScript
 {
 	private List<GameObject> _combinedDeck;
 
-	[Header("Tag Configuration")]
-	public EnumStorage.Tag tagToCheck;
-
-	[Header("Card Type ID Configuration")]
-	[Tooltip("Target card type ID for exile filtering (e.g., 'fly')")]
-	public StringSO cardTypeIDSO;
-
-	[Header("Based on IntSO")]
+		[Header("Based on IntSO")]
 	[Tooltip("IntSO used when this card belongs to the owner/player")]
 	public IntSO ownerIntSO;
 	[Tooltip("IntSO used when this card belongs to the enemy")]
 	public IntSO enemyIntSO;
 
-	[Header("Unified Target Selector (plan-card-selector-targeting §3.3)")]
-	[Tooltip("True = build pools via CardSelectorSolver + targetSelector; False = legacy per-entry bodies (existing prefabs).")]
-	public bool useTargetSelector = false;
-	[Tooltip("Serialized selector spec for selector mode. Parity locks forced per entry (appendix A.2): legacy Exile has NO minion filter, NO self exclusion and NO zone limits, so the base spec forces minionMode=Any + excludeSelf=false + zone=Anywhere; excludePassive is only true on the main/tag entries (Minion/WithTypeID entries never excluded passives). Predicate upgrades (creatureFilter/rarity/enhanced) read from the spec — neutral defaults equal legacy. ExileMyCardsWithTypeID's StringSO maps to typeIDFilter at flip time per §3.3.")]
+	[Header("Unified Target Selector")]
+	[Tooltip("Shared selection config. Entry methods force their legacy zone, side, minion, passive and tag locks at runtime. Exile does not exclude the source card.")]
 	public CardSelector targetSelector = new CardSelector();
 
 	public void ExileSelf()
@@ -35,204 +26,57 @@ public class ExileEffect : EffectScript
 		ExileChosenCards(cardsToExile, 1);
 	}
 
+
 	public void ExileMyCards(int amount)
 	{
-		if (useTargetSelector) { ExileCardsViaSelector(amount, CardSelector.SelectorSide.Friendly, excludePassive: true, minionOnly: false); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsToExile = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
-
-		for (int i = cardsToExile.Count - 1; i >= 0; i--)
-		{
-			var card = cardsToExile[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive || cardScript.myStatusRef != myCardScript.myStatusRef)
-			{
-				cardsToExile.RemoveAt(i);
-			}
-		}
-
-		cardsToExile = UtilityFuncManagerScript.ShuffleList(cardsToExile);
-		ExileChosenCards(cardsToExile, amount);
+		ExileCardsFromSelector(amount, CardSelector.SelectorSide.Friendly, excludePassive: true, minionOnly: false);
 	}
 
 	public void ExileTheirCards(int amount)
 	{
-		if (useTargetSelector) { ExileCardsViaSelector(amount, CardSelector.SelectorSide.Enemy, excludePassive: true, minionOnly: false); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsToExile = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
-
-		for (int i = cardsToExile.Count - 1; i >= 0; i--)
-		{
-			var card = cardsToExile[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive || cardScript.myStatusRef == myCardScript.myStatusRef)
-			{
-				cardsToExile.RemoveAt(i);
-			}
-		}
-
-		cardsToExile = UtilityFuncManagerScript.ShuffleList(cardsToExile);
-		ExileChosenCards(cardsToExile, amount);
+		ExileCardsFromSelector(amount, CardSelector.SelectorSide.Enemy, excludePassive: true, minionOnly: false);
 	}
 
 	public void ExileRandomCards(int amount)
 	{
-		if (useTargetSelector) { ExileCardsViaSelector(amount, CardSelector.SelectorSide.Both, excludePassive: true, minionOnly: false); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsToExile = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
-
-		for (int i = cardsToExile.Count - 1; i >= 0; i--)
-		{
-			var card = cardsToExile[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive)
-			{
-				cardsToExile.RemoveAt(i);
-			}
-		}
-
-		cardsToExile = UtilityFuncManagerScript.ShuffleList(cardsToExile);
-		ExileChosenCards(cardsToExile, amount);
+		ExileCardsFromSelector(amount, CardSelector.SelectorSide.Both, excludePassive: true, minionOnly: false);
 	}
 
 	public void ExileMyCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { ExileCardsWithTagViaSelector(amount, CardSelector.SelectorSide.Friendly); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsToExile = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
-
-		for (int i = cardsToExile.Count - 1; i >= 0; i--)
-		{
-			var card = cardsToExile[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!cardScript.myTags.Contains(tagToCheck) ||
-			    CombatManager.ShouldSkipEffectProcessing(cardScript) ||
-			    cardScript.isPassive ||
-			    cardScript.myStatusRef != myCardScript.myStatusRef)
-			{
-				cardsToExile.RemoveAt(i);
-			}
-		}
-
-		cardsToExile = UtilityFuncManagerScript.ShuffleList(cardsToExile);
-		ExileChosenCards(cardsToExile, amount);
+		ExileCardsWithTagFromSelector(amount, CardSelector.SelectorSide.Friendly);
 	}
 
 	public void ExileTheirCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { ExileCardsWithTagViaSelector(amount, CardSelector.SelectorSide.Enemy); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsToExile = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
-
-		for (int i = cardsToExile.Count - 1; i >= 0; i--)
-		{
-			var card = cardsToExile[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!cardScript.myTags.Contains(tagToCheck) ||
-			    CombatManager.ShouldSkipEffectProcessing(cardScript) ||
-			    cardScript.isPassive ||
-			    cardScript.myStatusRef == myCardScript.myStatusRef)
-			{
-				cardsToExile.RemoveAt(i);
-			}
-		}
-
-		cardsToExile = UtilityFuncManagerScript.ShuffleList(cardsToExile);
-		ExileChosenCards(cardsToExile, amount);
+		ExileCardsWithTagFromSelector(amount, CardSelector.SelectorSide.Enemy);
 	}
 
 	public void ExileCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { ExileCardsWithTagViaSelector(amount, CardSelector.SelectorSide.Both); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsToExile = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
-
-		for (int i = cardsToExile.Count - 1; i >= 0; i--)
-		{
-			var card = cardsToExile[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!cardScript.myTags.Contains(tagToCheck) || CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive)
-			{
-				cardsToExile.RemoveAt(i);
-			}
-		}
-
-		cardsToExile = UtilityFuncManagerScript.ShuffleList(cardsToExile);
-		ExileChosenCards(cardsToExile, amount);
+		ExileCardsWithTagFromSelector(amount, CardSelector.SelectorSide.Both);
 	}
 
 	public void ExileMyMinions(int amount)
 	{
-		if (useTargetSelector) { ExileCardsViaSelector(amount, CardSelector.SelectorSide.Friendly, excludePassive: false, minionOnly: true); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var minions = new List<GameObject>();
-
-		foreach (var card in _combinedDeck)
-		{
-			if (card == null) continue;
-			var cardScript = card.GetComponent<CardScript>();
-			if (cardScript == null) continue;
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) continue;
-			if (cardScript.isMinion && cardScript.myStatusRef == myCardScript.myStatusRef)
-			{
-				minions.Add(card);
-			}
-		}
-
-		minions = UtilityFuncManagerScript.ShuffleList(minions);
-		ExileChosenCards(minions, amount);
+		ExileCardsFromSelector(amount, CardSelector.SelectorSide.Friendly, excludePassive: false, minionOnly: true);
 	}
 
 	public void ExileTheirMinions(int amount)
 	{
-		if (useTargetSelector) { ExileCardsViaSelector(amount, CardSelector.SelectorSide.Enemy, excludePassive: false, minionOnly: true); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var minions = new List<GameObject>();
-
-		foreach (var card in _combinedDeck)
-		{
-			if (card == null) continue;
-			var cardScript = card.GetComponent<CardScript>();
-			if (cardScript == null) continue;
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) continue;
-			if (cardScript.isMinion && cardScript.myStatusRef != myCardScript.myStatusRef)
-			{
-				minions.Add(card);
-			}
-		}
-
-		minions = UtilityFuncManagerScript.ShuffleList(minions);
-		ExileChosenCards(minions, amount);
+		ExileCardsFromSelector(amount, CardSelector.SelectorSide.Enemy, excludePassive: false, minionOnly: true);
 	}
 
 	public void ExileMyCardsWithTypeID(int amount)
 	{
-		if (useTargetSelector) { ExileCardsWithTypeIDViaSelector(amount); return; }
+		var spec = BuildExileSpecBase();
+		spec.side = CardSelector.SelectorSide.Friendly;
+		spec.excludePassive = false;
+		spec.tagFilter = null;
+		if (string.IsNullOrEmpty(spec.typeIDFilter)) return;
+		int startCardIndex;
 		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsToExile = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsToExile, true);
-
-		for (int i = cardsToExile.Count - 1; i >= 0; i--)
-		{
-			var card = cardsToExile[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) ||
-			    cardScript.myStatusRef != myCardScript.myStatusRef ||
-			    cardTypeIDSO == null ||
-			    cardScript.cardTypeID != cardTypeIDSO.value)
-			{
-				cardsToExile.RemoveAt(i);
-			}
-		}
-
-		cardsToExile = UtilityFuncManagerScript.ShuffleList(cardsToExile);
-		ExileChosenCards(cardsToExile, amount);
+		ExileChosenCards(CardSelectorSolver.Select(_combinedDeck, myCardScript, spec, out startCardIndex), amount);
 	}
 
 	public virtual void ExileMyCards_BasedOnIntSO()
@@ -253,15 +97,8 @@ public class ExileEffect : EffectScript
 		ExileTheirCards(intSO.value);
 	}
 
-	#region CardSelector path (Step 4, plan §3.3)
+	#region Selector-backed exile methods
 
-	/// <summary>
-	/// Base spec for Exile pool entries (appendix A.2 parity locks): legacy Exile reaches the
-	/// WHOLE deck including the grave side and never excludes the source card or filters
-	/// minions on the main entries — so the base forces zone=Anywhere + excludeSelf=false +
-	/// minionMode=Any. Predicate upgrades (creatureFilter / rarity / enhanced / includeRevealZone)
-	/// read from the serialized spec with neutral defaults equal to legacy.
-	/// </summary>
 	private CardSelector BuildExileSpecBase()
 	{
 		var spec = targetSelector != null ? targetSelector.Clone() : new CardSelector();
@@ -274,11 +111,11 @@ public class ExileEffect : EffectScript
 		return spec;
 	}
 
-	private void ExileCardsViaSelector(int amount, CardSelector.SelectorSide side, bool excludePassive, bool minionOnly)
+	private void ExileCardsFromSelector(int amount, CardSelector.SelectorSide side, bool excludePassive, bool minionOnly)
 	{
 		var spec = BuildExileSpecBase();
 		spec.side = side;
-		spec.excludePassive = excludePassive; // legacy parity: Minion entries never excluded passives
+		spec.excludePassive = excludePassive;
 		spec.minionMode = minionOnly ? CardSelector.SelectorMinion.Only : CardSelector.SelectorMinion.Any;
 		spec.tagFilter = null;
 		int startCardIndex;
@@ -286,31 +123,19 @@ public class ExileEffect : EffectScript
 		ExileChosenCards(CardSelectorSolver.Select(_combinedDeck, myCardScript, spec, out startCardIndex), amount);
 	}
 
-	private void ExileCardsWithTagViaSelector(int amount, CardSelector.SelectorSide side)
+	private void ExileCardsWithTagFromSelector(int amount, CardSelector.SelectorSide side)
 	{
 		var spec = BuildExileSpecBase();
 		spec.side = side;
 		spec.excludePassive = true;
-		spec.requireTagMatch = true; // null/empty must match nothing, as legacy tagToCheck=None did
-		int startCardIndex;
-		_combinedDeck = combatManager.combinedDeckZone;
-		ExileChosenCards(CardSelectorSolver.Select(_combinedDeck, myCardScript, spec, out startCardIndex), amount);
-	}
-
-	private void ExileCardsWithTypeIDViaSelector(int amount)
-	{
-		var spec = BuildExileSpecBase();
-		spec.side = CardSelector.SelectorSide.Friendly;
-		spec.excludePassive = false; // legacy parity: WithTypeID never excluded passives
-		spec.tagFilter = null;
-		// typeIDFilter comes from the serialized spec — §3.3 flip mapping:
-		// cardTypeIDSO.value → typeIDFilter at flip time (no runtime read of the StringSO).
+		spec.requireTagMatch = true;
 		int startCardIndex;
 		_combinedDeck = combatManager.combinedDeckZone;
 		ExileChosenCards(CardSelectorSolver.Select(_combinedDeck, myCardScript, spec, out startCardIndex), amount);
 	}
 
 	#endregion
+
 
 	private void ExileChosenCards(List<GameObject> cardsToExile, int amount)
 	{

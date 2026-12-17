@@ -237,7 +237,7 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void WildcardTypeFilter_BypassesTypeLineOnly()
+	public void WildcardTypeFilter_BypassesTypeLineOnlyWhenOptedInAndCloned()
 	{
 		var wild = CreateCard(true, "Wild");
 		wild.GetComponent<CardScript>().cardType = EnumStorage.CardType.None;
@@ -247,12 +247,14 @@ public class CardSelectorSolverTests : HeadlessCombatTestFixture
 		int sci;
 		var spec = Spec(); spec.zone = CardSelector.SelectorZone.Anywhere;
 		spec.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
-		AssertPool(new[] { "Wild" }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec, out sci));
+		AssertPool(new string[] { }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec, out sci));
 
-		wild.GetComponent<CardScript>().wildcardTypeFilter = true;
+		spec.allowWildcardTypeBypass = true;
+		AssertPool(new[] { "Wild" }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec.Clone(), out sci));
+
 		wild.GetComponent<CardScript>().attackGrowth = 0;
 		spec.enhancedOnly = true; // non-type gates still apply to wildcard cards
-		AssertPool(new string[] { }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec, out sci));
+		AssertPool(new string[] { }, CardSelectorSolver.Select(CombatManager.combinedDeckZone, _source, spec.Clone(), out sci));
 	}
 
 	[Test]

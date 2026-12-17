@@ -54,6 +54,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cursedCardTypeID: {fileID: 11400000, guid: 07a2aa375c0142b418e46314e9b2ca22, type: 2}
   targetCardTypeID: {fileID: 0}
+  batchContextSource: 0
   checkCostEvent:
     m_PersistentCalls:
       m_Calls:
@@ -156,6 +157,7 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+  gateSource: {fileID: 0}
 --- !u!114 &3363569435199126571
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -168,10 +170,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d3a0740a9b73dd443a6fbc9622737ccb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StageEffect
-  tagToCheck: 0
-  targetFriendly: 0
   statusEffectToCheck: 0
-  excludeSelf: 1
+  targetSelector:
+    side: 0
+    zone: 0
+    minionMode: 0
+    creatureFilter: 0
+    rarityFilter: 0
+    sort: 0
+    typeIDFilter: 
+    enhancedOnly: 0
+    positiveAttackOnly: 0
+    tagFilter: 
+    excludeSelf: 1
+    excludeNeutral: 1
+    excludePassive: 1
+    excludeBottomSlot: 0
+    excludeTopSlot: 1
+    includeRevealZone: 0
   ownerIntSO: {fileID: 0}
   enemyIntSO: {fileID: 0}
 --- !u!114 &5876964604227770773
@@ -186,11 +202,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb08dbd2c6066ac468526e104b9095a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuryEffect
-  tagsToCheck: 00000000
-  excludeSelf: 1
   ownerIntSO: {fileID: 0}
   enemyIntSO: {fileID: 0}
   ignoreStartCardBoundary: 0
+  targetSelector:
+    side: 0
+    zone: 2
+    minionMode: 0
+    creatureFilter: 0
+    rarityFilter: 0
+    sort: 0
+    typeIDFilter: 
+    enhancedOnly: 0
+    positiveAttackOnly: 0
+    tagFilter: 
+    excludeSelf: 1
+    excludeNeutral: 1
+    excludePassive: 1
+    excludeBottomSlot: 1
+    excludeTopSlot: 0
+    includeRevealZone: 0
 --- !u!114 &3583010953411538909
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -218,6 +249,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DefaultNamespace.Effects.CurseEffect
   cardTypeID: {fileID: 11400000, guid: 07a2aa375c0142b418e46314e9b2ca22, type: 2}
+  countTypeID: {fileID: 0}
   cardPrefab: {fileID: 1808145013887896563, guid: 670314465ad32b1469ca4556495e4456, type: 3}
   statusEffectResolverPrefab: {fileID: 0}
   statusEffectParticlePrefab: {fileID: 0}
@@ -336,6 +368,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cursedCardTypeID: {fileID: 11400000, guid: 07a2aa375c0142b418e46314e9b2ca22, type: 2}
   targetCardTypeID: {fileID: 0}
+  batchContextSource: 0
   checkCostEvent:
     m_PersistentCalls:
       m_Calls: []
@@ -354,6 +387,7 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+  gateSource: {fileID: 0}
 --- !u!114 &6535371549024205037
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -441,7 +475,10 @@ MonoBehaviour:
     <b>1</b> \u654C\u65B9[\u8BC5\u5492]"
   rarity: 2
   shopRollWeightMultiplier: 1
-  takeUpSpace: 1
+  ownerCardFaceSprite: {fileID: 0}
+  opponentCardFaceSprite: {fileID: 0}
+  physicalDeckCard: 1
+  occupiesDeckSlot: 1
   isStartCard: 0
   isMinion: 0
   myStatusRef: {fileID: 0}
@@ -455,7 +492,17 @@ MonoBehaviour:
   attackGrowth: 0
   attackModThisRound: 0
   extraAttackTimes: 0
+  attackTimesModThisRound: 0
   cardType: 1
+  isPassive: 0
+  wildcardTypeFilter: 0
+  utilityKind: 0
+  utilityValue: 0
+  utilityValue2: 0
+  utilityRarityWeightMults: []
+  reservedTag: 0
+  attackSnapshotValue: -1
+  alwaysShowAttack: 0
 --- !u!114 &-4728943355192809547
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -189,8 +189,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d3a0740a9b73dd443a6fbc9622737ccb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StageEffect
-  tagToCheck: 0
-  targetFriendly: 0
   statusEffectToCheck: 0
 --- !u!1 &6947502767563041322
 GameObject:
@@ -272,4 +270,3 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb08dbd2c6066ac468526e104b9095a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuryEffect
-  tagsToCheck: 

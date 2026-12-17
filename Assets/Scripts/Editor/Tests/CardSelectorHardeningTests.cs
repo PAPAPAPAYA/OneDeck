@@ -75,7 +75,6 @@ public class CardSelectorHardeningTests : HeadlessCombatTestFixture
 	{
 		var source = CreateCard(true, "BurySource");
 		var effect = CreateEffect<BuryEffect>(source);
-		effect.useTargetSelector = true;
 		var bottom = CreateCard(true, "Bottom");
 		var friendly = CreateCard(true, "FriendlyTagged");
 		var enemy = CreateCard(false, "EnemyTagged");
@@ -124,7 +123,6 @@ public class CardSelectorHardeningTests : HeadlessCombatTestFixture
 	{
 		var source = CreateCard(true, "StageSource");
 		var effect = CreateEffect<StageEffect>(source);
-		effect.useTargetSelector = true;
 		var friendly = CreateCard(true, "FriendlyTagged");
 		var enemy = CreateCard(false, "EnemyTagged");
 		var start = CreateStartCard();
@@ -173,7 +171,6 @@ public class CardSelectorHardeningTests : HeadlessCombatTestFixture
 	{
 		var source = CreateCard(true, "ExileSource");
 		var effect = CreateEffect<ExileEffect>(source);
-		effect.useTargetSelector = true;
 		var friendly = CreateCard(true, "FriendlyTagged");
 		var enemy = CreateCard(false, "EnemyTagged");
 		var untagged = CreateCard(true, "Untagged");
@@ -221,7 +218,6 @@ public class CardSelectorHardeningTests : HeadlessCombatTestFixture
 	{
 		var source = CreateCard(true, "ReviveSource");
 		var effect = CreateEffect<ReviveEffect>(source);
-		effect.useTargetSelector = true;
 		var friendly = CreateCard(true, "FriendlyTagged");
 		var enemy = CreateCard(false, "EnemyTagged");
 		var start = CreateStartCard();
@@ -274,9 +270,8 @@ public class CardSelectorHardeningTests : HeadlessCombatTestFixture
 			"ordinary entry must clear only the working spec's tagFilter, not the serialized spec");
 	}
 
-	[TestCase(true)]
-	[TestCase(false)]
-	public void RiftOverride_RestoresTypeIDFilter_AfterEnemyCurseRevive(bool useSelector)
+	[Test]
+	public void RiftOverride_RestoresTypeIDFilter_AfterEnemyCurseRevive()
 	{
 		var friendly = CreateCard(true, "FriendlyRift", "RIFT");
 		var enemyCurse = CreateCard(false, "EnemyCurse", "JU_ON");
@@ -286,37 +281,21 @@ public class CardSelectorHardeningTests : HeadlessCombatTestFixture
 		GameEventStorage.curseCardTypeID.value = "JU_ON";
 		var source = CreateCard(true, "RiftSource", "RIFT");
 		var effect = CreateEffect<RiftOverrideAwareReviveEffect>(source);
-		effect.useTargetSelector = useSelector;
-		if (useSelector) effect.targetSelector.typeIDFilter = "RIFT";
-		else effect.typeIDFilter = "RIFT";
+		effect.targetSelector.typeIDFilter = "RIFT";
 
 		CombatManager.lastCardRevived = null;
 		effect.FriendRiftRevealOrOverride();
 		Assert.AreSame(enemyCurse.GetComponent<CardScript>(), CombatManager.lastCardRevived,
 			"armed override revives the enemy curse");
-		if (useSelector)
-		{
-			Assert.IsNull(effect.SelectorTypeIDOverride, "selector override must be cleared after the revive");
-			Assert.AreEqual("RIFT", effect.targetSelector.typeIDFilter, "serialized selector filter must not be mutated");
-		}
-		else
-		{
-			Assert.AreEqual("RIFT", effect.typeIDFilter, "legacy typeIDFilter must be restored after the revive");
-		}
+		Assert.IsNull(effect.SelectorTypeIDOverride, "selector override must be cleared after the revive");
+		Assert.AreEqual("RIFT", effect.targetSelector.typeIDFilter, "serialized selector filter must not be mutated");
 
 		ValueTrackerManager.riftOverrideOwnerThisRoundRef.value = 0;
 		CombatManager.lastCardRevived = null;
 		effect.FriendRiftRevealOrOverride();
 		Assert.AreSame(friendly.GetComponent<CardScript>(), CombatManager.lastCardRevived,
 			"after the flag clears, the restored filter must select the friendly RIFT instead of leaking JU_ON");
-		if (useSelector)
-		{
-			Assert.IsNull(effect.SelectorTypeIDOverride, "selector override must stay cleared on the non-override path");
-			Assert.AreEqual("RIFT", effect.targetSelector.typeIDFilter);
-		}
-		else
-		{
-			Assert.AreEqual("RIFT", effect.typeIDFilter);
-		}
+		Assert.IsNull(effect.SelectorTypeIDOverride, "selector override must stay cleared on the non-override path");
+		Assert.AreEqual("RIFT", effect.targetSelector.typeIDFilter);
 	}
 }

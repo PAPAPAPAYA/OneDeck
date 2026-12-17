@@ -77,8 +77,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 48fd28867eaa8fc44bcf68c773e7d076, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ExileEffect
-  tagToCheck: 0
-  cardTypeIDSO: {fileID: 0}
   ownerIntSO: {fileID: 0}
   enemyIntSO: {fileID: 0}
 --- !u!1 &3082838112725377213
@@ -159,12 +157,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d3a0740a9b73dd443a6fbc9622737ccb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StageEffect
-  tagToCheck: 0
-  targetFriendly: 0
   statusEffectToCheck: 0
-  excludeSelf: 1
-  creatureOnly: 0
-  creatureFilter: 0
   ownerIntSO: {fileID: 0}
   enemyIntSO: {fileID: 0}
   roundEndStageArmed: 0
@@ -180,15 +173,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f98795a5e48a8034dbab161af415f61b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ReviveEffect
-  reviveTargetSide: 0
-  creatureFilter: 0
-  typeIDFilter: 
-  sortBy: 0
-  rarityFilter: 0
   delayedRevive: 0
-  onlyEnhanced: 0
-  tagsToCheck: 
-  excludeSelf: 1
   roundEndReviveArmed: 0
 --- !u!1 &8718476725744197808
 GameObject:

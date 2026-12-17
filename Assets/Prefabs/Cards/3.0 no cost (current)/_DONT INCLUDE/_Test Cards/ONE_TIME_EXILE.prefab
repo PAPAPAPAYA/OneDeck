@@ -186,8 +186,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 48fd28867eaa8fc44bcf68c773e7d076, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ExileEffect
-  tagToCheck: 0
-  cardTypeIDSO: {fileID: 0}
 --- !u!1 &6947502767563041322
 GameObject:
   m_ObjectHideFlags: 0
@@ -268,5 +266,3 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 48fd28867eaa8fc44bcf68c773e7d076, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ExileEffect
-  tagToCheck: 0
-  cardTypeIDSO: {fileID: 0}

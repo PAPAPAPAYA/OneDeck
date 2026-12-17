@@ -20,7 +20,7 @@ public class FatigueWildcardReviveTests : HeadlessCombatTestFixture
 
 		var reviverCard = CreateCard(true, "Reviver");
 		var revive = CreateEffect<ReviveEffect>(reviverCard);
-		revive.creatureFilter = ReviveEffect.CreatureFilter.Creature;
+		revive.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 
 		EffectChainManager.MakeANewEffectRecorder(reviverCard, revive.gameObject);
 		revive.ReviveMyCards(1);
@@ -39,7 +39,7 @@ public class FatigueWildcardReviveTests : HeadlessCombatTestFixture
 
 		var reviverCard = CreateCard(true, "Reviver");
 		var revive = CreateEffect<ReviveEffect>(reviverCard);
-		revive.creatureFilter = ReviveEffect.CreatureFilter.Creature;
+		revive.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 
 		EffectChainManager.MakeANewEffectRecorder(reviverCard, revive.gameObject);
 		revive.ReviveMyCards(1);
@@ -60,8 +60,8 @@ public class FatigueWildcardReviveTests : HeadlessCombatTestFixture
 
 		var reviverCard = CreateCard(true, "EliteReviver");
 		var revive = CreateEffect<ReviveEffect>(reviverCard);
-		revive.creatureFilter = ReviveEffect.CreatureFilter.Creature;
-		revive.onlyEnhanced = true;
+		revive.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
+		revive.targetSelector.enhancedOnly = true;
 
 		EffectChainManager.MakeANewEffectRecorder(reviverCard, revive.gameObject);
 		revive.ReviveMyCards(1);
@@ -83,7 +83,7 @@ public class FatigueWildcardReviveTests : HeadlessCombatTestFixture
 
 		var stagerCard = CreateCard(true, "Stager");
 		var stage = CreateEffect<StageEffect>(stagerCard);
-		stage.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
+		stage.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 
 		int deckCount = CombatManager.combinedDeckZone.Count;
 		EffectChainManager.MakeANewEffectRecorder(stagerCard, stage.gameObject);

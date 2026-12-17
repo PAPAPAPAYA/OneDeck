@@ -278,10 +278,10 @@ public class ReviveOncePerRoundGateTests : HeadlessCombatTestFixture
 		container.targetCardTypeID = riftSO;
 		var revive = CreateEffect<ReviveEffect>(rr);
 		revive.oncePerRound = 2;
-		revive.creatureFilter = ReviveEffect.CreatureFilter.Phenomenon;
+		revive.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Phenomenon;
 		container.gateSource = revive;
 		var exile = CreateEffect<ExileEffect>(rr);
-		exile.cardTypeIDSO = riftSO;
+		exile.targetSelector.typeIDFilter = "RIFT";
 
 		container.checkCostEvent.AddListener(() => container.CheckCost_HasOwnCardOfType(1));
 		container.checkCostEvent.AddListener(() => container.CheckCost_ReviveGateOpen());

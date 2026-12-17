@@ -8,26 +8,11 @@ public class StageEffect : EffectScript
 {
 	private List<GameObject> _combinedDeck;
 
-	[Header("Tag Configuration")]
-	public EnumStorage.Tag tagToCheck;
-
 	[Header("Status Effect Stage Configuration")]
-	[Tooltip("True = friendly cards, False = enemy cards")]
-	public bool targetFriendly;
 	public EnumStorage.StatusEffect statusEffectToCheck;
 
-	[Header("Self Exclusion")]
-	[Tooltip("If true, the source card will not be selected when staging multiple cards")]
-	public bool excludeSelf = true;
-	[Tooltip("If true, StageCardWithMaxAttack only considers creatures (RELIC_WHITE_BANNER 置顶1友方攻击力最高实体)")]
-	public bool creatureOnly = false;
-	[Tooltip("Narrow the StageMyCards pool: Creature / Phenomenon (CardType.None only, tokens excluded) / Token")]
-	public EffectScript.EffectCreatureFilter creatureFilter = EffectScript.EffectCreatureFilter.Any;
-
-	[Header("Unified Target Selector (plan-card-selector-targeting §3.3)")]
-	[Tooltip("True = build pools via CardSelectorSolver + targetSelector; False = legacy per-entry bodies (existing prefabs). StageCardWithMostStatusEffect stays per-method (status-count sort is not expressible as a SelectorSort).")]
-	public bool useTargetSelector = false;
-	[Tooltip("Serialized selector spec for selector mode. Pool entries read side/creatureFilter(only StageMyCards)/excludeSelf/tagFilter from here, with parity-specific parts force-patched per entry. The executor-level grave-side choke in StageChosenCards still applies to every path. Legacy fields are NOT read in selector mode.")]
+	[Header("Unified Target Selector")]
+	[Tooltip("Shared selection config. Entry methods force their historical side, filter and sort locks at runtime. StageCardWithMostStatusEffect layers the status-count picker on top of the same pool.")]
 	public CardSelector targetSelector = new CardSelector();
 
 	[Header("Based on IntSO")]
@@ -71,145 +56,37 @@ public class StageEffect : EffectScript
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
 		if (IsCardAtTop(myCard)) return;
-		var cardsToStage = new List<GameObject> { myCard };
-		StageChosenCards(cardsToStage, 1);
+		StageChosenCards(new List<GameObject> { myCard }, 1);
 	}
 
 	public void StageCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { StageCardsWithTagViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsWithTag = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
-
-		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
-		{
-			var card = cardsWithTag[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!cardScript.myTags.Contains(tagToCheck) || IsCardAtTop(card) || cardScript.isMinion || CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive || (excludeSelf && card == myCard))
-			{
-				cardsWithTag.RemoveAt(i);
-			}
-		}
-
-		cardsWithTag = UtilityFuncManagerScript.ShuffleList(cardsWithTag);
-		StageChosenCards(cardsWithTag, amount);
+		StageCardsWithTagViaSelector(amount);
 	}
 
 	public void StageMyCards(int amount)
 	{
-		if (useTargetSelector) { StageMyCardsViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var myCards = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, myCards, true);
-
-		for (int i = myCards.Count - 1; i >= 0; i--)
-		{
-			var card = myCards[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive || cardScript.myStatusRef != myCardScript.myStatusRef || IsCardAtTop(card) || cardScript.isMinion || (excludeSelf && card == myCard) || !PassesCreatureFilter(cardScript))
-			{
-				myCards.RemoveAt(i);
-			}
-		}
-
-		myCards = UtilityFuncManagerScript.ShuffleList(myCards);
-		StageChosenCards(myCards, amount);
+		StageMyCardsViaSelector(amount);
 	}
 
 	public void StageMyTokens(int amount)
 	{
-		if (useTargetSelector) { StageMyTokensViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var myTokens = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, myTokens, true);
-
-		for (int i = myTokens.Count - 1; i >= 0; i--)
-		{
-			var card = myTokens[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive || cardScript.myStatusRef != myCardScript.myStatusRef || IsCardAtTop(card) || !cardScript.isMinion || (excludeSelf && card == myCard))
-			{
-				myTokens.RemoveAt(i);
-			}
-		}
-
-		myTokens = UtilityFuncManagerScript.ShuffleList(myTokens);
-		StageChosenCards(myTokens, amount);
+		StageMyTokensViaSelector(amount);
 	}
 
 	public void StageMyCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { StageMyCardsWithTagViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsWithTag = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
-
-		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
-		{
-			var card = cardsWithTag[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!cardScript.myTags.Contains(tagToCheck) || CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive || cardScript.myStatusRef != myCardScript.myStatusRef || IsCardAtTop(card) || cardScript.isMinion || (excludeSelf && card == myCard))
-			{
-				cardsWithTag.RemoveAt(i);
-			}
-		}
-
-		cardsWithTag = UtilityFuncManagerScript.ShuffleList(cardsWithTag);
-		StageChosenCards(cardsWithTag, amount);
+		StageMyCardsWithTagViaSelector(amount);
 	}
 
 	public void StageTheirCardsWithTag(int amount)
 	{
-		if (useTargetSelector) { StageTheirCardsWithTagViaSelector(amount); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var cardsWithTag = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, cardsWithTag, true);
-
-		for (int i = cardsWithTag.Count - 1; i >= 0; i--)
-		{
-			var card = cardsWithTag[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (!cardScript.myTags.Contains(tagToCheck) || CombatManager.ShouldSkipEffectProcessing(cardScript) || cardScript.isPassive || cardScript.myStatusRef == myCardScript.myStatusRef || IsCardAtTop(card) || cardScript.isMinion)
-			{
-				cardsWithTag.RemoveAt(i);
-			}
-		}
-
-		cardsWithTag = UtilityFuncManagerScript.ShuffleList(cardsWithTag);
-		StageChosenCards(cardsWithTag, amount);
+		StageTheirCardsWithTagViaSelector(amount);
 	}
 
 	public void StageAllFriendlyMinion(string targetCardTypeID)
 	{
-		if (useTargetSelector) { StageAllFriendlyMinionViaSelector(targetCardTypeID); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var friendlyMinions = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, friendlyMinions, true);
-
-		for (int i = friendlyMinions.Count - 1; i >= 0; i--)
-		{
-			var card = friendlyMinions[i];
-			var cardScript = card.GetComponent<CardScript>();
-			
-			if (!cardScript.isMinion ||
-			    CombatManager.ShouldSkipEffectProcessing(cardScript) ||
-			    cardScript.isPassive ||
-			    cardScript.myStatusRef != myCardScript.myStatusRef ||
-			    IsCardAtTop(card) ||
-			    (excludeSelf && card == myCard))
-			{
-				friendlyMinions.RemoveAt(i);
-				continue;
-			}
-			
-			if (!string.IsNullOrEmpty(targetCardTypeID) && cardScript.cardTypeID != targetCardTypeID)
-			{
-				friendlyMinions.RemoveAt(i);
-			}
-		}
-
-		StageChosenCards(friendlyMinions, friendlyMinions.Count);
+		StageAllFriendlyMinionViaSelector(targetCardTypeID);
 	}
 
 	public void StageMyCards_BasedOnIntSO()
@@ -224,58 +101,18 @@ public class StageEffect : EffectScript
 
 	public void StageTheirSpecificCard(string targetCardTypeID)
 	{
-		if (useTargetSelector) { StageTheirSpecificCardViaSelector(targetCardTypeID); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var matchingCards = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, matchingCards, true);
-
-		for (int i = matchingCards.Count - 1; i >= 0; i--)
-		{
-			var card = matchingCards[i];
-			var cardScript = card.GetComponent<CardScript>();
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) ||
-			    cardScript.isPassive ||
-			    cardScript.myStatusRef == myCardScript.myStatusRef ||
-			    IsCardAtTop(card) ||
-			    cardScript.isMinion ||
-			    cardScript.cardTypeID != targetCardTypeID)
-			{
-				matchingCards.RemoveAt(i);
-			}
-		}
-
-		if (matchingCards.Count == 0)
-		{
-			return;
-		}
-
-		matchingCards = UtilityFuncManagerScript.ShuffleList(matchingCards);
-		StageChosenCards(matchingCards, 1);
+		StageTheirSpecificCardViaSelector(targetCardTypeID);
 	}
 
 	public void StageCardWithMostStatusEffect()
 	{
-		_combinedDeck = combatManager.combinedDeckZone;
-		var eligibleCards = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, eligibleCards, true);
-
-		for (int i = eligibleCards.Count - 1; i >= 0; i--)
-		{
-			var card = eligibleCards[i];
-			var cardScript = card.GetComponent<CardScript>();
-			bool isFriendly = cardScript.myStatusRef == myCardScript.myStatusRef;
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) ||
-			    cardScript.isPassive ||
-			    isFriendly != targetFriendly ||
-			    IsCardAtTop(card) ||
-			    IsCardBelowStartCard(card) ||
-			    cardScript.isMinion ||
-			    (excludeSelf && card == myCard))
-			{
-				eligibleCards.RemoveAt(i);
-			}
-		}
-
+		var spec = BuildStageSpecBase();
+		spec.zone = CardSelector.SelectorZone.DeckSide;
+		spec.minionMode = CardSelector.SelectorMinion.Exclude;
+		spec.excludePassive = true;
+		spec.creatureFilter = EffectScript.EffectCreatureFilter.Any;
+		spec.tagFilter = null;
+		var eligibleCards = SelectStagePool(spec);
 		if (eligibleCards.Count == 0) return;
 
 		int maxCount = -1;
@@ -283,67 +120,24 @@ public class StageEffect : EffectScript
 		{
 			var cardScript = card.GetComponent<CardScript>();
 			int count = EnumStorage.GetStatusEffectCount(cardScript.myStatusEffects, statusEffectToCheck);
-			if (count > maxCount)
-			{
-				maxCount = count;
-			}
+			if (count > maxCount) maxCount = count;
 		}
 
 		var topCards = new List<GameObject>();
 		foreach (var card in eligibleCards)
 		{
 			var cardScript = card.GetComponent<CardScript>();
-			int count = EnumStorage.GetStatusEffectCount(cardScript.myStatusEffects, statusEffectToCheck);
-			if (count == maxCount)
-			{
+			if (EnumStorage.GetStatusEffectCount(cardScript.myStatusEffects, statusEffectToCheck) == maxCount)
 				topCards.Add(card);
-			}
 		}
-
 		topCards = UtilityFuncManagerScript.ShuffleList(topCards);
 		StageChosenCards(topCards, 1);
 	}
 
-	private bool PassesCreatureFilter(CardScript cardScript)
-	{
-		if (creatureFilter == EffectScript.EffectCreatureFilter.Creature && !cardScript.IsCreature) return false;
-		if (creatureFilter == EffectScript.EffectCreatureFilter.Phenomenon && cardScript.cardType != EnumStorage.CardType.None) return false;
-		if (creatureFilter == EffectScript.EffectCreatureFilter.Token && cardScript.cardType != EnumStorage.CardType.Token) return false;
-		return true;
-	}
-
 	public void StageCardWithMaxAttack()
 	{
-		if (useTargetSelector) { StageCardWithMaxAttackViaSelector(); return; }
-		_combinedDeck = combatManager.combinedDeckZone;
-		var eligibleCards = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, eligibleCards, true);
-
-		for (int i = eligibleCards.Count - 1; i >= 0; i--)
-		{
-			var card = eligibleCards[i];
-			var cardScript = card.GetComponent<CardScript>();
-			bool isFriendly = cardScript.myStatusRef == myCardScript.myStatusRef;
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript) ||
-			    cardScript.isPassive ||
-			    isFriendly != targetFriendly ||
-			    IsCardAtTop(card) ||
-			    IsCardBelowStartCard(card) ||
-			    cardScript.isMinion ||
-			    (creatureOnly && !cardScript.IsCreature) ||
-			    (excludeSelf && card == myCard))
-			{
-				eligibleCards.RemoveAt(i);
-			}
-		}
-
-		if (eligibleCards.Count == 0) return;
-
-		var topCard = CardScript.FindCardWithMaxAttack(eligibleCards, null, null);
-		if (topCard == null) return;
-		StageChosenCards(new List<GameObject> { topCard.gameObject }, 1);
+		StageCardWithMaxAttackViaSelector();
 	}
-
 	#region CardSelector path (Step 3, plan §3.3)
 
 	/// <summary>
@@ -441,7 +235,7 @@ public class StageEffect : EffectScript
 
 	private void StageTheirSpecificCardViaSelector(string targetCardTypeID)
 	{
-			if (string.IsNullOrEmpty(targetCardTypeID))
+		if (string.IsNullOrEmpty(targetCardTypeID))
 		{
 			// Legacy parity: an empty param matches no cardTypeID at all → the failure path.
 			return;
@@ -469,7 +263,7 @@ public class StageEffect : EffectScript
 		spec.excludePassive = true;
 		spec.tagFilter = null;
 		spec.sort = CardSelector.SelectorSort.MaxAttack;
-		var pool = SelectStagePool(spec); // side + creatureFilter from the serialized spec (flip maps targetFriendly→side, creatureOnly→creatureFilter=Creature)
+		var pool = SelectStagePool(spec); // side + creatureFilter from the serialized spec
 		if (pool.Count <= 0) return;
 		StageChosenCards(new List<GameObject> { pool[0] }, 1); // excludeSelf from the serialized spec
 	}

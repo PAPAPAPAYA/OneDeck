@@ -187,13 +187,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d3a0740a9b73dd443a6fbc9622737ccb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StageEffect
-  tagToCheck: 0
-  targetFriendly: 1
   statusEffectToCheck: 0
-  excludeSelf: 1
-  creatureOnly: 1
-  creatureFilter: 0
-  useTargetSelector: 1
   targetSelector:
     side: 0
     zone: 0

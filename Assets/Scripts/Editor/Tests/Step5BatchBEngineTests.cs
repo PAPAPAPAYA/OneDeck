@@ -32,7 +32,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(CreateCard(true, "TopFiller"));
 
 		var bury = CreateEffect<BuryEffect>(stager);
-		bury.targetFriendly = false;
+		bury.targetSelector.side = CardSelector.SelectorSide.Enemy;
 		EffectChainManager.MakeANewEffectRecorder(stager, bury.gameObject);
 		bury.BuryCardWithMaxAttack();
 		EffectChainManager.Me.CloseOpenedChain();
@@ -52,8 +52,8 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(CreateCard(true, "TopFiller"));
 
 		var bury = CreateEffect<BuryEffect>(stager);
-		bury.targetFriendly = true;
-		bury.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
+		bury.targetSelector.side = CardSelector.SelectorSide.Friendly;
+		bury.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 		EffectChainManager.MakeANewEffectRecorder(stager, bury.gameObject);
 		bury.BuryCardWithMinAttack();
 		EffectChainManager.Me.CloseOpenedChain();
@@ -143,7 +143,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(CreateCard(true, "TopFiller"));
 
 		var bury = CreateEffect<BuryEffect>(burier);
-		bury.creatureFilter = EffectScript.EffectCreatureFilter.Phenomenon;
+		bury.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Phenomenon;
 		EffectChainManager.MakeANewEffectRecorder(burier, bury.gameObject);
 		bury.BuryTheirCards(2);
 		EffectChainManager.Me.CloseOpenedChain();
@@ -164,7 +164,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(CreateCard(true, "TopFiller"));
 
 		var stage = CreateEffect<StageEffect>(porter);
-		stage.creatureFilter = EffectScript.EffectCreatureFilter.Phenomenon;
+		stage.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Phenomenon;
 		EffectChainManager.MakeANewEffectRecorder(porter, stage.gameObject);
 		stage.StageMyCards(1);
 		EffectChainManager.Me.CloseOpenedChain();
@@ -185,7 +185,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(startCard);
 
 		var revive = CreateEffect<ReviveEffect>(reviver);
-		revive.creatureFilter = ReviveEffect.CreatureFilter.Phenomenon;
+		revive.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Phenomenon;
 		EffectChainManager.MakeANewEffectRecorder(reviver, revive.gameObject);
 		revive.ReviveMyCards(1);
 		EffectChainManager.Me.CloseOpenedChain();
@@ -206,8 +206,8 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(startCard);
 
 		var revive = CreateEffect<ReviveEffect>(reviver);
-		revive.creatureFilter = ReviveEffect.CreatureFilter.Creature;
-		revive.onlyEnhanced = true;
+		revive.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
+		revive.targetSelector.enhancedOnly = true;
 		EffectChainManager.MakeANewEffectRecorder(reviver, revive.gameObject);
 		revive.ReviveMyCards(1);
 		EffectChainManager.Me.CloseOpenedChain();
@@ -264,11 +264,8 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(exiler);
 		CombatManager.combinedDeckZone.Add(CreateCard(true, "Rift1", "RIFT"));
 		CombatManager.combinedDeckZone.Add(CreateCard(true, "Rift2", "RIFT"));
-		var riftType = UnityEngine.ScriptableObject.CreateInstance<DefaultNamespace.SOScripts.StringSO>();
-		riftType.value = "RIFT";
-
 		var exile = CreateEffect<ExileEffect>(exiler);
-		exile.cardTypeIDSO = riftType;
+		exile.targetSelector.typeIDFilter = "RIFT";
 		EffectChainManager.MakeANewEffectRecorder(exiler, exile.gameObject);
 		exile.ExileMyCardsWithTypeID(99);
 		EffectChainManager.Me.CloseOpenedChain();
@@ -484,7 +481,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 
 		var effect = CreateEffect<GravePuppeteerEffect>(puppeteer);
 		var fallback = CreateEffect<BuryEffect>(puppeteer);
-		fallback.tagsToCheck = new System.Collections.Generic.List<EnumStorage.Tag> { EnumStorage.Tag.DeathRattle };
+		fallback.targetSelector.tagFilter = new System.Collections.Generic.List<EnumStorage.Tag> { EnumStorage.Tag.DeathRattle };
 		effect.fallbackBurier = fallback;
 		EffectChainManager.MakeANewEffectRecorder(puppeteer, effect.gameObject);
 		effect.RaiseGraveCreatureOrBuryFallback();
@@ -595,7 +592,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 
 		var rob = CreateEffect<GraveRobberEffect>(robber);
 		var revive = CreateEffect<ReviveEffect>(robber);
-		revive.sortBy = ReviveEffect.ReviveSortBy.MaxAttack;
+		revive.targetSelector.sort = CardSelector.SelectorSort.MaxAttack;
 		rob.reviveEngine = revive;
 
 		EffectChainManager.MakeANewEffectRecorder(robber, rob.gameObject);

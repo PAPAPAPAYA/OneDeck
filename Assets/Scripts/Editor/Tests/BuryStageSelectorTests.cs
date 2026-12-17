@@ -8,9 +8,9 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// EditMode tests for the BuryEffect / StageEffect selector paths (plan Step 3): per-entry
-/// parity for the appendix A.2 exclusion-set drift (passives excluded only where legacy does),
+/// parity for the per-entry exclusion sets (passives excluded only where intended),
 /// the BuryNextXCards positional walk (bounded / passive-source / TEST flag mapping), the
-/// StageChosenCards grave-side choke interplay, and real-prefab legacy-vs-migrated parity
+/// StageChosenCards grave-side choke interplay, and real-prefab selector behavior
 /// (RIFT_GUIDE_4.0 Phenomenon bury, KINGSLAYER enemy max-attack, RELIC_WHITE_BANNER
 /// creature-only stage). Deck layout: indices below the Start Card = grave side.
 /// </summary>
@@ -78,7 +78,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var passiveF = CreatureCard("PassiveF", 1); passiveF.GetComponent<CardScript>().isPassive = true;
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, liveF, liveE, passiveF });
 		var source = CreateCard(true, "Source");
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 
 		effect.BuryMyCards(3);
 
@@ -99,7 +99,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		taggedCurse.GetComponent<CardScript>().myTags.Add(EnumStorage.Tag.DeathRattle);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, creatureNoTag, taggedCurse });
 		var source = CreateCard(true, "Source");
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 		effect.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature; // must be ignored by the tag entry
 		effect.targetSelector.tagFilter = new List<EnumStorage.Tag> { EnumStorage.Tag.DeathRattle };
 
@@ -118,7 +118,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var e2 = CreateCard(false, "E2"); e2.GetComponent<CardScript>().printedAttack = 1;
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, f1, e1, e2 });
 		var source = CreateCard(true, "Source");
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 
 		effect.BuryTheirCards(2);
 
@@ -138,7 +138,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var passiveF = CreatureCard("PassiveF", 1); passiveF.GetComponent<CardScript>().isPassive = true;
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, a, b, passiveF });
 		var source = CreateCard(true, "Source");
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 
 		effect.BuryAllMyCards();
 
@@ -153,7 +153,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 	public void BurySelector_MaxAndMinAttackPickers()
 	{
 		var source = CreateCard(true, "Source");
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 
 		var start = CreateStartCard();
 		var low = CreatureCard("Low", 1);
@@ -184,7 +184,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var source = CreatureCard("Source", 1);
 		var l3 = CreatureCard("L3", 1);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { g1, g2, start, l1, source, l3 });
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 
 		effect.BuryNextXCards(3);
 
@@ -203,7 +203,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		var l1 = CreatureCard("L1", 1);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { g1, source, start, l1 });
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 
 		effect.BuryNextXCards(1);
 
@@ -219,7 +219,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var g2 = CreatureCard("G2", 1);
 		var source = CreatureCard("Source", 1);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { g1, start, g2, source });
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 
 		// Flag off (default): boundary holds — only G2 is reachable, the Start Card is skipped.
 		effect.BuryNextXCards(2);
@@ -251,7 +251,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var source = CreatureCard("Source", 2);
 		var l3 = CreatureCard("L3", 1);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { g1, start, l1, l2, source, l3 });
-		var effect = CreateBuryOn(source, useSelector: true);
+		var effect = CreateBuryOn(source);
 
 		effect.BuryNextXCards_BasedOnAttack();
 
@@ -263,27 +263,6 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void BuryLegacy_IgnoresSelectorFields()
-	{
-		var start = CreateStartCard();
-		var f1 = CreatureCard("F1", 1);
-		var e1 = CreatureCard("E1", 1);
-		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, f1, e1 });
-		var source = CreateCard(true, "Source");
-		var effect = CreateBuryOn(source, useSelector: false);
-		effect.targetSelector.side = CardSelector.SelectorSide.Enemy;
-
-		effect.BuryMyCards(1);
-
-		// Legacy buries ONE random FRIENDLY card (F1/E1 pool). If the hostile selector config
-		// leaked, the pool would be empty and the untouched deck would leave StartCard on top.
-		var top = CombatManager.combinedDeckZone[0];
-		Assert.That(new[] { "F1", "E1" }, Does.Contain(top.name),
-			"legacy path reads legacy filters only (random friendly pick)");
-	}
-
-
-	[Test]
 	public void StageSelector_MyCards_TopExcluded()
 	{
 		var start = CreateStartCard();
@@ -291,7 +270,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var b = CreatureCard("B", 1);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, a, b });
 		var source = CreateCard(true, "Source");
-		var effect = CreateStageOn(source, useSelector: true);
+		var effect = CreateStageOn(source);
 
 		effect.StageMyCards(1);
 
@@ -309,7 +288,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var normal = CreatureCard("Normal", 1);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, minionRift, minionOther, normal });
 		var source = CreateCard(true, "Source");
-		var effect = CreateStageOn(source, useSelector: true);
+		var effect = CreateStageOn(source);
 
 		effect.StageMyTokens(1);
 		var topAfterTokens = CombatManager.combinedDeckZone[3];
@@ -339,7 +318,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var eOther = CreateCard(false, "EOther");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, eRift, eOther });
 		var source = CreateCard(true, "Source");
-		var effect = CreateStageOn(source, useSelector: true);
+		var effect = CreateStageOn(source);
 
 		effect.StageTheirSpecificCard("RIFT");
 		Assert.AreSame(eRift, CombatManager.combinedDeckZone[2], "typeID param picks the enemy RIFT card");
@@ -361,7 +340,7 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		var a = CreatureCard("A", 1);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { g1, start, a });
 		var source = CreateCard(true, "Source");
-		var effect = CreateStageOn(source, useSelector: true);
+		var effect = CreateStageOn(source);
 
 		effect.StageMyCards(1);
 
@@ -372,30 +351,11 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void StageLegacy_IgnoresSelectorFields()
-	{
-		var start = CreateStartCard();
-		var a = CreatureCard("A", 1);
-		var b = CreatureCard("B", 1);
-		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, a, b });
-		var source = CreateCard(true, "Source");
-		var effect = CreateStageOn(source, useSelector: false);
-		effect.targetSelector.minionMode = CardSelector.SelectorMinion.Only;
-
-		effect.StageMyCards(1);
-
-		Assert.AreSame(a, CombatManager.combinedDeckZone[2], "legacy path stages the non-top friendly card");
-	}
-
-
-	[Test]
-	public void PrefabFlip_RIFT_GUIDE_4_0_BuryMyCards()
+	public void PrefabSelector_RIFT_GUIDE_4_0_BuryMyCards()
 	{
 		GameObject cardGO;
 		var effect = InstantiatePrefabEffect<BuryEffect>("Assets/Prefabs/Cards/4.0/1_Uncommon/RIFT_GUIDE_4.0.prefab", out cardGO);
-		Assert.AreEqual(EffectScript.EffectCreatureFilter.Phenomenon, effect.creatureFilter, "prefab config");
-		Assert.IsTrue(effect.useTargetSelector, "prefab config: migrated to selector");
-		effect.useTargetSelector = false; // keep the legacy baseline independent of the prefab flip
+		Assert.AreEqual(EffectScript.EffectCreatureFilter.Phenomenon, effect.targetSelector.creatureFilter, "prefab config");
 
 		var start = CreateStartCard();
 		var creature = CreatureCard("Creature", 1);
@@ -403,22 +363,15 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 
 		CombatManager.combinedDeckZone = new List<GameObject> { start, creature, phenomenon };
 		effect.BuryMyCards(1);
-		Assert.AreSame(phenomenon, CombatManager.combinedDeckZone[0], "legacy: only the phenomenon card qualifies");
-
-		CombatManager.combinedDeckZone = new List<GameObject> { start, creature, phenomenon };
-		effect.useTargetSelector = true;
-		effect.BuryMyCards(1);
-		Assert.AreSame(phenomenon, CombatManager.combinedDeckZone[0], "migrated selector: same card buried");
+		Assert.AreSame(phenomenon, CombatManager.combinedDeckZone[0], "only the phenomenon card qualifies");
 	}
 
 	[Test]
-	public void PrefabFlip_KINGSLAYER_BuryCardWithMaxAttack()
+	public void PrefabSelector_KINGSLAYER_BuryCardWithMaxAttack()
 	{
 		GameObject cardGO;
 		var effect = InstantiatePrefabEffect<BuryEffect>("Assets/Prefabs/Cards/4.0/1_Uncommon/KINGSLAYER.prefab", out cardGO);
-		Assert.IsFalse(effect.targetFriendly, "prefab config: enemy-side max picker");
-		Assert.IsTrue(effect.useTargetSelector, "prefab config: migrated to selector");
-		effect.useTargetSelector = false; // keep the legacy baseline independent of the prefab flip
+		Assert.AreEqual(CardSelector.SelectorSide.Enemy, effect.targetSelector.side, "prefab config: enemy-side max picker");
 
 		var start = CreateStartCard();
 		var eLow = CreateCard(false, "ELow"); eLow.GetComponent<CardScript>().printedAttack = 1;
@@ -427,24 +380,16 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 
 		CombatManager.combinedDeckZone = new List<GameObject> { start, eLow, eHigh, fX };
 		effect.BuryCardWithMaxAttack();
-		Assert.AreSame(eHigh, CombatManager.combinedDeckZone[0], "legacy: highest-attack ENEMY card buried");
-
-		CombatManager.combinedDeckZone = new List<GameObject> { start, eLow, eHigh, fX };
-		effect.useTargetSelector = true;
-		effect.BuryCardWithMaxAttack();
-		Assert.AreSame(eHigh, CombatManager.combinedDeckZone[0], "migrated selector: same card buried");
+		Assert.AreSame(eHigh, CombatManager.combinedDeckZone[0], "highest-attack ENEMY card buried");
 	}
 
 	[Test]
-	public void PrefabFlip_SACRIFICE_WEAKEST_BuryCardWithMinAttack()
+	public void PrefabSelector_SACRIFICE_WEAKEST_BuryCardWithMinAttack()
 	{
 		GameObject cardGO;
 		var effect = InstantiatePrefabEffect<BuryEffect>("Assets/Prefabs/Cards/4.0/1_Uncommon/SACRIFICE_WEAKEST.prefab", out cardGO);
-		Assert.AreEqual(EffectScript.EffectCreatureFilter.Creature, effect.creatureFilter, "prefab config: creature-only min picker");
 		Assert.AreEqual(EffectScript.EffectCreatureFilter.Creature, effect.targetSelector.creatureFilter, "prefab config: selector creatureFilter");
-		Assert.IsTrue(effect.targetFriendly, "prefab config: friendly-side min picker");
-		Assert.IsTrue(effect.useTargetSelector, "prefab config: migrated to selector");
-		effect.useTargetSelector = false; // keep the legacy baseline independent of the prefab flip
+		Assert.AreEqual(CardSelector.SelectorSide.Friendly, effect.targetSelector.side, "prefab config: friendly-side min picker");
 
 		var start = CreateStartCard();
 		var zeroCreature = CreatureCard("ZeroCreature", 0);
@@ -454,51 +399,37 @@ public class BuryStageSelectorTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone = new List<GameObject> { start, zeroCreature, zeroPhenomenon, lowCreature };
 		effect.BuryCardWithMinAttack();
 		Assert.AreSame(zeroCreature, CombatManager.combinedDeckZone[0],
-			"legacy: 0-attack creature buried; 0-attack phenomenon filtered out by the prefab creatureFilter");
-
-		CombatManager.combinedDeckZone = new List<GameObject> { start, zeroCreature, zeroPhenomenon, lowCreature };
-		effect.useTargetSelector = true;
-		effect.BuryCardWithMinAttack();
-		Assert.AreSame(zeroCreature, CombatManager.combinedDeckZone[0], "migrated selector: same card buried");
+			"0-attack creature buried; 0-attack phenomenon filtered out by the prefab creatureFilter");
 	}
 
 	[Test]
-	public void PrefabFlip_RELIC_WHITE_BANNER_StageCardWithMaxAttack()
+	public void PrefabSelector_RELIC_WHITE_BANNER_StageCardWithMaxAttack()
 	{
 		GameObject cardGO;
 		var effect = InstantiatePrefabEffect<StageEffect>("Assets/Prefabs/Cards/4.0/1_Uncommon/RELIC_WHITE_BANNER.prefab", out cardGO);
-		Assert.IsTrue(effect.creatureOnly, "prefab config");
-		Assert.IsTrue(effect.targetFriendly, "prefab config");
-		Assert.IsTrue(effect.useTargetSelector, "prefab config: migrated to selector");
-		effect.useTargetSelector = false; // keep the legacy baseline independent of the prefab flip
+		Assert.AreEqual(EffectScript.EffectCreatureFilter.Creature, effect.targetSelector.creatureFilter, "prefab config");
+		Assert.AreEqual(CardSelector.SelectorSide.Friendly, effect.targetSelector.side, "prefab config");
 
 		var start = CreateStartCard();
-		var fCurse = CreatureCard("FCurse", 5, EnumStorage.CardType.None); // attack-holding curse: excluded by creatureOnly
+		var fCurse = CreatureCard("FCurse", 5, EnumStorage.CardType.None); // attack-holding curse: excluded by creatureFilter
 		var fLow = CreatureCard("FLow", 1);
 		var fMid = CreatureCard("FMid", 2); // deck top — excluded by IsCardAtTop
 
 		CombatManager.combinedDeckZone = new List<GameObject> { start, fCurse, fLow, fMid };
 		effect.StageCardWithMaxAttack();
-		Assert.AreSame(fLow, CombatManager.combinedDeckZone[3], "legacy: creature-only picker stages the best creature (curse blocked, top slot excluded)");
-
-		CombatManager.combinedDeckZone = new List<GameObject> { start, fCurse, fLow, fMid };
-		effect.useTargetSelector = true;
-		effect.StageCardWithMaxAttack();
-		Assert.AreSame(fLow, CombatManager.combinedDeckZone[3], "migrated selector: same card staged");
+		Assert.AreSame(fLow, CombatManager.combinedDeckZone[3], "creature-only picker stages the best creature (curse blocked, top slot excluded)");
 	}
 
 
-	private BuryEffect CreateBuryOn(GameObject sourceCard, bool useSelector)
+	private BuryEffect CreateBuryOn(GameObject sourceCard)
 	{
 		var effect = CreateEffect<BuryEffect>(sourceCard);
-		effect.useTargetSelector = useSelector;
 		return effect;
 	}
 
-	private StageEffect CreateStageOn(GameObject sourceCard, bool useSelector)
+	private StageEffect CreateStageOn(GameObject sourceCard)
 	{
 		var effect = CreateEffect<StageEffect>(sourceCard);
-		effect.useTargetSelector = useSelector;
 		return effect;
 	}
 }

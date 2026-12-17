@@ -7,10 +7,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// EditMode tests for the ReviveEffect selector path (plan-card-selector-targeting Step 2):
-/// switch-off legacy parity, selector-path goldens per the appendix A.2 ReviveEffect row,
-/// and the real-prefab flip comparison (ELITE_REVIVER) + prefab pool/order parity
-/// (FINAL_ESCORT, MaxAttack sequence). Deck layout: indices below the Start Card = grave.
+/// EditMode tests for the ReviveEffect selector path: entry-shape goldens and real-prefab
+/// behavior (ELITE_REVIVER gates, FINAL_ESCORT MaxAttack ordering).
+/// Deck layout: indices below the Start Card = grave.
 /// </summary>
 public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 {
@@ -34,16 +33,15 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		if (_prefabScene.IsValid()) UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(_prefabScene);
 	}
 
-	private ReviveEffect CreateReviverOn(GameObject sourceCard, bool useSelector)
+	private ReviveEffect CreateReviverOn(GameObject sourceCard)
 	{
 		var effect = CreateEffect<ReviveEffect>(sourceCard);
-		effect.useTargetSelector = useSelector;
 		return effect;
 	}
 
 	/// <summary>
 	/// Instantiate a real card prefab into the preview scene and wire the protected EffectScript
-	/// fields (Edit Mode never runs OnEnable). Resets the switch so tests start from legacy.
+	/// fields (Edit Mode never runs OnEnable).
 	/// </summary>
 	private ReviveEffect InstantiatePrefabReviver(string path, out GameObject cardGO)
 	{
@@ -64,42 +62,11 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 
 		var effect = clone.GetComponentInChildren<ReviveEffect>(true);
 		Assert.IsNotNull(effect, "ReviveEffect not found on " + path);
-		effect.useTargetSelector = false;
 		effect.SelectorTypeIDOverride = null;
 		typeof(EffectScript).GetField("myCard", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, clone);
 		typeof(EffectScript).GetField("myCardScript", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, cardScript);
 		typeof(EffectScript).GetField("combatManager", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, CombatManager);
 		return effect;
-	}
-
-	/// <summary>
-	/// Test-side mirror of "configure targetSelector to match the legacy fields" — the manual
-	/// step a prefab flip performs. Production code never reads legacy fields in selector mode.
-	/// NOTE ReviveSortBy values (None/MaxAttack/MaxExtraAttackTimes = 0/1/2) do NOT line up with
-	/// SelectorSort ordinals — mapped explicitly.
-	/// </summary>
-	private static CardSelector MirrorLegacy(ReviveEffect effect, bool friendly, bool useTags)
-	{
-		var spec = new CardSelector();
-		spec.zone = CardSelector.SelectorZone.GraveSide;
-		spec.side = friendly ? CardSelector.SelectorSide.Friendly : CardSelector.SelectorSide.Enemy;
-		spec.minionMode = CardSelector.SelectorMinion.Exclude;
-		spec.excludeNeutral = true;
-		spec.excludePassive = true;
-		spec.includeRevealZone = false;
-		spec.creatureFilter = (EffectScript.EffectCreatureFilter)effect.creatureFilter; // Any/Creature/Phenomenon/Token = 0..3 on both enums
-		spec.rarityFilter = (CardSelector.SelectorRarity)effect.rarityFilter;           // Any/Common/Uncommon/Rare = 0..3 on both enums
-		switch (effect.sortBy)
-		{
-			case ReviveEffect.ReviveSortBy.MaxAttack: spec.sort = CardSelector.SelectorSort.MaxAttack; break;
-			case ReviveEffect.ReviveSortBy.MaxExtraAttackTimes: spec.sort = CardSelector.SelectorSort.MaxExtraAttackTimes; break;
-			default: spec.sort = CardSelector.SelectorSort.Random; break;
-		}
-		spec.typeIDFilter = effect.typeIDFilter;
-		spec.enhancedOnly = effect.onlyEnhanced;
-		spec.tagFilter = useTags && effect.tagsToCheck != null ? new List<EnumStorage.Tag>(effect.tagsToCheck) : null;
-		spec.excludeSelf = effect.excludeSelf;
-		return spec;
 	}
 
 	private GameObject CreatureCard(string name, int attack, int growth, EnumStorage.CardType type = EnumStorage.CardType.Creature, bool wildcard = false)
@@ -123,7 +90,7 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var live = CreatureCard("Live", 1, 0);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { graveF, graveE, start, live });
 		var source = CreateCard(true, "Source");
-		var effect = CreateReviverOn(source, useSelector: true);
+		var effect = CreateReviverOn(source);
 
 		effect.ReviveMyCards(1);
 
@@ -139,7 +106,7 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { tagged, start });
 		var source = CreateCard(true, "Source");
-		var effect = CreateReviverOn(source, useSelector: true);
+		var effect = CreateReviverOn(source);
 		effect.targetSelector.tagFilter = new List<EnumStorage.Tag> { EnumStorage.Tag.DeathRattle };
 
 		effect.ReviveMyCardsWithTag(1);
@@ -167,7 +134,7 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { weak, strong, start });
 		var source = CreateCard(true, "Source");
-		var effect = CreateReviverOn(source, useSelector: true);
+		var effect = CreateReviverOn(source);
 		effect.targetSelector.sort = CardSelector.SelectorSort.MaxAttack;
 
 		effect.ReviveMyCards(1);
@@ -185,7 +152,7 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { curseEnhanced, plainCreature, enhancedCreature, start });
 		var source = CreateCard(true, "Source");
-		var effect = CreateReviverOn(source, useSelector: true);
+		var effect = CreateReviverOn(source);
 		effect.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 		effect.targetSelector.enhancedOnly = true;
 
@@ -202,7 +169,7 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var b = CreatureCard("B", 1, 0);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { a, b });
 		var source = CreateCard(true, "Source");
-		var effect = CreateReviverOn(source, useSelector: true);
+		var effect = CreateReviverOn(source);
 
 		Assert.DoesNotThrow(() => effect.ReviveMyCards(1), "empty grave (no Start Card) must fizzle");
 		Assert.AreEqual(2, CombatManager.combinedDeckZone.Count);
@@ -217,7 +184,7 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { g1, g2, start });
 		var source = CreateCard(true, "Source");
-		var effect = CreateReviverOn(source, useSelector: true);
+		var effect = CreateReviverOn(source);
 		effect.oncePerRound = 1;
 
 		effect.ReviveMyCards(1);
@@ -235,7 +202,7 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { wild, start });
 		var source = CreateCard(true, "Source");
-		var effect = CreateReviverOn(source, useSelector: true);
+		var effect = CreateReviverOn(source);
 		effect.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 
 		effect.ReviveMyCards(1);
@@ -252,7 +219,7 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var live = CreatureCard("Live", 1, 0);
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { source, start, live });
 		// The source sits in the grave itself; excludeSelf leaves an empty pool → fizzle.
-		var effect = CreateReviverOn(source, useSelector: true);
+		var effect = CreateReviverOn(source);
 
 		effect.ReviveMyCards(1);
 		Assert.AreEqual(3, CombatManager.combinedDeckZone.Count);
@@ -266,30 +233,12 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void LegacyPath_IgnoresSelectorFields()
-	{
-		var weak = CreatureCard("Weak", 1, 0);
-		var strong = CreatureCard("Strong", 3, 0);
-		var start = CreateStartCard();
-		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { weak, strong, start });
-		var source = CreateCard(true, "Source");
-		var effect = CreateReviverOn(source, useSelector: false);
-		effect.sortBy = ReviveEffect.ReviveSortBy.MaxAttack;
-		effect.targetSelector.sort = CardSelector.SelectorSort.MinAttack;
-		effect.targetSelector.side = CardSelector.SelectorSide.Enemy;
-
-		effect.ReviveMyCards(1);
-
-		Assert.AreSame(strong, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1],
-			"legacy path reads sortBy (max attack, friendly) and ignores targetSelector entirely");
-	}
-
-
-	[Test]
-	public void PrefabFlip_ELITE_REVIVER_BehaviorParity()
+	public void Prefab_ELITE_REVIVER_RevivesOnlyEnhancedCreature()
 	{
 		GameObject cardGO;
 		var effect = InstantiatePrefabReviver("Assets/Prefabs/Cards/4.0/0_Common/ELITE_REVIVER.prefab", out cardGO);
+		Assert.AreEqual(EffectScript.EffectCreatureFilter.Creature, effect.targetSelector.creatureFilter, "prefab config");
+		Assert.IsTrue(effect.targetSelector.enhancedOnly, "prefab config");
 		var weak = CreatureCard("Weak", 1, 0);
 		var strong = CreatureCard("Strong", 1, 2);
 		var start = CreateStartCard();
@@ -297,19 +246,11 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone = new List<GameObject> { weak, strong, start };
 		effect.ReviveMyCards(1);
 		Assert.AreSame(strong, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1],
-			"legacy: only the enhanced creature is revivable");
-
-		CombatManager.combinedDeckZone = new List<GameObject> { weak, strong, start };
-		CombatManager.roundNumRef.value++;
-		effect.useTargetSelector = true;
-		effect.targetSelector = MirrorLegacy(effect, friendly: true, useTags: false);
-		effect.ReviveMyCards(1);
-		Assert.AreSame(strong, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1],
-			"flipped: the selector path must revive the same card the legacy path does");
+			"only the enhanced creature is revivable");
 	}
 
 	[Test]
-	public void PrefabPool_ELITE_REVIVER_SetParity()
+	public void Prefab_ELITE_REVIVER_ExcludesCurseAndPlainCreature()
 	{
 		GameObject cardGO;
 		var effect = InstantiatePrefabReviver("Assets/Prefabs/Cards/4.0/0_Common/ELITE_REVIVER.prefab", out cardGO);
@@ -319,43 +260,31 @@ public class ReviveEffectSelectorTests : HeadlessCombatTestFixture
 		var start = CreateStartCard();
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { curseEnhanced, plain, enhanced, start });
 
-		var legacyPool = (List<GameObject>)typeof(ReviveEffect).GetMethod("BuildRevivePool", BindingFlags.NonPublic | BindingFlags.Instance)
-			.Invoke(effect, new object[] { true, false });
-		legacyPool = (List<GameObject>)typeof(ReviveEffect).GetMethod("SortOrShufflePool", BindingFlags.NonPublic | BindingFlags.Instance)
-			.Invoke(effect, new object[] { legacyPool });
-
-		int sci;
-		var solverPool = CardSelectorSolver.Select(CombatManager.combinedDeckZone, cardGO.GetComponent<CardScript>(),
-			MirrorLegacy(effect, friendly: true, useTags: false), out sci);
-
-		Assert.AreEqual(1, solverPool.Count, "creature+enhanced must leave exactly the enhanced creature");
-		Assert.AreSame(enhanced, solverPool[0]);
-		CollectionAssert.AreEquivalent(legacyPool.Select(c => c.name).ToList(), solverPool.Select(c => c.name).ToList(),
-			"solver pool must equal the legacy pool");
+		effect.ReviveMyCards(1);
+		Assert.AreSame(enhanced, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1],
+			"creature+enhanced leaves exactly the enhanced creature");
 	}
 
 	[Test]
-	public void PrefabOrder_FINAL_ESCORT_MaxAttackParity()
+	public void Prefab_FINAL_ESCORT_MaxAttackOrdering()
 	{
 		GameObject cardGO;
 		var effect = InstantiatePrefabReviver("Assets/Prefabs/Cards/4.0/1_Uncommon/FINAL_ESCORT.prefab", out cardGO);
-		Assert.AreEqual(ReviveEffect.ReviveSortBy.MaxAttack, effect.sortBy, "FINAL_ESCORT prefab config");
+		Assert.AreEqual(CardSelector.SelectorSort.MaxAttack, effect.targetSelector.sort, "FINAL_ESCORT prefab config");
 		var a = CreatureCard("A", 1, 0);
 		var b = CreatureCard("B", 3, 0);
 		var c = CreatureCard("C", 2, 0);
 		var start = CreateStartCard();
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { a, b, c, start });
 
-		var legacyPool = (List<GameObject>)typeof(ReviveEffect).GetMethod("BuildRevivePool", BindingFlags.NonPublic | BindingFlags.Instance)
-			.Invoke(effect, new object[] { true, false });
-		legacyPool = (List<GameObject>)typeof(ReviveEffect).GetMethod("SortOrShufflePool", BindingFlags.NonPublic | BindingFlags.Instance)
-			.Invoke(effect, new object[] { legacyPool });
-
 		int sci;
 		var solverPool = CardSelectorSolver.Select(CombatManager.combinedDeckZone, cardGO.GetComponent<CardScript>(),
-			MirrorLegacy(effect, friendly: true, useTags: false), out sci);
+			effect.targetSelector.Clone(), out sci);
+		CollectionAssert.AreEqual(new[] { "B", "C", "A" }, solverPool.Select(x => x.name).ToList(),
+			"MaxAttack ordering is stable descending by attack");
 
-		CollectionAssert.AreEqual(legacyPool.Select(x => x.name).ToList(), solverPool.Select(x => x.name).ToList(),
-			"MaxAttack ordering must match (shuffle → stable descending, distinct keys)");
+		effect.ReviveMyCards(1);
+		Assert.AreSame(b, CombatManager.combinedDeckZone[CombatManager.combinedDeckZone.Count - 1],
+			"the production revive entry uses the selector's MaxAttack order");
 	}
 }

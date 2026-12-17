@@ -24,18 +24,10 @@ public class RiftOverrideAwareReviveEffect : ReviveEffect
 			ReviveTheirCards(1);
 			return;
 		}
-		if (useTargetSelector)
-		{
-			var previousOverride = SelectorTypeIDOverride;
-			SelectorTypeIDOverride = curseTypeID;
-			try { ReviveTheirCards(1); }
-			finally { SelectorTypeIDOverride = previousOverride; }
-			return;
-		}
-		var previousTypeIDFilter = typeIDFilter;
-		typeIDFilter = curseTypeID;
+		var previousOverride = SelectorTypeIDOverride;
+		SelectorTypeIDOverride = curseTypeID;
 		try { ReviveTheirCards(1); }
-		finally { typeIDFilter = previousTypeIDFilter; }
+		finally { SelectorTypeIDOverride = previousOverride; }
 	}
 
 	private bool IsSideOverrideActive()

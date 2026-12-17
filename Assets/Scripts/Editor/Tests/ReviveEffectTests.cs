@@ -169,7 +169,7 @@ public class ReviveEffectTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { other, believer, start });
 		var source = CreateCard(true, "Reviver");
 		var effect = CreateReviver(source);
-		effect.typeIDFilter = "RIFT";
+		effect.targetSelector.typeIDFilter = "RIFT";
 
 		WithRecorder(source, effect, () => effect.ReviveMyCards(1));
 

@@ -157,9 +157,9 @@ public static class CardSelectorSolver
 	private static bool PassesPredicates(CardSelector spec, CardScript cs)
 	{
 		if (cs == null) return false;
-		// Fatigue wildcard (2026-09-16): bypasses ONLY the type lines so revive loops keep
-		// surfacing fatigue cards; every other gate still applies (ReviveEffect parity).
-		if (!cs.wildcardTypeFilter)
+		// Fatigue wildcard bypasses ONLY the type lines, and only where the family asks for
+		// it (Revive). Every other gate still applies.
+		if (!(cs.wildcardTypeFilter && spec.allowWildcardTypeBypass))
 		{
 			switch (spec.creatureFilter)
 			{

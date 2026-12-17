@@ -2,17 +2,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using DefaultNamespace;
-using DefaultNamespace.SOScripts;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// EditMode tests for the ExileEffect selector path (plan Step 4). Parity locks under test
-/// (appendix A.2): legacy Exile reaches the WHOLE deck including the grave side, has NO
+/// EditMode tests for the ExileEffect selector path. Behavioral locks under test:
+/// Exile reaches the WHOLE deck including the grave side, has NO
 /// minion filter on main entries, NO self exclusion, and only the main/tag entries exclude
-/// passives (Minion/WithTypeID entries do not). Real-prefab flip: RIFT_MONSTER
-/// (ExileMyCardsWithTypeID, cardTypeIDSO=RIFT).
+/// passives (Minion/WithTypeID entries do not). Real-prefab case: RIFT_MONSTER
+/// (ExileMyCardsWithTypeID, typeIDFilter=RIFT).
 /// </summary>
 public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 {
@@ -60,10 +59,9 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		return effect;
 	}
 
-	private ExileEffect CreateExilerOn(GameObject sourceCard, bool useSelector)
+	private ExileEffect CreateExilerOn(GameObject sourceCard)
 	{
 		var effect = CreateEffect<ExileEffect>(sourceCard);
-		effect.useTargetSelector = useSelector;
 		return effect;
 	}
 
@@ -82,7 +80,7 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		var liveNormal = FriendlyCard("LiveNormal");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { graveF, start, liveMinion, livePassive, liveNormal });
 		var source = FriendlyCard("Source");
-		var effect = CreateExilerOn(source, useSelector: true);
+		var effect = CreateExilerOn(source);
 
 		effect.ExileMyCards(3);
 
@@ -100,7 +98,7 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		var e2 = CreateCard(false, "E2");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, f1, e1, e2 });
 		var source = FriendlyCard("Source");
-		var effect = CreateExilerOn(source, useSelector: true);
+		var effect = CreateExilerOn(source);
 
 		effect.ExileTheirCards(2);
 
@@ -116,7 +114,7 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		var e1 = CreateCard(false, "E1");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, f1, e1 });
 		var source = FriendlyCard("Source");
-		var effect = CreateExilerOn(source, useSelector: true);
+		var effect = CreateExilerOn(source);
 
 		effect.ExileRandomCards(2);
 
@@ -134,7 +132,7 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		var notMinion = FriendlyCard("NotMinion");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, passiveMinion, normalMinion, notMinion });
 		var source = FriendlyCard("Source");
-		var effect = CreateExilerOn(source, useSelector: true);
+		var effect = CreateExilerOn(source);
 
 		effect.ExileMyMinions(2);
 
@@ -154,7 +152,7 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		var untagged = FriendlyCard("Untagged");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, tagged, untagged });
 		var source = FriendlyCard("Source");
-		var effect = CreateExilerOn(source, useSelector: true);
+		var effect = CreateExilerOn(source);
 		effect.targetSelector.tagFilter = new List<EnumStorage.Tag> { EnumStorage.Tag.DeathRattle };
 
 		effect.ExileMyCardsWithTag(1);
@@ -174,7 +172,7 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		var other = FriendlyCard("Other", "OTHER");
 		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, rift, other });
 		var source = FriendlyCard("Source");
-		var effect = CreateExilerOn(source, useSelector: true);
+		var effect = CreateExilerOn(source);
 		effect.targetSelector.typeIDFilter = "RIFT";
 
 		effect.ExileMyCardsWithTypeID(1);
@@ -184,33 +182,11 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void ExileLegacy_IgnoresSelectorFields()
-	{
-		var start = CreateStartCard();
-		var rift = FriendlyCard("Rift", "RIFT");
-		var other = FriendlyCard("Other", "OTHER");
-		CombatManager.combinedDeckZone.AddRange(new List<GameObject> { start, rift, other });
-		var source = FriendlyCard("Source");
-		var effect = CreateExilerOn(source, useSelector: false);
-		var riftSO = CreateScriptableObject<StringSO>();
-		riftSO.value = "RIFT";
-		effect.cardTypeIDSO = riftSO; // wire the legacy StringSO (a fresh component has none)
-		effect.targetSelector.typeIDFilter = "OTHER";
-		effect.targetSelector.side = CardSelector.SelectorSide.Enemy;
-
-		effect.ExileMyCardsWithTypeID(1);
-
-		CollectionAssert.AreEquivalent(new[] { "StartCard", "Other" }, CombatManager.combinedDeckZone.Select(c => c.name).ToList(),
-			"legacy path reads the StringSO (RIFT), not the serialized spec");
-	}
-
-
-	[Test]
-	public void PrefabFlip_RIFT_MONSTER_ExileMyCardsWithTypeID()
+	public void PrefabSelector_RIFT_MONSTER_ExileMyCardsWithTypeID()
 	{
 		GameObject cardGO;
 		var effect = InstantiatePrefabExiler("Assets/Prefabs/Cards/3.0 no cost (current)/Conjure/1_Uncommon/RIFT_MONSTER.prefab", out cardGO);
-		Assert.IsNotNull(effect.cardTypeIDSO, "prefab config: cardTypeIDSO wired");
+		Assert.AreEqual("RIFT", effect.targetSelector.typeIDFilter, "prefab config: typeIDFilter wired");
 
 		var start = CreateStartCard();
 		var rift = FriendlyCard("Rift", "RIFT");
@@ -219,20 +195,6 @@ public class ExileEffectSelectorTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone = new List<GameObject> { start, rift, other };
 		effect.ExileMyCardsWithTypeID(1);
 		CollectionAssert.AreEquivalent(new[] { "StartCard", "Other" }, CombatManager.combinedDeckZone.Select(c => c.name).ToList(),
-			"legacy: the RIFT card is exiled");
-
-		CombatManager.combinedDeckZone = new List<GameObject> { start, rift, other };
-		effect.useTargetSelector = true;
-		var spec = new CardSelector();
-		spec.zone = CardSelector.SelectorZone.Anywhere;
-		spec.excludeSelf = false;
-		spec.minionMode = CardSelector.SelectorMinion.Any;
-		spec.excludePassive = false; // WithTypeID legacy parity
-		spec.side = CardSelector.SelectorSide.Friendly;
-		spec.typeIDFilter = effect.cardTypeIDSO.value;
-		effect.targetSelector = spec;
-		effect.ExileMyCardsWithTypeID(1);
-		CollectionAssert.AreEquivalent(new[] { "StartCard", "Other" }, CombatManager.combinedDeckZone.Select(c => c.name).ToList(),
-			"flipped: same card exiled");
+			"the RIFT card is exiled");
 	}
 }

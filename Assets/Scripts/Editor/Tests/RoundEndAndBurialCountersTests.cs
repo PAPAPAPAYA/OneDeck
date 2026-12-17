@@ -143,8 +143,8 @@ public class RoundEndAndBurialCountersTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(filler);
 
 		var stage = CreateEffect<StageEffect>(stager);
-		stage.targetFriendly = true;
-		stage.creatureOnly = true;
+		stage.targetSelector.side = CardSelector.SelectorSide.Friendly;
+		stage.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 
 		EffectChainManager.MakeANewEffectRecorder(stager, stage.gameObject);
 		stage.StageCardWithMaxAttack();
@@ -174,8 +174,8 @@ public class RoundEndAndBurialCountersTests : HeadlessCombatTestFixture
 
 		var stager = CreateCard(true, "Stager");
 		var stage = CreateEffect<StageEffect>(stager);
-		stage.targetFriendly = true;
-		stage.creatureOnly = true;
+		stage.targetSelector.side = CardSelector.SelectorSide.Friendly;
+		stage.targetSelector.creatureFilter = EffectScript.EffectCreatureFilter.Creature;
 
 		EffectChainManager.MakeANewEffectRecorder(stager, stage.gameObject);
 		stage.StageCardWithMaxAttack();

@@ -96,14 +96,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb08dbd2c6066ac468526e104b9095a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuryEffect
-  tagsToCheck: 
-  excludeSelf: 1
   ownerIntSO: {fileID: 0}
   enemyIntSO: {fileID: 0}
   ignoreStartCardBoundary: 0
-  creatureFilter: 0
-  targetFriendly: 1
-  useTargetSelector: 0
   targetSelector:
     side: 0
     zone: 2
@@ -121,7 +116,6 @@ MonoBehaviour:
     excludeBottomSlot: 0
     excludeTopSlot: 0
     includeRevealZone: 0
-  lastSuccessfulBuryCount: 0
 --- !u!114 &9218384496194120728
 MonoBehaviour:
   m_ObjectHideFlags: 0

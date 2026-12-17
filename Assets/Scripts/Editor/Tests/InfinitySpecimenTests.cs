@@ -26,9 +26,9 @@ public class InfinitySpecimenTests
 		Assert.AreEqual(1, effects.Length, "the hub must carry exactly one ReviveEffect");
 		Assert.AreEqual(0, effects[0].oncePerRound,
 			"the specimen exists BECAUSE it is ungated — a per-round limit here starves the positive control");
-		Assert.AreEqual(0, (int)effects[0].creatureFilter,
+		Assert.AreEqual(0, (int)effects[0].targetSelector.creatureFilter,
 			"an Any-creature filter is what lets the two hubs revive each other");
-		Assert.IsTrue(effects[0].excludeSelf,
+		Assert.IsTrue(effects[0].targetSelector.excludeSelf,
 			"excludeSelf only skips the source instance, so the pair still pulls each other");
 	}
 

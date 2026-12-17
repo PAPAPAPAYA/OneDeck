@@ -7,50 +7,16 @@ using UnityEngine;
 
 public class ReviveEffect : EffectScript
 {
-	public enum ReviveTargetSide { MyCards, TheirCards }
-	// Append-only: prefabs serialize this as ints - inserting or reordering corrupts existing assets.
-	// Creature selects CardType.Creature; Phenomenon (renamed from NonCreature)
-	// selects CardType.None ONLY - tokens are a third bucket matched by neither side.
-	// Token (renamed from Status): selects CardType.Token cards
-	// (tokens: RIFT believers + JU_ON curses), never creatures.
-	public enum CreatureFilter { Any, Creature, Phenomenon, Token }
-	public enum ReviveSortBy { None, MaxAttack, MaxExtraAttackTimes }
-	public enum ReviveRarityFilter { Any, Common, Uncommon, Rare }
-
 	private List<GameObject> _combinedDeck;
 
-	[Header("Selection Configuration")]
-	[Tooltip("Side used by the generic selection; the ReviveMy*/ReviveTheir* entry points pick it explicitly")]
-	public ReviveTargetSide reviveTargetSide = ReviveTargetSide.MyCards;
-	[Tooltip("Any / Creature only / Phenomenon (CardType.None) only")]
-	public CreatureFilter creatureFilter = CreatureFilter.Any;
-	[Tooltip("Non-empty filters by exact cardTypeID (e.g. RIFT for believers)")]
-	public string typeIDFilter = "";
-	[Tooltip("None = random order; MaxAttack / MaxExtraAttackTimes pick the highest (stable sort over a shuffled pool, ties stay random)")]
-	public ReviveSortBy sortBy = ReviveSortBy.None;
-	[Tooltip("Filters by the prefab rarity field")]
-	public ReviveRarityFilter rarityFilter = ReviveRarityFilter.Any;
 	[Tooltip("True = land at the Start Card tail (index startCardIndex + 1, R2-bounce slot) instead of the deck top")]
 	public bool delayedRevive = false;
-	[Tooltip("True = only cards with permanent attack growth > 0 (4.0 【被强化】) are eligible (ELITE_REVIVER)")]
-	public bool onlyEnhanced = false;
-
-	[Header("Tag Configuration")]
-	public List<EnumStorage.Tag> tagsToCheck;
-
-	[Header("Self Exclusion")]
-	[Tooltip("If true, the source card will not be selected when reviving multiple cards")]
-	public bool excludeSelf = true;
-
-	[Header("Unified Target Selector (plan-card-selector-targeting §3.3)")]
-	[Tooltip("True = build pools via CardSelectorSolver + targetSelector; False = legacy fields (BuildRevivePool). Existing prefabs keep False.")]
-	public bool useTargetSelector = false;
-	[Tooltip("Serialized selector spec for selector mode. Entry methods hard-patch zone/side/tagFilter per entry (BuildSelectorSpec); the shared config (creatureFilter / rarity / typeID / enhanced / sort / excludeSelf) is read from here. Legacy fields are NOT read in selector mode.")]
+	[Header("Unified Target Selector")]
+	[Tooltip("Shared selection config. Entry methods hard-patch zone, side and tagFilter; the remaining filters and sort are read from here.")]
 	public CardSelector targetSelector = new CardSelector();
 
 	/// <summary>
-	/// Runtime typeID override for selector mode — RiftOverrideAwareReviveEffect mirrors its
-	/// legacy typeIDFilter mutation here. Not serialized (per-instance session value).
+	/// Runtime typeID override for RiftOverrideAwareReviveEffect (per-instance session value).
 	/// </summary>
 	public string SelectorTypeIDOverride { get; set; }
 
@@ -82,12 +48,6 @@ public class ReviveEffect : EffectScript
 		return OncePerRoundSpent();
 	}
 
-	private int GetCardIndexInCombinedDeck(GameObject card)
-	{
-		_combinedDeck = combatManager.combinedDeckZone;
-		return _combinedDeck.IndexOf(card);
-	}
-
 	private int GetStartCardIndex()
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
@@ -100,83 +60,12 @@ public class ReviveEffect : EffectScript
 		return -1;
 	}
 
-	private bool CardHasAnyMatchingTag(CardScript cardScript)
-	{
-		if (tagsToCheck == null) return false;
-		foreach (var tag in tagsToCheck)
-		{
-			if (cardScript.myTags.Contains(tag)) return true;
-		}
-		return false;
-	}
-
-	private bool PassesPredicateFilters(CardScript cardScript)
-	{
-		if (!cardScript.wildcardTypeFilter)
-		{
-			if (creatureFilter == CreatureFilter.Creature && !cardScript.IsCreature) return false;
-			if (creatureFilter == CreatureFilter.Phenomenon && cardScript.cardType != EnumStorage.CardType.None) return false;
-			if (creatureFilter == CreatureFilter.Token && cardScript.cardType != EnumStorage.CardType.Token) return false;
-		}
-		if (onlyEnhanced && cardScript.attackGrowth <= 0) return false;
-		if (!string.IsNullOrEmpty(typeIDFilter) && cardScript.cardTypeID != typeIDFilter) return false;
-		if (rarityFilter != ReviveRarityFilter.Any)
-		{
-			var wanted = rarityFilter == ReviveRarityFilter.Common ? EnumStorage.Rarity.Common
-				: rarityFilter == ReviveRarityFilter.Uncommon ? EnumStorage.Rarity.Uncommon
-				: EnumStorage.Rarity.Rare;
-			if (cardScript.rarity != wanted) return false;
-		}
-		return true;
-	}
-
-	private List<GameObject> BuildRevivePool(bool friendly, bool useTags = false)
-	{
-		_combinedDeck = combatManager.combinedDeckZone;
-		var pool = new List<GameObject>();
-		UtilityFuncManagerScript.CopyGameObjectList(_combinedDeck, pool, true);
-
-		int startCardIndex = GetStartCardIndex();
-		if (startCardIndex < 0) return new List<GameObject>();
-
-		for (int i = pool.Count - 1; i >= 0; i--)
-		{
-			var card = pool[i];
-			var cardScript = card.GetComponent<CardScript>();
-			int index = _combinedDeck.IndexOf(card);
-
-			if (index < 0 || index >= startCardIndex) { pool.RemoveAt(i); continue; }
-			if (CombatManager.ShouldSkipEffectProcessing(cardScript)) { pool.RemoveAt(i); continue; }
-			if (cardScript.isPassive) { pool.RemoveAt(i); continue; }
-			if (cardScript.isMinion) { pool.RemoveAt(i); continue; }
-			if (card == combatManager.revealZone) { pool.RemoveAt(i); continue; }
-			if (friendly != (cardScript.myStatusRef == myCardScript.myStatusRef)) { pool.RemoveAt(i); continue; }
-			if (useTags && !CardHasAnyMatchingTag(cardScript)) { pool.RemoveAt(i); continue; }
-			if (excludeSelf && card == myCard) { pool.RemoveAt(i); continue; }
-			if (!PassesPredicateFilters(cardScript)) { pool.RemoveAt(i); continue; }
-		}
-		return pool;
-	}
-
-	/// <summary>
-	/// Randomize tie order first, then apply a stable descending sort so equal keys stay random.
-	/// </summary>
-	private List<GameObject> SortOrShufflePool(List<GameObject> pool)
-	{
-		pool = UtilityFuncManagerScript.ShuffleList(pool);
-		if (sortBy == ReviveSortBy.MaxAttack)
-			return pool.OrderByDescending(c => c.GetComponent<CardScript>().GetAttack()).ToList();
-		if (sortBy == ReviveSortBy.MaxExtraAttackTimes)
-			return pool.OrderByDescending(c => c.GetComponent<CardScript>().extraAttackTimes).ToList();
-		return pool;
-	}
-
 	public void ReviveSelf()
 	{
 		_combinedDeck = combatManager.combinedDeckZone;
 		int startCardIndex = GetStartCardIndex();
 		if (startCardIndex < 0) return;
-		int idx = GetCardIndexInCombinedDeck(myCard);
+		int idx = _combinedDeck.IndexOf(myCard);
 		if (idx < 0 || idx >= startCardIndex) return;
 		ReviveChosenCards(new List<GameObject> { myCard }, 1);
 	}
@@ -201,25 +90,17 @@ public class ReviveEffect : EffectScript
 		ReviveChosenCards(ResolvePool(false, true), amount);
 	}
 
-	/// <summary>
-	/// Entry-level pool resolution (§3.3): selector path when useTargetSelector is on, legacy
-	/// path otherwise. The legacy path is frozen — parity is guarded by ReviveEffectTests,
-	/// the prefab flip tests and the full EditMode suite.
-	/// </summary>
 	private List<GameObject> ResolvePool(bool friendly, bool useTags)
 	{
-		if (!useTargetSelector) return SortOrShufflePool(BuildRevivePool(friendly, useTags));
 		int startCardIndex;
 		return CardSelectorSolver.Select(combatManager != null ? combatManager.combinedDeckZone : null,
 			myCardScript, BuildSelectorSpec(friendly, useTags), out startCardIndex);
 	}
 
 	/// <summary>
-	/// Entry-hardcoded shape for the revive family (appendix A.2 ReviveEffect row): grave-side
-	/// only, full fixed exclusions, no reveal merge, no boundary-slot rules; side is per-entry
-	/// and only the *WithTag entries pass the serialized tagFilter through. Everything else
-	/// (creatureFilter / rarity / typeID / enhanced / sort / excludeSelf) is the serialized
-	/// targetSelector's config — no runtime reads of the legacy fields in selector mode.
+	/// Revive always draws from the pre-start-card grave side and excludes neutral, passive,
+	/// minion, revealed and slot-boundary cards. Side is per entry; only *WithTag passes the
+	/// serialized tag filter through.
 	/// </summary>
 	private CardSelector BuildSelectorSpec(bool friendly, bool useTags)
 	{
@@ -235,6 +116,7 @@ public class ReviveEffect : EffectScript
 		if (!useTags) spec.tagFilter = null;
 		else spec.requireTagMatch = true;
 		if (!string.IsNullOrEmpty(SelectorTypeIDOverride)) spec.typeIDFilter = SelectorTypeIDOverride;
+		spec.allowWildcardTypeBypass = true;
 		return spec;
 	}
 
