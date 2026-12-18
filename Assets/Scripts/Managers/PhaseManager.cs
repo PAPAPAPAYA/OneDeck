@@ -201,6 +201,7 @@ public class PhaseManager : MonoBehaviour
 		// Async-PvP: first-launch username dialog (plan: plans/plan-username-registration-panel-2026-09-04.md)
 		UsernameRegistrationPanel.EnsureCreated();
 		UsernameRegistrationPanel.RaiseIfNeeded();
+		PauseMenu.EnsureCreated();
 		if (TutorialManager.IsTutorialActive)
 		{
 			// First launch: run the scripted tutorial combat instead of the shop.
@@ -218,13 +219,9 @@ public class PhaseManager : MonoBehaviour
 
 	private void Update()
 	{
-		if (Input.GetKeyDown(KeyCode.Escape))
-		{
-			Application.Quit();
-#if UNITY_EDITOR
-			UnityEditor.EditorApplication.isPlaying = false;
-#endif
-		}
+		// Pause owns Escape and every phase auto-advance. The stamp also swallows the
+		// press/release edge on the frame pause opens or closes.
+		if (GamePause.GameplayBlocked) return;
 
 		if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Shop)
 		{
@@ -784,6 +781,7 @@ public class PhaseManager : MonoBehaviour
 	/// <summary>Shared advance: the [继续]/[查看结算] press and the keyboard path both land here.</summary>
 	private void RequestAdvanceFromResult()
 	{
+		if (GamePause.GameplayBlocked) return;
 		if (PhaseTransitionDriver.IsTransitioning) return;
 		if (PhaseTransitionDriver.RequestResultToShop(this)) return;
 		AdvanceFromResultToShop();

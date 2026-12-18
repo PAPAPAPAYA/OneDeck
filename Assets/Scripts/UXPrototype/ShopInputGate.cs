@@ -9,7 +9,8 @@ public static class ShopInputGate
 {
 	private static int _blockCount;
 
-	public static bool Blocked => _blockCount > 0;
+	// Pause is read-only here: an in-flight animation's paired Unblock must never clear it.
+	public static bool Blocked => _blockCount > 0 || GamePause.GameplayBlocked;
 
 	public static void Block()
 	{

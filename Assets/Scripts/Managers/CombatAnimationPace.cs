@@ -12,11 +12,19 @@ public static class CombatAnimationPace
 {
 	private static float _baseScale = 1f;
 	private static int _round;
+	private static float _userSpeed = 1f;
+	private static float _pendingUserSpeed = 1f;
 	private static CombatAnimationPaceConfigSO _configOverride;
 	private static bool _configOverrideSet;
 
 	/// <summary>Multiplier currently applied on top of the base scale (1 = no ramp).</summary>
 	public static float CurrentMultiplier { get; private set; } = 1f;
+
+	/// <summary>Player speed applied to the active animation segment.</summary>
+	public static float UserSpeedMultiplier => _userSpeed;
+
+	/// <summary>Player speed waiting for the next animation segment boundary.</summary>
+	public static float PendingUserSpeedMultiplier => _pendingUserSpeed;
 
 	/// <summary>Round value the multiplier was last computed for (roundNumRef semantics).</summary>
 	public static int CurrentRound
@@ -43,6 +51,21 @@ public static class CombatAnimationPace
 	{
 		_baseScale = Mathf.Max(0.001f, baseScale);
 		_round = 0;
+		_userSpeed = _pendingUserSpeed;
+		Recompute();
+	}
+
+	/// <summary>Queues a pause-menu speed change without disturbing the active segment.</summary>
+	public static void SetUserSpeedPreference(float speed)
+	{
+		_pendingUserSpeed = Mathf.Max(0.001f, speed);
+	}
+
+	/// <summary>Commits the queued player speed at a reveal/animation segment boundary.</summary>
+	public static void CommitUserSpeedPreference()
+	{
+		if (Mathf.Approximately(_pendingUserSpeed, _userSpeed)) return;
+		_userSpeed = _pendingUserSpeed;
 		Recompute();
 	}
 
@@ -64,7 +87,7 @@ public static class CombatAnimationPace
 		}
 
 		CurrentMultiplier = multiplier;
-		CombatAnimationSpeed.SpeedScale = Mathf.Max(0.001f, _baseScale * multiplier);
+		CombatAnimationSpeed.SpeedScale = Mathf.Max(0.001f, _baseScale * multiplier * _userSpeed);
 
 		if (config != null && config.logChanges)
 		{

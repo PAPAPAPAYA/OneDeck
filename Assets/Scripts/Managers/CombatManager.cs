@@ -231,6 +231,7 @@ public class CombatManager : MonoBehaviour
 	[Header("SHUFFLE EVENT TIMING")]
 	[Tooltip("Delay afterShuffle event until the first card is revealed after shuffle")]
 	private bool _raiseAfterShuffleOnNextReveal;
+	private bool _pendingRoundBoundaryAfterShuffle;
 
 	#region Enter and exit funcs
 
@@ -238,6 +239,7 @@ public class CombatManager : MonoBehaviour
 	{
 		currentCombatState = EnumStorage.CombatState.GatherDeckLists;
 		combatFinished.value = false;
+		_pendingRoundBoundaryAfterShuffle = false;
 		CombatAnimationPace.ResetToBase(combatAnimationSpeedScale);
 		ResetInputBlock();
 	}
@@ -245,6 +247,7 @@ public class CombatManager : MonoBehaviour
 	public void ExitCombat()
 	{
 		ResetInputBlock();
+		_pendingRoundBoundaryAfterShuffle = false;
 		
 		visuals?.StopAllAnimations();
 		
@@ -303,6 +306,13 @@ public class CombatManager : MonoBehaviour
 	private void Update()
 	{
 		if (currentGamePhaseRef.Value() != EnumStorage.GamePhase.Combat) return;
+		if (GamePause.GameplayBlocked) return;
+		if (_pendingRoundBoundaryAfterShuffle)
+		{
+			_pendingRoundBoundaryAfterShuffle = false;
+			ExecuteRoundBoundaryAfterShuffle();
+			return;
+		}
 		CheckDebugOvertimeShortcut();
 		switch (currentCombatState)
 		{
@@ -619,6 +629,7 @@ public class CombatManager : MonoBehaviour
 
 	private System.Collections.IEnumerator PlayRecorderAnimationsAndWait()
 	{
+		while (GamePause.GameplayBlocked) yield return null;
 		isPlayingEffectAnimations = true;
 		TestManager.Log("[CombatManager] PlayRecorderAnimationsAndWait STARTED");
 
@@ -640,6 +651,11 @@ public class CombatManager : MonoBehaviour
 			isPlayingEffectAnimations = false;
 			yield break;
 		}
+
+		// If pause opened while the previous batch was finishing, hold the next playback
+		// segment (and its newly picked speed) until the player resumes.
+		while (GamePause.GameplayBlocked) yield return null;
+		CombatAnimationPace.CommitUserSpeedPreference();
 
 		// 2. Close the chain (playback boundary = chain-generation boundary: guards/depth reset here)
 		EffectChainManager.Me.CloseOpenedChain();
@@ -752,6 +768,7 @@ public class CombatManager : MonoBehaviour
 
 	private void StartRecorderAutoPlay()
 	{
+		if (GamePause.GameplayBlocked) return;
 		var e = PlayRecorderAnimationsAndWait();
 		if (captureRecorderAutoPlayForTesting)
 		{
@@ -764,8 +781,15 @@ public class CombatManager : MonoBehaviour
 		}
 	}
 
+	private System.Collections.IEnumerator InvokeRevealMoveCallbackAfterPause(Action callback)
+	{
+		while (GamePause.GameplayBlocked) yield return null;
+		callback?.Invoke();
+	}
+
 	private void RevealCards()
 	{
+		if (GamePause.GameplayBlocked) return;
 		if (IsInputBlocked) return;
 
 		if (visuals != null && visuals.IsPlayingAttackAnimation())
@@ -980,12 +1004,22 @@ public class CombatManager : MonoBehaviour
 	{
 		visuals.InstantiateAllPhysicalCards();
 		yield return PlayRecorderAnimationsAndWait();
+		// A pause can open during playback. Keep the gameplay gate closed while this
+		// coroutine owns the round-start continuation so Update cannot start another one
+		// before the coroutine resumes.
+		if (GamePause.GameplayBlocked)
+		{
+			isPlayingEffectAnimations = true;
+			while (GamePause.GameplayBlocked) yield return null;
+			isPlayingEffectAnimations = false;
+		}
 		RevealCards();
 	}
 
 
 	private void RevealNextCard(Action onMoveToRevealZoneComplete = null)
 	{
+		if (GamePause.GameplayBlocked) return;
 		// Round-end pre-shuffle boundary: when the start card is the next reveal, fire
 		// beforeStartCardReveal first so armed effects (FINAL_ESCORT grave revive) can land
 		// cards on the deck top; flush their animations, then reveal whatever is on top now
@@ -1020,11 +1054,21 @@ public class CombatManager : MonoBehaviour
 		// The raise ran the logic phase (AnimationRequests captured); flush the recorder
 		// animations before continuing so the revived creature is settled on the deck top.
 		yield return PlayRecorderAnimationsAndWait();
+		// beforeStartCardReveal has already fired. Hold Update off until this coroutine
+		// resumes, otherwise the same boundary would fire a second time after unpausing.
+		if (GamePause.GameplayBlocked)
+		{
+			isPlayingEffectAnimations = true;
+			while (GamePause.GameplayBlocked) yield return null;
+			isPlayingEffectAnimations = false;
+		}
 		RevealNextCardCore(onMoveToRevealZoneComplete);
 	}
 
 	private void RevealNextCardCore(Action onMoveToRevealZoneComplete = null)
 	{
+		if (GamePause.GameplayBlocked) return;
+		CombatAnimationPace.CommitUserSpeedPreference();
 		var cardRevealed = combinedDeckZone[^1].GetComponent<CardScript>();
 		revealZone = combinedDeckZone[^1];
 		combinedDeckZone.RemoveAt(combinedDeckZone.Count - 1);
@@ -1032,7 +1076,18 @@ public class CombatManager : MonoBehaviour
 		// Determinism ledger: fold the reveal sequence (card + ownership) into the combat digest
 		DeterminismTracker.RecordReveal(cardRevealed.cardTypeID, cardRevealed.myStatusRef == ownerPlayerStatusRef);
 
-		visuals.MoveCardToRevealZone(cardRevealed.gameObject, onMoveToRevealZoneComplete);
+		if (onMoveToRevealZoneComplete == null)
+		{
+			visuals.MoveCardToRevealZone(cardRevealed.gameObject, null);
+		}
+		else
+		{
+			visuals.MoveCardToRevealZone(cardRevealed.gameObject, () =>
+			{
+				if (GamePause.GameplayBlocked) StartCoroutine(InvokeRevealMoveCallbackAfterPause(onMoveToRevealZoneComplete));
+				else onMoveToRevealZoneComplete();
+			});
+		}
 
 		cardsRevealedThisRound++;
 		totalCardsRevealed++;
@@ -1140,6 +1195,19 @@ public class CombatManager : MonoBehaviour
 	/// </summary>
 	public void OnStartCardShuffleAnimationComplete()
 	{
+		// Shuffle DOTween keeps running while paused. The round-end window and the
+		// following round-start reset must stay an atomic unpaused step: queuing only
+		// onRoundEnd would let HandleNewRoundStart clear its counters before it raises.
+		if (GamePause.GameplayBlocked)
+		{
+			_pendingRoundBoundaryAfterShuffle = true;
+			return;
+		}
+		ExecuteRoundBoundaryAfterShuffle();
+	}
+
+	private void ExecuteRoundBoundaryAfterShuffle()
+	{
 		// 4.0 E3: round-end timepoint — raised after the shuffle animation settles and BEFORE
 		// HandleNewRoundStart's per-round resets, so round-end effects read the completed round
 		// (RELIC_TALLY counts this round's burials) and act on the fresh deck order
@@ -1240,6 +1308,7 @@ public class CombatManager : MonoBehaviour
 	/// </summary>
 	public void ForceConcludeCombat(string reason)
 	{
+		if (GamePause.GameplayBlocked) return;
 		if (combatFinished.value) return;
 		TestManager.Log("[CombatManager] FORCE CONCLUDE COMBAT: " + reason);
 		EffectChainManager.Me.CloseOpenedChain();

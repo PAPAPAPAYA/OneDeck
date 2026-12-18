@@ -74,12 +74,14 @@ public class PhysButton : MonoBehaviour
 	private bool _pressed;
 	private bool _externalDisabled;
 	private bool _appliedDisabled;
+	private bool _inputSuppressed;
 	private Action _worldAction;
 
 	/// <summary>True while the pointer is over the face. Callers holding the rest label text (live price) skip their rewrite while this is set.</summary>
 	public bool IsPointerOver { get; private set; }
 
 	public bool IsDisabled => _externalDisabled;
+	public bool IsInputSuppressed => _inputSuppressed;
 
 	/// <summary>Current face sliced size (zero when no face) — the panels re-fit positions
 	/// the reroll button by this instead of the retired panels.buttonWidth tuning.</summary>
@@ -113,6 +115,17 @@ public class PhysButton : MonoBehaviour
 
 	private void Update()
 	{
+		if (_inputSuppressed) return;
+		if (GamePause.GameplayBlocked)
+		{
+			if (_pressed || IsPointerOver)
+			{
+				_pressed = false;
+				IsPointerOver = false;
+				EnterRestVisual();
+			}
+			return;
+		}
 		if (_pressed && Input.GetMouseButtonUp(0))
 		{
 			// Deterministic release poll: OnMouseUp alone cannot distinguish an inside
@@ -137,6 +150,7 @@ public class PhysButton : MonoBehaviour
 		_pressed = false;
 		IsPointerOver = false;
 		_denyPlayedThisEnter = false;
+		_inputSuppressed = false;
 		if (_visualGroup != null) _visualGroup.localPosition = Vector3.zero;
 	}
 
@@ -181,6 +195,36 @@ public class PhysButton : MonoBehaviour
 		{
 			_appliedDisabled = disabled;
 			ApplyDisabledVisual(disabled);
+		}
+	}
+
+	// VISUAL-FIX(2026-12-17): owned deck / 商店升级 price buttons still showed hover and refused
+	//   clicks while the settle dim covered them.
+	//   Cause:    the dim only locked selling; PhysButton hover/press feedback never knew about it.
+	//   Affects:  PhysButton._inputSuppressed / SetInputSuppressed / Update / pointer handlers
+	//   Regress:  Play: during the settle dim, deck/Upgrades price buttons show no hover/deny/press
+	//             feedback and cannot sell; the top bar and pack flip controls stay live.
+	//   Related:  ShopCardView.UpdatePriceDisplay; ShopSettleMode.RevealDimVisible
+	/// <summary>
+	/// Silences pointer feedback and activation without changing the enabled visual. The settle
+	/// reveal uses it on deck/Upgrades price buttons while its dim is visible; top-bar controls
+	/// stay live.
+	/// </summary>
+	public void SetInputSuppressed(bool suppressed)
+	{
+		if (_inputSuppressed == suppressed) return;
+		_inputSuppressed = suppressed;
+		if (suppressed)
+		{
+			StopDeny();
+			_pressed = false;
+			IsPointerOver = false;
+			_denyPlayedThisEnter = false;
+			EnterRestVisual();
+		}
+		else
+		{
+			RestoreHoverOrRest();
 		}
 	}
 
@@ -250,7 +294,7 @@ public class PhysButton : MonoBehaviour
 
 	private void OnMouseDown()
 	{
-		if (IsDisabled || ShopInputGate.Blocked) return;
+		if (IsDisabled || _inputSuppressed || ShopInputGate.Blocked || GamePause.GameplayBlocked) return;
 		_pressed = true;
 		EnterPressVisual();
 	}
@@ -260,7 +304,7 @@ public class PhysButton : MonoBehaviour
 		// Modal windows hold the shop input gate (enlarge preview): no hover arming, no
 		// hover/deny visuals — press starts and release activations are already gated in
 		// OnMouseDown / FinishPress.
-		if (ShopInputGate.Blocked) return;
+		if (_inputSuppressed || ShopInputGate.Blocked || GamePause.GameplayBlocked) return;
 		IsPointerOver = true;
 		_denyPlayedThisEnter = false;
 		if (IsDisabled)
@@ -289,7 +333,7 @@ public class PhysButton : MonoBehaviour
 	private void FinishPress(bool inside)
 	{
 		_pressed = false;
-		if (inside && !IsDisabled && !ShopInputGate.Blocked && _worldAction != null)
+		if (inside && !IsDisabled && !_inputSuppressed && !ShopInputGate.Blocked && !GamePause.GameplayBlocked && _worldAction != null)
 		{
 			_worldAction();
 		}
@@ -298,7 +342,7 @@ public class PhysButton : MonoBehaviour
 
 	private void RestoreHoverOrRest()
 	{
-		if (IsPointerOver && !IsDisabled) EnterHoverVisual();
+		if (!_inputSuppressed && IsPointerOver && !IsDisabled) EnterHoverVisual();
 		else EnterRestVisual();
 	}
 
@@ -372,7 +416,7 @@ public class PhysButton : MonoBehaviour
 
 	private void PlayDenyOncePerEnter()
 	{
-		if (_denyPlayedThisEnter) return;
+		if (_denyPlayedThisEnter || _inputSuppressed) return;
 		_denyPlayedThisEnter = true;
 		_denyRoutine = StartCoroutine(DenyRoutine());
 	}
@@ -430,7 +474,7 @@ public class PhysButton : MonoBehaviour
 	private void UpdateLabelSwap()
 	{
 		if (label == null || string.IsNullOrEmpty(hoverText)) return;
-		if (IsPointerOver && !IsDisabled) label.text = hoverText;
+		if (!_inputSuppressed && IsPointerOver && !IsDisabled) label.text = hoverText;
 		// The rest text is owned by the caller; it rewrites on the next unhover tick.
 	}
 

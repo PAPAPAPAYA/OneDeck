@@ -103,7 +103,7 @@ namespace DefaultNamespace.Managers
 				{
 					foreach (var id in picked)
 					{
-						progress.owned.Add(id);
+						if (progress.owned.Add(id)) CompendiumUnlockNotice.MarkUnlocked(id);
 						claimedThisRunEnd.Add(id);
 						result.claimedCards.Add(id);
 					}
@@ -171,7 +171,7 @@ namespace DefaultNamespace.Managers
 			{
 				foreach (var id in picked)
 				{
-					progress.owned.Add(id);
+					if (progress.owned.Add(id)) CompendiumUnlockNotice.MarkUnlocked(id);
 					claimed.Add(id);
 				}
 			}

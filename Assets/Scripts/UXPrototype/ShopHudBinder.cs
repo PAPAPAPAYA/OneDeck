@@ -8,7 +8,7 @@ using UnityEngine;
 /// action button; Refresh() pushes the same shop stats the old ShopChrome.Refresh read
 /// (:316-371) through the per-key format strings baked in the prefab. Execute() carries
 /// the two actions verbatim from the old chrome (:200-215): LeaveShop with the
-/// PhaseTransitionDriver wrap + legacy hard-cut fallback, Options placeholder log.
+/// PhaseTransitionDriver wrap + legacy hard-cut fallback, and the runtime pause overlay.
 /// Visual identity of the widgets is entirely prefab data — this class only pushes
 /// strings and invokes actions.
 /// </summary>
@@ -190,7 +190,7 @@ public class ShopHudBinder : MonoBehaviour
 				_phaseManager.EnteringCombatPhase();
 				break;
 			case HudActionBinding.ActionKey.Options:
-				Debug.Log("[ShopChrome] Options pressed (placeholder — no options menu yet)");
+				PauseMenu.EnsureCreated().Open();
 				break;
 		}
 	}

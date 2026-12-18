@@ -1,0 +1,579 @@
+using System;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>
+/// Runtime-built pause overlay. It follows the Result/Username canvas pattern so it can
+/// sit above every gameplay layer without depending on a prefab or a specific scene.
+/// Gameplay gates live in GamePause; this class only owns presentation and the Escape flow.
+/// </summary>
+public class PauseMenu : MonoBehaviour
+{
+	public const int CanvasSortingOrder = 1000;
+	private const float PanelWidth = 760f;
+	private const float PanelHeight = 1040f;
+	private const float ConfirmWidth = 660f;
+	private const float ConfirmHeight = 480f;
+	private const float ContentInset = 80f;
+
+	private static readonly string[] SpeedLabels = { "0.5×", "1×", "1.5×", "2×" };
+
+	private static PauseMenu _instance;
+	private static TMP_FontAsset _regularFont;
+	private static TMP_FontAsset _boldFont;
+
+	/// <summary>Test seam that intercepts the platform quit call after the one-shot guard fires.</summary>
+	public static Action QuitHandlerOverrideForTests;
+	public static event Action QuitRequested;
+
+	private GameObject _overlay;
+	private CanvasGroup _mainPanelGroup;
+	private GameObject _confirmOverlay;
+	private CompendiumPage _compendiumPage;
+	private Slider _speedSlider;
+	private TextMeshProUGUI _speedValueText;
+	private readonly List<TextMeshProUGUI> _speedTickLabels = new List<TextMeshProUGUI>();
+	private ResultPillButton _compendiumButton;
+	private ResultPillButton _resumeButton;
+	private ResultPillButton _abandonButton;
+	private ResultPillButton _exitButton;
+	private ResultPillButton _cancelExitButton;
+	private ResultPillButton _confirmExitButton;
+	private bool _exiting;
+	private bool _initialized;
+
+	public static PauseMenu Instance => _instance;
+	public bool IsExitConfirmationOpen => _confirmOverlay != null && _confirmOverlay.activeSelf;
+	public bool IsExitRequested => _exiting;
+	public Slider AnimationSpeedSlider => _speedSlider;
+	public TextMeshProUGUI AnimationSpeedValueText => _speedValueText;
+	public IReadOnlyList<TextMeshProUGUI> AnimationSpeedTickLabels => _speedTickLabels;
+	public ResultPillButton CompendiumButton => _compendiumButton;
+	public ResultPillButton ResumeButton => _resumeButton;
+	public ResultPillButton AbandonButton => _abandonButton;
+	public ResultPillButton ExitButton => _exitButton;
+	public ResultPillButton CancelExitButton => _cancelExitButton;
+	public ResultPillButton ConfirmExitButton => _confirmExitButton;
+	public RectTransform OverlayRect => _overlay != null ? (RectTransform)_overlay.transform : null;
+	public GameObject ConfirmOverlay => _confirmOverlay;
+	public CompendiumPage CompendiumPage => _compendiumPage;
+	public bool IsCompendiumOpen => _compendiumPage != null && _compendiumPage.IsOpen;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticsOnRuntimeLoad()
+	{
+		_instance = null;
+		_regularFont = null;
+		_boldFont = null;
+		QuitHandlerOverrideForTests = null;
+		QuitRequested = null;
+	}
+
+	/// <summary>Creates the single runtime menu if no scene or code has created it yet.</summary>
+	public static PauseMenu EnsureCreated()
+	{
+		if (_instance != null) return _instance;
+		PauseMenu existing = FindAnyObjectByType<PauseMenu>(FindObjectsInactive.Include);
+		if (existing != null)
+		{
+			_instance = existing;
+			return _instance;
+		}
+
+		var root = new GameObject("PauseMenu", typeof(RectTransform));
+		PauseMenu menu = root.AddComponent<PauseMenu>();
+		// Awake is not guaranteed to run for AddComponent in edit mode tests.
+		menu.Initialize();
+		return menu;
+	}
+
+	private void Awake()
+	{
+		Initialize();
+	}
+
+	private void Initialize()
+	{
+		if (_initialized) return;
+		if (_instance != null && _instance != this)
+		{
+			Destroy(gameObject);
+			return;
+		}
+		_instance = this;
+		_regularFont = LoadFont("Regular");
+		_boldFont = LoadFont("Bold");
+		EnsureCanvas();
+		BuildUi();
+		GamePause.PauseChanged += HandlePauseChanged;
+		GamePause.AnimationSpeedIndexChanged += HandleAnimationSpeedIndexChanged;
+		SyncSpeedControls();
+		ApplyPauseState(GamePause.IsOpen);
+		_initialized = true;
+	}
+
+	private void OnDestroy()
+	{
+		if (_instance == this) _instance = null;
+		GamePause.PauseChanged -= HandlePauseChanged;
+		GamePause.AnimationSpeedIndexChanged -= HandleAnimationSpeedIndexChanged;
+	}
+
+	private void Update()
+	{
+		if (_exiting) return;
+		if (!Input.GetKeyDown(KeyCode.Escape)) return;
+		HandleBack();
+	}
+
+	/// <summary>Escape/back semantics: open, cancel confirmation, then resume.</summary>
+	public void HandleBack()
+	{
+		if (_exiting) return;
+		if (IsCompendiumOpen)
+		{
+			if (_compendiumPage.HandleBack()) return;
+			CloseCompendium();
+			return;
+		}
+		if (!GamePause.IsOpen)
+		{
+			Open();
+			return;
+		}
+		if (IsExitConfirmationOpen) CancelExitConfirmation();
+		else Resume();
+	}
+
+	public void Open()
+	{
+		if (_exiting) return;
+		GamePause.Open();
+	}
+
+	public void Resume()
+	{
+		if (_exiting || IsExitConfirmationOpen || IsCompendiumOpen) return;
+		GamePause.Close();
+	}
+
+	public void OpenExitConfirmation()
+	{
+		if (_exiting || !GamePause.IsOpen || IsExitConfirmationOpen || IsCompendiumOpen) return;
+		_confirmOverlay.SetActive(true);
+		_mainPanelGroup.alpha = 0.28f;
+		_mainPanelGroup.interactable = false;
+		_mainPanelGroup.blocksRaycasts = false;
+		ClearUiSelection();
+	}
+
+	public void CancelExitConfirmation()
+	{
+		if (_exiting || !IsExitConfirmationOpen) return;
+		_confirmOverlay.SetActive(false);
+		RestoreMainPanel();
+		ClearUiSelection();
+	}
+
+	public void ConfirmExit()
+	{
+		if (_exiting || !GamePause.IsOpen || !IsExitConfirmationOpen) return;
+		_exiting = true;
+		if (_confirmExitButton != null) _confirmExitButton.button.interactable = false;
+		if (_cancelExitButton != null) _cancelExitButton.button.interactable = false;
+		QuitRequested?.Invoke();
+		if (QuitHandlerOverrideForTests != null)
+		{
+			QuitHandlerOverrideForTests();
+			return;
+		}
+		Application.Quit();
+#if UNITY_EDITOR
+		if (Application.isPlaying) UnityEditor.EditorApplication.isPlaying = false;
+#endif
+	}
+
+	private void HandlePauseChanged(bool isOpen)
+	{
+		ApplyPauseState(isOpen);
+	}
+
+	private void HandleAnimationSpeedIndexChanged(int index)
+	{
+		SyncSpeedControls();
+	}
+
+	private void ApplyPauseState(bool isOpen)
+	{
+		if (_overlay == null) return;
+		if (_compendiumPage != null) _compendiumPage.Close();
+		_confirmOverlay.SetActive(false);
+		RestoreMainPanel();
+		if (isOpen) SyncSpeedControls();
+		_overlay.SetActive(isOpen);
+		// A modal can leave an InputField or Button selected underneath the overlay.
+		// Drop that selection so Submit/Enter cannot activate the covered uGUI control.
+		ClearUiSelection();
+	}
+
+	private static void ClearUiSelection()
+	{
+		if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+	}
+
+	private void RestoreMainPanel()
+	{
+		if (_mainPanelGroup == null) return;
+		_mainPanelGroup.gameObject.SetActive(true);
+		_mainPanelGroup.alpha = 1f;
+		_mainPanelGroup.interactable = true;
+		_mainPanelGroup.blocksRaycasts = true;
+	}
+
+	public void OpenCompendium()
+	{
+		if (_exiting || !GamePause.IsOpen || IsExitConfirmationOpen || IsCompendiumOpen) return;
+		DeckSO pool = ResolveCompendiumPool();
+		if (!_compendiumPage.Open(pool)) return;
+		_mainPanelGroup.gameObject.SetActive(false);
+		ClearUiSelection();
+	}
+
+	public void CloseCompendium()
+	{
+		if (!IsCompendiumOpen) return;
+		_compendiumPage.Close();
+		RestoreMainPanel();
+		ClearUiSelection();
+	}
+
+	private static DeckSO ResolveCompendiumPool()
+	{
+		ShopManager shop = ShopManager.me;
+		if (shop == null) shop = FindAnyObjectByType<ShopManager>(FindObjectsInactive.Include);
+		return shop != null ? shop.shopPoolRef : null;
+	}
+
+	private void SyncSpeedControls()
+	{
+		int index = Mathf.Clamp(GamePause.AnimationSpeedIndex, 0, SpeedLabels.Length - 1);
+		if (_speedSlider != null) _speedSlider.SetValueWithoutNotify(index);
+		if (_speedValueText != null) _speedValueText.text = SpeedLabels[index];
+		for (int i = 0; i < _speedTickLabels.Count; i++)
+		{
+			bool active = i == index;
+			TextMeshProUGUI tick = _speedTickLabels[i];
+			Color color = GameColorPalette.ButtonFaceColor;
+			if (!active) color.a = 0.45f;
+			tick.color = color;
+			tick.font = active ? _boldFont : _regularFont;
+		}
+	}
+
+	private void OnSpeedSliderChanged(float value)
+	{
+		int index = Mathf.Clamp(Mathf.RoundToInt(value), 0, SpeedLabels.Length - 1);
+		GamePause.SetAnimationSpeedIndex(index);
+		SyncSpeedControls();
+	}
+
+	private void EnsureCanvas()
+	{
+		Canvas canvas = GetComponent<Canvas>();
+		if (canvas == null) canvas = gameObject.AddComponent<Canvas>();
+		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+		canvas.sortingOrder = CanvasSortingOrder;
+
+		CanvasScaler scaler = GetComponent<CanvasScaler>();
+		if (scaler == null) scaler = gameObject.AddComponent<CanvasScaler>();
+		scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+		scaler.referenceResolution = new Vector2(1080f, 1920f);
+		scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+		scaler.matchWidthOrHeight = 0f;
+
+		if (GetComponent<GraphicRaycaster>() == null) gameObject.AddComponent<GraphicRaycaster>();
+		if (EventSystem.current == null && FindAnyObjectByType<EventSystem>() == null)
+		{
+			var eventSystem = new GameObject("PauseEventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+			eventSystem.transform.SetParent(transform, false);
+		}
+	}
+
+	private void BuildUi()
+	{
+		_overlay = MakeRect("Overlay", transform).gameObject;
+		RectTransform overlayRect = (RectTransform)_overlay.transform;
+		FillParent(overlayRect);
+		var dim = CreateImage("Dim", overlayRect, GameColorPalette.SettleDimColor, true);
+		FillParent((RectTransform)dim.transform);
+
+		RectTransform mainPanel = CreateCenteredRect("MainPanel", overlayRect, PanelWidth, PanelHeight);
+		_mainPanelGroup = mainPanel.gameObject.AddComponent<CanvasGroup>();
+		AddPanelSurface(mainPanel);
+
+		CreateTopText(mainPanel, "Title", "暂停", 58f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 58f, 94f, ContentInset, ContentInset, 10f);
+
+		_compendiumButton = CreatePill(mainPanel, "图鉴", ContentInset, 198f, 600f, 96f, 32f, FontStyles.Bold, OpenCompendium);
+
+		CreateTopText(mainPanel, "SpeedLabel", "动画速度", 28f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Left, 342f, 40f, ContentInset, ContentInset);
+		_speedValueText = CreateTopText(mainPanel, "SpeedValue", SpeedLabels[GamePause.AnimationSpeedIndex], 28f,
+			FontStyles.Bold, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Right, 342f, 40f,
+			ContentInset, ContentInset);
+
+		_speedSlider = CreateSpeedSlider(mainPanel, ContentInset, 394f, 600f, 64f);
+		CreateSpeedTicks(mainPanel);
+
+		_resumeButton = CreatePill(mainPanel, "返回", ContentInset, 536f, 600f, 104f, 34f, FontStyles.Bold, Resume);
+
+		RectTransform divider = MakeRect("Divider", mainPanel);
+		SetTopBand(divider, 694f, 2f, 100f, 100f);
+		var dividerImage = divider.gameObject.AddComponent<Image>();
+		Color dividerColor = GameColorPalette.CardTextSoftColor;
+		dividerColor.a = 0.35f;
+		dividerImage.color = dividerColor;
+		dividerImage.raycastTarget = false;
+
+		_abandonButton = CreatePill(mainPanel, "放弃本局", ContentInset, 728f, 600f, 88f, 28f, FontStyles.Normal, null);
+		_abandonButton.SetDisabled(true);
+		_exitButton = CreatePill(mainPanel, "退出游戏", ContentInset, 838f, 600f, 88f, 28f, FontStyles.Normal, OpenExitConfirmation);
+
+		BuildConfirmation(overlayRect);
+		_compendiumPage = CompendiumPage.Create(overlayRect, ResolveCompendiumPool(), CloseCompendium);
+		_overlay.SetActive(false);
+	}
+
+	private void BuildConfirmation(RectTransform overlayRect)
+	{
+		_confirmOverlay = MakeRect("ExitConfirmation", overlayRect).gameObject;
+		RectTransform confirmRoot = (RectTransform)_confirmOverlay.transform;
+		FillParent(confirmRoot);
+		var confirmDim = CreateImage("ConfirmDim", confirmRoot, GameColorPalette.SettleDimColor, true);
+		FillParent((RectTransform)confirmDim.transform);
+
+		RectTransform confirmPanel = CreateCenteredRect("ConfirmPanel", confirmRoot, ConfirmWidth, ConfirmHeight);
+		AddPanelSurface(confirmPanel);
+		CreateTopText(confirmPanel, "ConfirmTitle", "退出游戏", 38f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 46f, 64f, 40f, 40f, 4f);
+		CreateTopText(confirmPanel, "ConfirmMessage", "确定现在退出游戏吗？", 28f, FontStyles.Normal,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 132f, 56f, 32f, 32f);
+		_cancelExitButton = CreatePill(confirmPanel, "取消", 62f, 294f, 256f, 88f, 28f, FontStyles.Normal, CancelExitConfirmation);
+		_confirmExitButton = CreatePill(confirmPanel, "退出游戏", 342f, 294f, 256f, 88f, 28f, FontStyles.Normal, ConfirmExit);
+		_confirmOverlay.SetActive(false);
+	}
+
+	private void AddPanelSurface(RectTransform panel)
+	{
+		RectTransform shadowRect = MakeRect("Shadow", panel);
+		shadowRect.anchorMin = Vector2.zero;
+		shadowRect.anchorMax = Vector2.one;
+		shadowRect.offsetMin = new Vector2(10f, -12f);
+		shadowRect.offsetMax = new Vector2(10f, -12f);
+		var shadow = shadowRect.gameObject.AddComponent<Image>();
+		Color shadowColor = GameColorPalette.CardShadowColor;
+		shadowColor.a = 0.9f;
+		shadow.color = shadowColor;
+		shadow.raycastTarget = false;
+		StyleRounded(shadow);
+
+		RectTransform bodyRect = MakeRect("Body", panel);
+		FillParent(bodyRect);
+		var body = bodyRect.gameObject.AddComponent<Image>();
+		body.color = GameColorPalette.ResultPanelBgColor;
+		body.raycastTarget = true;
+		StyleRounded(body);
+	}
+
+	private Slider CreateSpeedSlider(Transform parent, float left, float top, float width, float height)
+	{
+		RectTransform root = MakeRect("AnimationSpeedSlider", parent);
+		PlaceTopLeft(root, left, top, width, height);
+		var hitArea = root.gameObject.AddComponent<Image>();
+		hitArea.color = Color.clear;
+		hitArea.raycastTarget = true;
+
+		Slider slider = root.gameObject.AddComponent<Slider>();
+		slider.transition = Selectable.Transition.None;
+		slider.navigation = new Navigation { mode = Navigation.Mode.None };
+		slider.direction = Slider.Direction.LeftToRight;
+		slider.wholeNumbers = true;
+		slider.minValue = 0f;
+		slider.maxValue = SpeedLabels.Length - 1;
+
+		RectTransform track = MakeRect("Track", root);
+		track.anchorMin = track.anchorMax = new Vector2(0.5f, 0.5f);
+		track.sizeDelta = new Vector2(width, 22f);
+		track.anchoredPosition = Vector2.zero;
+		var trackImage = track.gameObject.AddComponent<Image>();
+		trackImage.color = GameColorPalette.SlotRecessColor;
+		trackImage.raycastTarget = false;
+		StyleRounded(trackImage);
+
+		RectTransform fillArea = MakeRect("Fill Area", root);
+		fillArea.anchorMin = new Vector2(0f, 0.5f);
+		fillArea.anchorMax = new Vector2(1f, 0.5f);
+		fillArea.sizeDelta = new Vector2(0f, 22f);
+		fillArea.anchoredPosition = Vector2.zero;
+		RectTransform fill = MakeRect("Fill", fillArea);
+		fill.anchorMin = Vector2.zero;
+		fill.anchorMax = Vector2.one;
+		fill.offsetMin = Vector2.zero;
+		fill.offsetMax = Vector2.zero;
+		var fillImage = fill.gameObject.AddComponent<Image>();
+		Color fillColor = GameColorPalette.ButtonFaceColor;
+		fillColor.a = 0.72f;
+		fillImage.color = fillColor;
+		fillImage.raycastTarget = false;
+		StyleRounded(fillImage);
+		slider.fillRect = fill;
+
+		RectTransform handleArea = MakeRect("Handle Slide Area", root);
+		FillParent(handleArea);
+		handleArea.sizeDelta = new Vector2(0f, 48f);
+		handleArea.anchoredPosition = Vector2.zero;
+		RectTransform handle = MakeRect("Handle", handleArea);
+		handle.anchorMin = new Vector2(0.5f, 0f);
+		handle.anchorMax = new Vector2(0.5f, 1f);
+		handle.pivot = new Vector2(0.5f, 0.5f);
+		handle.sizeDelta = new Vector2(48f, 0f);
+		handle.anchoredPosition = Vector2.zero;
+		var handleImage = handle.gameObject.AddComponent<Image>();
+		handleImage.color = GameColorPalette.ButtonFaceColor;
+		handleImage.raycastTarget = true;
+		StyleRounded(handleImage);
+		slider.handleRect = handle;
+		slider.targetGraphic = handleImage;
+
+		slider.SetValueWithoutNotify(GamePause.AnimationSpeedIndex);
+		slider.onValueChanged.AddListener(OnSpeedSliderChanged);
+		return slider;
+	}
+
+	private void CreateSpeedTicks(Transform parent)
+	{
+		RectTransform row = MakeRect("SpeedTicks", parent);
+		SetTopBand(row, 468f, 32f, ContentInset, ContentInset);
+		for (int i = 0; i < SpeedLabels.Length; i++)
+		{
+			RectTransform cell = MakeRect("Tick_" + i, row);
+			float fraction = i / (float)(SpeedLabels.Length - 1);
+			cell.anchorMin = new Vector2(fraction, 0f);
+			cell.anchorMax = new Vector2(fraction, 1f);
+			cell.pivot = new Vector2(0.5f, 0.5f);
+			cell.sizeDelta = new Vector2(110f, 0f);
+			cell.anchoredPosition = Vector2.zero;
+			var text = cell.gameObject.AddComponent<TextMeshProUGUI>();
+			ConfigureText(text, SpeedLabels[i], 22f, FontStyles.Normal,
+				GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center);
+			_speedTickLabels.Add(text);
+		}
+	}
+
+	private ResultPillButton CreatePill(Transform parent, string text, float left, float top, float width, float height,
+		float fontSize, FontStyles style, Action onClick)
+	{
+		ResultPillButton pill = ResultPillButton.Create(parent, text, new Vector2(width, height), _boldFont ?? _regularFont, onClick);
+		RectTransform rect = (RectTransform)pill.root.transform;
+		PlaceTopLeft(rect, left, top, width, height);
+		pill.label.font = _boldFont ?? _regularFont;
+		pill.label.fontSize = fontSize;
+		pill.label.fontStyle = style;
+		pill.label.characterSpacing = style == FontStyles.Bold ? 4f : 1f;
+		return pill;
+	}
+
+	private TextMeshProUGUI CreateTopText(Transform parent, string name, string value, float fontSize, FontStyles style,
+		Color color, TextAlignmentOptions alignment, float top, float height, float left, float right, float characterSpacing = 0f)
+	{
+		RectTransform rect = MakeRect(name, parent);
+		SetTopBand(rect, top, height, left, right);
+		var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
+		ConfigureText(text, value, fontSize, style, color, alignment);
+		text.characterSpacing = characterSpacing;
+		return text;
+	}
+
+	private static void ConfigureText(TextMeshProUGUI text, string value, float fontSize, FontStyles style,
+		Color color, TextAlignmentOptions alignment)
+	{
+		text.font = style == FontStyles.Bold ? _boldFont : _regularFont;
+		if (text.font == null) text.font = TMP_Settings.defaultFontAsset;
+		text.text = value;
+		text.fontSize = fontSize;
+		text.fontStyle = style;
+		text.color = color;
+		text.alignment = alignment;
+		text.characterSpacing = 0f;
+		text.textWrappingMode = TextWrappingModes.NoWrap;
+		text.overflowMode = TextOverflowModes.Overflow;
+		text.raycastTarget = false;
+	}
+
+	private static TMP_FontAsset LoadFont(string variant)
+	{
+		return Resources.Load<TMP_FontAsset>("Fonts & Materials/SourceHanSansCN-" + variant + " SDF");
+	}
+
+	private static RectTransform MakeRect(string name, Transform parent)
+	{
+		var go = new GameObject(name, typeof(RectTransform));
+		var rect = (RectTransform)go.transform;
+		rect.SetParent(parent, false);
+		return rect;
+	}
+
+	private static RectTransform CreateCenteredRect(string name, Transform parent, float width, float height)
+	{
+		RectTransform rect = MakeRect(name, parent);
+		rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+		rect.pivot = new Vector2(0.5f, 0.5f);
+		rect.sizeDelta = new Vector2(width, height);
+		rect.anchoredPosition = Vector2.zero;
+		return rect;
+	}
+
+	private static void PlaceTopLeft(RectTransform rect, float left, float top, float width, float height)
+	{
+		rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+		rect.pivot = new Vector2(0f, 1f);
+		rect.anchoredPosition = new Vector2(left, -top);
+		rect.sizeDelta = new Vector2(width, height);
+	}
+
+	private static void SetTopBand(RectTransform rect, float top, float height, float left, float right)
+	{
+		rect.anchorMin = new Vector2(0f, 1f);
+		rect.anchorMax = new Vector2(1f, 1f);
+		rect.pivot = new Vector2(0.5f, 1f);
+		rect.offsetMin = new Vector2(left, -(top + height));
+		rect.offsetMax = new Vector2(-right, -top);
+	}
+
+	private static void FillParent(RectTransform rect)
+	{
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.one;
+		rect.offsetMin = Vector2.zero;
+		rect.offsetMax = Vector2.zero;
+	}
+
+	private static Image CreateImage(string name, Transform parent, Color color, bool raycastTarget)
+	{
+		RectTransform rect = MakeRect(name, parent);
+		var image = rect.gameObject.AddComponent<Image>();
+		image.color = color;
+		image.raycastTarget = raycastTarget;
+		return image;
+	}
+
+	private static void StyleRounded(Image image)
+	{
+		Sprite sprite = ResultPillButton.CornerSprite;
+		image.sprite = sprite;
+		image.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+	}
+}

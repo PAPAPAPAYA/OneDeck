@@ -77,6 +77,15 @@ public class ShopCardView : MonoBehaviour
 	void Update()
 	{
 		UpdatePriceDisplay();
+		if (GamePause.GameplayBlocked)
+		{
+			_pressActive = false;
+			return;
+		}
+		if (IsRevealDimLocked())
+		{
+			_pressActive = false;
+		}
 		HandleClickToRestore();
 		UpdateHoverLift();
 		UpdateLiftPins();
@@ -138,6 +147,7 @@ public class ShopCardView : MonoBehaviour
 			|| (ShopManager.me != null && ShopManager.me.purse != null
 				&& ShopManager.me.purse.value >= ShopManager.me.GetEffectiveBuyPrice(_cardPhysObj.cardImRepresenting));
 		priceButton.SetDisabled(SellButtonDisabled(isShopItem, affordable, ShopSettleMode.Active));
+		priceButton.SetInputSuppressed(SellButtonInputSuppressed(isShopItem, ShopSettleMode.RevealDimVisible));
 		_cardPhysObj.SetFaceDimmed(!affordable);
 		priceButton.SetWorldAction(isShopItem ? _buyAction : _sellAction);
 		priceButton.hoverText = isShopItem ? "买入" : "售出";
@@ -354,7 +364,7 @@ public class ShopCardView : MonoBehaviour
 	/// </summary>
 	private void HandleClickToRestore()
 	{
-		if (!_isEnlarged) return;
+		if (!_isEnlarged || GamePause.GameplayBlocked) return;
 
 		// VISUAL-FIX(2026-11-26): the four transition gates in this file read the transition
 		//   LATCH, which now stays TRUE through the selection-page dwell (the latch gates
@@ -385,7 +395,8 @@ public class ShopCardView : MonoBehaviour
 	private void OnMouseDown()
 	{
 		GamePhaseSO phaseRef = _cardPhysObj.currentGamePhaseRef;
-		if (phaseRef != null && phaseRef.Value() == EnumStorage.GamePhase.Shop && !ShopInputGate.Blocked)
+		if (phaseRef != null && phaseRef.Value() == EnumStorage.GamePhase.Shop
+			&& !ShopInputGate.Blocked && !GamePause.GameplayBlocked && !IsRevealDimLocked())
 		{
 			_pressActive = true;
 		}
@@ -394,7 +405,7 @@ public class ShopCardView : MonoBehaviour
 	private void OnMouseUp()
 	{
 		// Short click = enlarge preview (UIKitDemo §04: the card body previews, it never transacts).
-		if (_pressActive)
+		if (_pressActive && !GamePause.GameplayBlocked && !IsRevealDimLocked())
 		{
 			EnlargeCard();
 		}
@@ -424,6 +435,8 @@ public class ShopCardView : MonoBehaviour
 	private void TryArmHoverLift()
 	{
 		if (_isHoverLifted || _isEnlarged) return;
+		if (GamePause.GameplayBlocked) return;
+		if (IsRevealDimLocked()) return;
 		if (ShopUXManager.Instance == null || !ShopUXManager.Instance.hoverLiftEnabled) return;
 		if (_enlargeCooldown > 0f) return;
 		if (ShopInputGate.Blocked || PhaseTransitionDriver.FlightInProgress) return;
@@ -498,6 +511,7 @@ public class ShopCardView : MonoBehaviour
 		}
 
 		if (ShopInputGate.Blocked || PhaseTransitionDriver.FlightInProgress
+			|| IsRevealDimLocked()
 			|| !_cardPhysObj.isFaceUp || _cardPhysObj.isFlipPlaying
 			|| !IsCursorInHoverRetention() || PriceButtonOwnsCursor())
 		{
@@ -699,6 +713,7 @@ public class ShopCardView : MonoBehaviour
 	private void EnlargeCard()
 	{
 		if (_enlargeCooldown > 0) return;
+		if (IsRevealDimLocked()) return;
 
 		// Capture the REST pose: while hover-lifted, TargetPosition carries the lift offset,
 		// and RestoreCard must land on the un-lifted slot. The lift ends here; the big shadow
@@ -830,6 +845,31 @@ public class ShopCardView : MonoBehaviour
 	public static bool SellButtonDisabled(bool isShopItem, bool affordable, bool settleActive)
 	{
 		return !affordable || (!isShopItem && settleActive);
+	}
+
+	// VISUAL-FIX(2026-12-17): behind the settle dim the deck and 商店升级 cards could still be
+	//   clicked to enlarge or hover-lifted above the dim.
+	//   Cause:    the old reveal contract exempted card-body input, and only the enlarge modal's
+	//             shared gate held global clicks.
+	//   Affects:  ShopCardView Update / OnMouseDown / OnMouseUp / hover lift / EnlargeCard;
+	//             price button input suppression is derived in UpdatePriceDisplay.
+	//   Regress:  Play: while RevealDimVisible, owned deck/Upgrades cards ignore press, hover-lift
+	//             and enlarge, their price buttons stay silent; after the dim fades they respond
+	//             again. Top bar, pack flips and reveal cards are unaffected.
+	//   Related:  ShopSettleMode.RevealDimVisible; PhysButton.SetInputSuppressed
+	/// <summary>
+	/// The settle reveal's dim makes the owned deck/Upgrades cards inert without changing enabled
+	/// visuals: only their price buttons are silenced (shelf cards are already hidden).
+	/// </summary>
+	public static bool SellButtonInputSuppressed(bool isShopItem, bool revealDimVisible)
+	{
+		return !isShopItem && revealDimVisible;
+	}
+
+	/// <summary>Owned deck/Upgrades cards (shopItemIndex &lt; 0) ignore clicks while the settle dim is visible.</summary>
+	private bool IsRevealDimLocked()
+	{
+		return _cardPhysObj != null && _cardPhysObj.shopItemIndex < 0 && ShopSettleMode.RevealDimVisible;
 	}
 
 	private void TryPurchase()

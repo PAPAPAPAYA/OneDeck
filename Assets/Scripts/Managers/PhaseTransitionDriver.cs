@@ -326,7 +326,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		float dur = cfg != null ? Mathf.Max(0.05f, cfg.transDur) : 0.8f;
 		Track(ApplyCfgEase(cfg, _rig.DOMoveY(_selectionPageY, dur).SetUpdate(UpdateType.Normal, true)));
 		yield return new WaitForSecondsRealtime(dur + 0.05f);
-
+		while (GamePause.GameplayBlocked) yield return null;
 		// Dwell: the page takes input back (select PhysButtons), the transition latch stays on
 		// (it gates scroll and phase snaps) but the camera flight is over — hover interactions
 		// run again, and the page's own CombatManager input hold releases so OnMouseEnter can
@@ -447,7 +447,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		var flightDummies = new List<GameObject>();
 		yield return ScheduleSelectionCombatEntranceFlights(page, dur, stagger, cfg, flightDummies);
 		yield return new WaitForSecondsRealtime(Mathf.Max(0.05f, _entranceFlightTotal));
-
+		while (GamePause.GameplayBlocked) yield return null;
 		// Land: release combat progression (same seam as the legacy routine).
 		if (CombatManager.Me != null) CombatManager.Me.UnblockInput(this);
 		float guard = 0f;
@@ -460,7 +460,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 			{
 				break;
 			}
-			guard += Time.unscaledDeltaTime;
+			if (!GamePause.GameplayBlocked) guard += Time.unscaledDeltaTime;
 			yield return null;
 		}
 		{
@@ -520,7 +520,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		{
 			var cm = CombatManager.Me;
 			if (cm != null && cm.combinedDeckZone != null && cm.combinedDeckZone.Count > 0) break;
-			guard += Time.unscaledDeltaTime;
+			if (!GamePause.GameplayBlocked) guard += Time.unscaledDeltaTime;
 			yield return null;
 		}
 		var combat = CombatManager.Me;
@@ -780,7 +780,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		// The flights are created at the end of ScheduleCombatEntranceFlights, so the shared
 		// schedule starts exactly here — the count-aware total needs no wall-time subtraction.
 		yield return new WaitForSecondsRealtime(Mathf.Max(0.05f, _entranceFlightTotal));
-
+		while (GamePause.GameplayBlocked) yield return null;
 		// Land: release combat progression; RevealCards now instantiates the real physicals
 		// (face-down at the same stack slots the dummies landed on) and reveals the Start Card.
 		if (CombatManager.Me != null) CombatManager.Me.UnblockInput(this);
@@ -794,7 +794,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 			{
 				break;
 			}
-			guard += Time.unscaledDeltaTime;
+			if (!GamePause.GameplayBlocked) guard += Time.unscaledDeltaTime;
 			yield return null;
 		}
 		{
@@ -844,7 +844,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		float dur = cfg != null ? Mathf.Max(0.05f, cfg.transDur) : 0.8f;
 		Track(ApplyCfgEase(cfg, _rig.DOMoveY(_lastShopY, dur).SetUpdate(UpdateType.Normal, true)));
 		yield return new WaitForSecondsRealtime(dur + 0.05f);
-
+		while (GamePause.GameplayBlocked) yield return null;
 		if (CombatManager.Me != null) CombatManager.Me.UnblockInput(this);
 		_travel = TransitionTravel.None;
 		_transitioning = false;
@@ -1039,7 +1039,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 		{
 			var cm = CombatManager.Me;
 			if (cm != null && cm.combinedDeckZone != null && cm.combinedDeckZone.Count > 0) break;
-			guard += Time.unscaledDeltaTime;
+			if (!GamePause.GameplayBlocked) guard += Time.unscaledDeltaTime;
 			yield return null;
 		}
 		var combat = CombatManager.Me;

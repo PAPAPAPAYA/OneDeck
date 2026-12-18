@@ -52,7 +52,7 @@ public class AnimationStateTracker : MonoBehaviour
 		{
 			_pendingAnimations = 0;
 			_hasActiveBatch = false;
-			if (!_isFlushing)
+			if (!_isFlushing && !GamePause.GameplayBlocked)
 			{
 				FlushDelayedEvents();
 			}
@@ -66,7 +66,7 @@ public class AnimationStateTracker : MonoBehaviour
 	/// </summary>
 	public void TryExecute(Action action)
 	{
-		if (_pendingAnimations > 0)
+		if (_pendingAnimations > 0 || GamePause.GameplayBlocked)
 		{
 			_delayedEvents.Enqueue(action);
 
@@ -77,6 +77,7 @@ public class AnimationStateTracker : MonoBehaviour
 
 	private void FlushDelayedEvents()
 	{
+		if (GamePause.GameplayBlocked || _pendingAnimations > 0) return;
 		_isFlushing = true;
 		int processed = 0;
 		int initialCount = _delayedEvents.Count;
@@ -86,6 +87,10 @@ public class AnimationStateTracker : MonoBehaviour
 
 		while (_delayedEvents.Count > 0)
 		{
+			if (GamePause.GameplayBlocked)
+			{
+				break;
+			}
 			var evt = _delayedEvents.Dequeue();
 			openedChains = global::EffectChainManager.Me != null ? global::EffectChainManager.Me.openedEffectRecorders.Count : -1;
 			chainDepth = global::EffectChainManager.Me != null ? global::EffectChainManager.Me.chainDepth : -1;
@@ -119,6 +124,22 @@ public class AnimationStateTracker : MonoBehaviour
 
 	private void Update()
 	{
+		if (GamePause.GameplayBlocked)
+		{
+			// Paused time must not count toward the safety timeout: an already-running
+			// animation may finish during pause, and queued events wait for resume.
+			if (_hasActiveBatch) _batchStartTime += Time.deltaTime;
+			return;
+		}
+
+		// Queued raises that arrived during pause (or after a batch completed while
+		// paused) resume from the same ordered queue rather than replaying mid-pause.
+		if (!_isFlushing && _pendingAnimations == 0 && _delayedEvents.Count > 0)
+		{
+			FlushDelayedEvents();
+			return;
+		}
+
 		// Safety: force release if batch exceeds timeout
 		if (_hasActiveBatch && Time.time - _batchStartTime > timeoutSeconds)
 		{

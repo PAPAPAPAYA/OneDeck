@@ -364,8 +364,13 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 		UpdateTintTimer();
 		UpdatePopUpFollow();
-		UpdatePendingHover();
-		UpdateHover();
+		// Pause freezes hover/tooltip progression; an already-started tween is allowed to settle
+		// underneath the opaque pause surface, and polling resumes once gameplay is released.
+		if (!GamePause.GameplayBlocked)
+		{
+			UpdatePendingHover();
+			UpdateHover();
+		}
 	}
 
 	/// <summary>
@@ -1069,7 +1074,7 @@ public class CardPhysObjScript : MonoBehaviour
 			cardAttackPrint.fontSize = cardDescPrint.fontSize * 1.5f;
 			cardAttackPrint.fontStyle = FontStyles.Bold;
 			cardAttackPrint.alignment = TextAlignmentOptions.Center;
-			cardAttackPrint.enableWordWrapping = false;
+			cardAttackPrint.textWrappingMode = TextWrappingModes.NoWrap;
 			var attackTransform = attackGo.transform;
 			attackTransform.SetParent(_flipRoot, false);
 			Vector3 faceCenter = cardFace.transform.localPosition;
@@ -1760,6 +1765,7 @@ public class CardPhysObjScript : MonoBehaviour
 
 	void OnMouseEnter()
 	{
+		if (GamePause.GameplayBlocked) return;
 		// VISUAL-FIX(2026-07-31): a moving card can re-cross a stationary cursor (its collider sweeps
 		// through the cursor during pop-up/slot-in or another card's move), firing OnMouseEnter again
 		// for a card that is already hovering. Re-running BeginHover would pop the card up a second
@@ -2106,6 +2112,7 @@ public class CardPhysObjScript : MonoBehaviour
 	/// </summary>
 	private void UpdatePendingHover()
 	{
+		if (GamePause.GameplayBlocked) return;
 		if (!_hoverPending) return;
 		if (hoverSuspended) return; // shuffle window: pendings were cleared by the reset; arming is skipped
 		if ((cardImRepresenting == null && !isPhysicalStartCard) || !isFaceUp || !IsCursorOverCard())

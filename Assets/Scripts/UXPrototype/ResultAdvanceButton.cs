@@ -45,14 +45,14 @@ public class ResultAdvanceButton : MonoBehaviour
 	private void Update()
 	{
 		if (_pill == null || _pill.button == null) return;
-		bool armed = IsArmed;
+		bool armed = IsArmed && !GamePause.GameplayBlocked;
 		if (_pill.button.interactable != armed) _pill.button.interactable = armed;
 	}
 
 	/// <summary>The button's click entry point; ignored until armed.</summary>
 	public void Press()
 	{
-		if (!IsArmed) return;
+		if (!IsArmed || GamePause.GameplayBlocked) return;
 		if (_onPress != null) _onPress();
 	}
 

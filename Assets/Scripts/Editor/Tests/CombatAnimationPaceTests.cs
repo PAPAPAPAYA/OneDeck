@@ -14,6 +14,7 @@ public class CombatAnimationPaceTests
 	[SetUp]
 	public void SetUp()
 	{
+		GamePause.ResetForTests();
 		CombatAnimationPace.ResetToBase(1f);
 		_config = ScriptableObject.CreateInstance<CombatAnimationPaceConfigSO>();
 		_config.enabled = true;
@@ -27,6 +28,7 @@ public class CombatAnimationPaceTests
 	[TearDown]
 	public void TearDown()
 	{
+		GamePause.ResetForTests();
 		CombatAnimationPace.ClearConfigForTests();
 		CombatAnimationPace.ResetToBase(1f);
 		if (_config != null) Object.DestroyImmediate(_config);
@@ -142,5 +144,41 @@ public class CombatAnimationPaceTests
 		CombatAnimationPace.ResetToBase(1f);
 		CombatAnimationPace.ApplyRound(5);
 		Assert.AreEqual(1f, CombatAnimationSpeed.SpeedScale, 0.0001f);
+	}
+
+	[Test]
+	public void UserSpeed_AppliesOnlyAfterCommitAtNextSegment()
+	{
+		CombatAnimationPace.ApplyRound(0);
+		Assert.AreEqual(1f, CombatAnimationSpeed.SpeedScale, 0.0001f);
+
+		GamePause.SetAnimationSpeedIndex(3, false);
+		Assert.AreEqual(1f, CombatAnimationSpeed.SpeedScale, 0.0001f,
+			"changing the slider must not alter the segment already playing");
+
+		CombatAnimationPace.ApplyRound(1);
+		Assert.AreEqual(1.15f, CombatAnimationSpeed.SpeedScale, 0.0001f,
+			"round bookkeeping inside the active segment keeps the old user speed");
+
+		CombatAnimationPace.CommitUserSpeedPreference();
+		Assert.AreEqual(2.30f, CombatAnimationSpeed.SpeedScale, 0.0001f);
+	}
+
+	[Test]
+	public void UserSpeed_ComposesWithBaseAndRoundThenReset()
+	{
+		GamePause.SetAnimationSpeedIndex(0, false);
+		CombatAnimationPace.ResetToBase(1f);
+		Assert.AreEqual(0.5f, CombatAnimationSpeed.SpeedScale, 0.0001f);
+
+		CombatAnimationPace.ApplyRound(1);
+		Assert.AreEqual(0.575f, CombatAnimationSpeed.SpeedScale, 0.0001f);
+
+		CombatAnimationPace.SetBaseScale(2f);
+		Assert.AreEqual(1.15f, CombatAnimationSpeed.SpeedScale, 0.0001f);
+
+		CombatAnimationPace.ResetToBase(1f);
+		Assert.AreEqual(0.5f, CombatAnimationSpeed.SpeedScale, 0.0001f);
+		Assert.AreEqual(0, CombatAnimationPace.CurrentRound);
 	}
 }

@@ -23,6 +23,13 @@ public class ShopUXManager : MonoBehaviour
 	public static float? SettleDeckPanelTopY;
 
 	/// <summary>
+	/// 商店升级 panel's pinned top edge (world Y) while settle mode runs; null = authored
+	/// utilityPanelPos. Pinned with the pack panel while it is shown and with the deck panel
+	/// when it is hidden; cleared by Exit / OnDisable.
+	/// </summary>
+	public static float? SettleUpgradesPanelTopY;
+
+	/// <summary>
 	/// Exact inverse of ShopSectionPanels.FitPanel's top edge (panel top = content max.y +
 	/// topPadding + headerHeight, above-half from cardScale): the deck band centre Y whose top
 	/// card row puts the panel's top edge at panelTop.
@@ -30,6 +37,19 @@ public class ShopUXManager : MonoBehaviour
 	public static float DeckBandCenterYForPanelTop(float panelTop, float cardScale, float topPadding, float headerHeight)
 	{
 		return panelTop - (ShopSectionPanels.FaceAboveHalfHeightFactor * cardScale + topPadding + headerHeight);
+	}
+
+	// VISUAL-FIX(2026-12-17): during a settle reveal the 商店升级 panel stayed anchored to LV/XP.
+	//   Cause:    the utility grid always used authored utilityPanelPos; only deck cards consulted
+	//             a settle pin.
+	//   Affects:  UtilityPanelOriginForTop / CurrentUtilityPanelOrigin / utility frames and cards
+	//   Regress:  Play: enter settle with packs — Upgrades' top is level with 卡包 panel; at a
+	//             zero-pack end state its top is level with 卡组 panel; exit restores both.
+	//   Related:  ShopSettleMode.ApplyPackRowLayout; ShopSectionPanels.FitPanel
+	/// <summary>Top-left grid origin whose first row puts the Upgrades panel's top edge at panelTop.</summary>
+	public static Vector3 UtilityPanelOriginForTop(Vector3 authored, float panelTop, float cardScale, float topPadding, float headerHeight)
+	{
+		return new Vector3(authored.x, DeckBandCenterYForPanelTop(panelTop, cardScale, topPadding, headerHeight), authored.z);
 	}
 	
 	public float xOffset;
@@ -421,7 +441,15 @@ public class ShopUXManager : MonoBehaviour
 	/// </summary>
 	private Vector3 GetUtilityPanelSlotPosition(int slotIndex)
 	{
-		return ComputeUtilityPanelSlotPosition(utilityPanelPos, utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, slotIndex);
+		return ComputeUtilityPanelSlotPosition(CurrentUtilityPanelOrigin(), utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, slotIndex);
+	}
+
+	private Vector3 CurrentUtilityPanelOrigin()
+	{
+		if (!SettleUpgradesPanelTopY.HasValue) return utilityPanelPos;
+		float topPadding = panels != null ? panels.topPadding : 0.35f;
+		float headerHeight = panels != null ? panels.headerHeight : 1.2f;
+		return UtilityPanelOriginForTop(utilityPanelPos, SettleUpgradesPanelTopY.Value, physCardSize.x, topPadding, headerHeight);
 	}
 
 	/// <summary>Pure panel-grid math (public for the EditMode tests; mirrors the DeckCascadeLayout testability precedent).</summary>
@@ -673,12 +701,13 @@ public class ShopUXManager : MonoBehaviour
 
 		// Utility frames live on their own grid: snap them to the current origin so Play-mode
 		// Inspector tuning of utilityPanelPos/columns/offsets moves frames with the cards.
+		Vector3 utilityOrigin = CurrentUtilityPanelOrigin();
 		for (int i = 0; i < _spawnedUtilitySlots.Count; i++)
 		{
 			GameObject slot = _spawnedUtilitySlots[i];
 			if (slot == null) continue;
 			Vector3 slotPosition = ComputeUtilityPanelSlotPosition(
-				utilityPanelPos, utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, i)
+				utilityOrigin, utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, i)
 				+ new Vector3(0f, 0f, emptySlotZOffset);
 			var physObj = slot.GetComponent<CardPhysObjScript>();
 			if (physObj != null)
@@ -1019,6 +1048,7 @@ public class ShopUXManager : MonoBehaviour
 	/// </summary>
 	private float ApplyScrollDelta(float scrollInput)
 	{
+		if (GamePause.GameplayBlocked) return 0f;
 		if (!enableCameraScroll || _mainCamera == null || _scrollTarget == null)
 			return 0f;
 		// Scroll owns the camera only on the shop page, and never while the transition driver
@@ -1310,6 +1340,9 @@ public class ShopUXManager : MonoBehaviour
 			}
 		}
 		yield return new WaitForSeconds(waitTime);
+		// The sale already happened; defer only the destructive cleanup so a paused
+		// shop is not mutated by an in-flight presentation coroutine.
+		while (GamePause.GameplayBlocked) yield return null;
 
 		if (soldCard != null)
 		{
@@ -1382,10 +1415,11 @@ public class ShopUXManager : MonoBehaviour
 		if (emptyCardSpacePrefab == null || count <= 0) return;
 
 		Vector3 frameScale = physCardSize * utilityPanelCardScale;
+		Vector3 utilityOrigin = CurrentUtilityPanelOrigin();
 		for (int i = 0; i < count; i++)
 		{
 			Vector3 slotPosition = ComputeUtilityPanelSlotPosition(
-				utilityPanelPos, utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, fromSlot + i)
+				utilityOrigin, utilityPanelColumns, utilityPanelXOffset, utilityPanelYOffset, fromSlot + i)
 				+ new Vector3(0f, 0f, emptySlotZOffset);
 
 			GameObject emptySpace = Instantiate(emptyCardSpacePrefab, slotPosition, Quaternion.identity, spawnParent);
@@ -1415,6 +1449,7 @@ public class ShopUXManager : MonoBehaviour
 
 	public void OnReroll()
 	{
+		if (GamePause.GameplayBlocked) return;
 		// DIAG-LOG(2026-08-08): tracing why the shop Reroll button may appear dead
 		TestManager.Log("[ShopButton] ShopUXManager.OnReroll() called. existingCards=" + _spawnedShopCards.Count + " startPos=" + (shopItemStartPos != null ? shopItemStartPos.name : "null"));
 		// Roll guard (plan-world-entity-shop-chrome): gate the whole shop and deny the
@@ -1467,6 +1502,9 @@ public class ShopUXManager : MonoBehaviour
 			waitTime = rerollFlipDuration + rerollFlipHold;
 		}
 		yield return new WaitForSeconds(waitTime);
+		// The flip is an in-flight animation and may finish behind the pause overlay.
+		// Replacing the board (and unlocking the gate) waits for resume.
+		while (GamePause.GameplayBlocked) yield return null;
 		// DIAG-LOG(2026-08-08): probe 2 - past the wait
 		TestManager.Log("[ShopButton] Coroutine past WaitForSeconds. elapsed=" + Time.time);
 		

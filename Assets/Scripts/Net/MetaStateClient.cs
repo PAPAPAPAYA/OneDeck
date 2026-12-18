@@ -80,7 +80,11 @@ public static class MetaStateClient
 		foreach (string id in server.unlocks)
 		{
 			if (string.IsNullOrEmpty(id)) continue;
-			if (local.owned.Add(id)) changed = true;
+			if (local.owned.Add(id))
+			{
+				changed = true;
+				CompendiumUnlockNotice.MarkUnlocked(id);
+			}
 		}
 		foreach (var pair in server.meta)
 		{
