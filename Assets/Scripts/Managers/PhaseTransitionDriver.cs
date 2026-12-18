@@ -272,6 +272,24 @@ public class PhaseTransitionDriver : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Instant rig return to the shop page (abandon-run hard cut, plan
+	/// plan-abandon-run-2026-12-18): the abandon path flips phases synchronously and never
+	/// runs a driver routine, and Update's phase-snap only covers Combat/Result - without
+	/// this the camera stays on the combat page while the settlement builds a page below.
+	/// No-op in bypass (Me/_rig null). Mirrors come back explicitly because the abandon cut
+	/// skips the flight handoff that normally restores them.
+	/// </summary>
+	public static void SnapToShopPage()
+	{
+		if (Me == null || Me._rig == null) return;
+		Vector3 pos = Me._rig.position;
+		pos.y = Me._shopPageY;
+		Me._rig.position = pos;
+		Me._travel = TransitionTravel.None;
+		ShopChrome.SetMirrorsActive(true);
+	}
+
+	/// <summary>
 	/// Shop -> Selection entry point (exit-shop with the select page on, plan
 	/// plan-opponent-select-page-2026-10-06 §4.4): leg1 flies the camera up ONE page; the
 	/// candidate panels are fixed world content at the selection plane, revealed by the

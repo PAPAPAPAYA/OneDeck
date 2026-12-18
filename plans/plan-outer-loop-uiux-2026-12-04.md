@@ -248,6 +248,9 @@ Transitions:
     as abandoned (journal recovery already marks unfinished runs abandoned server-side) +
     `ResetRun` -> back to shop top. ASSUMPTION to verify with the user: abandon returns to a
     FRESH run at the shop (no home page exists to return to).
+    SUPERSEDED 2026-12-18, implemented (plans/plan-abandon-run-2026-12-18.md): 放弃本局 is a
+    working action landing on the single-run settlement; XP/packs settle from completed battles;
+    no fresh-shop reset at confirm.
   - 退出游戏确认: confirm dialog -> `Application.Quit()` (with editor-stop guard, mirroring the
     current ESC body).
 
@@ -628,7 +631,9 @@ then the collection view (lane progress / unlocked grid; replay = v2; saved deck
 ## 6. Open Items
 
 Live:
-1. 弃局确认 semantics: abandon -> fresh run at shop top (assumption, S3) - confirm with user.
+1. ~~弃局确认 semantics: abandon -> fresh run at shop top (assumption, S3)~~ RESOLVED 2026-12-18
+   (plans/plan-abandon-run-2026-12-18.md, implemented): abandon settles to the single-run
+   settlement screen, not a fresh shop.
 2. Audio: no mixer exists; volume is a PlayerPrefs stub until an audio system lands.
 3. 图鉴 content scope: the 113-card grid needs a UI pass before F.
 4. Portrait layout deferred to the unified portrait pass.

@@ -57,10 +57,19 @@ public class PhaseManager : MonoBehaviour
 	private int _fundsBonusApplied;
 
 	private bool _isRunEnded;
+	/// <summary>Pause-menu abandon latched for the current run: rewards settle from completed
+	/// battles only, no ConcludedRuns increment, journal closes as abandoned
+	/// (plans/plan-abandon-run-2026-12-18.md). Deliberately separate from _isRunEnded - the
+	/// tier helpers' -1 compensation assumes a concluded run, which an early end is not.</summary>
+	private bool _earlyEnded;
 	private string _endMessage = "";
 
 	/// <summary>True while the just-finished combat ended the run (plan S1 reads this).</summary>
 	public bool IsRunEnded => _isRunEnded;
+	/// <summary>True while the current run was ended early by the confirmed pause-menu abandon
+	/// (plan-abandon-run-2026-12-18). Cleared by ResetRun; stays latched through the settlement
+	/// visit so the abandon button stays dead until 开始新局 starts the next run.</summary>
+	public bool IsEarlyEnded => _earlyEnded;
 
 	public int ConcludedRuns => concludedRuns != null ? concludedRuns.value : 0;
 
@@ -252,6 +261,7 @@ public class PhaseManager : MonoBehaviour
 		}
 		else if (currentGamePhaseRef.Value() == EnumStorage.GamePhase.Combat)
 		{
+			if (_earlyEnded) return; // abandon already settled this run - never double-settle
 			if (!combatFinished.value) return;
 			// Guard: don't exit combat while effect recorder animations are still playing.
 			// Exiting early would Destroy cards/effect recorders that the coroutine is still accessing.
@@ -568,6 +578,7 @@ public class PhaseManager : MonoBehaviour
 
 		_runLosses = 0;
 		_isRunEnded = false;
+		_earlyEnded = false;
 		_endMessage = "";
 		_lastCombatBounty = 0;
 		_lastCombatPickSlot = -1;
@@ -626,16 +637,131 @@ public class PhaseManager : MonoBehaviour
 			+ " picks=" + result.picksGranted + (deferToUi ? " deferred=S1" : " auto-claim")
 			+ " cards=" + result.claimedCards.Count
 			+ " meta=[" + string.Join(",", result.claimedMeta) + "]");
-		MetaProgressStore.Save();
-		if (!deferToUi)
-		{
-			// Bypass claimed every pick right here, so this snapshot is final. The deferred path
-			// commits at the settle mode's exit instead: burning the openId on a partial post would
-			// make the real commit a duplicate and silently drop the claimed cards.
-			MetaStateClient.CommitSettlement(null, MetaProgressStore.Current,
-				"auto-" + ConcludedRuns + "-" + result.picksGranted);
+			MetaProgressStore.Save();
+			if (!deferToUi)
+			{
+				// Bypass claimed every pick right here, so this snapshot is final. The deferred path
+				// commits at the settle mode's exit instead: burning the openId on a partial post would
+				// make the real commit a duplicate and silently drop the claimed cards.
+				MetaStateClient.CommitSettlement(null, MetaProgressStore.Current,
+					"auto-" + ConcludedRuns + "-" + result.picksGranted);
+			}
 		}
-	}
+
+		#region abandon run early (plan-abandon-run-2026-12-18)
+
+		/// <summary>
+		/// Confirmed 放弃本局 dispatch. One synchronous call stack: latch, discard the in-flight
+		/// fight (if any), close the journal as abandoned, settle completed-battle rewards, then
+		/// land on the single-run settlement through the soft shop re-entry (user ruling
+		/// 2026-12-18 A: every abandon point rides the normal ExitShop/EnterShop events so
+		/// EnterShop's TryActivate arms the settle mode on the pinned deck positions). Returns
+		/// false when the guard rejects - e.g. the natural run finish settled while the
+		/// confirmation dialog was open (first committed state wins).
+		/// </summary>
+		public bool AbandonRunEarly()
+		{
+			if (_earlyEnded || _isRunEnded) return false;
+			if (currentGamePhaseRef == null) return false;
+			var phase = currentGamePhaseRef.Value();
+			bool fromResult = phase == EnumStorage.GamePhase.Result;
+			if (phase != EnumStorage.GamePhase.Shop && phase != EnumStorage.GamePhase.Combat && !fromResult) return false;
+			if (ShopSettleMode.Active || PhaseTransitionDriver.IsTransitioning) return false;
+			if (TutorialManager.IsTutorialActive) return false;
+			_earlyEnded = true;
+
+			// Per-source exit first. Shop: the open visit's journal row closes inside
+			// ExitingShopPhase and CloseRun below must see it. Combat: force-stop the playback
+			// coroutines (a pause-latched abandon can confirm mid-animation) and clear the flag
+			// the finish block waits on, because ExitCombat assumes a resolved, quiescent fight;
+			// the physical deck stack is cleared by HandleCombatFinished on the normal path,
+			// which a discarded fight never reaches, so clear it here.
+			if (phase == EnumStorage.GamePhase.Combat)
+			{
+				var cm = CombatManager.Me;
+				if (cm != null)
+				{
+					cm.StopAllCoroutines();
+					cm.isPlayingEffectAnimations = false;
+					cm.visuals?.ClearAllPhysicalCards();
+				}
+				ExitingCombatPhase();
+			}
+			else if (fromResult)
+			{
+				ExitingResultPhase();
+			}
+			else
+			{
+				ExitingShopPhase();
+			}
+
+			// Journal: completed battles only. A Result-screen abandon counts the just-resolved
+			// battle - its sessionNum has not incremented yet (that happens at Result->Shop);
+			// a battle in progress is discarded and produces no combat entry at all.
+			int completedBattles = sessionNum.value + (fromResult ? 1 : 0);
+			RunRecorder.CloseRun(RunRecorder.ResultAbandoned, completedBattles, hearts != null ? hearts.value : 0, CollectPlayerDeckTypeIDs());
+
+			if (!SettleOuterLoopEarlyEnd())
+			{
+				// Non-UI branch (settle mode or driver unavailable, or nothing to settle): the
+				// bypass already claimed and committed; fail safe to a fresh run at the same
+				// tier instead of stranding the stale run on a plain shop.
+				ResetRun();
+			}
+			EnteringShopPhase();
+			// Nobody tweens the rig back - the driver's phase-snap only covers Combat/Result -
+			// so cut to the shop page before the settlement presents one screen below.
+			PhaseTransitionDriver.SnapToShopPage();
+			TestManager.Log("[AbandonRun] run abandoned after " + completedBattles + " completed battle(s); source phase was " + phase);
+			return true;
+		}
+
+		/// <summary>
+		/// Reward-only mirror of SettleOuterLoopRunEnd for an early-ended run: same ApplyRunEnd
+		/// formula, but no ConcludedRuns increment ever happened (rolls read the UNCHANGED game
+		/// count so game-count-gated pools never advance), the meta seed and commit id are
+		/// salted with the run id (user ruling 2026-12-18: consecutive early ends share the
+		/// plain game-count seed and id - the server dedupes open_id and would silently drop
+		/// the second settlement), and the pack rows would replay identically. Returns true
+		/// when the settle-UI session was armed (caller enters the settlement visit); false
+		/// means bypass/fail-safe (caller resets to a fresh run).
+		/// </summary>
+		private bool SettleOuterLoopEarlyEnd()
+		{
+			if (metaConfig == null) return false;
+			var shop = ShopManager.me;
+			var pool = MetaPoolProvider.Build(shop != null ? shop.shopPoolRef : null);
+			if (pool.Count == 0) return false;
+			Rng.InitMeta(ConcludedRuns + RunAbandonFlow.MetaSeedSalt());
+			var transitionCfg = PhaseTransitionConfigSO.Me;
+			bool deferToUi = transitionCfg != null && transitionCfg.settleModeEnabled
+				&& PhaseTransitionDriver.Available;
+			var result = MetaSettleService.ApplyRunEnd(
+				MetaProgressStore.Current, pool, metaConfig,
+				wins != null ? wins.value : 0, _runLosses, WinTargetForRun(), ConcludedRuns,
+				Rng.Channel(RngChannel.Meta), !deferToUi);
+			if (result.session != null)
+			{
+				// The stored session carries the salted commit id; RefreshCurrentRow appends its
+				// -rN suffix on top of the salted BaseOpenId, same contract as the normal flow.
+				RunAbandonFlow.SaltSessionId(result.session);
+			}
+			TestManager.Log("[MetaSettle] abandon G" + ConcludedRuns + " xp=" + result.xp.ToString("0.##")
+				+ " picks=" + result.picksGranted + (deferToUi ? " deferred=S1" : " auto-claim")
+				+ " cards=" + result.claimedCards.Count
+				+ " meta=[" + string.Join(",", result.claimedMeta) + "]");
+			MetaProgressStore.Save();
+			if (!deferToUi)
+			{
+				MetaStateClient.CommitSettlement(null, MetaProgressStore.Current,
+					RunAbandonFlow.BypassCommitId(ConcludedRuns, result.picksGranted));
+				return false;
+			}
+			return true;
+		}
+
+		#endregion
 
 	private List<string> CollectPlayerDeckTypeIDs()
 	{

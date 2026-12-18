@@ -19,6 +19,10 @@ public static class RunRecorder
 	public const string ResultDefeat = "defeat";
 	public const string ResultAbandoned = "abandoned";
 
+	/// <summary>runId of the currently open run journal (null before the first StartRun). The
+	/// abandon flow salts its settlement seed and commit id with it (plan-abandon-run-2026-12-18).</summary>
+	public static string CurrentRunId => current != null ? current.runId : null;
+
 	/// <summary>Test seam: when set, overrides the persistentDataPath directory.</summary>
 	public static string OverrideDirectoryForTests;
 

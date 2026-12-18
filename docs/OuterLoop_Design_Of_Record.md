@@ -33,7 +33,11 @@
   - `games_played` += 1 only via `/api/runs` with `result in {victory, defeat}` (never `abandoned`).
   - `attack_wins` and MMR update only via `/api/matches/report` (per combat, as fights complete).
 - **Abandoned runs** (quit / disconnect): no milestone credit, no XP and therefore no pack; combats
-  already fought keep their reports (MMR already counted).
+  already fought keep their reports (MMR already counted). **2026-12-18 change**: a PLAYER-triggered
+  early end via the pause-menu 放弃本局 (`RunAbandonFlow` / `PhaseManager.AbandonRunEarly`) settles
+  XP and pack picks from the completed battles only, through the normal settlement screen - still no
+  milestone credit, no G-tier advance, no `games_played` bump, journal closes as `abandoned`
+  (plans/plan-abandon-run-2026-12-18.md). Quit/disconnect outside that action keeps the rule below.
 - **Quit-to-protect-rating** is bounded by design: per-combat MMR means a quitter avoids only the
   remaining likely loss, while forfeiting the run's XP - and XP buys every pack. Monitor abandon rate;
   an MMR penalty for abandons is deliberately NOT in v1 (it would punish disconnects).
@@ -136,7 +140,9 @@ count whatever their results.
 
 ### 6.2 Pack picks = XP bar (parameters SETTLED 2026-12-08 unless noted)
 
-- **XP per run** (granted at run end; abandoned runs grant nothing): 1 per win, `loss_xp` = 0.25 per
+- **XP per run** (granted at run end; quit/disconnect runs grant nothing, but a player-triggered
+  放弃本局 early end settles the same formula on its completed battles - 2026-12-18): 1 per win,
+  `loss_xp` = 0.25 per
   loss. Battle XP is then GRADED by performance against the run's win target (6.3): overflow wins
   (>= target+2) x2 / on-target x1 / below-target x0.5 - the anti-metronome lever.
 - **Thresholds**: pick n needs `need(n) = 1 + floor(0.5 x (n-1))` more XP than pick n-1; thresholds at

@@ -4,7 +4,13 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class PauseMenuTests
+/// <summary>
+/// Pause-menu UI tests. Runs on the PhaseFlowTestFixture rig since the abandon flow (plan
+/// plan-abandon-run-2026-12-18) reads the live phase state: with the rig in the shop phase the
+/// button is enabled and the confirmation dispatch really lands (bypass branch); without a
+/// phase manager it must stay a disabled placeholder.
+/// </summary>
+public class PauseMenuTests : PhaseFlowTestFixture
 {
 	private PauseMenu _menu;
 	private int _quitCalls;
@@ -13,8 +19,12 @@ public class PauseMenuTests
 	private int _oldSpeedPref;
 
 	[SetUp]
-	public void SetUp()
+	public override void SetUp()
 	{
+		base.SetUp();
+		// Preview-scene rigs are invisible to the scene Find; the abandon service needs the
+		// injected phase manager to answer CanAbandon.
+		RunAbandonFlow.PhaseOverrideForTests = Phase;
 		_speedKey = GamePause.AnimationSpeedPreferenceKey;
 		_hadSpeedPref = PlayerPrefs.HasKey(_speedKey);
 		_oldSpeedPref = PlayerPrefs.GetInt(_speedKey, GamePause.DefaultAnimationSpeedIndex);
@@ -24,8 +34,9 @@ public class PauseMenuTests
 	}
 
 	[TearDown]
-	public void TearDown()
+	public override void TearDown()
 	{
+		RunAbandonFlow.PhaseOverrideForTests = null;
 		if (_menu != null) Object.DestroyImmediate(_menu.gameObject);
 		_menu = null;
 		PauseMenu.QuitHandlerOverrideForTests = null;
@@ -33,6 +44,7 @@ public class PauseMenuTests
 		if (_hadSpeedPref) PlayerPrefs.SetInt(_speedKey, _oldSpeedPref);
 		else PlayerPrefs.DeleteKey(_speedKey);
 		PlayerPrefs.Save();
+		base.TearDown();
 	}
 
 	[Test]
@@ -64,10 +76,12 @@ public class PauseMenuTests
 		Assert.AreEqual("退出游戏", _menu.ConfirmExitButton.label.text);
 		Assert.AreEqual("取消", _menu.CancelExitButton.label.text);
 
-		Assert.IsTrue(_menu.AbandonButton.IsDisabled);
+		// The rig sits in the shop phase of a live run, so 放弃本局 is offerable; it flips
+		// disabled the moment the run is gone (see Abandon_IsDisabledWithoutAnActiveRun).
+		Assert.IsFalse(_menu.AbandonButton.IsDisabled);
 		Assert.IsFalse(_menu.CompendiumButton.IsDisabled);
 		Assert.IsTrue(_menu.CompendiumButton.button.interactable);
-		Assert.IsTrue(_menu.AbandonButton.button.interactable == false);
+		Assert.IsTrue(_menu.AbandonButton.button.interactable);
 		Assert.IsTrue(_menu.ResumeButton.button.interactable);
 		Assert.IsTrue(_menu.ExitButton.button.interactable);
 
@@ -194,16 +208,67 @@ public class PauseMenuTests
 	}
 
 	[Test]
-	public void Abandon_IsStillVisualPlaceholder()
+	public void Abandon_ConfirmationFlow_CancelReturnsToThePauseMenuOnly()
 	{
 		_menu.Open();
 		_menu.AbandonButton.button.onClick.Invoke();
 
-		Assert.IsTrue(GamePause.IsOpen);
-		Assert.IsFalse(_menu.IsExitConfirmationOpen);
+		Assert.IsTrue(_menu.IsAbandonConfirmationOpen);
+		Assert.IsFalse(_menu.IsExitConfirmationOpen, "the two sub-layers are mutually exclusive");
 		Assert.IsFalse(_menu.IsExitRequested);
-		Assert.IsFalse(_menu.AbandonButton.IsDisabled == false);
-		Assert.IsTrue(_menu.AbandonButton.button.interactable == false);
+		var mainGroup = _menu.OverlayRect.Find("MainPanel").GetComponent<CanvasGroup>();
+		Assert.AreEqual(0.28f, mainGroup.alpha, 0.0001f);
+
+		// Escape cancels only the confirmation; pause stays latched and no quit is armed.
+		_menu.HandleBack();
+		Assert.IsFalse(_menu.IsAbandonConfirmationOpen);
+		Assert.IsTrue(GamePause.IsOpen);
+		Assert.AreEqual(1f, mainGroup.alpha, 0.0001f);
+		Assert.AreEqual(0, _quitCalls);
+
+		_menu.AbandonButton.button.onClick.Invoke();
+		_menu.CancelAbandonButton.button.onClick.Invoke();
+		Assert.IsFalse(_menu.IsAbandonConfirmationOpen);
+		Assert.IsTrue(GamePause.IsOpen);
+		Assert.AreEqual(0, _quitCalls);
+	}
+
+	[Test]
+	public void Abandon_ConfirmDispatchLandsOnTheSettlementStateAndClosesPause()
+	{
+		_menu.Open();
+		SessionNum.value = 2;
+		ConcludedRuns.value = 5;
+		_menu.AbandonButton.button.onClick.Invoke();
+		_menu.ConfirmAbandonButton.button.onClick.Invoke();
+
+		// metaConfig is unwired in this rig, so the dispatch takes the fail-safe branch:
+		// journal closes as abandoned, rewards skipped, fresh run at the same tier.
+		Assert.IsFalse(GamePause.IsOpen, "the synchronous landing closes the pause layer");
+		Assert.IsFalse(_menu.IsAbandonConfirmationOpen);
+		Assert.AreEqual(EnumStorage.GamePhase.Shop, PhaseRef.currentGamePhase);
+		Assert.AreEqual(5, ConcludedRuns.value, "an early end never advances the game count");
+		Assert.AreEqual(0, SessionNum.value, "the bypass reset already started the fresh run");
+		Assert.AreEqual(0, _quitCalls);
+	}
+
+	[Test]
+	public void Abandon_IsDisabledWithoutAnActiveRun()
+	{
+		// No phase manager = no active run: the button must be a disabled placeholder again
+		// and the confirmation must never open. EditMode pumps no Update, so the per-frame
+		// availability sync is invoked by hand (same reason EnterShop0 uses reflection).
+		Object.DestroyImmediate(Phase.gameObject);
+		typeof(PauseMenu)
+			.GetMethod("SyncAbandonAvailability", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+			.Invoke(_menu, null);
+		_menu.Open();
+
+		Assert.IsTrue(_menu.AbandonButton.IsDisabled);
+		_menu.AbandonButton.button.onClick.Invoke();
+		Assert.IsFalse(_menu.IsAbandonConfirmationOpen);
+		Assert.IsFalse(_menu.IsExitConfirmationOpen);
+		Assert.IsTrue(GamePause.IsOpen);
 		Assert.AreEqual(0, _quitCalls);
 	}
 

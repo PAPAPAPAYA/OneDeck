@@ -42,12 +42,16 @@ public class PauseMenu : MonoBehaviour
 	private ResultPillButton _exitButton;
 	private ResultPillButton _cancelExitButton;
 	private ResultPillButton _confirmExitButton;
+	private GameObject _abandonConfirmOverlay;
+	private ResultPillButton _cancelAbandonButton;
+	private ResultPillButton _confirmAbandonButton;
 	private bool _exiting;
 	private bool _initialized;
 
 	public static PauseMenu Instance => _instance;
 	public bool IsExitConfirmationOpen => _confirmOverlay != null && _confirmOverlay.activeSelf;
 	public bool IsExitRequested => _exiting;
+	public bool IsAbandonConfirmationOpen => _abandonConfirmOverlay != null && _abandonConfirmOverlay.activeSelf;
 	public Slider AnimationSpeedSlider => _speedSlider;
 	public TextMeshProUGUI AnimationSpeedValueText => _speedValueText;
 	public IReadOnlyList<TextMeshProUGUI> AnimationSpeedTickLabels => _speedTickLabels;
@@ -57,6 +61,9 @@ public class PauseMenu : MonoBehaviour
 	public ResultPillButton ExitButton => _exitButton;
 	public ResultPillButton CancelExitButton => _cancelExitButton;
 	public ResultPillButton ConfirmExitButton => _confirmExitButton;
+	public GameObject AbandonConfirmOverlay => _abandonConfirmOverlay;
+	public ResultPillButton CancelAbandonButton => _cancelAbandonButton;
+	public ResultPillButton ConfirmAbandonButton => _confirmAbandonButton;
 	public RectTransform OverlayRect => _overlay != null ? (RectTransform)_overlay.transform : null;
 	public GameObject ConfirmOverlay => _confirmOverlay;
 	public CompendiumPage CompendiumPage => _compendiumPage;
@@ -125,6 +132,10 @@ public class PauseMenu : MonoBehaviour
 	private void Update()
 	{
 		if (_exiting) return;
+		// Availability tracks the live phase state every frame: the menu can sit open across a
+		// natural run finish (pause stops combat progression, but the settle visit can still
+		// arm), and the plan requires the button to follow CanAbandon, not a stale snapshot.
+		SyncAbandonAvailability();
 		if (!Input.GetKeyDown(KeyCode.Escape)) return;
 		HandleBack();
 	}
@@ -137,6 +148,11 @@ public class PauseMenu : MonoBehaviour
 		{
 			if (_compendiumPage.HandleBack()) return;
 			CloseCompendium();
+			return;
+		}
+		if (IsAbandonConfirmationOpen)
+		{
+			CancelAbandonConfirmation();
 			return;
 		}
 		if (!GamePause.IsOpen)
@@ -156,13 +172,13 @@ public class PauseMenu : MonoBehaviour
 
 	public void Resume()
 	{
-		if (_exiting || IsExitConfirmationOpen || IsCompendiumOpen) return;
+		if (_exiting || IsExitConfirmationOpen || IsAbandonConfirmationOpen || IsCompendiumOpen) return;
 		GamePause.Close();
 	}
 
 	public void OpenExitConfirmation()
 	{
-		if (_exiting || !GamePause.IsOpen || IsExitConfirmationOpen || IsCompendiumOpen) return;
+		if (_exiting || !GamePause.IsOpen || IsExitConfirmationOpen || IsAbandonConfirmationOpen || IsCompendiumOpen) return;
 		_confirmOverlay.SetActive(true);
 		_mainPanelGroup.alpha = 0.28f;
 		_mainPanelGroup.interactable = false;
@@ -176,6 +192,49 @@ public class PauseMenu : MonoBehaviour
 		_confirmOverlay.SetActive(false);
 		RestoreMainPanel();
 		ClearUiSelection();
+	}
+
+	public void OpenAbandonConfirmation()
+	{
+		if (_exiting || !GamePause.IsOpen || IsAbandonConfirmationOpen || IsExitConfirmationOpen || IsCompendiumOpen) return;
+		if (!RunAbandonFlow.CanAbandon) return;
+		_confirmOverlay.SetActive(false);
+		_abandonConfirmOverlay.SetActive(true);
+		_mainPanelGroup.alpha = 0.28f;
+		_mainPanelGroup.interactable = false;
+		_mainPanelGroup.blocksRaycasts = false;
+		ClearUiSelection();
+	}
+
+	public void CancelAbandonConfirmation()
+	{
+		if (_exiting || !IsAbandonConfirmationOpen) return;
+		_abandonConfirmOverlay.SetActive(false);
+		RestoreMainPanel();
+		ClearUiSelection();
+	}
+
+	public void ConfirmAbandon()
+	{
+		if (_exiting || !GamePause.IsOpen || !IsAbandonConfirmationOpen) return;
+		if (!RunAbandonFlow.ConfirmFromUi())
+		{
+			// Race lost (the natural finish settled while the dialog was open): fall back to
+			// the plain pause menu; the button re-syncs to the now-invalid state next frame.
+			CancelAbandonConfirmation();
+			return;
+		}
+		// The dispatch landed on the settlement visit synchronously - close the pause layer
+		// on top of it. ApplyPauseState(false) also folds both confirmation sub-layers.
+		GamePause.Close();
+	}
+
+	/// <summary>放弃本局 follows RunAbandonFlow.CanAbandon live (plan §entry); the disabled
+	/// state keeps the row as a layout anchor instead of hiding it.</summary>
+	private void SyncAbandonAvailability()
+	{
+		if (_abandonButton == null) return;
+		_abandonButton.SetDisabled(!RunAbandonFlow.CanAbandon);
 	}
 
 	public void ConfirmExit()
@@ -211,6 +270,7 @@ public class PauseMenu : MonoBehaviour
 		if (_overlay == null) return;
 		if (_compendiumPage != null) _compendiumPage.Close();
 		_confirmOverlay.SetActive(false);
+		if (_abandonConfirmOverlay != null) _abandonConfirmOverlay.SetActive(false);
 		RestoreMainPanel();
 		if (isOpen) SyncSpeedControls();
 		_overlay.SetActive(isOpen);
@@ -338,11 +398,12 @@ public class PauseMenu : MonoBehaviour
 		dividerImage.color = dividerColor;
 		dividerImage.raycastTarget = false;
 
-		_abandonButton = CreatePill(mainPanel, "放弃本局", ContentInset, 728f, 600f, 88f, 28f, FontStyles.Normal, null);
-		_abandonButton.SetDisabled(true);
+		_abandonButton = CreatePill(mainPanel, "放弃本局", ContentInset, 728f, 600f, 88f, 28f, FontStyles.Normal, OpenAbandonConfirmation);
+		SyncAbandonAvailability();
 		_exitButton = CreatePill(mainPanel, "退出游戏", ContentInset, 838f, 600f, 88f, 28f, FontStyles.Normal, OpenExitConfirmation);
 
 		BuildConfirmation(overlayRect);
+		BuildAbandonConfirmation(overlayRect);
 		_compendiumPage = CompendiumPage.Create(overlayRect, ResolveCompendiumPool(), CloseCompendium);
 		_overlay.SetActive(false);
 	}
@@ -364,6 +425,34 @@ public class PauseMenu : MonoBehaviour
 		_cancelExitButton = CreatePill(confirmPanel, "取消", 62f, 294f, 256f, 88f, 28f, FontStyles.Normal, CancelExitConfirmation);
 		_confirmExitButton = CreatePill(confirmPanel, "退出游戏", 342f, 294f, 256f, 88f, 28f, FontStyles.Normal, ConfirmExit);
 		_confirmOverlay.SetActive(false);
+	}
+
+	// (plans/plan-abandon-run-2026-12-18.md §entry) Second sub-layer in the style of the exit
+	// confirmation; the two are mutually exclusive (each open guard blocks the other). The
+	// message band is taller than the exit one because the ruling copy states the whole
+	// accounting (completed battles settle, no game-count progression).
+	private void BuildAbandonConfirmation(RectTransform overlayRect)
+	{
+		_abandonConfirmOverlay = MakeRect("AbandonConfirmation", overlayRect).gameObject;
+		RectTransform confirmRoot = (RectTransform)_abandonConfirmOverlay.transform;
+		FillParent(confirmRoot);
+		var confirmDim = CreateImage("AbandonDim", confirmRoot, GameColorPalette.SettleDimColor, true);
+		FillParent((RectTransform)confirmDim.transform);
+
+		RectTransform confirmPanel = CreateCenteredRect("AbandonPanel", confirmRoot, ConfirmWidth, ConfirmHeight);
+		AddPanelSurface(confirmPanel);
+		CreateTopText(confirmPanel, "AbandonTitle", "放弃本局？", 38f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 46f, 64f, 40f, 40f, 4f);
+		TextMeshProUGUI message = CreateTopText(confirmPanel, "AbandonMessage",
+			"将按已完成的战斗结算经验和卡包。未完成的战斗不计成绩；本局不会计入已完成局数，也不推进按局数解锁的分段和卡池。放弃后直接进入本局结算。",
+			24f, FontStyles.Normal, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 128f, 158f, 44f, 44f);
+		// The ruling copy is multi-line - the shared ConfigureText pins NoWrap for the one-line
+		// labels, so re-enable wrapping for this band only.
+		message.textWrappingMode = TextWrappingModes.Normal;
+		message.overflowMode = TextOverflowModes.Truncate;
+		_cancelAbandonButton = CreatePill(confirmPanel, "取消", 62f, 294f, 256f, 88f, 28f, FontStyles.Normal, CancelAbandonConfirmation);
+		_confirmAbandonButton = CreatePill(confirmPanel, "放弃本局", 342f, 294f, 256f, 88f, 28f, FontStyles.Normal, ConfirmAbandon);
+		_abandonConfirmOverlay.SetActive(false);
 	}
 
 	private void AddPanelSurface(RectTransform panel)
