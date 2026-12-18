@@ -102,7 +102,8 @@ namespace DefaultNamespace.Managers
 			ShopFlow,
 			Uncategorized,
 			HpDisplayDiag,
-			MetaSettle
+			MetaSettle,
+			AbandonRun
 		}
 
 		// Defaults are all false (2026-10-02): these are Play-mode debugging state, and every
@@ -149,6 +150,9 @@ namespace DefaultNamespace.Managers
 
 		[Tooltip("Log outer-loop settle messages ([MetaSettle]: run-end XP/package settle results from PhaseManager).")]
 		public bool logMetaSettle = false;
+
+		[Tooltip("Log pause-menu abandon messages ([AbandonRun]: confirmed abandon dispatch results from PhaseManager).")]
+		public bool logAbandonRun = false;
 
 		[Tooltip("Log messages whose tag is not recognized by InferCategory (new or untagged logs).")]
 		public bool logUncategorized = false;
@@ -470,6 +474,10 @@ namespace DefaultNamespace.Managers
 			{
 				return LogCategory.MetaSettle;
 			}
+			if (message.Contains("[AbandonRun]"))
+			{
+				return LogCategory.AbandonRun;
+			}
 			WarnUnrecognizedTag(message);
 			return LogCategory.Uncategorized;
 		}
@@ -509,6 +517,7 @@ namespace DefaultNamespace.Managers
 				case LogCategory.Uncategorized: return Me.logUncategorized;
 				case LogCategory.HpDisplayDiag: return Me.logHpDisplayDiag;
 				case LogCategory.MetaSettle: return Me.logMetaSettle;
+				case LogCategory.AbandonRun: return Me.logAbandonRun;
 				default: return true;
 			}
 		}
