@@ -441,10 +441,10 @@ public class PauseMenu : MonoBehaviour
 
 		RectTransform confirmPanel = CreateCenteredRect("AbandonPanel", confirmRoot, ConfirmWidth, ConfirmHeight);
 		AddPanelSurface(confirmPanel);
-		CreateTopText(confirmPanel, "AbandonTitle", "放弃本局？", 38f, FontStyles.Bold,
+		CreateTopText(confirmPanel, "AbandonTitle", "放弃本局?", 38f, FontStyles.Bold,
 			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 46f, 64f, 40f, 40f, 4f);
 		TextMeshProUGUI message = CreateTopText(confirmPanel, "AbandonMessage",
-			"将按已完成的战斗结算经验和卡包。未完成的战斗不计成绩；本局不会计入已完成局数，也不推进按局数解锁的分段和卡池。放弃后直接进入本局结算。",
+			"将按已完成的战斗结算经验和卡包.未完成的战斗不计成绩;本局不会计入已完成局数,也不推进按局数解锁的分段和卡池.放弃后直接进入本局结算.",
 			24f, FontStyles.Normal, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 128f, 158f, 44f, 44f);
 		// The ruling copy is multi-line - the shared ConfigureText pins NoWrap for the one-line
 		// labels, so re-enable wrapping for this band only.
