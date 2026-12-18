@@ -221,7 +221,7 @@ namespace TestWriteRead
 							_data.allCardStats = new List<CardStats>();
 					}
 				}
-				catch (Exception e)
+				catch (Exception)
 				{
 					_data = new CardWinRateData();
 				}
@@ -246,7 +246,7 @@ namespace TestWriteRead
 				{
 				}
 			}
-			catch (Exception e)
+			catch (Exception)
 			{
 			}
 		}
@@ -280,7 +280,7 @@ namespace TestWriteRead
 			{
 				File.WriteAllText(_csvPath, sb.ToString(), Encoding.UTF8);
 			}
-			catch (Exception e)
+			catch (Exception)
 			{
 			}
 		}

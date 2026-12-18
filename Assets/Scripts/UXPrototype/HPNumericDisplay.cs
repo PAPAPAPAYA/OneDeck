@@ -713,7 +713,7 @@ public class HPNumericDisplay : MonoBehaviour
 		tmp.fontStyle = currentPlain.fontStyle;
 		tmp.alignment = TextAlignmentOptions.Top;
 		tmp.lineSpacing = _stripLineSpacing;
-		tmp.enableWordWrapping = false;
+		tmp.textWrappingMode = TextWrappingModes.NoWrap;
 		tmp.overflowMode = TextOverflowModes.Overflow;
 		tmp.raycastTarget = false;
 		tmp.color = _zeroActive ? GameColorPalette.HpZeroGrayColor : NormalColorValue;

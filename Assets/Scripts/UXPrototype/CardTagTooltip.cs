@@ -278,7 +278,7 @@ public class CardTagTooltip : MonoBehaviour
 		_cardRefsText = cardRefsGo.AddComponent<TextMeshProUGUI>();
 		_cardRefsText.font = _text.font;
 		_cardRefsText.alignment = _text.alignment;
-		_cardRefsText.enableWordWrapping = _text.enableWordWrapping;
+		_cardRefsText.textWrappingMode = _text.textWrappingMode;
 		_cardRefsText.overflowMode = _text.overflowMode;
 		_cardRefsText.fontSize = DefaultFontSize;
 		_cardRefsText.color = GameColorPalette.TooltipTextColor;

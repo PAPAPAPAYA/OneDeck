@@ -263,7 +263,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		hpLabel.font = currentPlain.font;
 		hpLabel.fontSize = _em;
 		hpLabel.text = "HP";
-		hpLabel.enableWordWrapping = false;
+		hpLabel.textWrappingMode = TextWrappingModes.NoWrap;
 		hpLabel.overflowMode = TextOverflowModes.Overflow;
 		hpLabel.color = NormalColorValue;
 		_labelWidth = hpLabel.GetPreferredValues("HP").x;
@@ -274,7 +274,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		// The username rides the digits' bold font (CJK via its fallback chain); the
 		// color comes from the plate name slot. Shrink/ellipsis handled in LayoutName.
 		nameLabel.font = currentPlain.font;
-		nameLabel.enableWordWrapping = false;
+		nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
 		TMP_FontAsset fontAsset = currentPlain.font;
 		// 1em line advance: same formula and rationale as HPNumericDisplay (the
 		// lineSpacing is a font-relative percentage, so one value serves both the
@@ -325,9 +325,9 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		currentPlain.alignment = TextAlignmentOptions.Center;
 		maxPlain.alignment = TextAlignmentOptions.Center;
 		slashText.alignment = TextAlignmentOptions.Center;
-		currentPlain.enableWordWrapping = false;
-		maxPlain.enableWordWrapping = false;
-		slashText.enableWordWrapping = false;
+		currentPlain.textWrappingMode = TextWrappingModes.NoWrap;
+		maxPlain.textWrappingMode = TextWrappingModes.NoWrap;
+		slashText.textWrappingMode = TextWrappingModes.NoWrap;
 		currentPlain.overflowMode = TextOverflowModes.Overflow;
 		maxPlain.overflowMode = TextOverflowModes.Overflow;
 		slashText.overflowMode = TextOverflowModes.Overflow;
@@ -1254,7 +1254,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 		tmp.fontStyle = currentPlain.fontStyle;
 		tmp.alignment = TextAlignmentOptions.Top;
 		tmp.lineSpacing = _stripLineSpacing;
-		tmp.enableWordWrapping = false;
+		tmp.textWrappingMode = TextWrappingModes.NoWrap;
 		tmp.overflowMode = TextOverflowModes.Overflow;
 		tmp.raycastTarget = false;
 		tmp.color = NormalColorValue;
@@ -1494,7 +1494,7 @@ public class HPNumericDisplayHorizontal : MonoBehaviour
 			hpLabel.font = currentPlain.font;
 			hpLabel.fontSize = _em;
 			hpLabel.text = "HP";
-			hpLabel.enableWordWrapping = false;
+			hpLabel.textWrappingMode = TextWrappingModes.NoWrap;
 			hpLabel.overflowMode = TextOverflowModes.Overflow;
 			_labelWidth = hpLabel.GetPreferredValues("HP").x;
 			if (_labelWidth <= 0.01f)

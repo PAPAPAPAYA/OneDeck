@@ -750,7 +750,6 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		CombatManager.combinedDeckZone.Add(friendlyRift);
 		CombatManager.combinedDeckZone.Add(enemyCurse);
 		CombatManager.combinedDeckZone.Add(startCard);
-		int startIndex = 2; // initial layout only; the revive moves the deck, so compare dynamically below
 
 		ValueTrackerManager.riftOverrideOwnerThisRoundRef.value = 1;
 		var revive = CreateEffect<RiftOverrideAwareReviveEffect>(friendlyRift);
@@ -760,6 +759,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 
 		Assert.AreEqual(enemyCurse.GetComponent<CardScript>(), CombatManager.lastCardRevived,
 			"override revives the enemy curse");
+		// the revive moves the deck, so the start card's slot is read after the effect, not asserted from initial layout
 		int startIdx = CombatManager.combinedDeckZone.IndexOf(startCard);
 		Assert.Greater(CombatManager.combinedDeckZone.IndexOf(enemyCurse), startIdx,
 			"curse placed in the living zone (above start card)");

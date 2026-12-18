@@ -319,7 +319,7 @@ namespace DefaultNamespace.Managers
 				{
 				}
 			}
-			catch (Exception e)
+			catch (Exception)
 			{
 			}
 		}
@@ -346,7 +346,7 @@ namespace DefaultNamespace.Managers
 							_statsData.sessionCardStats = new List<ShopSessionStats>();
 					}
 				}
-				catch (Exception e)
+				catch (Exception)
 				{
 					_statsData = new ShopStatsData();
 				}
@@ -387,7 +387,7 @@ namespace DefaultNamespace.Managers
 			{
 				File.WriteAllText(_csvPath, sb.ToString(), Encoding.UTF8);
 			}
-			catch (Exception e)
+			catch (Exception)
 			{
 			}
 		}

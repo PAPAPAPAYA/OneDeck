@@ -52,7 +52,7 @@ public static class ShopWorldWidgets
 		tmp.fontSize = fontSize;
 		tmp.color = color;
 		tmp.alignment = alignment;
-		tmp.enableWordWrapping = false;
+		tmp.textWrappingMode = TextWrappingModes.NoWrap;
 		tmp.overflowMode = TextOverflowModes.Overflow;
 		tmp.rectTransform.sizeDelta = size;
 		tmp.rectTransform.pivot = pivot;
