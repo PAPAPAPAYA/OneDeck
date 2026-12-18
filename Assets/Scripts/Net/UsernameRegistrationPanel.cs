@@ -66,10 +66,10 @@ public class UsernameRegistrationPanel : MonoBehaviour
 	{
 		switch (message)
 		{
-			case "username_taken": return "这个名字已被占用，换一个试试。";
-			case "invalid_username": return "名字需要 2-16 个字符。";
-			case "bad_response": return "服务器响应异常，请重试。";
-			default: return "网络错误，请稍后重试。";
+			case "username_taken": return "这个名字已被占用,换一个试试.";
+			case "invalid_username": return "名字需要 2-16 个字符.";
+			case "bad_response": return "服务器响应异常,请重试.";
+			default: return "网络错误,请稍后重试.";
 		}
 	}
 

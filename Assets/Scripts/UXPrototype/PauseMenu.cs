@@ -359,7 +359,7 @@ public class PauseMenu : MonoBehaviour
 		AddPanelSurface(confirmPanel);
 		CreateTopText(confirmPanel, "ConfirmTitle", "退出游戏", 38f, FontStyles.Bold,
 			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 46f, 64f, 40f, 40f, 4f);
-		CreateTopText(confirmPanel, "ConfirmMessage", "确定现在退出游戏吗？", 28f, FontStyles.Normal,
+		CreateTopText(confirmPanel, "ConfirmMessage", "确定现在退出游戏吗?", 28f, FontStyles.Normal,
 			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 132f, 56f, 32f, 32f);
 		_cancelExitButton = CreatePill(confirmPanel, "取消", 62f, 294f, 256f, 88f, 28f, FontStyles.Normal, CancelExitConfirmation);
 		_confirmExitButton = CreatePill(confirmPanel, "退出游戏", 342f, 294f, 256f, 88f, 28f, FontStyles.Normal, ConfirmExit);

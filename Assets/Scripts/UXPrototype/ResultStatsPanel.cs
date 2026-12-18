@@ -148,7 +148,7 @@ public class ResultStatsPanel : MonoBehaviour
 		if (!anyContributor)
 		{
 			// Whole-combat empty guard (plan §5): hero stays, a single centered line replaces tabs+cards.
-			CreateTmp(_pageBody, "本场没有可展示的战斗统计。");
+			CreateTmp(_pageBody, "本场没有可展示的战斗统计.");
 			return;
 		}
 

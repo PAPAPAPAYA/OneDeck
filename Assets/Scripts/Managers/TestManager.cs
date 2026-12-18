@@ -99,10 +99,11 @@ namespace DefaultNamespace.Managers
 		DynamicDamageDisplay,
 		StatusEffectDisplay,
 		DamageFloater,
-		ShopFlow,
-		Uncategorized,
-		HpDisplayDiag
-	}
+			ShopFlow,
+			Uncategorized,
+			HpDisplayDiag,
+			MetaSettle
+		}
 
 		// Defaults are all false (2026-10-02): these are Play-mode debugging state, and every
 		// TestManager created by test rigs/fixtures inherits the C# defaults; with true the
@@ -145,6 +146,9 @@ namespace DefaultNamespace.Managers
 
 		[Tooltip("Log HP display diagnostics ([HpDisplayDiag]: snapshot/commit pairs, freeze watchdog, numeric display HP source changes, and attacks skipped before onHit) from CombatInfoDisplayer, HPNumericDisplayHorizontal, and AttackAnimationManager.")]
 		public bool logHpDisplayDiag = false;
+
+		[Tooltip("Log outer-loop settle messages ([MetaSettle]: run-end XP/package settle results from PhaseManager).")]
+		public bool logMetaSettle = false;
 
 		[Tooltip("Log messages whose tag is not recognized by InferCategory (new or untagged logs).")]
 		public bool logUncategorized = false;
@@ -462,6 +466,10 @@ namespace DefaultNamespace.Managers
 			{
 				return LogCategory.HpDisplayDiag;
 			}
+			if (message.Contains("[MetaSettle]"))
+			{
+				return LogCategory.MetaSettle;
+			}
 			WarnUnrecognizedTag(message);
 			return LogCategory.Uncategorized;
 		}
@@ -500,6 +508,7 @@ namespace DefaultNamespace.Managers
 				case LogCategory.ShopFlow: return Me.logShopFlow;
 				case LogCategory.Uncategorized: return Me.logUncategorized;
 				case LogCategory.HpDisplayDiag: return Me.logHpDisplayDiag;
+				case LogCategory.MetaSettle: return Me.logMetaSettle;
 				default: return true;
 			}
 		}
