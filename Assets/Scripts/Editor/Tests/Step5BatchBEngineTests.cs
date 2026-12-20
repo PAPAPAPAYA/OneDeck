@@ -295,7 +295,8 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		var term = new AttackResolverSource.Term { source = AttackResolverSource.Source.RevivedFriendlyThisRoundCount };
 		resolver.terms.Add(term);
 		resolver.RefreshAttackResolver();
-		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 3;
+		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 9;
+		ValueTrackerManager.friendlyRevivedByOwnerThisRoundRef.value = 3;
 		Assert.AreEqual(3, reanimator.GetComponent<CardScript>().GetAttack());
 	}
 

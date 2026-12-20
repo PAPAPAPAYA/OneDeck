@@ -236,6 +236,8 @@ public class HeadlessCombatRig : System.IDisposable
 		vtm.enemyRevivedCountRef = CreateScriptableObject<IntSO>();
 		vtm.ownerRevivedCountThisRoundRef = CreateScriptableObject<IntSO>();
 		vtm.enemyRevivedCountThisRoundRef = CreateScriptableObject<IntSO>();
+		vtm.friendlyRevivedByOwnerThisRoundRef = CreateScriptableObject<IntSO>();
+		vtm.friendlyRevivedByEnemyThisRoundRef = CreateScriptableObject<IntSO>();
 		vtm.creatureAttackTimesAuraOwnerThisRoundRef = CreateScriptableObject<IntSO>();
 		vtm.creatureAttackTimesAuraEnemyThisRoundRef = CreateScriptableObject<IntSO>();
 		vtm.creaturesBuriedByOwnerThisRoundRef = CreateScriptableObject<IntSO>();

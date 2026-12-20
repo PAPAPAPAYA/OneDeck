@@ -27,6 +27,9 @@ public class ValueTrackerManager : MonoBehaviour
 	public IntSO enemyRevivedCountRef; // cumulative across the combat
 	public IntSO ownerRevivedCountThisRoundRef; // reset at every round start (HandleNewRoundStart)
 	public IntSO enemyRevivedCountThisRoundRef; // reset at every round start (HandleNewRoundStart)
+	[Tooltip("Per-round count of FRIENDLY revives caused by the owner side (REANIMATOR). Reviving the other side never counts. Reset at every round start.")]
+	public IntSO friendlyRevivedByOwnerThisRoundRef;
+	public IntSO friendlyRevivedByEnemyThisRoundRef;
 
 	[Header("CreatureAttackTimesAura (4.0 E7)")]
 	[Tooltip("Faction-level per-round creature attack-times aura (BATTLE_HORN). Read by CardScript.GetAttackTimes for Creature-type cards; reset at every round start.")]

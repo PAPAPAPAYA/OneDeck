@@ -567,6 +567,8 @@ public class PhaseManager : MonoBehaviour
 			ValueTrackerManager.me.bloodPactEnemyThisRoundRef?.ResetToDefault();
 			ValueTrackerManager.me.riftOverrideOwnerThisRoundRef?.ResetToDefault();
 			ValueTrackerManager.me.riftOverrideEnemyThisRoundRef?.ResetToDefault();
+			ValueTrackerManager.me.friendlyRevivedByOwnerThisRoundRef?.ResetToDefault();
+			ValueTrackerManager.me.friendlyRevivedByEnemyThisRoundRef?.ResetToDefault();
 		}
 
 		// Reset manager flags so starting cards and first-combat rewards can be given again
@@ -981,6 +983,8 @@ public class PhaseManager : MonoBehaviour
 			ValueTrackerManager.me.riftOverrideEnemyThisRoundRef?.ResetToDefault();
 			if (ValueTrackerManager.me.lastAppliedStatusEffectRef != null)
 				ValueTrackerManager.me.lastAppliedStatusEffectRef.value = ValueTrackerManager.me.lastAppliedStatusEffectRef.valueOg;
+			ValueTrackerManager.me.friendlyRevivedByOwnerThisRoundRef?.ResetToDefault();
+			ValueTrackerManager.me.friendlyRevivedByEnemyThisRoundRef?.ResetToDefault();
 		}
 
 		InvokeEnterShopPhaseEvent();

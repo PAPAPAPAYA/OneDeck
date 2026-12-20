@@ -1250,6 +1250,8 @@ public class CombatManager : MonoBehaviour
 		{
 			if (ValueTrackerManager.me.ownerRevivedCountThisRoundRef != null) ValueTrackerManager.me.ownerRevivedCountThisRoundRef.value = 0;
 			if (ValueTrackerManager.me.enemyRevivedCountThisRoundRef != null) ValueTrackerManager.me.enemyRevivedCountThisRoundRef.value = 0;
+			if (ValueTrackerManager.me.friendlyRevivedByOwnerThisRoundRef != null) ValueTrackerManager.me.friendlyRevivedByOwnerThisRoundRef.value = 0;
+			if (ValueTrackerManager.me.friendlyRevivedByEnemyThisRoundRef != null) ValueTrackerManager.me.friendlyRevivedByEnemyThisRoundRef.value = 0;
 			// 4.0 E7: faction creature attack-times aura is a per-round modifier
 			if (ValueTrackerManager.me.creatureAttackTimesAuraOwnerThisRoundRef != null) ValueTrackerManager.me.creatureAttackTimesAuraOwnerThisRoundRef.value = 0;
 			if (ValueTrackerManager.me.creatureAttackTimesAuraEnemyThisRoundRef != null) ValueTrackerManager.me.creatureAttackTimesAuraEnemyThisRoundRef.value = 0;

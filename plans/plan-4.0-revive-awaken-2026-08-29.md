@@ -89,7 +89,7 @@ UnityEvent 可绑方法（镜像 Bury 命名）：
 2. Guard：目标不在 `combinedDeckZone`（已放逐/销毁）跳过；`revealZone` 中的卡显式排除（防御性，选区按理论不可达仍加 guard）；`isPassive` 排除（见开放问题 #1）。
 3. **快照目标索引**（AGENTS：移动效果须在 raise 反应事件前快照，防反应链改序污染）。
 4. 逻辑移动：`combinedDeckZone.Remove(card)` → delayed ? `MoveCardToThroneZone(card)` : `combinedDeckZone.Add(card)`（顶）。
-5. 计数：`ValueTrackerManager` 新增 IntSO —— `ownerRevivedCountRef` / `enemyRevivedCountRef`（全场累计）+ `ownerRevivedCountThisRoundRef` / `enemyRevivedCountThisRoundRef`（每回合），镜像 `stagedOwnerRef` 模式（static+instance 双访问供测试）；每回合计数在 `HandleNewRoundStart()` 重置（与 currentLife 重置同点）。
+5. 计数：`ValueTrackerManager` 新增 IntSO —— `ownerRevivedCountRef` / `enemyRevivedCountRef`（全场累计）+ `ownerRevivedCountThisRoundRef` / `enemyRevivedCountThisRoundRef`（每回合），镜像 `stagedOwnerRef` 模式（static+instance 双访问供测试）；每回合计数在 `HandleNewRoundStart()` 重置（与 currentLife 重置同点）。**2026-12-17 补**：这四条仍是“按被复活卡牌归属”的统计字段，不改语义；另加施动方口径的 `friendlyRevivedByOwnerThisRoundRef` / `friendlyRevivedByEnemyThisRoundRef`（仅自己发出的复活成功复活本方卡才计数），REANIMATOR 只读新字段，详见 `docs/Sim4_Approximation_Ledger.md` 二·十八 A22 与长尾计划 D6d。
 6. 事件：`onMeRevived.RaiseSpecific(card)`；`onFriendlyCardRevived.RaiseOwner(card)` / `onEnemyCardRevived.RaiseOpponent(card)`（按被复活卡 faction）；`OnAnyCardRevived.Raise()`。
 7. 动画捕获：对齐 StageEffect 现行捕获模式（PopUpBatch + SlotInBatch 家族），实现时逐行对照并过 VISUAL-FIX 规范（`docs/VisualBugPrevention_Guide.md`）。
 8. **苏醒语义边界**：苏醒事件 raise 只存在于 `ReviveChosenCards` 内——Stage / bounce / R2 走各自路径，架构上不可能误触发。

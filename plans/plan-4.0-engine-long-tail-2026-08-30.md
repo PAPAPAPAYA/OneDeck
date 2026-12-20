@@ -139,7 +139,7 @@
   - **D6a** 本回合埋葬计数器（BONE_COMBINATION 等 3.0 消费方）：维持受害方（文案「被埋葬的敌方数量」本就是被动语态）或改施加方（动 3 个消费点 + 卡面显示，改变现有卡平衡）。推荐维持。
   - **D6b** 置顶计数器（BasedOnStaged 两方法）：同上。推荐维持。
   - **D6c** EXILE_BERSERKER 触发口径：绑受害方 `onFriendlyCardExiled`（敌方放逐我的卡也+1）或新增「自方造成的友方放逐」口径事件（ExileEffect 按施加方追加 raise，约 +10 行）。按 D2 精神推荐后者。
-  - **D6d** 复活计数器反向漏（复辟敌方诅咒不计入我方复活数）：本步无消费方，B 组 7 REANIMATOR 配置前再拍板；届时加施加方口径计数器即可，不在本步实施。
+  - **D6d** 复活计数器口径（2026-12-17 已落地，A22 后续修正）：旧的 `ownerRevivedCountThisRoundRef` / `enemyRevivedCountThisRoundRef` 按**被复活卡牌归属**统计，原语义与累计字段都不动。新增 `friendlyRevivedByOwnerThisRoundRef` / `friendlyRevivedByEnemyThisRoundRef` 按**施动方卡牌**统计且只在自己发出的复活成功复活本方卡时 +1（施动方取 `ReviveEffect.myCardScript.myStatusRef`，目标同阵营才计数，在苏醒 Raise 前）。REANIMATOR 改读新字段，敌方 `DOOM_HERALD` 复活我方卡不再虚增我方爬行人攻击，己方复活敌方诅咒也不再假装增加了友方复活数。回合开始与离开战斗/进入商店时清零；证据见 `docs/Sim4_Approximation_Ledger.md` 二·十八 A22。
 
 ### E7（D5 追溯方案时启用）— 阵营生物攻击次数光环
 

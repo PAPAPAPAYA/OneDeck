@@ -5642,6 +5642,8 @@ MonoBehaviour:
   enemyRevivedCountRef: {fileID: 11400000, guid: 5bb242bc9a124e8ab166e1c67f2ec8bb, type: 2}
   ownerRevivedCountThisRoundRef: {fileID: 11400000, guid: f10383b8c8b549e3a1be40fbbd5d48e3, type: 2}
   enemyRevivedCountThisRoundRef: {fileID: 11400000, guid: dbb8462cdae94ab3bb250f51cea22453, type: 2}
+  friendlyRevivedByOwnerThisRoundRef: {fileID: 11400000, guid: b18a8395302a4abfbc235fa675fec2fe, type: 2}
+  friendlyRevivedByEnemyThisRoundRef: {fileID: 11400000, guid: 328c8b803e814141a49e67ade3f4fbae, type: 2}
   creatureAttackTimesAuraOwnerThisRoundRef: {fileID: 11400000, guid: 151799db74f27874480dce2ac71b7929, type: 2}
   creatureAttackTimesAuraEnemyThisRoundRef: {fileID: 11400000, guid: 219b8e8a850328f4e99d968445112970, type: 2}
   creaturesBuriedByOwnerThisRoundRef: {fileID: 11400000, guid: f1e9d9eeaa7034b4a9610e537c309322, type: 2}

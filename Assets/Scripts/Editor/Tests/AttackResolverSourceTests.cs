@@ -347,11 +347,13 @@ public class AttackResolverSourceTests : HeadlessCombatTestFixture
 		Assert.IsTrue(cs.HasAttackAttribute, "the wired resolver gives REANIMATOR an attack attribute");
 		Assert.IsTrue(cs.IgnoresAttackBuffs, "a resolver carrier is one of the buff-mask cards");
 
-		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 2;
-		ValueTrackerManager.enemyRevivedCountThisRoundRef.value = 7;
-		Assert.AreEqual(2, cs.GetAttack(), "owner-side REANIMATOR reads friendly revives this round, not the enemy counter");
+		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 99;
+		ValueTrackerManager.enemyRevivedCountThisRoundRef.value = 99;
+		ValueTrackerManager.friendlyRevivedByOwnerThisRoundRef.value = 2;
+		ValueTrackerManager.friendlyRevivedByEnemyThisRoundRef.value = 7;
+		Assert.AreEqual(2, cs.GetAttack(), "owner-side REANIMATOR reads friendly owner-caused revives, not victim totals or the enemy's counter");
 
-		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 4;
+		ValueTrackerManager.friendlyRevivedByOwnerThisRoundRef.value = 4;
 		Assert.AreEqual(4, cs.GetAttack(), "AttackEffect reads the same live resolver value every time");
 	}
 
@@ -363,12 +365,14 @@ public class AttackResolverSourceTests : HeadlessCombatTestFixture
 		owner.GetComponent<AttackResolverSource>().RefreshAttackResolver();
 		enemy.GetComponent<AttackResolverSource>().RefreshAttackResolver();
 
-		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 2;
-		ValueTrackerManager.enemyRevivedCountThisRoundRef.value = 5;
-		Assert.AreEqual(2, owner.GetComponent<CardScript>().GetAttack(), "owner-side REANIMATOR reads the owner revive counter");
-		Assert.AreEqual(5, enemy.GetComponent<CardScript>().GetAttack(), "enemy-side REANIMATOR reads the enemy revive counter");
+		ValueTrackerManager.ownerRevivedCountThisRoundRef.value = 9;
+		ValueTrackerManager.enemyRevivedCountThisRoundRef.value = 9;
+		ValueTrackerManager.friendlyRevivedByOwnerThisRoundRef.value = 2;
+		ValueTrackerManager.friendlyRevivedByEnemyThisRoundRef.value = 5;
+		Assert.AreEqual(2, owner.GetComponent<CardScript>().GetAttack(), "owner-side REANIMATOR reads the owner's actor-side counter");
+		Assert.AreEqual(5, enemy.GetComponent<CardScript>().GetAttack(), "enemy-side REANIMATOR reads the enemy's actor-side counter");
 
-		ValueTrackerManager.enemyRevivedCountThisRoundRef.value = 6;
+		ValueTrackerManager.friendlyRevivedByEnemyThisRoundRef.value = 6;
 		Assert.AreEqual(2, owner.GetComponent<CardScript>().GetAttack(), "enemy revive changes must not leak into the owner's attack");
 		Assert.AreEqual(6, enemy.GetComponent<CardScript>().GetAttack(), "enemy-side value still updates live");
 	}

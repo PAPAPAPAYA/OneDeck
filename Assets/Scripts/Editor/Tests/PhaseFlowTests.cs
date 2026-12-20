@@ -24,6 +24,20 @@ public class PhaseFlowTests : PhaseFlowTestFixture
 	}
 
 	[Test]
+	public void ShopFlow_EnterShopResetsActorReviveRoundCounters()
+	{
+		ValueTrackerManager.ownerRevivedCountRef.value = 7;
+		ValueTrackerManager.friendlyRevivedByOwnerThisRoundRef.value = 4;
+		ValueTrackerManager.friendlyRevivedByEnemyThisRoundRef.value = 6;
+
+		EnterShop0();
+
+		Assert.AreEqual(0, ValueTrackerManager.friendlyRevivedByOwnerThisRoundRef.value, "Shop/combat cleanup resets the owner actor-side revive counter");
+		Assert.AreEqual(0, ValueTrackerManager.friendlyRevivedByEnemyThisRoundRef.value, "Shop/combat cleanup resets the enemy actor-side revive counter");
+		Assert.AreEqual(7, ValueTrackerManager.ownerRevivedCountRef.value, "Cumulative revive count survives shop/combat cleanup");
+	}
+
+	[Test]
 	public void ShopFlow_AdvanceFromResultToShop_IncrementsSessionAndReentersShop()
 	{
 		EnterShop0();

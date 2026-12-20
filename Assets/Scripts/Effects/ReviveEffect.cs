@@ -192,9 +192,26 @@ public class ReviveEffect : EffectScript
 					if (ValueTrackerManager.me.enemyRevivedCountThisRoundRef != null)
 						ValueTrackerManager.me.enemyRevivedCountThisRoundRef.value++;
 				}
-				}
 
-				CombatPerCardStatsTracker.Me?.RecordRevive(myCardScript, targetCardScript);
+				// REANIMATOR reads successful revives of the causer's own side, not the target's side.
+				// Reviving an enemy card never feeds the causer's counter.
+				if (myCardScript != null && myCardScript.myStatusRef != null
+					&& targetCardScript != null && targetCardScript.myStatusRef == myCardScript.myStatusRef)
+				{
+					if (myCardScript.myStatusRef == combatManager.ownerPlayerStatusRef)
+					{
+						if (ValueTrackerManager.me.friendlyRevivedByOwnerThisRoundRef != null)
+							ValueTrackerManager.me.friendlyRevivedByOwnerThisRoundRef.value++;
+					}
+					else if (myCardScript.myStatusRef == combatManager.enemyPlayerStatusRef)
+					{
+						if (ValueTrackerManager.me.friendlyRevivedByEnemyThisRoundRef != null)
+							ValueTrackerManager.me.friendlyRevivedByEnemyThisRoundRef.value++;
+					}
+				}
+			}
+
+			CombatPerCardStatsTracker.Me?.RecordRevive(myCardScript, targetCardScript);
 		}
 		if (revivedCards.Count == 0) return;
 		if (oncePerRound > 0) _oncePerRoundSuccesses++; // charge spent only on an actual revive; empty-grave fizzles keep it

@@ -236,8 +236,8 @@ public class AttackResolverSource : MonoBehaviour
 		var tracker = ValueTrackerManager.me;
 		if (tracker == null || _cardScript == null || _combatManager == null) return 0;
 		var refValue = _cardScript.myStatusRef == _combatManager.ownerPlayerStatusRef
-			? tracker.ownerRevivedCountThisRoundRef
-			: tracker.enemyRevivedCountThisRoundRef;
+			? tracker.friendlyRevivedByOwnerThisRoundRef
+			: tracker.friendlyRevivedByEnemyThisRoundRef;
 		return refValue != null ? refValue.value : 0;
 	}
 }

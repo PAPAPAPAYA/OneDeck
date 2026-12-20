@@ -110,6 +110,8 @@ public abstract class HeadlessCombatTestFixture
 		ValueTrackerManager.enemyRevivedCountRef = CreateScriptableObject<IntSO>();
 		ValueTrackerManager.ownerRevivedCountThisRoundRef = CreateScriptableObject<IntSO>();
 		ValueTrackerManager.enemyRevivedCountThisRoundRef = CreateScriptableObject<IntSO>();
+		ValueTrackerManager.friendlyRevivedByOwnerThisRoundRef = CreateScriptableObject<IntSO>();
+		ValueTrackerManager.friendlyRevivedByEnemyThisRoundRef = CreateScriptableObject<IntSO>();
 		ValueTrackerManager.creatureAttackTimesAuraOwnerThisRoundRef = CreateScriptableObject<IntSO>();
 		ValueTrackerManager.creatureAttackTimesAuraEnemyThisRoundRef = CreateScriptableObject<IntSO>();
 		ValueTrackerManager.creaturesBuriedByOwnerThisRoundRef = CreateScriptableObject<IntSO>();
