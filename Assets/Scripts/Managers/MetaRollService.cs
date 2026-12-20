@@ -171,7 +171,11 @@ namespace DefaultNamespace.Managers
 			return result;
 		}
 
-		/// <summary>One fresh row: meta packs at 10%/slot, else gold (q, one per row), else directed (p), else mixed.</summary>
+		/// <summary>
+		/// One fresh row: meta packs at 10%/slot, else gold (q, one per row), else directed with
+		/// conditional probability p among the non-gold remainder, else mixed. With gold live
+		/// P(directed) = (1 - q) * p; once the row's gold is used, P(directed) = p.
+		/// </summary>
 		public static List<MetaOffer> RollRow(MetaProgress progress, List<MetaCardRef> pool, int games, System.Random rng, MetaConfigSO cfg)
 		{
 			var row = new List<MetaOffer>();
@@ -192,15 +196,17 @@ namespace DefaultNamespace.Managers
 					}
 				}
 				double r = rng.NextDouble();
-				float gold = GoldLive(games, progress, pool, cfg) ? cfg.goldChance : 0f;
-				if (!goldUsed && gold > 0f && r < gold)
+				bool goldLive = !goldUsed && GoldLive(games, progress, pool, cfg);
+				float gold = goldLive ? cfg.goldChance : 0f;
+				if (goldLive && r < gold)
 				{
 					row.Add(new MetaOffer { Kind = MetaOfferKind.Gold });
 					goldUsed = true;
 					continue;
 				}
-				float directed = Mathf.Min(DirectedP(progress, cfg), 1f - gold);
-				if (r < gold + directed)
+				// 4.6 reads conditionally: gold with q, ELSE directed with p of the non-gold remainder.
+				double u = gold > 0f ? (r - gold) / (1.0 - gold) : r;
+				if (u < Mathf.Clamp01(DirectedP(progress, cfg)))
 				{
 					var kinds = new List<int>();
 					foreach (int k in AvailableKinds(progress, pool)) if (!usedKinds.Contains(k)) kinds.Add(k);

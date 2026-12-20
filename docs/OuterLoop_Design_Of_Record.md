@@ -91,10 +91,18 @@ Rules and corollaries:
    one pack of a kind per row (gold included). **p = 0.75 from G1** (no pure-mixed-only lead-in);
    **q = 0.13 from G2** (SETTLED 2026-12-13; knob). There is no standing pack. The pack shows its
    kind; the player picks a lane by picking the pack - no lane switching.
+   **Conditional p (2026-12-20)**: gold is rolled first (at most once per row while live); a non-gold
+   offer is directed with probability p of the remaining mass, else pure-mixed. So P(directed) = p
+   when gold is not live (before G2, or all Rares owned) and (1 - q) * p while gold is live
+   (tier 0/1/2: .6525 / .76125 / .87); once the row's gold is used, the remaining slots roll
+   directed with probability p again. `MetaRollService.RollRow` implements this conditional reading
+   (the earlier `min(p, 1 - q)` band collapsed the last two tiers and let gold's band leak into
+   directed after gold was used).
 7. **p is GLOBAL**: the directed upgrade (8) raises it by +0.125 per purchase, capped at 1.0. Per-pack
    and random-target upgrades were considered and dropped. **q is a global rate knob**, not purchasable.
 8. Measured consequence: with 10 kinds a big lane's own pack supplies only ~31% of its cards (mixed
    slots ~55%, other directed packs ~14%). The directed slot accelerates; the mixed slots feed.
+   (Measured before the 2026-12-20 conditional-p change; not re-measured since.)
 
 ## 5. The Gold Pack
 

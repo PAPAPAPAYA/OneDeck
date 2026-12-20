@@ -121,6 +121,56 @@ public class MetaRollServiceTests
 	}
 
 	[Test]
+	public void DirectedUpgrade_RaisesTheRolledShare_OnEveryTier_WhenGoldIsLive()
+	{
+		cfg.metaChancePerSlot = 0f;
+		double[] expectedDirected = { 0.665, 0.775, 0.886 };
+		double[] expectedMixed = { 0.222, 0.111, 0.0 };
+		double previous = 0.0;
+		for (int tier = 0; tier < 3; tier++)
+		{
+			var shares = RowKindShares(p, pool, 5, cfg, 4000);
+			Assert.AreEqual(expectedDirected[tier], shares[0], 0.03, "tier " + tier + " directed share");
+			Assert.AreEqual(0.114, shares[1], 0.03, "gold keeps its one-per-row share");
+			Assert.AreEqual(expectedMixed[tier], shares[2], 0.03, "mixed is the non-gold remainder");
+			Assert.Greater(shares[0], previous + 0.05, "every directed upgrade must raise the real directed share");
+			previous = shares[0];
+			p.AddMetaTier("dir");
+		}
+	}
+
+	[Test]
+	public void DirectedUpgrade_MatchesP_WhenGoldIsNotLive()
+	{
+		cfg.metaChancePerSlot = 0f;
+		double[] expected = { 0.75, 0.875, 1.0 };
+		for (int tier = 0; tier < 3; tier++)
+		{
+			var shares = RowKindShares(p, pool, 1, cfg, 4000);
+			Assert.AreEqual(expected[tier], shares[0], 0.03, "tier " + tier + " directed share without gold");
+			Assert.AreEqual(0.0, shares[1], 0.0, "gold is not live before G2");
+			p.AddMetaTier("dir");
+		}
+	}
+
+	private static double[] RowKindShares(MetaProgress progress, List<MetaCardRef> pool, int games, MetaConfigSO config, int seeds)
+	{
+		int directed = 0, gold = 0, mixed = 0;
+		for (int seed = 1; seed <= seeds; seed++)
+		{
+			var rng = new System.Random(seed);
+			foreach (var offer in MetaRollService.RollRow(progress, pool, games, rng, config))
+			{
+				if (offer.Kind == MetaOfferKind.Directed) directed++;
+				else if (offer.Kind == MetaOfferKind.Gold) gold++;
+				else if (offer.Kind == MetaOfferKind.Mixed) mixed++;
+			}
+		}
+		double total = directed + gold + mixed;
+		return new[] { directed / total, gold / total, mixed / total };
+	}
+
+	[Test]
 	public void Gold_IsNotLiveBeforeG2_NorWithoutUnownedRares_AndOncePerRow()
 	{
 		cfg.goldChance = 1f;
