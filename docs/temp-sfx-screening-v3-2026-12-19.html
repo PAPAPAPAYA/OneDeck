@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="color-scheme" content="light">
+	<meta name="theme-color" content="#e6f1ec">
+	<title>临时音效 · 筛选记录 v3 · 同拍去重</title>
+	<style>
+		:root {
+			--ink: #183230;
+			--body: #334c49;
+			--muted: #607b76;
+			--line: #d6e5df;
+			--paper: #fffefa;
+			--green: #0b766c;
+			--green-soft: #e1f4ee;
+			--amber: #855500;
+			--amber-soft: #fff1d3;
+			--red: #923c3c;
+			--red-soft: #fff0ed;
+			--blue: #24568f;
+			--blue-soft: #e7f0ff;
+			--violet: #71418a;
+			--violet-soft: #f3eafb;
+		}
+		* { box-sizing: border-box; }
+		html { -webkit-text-size-adjust: 100%; }
+		body { margin: 0; background: #edf5f1; background-image: radial-gradient(circle at 10% 0%, #d9efe6 0, transparent 32rem); color: var(--body); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 16px; line-height: 1.75; }
+		a { color: var(--green); text-underline-offset: 3px; }
+		main { width: 100%; max-width: 760px; margin: 0 auto; padding: 26px 14px 56px; }
+		.hero { padding: 8px 8px 22px; }
+		.eyebrow { margin: 0 0 8px; color: var(--green); font-size: 12px; font-weight: 800; letter-spacing: 0.14em; }
+		h1 { margin: 0; color: var(--ink); font-size: clamp(32px, 9vw, 48px); line-height: 1.15; letter-spacing: -0.02em; }
+		.version { display: inline-block; margin-left: 4px; color: var(--green); font-weight: 700; }
+		.subtitle { margin: 10px 0 14px; color: var(--muted); font-size: 16px; }
+		.confirmed { display: inline-flex; gap: 7px; align-items: flex-start; margin: 0; padding: 7px 12px; border: 1px solid #c5e5da; border-radius: 10px; background: var(--green-soft); color: #145d55; font-size: 14px; font-weight: 650; line-height: 1.55; }
+		.check { font-weight: 900; }
+		.backlink { margin: 12px 0 0; font-size: 13px; }
+		.card { margin: 0 0 16px; padding: 22px 18px 12px; border: 1px solid rgba(21, 79, 69, 0.11); border-radius: 20px; background: var(--paper); box-shadow: 0 8px 26px rgba(29, 74, 64, 0.06); }
+		.section-title { display: flex; flex-wrap: wrap; gap: 9px 10px; align-items: center; margin-bottom: 10px; }
+		h2 { flex: 1 1 16rem; margin: 0; color: var(--ink); font-size: clamp(21px, 5.7vw, 26px); line-height: 1.35; }
+		h3 { margin: 22px 0 8px; padding-top: 16px; border-top: 1px dashed var(--line); color: var(--ink); font-size: 17px; line-height: 1.5; }
+		p { margin: 0 0 12px; }
+		.lead { color: var(--body); }
+		.badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; }
+		.badge-rule { background: var(--green-soft); color: var(--green); }
+		.badge-cut { background: var(--red-soft); color: var(--red); }
+		.badge-merge { background: var(--amber-soft); color: var(--amber); }
+		.badge-keep { background: var(--blue-soft); color: var(--blue); }
+		code { padding: 0.08em 0.35em; border-radius: 5px; background: #edf4f1; color: #145e56; font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 0.9em; font-weight: 700; overflow-wrap: anywhere; }
+		.quote { margin: 12px 0 16px; padding: 12px 14px; border-left: 3px solid var(--green); border-radius: 0 12px 12px 0; background: #f0f8f5; color: #244c47; font-size: 15px; }
+		.quote strong { color: var(--ink); }
+		.formula { margin: 14px 0 16px; padding: 13px 14px; border-radius: 12px; background: var(--green-soft); color: #15594f; font-weight: 700; font-size: 15px; text-align: center; }
+		.notes { margin: 0 0 12px; padding: 0 0 0 1.15em; }
+		.notes li { margin: 0 0 9px; padding-left: 2px; }
+		.notes li::marker { color: var(--green); }
+		.notes strong { color: var(--ink); }
+		.evidence { margin: 14px 0 4px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px; background: #f8fbfa; font-size: 14.5px; }
+		.evidence p:last-child { margin-bottom: 0; }
+		.evidence-label { display: block; margin-bottom: 4px; color: var(--green); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; }
+		.count-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 13px 0 16px; padding: 13px 14px; border-radius: 14px; background: var(--red-soft); color: #693532; }
+		.big { font-size: 42px; line-height: 1; font-weight: 800; letter-spacing: -0.04em; color: var(--red); }
+		.count-row p { flex: 1 1 12rem; margin: 0; font-size: 14.5px; }
+		.cut-list { margin: 0 0 8px; padding: 0; list-style: none; }
+		.cut-list li { padding: 11px 0; border-bottom: 1px solid #e6efeb; }
+		.cut-list li:last-child { border-bottom: 0; }
+		.cut-head { display: flex; flex-wrap: wrap; gap: 4px 9px; align-items: baseline; margin-bottom: 2px; color: var(--ink); font-weight: 700; font-size: 15px; }
+		.cut-head code { background: var(--red-soft); color: var(--red); }
+		.cut-list p { margin: 0; font-size: 14.5px; }
+		.yields { margin: 0 0 12px; padding: 0; list-style: none; }
+		.yields li { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fbfdfc; }
+		.yield-head { display: block; margin-bottom: 2px; color: var(--ink); font-weight: 700; font-size: 14.5px; }
+		.yield-head .arrow { color: var(--green); padding: 0 3px; }
+		.yields p { margin: 0; font-size: 14.5px; }
+		.layer-block { margin: 0 0 12px; padding: 12px 13px; border-radius: 13px; background: #f8fbfa; border: 1px solid var(--line); }
+		.layer-block h4 { margin: 0 0 4px; color: var(--ink); font-size: 15px; }
+		.layer-block p { margin: 0; font-size: 14.5px; }
+		.beats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 14px 0; padding: 0; list-style: none; }
+		.beats li { padding: 11px 12px; border-radius: 12px; background: var(--blue-soft); color: #244362; font-size: 14px; line-height: 1.6; }
+		.beats strong { display: block; margin-bottom: 2px; color: #173c65; }
+		.callout { margin: 12px 0 14px; padding: 12px 14px; border-left: 3px solid #9a6521; border-radius: 0 12px 12px 0; background: #fff8e8; color: #61461f; font-size: 14.5px; }
+		.callout p:last-child { margin-bottom: 0; }
+		footer { padding: 10px 10px 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+		footer nav { margin-bottom: 5px; font-size: 13px; }
+		@media (max-width: 380px) {
+			main { padding-left: 10px; padding-right: 10px; }
+			.card { padding: 19px 15px 10px; border-radius: 17px; }
+			.beats { grid-template-columns: 1fr; }
+		}
+		@media print {
+			body { background: #fff; }
+			main { max-width: none; padding: 0; }
+			.card { box-shadow: none; break-inside: avoid; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<header class="hero">
+			<p class="eyebrow">ONEDECK · 临时音效</p>
+			<h1>筛选记录 <span class="version">v3</span></h1>
+			<p class="subtitle">第 2 轮 · 同拍去重：一个画面拍点，一枚主导声音</p>
+			<p class="confirmed"><span class="check" aria-hidden="true">✓</span><span>本轮应用：跟随卡片浮起 / 放大的 tooltip 不另配音</span></p>
+			<p class="backlink">前情：<a href="temp-sfx-screening-v2-2026-12-19.html">第 1 轮 · 按钮与卡片统一</a> · 当前：<a href="temp-sfx-screening-v4-2026-12-19.html">v4 · 滚动惯例与按钮保留</a></p>
+		</header>
+
+		<section class="card" aria-labelledby="revision-title" style="border-color:#e2b6ad;background:#fff8f4">
+			<div class="section-title">
+				<span class="badge badge-cut">已被 v4 修订</span>
+				<h2 id="revision-title">本页是历史记录：按钮已保留</h2>
+			</div>
+			<p>用户随后裁决：“按钮我倾向还是保留。”因此本页所有“按钮让位 / 不叠 <code>B-Confirm</code>”的建议<strong>全部撤销</strong>：有可见确认反馈的按钮释放都保留 <code>B-Confirm</code>，与转场、模态、成交或开封同拍时由混音分层。其余非按钮同拍删并继续有效。</p>
+			<p>滚动纹理也已由 <a href="temp-sfx-screening-v4-2026-12-19.html">当前 v4</a> 关闭：<code>SH-25</code>、<code>CP-12</code>、<code>RS-07</code> 建议不做。下文保留第 2 轮原貌，供追溯。</p>
+		</section>
+
+		<section class="card" aria-labelledby="rule-title">
+			<div class="section-title">
+				<span class="badge badge-rule">本轮标准</span>
+				<h2 id="rule-title">同一拍，只选一个主导声音</h2>
+			</div>
+			<blockquote class="quote">“tooltip 出现这种伴随着卡片本身浮起的不需要额外的音效。”<br>不是 tooltip 不重要，而是它和卡片浮起发生在<strong>同一拍</strong>。把这条规则推广到全表。</blockquote>
+			<p class="formula">同拍 ＝ 1 个主导声音<br>附属层并入同一份配方，不另开独立音效</p>
+			<ul class="notes">
+				<li><strong>同拍不叠两个独立提示。</strong>同一手势、同一帧或同一条动作曲线上的注释、读数、亮片、强调或收尾，由主动作的声音承担。</li>
+				<li><strong>按钮让位给立即后果。</strong>释放时没有更强后果，用 <code>B-Confirm</code>；如果立即触发转场、模态、开包、成交等已有主声，确认音不再叠在起音上。</li>
+				<li><strong>卡牌让位给同拍结果。</strong>普通上浮、放大、翻面、移动仍用 <code>C-*</code>；若买牌成交、效用亮起等语义结果就发生在这一拍，让结果成为主音色，物理动作只做这份总成的包络或尾音。</li>
+				<li><strong>一个总成 ≠ 只能有一层。</strong>可以是一份“硬币起音 + 纸牌滑动 + 落位”的复合配方；关键是只触发一次，各层写在同一份配方里，不把每个视觉部位都登记成独立音效。</li>
+				<li><strong>先后不同拍可以各自保留。</strong>按下和释放、飞行和落位、连翻的下一张，都是不同时点；只有同拍才按本轮删除或让位。</li>
+			</ul>
+			<div class="evidence">
+				<span class="evidence-label">直接证据 · TOOLTIP</span>
+				<p><code>CardPhysObjScript.cs:2018–2064</code> 的 <code>BeginHover</code> 同时启动卡片浮起/弹出计时和 tooltip 计时；<code>UpdateHover</code> 在同一帧先后执行 <code>PopUpCard</code> 与 <code>CardTagTooltip.ShowFor</code>。战斗普通悬停里，两者是同一拍。</p>
+				<p>商店悬停先播 <code>C-Hover</code>；点击放大时，<code>ShopCardView.EnlargeCard</code> 同一个操作放大卡面并 <code>PinFor</code> tooltip，声音跟 <code>C-Focus</code> 走，收起跟 <code>C-Place</code> 走。图鉴同理。全项目取消独立的“tooltip 展开 / 收起”音效。</p>
+			</div>
+		</section>
+
+		<section class="card" aria-labelledby="cut-title">
+			<div class="section-title">
+				<span class="badge badge-cut">建议删并</span>
+				<h2 id="cut-title">这 16 条不再单列</h2>
+			</div>
+			<div class="count-row"><span class="big">16</span><p>声音对应的视觉反馈已经在同一拍被更基础的 <code>B-*</code>、<code>C-*</code> 或主结果声承担。<br>保留只会多一枚抢拍或叠响。</p></div>
+			<ul class="cut-list">
+				<li><div class="cut-head"><code>UI-08</code><span>任意 tooltip 展开</span></div><p><strong>删除。</strong>由卡片实际浮起/放大的 <code>C-Hover</code> / <code>C-Focus</code> 承担；商店悬停没有 tooltip 弹出，也不影响 <code>C-Hover</code>。</p></li>
+				<li><div class="cut-head"><code>CB-21</code><span>悬停聚焦时牌堆松紧展开</span></div><p>只随悬停感应发生，留 <code>C-Hover</code>，不让整排牌再发一枚展开声。</p></li>
+				<li><div class="cut-head"><code>PA-11</code><span>暂停菜单动画速度滑条</span></div><p>与 <code>UI-11</code> 是同一个控件、同一组档位。删除重复项，只留 <code>UI-11</code>。</p></li>
+				<li><div class="cut-head"><code>SH-04</code><span>放大预览停稳</span></div><p>停稳没有新动作。由 <code>C-Focus</code> 从起音到尾音结束，不再补停稳 tick。</p></li>
+				<li><div class="cut-head"><code>SH-09</code><span>买到效用被动：卡面重点脉冲</span></div><p>这正是 <code>PlayEmphasize</code> 的 <code>C-Focus</code> 卡面动作。删去额外的“更亮 gain”独立声；要收益感只改这张 <code>C-Focus</code> 的尾音。</p></li>
+				<li><div class="cut-head"><code>SH-15</code><span>成交后牌组与面板顺滑重排</span></div><p>可选滑面层，建议静默。成交已有主音与卡片落位，不再拖一串面板摩擦声。</p></li>
+				<li><div class="cut-head"><code>SH-20</code><span>重掷结束后的 ready tick</span></div><p>与最后一张翻牌完成同拍。删独立 tick，把收束作为最后一枚 <code>C-Flip</code> 的尾声。</p></li>
+				<li><div class="cut-head"><code>SH-21</code><span>效用重掷命中：面板亮起 / 脉冲</span></div><p>代码调用的就是 <code>PlayEmphasize</code>，归 <code>C-Focus</code>。删额外上行亮片。</p></li>
+				<li><div class="cut-head"><code>SH-22</code><span>效用重掷未命中：面板轻抖</span></div><p>同拍归 <code>C-Shake</code>。删额外闷 tick；命中 / 未命中靠已有的抬亮与轻抖区分。</p></li>
+				<li><div class="cut-head"><code>SH-24</code><span>新增槽位 / 升级栏再亮一下</span></div><p>并入 <code>SH-23</code> 新槽从零弹出的同一拍。一组只做一次槽位 pop，不另加解锁铃。</p></li>
+				<li><div class="cut-head"><code>MS-12</code><span>最后一张翻完，Ready 按钮点亮</span></div><p>与最后一枚 <code>C-Flip</code> 同拍。删除独立 Ready 亮铃，最多做成最后一张翻牌的收束变体。</p></li>
+				<li><div class="cut-head"><code>MS-13</code><span>点“下一卡包”，已翻奖励收走</span></div><p>卡牌缩小飞走本身就是 <code>C-Move</code>。删另起的“收取”whoosh，也不在释放时同时叠 <code>B-Confirm</code>。</p></li>
+				<li><div class="cut-head"><code>CP-10</code><span>图鉴全部新卡揭示完成</span></div><p>最后一张翻正与输入恢复同拍。并入最后一枚 <code>C-Flip</code> 的尾音，不另响完成铃。</p></li>
+				<li><div class="cut-head"><code>RS-05</code><span>结果页切数据 tab 的翻页尾音</span></div><p>图表瞬间替换，交互本身用 <code>B-Confirm</code>，不要再加第二枚纸页声。</p></li>
+				<li><div class="cut-head"><code>RS-06</code><span>结果页切换刻度的专属缩放 tick</span></div><p>图形瞬间改量程，仍只用该按钮的 <code>B-Confirm</code>，删第二枚刻度音。</p></li>
+				<li><div class="cut-head"><code>TR-14</code><span>任何转场结束的通用 ready tick</span></div><p>与具体转场落点同拍，并与 <code>TR-13</code> 职责重复。删通用项，到位感由对应总成的尾部承担。</p></li>
+			</ul>
+		</section>
+
+		<section class="card" aria-labelledby="yield-title">
+			<div class="section-title">
+				<span class="badge badge-merge">不叠声</span>
+				<h2 id="yield-title">总成保留，同拍层让位</h2>
+			</div>
+			<h3>按钮释放：<code>B-Confirm</code> 让位给立即后果</h3>
+			<ul class="yields">
+				<li><span class="yield-head">买入 / 卖出价签 <span class="arrow">→</span> <code>SH-06</code> / <code>SH-12</code></span><p>成交音是这一拍的主音，<code>B-Confirm</code> 不响。卡飞的 <code>C-Move</code>、落位 <code>C-Place</code> 写进同一成交配方，不另起第二个主音。</p></li>
+				<li><span class="yield-head">选卡包 / 开封 <span class="arrow">→</span> <code>MS-06</code></span><p><code>MS-07</code> 飞牌并入它的纸牌层；不再另起 <code>B-Confirm</code> 或独立的第二击。</p></li>
+				<li><span class="yield-head">离开商店 <span class="arrow">→</span> <code>TR-01</code> 上行总成</span><p>不再叠 <code>B-Confirm</code>。<code>TR-02</code> 候选对手出现只做它的尾部，不另起完整第二声。</p></li>
+				<li><span class="yield-head">选敌后立刻开战 <span class="arrow">→</span> <code>TR-04</code> 开战总成</span><p><code>TR-03</code> 若没有独立停顿就不另响；别把 <code>TR-03</code>、<code>TR-04</code>、<code>B-Confirm</code> 三枚叠在释放拍。确有“先锁定、再起飞”的间隔时，才让短确认独立一拍。</p></li>
+				<li><span class="yield-head">结果页继续 / 返店 <span class="arrow">→</span> <code>TR-07</code> 下行总成</span><p>不再叠 <code>B-Confirm</code>。<code>TR-13</code> 只做 <code>TR-07</code> 的落点本身，不再第三声。</p></li>
+				<li><span class="yield-head">关闭暂停 / 恢复游戏 <span class="arrow">→</span> <code>PA-02</code></span><p>点关闭按钮的 <code>B-Confirm</code> 让位给解压 / 恢复声。</p></li>
+				<li><span class="yield-head">打开退出 / 放弃确认模态 <span class="arrow">→</span> <code>PA-04</code> / <code>PA-07</code></span><p>模态出现主声接管，触发按钮的 <code>B-Confirm</code> 让位。</p></li>
+				<li><span class="yield-head">确认退出 / 放弃 <span class="arrow">→</span> <code>PA-06</code> / <code>PA-09</code></span><p>不可逆后果声为主，确认按钮不另叠。<code>PA-06</code> 要短促，避免应用真正退出时尾音被截。</p></li>
+				<li><span class="yield-head">图鉴打开 / 关闭 <span class="arrow">→</span> <code>CP-01</code> / <code>CP-02</code></span><p>触发按钮的 <code>B-Confirm</code> 让位；<code>PA-03</code> 已归 <code>CP-01</code>，不同时播“关暂停”和“开图鉴”两份。</p></li>
+				<li><span class="yield-head">重掷 <span class="arrow">→</span> <code>C-Flip</code> / <code>C-Place</code> 连翻总成</span><p>不另加 <code>B-Confirm</code>、末张 ready、效用命中 / 未命中的额外独立音；收束放进最后一枚翻牌。</p></li>
+			</ul>
+			<div class="callout"><p><strong>没有立即主声的简单按钮</strong>（返回、取消模态、筛选、tab、刻度、速度档位等）继续用 <code>B-Confirm</code>；同一个模态内部状态切换不重播“模态出现”的总成。按下的 <code>B-Press</code> 早于释放，若按钮确有下沉位移就照常保留。</p></div>
+
+			<h3>商店：一份成交总成，不按零件重复计数</h3>
+			<div class="layer-block"><h4>一单成交</h4><p><code>SH-06</code> / <code>SH-12</code> 是语义起音，<code>C-Move</code> 是途中纹理，<code>C-Place</code> / <code>C-Remove</code> 是尾音。<code>SH-07</code>、<code>SH-08</code>、<code>SH-10</code>、<code>SH-13</code>、<code>SH-14</code> 归入这份总成，不再各算独立候选。</p></div>
+			<div class="layer-block"><h4>容量增长</h4><p><code>SH-23</code> 空槽弹出可以作为独立结果，但在成交声的尾部之后错峰出现；若触发完全同帧，先让 <code>SH-06</code> / <code>SH-12</code> 起音，槽位随后逐枚 pop，不能同帧齐鸣。<code>SH-24</code> 已并入 <code>SH-23</code>。</p></div>
+			<div class="layer-block"><h4>重掷</h4><p>不再补“重掷标题音”。旧面翻回 <code>SH-17</code>、新面翻开 <code>SH-19</code> 都用 <code>C-Flip</code>；新卡背落位 <code>SH-18</code> 用 C 组。留的是翻牌序列的起、连翻、末张收束。</p></div>
+
+			<h3>战斗：命中是落点，其余写进同一份包络</h3>
+			<div class="layer-block"><h4>命中 <code>CA-04</code></h4><p>这是唯一落点。伤害数字与血条扣减 <code>CA-21</code>、飘字的压扁 / 回弹 <code>CA-27</code> 只是它的同拍复合层，不再独立计数。<code>CA-06</code> 致死是加重变体；<code>CA-05</code> 护盾吸收是替代变体，不双播。</p></div>
+			<div class="layer-block"><h4>归零 <code>CA-24</code> 与结局 <code>RS-01</code></h4><p>若立即进结果页，由 <code>RS-01</code> 接管起音，<code>CA-24</code> 不另起；没有立即切页时，<code>CA-24</code> 只做 <code>CA-04</code> 致死声的短尾。两个大音不齐鸣。</p></div>
+			<div class="layer-block"><h4>低血警示 <code>CA-25</code></h4><p>若首次跨阈值由本次伤害造成，不叠在命中上。可省；要留就只在命中余音之后给极轻的一拍低闷尾声，必须真有可听见的间隔。</p></div>
+			<div class="layer-block"><h4>状态 <code>CA-15</code> / <code>CA-17</code> / <code>CA-18</code> / <code>CA-19</code></h4><p>投射物到达与层数 / 数字更新是同一落点，由 <code>CA-18</code> 一层承担。反向吸收 <code>CA-17</code> 自带层数减少，不再叠 <code>CA-19</code>；只有没有回流动画的独立负向变化，才让 <code>CA-19</code> 单独发声。<code>CA-20</code> 是归零的明显变体，不加一遍。</p></div>
+			<div class="layer-block"><h4>治疗与卡牌动作</h4><p>治疗 <code>CA-23</code> 的数字、血条、粒子共用一份声。<code>CB-04</code> 的飞出、翻正、弹入是一枚揭晓总成；<code>CB-14</code> / <code>CB-15</code> 若只是落位收尾，并入那一份。<code>CB-16</code> 自带整批 pop、移动、收束，不能再叠单张 <code>C-Focus</code> / <code>C-Move</code> / <code>C-Place</code>。<code>CB-17</code> 消失若同帧已有命中，退为轻尾；<code>CB-19</code> 抖动只跟命中同拍时不再另起一项。</p></div>
+			<div class="layer-block"><h4>落在 C 组里的物理动作</h4><p>奖励首张落稳 <code>MS-08</code> 是 <code>C-Place</code>；重掷新卡背落下 <code>SH-18</code> 是 <code>C-Place</code> / <code>C-Move</code> 的素材。它们随实际动作响，但不再另开一条 B 音色。</p></div>
+
+			<h3>奖励、图鉴与结果页：可以递进，不能叠拍</h3>
+			<ul class="notes">
+				<li><strong>奖励翻牌。</strong><code>MS-06</code> 是揭晓起音；<code>MS-09</code> 群飞是同一总成的连续 <code>C-Move</code> 纹理，不逐张起音；<code>MS-08</code> 首张落稳是同一动作的 <code>C-Place</code> 落点。分开的帧点才形成“起音 → 飞行 → 落点”。</li>
+				<li><strong>逐张点开。</strong>每张的 <code>C-Flip</code> 是独立时点，同帧只响被点的那一张。经验 tick <code>MS-01</code> 若要保留，只能挂在该张翻牌的尾音后；<code>MS-02</code> 升级声在达到阈值的最后 tick 位置<strong>替换</strong> tick，<code>MS-03</code> 同理，不做两枚齐鸣。</li>
+				<li><strong>全部完成。</strong>最后一张翻正时 Ready 亮起，<code>MS-12</code> 已并入最后一枚 <code>C-Flip</code> 的收束；图鉴 <code>CP-10</code> 同理。两者不再单独承担完成提示音。</li>
+				<li><strong>图鉴快速跳完。</strong><code>CP-11</code> 连点时先取消尚未播放的排队翻牌 / tick，只留一次集中翻牌总成；旧队列不能继续在输入恢复后响。<code>CP-03</code> 筛选只留 <code>B-Confirm</code>，<code>CP-04</code> 重排不加声，<code>CP-07</code> 关预览归 <code>C-Place</code>。</li>
+				<li><strong>结果页首现。</strong><code>RS-01</code> 是结局总成。静态图表 / 文案已在首现里；<code>RS-02</code>、<code>RS-03</code>、<code>RS-04</code>、<code>RS-10</code>、<code>RS-11</code> 已并入首现、按钮或转场；<code>RS-05</code>、<code>RS-06</code> 本轮删除附加声，<code>RS-07</code> 滚动纹理仍待定。</li>
+				<li><strong>暂停与大转场。</strong>取消专属声 <code>PA-05</code>、<code>PA-08</code> 第 1 轮已删；<code>PA-01</code> 打开暂停不另叠 Esc 键声。<code>TR-04</code> 中的实际牌群用 <code>C-*</code>，镜头 / HUD 属于同一份大总成，不能给整群牌再叠一套材质。</li>
+			</ul>
+		</section>
+
+		<section class="card" aria-labelledby="keep-title">
+			<div class="section-title">
+				<span class="badge badge-keep">保留的先后关系</span>
+				<h2 id="keep-title">不是所有相邻反馈都被删掉</h2>
+			</div>
+			<ul class="beats">
+				<li><strong>悬停 → 按下 → 释放</strong>三个可分辨的时点，不是同一拍。取消的是 tooltip 的额外声，不是取消悬停声。</li>
+				<li><strong>翻牌 → 落位 → 下一张</strong>是顺序，不是同时。合层只合并同一时点，不把整段演出压成一个音。</li>
+				<li><strong>状态飞行 <code>CA-14</code> → 到达 <code>CA-18</code></strong>：飞行中保留自己的声，到达和数字更新才是同一拍。</li>
+				<li><strong>命中 → 低血尾音 <code>CA-25</code></strong>：可以后置，但只能占用真实可闻的收束窗口，不是把第二枚完整提示塞进同一瞬间。</li>
+			</ul>
+			<p>模态若先打开又在极短时间内关闭，第二次点按本身没有新的状态，不因点得快就重播首次出现的总成。</p>
+		</section>
+
+		<section class="card" aria-labelledby="status-title">
+			<div class="section-title">
+				<span class="badge badge-rule">当前状态</span>
+				<h2 id="status-title">这只是第 2 轮筛选建议</h2>
+			</div>
+			<ul class="notes">
+				<li>v1 的 165 条仍是原始池；v2 的按钮 / 卡牌共享家族仍有效。v3 只记录本轮同拍判断，<strong>没有修改运行时代码、Prefab、音频资源或混音</strong>。</li>
+				<li>最终保留量和混音优先级等筛选结束后重算。滚动纹理等少量次要层仍待你决定。</li>
+			</ul>
+		</section>
+
+		<footer>
+			<nav><a href="temp-sfx-screening-v2-2026-12-19.html">第 1 轮 · 控件统一</a></nav>
+			OneDeck · 临时音效筛选记录 v3 · 2026-12-19
+		</footer>
+	</main>
+</body>
+</html>
