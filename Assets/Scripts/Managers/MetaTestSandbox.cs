@@ -22,6 +22,7 @@ namespace DefaultNamespace.Managers
 	/// opponent cache and upload outbox to a temp folder, swaps ServerConfig.Active for a disabled
 	/// clone, and keeps MetaStateClient from restoring real progress while the sandbox is active.
 	/// Restore is idempotent and must run when Play ends; no real save file is deleted or rewritten.
+	/// Fresh also resets the cross-run milestone counter for the sandbox session and restores it on exit.
 	/// </summary>
 	public static class MetaTestSandbox
 	{
@@ -35,6 +36,8 @@ namespace DefaultNamespace.Managers
 		private static string _previousRunOverride;
 		private static string _previousOpponentOverride;
 		private static string _previousOutboxOverride;
+		private static IntSO _originalConcludedRuns;
+		private static int _originalConcludedRunsValue;
 
 		public static bool Active { get { return _active; } }
 		public static bool BlocksServerTraffic { get { return _active; } }
@@ -61,12 +64,14 @@ namespace DefaultNamespace.Managers
 				? MetaPoolProvider.Build(shop.shopPoolRef)
 				: new List<MetaCardRef>();
 			MetaConfigSO cfg = phase != null ? phase.metaConfig : null;
-			return TryApply(profile, queueUnlockReveals, pool, cfg, owner);
+			return TryApply(profile, queueUnlockReveals, pool, cfg, owner,
+				phase != null ? phase.concludedRuns : null);
 		}
 
-		/// <summary>Apply a profile from an explicit pool/config; EditMode tests use this overload.</summary>
+		/// <summary>Apply a profile from an explicit pool/config; EditMode tests use this overload.
+		/// The optional concludedRuns is reset by Fresh and snapshotted for every active profile.</summary>
 		public static bool TryApply(MetaTestProfile profile, bool queueUnlockReveals, IList<MetaCardRef> pool,
-			MetaConfigSO cfg, UnityEngine.Object owner = null)
+			MetaConfigSO cfg, UnityEngine.Object owner = null, IntSO concludedRuns = null)
 		{
 			if (profile == MetaTestProfile.Off)
 			{
@@ -96,7 +101,7 @@ namespace DefaultNamespace.Managers
 			MetaProgress progress = CreateProfile(profile, pool, cfg, unlockedForReveal);
 			try
 			{
-				EnsureSandbox(owner);
+				EnsureSandbox(owner, concludedRuns);
 				_sandboxServerConfig.enabled = false;
 				_sandboxServerConfig.uploadMetaCommits = false;
 				_sandboxServerConfig.fetchOpponentDecks = false;
@@ -111,11 +116,16 @@ namespace DefaultNamespace.Managers
 						CompendiumUnlockNotice.MarkUnlocked(unlockedForReveal[i]);
 				}
 
+				// Fresh must behave like a new account; G drives run shape and both slot grants,
+				// so a leftover value from an earlier editor session must not leak into the profile.
+				if (profile == MetaTestProfile.Fresh && concludedRuns != null) concludedRuns.value = 0;
 				_profile = profile;
 				Revision++;
 				Debug.Log("[MetaTestSandbox] applied " + profile + " cards=" + progress.owned.Count
 					+ " tiers=" + progress.metaTiers.Count + " queuedReveals="
-					+ (queueUnlockReveals ? unlockedForReveal.Count : 0) + " temp=" + _sandboxDir);
+					+ (queueUnlockReveals ? unlockedForReveal.Count : 0) + " concludedRuns="
+					+ (concludedRuns != null ? concludedRuns.value.ToString() : "unwired")
+					+ " temp=" + _sandboxDir);
 				return true;
 			}
 			catch (Exception e)
@@ -169,7 +179,7 @@ namespace DefaultNamespace.Managers
 			return progress;
 		}
 
-		private static void EnsureSandbox(UnityEngine.Object owner)
+		private static void EnsureSandbox(UnityEngine.Object owner, IntSO concludedRuns)
 		{
 			if (_active)
 			{
@@ -197,6 +207,8 @@ namespace DefaultNamespace.Managers
 			_previousRunOverride = RunRecorder.OverrideDirectoryForTests;
 			_previousOpponentOverride = OpponentDeckCache.OverrideDirectoryForTests;
 			_previousOutboxOverride = UploadOutbox.OverrideFilePathForTests;
+			_originalConcludedRuns = concludedRuns;
+			_originalConcludedRunsValue = concludedRuns != null ? concludedRuns.value : 0;
 			_owner = owner;
 			_active = true;
 			try
@@ -230,9 +242,12 @@ namespace DefaultNamespace.Managers
 			MetaProgressStore.PendingSettlement = null;
 			CompendiumUnlockNotice.ClearForTests();
 			if (_sandboxServerConfig != null) UnityEngine.Object.DestroyImmediate(_sandboxServerConfig);
+			if (_originalConcludedRuns != null) _originalConcludedRuns.value = _originalConcludedRunsValue;
 
 			_sandboxServerConfig = null;
 			_originalServerConfig = null;
+			_originalConcludedRuns = null;
+			_originalConcludedRunsValue = 0;
 			_sandboxDir = null;
 			_active = false;
 			_owner = null;

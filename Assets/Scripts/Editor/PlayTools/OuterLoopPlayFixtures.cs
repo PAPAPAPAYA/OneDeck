@@ -75,6 +75,15 @@ namespace OneDeckPlayTools
 		private static string _previousRunOverride;
 		private static string _previousOpponentOverride;
 		private static string _previousOutboxOverride;
+		// Seeding writes live scene SOs (G and both meter counters); exiting Play does not revert
+		// runtime asset edits, so keep their pre-seed values until the sandbox is restored.
+		private static bool _sceneIntsCaptured;
+		private static IntSO _savedConcludedRuns;
+		private static int _savedConcludedRunsValue;
+		private static IntSO _savedDeckSlotPurchases;
+		private static int _savedDeckSlotPurchasesValue;
+		private static IntSO _savedUpgradeSlotPurchases;
+		private static int _savedUpgradeSlotPurchasesValue;
 
 		public static bool SandboxActive { get { return _sandboxActive; } }
 		public static string SandboxDir { get { return _sandboxDir; } }
@@ -167,6 +176,7 @@ namespace OneDeckPlayTools
 				PhaseManager phase = UnityEngine.Object.FindFirstObjectByType<PhaseManager>(FindObjectsInactive.Include);
 				ShopManager shop = ShopManager.me;
 				OuterLoopPresetInfo info = Info(preset);
+				CaptureSceneInts(phase, shop);
 				MetaConfigSO cfg = phase.metaConfig;
 				List<MetaCardRef> pool = MetaPoolProvider.Build(shop.shopPoolRef);
 				if (pool == null || pool.Count == 0)
@@ -269,10 +279,35 @@ namespace OneDeckPlayTools
 			OpponentDeckCache.OverrideDirectoryForTests = _previousOpponentOverride;
 			UploadOutbox.OverrideFilePathForTests = _previousOutboxOverride;
 			if (_sandboxServerConfig != null) UnityEngine.Object.DestroyImmediate(_sandboxServerConfig);
+			RestoreSceneInt(ref _savedConcludedRuns, _savedConcludedRunsValue);
+			RestoreSceneInt(ref _savedDeckSlotPurchases, _savedDeckSlotPurchasesValue);
+			RestoreSceneInt(ref _savedUpgradeSlotPurchases, _savedUpgradeSlotPurchasesValue);
+			_savedConcludedRunsValue = 0;
+			_savedDeckSlotPurchasesValue = 0;
+			_savedUpgradeSlotPurchasesValue = 0;
+			_sceneIntsCaptured = false;
 			_sandboxServerConfig = null;
 			_originalServerConfig = null;
 			_sandboxActive = false;
 			Debug.Log("[OUTERLOOP SANDBOX] restored");
+		}
+
+		internal static void CaptureSceneInts(PhaseManager phase, ShopManager shop)
+		{
+			if (_sceneIntsCaptured) return;
+			_sceneIntsCaptured = true;
+			_savedConcludedRuns = phase != null ? phase.concludedRuns : null;
+			_savedConcludedRunsValue = _savedConcludedRuns != null ? _savedConcludedRuns.value : 0;
+			_savedDeckSlotPurchases = shop != null ? shop.deckSlotPurchasesRef : null;
+			_savedDeckSlotPurchasesValue = _savedDeckSlotPurchases != null ? _savedDeckSlotPurchases.value : 0;
+			_savedUpgradeSlotPurchases = shop != null ? shop.upgradeSlotPurchasesRef : null;
+			_savedUpgradeSlotPurchasesValue = _savedUpgradeSlotPurchases != null ? _savedUpgradeSlotPurchases.value : 0;
+		}
+
+		private static void RestoreSceneInt(ref IntSO saved, int originalValue)
+		{
+			if (saved != null) saved.value = originalValue;
+			saved = null;
 		}
 
 		private static int ChooseSeed(OuterLoopPresetInfo info, MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg, int requested)

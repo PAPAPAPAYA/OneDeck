@@ -86,6 +86,7 @@ namespace OneDeckPlayTools
 			try
 			{
 				OuterLoopPlayFixtures.EnsureSandbox();
+				OuterLoopPlayFixtures.CaptureSceneInts(phase, shop);
 
 				List<MetaCardRef> pool = MetaPoolProvider.Build(shop.shopPoolRef);
 				if (pool == null || pool.Count == 0) throw new InvalidOperationException("Meta pool is empty");

@@ -210,4 +210,84 @@ public class MetaTestSandboxTests
 		Assert.AreEqual(1, calls);
 		Assert.IsNull(result);
 	}
+
+	[Test]
+	public void TryApply_Fresh_ResetsInheritedConcludedRuns_AndRestoreReturnsOriginal()
+	{
+		IntSO concluded = ScriptableObject.CreateInstance<IntSO>();
+		try
+		{
+			concluded.valueOg = 8;
+			concluded.value = 8;
+			concluded.resetOnStart = false;
+
+			Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, null, null, null, concluded));
+
+			Assert.AreEqual(0, concluded.value, "Fresh starts at G0 so milestone slot grants cannot leak in");
+			MetaTestSandbox.Restore();
+			Assert.AreEqual(8, concluded.value, "leaving the sandbox returns the editor's real counter");
+		}
+		finally
+		{
+			MetaTestSandbox.Restore();
+			Object.DestroyImmediate(concluded);
+		}
+	}
+
+	[Test]
+	public void TryApply_NonFreshProfiles_LeaveConcludedRunsToTheNormalFlow()
+	{
+		IntSO concluded = ScriptableObject.CreateInstance<IntSO>();
+		try
+		{
+			concluded.valueOg = 8;
+			concluded.value = 8;
+
+			Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.AllCards, false, Pool(), _cfg, null, concluded));
+			Assert.AreEqual(8, concluded.value, "AllCards keeps the editor's run history");
+			concluded.value = 12;
+			MetaTestSandbox.Restore();
+			Assert.AreEqual(8, concluded.value, "Restore rolls back G changes made inside the sandbox");
+
+			Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.AllTiers, false, Pool(), _cfg, null, concluded));
+			Assert.AreEqual(8, concluded.value, "AllTiers also keeps the editor's run history");
+			MetaTestSandbox.Restore();
+			Assert.AreEqual(8, concluded.value);
+		}
+		finally
+		{
+			MetaTestSandbox.Restore();
+			Object.DestroyImmediate(concluded);
+		}
+	}
+
+	[Test]
+	public void TryApply_Fresh_RepeatedApply_KeepsTheOriginalCounterForRestore()
+	{
+		IntSO concluded = ScriptableObject.CreateInstance<IntSO>();
+		try
+		{
+			concluded.valueOg = 12;
+			concluded.value = 12;
+
+			Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, null, null, null, concluded));
+			concluded.value = 3;
+			Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, null, null, null, concluded));
+			Assert.AreEqual(0, concluded.value, "re-applying Fresh resets the sandbox counter again");
+			concluded.value = 5;
+
+			Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.AllCards, false, Pool(), _cfg, null, concluded));
+			Assert.AreEqual(5, concluded.value, "switching profiles does not replace or reset the counter");
+			Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, Pool(), _cfg, null, concluded));
+			Assert.AreEqual(0, concluded.value);
+
+			MetaTestSandbox.Restore();
+			Assert.AreEqual(12, concluded.value, "repeated applies must not overwrite the pre-sandbox snapshot");
+		}
+		finally
+		{
+			MetaTestSandbox.Restore();
+			Object.DestroyImmediate(concluded);
+		}
+	}
 }

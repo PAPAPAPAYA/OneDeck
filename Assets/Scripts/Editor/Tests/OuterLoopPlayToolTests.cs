@@ -38,3 +38,32 @@ public class OuterLoopPlayToolTests
 		Assert.IsFalse(a.Overlaps(OuterLoopRect.Invalid()));
 	}
 }
+
+public class OuterLoopSceneIntRestoreTests : PhaseFlowTestFixture
+{
+	[Test]
+	public void RestoreSandbox_ReturnsTheSceneCountersCapturedBeforeSeeding()
+	{
+		ConcludedRuns.value = 8;
+		Shop.deckSlotPurchasesRef.value = 2;
+		Shop.upgradeSlotPurchasesRef.value = 3;
+		OuterLoopPlayFixtures.EnsureSandbox();
+		try
+		{
+			OuterLoopPlayFixtures.CaptureSceneInts(Phase, Shop);
+			OuterLoopPlayFixtures.CaptureSceneInts(Phase, Shop);
+
+			ConcludedRuns.value = 21;
+			Shop.deckSlotPurchasesRef.value = 9;
+			Shop.upgradeSlotPurchasesRef.value = 10;
+		}
+		finally
+		{
+			OuterLoopPlayFixtures.RestoreSandbox();
+		}
+
+		Assert.AreEqual(8, ConcludedRuns.value, "G returns to its pre-seed value");
+		Assert.AreEqual(2, Shop.deckSlotPurchasesRef.value, "deck-slot meter purchases return to their pre-seed value");
+		Assert.AreEqual(3, Shop.upgradeSlotPurchasesRef.value, "upgrade-slot meter purchases return to their pre-seed value");
+	}
+}

@@ -83,6 +83,38 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 	}
 
 	[Test]
+	public void FreshSandbox_FirstShop_HasNoInheritedMilestoneGrants()
+	{
+		ConcludedRuns.value = 8;
+		SessionNum.value = 0;
+
+		Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, null, null, null, ConcludedRuns));
+		try
+		{
+			Assert.AreEqual(0, ConcludedRuns.value, "Fresh resets G before the first shop grades the run");
+			Assert.AreEqual(0, Phase.RunTier());
+			Assert.AreEqual(4, Phase.BattlesForRun());
+
+			EnterShop0();
+
+			Assert.AreEqual(DeckSize.valueOg, DeckSize.value,
+				"G0 adds no milestone grant on top of the base deck slots");
+			Assert.AreEqual(Shop.upgradeCap.valueOg, Shop.upgradeCap.value,
+				"the upgrade cap starts at its base with no inherited milestone grant");
+			Assert.AreEqual(Shop.maxDeckSize.valueOg, Shop.maxDeckSize.value,
+				"the live deck ceiling ignores the inherited ceiling ladder");
+			Assert.AreEqual(Shop.maxUpgradeSlots.valueOg, Shop.maxUpgradeSlots.value,
+				"the live upgrade ceiling ignores the inherited ceiling ladder");
+		}
+		finally
+		{
+			MetaTestSandbox.Restore();
+		}
+
+		Assert.AreEqual(8, ConcludedRuns.value, "exiting the sandbox returns the editor's real counter");
+	}
+
+	[Test]
 	public void SettleVisit_GradesTheConcludedRun_TheExitGradesTheNewRun()
 	{
 		StartingCardManager.Me = null;
