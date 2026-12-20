@@ -40,6 +40,7 @@ public class PauseMenu : MonoBehaviour
 	private ResultPillButton _compendiumButton;
 	private ResultPillButton _resumeButton;
 	private ResultPillButton _abandonButton;
+	private bool? _abandonDisabledApplied;
 	private ResultPillButton _exitButton;
 	private ResultPillButton _cancelExitButton;
 	private ResultPillButton _confirmExitButton;
@@ -236,11 +237,22 @@ public class PauseMenu : MonoBehaviour
 	}
 
 	/// <summary>放弃本局 follows RunAbandonFlow.CanAbandon live (plan §entry); the disabled
-	/// state keeps the row as a layout anchor instead of hiding it.</summary>
+	/// state keeps the row as a layout anchor instead of hiding it. Only a real state change
+	/// reaches the pill, because re-sending the enabled state resets its hover feedback.</summary>
 	private void SyncAbandonAvailability()
 	{
 		if (_abandonButton == null) return;
-		_abandonButton.SetDisabled(!RunAbandonFlow.CanAbandon);
+		// VISUAL-FIX(2026-12-20): pause-menu 放弃本局 showed no hover lighten or lift
+		//   Cause:    Update() re-sent SetDisabled(false) every frame; ResultPillButton's
+		//             enabled branch ran SetPressed(false), resetting the face colour and
+		//             killing the lift tween that HandleHover(true) started
+		//   Affects:  PauseMenu's 放弃本局 pill whenever availability is polled per frame
+		//   Regress:  pause during a live run, hover 放弃本局: face lightens and rises to the
+		//             hover pose, drops back on exit; a completed run still disables the pill
+		bool disabled = !RunAbandonFlow.CanAbandon;
+		if (_abandonDisabledApplied == disabled) return;
+		_abandonDisabledApplied = disabled;
+		_abandonButton.SetDisabled(disabled);
 	}
 
 	public void ConfirmExit()

@@ -1,4 +1,5 @@
 using System.Linq;
+using DG.Tweening;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -316,6 +317,82 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		Assert.AreEqual(0, _quitCalls);
 	}
 
+	private static void InvokeAbandonAvailabilitySync(PauseMenu menu)
+	{
+		typeof(PauseMenu)
+			.GetMethod("SyncAbandonAvailability", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+			.Invoke(menu, null);
+	}
+
+	private static Tween RequireLiftTween(ResultPillButton pill)
+	{
+		var field = typeof(ResultPillButton).GetField("_liftTween", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+		Tween tween = field != null ? (Tween)field.GetValue(pill) : null;
+		Assert.IsNotNull(tween, "changing the hover pose should start a lift tween");
+		return tween;
+	}
+
+	[Test]
+	public void Abandon_HoverPoseSurvivesPerFrameAvailabilitySync()
+	{
+		_menu.Open();
+		ResultPillButton abandon = _menu.AbandonButton;
+		RectTransform faceRect = (RectTransform)abandon.face.transform;
+		Color hoverColor = Color.Lerp(GameColorPalette.ButtonFaceColor, Color.white, 0.18f);
+		var hoverLift = new Vector2(-5f, 5f);
+		var restLift = new Vector2(-3f, 3f);
+
+		abandon.HandleHover(true);
+		Assert.AreEqual(hoverColor, abandon.face.color, "precondition: pointer enter lightens the face");
+		RequireLiftTween(abandon).Complete();
+		Assert.AreEqual(hoverLift, faceRect.offsetMin, "precondition: pointer enter lifts the face to the hover pose");
+
+		// EditMode pumps no Update, so invoke the same call Update runs every frame. During a
+		// live run CanAbandon stays true, so the old code re-sent SetDisabled(false) every frame.
+		InvokeAbandonAvailabilitySync(_menu);
+		InvokeAbandonAvailabilitySync(_menu);
+
+		Assert.AreEqual(hoverColor, abandon.face.color, "the per-frame availability sync must not reset the hover lighten");
+		Assert.AreEqual(hoverLift, faceRect.offsetMin, "the availability sync must not snap the hovered face back to the rest lift");
+		Assert.AreEqual(hoverLift, faceRect.offsetMax);
+
+		abandon.HandleHover(false);
+		RequireLiftTween(abandon).Complete();
+		Assert.AreEqual(GameColorPalette.ButtonFaceColor, abandon.face.color, "pointer exit still restores the rest face colour");
+		Assert.AreEqual(restLift, faceRect.offsetMin, "pointer exit still returns the face to the rest lift");
+	}
+
+	[Test]
+	public void Abandon_RepeatedEnabledSetDisabledKeepsHoverPose()
+	{
+		_menu.Open();
+		ResultPillButton abandon = _menu.AbandonButton;
+		RectTransform faceRect = (RectTransform)abandon.face.transform;
+		Color hoverColor = Color.Lerp(GameColorPalette.ButtonFaceColor, Color.white, 0.18f);
+		var hoverLift = new Vector2(-5f, 5f);
+
+		abandon.HandleHover(true);
+		RequireLiftTween(abandon).Complete();
+
+		// Re-sending the state the pill already has must be a no-op, mirroring PhysButton.SetDisabled;
+		// only a real disabled<->enabled edge may change the visuals.
+		abandon.SetDisabled(false);
+
+		Assert.IsFalse(abandon.IsDisabled);
+		Assert.AreEqual(hoverColor, abandon.face.color, "a redundant enabled sync must not reset the hover lighten");
+		Assert.AreEqual(hoverLift, faceRect.offsetMin, "a redundant enabled sync must not snap the hover lift back to rest");
+
+		// The guard must not swallow real transitions: disable, then re-enable back to the rest pose.
+		abandon.SetDisabled(true);
+		Assert.IsTrue(abandon.IsDisabled);
+		Assert.AreEqual(GameColorPalette.CardFaceDimColor, abandon.face.color, "a real disable still applies the flat dim look");
+
+		abandon.SetDisabled(false);
+		Assert.IsFalse(abandon.IsDisabled);
+		Assert.AreEqual(GameColorPalette.ButtonFaceColor, abandon.face.color, "a real re-enable still restores the enabled rest face");
+		Assert.AreEqual(new Vector2(-3f, 3f), faceRect.offsetMin, "a real re-enable still restores the enabled rest pose");
+	}
+
 	[Test]
 	public void Abandon_IsDisabledWithoutAnActiveRun()
 	{
@@ -323,9 +400,7 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		// and the confirmation must never open. EditMode pumps no Update, so the per-frame
 		// availability sync is invoked by hand (same reason EnterShop0 uses reflection).
 		Object.DestroyImmediate(Phase.gameObject);
-		typeof(PauseMenu)
-			.GetMethod("SyncAbandonAvailability", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-			.Invoke(_menu, null);
+		InvokeAbandonAvailabilitySync(_menu);
 		_menu.Open();
 
 		Assert.IsTrue(_menu.AbandonButton.IsDisabled);

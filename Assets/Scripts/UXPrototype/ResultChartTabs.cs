@@ -153,6 +153,10 @@ public class ResultPillButton
 	/// </summary>
 	public void SetDisabled(bool disabled)
 	{
+		// Same-state calls must be no-ops: callers such as PauseMenu re-sync live availability
+		// every frame, and re-running the enabled branch below would reset the hover colour and
+		// kill the hover lift tween (VISUAL-FIX(2026-12-20), PauseMenu.SyncAbandonAvailability).
+		if (_disabled == disabled) return;
 		_disabled = disabled;
 		if (button != null) button.interactable = !disabled;
 		if (disabled)
