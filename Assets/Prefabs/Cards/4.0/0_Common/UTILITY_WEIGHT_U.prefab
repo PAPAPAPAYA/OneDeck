@@ -50,7 +50,7 @@ MonoBehaviour:
   cardDesc: "\u88AB\u52A8: \u4E0D\u5360\u7528\u5361\u4F4D, \u2726\u2726\u5361\u7684\u51FA\u8D27\u6743\u91CD
     <b>\xD72</b> "
   rarity: 0
-  shopRollWeightMultiplier: 1
+  shopRollWeightMultiplier: 0.6
   ownerCardFaceSprite: {fileID: 21300000, guid: b39cc97c414f405ca1dbf4c3d5750703, type: 3}
   opponentCardFaceSprite: {fileID: 21300000, guid: 5be010cd114241dba2444fcb426991ce, type: 3}
   physicalDeckCard: 1
