@@ -218,6 +218,17 @@ public class CombatArrangementCycleDetector : MonoBehaviour
 			cm != null ? cm.playerDeck : null, cm != null ? cm.enemyDeck : null,
 			ghost != null ? ghost.deckId : 0,
 			cycles, period, roundStarved);
+		if (PlayModeTrace.IsActive)
+		{
+			PlayModeTrace.Anomaly("arrangement-cycle", null,
+				"hash=" + RngDigest.ToHex(hash)
+				+ " cycles=" + cycles
+				+ " period=" + period
+				+ " revealsThisRound=" + _revealsThisRound
+				+ " roundStartPool=" + _roundStartPoolSize
+				+ " starved=" + (roundStarved ? "true" : "false")
+				+ " tripCount=" + TripCount);
+		}
 		TestManager.Log("[CombatArrangementCycleDetector] Arrangement cycle tripped: " + cycles
 			+ "-cycle period-" + period + " run of arrangement " + RngDigest.ToHex(hash)
 			+ " within one round (revealsThisRound=" + _revealsThisRound

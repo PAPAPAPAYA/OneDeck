@@ -55,6 +55,7 @@ public static class Rng
 		// Meta reseeds explicitly per run END (InitMeta); drop the old stream so a new run never
 		// continues it.
 		_channels[(int)RngChannel.Meta] = null;
+		PlayModeTrace.RunSeedChanged(RunSeed);
 	}
 
 	/// <summary>

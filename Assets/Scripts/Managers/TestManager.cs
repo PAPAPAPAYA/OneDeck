@@ -164,6 +164,15 @@ namespace DefaultNamespace.Managers
 			ParseCommandLineSeed();
 			ResolveReferences();
 			ApplyTestToggles();
+			PlayModeTrace.TestSettings(this);
+		}
+
+		[ContextMenu("Apply Meta Test Profile Now (Play Mode)")]
+		private void ApplyMetaTestProfileNow()
+		{
+			if (!Application.isPlaying) return;
+			if (metaTestProfile == MetaTestProfile.Off) MetaTestSandbox.Restore(this);
+			else MetaTestSandbox.TryApply(metaTestProfile, metaTestQueueUnlockReveals, this);
 		}
 
 		/// <summary>

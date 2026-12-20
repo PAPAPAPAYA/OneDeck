@@ -339,6 +339,12 @@ public class CombatManager : MonoBehaviour
 		int combatSeed = overrideSeed != 0 ? overrideSeed : Rng.ComputeCombatSeed(sessionNum);
 		lastCombatSeed = combatSeed;
 		Rng.InitCombat(combatSeed);
+		PlayModeTrace.CombatStarted(sessionNum, combatSeed, overrideSeed != 0,
+			playerDeck != null ? playerDeck.name : null,
+			playerDeck != null && playerDeck.deck != null ? playerDeck.deck.Count : 0,
+			enemyDeck != null ? enemyDeck.name : null,
+			enemyDeck != null && enemyDeck.deck != null ? enemyDeck.deck.Count : 0,
+			Rng.RunSeed);
 		DeterminismTracker.BeginCombat(combatSeed, sessionNum,
 			playerDeck != null ? playerDeck.name : "null",
 			enemyDeck != null ? enemyDeck.name : "null");
@@ -1098,6 +1104,16 @@ public class CombatManager : MonoBehaviour
 		CombatBudgetGuard.Me?.NotifyReveal(cardsRevealedThisRound, totalCardsRevealed, combinedDeckZone.Count, roundNumRef.value);
 
 		RunRecorder.OnCombatCardRevealed(cardRevealed);
+		PlayModeTrace.Reveal(
+			cardRevealed.gameObject.name,
+			cardRevealed.gameObject.GetInstanceID(),
+			cardRevealed.cardTypeID,
+			cardRevealed.myStatusRef == ownerPlayerStatusRef,
+			cardRevealed.myStatusRef == enemyPlayerStatusRef,
+			roundNumRef.value,
+			cardsRevealedThisRound,
+			totalCardsRevealed,
+			combinedDeckZone.Count);
 
 	}
 
@@ -1312,6 +1328,7 @@ public class CombatManager : MonoBehaviour
 	{
 		if (GamePause.GameplayBlocked) return;
 		if (combatFinished.value) return;
+		PlayModeTrace.ForceConclude(reason);
 		TestManager.Log("[CombatManager] FORCE CONCLUDE COMBAT: " + reason);
 		EffectChainManager.Me.CloseOpenedChain();
 		EffectChainManager.Me.ResetGenerationGuards();
@@ -1361,6 +1378,7 @@ public class CombatManager : MonoBehaviour
 		}
 
 		combatFinished.value = true;
+		PlayModeTrace.CombatFinished(forced, roundNumRef != null ? roundNumRef.value : -1, totalCardsRevealed);
 		// Draw plan Step 1f: the settled line pairs the FORCE CONCLUDE COMBAT request line, so
 		// logs stop over-counting trips that were swallowed by the animation/click gates.
 		if (forced) TestManager.Log("[CombatManager] FORCE CONCLUDE COMBAT settled");

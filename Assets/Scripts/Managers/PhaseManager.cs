@@ -829,6 +829,7 @@ public class PhaseManager : MonoBehaviour
 		RunRecorder.OnCombatStart();
 		InvokeEnterCombatPhaseEvent();
 		currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Combat;
+		PlayModeTrace.PhaseEntered(EnumStorage.GamePhase.Combat, sessionNum != null ? sessionNum.value : -1);
 		// Async-PvP: deck snapshots enqueue in the event above (the shop-exit flush at
 		// ExitingShopPhase runs earlier); flush here so deferred + current decks leave
 		// at this shop exit instead of waiting for the next flush trigger.
@@ -854,7 +855,9 @@ public class PhaseManager : MonoBehaviour
 		if (_statsPanel != null && PhaseTransitionDriver.Available)
 			_advanceButton = _statsPanel.BuildAdvanceButton(resultStatsPanelLayoutV2, _isRunEnded, RequestAdvanceFromResult);
 
+		PlayModeTrace.CombatResult(_lastCombatOutcome, _resultText);
 		currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Result;
+		PlayModeTrace.PhaseEntered(EnumStorage.GamePhase.Result, sessionNum != null ? sessionNum.value : -1);
 	}
 
 	private void ExitingResultPhase()
@@ -996,6 +999,7 @@ public class PhaseManager : MonoBehaviour
 		UsernameRegistrationPanel.RaiseIfNeeded();
 		
 		currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Shop;
+		PlayModeTrace.PhaseEntered(EnumStorage.GamePhase.Shop, sessionNum != null ? sessionNum.value : -1);
 	}
 
 	public void ExitingShopPhase()

@@ -23,7 +23,10 @@ class TestManagerLogSilencer
 
 	private static ScriptableObject _jobDataHolder;
 	private static FieldInfo _testRunsField;
+	private static FieldInfo _testProgressField;
+	private static FieldInfo _currentTestField;
 	private static bool _loggedSilenceThisRun;
+	private static bool _testNameReflectionUnavailable;
 
 	static TestManagerLogSilencer()
 	{
@@ -39,6 +42,7 @@ class TestManagerLogSilencer
 			if (TestManager.TestRunSilence)
 			{
 				TestManager.TestRunSilence = false;
+				PlayModeTrace.SetTestName(string.Empty);
 				Debug.Log("[TestManagerLogSilencer] Test run ended; TestManager.TestRunSilence released.");
 			}
 			_loggedSilenceThisRun = false;
@@ -46,6 +50,7 @@ class TestManagerLogSilencer
 		}
 
 		TestManager.TestRunSilence = true;
+		if (Application.isPlaying) PlayModeTrace.SetTestName(GetActiveTestName());
 		if (!_loggedSilenceThisRun)
 		{
 			_loggedSilenceThisRun = true;
@@ -79,5 +84,44 @@ class TestManagerLogSilencer
 
 		var runs = _testRunsField.GetValue(_jobDataHolder) as System.Collections.ICollection;
 		return runs != null ? runs.Count : 0;
+	}
+
+	private static string GetActiveTestName()
+	{
+		if (_testNameReflectionUnavailable || _jobDataHolder == null || _testRunsField == null) return string.Empty;
+		try
+		{
+			var runs = _testRunsField.GetValue(_jobDataHolder) as System.Collections.IList;
+			if (runs == null || runs.Count == 0) return string.Empty;
+			object run = runs[runs.Count - 1];
+			if (run == null) return string.Empty;
+			if (_testProgressField == null)
+			{
+				_testProgressField = run.GetType().GetField("testProgress", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+				if (_testProgressField == null)
+				{
+					_testNameReflectionUnavailable = true;
+					return string.Empty;
+				}
+			}
+			object progress = _testProgressField.GetValue(run);
+			if (progress == null) return string.Empty;
+			if (_currentTestField == null)
+			{
+				_currentTestField = progress.GetType().GetField("CurrentTest", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+				if (_currentTestField == null)
+				{
+					_testNameReflectionUnavailable = true;
+					return string.Empty;
+				}
+			}
+			return _currentTestField.GetValue(progress) as string ?? string.Empty;
+		}
+		catch
+		{
+			// Test-framework internals are optional context; never let a rename break run handling.
+			_testNameReflectionUnavailable = true;
+			return string.Empty;
+		}
 	}
 }

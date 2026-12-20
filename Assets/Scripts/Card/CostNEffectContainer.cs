@@ -1,5 +1,6 @@
 using System;
 using DefaultNamespace;
+using DefaultNamespace.Managers;
 using DefaultNamespace.SOScripts;
 using UnityEditor;
 using UnityEngine;
@@ -78,6 +79,8 @@ public class CostNEffectContainer : MonoBehaviour
 		if (_costNotMetFlag > 0)
 		{
 			var result = new CostCheckResult(false);
+			PlayModeTrace.EffectSkipped(_myCardScript != null ? _myCardScript.gameObject : null, gameObject, "cost", -1,
+				EffectChainManager.Me != null ? EffectChainManager.Me.chainDepth : -1);
 
 			// VISUAL-FIX(2026-06-07): Capture shake animation into the effect recorder system
 			// so it plays in sequence with other effects (e.g. cost-fail shake before the next
@@ -108,7 +111,7 @@ public class CostNEffectContainer : MonoBehaviour
 
 		if (EffectChainManager.Me.lastEffectObject == gameObject)
 		{
-
+			PlayModeTrace.EffectSkipped(_myCardScript != null ? _myCardScript.gameObject : null, gameObject, "consecutive-self", -1, EffectChainManager.Me.chainDepth);
 			return CostCheckResult.Success(); // prevent effect invoking self
 		}
 		EffectChainManager.Me.CheckShouldIStartANewChain(_myCardScript.gameObject, gameObject);

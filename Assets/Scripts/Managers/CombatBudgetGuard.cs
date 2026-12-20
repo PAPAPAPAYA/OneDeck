@@ -158,6 +158,19 @@ public class CombatBudgetGuard : MonoBehaviour
 				currentRound, totalCardsRevealed, poolSize, PeakCascadeDepth);
 			TestManager.Log("[CombatBudgetGuard] Global budget cap hit (totalReveals=" + totalCardsRevealed + "/" + maxTotalReveals
 				+ ", round=" + currentRound + "/" + maxRounds + ") -> force conclude requested");
+			if (PlayModeTrace.IsActive)
+			{
+				PlayModeTrace.Anomaly("budget-global-cap", Conclusion.DescribeReason(),
+					"kind=" + Conclusion.kind
+					+ " round=" + Conclusion.round
+					+ " totalReveals=" + Conclusion.totalReveals
+					+ " poolSize=" + Conclusion.poolSize
+					+ " peakCascadeDepth=" + Conclusion.peakCascadeDepth
+					+ " roundReveals=" + cardsRevealedThisRound
+					+ " maxRevealsPerRound=" + maxRevealsPerRound
+					+ " maxTotalReveals=" + maxTotalReveals
+					+ " maxRounds=" + maxRounds);
+			}
 			if (Application.isPlaying && CombatManager.Me != null)
 			{
 				CombatManager.Me.ForceConcludeCombat("[CombatBudgetGuard] " + Conclusion.DescribeReason());
@@ -170,6 +183,15 @@ public class CombatBudgetGuard : MonoBehaviour
 			RoundForceClearActive = true;
 			TestManager.Log("[CombatBudgetGuard] Per-round reveal cap hit (" + cardsRevealedThisRound + " >= " + maxRevealsPerRound
 				+ "): skipping reveal effects for the rest of the round (Start Card shuffle still fires)");
+			if (PlayModeTrace.IsActive)
+			{
+				PlayModeTrace.Anomaly("budget-round-cap", null,
+					"round=" + currentRound
+					+ " roundReveals=" + cardsRevealedThisRound
+					+ " max=" + maxRevealsPerRound
+					+ " totalReveals=" + totalCardsRevealed
+					+ " poolSize=" + poolSize);
+			}
 			DrainChains();
 		}
 	}

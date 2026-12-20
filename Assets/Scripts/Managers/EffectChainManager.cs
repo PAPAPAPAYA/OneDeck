@@ -186,6 +186,15 @@ public class EffectChainManager : MonoBehaviour
 		// Diagnosability: log the gate values so a silently blocked invocation (no exception,
 		// no effect) can be attributed to invokedTimes / openChains / chainDepth.
 		TestManager.Log("[EffectChainManager] EffectCanBeInvoked effectID=[" + effectID + "] invokedTimes=" + invokedTimes + " openChains=" + openedEffectRecorders.Count + " chainDepth=" + chainDepth + " canInvoke=" + canInvoke);
+		if (PlayModeTrace.IsActive)
+		{
+			string reason = canInvoke ? null
+				: invokedTimes > 0 ? "loop-guard"
+				: openedEffectRecorders.Count == 0 ? "no-open-chain"
+				: "depth-limit";
+			PlayModeTrace.EffectTrigger(myCard, myEffect, effectID, canInvoke, reason, currentRec.chainID,
+				canInvoke ? chainDepth + 1 : chainDepth, openedEffectRecorders.Count);
+		}
 
 		if (invokedTimes > 0 || openedEffectRecorders.Count == 0)
 		{
@@ -194,6 +203,7 @@ public class EffectChainManager : MonoBehaviour
 
 		if (chainDepth > ChainDepthLimit)
 		{
+			PlayModeTrace.Anomaly("effect-depth-limit", null, "depth=" + chainDepth + " limit=" + ChainDepthLimit);
 			TestManager.LogError("[EffectChainManager] ERROR: chain depth reached limit");
 			return false;
 		}
