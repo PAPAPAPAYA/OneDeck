@@ -578,4 +578,59 @@ public class ShopSettleModeTests
 		Assert.Less(wide.xMin, scrolled.xMin, "the full wider viewport is covered");
 		Assert.AreEqual(scrolled.yMin, wide.yMin, 0.001f, "aspect does not change the vertical bounds");
 	}
+
+	[Test]
+	public void AddSortingOrder_RaisesEveryRenderer_IncludingInactiveBranches_PreservingRelativeOrder()
+	{
+		GameObject root = new GameObject("ShopWorldWidgetsAddSortingOrderTest");
+		try
+		{
+			SpriteRenderer back = root.AddComponent<SpriteRenderer>();
+			back.sortingOrder = 0;
+			GameObject glyph = new GameObject("Glyph");
+			glyph.transform.SetParent(root.transform, false);
+			MeshRenderer glyphRenderer = glyph.AddComponent<MeshRenderer>();
+			glyphRenderer.sortingOrder = 3;
+			GameObject face = new GameObject("InactiveFace");
+			face.transform.SetParent(root.transform, false);
+			SpriteRenderer faceBack = face.AddComponent<SpriteRenderer>();
+			faceBack.sortingOrder = -2;
+			GameObject faceText = new GameObject("FaceText");
+			faceText.transform.SetParent(face.transform, false);
+			MeshRenderer faceTextRenderer = faceText.AddComponent<MeshRenderer>();
+			faceTextRenderer.sortingOrder = 1;
+			face.SetActive(false);
+
+			ShopWorldWidgets.AddSortingOrder(root, 50);
+
+			Assert.AreEqual(50, back.sortingOrder, "the root renderer clears the chrome at sortingOrder 0");
+			Assert.AreEqual(53, glyphRenderer.sortingOrder);
+			Assert.AreEqual(48, faceBack.sortingOrder, "inactive branches are raised before their first flip");
+			Assert.AreEqual(51, faceTextRenderer.sortingOrder);
+			Assert.AreEqual(3, glyphRenderer.sortingOrder - back.sortingOrder, "relative depth inside the widget is untouched");
+			Assert.AreEqual(3, faceTextRenderer.sortingOrder - faceBack.sortingOrder);
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(root);
+		}
+	}
+
+	[Test]
+	public void AddSortingOrder_ZeroIsNoOp_AndNullRootIsIgnored()
+	{
+		Assert.DoesNotThrow(() => ShopWorldWidgets.AddSortingOrder(null, 50));
+		GameObject root = new GameObject("ShopWorldWidgetsAddSortingOrderNoopTest");
+		try
+		{
+			SpriteRenderer renderer = root.AddComponent<SpriteRenderer>();
+			renderer.sortingOrder = 7;
+			ShopWorldWidgets.AddSortingOrder(root, 0);
+			Assert.AreEqual(7, renderer.sortingOrder);
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(root);
+		}
+	}
 }

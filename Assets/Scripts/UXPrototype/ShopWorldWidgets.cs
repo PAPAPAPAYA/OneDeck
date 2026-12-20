@@ -36,6 +36,19 @@ public static class ShopWorldWidgets
 	}
 
 	/// <summary>
+	/// Adds the same sortingOrder step to every Renderer under root, inactive ones included.
+	/// World previews use this to outrank the authored shop chrome (root at z -98, sortingOrder
+	/// 0): a uniform step beats the camera-distance sort without disturbing the subtree's own
+	/// depth layering. 0 is a no-op.
+	/// </summary>
+	public static void AddSortingOrder(GameObject root, int step)
+	{
+		if (root == null || step == 0) return;
+		foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+			renderer.sortingOrder += step;
+	}
+
+	/// <summary>
 	/// World TMP label. The header callers pass a left/right pivot so the rect grows away
 	/// from its anchor; buttons/chips pass center.
 	/// </summary>

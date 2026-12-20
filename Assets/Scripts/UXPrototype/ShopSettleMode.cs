@@ -1258,6 +1258,19 @@ public class ShopSettleMode : MonoBehaviour
 		if (dropReference) _dim = null;
 	}
 
+	// VISUAL-FIX(2026-12-20): the settle reveal spread drew UNDER the shop chrome band.
+	//   Cause:    spread cards/tiles sit at SpreadZ (-0.4) with sortingOrder 0; the authored
+	//             chrome root is at z -98 and wins the camera-distance sort of the Default layer.
+	//             The shop enlarge preview already avoids this (CardPhysObjScript.SetEnlargedSorting),
+	//             but neither settle spawn path raised its renderers.
+	//   Affects:  ShopSettleMode.SpawnCard / SpawnTile (whole spread lifetime, incl. FlySpreadAway);
+	//             ShopWorldWidgets.AddSortingOrder
+	//   Regress:  Play: claim a normal pack and a 升级 pack — every centered card/tile draws over
+	//             the top chrome (leave-shop button, HP, money, chips) and flips normally; the
+	//             reveal dim stays behind the chrome; next pack / new run leaves no residue;
+	//             the shelf enlarge preview still sorts above the chrome with its shadow behind.
+	//   Related:  VISUAL-FIX(2026-10-02) in CardPhysObjScript.SetEnlargedSorting;
+	//             ShopUXManager.enlargedSortingOrder (shared boost, 50)
 	private bool SpawnCard(string typeID, Vector3 slot, float spreadScale, Vector3 from, int index)
 	{
 		var ux = ShopUXManager.Instance;
@@ -1268,6 +1281,7 @@ public class ShopSettleMode : MonoBehaviour
 		_cards.Add(card);
 		var phys = card.GetComponent<CardPhysObjScript>();
 		if (phys == null) return false;
+		ShopWorldWidgets.AddSortingOrder(card, ux.enlargedSortingOrder);
 		phys.cardImRepresenting = script;
 		// Same desc path as the shop shelf (VISUAL-FIX 2026-06-30): raw <dmg> placeholders otherwise.
 		if (phys.cardDescPrint != null) phys.cardDescPrint.text = script.GetCardDescForDisplay();
@@ -1288,9 +1302,10 @@ public class ShopSettleMode : MonoBehaviour
 
 	private bool SpawnTile(string metaId, Vector3 slot, float spreadScale, int index)
 	{
+		var ux = ShopUXManager.Instance;
 		Sprite sprite = SpriteOf();
 		TMP_FontAsset font = FontOf();
-		if (sprite == null || font == null) return false;
+		if (ux == null || sprite == null || font == null) return false;
 		// Build the tile at the normal spread geometry, then scale the whole root to the
 		// enlarged-card rest size so labels and margins grow with its background.
 		float baseScale = Mathf.Max(0.0001f, _sz.x);
@@ -1325,6 +1340,8 @@ public class ShopSettleMode : MonoBehaviour
 			GameColorPalette.OwnerCardColor, new Vector3(0f, 0f, 0.02f), new Vector2(w, h));
 		GameObject face = MetaCardFace.Create(root.transform, request);
 		face.SetActive(false);
+		// Tiles have no CardPhysObjScript; raise the whole subtree here (inactive face included).
+		ShopWorldWidgets.AddSortingOrder(root, ux.enlargedSortingOrder);
 		var box = root.GetComponent<BoxCollider2D>();
 		box.size = new Vector2(w, h);
 		var flip = root.AddComponent<ShopSettleFlipCard>();
