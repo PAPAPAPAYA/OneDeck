@@ -13,11 +13,12 @@ using UnityEngine.UI;
 public class PauseMenu : MonoBehaviour
 {
 	public const int CanvasSortingOrder = 1000;
-	private const float PanelWidth = 760f;
-	private const float PanelHeight = 1040f;
-	private const float ConfirmWidth = 660f;
-	private const float ConfirmHeight = 480f;
-	private const float ContentInset = 80f;
+	private const float PanelWidth = 520f;
+	private const float PanelHeight = 500f;
+	private const float ConfirmWidth = 500f;
+	private const float ConfirmHeight = 300f;
+	private const float AbandonConfirmHeight = 220f;
+	private const float ContentInset = 44f;
 
 	private static readonly string[] SpeedLabels = { "0.5×", "1×", "1.5×", "2×" };
 
@@ -374,37 +375,36 @@ public class PauseMenu : MonoBehaviour
 		_mainPanelGroup = mainPanel.gameObject.AddComponent<CanvasGroup>();
 		AddPanelSurface(mainPanel);
 
-		CreateTopText(mainPanel, "Title", "暂停", 58f, FontStyles.Bold,
-			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 58f, 94f, ContentInset, ContentInset, 10f);
+		CreateTopText(mainPanel, "Title", "暂停", 36f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 20f, 48f, ContentInset, ContentInset, 8f);
 
-		_compendiumButton = CreatePill(mainPanel, "图鉴", ContentInset, 198f, 600f, 96f, 32f, FontStyles.Bold, OpenCompendium);
+		_compendiumButton = CreatePill(mainPanel, "图鉴", ContentInset, 80f, 432f, 56f, 24f, FontStyles.Bold, OpenCompendium);
 
-		CreateTopText(mainPanel, "SpeedLabel", "动画速度", 28f, FontStyles.Bold,
-			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Left, 342f, 40f, ContentInset, ContentInset);
-		_speedValueText = CreateTopText(mainPanel, "SpeedValue", SpeedLabels[GamePause.AnimationSpeedIndex], 28f,
-			FontStyles.Bold, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Right, 342f, 40f,
+		CreateTopText(mainPanel, "SpeedLabel", "动画速度", 21f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Left, 151f, 30f, ContentInset, ContentInset);
+		_speedValueText = CreateTopText(mainPanel, "SpeedValue", SpeedLabels[GamePause.AnimationSpeedIndex], 21f,
+			FontStyles.Bold, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Right, 151f, 30f,
 			ContentInset, ContentInset);
 
-		_speedSlider = CreateSpeedSlider(mainPanel, ContentInset, 394f, 600f, 64f);
+		_speedSlider = CreateSpeedSlider(mainPanel, ContentInset, 184f, 432f, 38f);
 		CreateSpeedTicks(mainPanel);
 
-		_resumeButton = CreatePill(mainPanel, "返回", ContentInset, 536f, 600f, 104f, 34f, FontStyles.Bold, Resume);
+		_resumeButton = CreatePill(mainPanel, "返回", ContentInset, 259f, 432f, 64f, 26f, FontStyles.Bold, Resume);
 
 		RectTransform divider = MakeRect("Divider", mainPanel);
-		SetTopBand(divider, 694f, 2f, 100f, 100f);
+		SetTopBand(divider, 339f, 2f, 74f, 74f);
 		var dividerImage = divider.gameObject.AddComponent<Image>();
 		Color dividerColor = GameColorPalette.CardTextSoftColor;
 		dividerColor.a = 0.35f;
 		dividerImage.color = dividerColor;
 		dividerImage.raycastTarget = false;
 
-		_abandonButton = CreatePill(mainPanel, "放弃本局", ContentInset, 728f, 600f, 88f, 28f, FontStyles.Normal, OpenAbandonConfirmation);
+		_abandonButton = CreatePill(mainPanel, "放弃本局", ContentInset, 356f, 432f, 54f, 22f, FontStyles.Normal, OpenAbandonConfirmation);
 		SyncAbandonAvailability();
-		_exitButton = CreatePill(mainPanel, "退出游戏", ContentInset, 838f, 600f, 88f, 28f, FontStyles.Normal, OpenExitConfirmation);
+		_exitButton = CreatePill(mainPanel, "退出游戏", ContentInset, 421f, 432f, 54f, 22f, FontStyles.Normal, OpenExitConfirmation);
 
 		BuildConfirmation(overlayRect);
 		BuildAbandonConfirmation(overlayRect);
-		_compendiumPage = CompendiumPage.Create(overlayRect, ResolveCompendiumPool(), CloseCompendium);
 		_overlay.SetActive(false);
 	}
 
@@ -418,12 +418,12 @@ public class PauseMenu : MonoBehaviour
 
 		RectTransform confirmPanel = CreateCenteredRect("ConfirmPanel", confirmRoot, ConfirmWidth, ConfirmHeight);
 		AddPanelSurface(confirmPanel);
-		CreateTopText(confirmPanel, "ConfirmTitle", "退出游戏", 38f, FontStyles.Bold,
-			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 46f, 64f, 40f, 40f, 4f);
-		CreateTopText(confirmPanel, "ConfirmMessage", "确定现在退出游戏吗?", 28f, FontStyles.Normal,
-			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 132f, 56f, 32f, 32f);
-		_cancelExitButton = CreatePill(confirmPanel, "取消", 62f, 294f, 256f, 88f, 28f, FontStyles.Normal, CancelExitConfirmation);
-		_confirmExitButton = CreatePill(confirmPanel, "退出游戏", 342f, 294f, 256f, 88f, 28f, FontStyles.Normal, ConfirmExit);
+		CreateTopText(confirmPanel, "ConfirmTitle", "退出游戏", 30f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 26f, 46f, 36f, 36f, 2f);
+		CreateTopText(confirmPanel, "ConfirmMessage", "确定现在退出游戏吗?", 22f, FontStyles.Normal,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 86f, 42f, 36f, 36f);
+		_cancelExitButton = CreatePill(confirmPanel, "取消", 40f, 198f, 200f, 62f, 23f, FontStyles.Normal, CancelExitConfirmation);
+		_confirmExitButton = CreatePill(confirmPanel, "退出游戏", 260f, 198f, 200f, 62f, 23f, FontStyles.Normal, ConfirmExit);
 		_confirmOverlay.SetActive(false);
 	}
 
@@ -439,19 +439,12 @@ public class PauseMenu : MonoBehaviour
 		var confirmDim = CreateImage("AbandonDim", confirmRoot, GameColorPalette.SettleDimColor, true);
 		FillParent((RectTransform)confirmDim.transform);
 
-		RectTransform confirmPanel = CreateCenteredRect("AbandonPanel", confirmRoot, ConfirmWidth, ConfirmHeight);
+		RectTransform confirmPanel = CreateCenteredRect("AbandonPanel", confirmRoot, ConfirmWidth, AbandonConfirmHeight);
 		AddPanelSurface(confirmPanel);
-		CreateTopText(confirmPanel, "AbandonTitle", "放弃本局?", 38f, FontStyles.Bold,
-			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 46f, 64f, 40f, 40f, 4f);
-		TextMeshProUGUI message = CreateTopText(confirmPanel, "AbandonMessage",
-			"将按已完成的战斗结算经验和卡包.未完成的战斗不计成绩;本局不会计入已完成局数,也不推进按局数解锁的分段和卡池.放弃后直接进入本局结算.",
-			24f, FontStyles.Normal, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 128f, 158f, 44f, 44f);
-		// The ruling copy is multi-line - the shared ConfigureText pins NoWrap for the one-line
-		// labels, so re-enable wrapping for this band only.
-		message.textWrappingMode = TextWrappingModes.Normal;
-		message.overflowMode = TextOverflowModes.Truncate;
-		_cancelAbandonButton = CreatePill(confirmPanel, "取消", 62f, 294f, 256f, 88f, 28f, FontStyles.Normal, CancelAbandonConfirmation);
-		_confirmAbandonButton = CreatePill(confirmPanel, "放弃本局", 342f, 294f, 256f, 88f, 28f, FontStyles.Normal, ConfirmAbandon);
+		CreateTopText(confirmPanel, "AbandonTitle", "放弃本局?", 30f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 26f, 46f, 36f, 36f, 2f);
+		_cancelAbandonButton = CreatePill(confirmPanel, "取消", 40f, 128f, 200f, 62f, 23f, FontStyles.Normal, CancelAbandonConfirmation);
+		_confirmAbandonButton = CreatePill(confirmPanel, "放弃本局", 260f, 128f, 200f, 62f, 23f, FontStyles.Normal, ConfirmAbandon);
 		_abandonConfirmOverlay.SetActive(false);
 	}
 
@@ -495,7 +488,7 @@ public class PauseMenu : MonoBehaviour
 
 		RectTransform track = MakeRect("Track", root);
 		track.anchorMin = track.anchorMax = new Vector2(0.5f, 0.5f);
-		track.sizeDelta = new Vector2(width, 22f);
+		track.sizeDelta = new Vector2(width, 12f);
 		track.anchoredPosition = Vector2.zero;
 		var trackImage = track.gameObject.AddComponent<Image>();
 		trackImage.color = GameColorPalette.SlotRecessColor;
@@ -505,7 +498,7 @@ public class PauseMenu : MonoBehaviour
 		RectTransform fillArea = MakeRect("Fill Area", root);
 		fillArea.anchorMin = new Vector2(0f, 0.5f);
 		fillArea.anchorMax = new Vector2(1f, 0.5f);
-		fillArea.sizeDelta = new Vector2(0f, 22f);
+		fillArea.sizeDelta = new Vector2(0f, 12f);
 		fillArea.anchoredPosition = Vector2.zero;
 		RectTransform fill = MakeRect("Fill", fillArea);
 		fill.anchorMin = Vector2.zero;
@@ -521,14 +514,15 @@ public class PauseMenu : MonoBehaviour
 		slider.fillRect = fill;
 
 		RectTransform handleArea = MakeRect("Handle Slide Area", root);
-		FillParent(handleArea);
-		handleArea.sizeDelta = new Vector2(0f, 48f);
+		handleArea.anchorMin = new Vector2(0f, 0.5f);
+		handleArea.anchorMax = new Vector2(1f, 0.5f);
+		handleArea.sizeDelta = new Vector2(0f, 32f);
 		handleArea.anchoredPosition = Vector2.zero;
 		RectTransform handle = MakeRect("Handle", handleArea);
 		handle.anchorMin = new Vector2(0.5f, 0f);
 		handle.anchorMax = new Vector2(0.5f, 1f);
 		handle.pivot = new Vector2(0.5f, 0.5f);
-		handle.sizeDelta = new Vector2(48f, 0f);
+		handle.sizeDelta = new Vector2(24f, 0f);
 		handle.anchoredPosition = Vector2.zero;
 		var handleImage = handle.gameObject.AddComponent<Image>();
 		handleImage.color = GameColorPalette.ButtonFaceColor;
@@ -545,7 +539,7 @@ public class PauseMenu : MonoBehaviour
 	private void CreateSpeedTicks(Transform parent)
 	{
 		RectTransform row = MakeRect("SpeedTicks", parent);
-		SetTopBand(row, 468f, 32f, ContentInset, ContentInset);
+		SetTopBand(row, 223f, 26f, ContentInset, ContentInset);
 		for (int i = 0; i < SpeedLabels.Length; i++)
 		{
 			RectTransform cell = MakeRect("Tick_" + i, row);
@@ -553,10 +547,10 @@ public class PauseMenu : MonoBehaviour
 			cell.anchorMin = new Vector2(fraction, 0f);
 			cell.anchorMax = new Vector2(fraction, 1f);
 			cell.pivot = new Vector2(0.5f, 0.5f);
-			cell.sizeDelta = new Vector2(110f, 0f);
+			cell.sizeDelta = new Vector2(88f, 0f);
 			cell.anchoredPosition = Vector2.zero;
 			var text = cell.gameObject.AddComponent<TextMeshProUGUI>();
-			ConfigureText(text, SpeedLabels[i], 22f, FontStyles.Normal,
+			ConfigureText(text, SpeedLabels[i], 18f, FontStyles.Normal,
 				GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center);
 			_speedTickLabels.Add(text);
 		}

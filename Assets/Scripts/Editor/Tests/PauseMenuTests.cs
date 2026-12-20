@@ -91,6 +91,70 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		Assert.IsTrue(_menu.CompendiumButton.shadow.raycastTarget);
 	}
 
+	private static void AssertInside(RectTransform root, RectTransform child, string what)
+	{
+		Bounds bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(root, child);
+		Rect rect = root.rect;
+		Assert.GreaterOrEqual(bounds.min.x, rect.xMin - 0.5f, what + " overflows the left edge");
+		Assert.LessOrEqual(bounds.max.x, rect.xMax + 0.5f, what + " overflows the right edge");
+		Assert.GreaterOrEqual(bounds.min.y, rect.yMin - 0.5f, what + " overflows the bottom edge");
+		Assert.LessOrEqual(bounds.max.y, rect.yMax + 0.5f, what + " overflows the top edge");
+	}
+
+	[Test]
+	public void MainPanel_IsCompactAndKeepsEveryControlInsideItsBounds()
+	{
+		_menu.Open();
+		Canvas.ForceUpdateCanvases();
+		RectTransform panel = (RectTransform)_menu.OverlayRect.Find("MainPanel");
+
+		// 16:9 Game view (750x422) gives a 1080x607.68 canvas: 520x500 is about two thirds
+		// of the width and four fifths of the height, including the shadow. The old 760x1040
+		// panel exceeded the canvas height and clipped both ends.
+		Assert.AreEqual(520f, panel.rect.width, 0.01f);
+		Assert.AreEqual(500f, panel.rect.height, 0.01f);
+		Assert.LessOrEqual(panel.rect.height, 520f);
+
+		ResultPillButton[] pills =
+		{
+			_menu.CompendiumButton, _menu.ResumeButton, _menu.AbandonButton, _menu.ExitButton
+		};
+		foreach (ResultPillButton pill in pills)
+		{
+			AssertInside(panel, (RectTransform)pill.root.transform, pill.label.text);
+		}
+		AssertInside(panel, (RectTransform)_menu.AnimationSpeedSlider.transform, "animation speed slider");
+		RectTransform handle = (RectTransform)_menu.AnimationSpeedSlider.handleRect;
+		RectTransform sliderRect = (RectTransform)_menu.AnimationSpeedSlider.transform;
+		Assert.LessOrEqual(handle.rect.width, 30f);
+		Assert.LessOrEqual(handle.rect.height, 36f);
+		Assert.Less(handle.rect.height, sliderRect.rect.height,
+			"the grabber must stay inside the compact slider band");
+	}
+
+	[Test]
+	public void ConfirmationDialogs_FitInsideCompactBounds()
+	{
+		_menu.Open();
+		_menu.OpenExitConfirmation();
+		RectTransform exitPanel = (RectTransform)_menu.ConfirmOverlay.transform.Find("ConfirmPanel");
+		Assert.AreEqual(500f, exitPanel.rect.width, 0.01f);
+		Assert.AreEqual(300f, exitPanel.rect.height, 0.01f);
+		AssertInside(exitPanel, (RectTransform)_menu.CancelExitButton.root.transform, "cancel exit");
+		AssertInside(exitPanel, (RectTransform)_menu.ConfirmExitButton.root.transform, "confirm exit");
+
+		_menu.CancelExitConfirmation();
+		_menu.OpenAbandonConfirmation();
+		RectTransform abandonPanel = (RectTransform)_menu.AbandonConfirmOverlay.transform.Find("AbandonPanel");
+		Assert.AreEqual(500f, abandonPanel.rect.width, 0.01f);
+		Assert.AreEqual(220f, abandonPanel.rect.height, 0.01f);
+		Assert.IsNotNull(abandonPanel.Find("AbandonTitle"));
+		Assert.IsNull(abandonPanel.Find("AbandonMessage"),
+			"the abandon confirmation is title plus buttons only");
+		AssertInside(abandonPanel, (RectTransform)_menu.CancelAbandonButton.root.transform, "cancel abandon");
+		AssertInside(abandonPanel, (RectTransform)_menu.ConfirmAbandonButton.root.transform, "confirm abandon");
+	}
+
 	[Test]
 	public void ResumeButton_ClosesPauseAndHidesOverlay()
 	{
