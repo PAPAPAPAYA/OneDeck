@@ -105,7 +105,17 @@ public class CompendiumTests
 		Assert.AreEqual(32, entries.Count(e => e.Rarity == EnumStorage.Rarity.Common));
 		Assert.AreEqual(56, entries.Count(e => e.Rarity == EnumStorage.Rarity.Uncommon));
 		Assert.AreEqual(25, entries.Count(e => e.Rarity == EnumStorage.Rarity.Rare));
-		Assert.AreEqual(32, entries.Count(e => e.IsUnlocked), "Only default-open Commons are unlocked at zero meta progress.");
+		Assert.AreEqual(30, entries.Count(e => e.IsUnlocked),
+			"Default-open = the 30 Commons whose stable target group is live at zero meta progress.");
+		Assert.AreEqual(2, entries.Count(e => e.IsPending && e.Rarity == EnumStorage.Rarity.Common),
+			"Only the two Common utility cards that name a dormant Uncommon target group are pending.");
+		Assert.AreEqual(7, entries.Count(e => e.IsPending),
+			"At zero meta progress every target-dependent utility that misses the default threshold is pending.");
+		CollectionAssert.AreEquivalent(new[] { "UTILITY_SLOT_U_1", "UTILITY_WEIGHT_U" },
+			entries.Where(e => e.IsPending && e.Rarity == EnumStorage.Rarity.Common).Select(e => e.CardTypeID).ToArray());
+		Assert.AreEqual("待激活\n✦✦卡 0/5", entries.Single(e => e.CardTypeID == "UTILITY_SLOT_U_1").PendingHint);
+		Assert.AreEqual("待激活\n✦✦卡 0/5", entries.Single(e => e.CardTypeID == "UTILITY_WEIGHT_U").PendingHint);
+		Assert.IsTrue(entries.Where(e => e.IsPending).All(e => !e.IsUnlocked));
 		Assert.IsTrue(entries.All(e => e.Art != null), "Every pool card should expose its authored face sprite.");
 		Assert.IsTrue(entries.All(e => e.Card != null), "Every snapshot entry must point at its authored card component.");
 
@@ -126,10 +136,12 @@ public class CompendiumTests
 		Assert.AreEqual("✦", entries[0].RarityStars);
 
 		CompendiumEntry firstLocked = entries.First(e => !e.IsUnlocked);
+		Assert.IsTrue(firstLocked.IsPending, "The first locked row is one of the two dormant Common utilities.");
 		MetaProgressStore.Current.owned.Add(firstLocked.CardTypeID);
 		List<CompendiumEntry> refreshed = CompendiumCatalog.Build(_pool);
-		Assert.AreEqual(33, refreshed.Count(e => e.IsUnlocked));
+		Assert.AreEqual(31, refreshed.Count(e => e.IsUnlocked));
 		Assert.IsTrue(refreshed.Single(e => e.CardTypeID == firstLocked.CardTypeID).IsUnlocked);
+		Assert.IsFalse(refreshed.Single(e => e.CardTypeID == firstLocked.CardTypeID).IsPending);
 	}
 
 	[Test]
@@ -156,9 +168,9 @@ public class CompendiumTests
 
 		Assert.AreEqual(CompendiumPage.Columns, 6);
 		Assert.AreEqual(113, page.TotalCount);
-		Assert.AreEqual(32, page.UnlockedCount);
+		Assert.AreEqual(30, page.UnlockedCount);
 		Assert.AreEqual("图鉴", page.TitleText.text);
-		Assert.AreEqual("已解锁 32 / 113", page.UnlockedCounterText.text);
+		Assert.AreEqual("已解锁 30 / 113", page.UnlockedCounterText.text);
 		Assert.AreEqual("返回", page.BackButton.LabelText);
 		Assert.IsTrue(page.BackButton.gameObject.activeSelf, "The world back button must be active to render.");
 		Assert.IsTrue(page.FilterButtons.All(b => b.gameObject.activeSelf), "Every filter button must be active to render.");
@@ -186,8 +198,8 @@ public class CompendiumTests
 		Assert.AreEqual(113, VisibleViews(page).Count);
 		List<CompendiumCardView> unlocked = page.Views.Where(v => v.Entry.IsUnlocked).ToList();
 		List<CompendiumCardView> locked = page.Views.Where(v => !v.Entry.IsUnlocked).ToList();
-		Assert.AreEqual(32, unlocked.Count);
-		Assert.AreEqual(81, locked.Count);
+		Assert.AreEqual(30, unlocked.Count);
+		Assert.AreEqual(83, locked.Count);
 		Assert.IsTrue(unlocked.All(v => v.IsFrontVisible && !v.IsBackVisible && v.CanInteract));
 		Assert.IsTrue(unlocked.All(v => v.Phys != null && v.VisualRoot != null && v.VisualRoot.name == "CardVisual"));
 		Assert.IsTrue(unlocked.All(v => v.NameText != null && v.DescriptionText != null));
@@ -213,8 +225,11 @@ public class CompendiumTests
 			"A locked well must not leak name, description, or attack text.");
 		Assert.IsTrue(locked.All(v => v.LockedWell != null && v.LockedStars != null
 			&& v.LockedStars.text == v.Entry.RarityStars),
-			"Locked entries show only their rarity stars.");
-		Assert.IsTrue(unlocked.All(v => v.LockedWell == null && v.LockedStars == null && v.LockedShadow == null),
+			"Locked entries keep their rarity stars.");
+		Assert.AreEqual(2, locked.Count(v => v.Entry.Rarity == EnumStorage.Rarity.Common && v.Entry.IsPending));
+		Assert.IsTrue(locked.All(v => (v.LockedHint != null) == v.Entry.IsPending),
+			"Only gated, not-yet-live utilities add the pending hint to the locked well.");
+		Assert.IsTrue(unlocked.All(v => v.LockedWell == null && v.LockedStars == null && v.LockedShadow == null && v.LockedHint == null),
 			"Unlocked faces never show the locked archive chrome.");
 		Assert.IsTrue(locked.All(v => v.Entry.Description.Length > 0), "Snapshot text exists for other consumers but is not rendered locked.");
 
@@ -250,14 +265,14 @@ public class CompendiumTests
 	}
 
 	[Test]
-	public void LockedEntries_ShowRecessedWellWithOnlyOriginalRarityStars()
+	public void LockedEntries_ShowRecessedWellWithRarityStarsAndPendingHints()
 	{
 		CompendiumPage page = OpenViaPause();
 		page.AdvanceRevealForTests(10000f);
 		List<CompendiumCardView> locked = page.Views.Where(v => !v.Entry.IsUnlocked).ToList();
-		Assert.AreEqual(81, locked.Count);
-		CollectionAssert.AreEquivalent(new[] { "✦✦", "✦✦✦" }, locked.Select(v => v.LockedStars.text).Distinct().ToArray(),
-			"Locked entries keep the original common/uncommon star rarity language.");
+		Assert.AreEqual(83, locked.Count);
+		CollectionAssert.AreEquivalent(new[] { "✦", "✦✦", "✦✦✦" }, locked.Select(v => v.LockedStars.text).Distinct().ToArray(),
+			"Dormant Commons, locked Uncommons, and locked Rares keep the original star rarity language.");
 		Assert.IsFalse(locked.Any(v => v.LockedStars.text.Contains("未解锁")),
 			"The archive well must not fall back to a text lock label.");
 
@@ -311,6 +326,90 @@ public class CompendiumTests
 			Assert.Greater(starBounds.min.y, wellBounds.min.y);
 		}
 		Assert.IsTrue(page.Views.Where(v => v.Entry.IsUnlocked).All(v => v.LockedStars == null));
+	}
+
+	[Test]
+	public void PendingEntries_ShowActivationProgressInsideLockedWell()
+	{
+		CompendiumPage page = OpenViaPause();
+		page.AdvanceRevealForTests(10000f);
+		List<CompendiumCardView> pending = page.Views.Where(v => v.Entry.IsPending).ToList();
+		Assert.AreEqual(7, pending.Count, "Every target-dependent utility that does not meet the default threshold yet is pending.");
+		Assert.AreEqual(2, pending.Count(v => v.Entry.Rarity == EnumStorage.Rarity.Common));
+		foreach (CompendiumCardView view in pending)
+		{
+			Assert.IsFalse(view.Entry.IsUnlocked);
+			Assert.IsFalse(view.CanInteract);
+			Assert.IsNotNull(view.LockedHint);
+			Assert.IsTrue(view.LockedHint.text.StartsWith("待激活\n"), view.Entry.CardTypeID);
+			Assert.IsTrue(view.LockedHint.text.Contains("/5"), "Pending hints show the configured threshold.");
+			Assert.AreEqual("RobotoCondensed-Bold SDF", view.LockedHint.font.name);
+			Assert.AreEqual(TextAlignmentOptions.Center, view.LockedHint.alignment);
+			Assert.IsTrue(view.LockedHint.enableAutoSizing);
+			Assert.AreEqual(0.82f, view.LockedHint.color.a, 0.001f);
+			// TMP_Text.bounds is local to the text object, unlike SpriteRenderer.bounds.
+			Bounds localBounds = view.LockedHint.bounds;
+			Bounds worldBounds = new Bounds(view.LockedHint.transform.TransformPoint(localBounds.center),
+				Vector3.Scale(localBounds.size, view.LockedHint.transform.lossyScale));
+			Bounds wellBounds = view.LockedWell.bounds;
+			Assert.Less(worldBounds.max.x, wellBounds.max.x, view.Entry.CardTypeID);
+			Assert.Greater(worldBounds.min.x, wellBounds.min.x, view.Entry.CardTypeID);
+			Assert.Less(worldBounds.max.y, wellBounds.max.y, view.Entry.CardTypeID);
+			Assert.Greater(worldBounds.min.y, wellBounds.min.y, view.Entry.CardTypeID);
+		}
+
+		CompendiumCardView slot = pending.Single(v => v.Entry.CardTypeID == "UTILITY_SLOT_U_1");
+		Assert.AreEqual("待激活\n✦✦卡 0/5", slot.LockedHint.text);
+		slot.TriggerClick();
+		Assert.IsFalse(page.IsPreviewOpen, "A pending entry is still locked and cannot open the card preview.");
+		Assert.IsTrue(page.Views.Where(v => !v.Entry.IsPending).All(v => v.LockedHint == null));
+	}
+
+	[Test]
+	public void PendingCommons_GoLiveAtThreshold_AndOwnedStayUnlockedWithoutTargets()
+	{
+		var refs = MetaPoolProvider.Build(_pool);
+		List<string> targetIds = refs
+			.Where(r => r.Rarity == EnumStorage.Rarity.Uncommon && UtilityAvailability.IsStableTarget(r))
+			.Take(5).Select(r => r.TypeID).ToList();
+		Assert.AreEqual(5, targetIds.Count);
+		foreach (string id in targetIds) MetaProgressStore.Current.owned.Add(id);
+
+		List<CompendiumEntry> live = CompendiumCatalog.Build(_pool);
+		Assert.IsTrue(live.Single(e => e.CardTypeID == "UTILITY_SLOT_U_1").IsUnlocked);
+		Assert.IsTrue(live.Single(e => e.CardTypeID == "UTILITY_WEIGHT_U").IsUnlocked);
+		Assert.IsFalse(live.Single(e => e.CardTypeID == "UTILITY_SLOT_U_1").IsPending);
+		Assert.AreEqual(37, live.Count(e => e.IsUnlocked));
+
+		// Owned is the grandfather state: losing the target group later never re-locks the card.
+		MetaProgressStore.Current.owned.Add("UTILITY_WEIGHT_U");
+		foreach (string id in targetIds) MetaProgressStore.Current.owned.Remove(id);
+		List<CompendiumEntry> after = CompendiumCatalog.Build(_pool);
+		Assert.IsTrue(after.Single(e => e.CardTypeID == "UTILITY_WEIGHT_U").IsUnlocked);
+		Assert.IsFalse(after.Single(e => e.CardTypeID == "UTILITY_WEIGHT_U").IsPending);
+		Assert.IsTrue(after.Single(e => e.CardTypeID == "UTILITY_SLOT_U_1").IsPending);
+		Assert.AreEqual(31, after.Count(e => e.IsUnlocked));
+	}
+
+	[Test]
+	public void CompendiumRefresh_RebuildsWhenPendingCommonTurnsLive()
+	{
+		CompendiumPage page = OpenViaPause();
+		page.AdvanceRevealForTests(10000f);
+		Assert.IsTrue(page.Views.Single(v => v.Entry.CardTypeID == "UTILITY_SLOT_U_1").Entry.IsPending);
+
+		var refs = MetaPoolProvider.Build(_pool);
+		foreach (var r in refs.Where(r => r.Rarity == EnumStorage.Rarity.Uncommon && UtilityAvailability.IsStableTarget(r)).Take(5))
+			MetaProgressStore.Current.owned.Add(r.TypeID);
+		_menu.CloseCompendium();
+		_menu.OpenCompendium();
+		page = _menu.CompendiumPage;
+		page.AdvanceRevealForTests(10000f);
+
+		CompendiumCardView slot = page.Views.Single(v => v.Entry.CardTypeID == "UTILITY_SLOT_U_1");
+		Assert.IsTrue(slot.Entry.IsUnlocked, "Reopening the page must rebuild the catalog after target progress changed.");
+		Assert.IsFalse(slot.Entry.IsPending);
+		Assert.IsNull(slot.LockedHint);
 	}
 
 	[Test]
@@ -516,8 +615,8 @@ public class CompendiumTests
 		CompendiumUnlockNotice.MarkUnlocked(rare.CardTypeID);
 
 		CompendiumPage page = OpenViaPause();
-		Assert.AreEqual(33, page.UnlockedCount);
-		Assert.AreEqual("已解锁 33 / 113", page.UnlockedCounterText.text);
+		Assert.AreEqual(31, page.UnlockedCount);
+		Assert.AreEqual("已解锁 31 / 113", page.UnlockedCounterText.text);
 		Assert.IsTrue(page.IsRevealing);
 		Assert.AreEqual(1, page.RevealOrder.Count);
 		Assert.AreEqual(rare.CardTypeID, page.RevealIds[0]);

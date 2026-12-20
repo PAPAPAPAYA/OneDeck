@@ -64,6 +64,7 @@ public static class ShopBoardPipeline
 	/// <param name="rng">Deterministic shop channel; null = fresh unseeded Random (tests).</param>
 	/// <param name="upgradeCapAtCeiling">True once the upgrade cap hit its static ceiling: upgrade-slot meter cards stop being offered. Optional trailing param — the ~45 positional test call sites that stop at rng keep compiling untouched.</param>
 	/// <param name="forceRare">Global rare-pity trigger: replace the last generic slot with a uniform rare from the filtered pool (never appends). Optional trailing param; default false keeps every existing call site unchanged.</param>
+	/// <param name="utilityGate">Optional extra check for utility passives (target-aware eligibility); null keeps the old pure-pipeline behavior for direct test callers.</param>
 	public static BoardResult GenerateBoard(
 		IEnumerable<GameObject> fullPool,
 		Func<CardScript, float> weightOf,
@@ -76,13 +77,14 @@ public static class ShopBoardPipeline
 		bool deckSizeAtCeiling,
 		System.Random rng = null,
 		bool upgradeCapAtCeiling = false,
-		bool forceRare = false)
+		bool forceRare = false,
+		Func<CardScript, bool> utilityGate = null)
 	{
 		if (rng == null) rng = new System.Random();
 
 		var combatPool = new List<GameObject>();
 		var utilityPool = new List<GameObject>();
-		ClassifyPools(fullPool, bonus, deckSizeAtCeiling, upgradeCapAtCeiling, combatPool, utilityPool);
+		ClassifyPools(fullPool, bonus, deckSizeAtCeiling, upgradeCapAtCeiling, combatPool, utilityPool, utilityGate);
 
 		var result = new BoardResult();
 		// Wave filters: combat board generic slots only in split mode; merged pool in mixed
@@ -255,7 +257,7 @@ public static class ShopBoardPipeline
 	/// ids are removed before classification, so they leave both pools. Each meter card family
 	/// is ceiling-excluded by its own ceiling flag (the HP-max meter has no ceiling).
 	/// </summary>
-	private static void ClassifyPools(IEnumerable<GameObject> fullPool, UtilityShopBonus.Bonus bonus, bool deckSizeAtCeiling, bool upgradeCapAtCeiling, List<GameObject> combatPool, List<GameObject> utilityPool)
+	private static void ClassifyPools(IEnumerable<GameObject> fullPool, UtilityShopBonus.Bonus bonus, bool deckSizeAtCeiling, bool upgradeCapAtCeiling, List<GameObject> combatPool, List<GameObject> utilityPool, Func<CardScript, bool> utilityGate = null)
 	{
 		if (fullPool == null) return;
 		foreach (var card in fullPool)
@@ -271,6 +273,11 @@ public static class ShopBoardPipeline
 			if (deckSizeAtCeiling && isDeckSlotCard) continue;
 			if (upgradeCapAtCeiling && isUpgradeCapCard) continue;
 			if (bonus != null && bonus.ownedUtilityTypeIds != null && bonus.ownedUtilityTypeIds.Contains(script.cardTypeID)) continue;
+			if (utilityGate != null && script.IsUtilityPassive && script.utilityKind != EnumStorage.UtilityKind.None && !utilityGate(script))
+			{
+				TestManager.Log("[ShopBoard] gated-out utility " + script.cardTypeID + " (no live target group)");
+				continue;
+			}
 
 			bool utilityOnly = (script.utilityKind != EnumStorage.UtilityKind.None && script.utilityKind != EnumStorage.UtilityKind.OddsUtility) || isDeckSlotCard || isUpgradeCapCard || isHpMaxCard;
 			if (utilityOnly)

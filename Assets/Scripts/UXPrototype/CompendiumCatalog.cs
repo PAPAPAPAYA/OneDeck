@@ -15,6 +15,8 @@ public sealed class CompendiumEntry
 	public int RarityRank { get; internal set; }
 	public int SourceIndex { get; internal set; }
 	public bool IsUnlocked { get; internal set; }
+	public bool IsPending { get; internal set; }
+	public string PendingHint { get; internal set; }
 	public bool ShowAttack { get; internal set; }
 	public string AttackText { get; internal set; }
 	public IReadOnlyList<EnumStorage.Tag> Tags { get; internal set; }
@@ -61,11 +63,17 @@ public static class CompendiumCatalog
 	public static List<CompendiumEntry> Build(DeckSO pool)
 	{
 		if (pool == null) return new List<CompendiumEntry>();
-		return Build(pool.deck, PlayerMetaCache.IsUnlocked);
+		var refs = MetaPoolProvider.Build(pool);
+		var progress = MetaProgressStore.Current;
+		var cfg = MetaBonuses.Config;
+		return Build(pool.deck,
+			card => PlayerMetaCache.IsUnlocked(card, refs, cfg),
+			card => BuildPendingHint(MetaPoolProvider.Describe(card), progress, refs, cfg));
 	}
 
 	/// <summary>Testable snapshot: the caller supplies the unlock predicate.</summary>
-	public static List<CompendiumEntry> Build(IReadOnlyList<GameObject> cards, Func<CardScript, bool> isUnlocked)
+	public static List<CompendiumEntry> Build(IReadOnlyList<GameObject> cards, Func<CardScript, bool> isUnlocked,
+		Func<CardScript, string> pendingHintOf = null)
 	{
 		var entries = new List<CompendiumEntry>();
 		if (cards == null) return entries;
@@ -85,6 +93,7 @@ public static class CompendiumCatalog
 				}
 			}
 			string description = FormatDescription(card.cardDesc);
+			string pendingHint = pendingHintOf != null ? pendingHintOf(card) : null;
 			entries.Add(new CompendiumEntry
 			{
 				CardTypeID = card.cardTypeID,
@@ -95,6 +104,8 @@ public static class CompendiumCatalog
 				RarityRank = GetRarityRank(card.rarity),
 				SourceIndex = i,
 				IsUnlocked = isUnlocked != null && isUnlocked(card),
+				IsPending = !string.IsNullOrEmpty(pendingHint),
+				PendingHint = pendingHint ?? string.Empty,
 				ShowAttack = card.HasAttackDisplay,
 				AttackText = card.printedAttack.ToString(),
 				Tags = tags,
@@ -108,6 +119,26 @@ public static class CompendiumCatalog
 			return rarity != 0 ? rarity : a.SourceIndex.CompareTo(b.SourceIndex);
 		});
 		return entries;
+	}
+
+	private static string BuildPendingHint(MetaCardRef card, MetaProgress progress, IList<MetaCardRef> pool, MetaConfigSO cfg)
+	{
+		if (!UtilityAvailability.IsPending(card, progress, pool, cfg)) return null;
+		int minimum = UtilityAvailability.MinStableTargets(cfg);
+		var requirements = UtilityAvailability.RequirementsOf(card);
+		if (requirements.Count == 0) return "待激活";
+		var lines = new List<string> { "待激活" };
+		for (int i = 0; i < requirements.Count; i++)
+		{
+			var requirement = requirements[i];
+			int current = UtilityAvailability.CountStableTargets(requirement, progress, pool);
+			if (current >= minimum) continue;
+			string target = requirement.Kind == UtilityAvailability.RequirementKind.Rarity
+				? GetRarityStars(requirement.Rarity) + "卡"
+				: TagTooltipDatabaseSO.GetTagDisplayName(requirement.Tag) + "卡";
+			lines.Add(target + " " + current + "/" + minimum);
+		}
+		return string.Join("\n", lines);
 	}
 
 	public static string FormatDescription(string raw)

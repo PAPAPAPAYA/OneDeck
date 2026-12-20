@@ -90,4 +90,38 @@ public class ShopUnlockFilterTests : HeadlessCombatTestFixture
 		var filtered = PlayerMetaCache.FilterPool(new List<GameObject> { plain });
 		CollectionAssert.AreEqual(new[] { plain }, filtered);
 	}
+
+	[Test]
+	public void TargetDependentCommonUtility_FilteredUntilFiveStableUncommonsAreOwned()
+	{
+		MetaProgressStore.ResetForTests();
+		MetaBonuses.ResetForTests();
+		var slot = MakeCard("UNLOCK_UTIL_SLOT_U", EnumStorage.Rarity.Common);
+		slot.utilityKind = EnumStorage.UtilityKind.RaritySlotU;
+		slot.isPassive = true;
+		var income = MakeCard("UNLOCK_UTIL_INCOME", EnumStorage.Rarity.Common);
+		income.utilityKind = EnumStorage.UtilityKind.Income;
+		income.isPassive = true;
+		var pool = new List<GameObject> { slot.gameObject, income.gameObject };
+		for (int i = 0; i < 6; i++)
+		{
+			var target = MakeCard("UNLOCK_TARGET_U" + i, EnumStorage.Rarity.Uncommon);
+			pool.Add(target.gameObject);
+		}
+
+		var zero = PlayerMetaCache.FilterPool(pool);
+		CollectionAssert.AreEqual(new[] { income.gameObject }, zero,
+			"Only the non-target-dependent Common utility is default-open at zero meta progress.");
+
+		for (int i = 0; i < 4; i++) MetaProgressStore.Current.owned.Add("UNLOCK_TARGET_U" + i);
+		var four = PlayerMetaCache.FilterPool(pool);
+		CollectionAssert.DoesNotContain(four, slot.gameObject, "4/5 stable targets is still below the default threshold.");
+		Assert.AreEqual(5, four.Count, "4 owned Uncommons + the always-open income utility.");
+
+		MetaProgressStore.Current.owned.Add("UNLOCK_TARGET_U4");
+		var five = PlayerMetaCache.FilterPool(pool);
+		CollectionAssert.Contains(five, slot.gameObject, "5/5 stable targets unlocks the Common utility.");
+		Assert.AreEqual(7, five.Count, "5 owned targets + the Common utility + the income utility.");
+		CollectionAssert.DoesNotContain(five, pool[7], "The sixth Uncommon is still locked.");
+	}
 }

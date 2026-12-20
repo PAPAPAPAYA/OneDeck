@@ -562,7 +562,8 @@ public class ShopManager : MonoBehaviour
 			deckSizeAtCeiling,
 			Rng.Channel(RngChannel.Shop),
 			upgradeCapAtCeiling,
-			forceRare);
+			forceRare,
+			PlayerMetaCache.HasStableTargets);
 		_currentBoardIsUtility = board.isUtilityBoard;
 		LastRollOutcomes = board.rollOutcomes;
 

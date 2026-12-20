@@ -12,6 +12,10 @@ namespace DefaultNamespace.Managers
 		public EnumStorage.Tag[] Tags = Array.Empty<EnumStorage.Tag>();
 		public bool IsCombat = true;
 		public bool IsUtility;
+		public EnumStorage.UtilityKind UtilityKind;
+		public EnumStorage.Tag ReservedTag;
+		public EnumStorage.Rarity[] WeightRarities = Array.Empty<EnumStorage.Rarity>();
+		public bool IsStableTarget = true;
 	}
 
 	public enum MetaOfferKind
@@ -100,7 +104,7 @@ namespace DefaultNamespace.Managers
 			for (int i = 0; i < pool.Count; i++)
 			{
 				var c = pool[i];
-				if (c.Rarity == EnumStorage.Rarity.Rare && !progress.owned.Contains(c.TypeID)) return true;
+				if (c.Rarity == EnumStorage.Rarity.Rare && UtilityAvailability.CanOffer(c, progress, pool, cfg)) return true;
 			}
 			return false;
 		}
@@ -149,14 +153,24 @@ namespace DefaultNamespace.Managers
 		/// </summary>
 		public static bool HasUnowned(MetaProgress progress, List<MetaCardRef> pool)
 		{
+			return HasUnowned(progress, pool, null);
+		}
+
+		public static bool HasUnowned(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg)
+		{
 			if (progress == null || pool == null) return false;
 			for (int i = 0; i < pool.Count; i++)
-				if (!progress.owned.Contains(pool[i].TypeID)) return true;
+				if (UtilityAvailability.CanOffer(pool[i], progress, pool, cfg)) return true;
 			return false;
 		}
 
 		/// <summary>Kinds that still hold an unowned card (4.3: an exhausted kind is never rolled).</summary>
 		public static List<int> AvailableKinds(MetaProgress progress, List<MetaCardRef> pool)
+		{
+			return AvailableKinds(progress, pool, null);
+		}
+
+		public static List<int> AvailableKinds(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg)
 		{
 			var result = new List<int>();
 			for (int kind = 0; kind < KindCount; kind++)
@@ -164,7 +178,7 @@ namespace DefaultNamespace.Managers
 				for (int i = 0; i < pool.Count; i++)
 				{
 					var c = pool[i];
-					if (progress.owned.Contains(c.TypeID)) continue;
+					if (!UtilityAvailability.CanOffer(c, progress, pool, cfg)) continue;
 					if (KindMatches(kind, c)) { result.Add(kind); break; }
 				}
 			}
@@ -209,7 +223,7 @@ namespace DefaultNamespace.Managers
 				if (u < Mathf.Clamp01(DirectedP(progress, cfg)))
 				{
 					var kinds = new List<int>();
-					foreach (int k in AvailableKinds(progress, pool)) if (!usedKinds.Contains(k)) kinds.Add(k);
+					foreach (int k in AvailableKinds(progress, pool, cfg)) if (!usedKinds.Contains(k)) kinds.Add(k);
 					if (kinds.Count > 0)
 					{
 						int kind = kinds[rng.Next(kinds.Count)];
@@ -262,39 +276,70 @@ namespace DefaultNamespace.Managers
 				unowned.Add(c);
 			}
 
-			if (offer.Kind == MetaOfferKind.Gold)
+			var candidatePool = new List<MetaCardRef>();
+			for (int i = 0; i < unowned.Count; i++)
 			{
-				var rares = new List<MetaCardRef>();
-				for (int i = 0; i < unowned.Count; i++)
-					if (unowned[i].Rarity == EnumStorage.Rarity.Rare) rares.Add(unowned[i]);
-				if (rares.Count > 0)
-				{
-					var pick = rares[rng.Next(rares.Count)];
-					picked.Add(pick.TypeID);
-					unowned.Remove(pick);
-				}
-			}
-			else if (offer.Kind == MetaOfferKind.Directed)
-			{
-				var kindPool = new List<MetaCardRef>();
-				for (int i = 0; i < unowned.Count; i++)
-					if (KindMatches(offer.DirectedKind, unowned[i])) kindPool.Add(unowned[i]);
-				if (kindPool.Count > 0)
-				{
-					var pick = kindPool[rng.Next(kindPool.Count)];
-					picked.Add(pick.TypeID);
-					unowned.Remove(pick);
-				}
+				if (UtilityAvailability.CanReachWithPack(unowned[i], progress, pool, cfg, unowned, size))
+					candidatePool.Add(unowned[i]);
 			}
 
-			// Fill the remaining slots from ALL unowned (uniform), never repeating inside the pack.
-			while (picked.Count < size && unowned.Count > 0)
+			while (true)
 			{
-				var pick = unowned[rng.Next(unowned.Count)];
-				picked.Add(pick.TypeID);
-				unowned.Remove(pick);
+				var available = new List<MetaCardRef>(candidatePool);
+				picked = new List<string>();
+				if (offer.Kind == MetaOfferKind.Gold)
+				{
+					var rares = new List<MetaCardRef>();
+					for (int i = 0; i < available.Count; i++)
+						if (available[i].Rarity == EnumStorage.Rarity.Rare) rares.Add(available[i]);
+					if (rares.Count > 0)
+					{
+						var pick = rares[rng.Next(rares.Count)];
+						picked.Add(pick.TypeID);
+						available.Remove(pick);
+					}
+				}
+				else if (offer.Kind == MetaOfferKind.Directed)
+				{
+					var kindPool = new List<MetaCardRef>();
+					for (int i = 0; i < available.Count; i++)
+						if (KindMatches(offer.DirectedKind, available[i])) kindPool.Add(available[i]);
+					if (kindPool.Count > 0)
+					{
+						var pick = kindPool[rng.Next(kindPool.Count)];
+						picked.Add(pick.TypeID);
+						available.Remove(pick);
+					}
+				}
+
+				// Fill the remaining slots from ALL unowned candidates (uniform), never repeating inside the pack.
+				while (picked.Count < size && available.Count > 0)
+				{
+					var pick = available[rng.Next(available.Count)];
+					picked.Add(pick.TypeID);
+					available.Remove(pick);
+				}
+
+				// A gated utility may count targets unlocked by this same pack. If the real draw
+				// fell short, drop that utility from the candidate pool and draw again.
+				var extraUnlocked = new HashSet<string>(picked);
+				var rejected = new List<MetaCardRef>();
+				for (int i = 0; i < picked.Count; i++)
+				{
+					var card = Find(pool, picked[i]);
+					if (card == null || !UtilityAvailability.IsTargetDependent(card)) continue;
+					if (!UtilityAvailability.MeetsTargets(card, progress, pool, cfg, extraUnlocked)) rejected.Add(card);
+				}
+				if (rejected.Count == 0) return picked;
+				for (int i = 0; i < rejected.Count; i++) candidatePool.Remove(rejected[i]);
 			}
-			return picked;
+		}
+
+		private static MetaCardRef Find(List<MetaCardRef> pool, string typeID)
+		{
+			for (int i = 0; i < pool.Count; i++)
+				if (pool[i] != null && pool[i].TypeID == typeID) return pool[i];
+			return null;
 		}
 	}
 }

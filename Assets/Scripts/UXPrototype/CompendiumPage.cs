@@ -484,7 +484,9 @@ public class CompendiumPage : MonoBehaviour
 			for (int i = 0; i < fresh.Count; i++)
 			{
 				if (_entries[i].CardTypeID != fresh[i].CardTypeID ||
-					_entries[i].IsUnlocked != fresh[i].IsUnlocked)
+					_entries[i].IsUnlocked != fresh[i].IsUnlocked ||
+					_entries[i].IsPending != fresh[i].IsPending ||
+					_entries[i].PendingHint != fresh[i].PendingHint)
 				{
 					same = false;
 					break;

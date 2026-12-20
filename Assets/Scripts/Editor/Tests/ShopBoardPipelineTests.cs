@@ -700,4 +700,33 @@ public class ShopBoardPipelineTests : HeadlessCombatTestFixture
 			Assert.AreEqual(EnumStorage.CardType.Creature, card.GetComponent<CardScript>().cardType);
 		}
 	}
+
+	[Test]
+	public void UtilityGate_DropsDormantUtilityPassive_ButKeepsCombatCards()
+	{
+		var dormant = MakeCard(EnumStorage.UtilityKind.RaritySlotU, typeId: "DORMANT");
+		dormant.isPassive = true;
+		var income = MakeCard(EnumStorage.UtilityKind.Income, typeId: "INC");
+		income.isPassive = true;
+		var plain = MakeCard(typeId: "PLAIN");
+
+		var board = ShopBoardPipeline.GenerateBoard(_created, s => 1f, null, 0, 100f, 0, 3, false, false, NewRng(),
+			false, false, s => s.cardTypeID != "DORMANT");
+		Assert.IsTrue(board.isUtilityBoard, "The remaining live utility keeps the utility pool non-empty.");
+		Assert.AreEqual(3, board.cards.Count);
+		foreach (var card in board.cards)
+		{
+			Assert.AreEqual("INC", card.GetComponent<CardScript>().cardTypeID,
+				"A target-dependent utility passive rejected by the gate must never reach a board.");
+		}
+
+		var combat = ShopBoardPipeline.GenerateBoard(_created, s => 1f, null, 0, 0f, 2, 0, false, false, NewRng(),
+			false, false, s => false);
+		Assert.AreEqual(2, combat.cards.Count);
+		foreach (var card in combat.cards)
+		{
+			Assert.AreEqual("PLAIN", card.GetComponent<CardScript>().cardTypeID,
+				"The utility gate must not filter ordinary combat cards.");
+		}
+	}
 }

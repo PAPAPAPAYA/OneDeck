@@ -25,6 +25,7 @@ public class CompendiumCardView : MonoBehaviour
 	private SpriteRenderer _lockedShadow;
 	private SpriteRenderer _lockedWell;
 	private TMP_Text _lockedStars;
+	private TMP_Text _lockedHint;
 	private int _layer;
 	private float _baseScale;
 	private bool _hoverEnabled;
@@ -52,6 +53,7 @@ public class CompendiumCardView : MonoBehaviour
 	public SpriteRenderer LockedShadow => _entry != null && !_entry.IsUnlocked ? _lockedShadow : null;
 	public SpriteRenderer LockedWell => _entry != null && !_entry.IsUnlocked ? _lockedWell : null;
 	public TMP_Text LockedStars => _entry != null && !_entry.IsUnlocked ? _lockedStars : null;
+	public TMP_Text LockedHint => _entry != null && !_entry.IsUnlocked ? _lockedHint : null;
 
 	public static CompendiumCardView Create(Transform parent, CompendiumEntry entry, GameObject cardPrefab,
 		float scale, int layer, Action<CompendiumCardView> onClick = null, bool hoverEnabled = true)
@@ -133,6 +135,31 @@ public class CompendiumCardView : MonoBehaviour
 		_lockedStars.rectTransform.sizeDelta = new Vector2(CardWidth - 0.2f, 1f);
 		_lockedStars.text = _entry.RarityStars;
 		_lockedStars.ForceMeshUpdate();
+
+		if (_entry.IsPending && !string.IsNullOrEmpty(_entry.PendingHint))
+		{
+			var hintGo = new GameObject("LockedPendingHint", typeof(TextMeshPro));
+			hintGo.transform.SetParent(transform, false);
+			hintGo.transform.localPosition = new Vector3(0f, -0.92f, -0.05f);
+			hintGo.transform.localRotation = Quaternion.identity;
+			hintGo.transform.localScale = Vector3.one;
+			_lockedHint = hintGo.GetComponent<TextMeshPro>();
+			_lockedHint.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/RobotoCondensed-Bold SDF");
+			_lockedHint.fontSize = 3.4f;
+			_lockedHint.enableAutoSizing = true;
+			_lockedHint.fontSizeMin = 1.6f;
+			_lockedHint.fontSizeMax = 3.4f;
+			_lockedHint.characterSpacing = 2f;
+			_lockedHint.alignment = TextAlignmentOptions.Center;
+			_lockedHint.textWrappingMode = TextWrappingModes.Normal;
+			_lockedHint.overflowMode = TextOverflowModes.Overflow;
+			_lockedHint.raycastTarget = false;
+			_lockedHint.richText = false;
+			_lockedHint.color = WithAlpha(GameColorPalette.ChipTextColor, 0.82f);
+			_lockedHint.rectTransform.sizeDelta = new Vector2(CardWidth - 0.36f, 1.15f);
+			_lockedHint.text = _entry.PendingHint;
+			_lockedHint.ForceMeshUpdate();
+		}
 	}
 
 	private SpriteRenderer CreateLockedPiece(string name, Vector3 localPosition, Vector2 size, Color color)
@@ -180,6 +207,7 @@ public class CompendiumCardView : MonoBehaviour
 		{
 			// TextMeshPro cannot build geometry while the freshly created page is still inactive.
 			if (_lockedStars != null) _lockedStars.ForceMeshUpdate();
+			if (_lockedHint != null) _lockedHint.ForceMeshUpdate();
 			return;
 		}
 		_phys.EnsureFlipRootForPreview();

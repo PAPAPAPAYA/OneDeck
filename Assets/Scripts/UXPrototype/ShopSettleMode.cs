@@ -1439,7 +1439,7 @@ public class ShopSettleMode : MonoBehaviour
 	private bool IsExhausted()
 	{
 		var pool = MetaPoolProvider.Build(_pool);
-		return !MetaRollService.HasUnowned(MetaProgressStore.Current, pool);
+		return !MetaRollService.HasUnowned(MetaProgressStore.Current, pool, _cfg);
 	}
 
 	private void ShowNoPack()

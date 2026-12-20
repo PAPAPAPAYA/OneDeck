@@ -14,6 +14,8 @@
 > prototypes were archived (`docs/archive/demo/`): they model the retired grammar.
 > Economy tuning still happens against this document; the demo's numbers are deliberately rough.
 > Supersedes `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (kept verbatim for history).
+> **2026-12-20 amendment**: utility cards that name a rarity/tag target group are gated until that group
+> has enough unlocked stable targets (`MetaConfigSO.utilityStableTargetMin`, default 5). See §3, §4, §14.
 
 ## 1. Goals
 
@@ -46,10 +48,22 @@
 
 - Playable pool = **113 cards** (`ShopPoolRef` -> `Assets/Prefabs/Cards/4.0`, excluding `-1_Test` and
   `_Default cards`): 32 Common / 56 Uncommon / 25 Rare.
-- **Default-open = every Common (32)**: 22 combat Commons (7 mechanic-tagged + 15 family) + 8 utility
-  Commons + 2 system meter Commons (ruling 2026-12-05, reversing the 11-29 split). Consequence:
-  **packs never contain a Common** - every unlocked card is an Uncommon or a Rare.
+- **Default-open = 30 of the 32 Commons (2026-12-20 gate)**: 22 combat Commons (7 mechanic-tagged + 15
+  family) + 6 of the 8 utility Commons + 2 system meter Commons. `UTILITY_SLOT_U_1` (裂变) and
+  `UTILITY_WEIGHT_U` (深入) are Common but name the Uncommon group; they stay dormant while that group
+  has no live targets. Consequence for the design: **packs never contain a Common** - every unlocked
+  card is an Uncommon or a Rare.
 - **Pull pool (81)** = 56 U + 25 R.
+- **Utility target gate (ruling 2026-12-20, user request)**: a target-dependent utility
+  (`RaritySlotU`, `RaritySlotR`, `RarityWeight`, `ReservedTag`) is default-open / offerable only when
+  every group it names holds at least `MetaConfigSO.utilityStableTargetMin` unlocked stable targets
+  (default 5, configurable; 0 disables the gate). A stable target is an unlocked ordinary card:
+  utility passives, start cards and the three system meter cards never count. A `RarityWeight` utility
+  needs the threshold for every positive weight tier; a `ReservedTag` utility needs the threshold for
+  that tag. Owned utility cards stay unlocked (grandfathered) even if the target group later drops.
+  At zero meta progress 30 cards are unlocked and 7 of the 8 target-dependent utilities are pending
+  (the two Common ones above, four of the five target-dependent Uncommon utility cards, and the Rare
+  one); `UTILITY_TAG_REVIVE` is already live on six default-open Revive Commons.
 - **No-repeat**: owned cards never reappear. Capacity: picks 1-5 open packs of 2 cards, later picks 3 -
   29 picks cover the pool.
 - **Picks are earned, not scheduled**: a run-end grants one pick per XP threshold the run crossed
@@ -63,6 +77,14 @@
 
 **Every card pack = 1 directed slot (from the pack's pool P) + (size-1) global mixed slots.
 The directed pool P is the only thing that distinguishes pack kinds. Packs contain no Commons (3).**
+
+**Utility eligibility (2026-12-20)**: an unowned target-dependent utility is a candidate only while
+`UtilityAvailability.CanOffer` is true. `Materialize` may include it in the same pack that completes
+its missing targets (the pack validator re-checks the real draw and redraws if it fell short);
+otherwise it is excluded. `AvailableKinds`, `GoldLive`, `HasUnowned` and graduation read the same
+gate, so a dormant utility never becomes a dead offer or blocks graduation. The in-run shop filter
+and `ShopBoardPipeline.ClassifyPools` discard dormant utilities; the compendium shows them locked with
+a `待激活` hint while the target count is below the threshold.
 
 | Pack kind | Directed pool P | Cards (U/R) | Notes |
 |---|---|---|---|
@@ -305,7 +327,8 @@ count whatever their results.
   `GET /api/meta/state` merges monotonically (xp / picks / tiers MAX, unlocks union) and each run end
   posts a cumulative snapshot through the outbox (`openId`-idempotent, revised by the refresh tier).
 - **Legacy migration**: accounts with at least one uploaded run/deck receive a one-time full unlock of
-  the current 113; brand-new accounts start with the 32 default-open Commons. Requires the version bump
+  the current 113; brand-new accounts start with the 30 default-open Commons (2 target-gated Commons
+  stay pending until their Uncommon group is live). Requires the version bump
   from 7 (old-era ghosts retire via `decks.game_version`).
 
 ## 13. PvP Matching
@@ -336,13 +359,18 @@ self-excluded, combo/flag filtered; `defense_wins/defense_losses` stored but unu
 Source: `myTags` and rarity of the 113 card prefabs under `Assets/Prefabs/Cards/4.0` (parsed 2026-12-05;
 cite IDs, display names were renamed 12-05). Spec: `tools/outputs/outer_loop_pool_spec.json`.
 
-- **All 32 Commons are default-open**: 7 mechanic + 15 family combat Commons, 8 utility Commons,
-  2 system meter Commons (`SYSTEM_INCREASE_DECK_SIZE_LITE`, `SYSTEM_INCREASE_UPGRADE_CAP`).
+- **30 of 32 Commons are default-open (2026-12-20)**: 7 mechanic + 15 family combat Commons, 6 live
+  utility Commons, 2 system meter Commons (`SYSTEM_INCREASE_DECK_SIZE_LITE`,
+  `SYSTEM_INCREASE_UPGRADE_CAP`). `UTILITY_SLOT_U_1` and `UTILITY_WEIGHT_U` are the two Common utility
+  cards held behind the Uncommon target gate.
 - Family lanes are unions: ReviveAwaken (`复活∪苏醒`) 23 (18U/5R) - BelieverExile (`信徒∪放逐`) 14
   (8/6) - Curse 19 (14/5) - Grave (`埋葬`) 18 (14/4). Hybrid cards carry two family tags.
 - Mechanic packs (combat only): 遗言 7 (3/4) - 强化 8 (5/3) - 强化反应 4 (3/1) - 多次攻击 5 (3/2) -
   被动 17 (9/8). 萦绕 and 法力 have no card in the 4.0 pool.
 - Utility pack: the 11 non-Common utility cards (all tagged 被动; never members of the 被动 pack).
+  Target-dependent utilities only become offerable when their named group reaches the gate; at zero
+  progress `UTILITY_TAG_REVIVE` (6 default-open Revive Commons) is live, while `UTILITY_TAG_AWAKEN`
+  (3 Commons) and `UTILITY_TAG_CURSE` (4 Commons) are still pending until 5 targets are unlocked.
 - Mixed-only: 3 cards (2U/1R) carry no tag - COMBO_GRANTER, GRAVE_GIANT, BATTLE_HORN.
 - Drift check: `tools/check_consistency` (three-way: prefabs / Notion / server catalog).
 
@@ -372,7 +400,8 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 
 ## 16. Open Items & Watchpoints
 
-1. Playtest: the first runs draw from the 32-Common default pool - confirm shelf variety in Play.
+1. Playtest: the first runs draw from the 30-card default pool (32 Commons minus the two target-gated
+   utility Commons) - confirm shelf variety in Play.
 2. Quit-rate monitoring once matching ships; abandon-rate dashboards before any MMR penalty lever.
 3. Shop economy + fatigue/overtime rescale after the deck-size curve lands (7).
 4. MMR simulation before implementation: band shapes at target 60 vs 70, placement convergence.
@@ -429,6 +458,14 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 - Full tables: `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (verbatim history).
 
 ## Appendix C - Decision log (newest first)
+
+**2026-12-20 (utility target gating; user ruling)**
+1. A utility card that references a rarity/tag group is open/offered only when every named group has at
+   least `MetaConfigSO.utilityStableTargetMin` unlocked stable targets; default 5, configurable, 0=off.
+2. Stable targets exclude utility passives, start cards and system meter cards. Owned utilities are
+   grandfathered. Same-pack completion counts; packs that cannot complete a dormant utility never show it.
+3. All surfaces share the gate: default-open filter, meta roll kinds/gold/graduation, shop pool and
+   pipeline defence, and compendium (`待激活` + progress). Default open becomes 30 Commons initially.
 
 **2026-12-15 (slot curves combined; user ruling)**
 1. Deck slots AND upgrade slots read one combined curve: base 2 + milestone grants (G4 / G8, the

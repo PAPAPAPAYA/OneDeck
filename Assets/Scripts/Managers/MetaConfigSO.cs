@@ -55,6 +55,10 @@ namespace DefaultNamespace.Managers
 		public int packSizeLate = 3;
 		public int earlyPickCount = 5;
 
+		[Header("Utility target gating")]
+		[Tooltip("How many unlocked stable target cards a rarity/tag utility needs before it can be offered. 0 disables the gate.")]
+		public int utilityStableTargetMin = 5;
+
 		[Header("Roster (14 slots in 6 kinds; labels live in the UI)")]
 		public MetaRosterEntry[] roster =
 		{
