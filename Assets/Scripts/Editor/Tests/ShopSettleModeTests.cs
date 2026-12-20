@@ -157,26 +157,36 @@ public class ShopSettleModeTests
 	}
 
 	[Test]
-	public void ContentTopY_IsLevelWithTheUpgradesPanelTop()
+	public void ContentTopY_IsTheShopPanelAnchor()
 	{
 		Assert.AreEqual(2.94f, ShopSettleMode.ContentTopY(-0.2f, 0.8f, 0.02f, 1.24f), 0.001f);
 	}
 
 	[Test]
-	public void ColumnAndRowFit_KeepTheWideRowInsideTheLeftColumn()
+	public void PackGrid_WrapsAtThreeColumnsWithoutShrinkingCards()
 	{
 		Assert.AreEqual(4.67f, ShopSettleMode.ColumnHalfWidth(2.9f, 0.8f, 0.45f), 0.001f,
 			"xOffset + face half width + side padding = the Shop/Deck panels' overhang");
-		float inner = ShopSettleMode.ColumnHalfWidth(2.9f, 0.8f, 0.45f) * 2f - 2f * 0.45f;
-		float face = 3.3f * 0.8f * 0.9f;
+		Assert.AreEqual(0, ShopSettleMode.PackGridRowCount(0, 3));
+		Assert.AreEqual(1, ShopSettleMode.PackGridRowCount(1, 3));
+		Assert.AreEqual(1, ShopSettleMode.PackGridRowCount(3, 3));
+		Assert.AreEqual(2, ShopSettleMode.PackGridRowCount(4, 3));
+		Assert.AreEqual(2, ShopSettleMode.PackGridRowCount(5, 3));
+		Assert.AreEqual(3, ShopSettleMode.PackGridRowCount(5, 2), "columns follow objPerRow");
+		Assert.AreEqual(2, ShopSettleMode.PackGridRowCount(4, 2), "four packs fill two rows of two");
 
-		ShopSettleMode.RowFit(3, inner, face, 2.9f, 0.3f, out float pitch3, out float scale3);
-		Assert.AreEqual(2.9f, pitch3, 0.001f, "the early row keeps the base pitch");
-		Assert.AreEqual(1f, scale3, 0.001f);
-
-		ShopSettleMode.RowFit(4, inner, face, 2.9f, 0.3f, out float pitch4, out float scale4);
-		Assert.Less(pitch4, 2.9f, "a G8+ row compresses instead of widening the panel (R12)");
-		Assert.AreEqual(inner, 3f * pitch4 + face * scale4, 0.01f, "the fitted row spans exactly the inner width");
+		for (int i = 0; i < 3; i++)
+		{
+			Vector2 firstRow = ShopSettleMode.PackSlotOffset(i, 3, 2.9f, 4.5f);
+			Assert.AreEqual(-2.9f + i * 2.9f, firstRow.x, 0.0001f);
+			Assert.AreEqual(0f, firstRow.y, 0.0001f);
+		}
+		Vector2 fourth = ShopSettleMode.PackSlotOffset(3, 3, 2.9f, 4.5f);
+		Vector2 fifth = ShopSettleMode.PackSlotOffset(4, 3, 2.9f, 4.5f);
+		Assert.AreEqual(-2.9f, fourth.x, 0.0001f, "row two starts at the first panel column");
+		Assert.AreEqual(-4.5f, fourth.y, 0.0001f, "row two drops by the panel yOffset");
+		Assert.AreEqual(0f, fifth.x, 0.0001f, "the partial row keeps grid columns instead of centering");
+		Assert.AreEqual(-4.5f, fifth.y, 0.0001f);
 	}
 
 	[Test]
@@ -184,10 +194,60 @@ public class ShopSettleModeTests
 	{
 		var layout = new ShopSettleMode.Layout();
 		float shown = ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f);
-		Assert.AreEqual(-6.88f, shown, 0.01f, "deckGap below the label row and the shared bottomPadding");
+		Assert.AreEqual(-7.83f, shown, 0.01f, "deckGap below the label row and the shared bottomPadding");
 		float hidden = ShopSettleMode.DeckPanelTopFor(layout, false, 0.8f);
 		Assert.AreEqual(-1.35f, hidden, 0.01f, "hiddenDeckGap below the LV row bottom");
 		Assert.Less(shown, hidden);
+	}
+
+	[Test]
+	public void DeckPanelTop_FollowsWrappedPackRows()
+	{
+		var layout = new ShopSettleMode.Layout();
+		float oneRowBottom = ShopSettleMode.PackPanelBottomFor(layout, 0.8f, 1, 4.5f);
+		float twoRowBottom = ShopSettleMode.PackPanelBottomFor(layout, 0.8f, 2, 4.5f);
+		Assert.AreEqual(oneRowBottom - 4.5f, twoRowBottom, 0.0001f);
+		Assert.AreEqual(twoRowBottom - layout.deckGap,
+			ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f, 2, 4.5f), 0.0001f,
+			"4/5 packs push 卡组 below the second label row");
+		Assert.AreEqual(-12.33f, ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f, 2, 4.5f), 0.01f);
+	}
+
+	[Test]
+	public void PackFaces_StartBelowTheHeaderBand_AtAuthoredSize()
+	{
+		var layout = new ShopSettleMode.Layout();
+		float headerBandBottom = ShopSettleMode.HeaderBandBottomFor(layout, 0.02f, 1.24f);
+		float packTop = ShopSettleMode.PackTopFor(layout, 0.8f);
+		Assert.Less(packTop, headerBandBottom, "the first pack row must clear the 卡包 header band");
+		Assert.Greater(headerBandBottom - packTop, 0.05f, "leave visible breathing room under the title");
+
+		float packBottom = 2f * layout.packRel - packTop;
+		float labelTop = layout.labelRel + layout.labelHeight * 0.5f;
+		Assert.Less(labelTop, packBottom, "pack labels stay below the pack faces");
+	}
+
+	[Test]
+	public void UpgradesPanelTop_MatchesPackPanelWhenShown_ElseDeckPanel()
+	{
+		var layout = new ShopSettleMode.Layout();
+		float shown = ShopSettleMode.UpgradesPanelTopFor(layout, true);
+		float hidden = ShopSettleMode.UpgradesPanelTopFor(layout, false);
+		Assert.AreEqual(-layout.lvRowHeight - layout.panelTopGap, shown, 0.0001f);
+		Assert.AreEqual(ShopSettleMode.DeckPanelTopFor(layout, false, 0.8f), hidden, 0.0001f);
+		Assert.Greater(shown, hidden, "shown packs put the Upgrades top above the hidden-packs deck-aligned top");
+	}
+
+	[Test]
+	public void UtilityPanelOriginForTop_PinsTheUpgradesPanelTopToTheLeftStack()
+	{
+		Vector3 authored = new Vector3(2f, -0.2f, 0f);
+		Vector3 shown = ShopUXManager.UtilityPanelOriginForTop(authored, 1.85f, 0.8f, 0.02f, 1.24f);
+		Assert.AreEqual(2f, shown.x, 0.0001f);
+		Assert.AreEqual(-1.29f, shown.y, 0.0001f, "the panel top lands on the pack panel top");
+		Assert.AreEqual(0f, shown.z, 0.0001f);
+		Vector3 hidden = ShopUXManager.UtilityPanelOriginForTop(authored, 1.59f, 0.8f, 0.02f, 1.24f);
+		Assert.AreEqual(-1.55f, hidden.y, 0.0001f, "hidden packs align with the deck panel");
 	}
 
 	[Test]
@@ -212,6 +272,15 @@ public class ShopSettleModeTests
 		Assert.IsFalse(ShopCardView.SellButtonDisabled(false, true, false), "deck card outside the mode: sell live");
 		Assert.IsTrue(ShopCardView.SellButtonDisabled(true, false, false), "unaffordable shelf card: disabled as before");
 		Assert.IsTrue(ShopCardView.SellButtonDisabled(false, false, true), "unaffordable deck card: disabled either way");
+	}
+
+	[Test]
+	public void SellButtonInputSuppression_LocksOnlyOwnedCardsWhileDimIsVisible()
+	{
+		Assert.IsTrue(ShopCardView.SellButtonInputSuppressed(false, true), "deck/Upgrades buttons are silent under dim");
+		Assert.IsFalse(ShopCardView.SellButtonInputSuppressed(true, true), "shelf buttons are not part of the dim lock");
+		Assert.IsFalse(ShopCardView.SellButtonInputSuppressed(false, false), "restored after the dim fades out");
+		Assert.IsFalse(ShopCardView.SellButtonInputSuppressed(true, false));
 	}
 
 	[Test]
@@ -456,6 +525,32 @@ public class ShopSettleModeTests
 			ShopSettleMode.SpreadSlotX(2, 3, centerX, pitch) - ShopSettleMode.SpreadSlotX(1, 3, centerX, pitch),
 			0.0001f, "every pair uses the fixed spread pitch");
 		Assert.AreEqual(centerX - pitch, ShopSettleMode.SpreadSlotX(0, 3, centerX, pitch), 0.0001f);
+	}
+
+	[Test]
+	public void SpreadPitchFor_UsesTheEnlargedCardGap_AndClampsWideRowsToTheViewport()
+	{
+		const float cardWidth = 3.3f * 1.5f;
+		const float gap = 0.26f;
+		const float viewport = 2f * 6.06f * 16f / 9f;
+		float preferredPitch = cardWidth + gap;
+		Assert.AreEqual(preferredPitch, ShopSettleMode.SpreadPitchFor(1, cardWidth, gap, viewport), 0.0001f);
+		Assert.AreEqual(preferredPitch, ShopSettleMode.SpreadPitchFor(2, cardWidth, gap, viewport), 0.0001f,
+			"two cards use the normal enlarge gap");
+		Assert.AreEqual(preferredPitch, ShopSettleMode.SpreadPitchFor(3, cardWidth, gap, viewport), 0.0001f,
+			"three cards still fit at the normal enlarge gap");
+		Assert.AreEqual(preferredPitch, ShopSettleMode.SpreadPitchFor(4, cardWidth, gap, viewport), 0.0001f);
+
+		float fivePitch = ShopSettleMode.SpreadPitchFor(5, cardWidth, gap, viewport);
+		Assert.AreEqual((viewport - cardWidth) / 4f, fivePitch, 0.0001f,
+			"five cards tighten only enough to keep both outer edges on screen");
+		Assert.Less(fivePitch, preferredPitch);
+		Assert.AreEqual(viewport, 4f * fivePitch + cardWidth, 0.001f, "the five-card row exactly spans the viewport");
+
+		Assert.AreEqual((8f - cardWidth) / 1f, ShopSettleMode.SpreadPitchFor(2, cardWidth, gap, 8f), 0.0001f,
+			"a narrow viewport clamps even a two-card row");
+		Assert.AreEqual(0f, ShopSettleMode.SpreadPitchFor(3, cardWidth, gap, cardWidth), 0.0001f,
+			"a row wider than the viewport collapses instead of inverting its order");
 	}
 
 	[Test]

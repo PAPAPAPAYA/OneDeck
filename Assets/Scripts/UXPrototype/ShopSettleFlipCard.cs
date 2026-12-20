@@ -61,6 +61,12 @@ public class ShopSettleFlipCard : MonoBehaviour
 
 	private void OnMouseDown()
 	{
+		RequestReveal();
+	}
+
+	/// <summary>Same reveal path for pointer input and the settle auto-driver.</summary>
+	public void RequestReveal()
+	{
 		if (_flipped || GamePause.GameplayBlocked) return;
 		// The spawn tween owns localScale; a flip started now would fight it. Remember the click
 		// instead and let the spawn's OnComplete start the flip.

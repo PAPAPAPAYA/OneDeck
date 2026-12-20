@@ -1,10 +1,10 @@
 # Settle Mode — Fly-Away Targets the ❚❚ Options Button's Live Position (Fix Plan)
 
-> **Implementation status (2026-12-16):** code, tests and checklist row landed after the user's explicit 「修改代码」. Compile verified (assembly DLL newer than sources); EditMode `SettleFlyTargetTests` 5/5 + `ShopSettleModeTests` 24/24; full suite 1140 = 1139 passed / 0 failed / 1 pre-existing skip. Play verification stays with the user (unchecked below).
+> **Implementation status (2026-12-16; Play verified 2026-12-17):** code, tests and checklist row landed after the user's explicit 「修改代码」; the agent Play verification ran after the follow-up 「用playmode测试skill测试一下」. Compile verified (assembly DLL newer than sources); EditMode `SettleFlyTargetTests` 5/5 + `ShopSettleModeTests` 24/24; full suite 1140 = 1139 passed / 0 failed / 1 pre-existing skip. Play probes passed 39/39 checks (two forward paths, details below); the temporary `[SettleFly]` log was removed afterwards and the filtered EditMode run stayed green 29/29.
 
 **Goal:** `ShopSettleMode.FlySpreadAway` flies the flipped spread to the ❚❚ options button's live position, closing the "live position" clause of `plans/plan-outer-loop-uiux-2026-12-04.md` (§S1 reveal flow, L168 + L611) that the settle pages never actually implemented. Amends the "`FlySpreadAway` unchanged" note in `plans/plan-settle-mode-left-column-2026-12-14.md` §RevealClaimed — that clause is what carried the corner approximation across the port.
 
-**Status:** implemented 2026-12-16 (see implementation status above). Plan written 2026-12-16 after the user asked whether the fly-to-option logic was missing; flow audit found the flight chain complete but the target approximated. Awaiting user Play verification of the `[SettleFly]` log and landing.
+**Status:** implemented 2026-12-16, agent Play verified 2026-12-17 (see implementation status above). Plan written 2026-12-16 after the user asked whether the fly-to-option logic was missing; flow audit found the flight chain complete but the target approximated. Real OS cursor/raycast, real run-end landing and manual screenshot judgement remain optional manual T1 checks.
 
 **User ruling (2026-12-16):** the flight target stays the top-right ❚❚ Options button, not the borrowed top-left forward button.
 
@@ -39,7 +39,7 @@ public static Vector3 ResolveFlyAwayTarget(Transform options, Camera cam, float 
 ```
 
 - [x] Rewrite the doc comment (live-position clause + fallback reasons) and append a `VISUAL-FIX(2026-12-16):` block per `docs/VisualBugPrevention_Guide.md` (grep existing VISUAL-FIX comments first). Affects `FlySpreadAway`; Regress: settle page → flip every card of a reveal → press 下一卡包 / 开始新局 → cards fly onto and vanish at the ❚❚ button, not the blank corner below it; no-chrome and no-camera paths unchanged.
-- [x] Add one temporary `[SettleFly]` Debug.Log (target vs options position) so Play verification can read the landing from console; remove it after verification so production clicks do not log.
+- [x] Add one temporary `[SettleFly]` Debug.Log (target vs options position) so Play verification can read the landing from console; remove it after verification so production clicks do not log. Removed 2026-12-17 after the Play probes; recompiled and filtered EditMode 29/29.
 - [x] No other lines change — `SetTargetPosition`/`DOScale`/`ClearSpreadDelayed` stay byte-identical. Both call sites inherit the fix from the shared function.
 
 ### 3. EditMode tests — new `Assets/Scripts/Editor/Tests/SettleFlyTargetTests.cs`
@@ -68,4 +68,13 @@ public static Vector3 ResolveFlyAwayTarget(Transform options, Camera cam, float 
 - [x] CRLF + Tab in code, UTF-8, English why-only comments.
 - [x] `refresh_unity` (compile: request) after edits; green only when `isCompiling == false` AND assembly DLL mtime > source mtime (stale-assembly trap).
 - [x] `EditorSceneManager.SaveOpenScenes()` immediately before `run_tests` (pre-approved). Filtered run: new file + `ShopSettleModeTests`, then full suite against a fresh baseline (zero drift).
-- [ ] Play verification by the user: settle matrix probe or manual — flip every card, press forward, cards vanish ON the ❚❚ (console shows `[SettleFly]` with target ≈ options position).
+- [x] Play verification (agent, 2026-12-17, `unity-playmode-verify`): both settle forward paths were sampled every frame in Play Mode — flip every card, press forward, cards fly straight onto the live ❚❚ and vanish there. Tier T3(seed)+T2(driver/frame sampling); see the evidence section below.
+
+## Play verification evidence (2026-12-17)
+
+Run in Play Mode on `Assets/Scenes/GameScene.unity` with `Application.runInBackground = true`; frame count climbed during both probes. Live chrome: `OptionsButton` pinned at `(10.113, 5.56, -98)` (viewport 0.969, 0.959), true flight plane z `-0.4`; `ResolveFlyAwayTarget` returned `(10.113, 5.56, -0.4)`. The legacy point `(9.481, 4.848)` is 0.953 world units away in XY, so the two candidates are distinguishable.
+
+- **Probe A — next-pick path (`G1_ThreePicks`, 19 passed / 0 failed):** claim pack → flip both spread cards → press `下一卡包`. Both cards started at `(-1.45, 0, -0.4)` and `(1.45, 0, -0.4)` and ended exactly on the target; max progress 1, max perpendicular deviation 0, min scale ratio 0, last sample exactly at target with scale zero. The legacy target was still 0.9526 away at the last sample. Buttons were locked during flight; both cards destroyed at flight end; next pack rendered (3 packs, next pick) and `OptionsButton` stayed pinned.
+- **Probe B — start-new-run path (`G1_LastPick`, 20 passed / 0 failed):** same two-card flight on `开始新局`; after 0.48 s `ShopSettleMode.Active` was false, the spread was cleared, the button label was restored to `离开商店`, `ShopInputGate.Blocked` was false, both cards were destroyed, and the sandbox was restored.
+- Tiles: neither seed rendered meta tiles (0 on both paths), so the tile DOScale branch was not exercised in Play; it remains covered by the unchanged code path.
+- Not covered (manual T1 only): real OS pointer raycast/cursor, real run-end landing into settle, and subjective screenshot judgement. No console errors were reported.

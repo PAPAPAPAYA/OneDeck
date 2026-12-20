@@ -4,7 +4,7 @@
 
 **Goal:** when a run-end lands in the settle page, the XP bar must NOT show the banked end state immediately. It starts at the PRE-run fill and rises to the banked fill in segments — one segment per threshold crossed — after the Result→Shop transition lands. The claimable pack count follows the bar (the header counter's denominator ticks up per threshold), the pack row is built only after the bar lands with a staggered pop-in, and LV is redefined as **packs claimed** (it never moves during the entry animation; it ticks per claim during the walk, as it already does).
 
-**Status:** implemented 2026-12-16 — all code stages done; targeted EditMode 40/40 passed, full EditMode 1134 passed / 0 failed / 1 pre-existing ignored (1135 total). Live `Resources/PhaseTransitionConfig.asset` resolves `settleEntryXpAnim=True`. Stage 3 optional timing probe was skipped; Play verification by the user is still pending. Rulings locked 2026-12-16. Extends `plans/plan-settle-mode-left-column-2026-12-14.md` (R1-R21 unchanged unless restated below); its seams (`TryActivate` / `Active` / `ShouldActivate` / `Exit`) are untouched.
+**Status:** implemented 2026-12-16 — all code stages done. Before the OLM-1d regression fix: targeted EditMode 40/40 passed, full EditMode 1134 passed / 0 failed / 1 pre-existing ignored (1135 total). Live `Resources/PhaseTransitionConfig.asset` resolves `settleEntryXpAnim=True`. Agent Play Mode verification (2026-12-16, unity-playmode-verify): the initial OLM matrix run passed 73/74; OLM-1d failed because `ShopSectionPanels.FitPanel` re-showed the shelf from stale targets after settle hid it. Fixed via the persistent `_shelfVisible` suppression flag (ShopSectionPanels.cs) with a regression test; after the fix targeted EditMode `ShopSectionPanelsTests` 9/9 and `ShopSettleModeTests` + `ShopSectionPanelsTests` 33/33 passed, and the full OLM matrix passed 74/74 with zero errors/warnings (OLM-1d `dim=False shopPanel=False rerollVisible=False board=0`; all OLM-4f shelf restores passed). Targeted T3 ON-path probes passed for five-threshold grants and graduated claims-only LV; parity with toggle OFF matched. Real Result→Shop transition Play verification by the user is still pending. Rulings locked 2026-12-16. Extends `plans/plan-settle-mode-left-column-2026-12-14.md` (R1-R21 unchanged unless restated below); its seams (`TryActivate` / `Active` / `ShouldActivate` / `Exit`) are untouched.
 
 ## Rulings (user, 2026-12-16)
 
@@ -130,8 +130,8 @@ After `BuildPacks` in the entry flow only: for each pack i, `face + label button
 
 - [x] `OuterLoopPlayFixtures.Seed`: add `settleEntryXpAnim=false` (save/restore around `EnterShop`) — today there is no toggle to follow (D6).
 - [x] `OuterLoopMatrixProbe` OLM-10c: `expectedLv = s.firstPickIndex - 1` (drop `+ s.pickCount`) — unconditional, so the existing toggle-OFF probes get the new expectation too (E4/E9).
-- [ ] Optional probe step (toggle ON path): after landing the row is absent until the bar lands; after landing, final state == toggle-OFF at-rest render (`lvText`, counter, pack count), including the same claims-only LV. Skip if probe timing proves brittle — the toggle-OFF OLM cases already cover the end state.
-- [ ] Play verification by the user: transition lands → bar rises segment by segment → counter ticks → row pops in; toggle OFF → synchronous at-rest render (final fill + immediate `RenderPick`, no pop-in) with the same claims-only LV (E4/E9).
+- [x] Optional probe step (toggle ON path): after landing the row is absent until the bar lands; after landing, final state == toggle-OFF at-rest render (`lvText`, counter, pack count), including the same claims-only LV. Skip if probe timing proves brittle — the toggle-OFF OLM cases already cover the end state. — Done 2026-12-16 via execute_code Play probes: five-threshold run (1→13 XP, 5 crossings, header 1/1→1/5, packs first appear only at animXp 13 while gate held, gate released on done with pack scales back to 1 at peak 1.154×), toggle-OFF at-rest matched final (LV1, 卡包 1/5, 3 faces, fill 0.25); graduated pool (all 113 owned) animated 4→6→9 while LV stayed LV3, no packs, then 开始新局. T3 (direct EnterShop + real ApplyRunEnd seeding, not the real camera transition).
+- [ ] Play verification by the user (real Result→Shop transition not yet run; agent T3 ON-path probes cover only the settle-mode hook and at-rest parity): transition lands → bar rises segment by segment → counter ticks → row pops in; toggle OFF → synchronous at-rest render (final fill + immediate `RenderPick`, no pop-in) with the same claims-only LV (E4/E9).
 
 ## Files touched
 
@@ -142,6 +142,9 @@ After `BuildPacks` in the entry flow only: for each pack i, `face + label button
 | `Assets/Scripts/Editor/PlayTools/OuterLoopPlayFixtures.cs` | Toggle off in fixtures |
 | `Assets/Scripts/Editor/PlayTools/OuterLoopMatrixProbe.cs` | OLM-10c expectation flip |
 | `Assets/Scripts/Editor/Tests/ShopSettleModeTests.cs` | R16 case flip + planner/overload tests |
+| `Assets/Scripts/UXPrototype/ShopSectionPanels.cs` | OLM-1d follow-up: keep the shelf hidden across later refits while settle owns the visit, restore after exit |
+| `Assets/Scripts/Editor/Tests/ShopSectionPanelsTests.cs` | Regression for hidden shelf surviving a shop `FitPanel` refit and returning on `SetShelfVisible(true)` |
+| `docs/RegressionChecklist.md` | Row 195 evidence |
 
 No session schema, no `MetaProgressStore` field, no server change, no prefab/scene change.
 
