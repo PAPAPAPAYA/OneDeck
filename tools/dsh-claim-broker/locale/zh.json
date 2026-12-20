@@ -1,0 +1,7 @@
+{
+	"meta": {
+		"title": "Claim 协调器",
+		"description": "协调同一工作区的多个 DSH 会话：文件与 Unity 编辑器独占 claim、阻塞等待、park 后释放唤醒，以及写入守卫。",
+		"detail": "docs/DETAIL.md"
+	}
+}

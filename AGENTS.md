@@ -23,11 +23,11 @@ Unity roguelike card game. Both decks are merged, shuffled, and cards are reveal
 - **Document Format**: If any non Unity-generated file is found to violate the CRLF + Tab leading-indent standard, convert it to the compliant format before editing.
 - **Editing AGENTS.md**: When adding content, condense wording or move detail into `plans/`/`docs/` files and reference them. Never finish an edit over the 32 KB limit — the size check is part of the edit.
 
-## Parallel Session Registry
-- Before any task that edits files or uses Unity Editor tools, create `.agent_registry/<YYYYMMDD-HHMMSS>-<task>.md` (UTC+8): task summary, planned file paths, editor claims (`execute_code` / `run_tests` / SaveScene / Play).
-- Scan all claims before starting; overlap → report to the user and let them decide; never block-wait.
-- Only create/delete your own claim file; never modify others'. Delete yours on completion or abort. Claims with mtime older than 48h are stale — any session may delete.
-- Spec: `docs/AgentRegistry.md`.
+## Parallel Session Coordination (claim broker)
+- DSH Desktop: before editing files or using Unity Editor tools, call `claim_acquire` (tools from the `onedeck-dsh-claim-broker` bundle in `tools/dsh-claim-broker/`) to claim the full task scope; use `claim_list` to inspect. A directory covers its subtree; `editor` labels claim the single global Unity Editor slot. Do not hand-write `.agent_registry/*.md` while these tools are available.
+- Conflict: queue with `wait: {mode:"block", timeoutSeconds:...}` (120 default, 600 max) or, for a root session only, `park` (returns `QUEUED`; end the turn, then the broker followup asks you to call `claim_accept`). `HOLDING_CLAIM` → `claim_release`, then acquire the combined scope with `wait`. Never poll, bypass, or write through pwsh/run_code to avoid a claim conflict. After `GRANTED`, re-read files; call `claim_release` on completion or abort.
+- The guard covers DSH write/edit/apply_patch and configured Unity Editor MCP tools; it is cooperative (not pwsh, run_code, cua_run_code, external editors, or other Hosts). Legacy `.md` claims appear as read-only `legacyClaims` and are not enforced; report overlap to the user. Without the claim-broker tools, fall back to the legacy markdown protocol.
+- Spec: `docs/AgentRegistry.md`; broker guide: `docs/ClaimBroker.md`.
 
 ## Core Loop
 

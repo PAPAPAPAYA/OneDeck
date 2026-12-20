@@ -1,0 +1,7 @@
+{
+	"meta": {
+		"title": "Claim Broker",
+		"description": "Coordinate parallel DSH sessions in one workspace: exclusive file and Unity Editor claims, blocking waits, park-and-wake offers, and write guards.",
+		"detail": "docs/DETAIL.md"
+	}
+}

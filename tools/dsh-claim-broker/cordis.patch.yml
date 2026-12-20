@@ -1,0 +1,3 @@
+- insert:
+    - id: onedeck-claim-broker
+      name: onedeck-dsh-claim-broker
