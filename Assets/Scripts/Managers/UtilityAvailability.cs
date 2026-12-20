@@ -156,12 +156,18 @@ namespace DefaultNamespace.Managers
 			return !IsTargetDependent(card) || MeetsTargets(card, progress, pool, cfg);
 		}
 
-		/// <summary>An unowned card is offerable only while its named target group is already live.</summary>
-		public static bool CanOffer(MetaCardRef card, MetaProgress progress, IList<MetaCardRef> pool, MetaConfigSO cfg,
+		/// <summary>
+		/// True when a pack may include this card as a reward: it is not unlocked yet and its named
+		/// target group is already live, or becomes live via the other cards in the same pack.
+		/// Commons are never pack rewards: a pending target-gated Common auto-opens once its
+		/// targets become live.
+		/// </summary>
+		public static bool IsPackRewardCandidate(MetaCardRef card, MetaProgress progress, IList<MetaCardRef> pool, MetaConfigSO cfg,
 			ICollection<string> extraUnlocked = null)
 		{
 			if (card == null || progress == null) return false;
-			if (progress.owned.Contains(card.TypeID)) return false;
+			if (card.Rarity == EnumStorage.Rarity.Common) return false;
+			if (IsUnlocked(card, progress, pool, cfg)) return false;
 			return !IsTargetDependent(card) || MeetsTargets(card, progress, pool, cfg, extraUnlocked);
 		}
 

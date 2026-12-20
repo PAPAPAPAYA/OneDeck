@@ -49,10 +49,10 @@
 - Playable pool = **113 cards** (`ShopPoolRef` -> `Assets/Prefabs/Cards/4.0`, excluding `-1_Test` and
   `_Default cards`): 32 Common / 56 Uncommon / 25 Rare.
 - **Default-open = 30 of the 32 Commons (2026-12-20 gate)**: 22 combat Commons (7 mechanic-tagged + 15
-  family) + 6 of the 8 utility Commons + 2 system meter Commons. `UTILITY_SLOT_U_1` (裂变) and
+  family) + 5 of the 7 utility Commons + 3 system meter Commons. `UTILITY_SLOT_U_1` (裂变) and
   `UTILITY_WEIGHT_U` (深入) are Common but name the Uncommon group; they stay dormant while that group
-  has no live targets. Consequence for the design: **packs never contain a Common** - every unlocked
-  card is an Uncommon or a Rare.
+  has no live targets. Consequence for the design: **packs never contain a Common** - every card
+  drawn from a pack is an Uncommon or a Rare.
 - **Pull pool (81)** = 56 U + 25 R.
 - **Utility target gate (ruling 2026-12-20, user request)**: a target-dependent utility
   (`RaritySlotU`, `RaritySlotR`, `RarityWeight`, `ReservedTag`) is default-open / offerable only when
@@ -66,6 +66,12 @@
   one); `UTILITY_TAG_REVIVE` is already live on six default-open Revive Commons.
 - **No-repeat**: owned cards never reappear. Capacity: picks 1-5 open packs of 2 cards, later picks 3 -
   29 picks cover the pool.
+- **Reward candidate ≠ not owned (2026-12-20 fix)**: default-open Commons never enter `owned`.
+  `Materialize`, `AvailableKinds`, `GoldLive` and `HasRemainingPackRewards` therefore treat "not yet
+  unlocked" as the reward boundary (`UtilityAvailability.IsPackRewardCandidate`), never bare `owned`.
+  `owned` stays the claim ledger for the 81-card pull pool; an unlocked-but-not-owned Common is not
+  a pack reward and does not block graduation. Once all 81 non-Commons are owned, all 32 Commons are
+  unlocked by rule and no pack reward remains.
 - **Picks are earned, not scheduled**: a run-end grants one pick per XP threshold the run crossed
   (6.2), so graduation is a distribution.
 - A meta purchase costs a pick (8). The aggregate is cheap because the supply cadence caps how many
@@ -78,12 +84,16 @@
 **Every card pack = 1 directed slot (from the pack's pool P) + (size-1) global mixed slots.
 The directed pool P is the only thing that distinguishes pack kinds. Packs contain no Commons (3).**
 
-**Utility eligibility (2026-12-20)**: an unowned target-dependent utility is a candidate only while
-`UtilityAvailability.CanOffer` is true. `Materialize` may include it in the same pack that completes
-its missing targets (the pack validator re-checks the real draw and redraws if it fell short);
-otherwise it is excluded. `AvailableKinds`, `GoldLive`, `HasUnowned` and graduation read the same
-gate, so a dormant utility never becomes a dead offer or blocks graduation. The in-run shop filter
-and `ShopBoardPipeline.ClassifyPools` discard dormant utilities; the compendium shows them locked with
+**Utility eligibility (2026-12-20)**: a card is a pack reward candidate only while
+`UtilityAvailability.IsPackRewardCandidate` is true: it is not already unlocked, it is not a
+Common, and its named target group is live. `Materialize` may include a still-locked non-Common
+target-dependent utility in the same pack that completes its missing targets (the pack validator
+re-checks the real draw and redraws if it fell short) and separately skips every currently unlocked
+card. No Common ever enters a pack: a pending Common utility auto-opens once its target threshold
+is met. `AvailableKinds`, `GoldLive`, `HasRemainingPackRewards` and graduation read the same
+candidate predicate, so a dormant utility never becomes a dead offer, no Common becomes a pack
+reward, and neither blocks graduation. The in-run shop filter and
+`ShopBoardPipeline.ClassifyPools` discard dormant utilities; the compendium shows them locked with
 a `待激活` hint while the target count is below the threshold.
 
 | Pack kind | Directed pool P | Cards (U/R) | Notes |
@@ -466,6 +476,10 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
    grandfathered. Same-pack completion counts; packs that cannot complete a dormant utility never show it.
 3. All surfaces share the gate: default-open filter, meta roll kinds/gold/graduation, shop pool and
    pipeline defence, and compendium (`待激活` + progress). Default open becomes 30 Commons initially.
+4. Reward candidacy = not yet unlocked, not "not in `owned`". Default-open Commons stay out of
+   `owned`; `Materialize` skips every unlocked card, and graduates once no pack reward candidate is
+   left. Commons are never pack rewards (a pending one auto-opens at its threshold).
+   `CanOffer` / `HasUnowned` were renamed `IsPackRewardCandidate` / `HasRemainingPackRewards`.
 
 **2026-12-15 (slot curves combined; user ruling)**
 1. Deck slots AND upgrade slots read one combined curve: base 2 + milestone grants (G4 / G8, the

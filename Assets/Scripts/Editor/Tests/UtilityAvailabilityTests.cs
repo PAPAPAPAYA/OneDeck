@@ -177,7 +177,8 @@ public class UtilityAvailabilityTests
 		Assert.IsTrue(UtilityAvailability.MeetsTargets(slot, p, targets, cfg));
 		Assert.IsTrue(UtilityAvailability.IsUnlocked(slot, p, targets, cfg));
 		Assert.IsFalse(UtilityAvailability.IsPending(slot, p, targets, cfg));
-		Assert.IsTrue(UtilityAvailability.CanOffer(slot, p, targets, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(slot, p, targets, cfg),
+			"A default-open Common is already unlocked, so it is not a pack reward.");
 
 		var fresh = new MetaProgress();
 		cfg.utilityStableTargetMin = 0;
@@ -189,7 +190,7 @@ public class UtilityAvailabilityTests
 		fresh.owned.Add("SLOT_U");
 		Assert.IsTrue(UtilityAvailability.IsUnlocked(slot, fresh, targets, cfg), "An owned card stays unlocked without targets.");
 		Assert.IsFalse(UtilityAvailability.IsPending(slot, fresh, targets, cfg));
-		Assert.IsFalse(UtilityAvailability.CanOffer(slot, fresh, targets, cfg), "Owned cards are not offered again.");
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(slot, fresh, targets, cfg), "Owned cards are not offered again.");
 	}
 
 	[Test]
@@ -244,7 +245,7 @@ public class UtilityAvailabilityTests
 	{
 		cfg.packSizeEarly = 2;
 		cfg.earlyPickCount = 50;
-		var util = Utility("SLOT_U", EnumStorage.Rarity.Common, EnumStorage.UtilityKind.RaritySlotU);
+		var util = Utility("SLOT_U", EnumStorage.Rarity.Uncommon, EnumStorage.UtilityKind.RaritySlotU);
 		var pool = new List<MetaCardRef> { util };
 		for (int i = 1; i <= 6; i++) pool.Add(Stable("U" + i, EnumStorage.Rarity.Uncommon));
 		foreach (string id in new[] { "U1", "U2", "U3", "U4" }) p.owned.Add(id);
@@ -265,7 +266,7 @@ public class UtilityAvailabilityTests
 	}
 
 	[Test]
-	public void Materialize_OnceTargetsAreLive_UtilitySharesNormalPackSlot()
+	public void Materialize_DoesNotOfferDefaultOpenUtilityAsAPackReward()
 	{
 		cfg.packSizeEarly = 2;
 		cfg.earlyPickCount = 50;
@@ -275,16 +276,39 @@ public class UtilityAvailabilityTests
 		foreach (string id in new[] { "U1", "U2", "U3", "U4", "U5" }) p.owned.Add(id);
 
 		var picked = Pick(Mixed(), p, pool, cfg, 3);
-		CollectionAssert.AreEquivalent(new[] { "SLOT_U", "U6" }, picked,
-			"With targets already live the utility is an ordinary candidate, not a same-pack special case.");
-
-		p.owned.Add("U6");
-		var onlyUtility = Pick(Mixed(), p, pool, cfg, 4);
-		CollectionAssert.AreEqual(new[] { "SLOT_U" }, onlyUtility, "A live utility can remain as the final unowned card.");
+		CollectionAssert.AreEqual(new[] { "U6" }, picked,
+			"Targets are live, so the Common utility is already unlocked and must not consume or fill a pack slot.");
+		Assert.IsTrue(UtilityAvailability.IsUnlocked(util, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(util, p, pool, cfg));
 	}
 
 	[Test]
-	public void HasUnowned_And_AvailableKinds_IgnoreDormantUtility_UntilThresholdIsMet()
+	public void Materialize_NeverIncludesACommonUtility_EvenWhenTheSamePackCouldCompleteIt()
+	{
+		cfg.utilityStableTargetMin = 2;
+		cfg.packSizeEarly = 3;
+		cfg.packSizeLate = 3;
+		cfg.earlyPickCount = 50;
+		var util = Utility("SLOT_U", EnumStorage.Rarity.Common, EnumStorage.UtilityKind.RaritySlotU);
+		var pool = new List<MetaCardRef> { util };
+		for (int i = 1; i <= 5; i++) pool.Add(Stable("U" + i, EnumStorage.Rarity.Uncommon));
+
+		Assert.IsTrue(UtilityAvailability.CanReachWithPack(util, p, pool, cfg, pool, 3),
+			"Precondition: a 3-card pack can clear the configured threshold with two new targets.");
+		Assert.IsTrue(UtilityAvailability.MeetsTargets(util, p, pool, cfg, new HashSet<string> { "U1", "U2" }));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(util, p, pool, cfg,
+			new HashSet<string> { "U1", "U2" }), "A Common utility auto-opens and is never a pack reward.");
+
+		for (int seed = 0; seed < 200; seed++)
+		{
+			var picked = Pick(Mixed(), p, pool, cfg, seed);
+			Assert.AreEqual(3, picked.Count);
+			CollectionAssert.DoesNotContain(picked, "SLOT_U");
+		}
+	}
+
+	[Test]
+	public void HasRemainingPackRewards_And_AvailableKinds_IgnoreDormantAndDefaultOpenUtilities()
 	{
 		var util = Utility("SLOT_U", EnumStorage.Rarity.Common, EnumStorage.UtilityKind.RaritySlotU);
 		var targets = new List<MetaCardRef>();
@@ -292,34 +316,72 @@ public class UtilityAvailabilityTests
 		var pool = new List<MetaCardRef> { util };
 		pool.AddRange(targets);
 
-		// Only the utility remains unowned, but its target group is empty: it must not keep the outer loop open.
-		foreach (var t in targets) p.owned.Add(t.TypeID);
-		// Start from a state where no other unowned card exists.
-		Assert.IsTrue(UtilityAvailability.CanOffer(util, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(util, p, pool, cfg),
+			"A dormant Common utility is not a reward candidate.");
+		Assert.IsTrue(MetaRollService.HasRemainingPackRewards(p, pool, cfg),
+			"The five locked Uncommon targets are still pack rewards.");
 
 		var dormantProgress = new MetaProgress();
 		var dormantUtil = Utility("DORMANT", EnumStorage.Rarity.Common, EnumStorage.UtilityKind.RaritySlotR);
 		var dormantPool = new List<MetaCardRef> { dormantUtil };
-		Assert.IsFalse(UtilityAvailability.CanOffer(dormantUtil, dormantProgress, dormantPool, cfg));
-		Assert.IsFalse(MetaRollService.HasUnowned(dormantProgress, dormantPool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(dormantUtil, dormantProgress, dormantPool, cfg));
+		Assert.IsFalse(MetaRollService.HasRemainingPackRewards(dormantProgress, dormantPool, cfg));
 		Assert.AreEqual(0, MetaRollService.AvailableKinds(dormantProgress, dormantPool, cfg).Count);
 
-		var fullPool = new List<MetaCardRef> { util };
-		fullPool.AddRange(targets);
-		var ownedProgress = new MetaProgress();
-		ownedProgress.owned.Add("U1");
-		// Uncommon U1 alone is owned; no live Uncommon group exists yet. The utility must not be offered.
-		Assert.IsFalse(UtilityAvailability.CanOffer(util, ownedProgress, fullPool, cfg));
+		// Every target is owned, so the utility is automatically unlocked. It must not keep
+		// the outer loop open merely because it never entered owned.
+		foreach (var t in targets) p.owned.Add(t.TypeID);
+		Assert.IsTrue(UtilityAvailability.IsUnlocked(util, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(util, p, pool, cfg));
+		Assert.IsFalse(MetaRollService.HasRemainingPackRewards(p, pool, cfg));
+		Assert.AreEqual(0, MetaRollService.AvailableKinds(p, pool, cfg).Count);
 
-		var emptyProgress = new MetaProgress();
-		foreach (var t in targets) emptyProgress.owned.Add(t.TypeID);
-		Assert.IsTrue(UtilityAvailability.CanOffer(util, emptyProgress, pool, cfg));
-		Assert.IsTrue(MetaRollService.HasUnowned(emptyProgress, pool, cfg));
-		CollectionAssert.Contains(MetaRollService.AvailableKinds(emptyProgress, pool, cfg), MetaRollService.KindUtility);
+		// A non-Common utility is not default-open: it stays a reward while its targets are live,
+		// and retirement still follows its own owned flag.
+		var rareUtil = Utility("SLOT_R", EnumStorage.Rarity.Rare, EnumStorage.UtilityKind.RaritySlotR);
+		var rarePool = new List<MetaCardRef> { rareUtil };
+		var rareProgress = new MetaProgress();
+		for (int i = 1; i <= 5; i++)
+		{
+			var rare = Stable("R" + i, EnumStorage.Rarity.Rare);
+			rarePool.Add(rare);
+		}
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(rareUtil, rareProgress, rarePool, cfg),
+			"No Rare targets are live yet.");
+		foreach (var card in rarePool)
+			if (card != rareUtil) rareProgress.owned.Add(card.TypeID);
+		Assert.IsTrue(UtilityAvailability.IsPackRewardCandidate(rareUtil, rareProgress, rarePool, cfg),
+			"A locked non-Common utility with live targets is still a pack reward.");
+		Assert.IsTrue(MetaRollService.HasRemainingPackRewards(rareProgress, rarePool, cfg));
+		CollectionAssert.Contains(MetaRollService.AvailableKinds(rareProgress, rarePool, cfg), MetaRollService.KindUtility);
 
-		emptyProgress.owned.Add(util.TypeID);
-		Assert.IsFalse(MetaRollService.HasUnowned(emptyProgress, pool, cfg));
-		Assert.AreEqual(0, MetaRollService.AvailableKinds(emptyProgress, pool, cfg).Count);
+		rareProgress.owned.Add(rareUtil.TypeID);
+		Assert.IsFalse(MetaRollService.HasRemainingPackRewards(rareProgress, rarePool, cfg));
+		Assert.AreEqual(0, MetaRollService.AvailableKinds(rareProgress, rarePool, cfg).Count);
+	}
+
+	[Test]
+	public void IsPackRewardCandidate_ExcludesEveryCommon_ButKeepsLockedNonCommons()
+	{
+		var commonCombat = Stable("C_COMBAT", EnumStorage.Rarity.Common);
+		var commonIncome = Utility("INCOME", EnumStorage.Rarity.Common, EnumStorage.UtilityKind.Income);
+		var commonPending = Utility("SLOT_U", EnumStorage.Rarity.Common, EnumStorage.UtilityKind.RaritySlotU);
+		var uncommonTarget = Stable("U1", EnumStorage.Rarity.Uncommon);
+		var uncommonUtility = Utility("SLOT_R", EnumStorage.Rarity.Uncommon, EnumStorage.UtilityKind.RaritySlotR);
+		var pool = new List<MetaCardRef> { commonCombat, commonIncome, commonPending, uncommonTarget, uncommonUtility };
+
+		Assert.IsTrue(UtilityAvailability.IsUnlocked(commonCombat, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(commonCombat, p, pool, cfg));
+		Assert.IsTrue(UtilityAvailability.IsUnlocked(commonIncome, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(commonIncome, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsUnlocked(commonPending, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(commonPending, p, pool, cfg));
+
+		Assert.IsFalse(UtilityAvailability.IsUnlocked(uncommonTarget, p, pool, cfg));
+		Assert.IsTrue(UtilityAvailability.IsPackRewardCandidate(uncommonTarget, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsUnlocked(uncommonUtility, p, pool, cfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(uncommonUtility, p, pool, cfg),
+			"Its Rare target group is still empty.");
 	}
 
 	[Test]
@@ -335,7 +397,7 @@ public class UtilityAvailabilityTests
 			p.owned.Add(target.TypeID);
 		}
 		Assert.IsTrue(MetaRollService.GoldLive(99, p, pool, cfg));
-		Assert.IsTrue(UtilityAvailability.CanOffer(util, p, pool, cfg));
+		Assert.IsTrue(UtilityAvailability.IsPackRewardCandidate(util, p, pool, cfg));
 	}
 
 	[Test]
@@ -357,16 +419,22 @@ public class UtilityAvailabilityTests
 		{
 			var card = refs.Single(r => r.TypeID == id);
 			Assert.IsTrue(UtilityAvailability.IsPending(card, empty, refs, liveCfg), id);
-			Assert.IsFalse(UtilityAvailability.CanOffer(card, empty, refs, liveCfg), id);
+			Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(card, empty, refs, liveCfg), id);
 		}
 		foreach (string id in new[] { "UTILITY_SLOT_U_2", "UTILITY_SLOT_R", "UTILITY_TAG_AWAKEN", "UTILITY_TAG_CURSE", "UTILITY_WEIGHT_R" })
 		{
 			var card = refs.Single(r => r.TypeID == id);
-			Assert.IsFalse(UtilityAvailability.CanOffer(card, empty, refs, liveCfg), id);
+			Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(card, empty, refs, liveCfg), id);
 		}
-		Assert.IsTrue(UtilityAvailability.CanOffer(refs.Single(r => r.TypeID == "UTILITY_TAG_REVIVE"), empty, refs, liveCfg),
-			"Revive already has 6 default-open Commons, so its tag utility is live from the start.");
-		Assert.IsTrue(UtilityAvailability.CanOffer(refs.Single(r => r.TypeID == "UTILITY_INCOME_1"), empty, refs, liveCfg));
+		var reviveUtility = refs.Single(r => r.TypeID == "UTILITY_TAG_REVIVE");
+		Assert.IsTrue(UtilityAvailability.IsPackRewardCandidate(reviveUtility, empty, refs, liveCfg),
+			"Revive has 6 default-open Commons, so its Uncommon tag utility is live and a pack reward from the start.");
+		Assert.IsFalse(UtilityAvailability.IsUnlocked(reviveUtility, empty, refs, liveCfg),
+			"The Uncommon tag utility is not unlocked until drawn.");
+		Assert.IsFalse(UtilityAvailability.IsPending(reviveUtility, empty, refs, liveCfg));
+		var incomeUtility = refs.Single(r => r.TypeID == "UTILITY_INCOME_1");
+		Assert.IsTrue(UtilityAvailability.IsUnlocked(incomeUtility, empty, refs, liveCfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(incomeUtility, empty, refs, liveCfg));
 
 		// These five each need 5 live targets and cannot complete that gap inside a 2- or 3-card pack.
 		var unreachable = new HashSet<string>
@@ -386,6 +454,10 @@ public class UtilityAvailabilityTests
 				{
 					Assert.IsFalse(unreachable.Contains(id), "A dormant target-dependent utility was offered: " + id);
 					var card = refs.Single(r => r.TypeID == id);
+					Assert.AreNotEqual(EnumStorage.Rarity.Common, card.Rarity,
+						"A Common was offered as a pack reward: " + id);
+					Assert.IsFalse(UtilityAvailability.IsUnlocked(card, empty, refs, liveCfg),
+						"An already unlocked card was offered as a pack reward: " + id);
 					if (!UtilityAvailability.IsTargetDependent(card)) continue;
 					Assert.IsTrue(UtilityAvailability.MeetsTargets(card, empty, refs, liveCfg, extra),
 						"A gated utility in a pack must meet its targets within that pack: " + id);
@@ -398,6 +470,20 @@ public class UtilityAvailabilityTests
 		Assert.IsTrue(UtilityAvailability.IsUnlocked(refs.Single(r => r.TypeID == "UTILITY_SLOT_U_1"), empty, refs, liveCfg));
 		Assert.IsTrue(UtilityAvailability.IsUnlocked(refs.Single(r => r.TypeID == "UTILITY_WEIGHT_U"), empty, refs, liveCfg));
 		Assert.IsFalse(UtilityAvailability.IsPending(refs.Single(r => r.TypeID == "UTILITY_SLOT_U_1"), empty, refs, liveCfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(refs.Single(r => r.TypeID == "UTILITY_SLOT_U_1"), empty, refs, liveCfg));
+		Assert.IsFalse(UtilityAvailability.IsPackRewardCandidate(refs.Single(r => r.TypeID == "UTILITY_WEIGHT_U"), empty, refs, liveCfg));
+
+		// Once every non-Common card is owned, all 32 Commons are unlocked by rule and no pack
+		// reward remains. owned stays at 81; graduation must not wait for Commons to enter owned.
+		var complete = new MetaProgress();
+		foreach (var card in refs)
+			if (card.Rarity != EnumStorage.Rarity.Common) complete.owned.Add(card.TypeID);
+		Assert.AreEqual(81, complete.owned.Count);
+		Assert.AreEqual(refs.Count, refs.Count(r => UtilityAvailability.IsUnlocked(r, complete, refs, liveCfg)),
+			"Every card is unlocked once the 81-card pull pool is owned.");
+		Assert.IsFalse(MetaRollService.HasRemainingPackRewards(complete, refs, liveCfg),
+			"Default-open Commons never enter owned, so graduation must not count them as remaining rewards.");
+		Assert.AreEqual(0, MetaRollService.AvailableKinds(complete, refs, liveCfg).Count);
 
 		MetaPoolProvider.ResetForTests();
 	}

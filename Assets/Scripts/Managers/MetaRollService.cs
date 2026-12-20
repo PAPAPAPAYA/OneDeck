@@ -104,7 +104,7 @@ namespace DefaultNamespace.Managers
 			for (int i = 0; i < pool.Count; i++)
 			{
 				var c = pool[i];
-				if (c.Rarity == EnumStorage.Rarity.Rare && UtilityAvailability.CanOffer(c, progress, pool, cfg)) return true;
+				if (c.Rarity == EnumStorage.Rarity.Rare && UtilityAvailability.IsPackRewardCandidate(c, progress, pool, cfg)) return true;
 			}
 			return false;
 		}
@@ -147,24 +147,24 @@ namespace DefaultNamespace.Managers
 		}
 
 		/// <summary>
-		/// True while some pool card is still unowned - the SAME filter Materialize fills mixed
-		/// packs from. AvailableKinds only sees the directed kinds, so a card matching no kind is
-		/// invisible to it; graduation verdicts must read this instead.
+		/// True while some pool card is still a pack reward candidate. Default-open Commons are
+		/// already unlocked and never count. AvailableKinds only sees the directed kinds, so a card
+		/// matching no kind is invisible to it; graduation verdicts must read this instead.
 		/// </summary>
-		public static bool HasUnowned(MetaProgress progress, List<MetaCardRef> pool)
+		public static bool HasRemainingPackRewards(MetaProgress progress, List<MetaCardRef> pool)
 		{
-			return HasUnowned(progress, pool, null);
+			return HasRemainingPackRewards(progress, pool, null);
 		}
 
-		public static bool HasUnowned(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg)
+		public static bool HasRemainingPackRewards(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg)
 		{
 			if (progress == null || pool == null) return false;
 			for (int i = 0; i < pool.Count; i++)
-				if (UtilityAvailability.CanOffer(pool[i], progress, pool, cfg)) return true;
+				if (UtilityAvailability.IsPackRewardCandidate(pool[i], progress, pool, cfg)) return true;
 			return false;
 		}
 
-		/// <summary>Kinds that still hold an unowned card (4.3: an exhausted kind is never rolled).</summary>
+		/// <summary>Kinds that still hold a pack reward candidate (4.3: an exhausted kind is never rolled).</summary>
 		public static List<int> AvailableKinds(MetaProgress progress, List<MetaCardRef> pool)
 		{
 			return AvailableKinds(progress, pool, null);
@@ -178,7 +178,7 @@ namespace DefaultNamespace.Managers
 				for (int i = 0; i < pool.Count; i++)
 				{
 					var c = pool[i];
-					if (!UtilityAvailability.CanOffer(c, progress, pool, cfg)) continue;
+					if (!UtilityAvailability.IsPackRewardCandidate(c, progress, pool, cfg)) continue;
 					if (KindMatches(kind, c)) { result.Add(kind); break; }
 				}
 			}
@@ -279,6 +279,8 @@ namespace DefaultNamespace.Managers
 			var candidatePool = new List<MetaCardRef>();
 			for (int i = 0; i < unowned.Count; i++)
 			{
+				if (unowned[i].Rarity == EnumStorage.Rarity.Common) continue;
+				if (UtilityAvailability.IsUnlocked(unowned[i], progress, pool, cfg)) continue;
 				if (UtilityAvailability.CanReachWithPack(unowned[i], progress, pool, cfg, unowned, size))
 					candidatePool.Add(unowned[i]);
 			}
@@ -312,7 +314,7 @@ namespace DefaultNamespace.Managers
 					}
 				}
 
-				// Fill the remaining slots from ALL unowned candidates (uniform), never repeating inside the pack.
+				// Fill the remaining slots from ALL reward candidates (uniform), never repeating inside the pack.
 				while (picked.Count < size && available.Count > 0)
 				{
 					var pick = available[rng.Next(available.Count)];

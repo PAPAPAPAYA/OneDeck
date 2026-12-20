@@ -32,8 +32,10 @@ configurable threshold, pending state and pack reachability. `MetaPoolProvider.D
 prefab facts (`utilityKind`, `utilityValue2`-independent weights, `reservedTag`, meter/start
 markers) onto `MetaCardRef`.
 
-- **Outer loop**: `MetaRollService.Materialize`, `AvailableKinds`, `GoldLive` and `HasUnowned`
-  call the gate. `HasUnowned` feeds `ShopSettleMode` graduation.
+- **Outer loop**: `MetaRollService.Materialize`, `AvailableKinds`, `GoldLive` and
+  `HasRemainingPackRewards` read `UtilityAvailability.IsPackRewardCandidate`; `Materialize` also
+  excludes currently unlocked cards before pack reachability. `HasRemainingPackRewards` feeds
+  `ShopSettleMode` graduation.
 - **Default-open and shop**: `PlayerMetaCache.IsUnlocked` / `FilterPool` and
   `ShopBoardPipeline.ClassifyPools` (via an injected `utilityGate` predicate) both apply it.
 - **Compendium**: locked entries show the existing locked well plus `待激活` and one line per unmet
@@ -49,7 +51,7 @@ Common pending cards are the original bug (裂变 and 深入).
 ## Tests
 
 - `UtilityAvailabilityTests`: threshold default/config/off, requirement mapping, stable-target
-  exclusions, owned grandfathering, pack reachability, pack materialization, `HasUnowned` /
+  exclusions, owned grandfathering, pack reachability, pack materialization, `HasRemainingPackRewards` /
   `AvailableKinds` / `GoldLive`, and a real `ShopPoolRef` initial-state sample over both pack sizes.
 - `CompendiumTests`: updated default-open count (30), pending hint layout/interaction, threshold
   crossing, grandfathering, and page refresh after target progress changes.
@@ -58,8 +60,13 @@ Common pending cards are the original bug (裂变 and 深入).
 
 ## Out Of Scope / Follow-Up
 
-- Implementation check 2026-12-20: `MetaRollService.Materialize` currently includes unowned Commons
-  in mixed/gold packs, while the design record says every new-account pack contains only non-Commons.
-  This pre-dates the utility gate and was deliberately left unchanged; track it separately because it
-  changes the unlock economy and pull-pool graduation target.
+- **Fixed 2026-12-20 (follow-up)**: `MetaRollService.Materialize` previously included unowned
+  Commons in packs because it equated "not in owned" with "locked", while default-open Commons never
+  enter `owned`. `UtilityAvailability.IsPackRewardCandidate` now requires `!IsUnlocked` and live
+  targets, and excludes Commons unless already unlocked; `Materialize` skips every unlocked or
+  Common card. `HasUnowned` / `CanOffer` were renamed to
+  `HasRemainingPackRewards` / `IsPackRewardCandidate` so reward candidacy is not mistaken for
+  ownership or target gating. Clean saves keep `owned` at 81 non-Commons; after those are owned,
+  all 32 Commons are unlocked by rule and no reward remains. Legacy Commons accidentally stored in
+  `owned` stay harmless claim rows and are not migrated.
 - The server catalog is not gated by this change; the outer loop roll is client-side today.

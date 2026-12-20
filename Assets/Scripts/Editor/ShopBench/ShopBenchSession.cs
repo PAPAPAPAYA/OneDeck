@@ -594,7 +594,7 @@ public static class ShopBenchReport
 		sb.AppendLine("RowWidth(games=" + games + "): " + MetaRollService.RowWidth(games, cfg)
 			+ " | DirectedP: " + MetaRollService.DirectedP(progress, cfg)
 			+ " | GoldLive: " + MetaRollService.GoldLive(games, progress, pool, cfg));
-		sb.AppendLine("hasUnowned: " + MetaRollService.HasUnowned(progress, pool, cfg));
+		sb.AppendLine("hasRemainingPackRewards: " + MetaRollService.HasRemainingPackRewards(progress, pool, cfg));
 		return sb.ToString().TrimEnd();
 	}
 
