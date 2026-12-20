@@ -268,6 +268,24 @@ namespace DefaultNamespace.Effects
 			GiveAttackToXFriendlyWithTarget(amount, target);
 		}
 
+		/// <summary>
+		/// Give permanent attack to the friendly creature that was most recently buried
+		/// (SACRIFICE_WEAKEST: "bury the lowest-attack friendly creature; enhance THAT card").
+		/// Reads CombatManager.lastCardBuried, which BuryEffect sets right before raising the
+		/// bury events, so this is the card the preceding bury moved. Creatures only.
+		/// </summary>
+		public virtual void GiveAttackToLastBuried(int amount)
+		{
+			if (amount <= 0) return;
+			var cm = combatManager;
+			if (cm == null || cm.lastCardBuried == null) return;
+			var target = cm.lastCardBuried;
+			if (!target.IsCreature) return;
+			if (target.myStatusRef != myCardScript.myStatusRef) return;
+			if (CombatManager.ShouldSkipEffectProcessing(target)) return;
+			GiveAttackToXFriendlyWithTarget(amount, target);
+		}
+
 		private void GiveAttackToXFriendlyWithTarget(int amount, CardScript target)
 		{
 			if (ApplyAttackCore(target, amount, statusEffectParticlePrefab, particleYOffset))

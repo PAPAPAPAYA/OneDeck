@@ -232,6 +232,10 @@ public class BuryEffect : EffectScript
 
 	private void BuryCardWithAttackViaSelector(bool max)
 	{
+		// A new bury attempt invalidates the previous "last buried" card: if this attempt finds
+		// no target, follow-up effects (SACRIFICE_WEAKEST's "enhance THAT card") must not reach
+		// back to an earlier bury. BuryChosenCards sets it again before raising the bury events.
+		combatManager.lastCardBuried = null;
 		var spec = BuildBurySpecBase();
 		spec.excludePassive = true;     // legacy parity: IsBuryable excludes passives
 		spec.tagFilter = null;

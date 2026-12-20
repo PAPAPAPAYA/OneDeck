@@ -155,7 +155,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 4163396922152784077}
         m_TargetAssemblyTypeName: DefaultNamespace.Effects.AttackGiverEffect, Assembly-CSharp
-        m_MethodName: GiveFriendlyCardWithMinAttack
+        m_MethodName: GiveAttackToLastBuried
         m_Mode: 3
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
