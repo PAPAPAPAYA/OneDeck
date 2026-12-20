@@ -17,17 +17,28 @@ public static class MetaStateClient
 	/// <summary>Fetch the server state and merge it into the local mirror. onDone(null) when offline/disabled.</summary>
 	public static void FetchAndMerge(Action<MetaProgress> onDone = null)
 	{
+		if (MetaTestSandbox.BlocksServerTraffic)
+		{
+			if (onDone != null) onDone(null);
+			return;
+		}
 		var config = ServerConfig.Active;
 		if (config == null || !config.enabled || !PlayerIdentity.HasIdentity)
 		{
 			if (onDone != null) onDone(null);
 			return;
 		}
+		int requestRevision = MetaTestSandbox.Revision;
 		string query = "playerId=" + UnityWebRequest.EscapeURL(PlayerIdentity.PlayerId)
 			+ "&gameVersion=" + UnityWebRequest.EscapeURL(DeckNetworkClient.GameVersion);
 		DeckNetworkClient.Me.GetJson(StatePath, query,
 			body =>
 			{
+				if (MetaTestSandbox.BlocksServerTraffic || requestRevision != MetaTestSandbox.Revision)
+				{
+					if (onDone != null) onDone(null);
+					return;
+				}
 				var server = MetaStateJson.ParseState(body);
 				var local = MetaProgressStore.Current;
 				bool changed = Merge(server, local);
@@ -52,6 +63,7 @@ public static class MetaStateClient
 	public static void CommitSettlement(MetaSettleSession session, MetaProgress progress, string fallbackOpenId = null)
 	{
 		if (progress == null) return;
+		if (MetaTestSandbox.BlocksServerTraffic) return;
 		var config = ServerConfig.Active;
 		if (config == null || !config.enabled) return;
 		if (!PlayerIdentity.HasIdentity) return;

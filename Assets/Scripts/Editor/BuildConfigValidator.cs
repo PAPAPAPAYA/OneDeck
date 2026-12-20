@@ -95,6 +95,9 @@ public static class BuildConfigValidator
 			CheckInt(results, testManager.overrideCombatSeed, 0, "TestManager.overrideCombatSeed", testManager);
 			CheckBool(results, testManager.autoReveal, true, "TestManager.autoReveal", testManager);
 			CheckBool(results, testManager.autoSpace, false, "TestManager.autoSpace", testManager);
+			CheckInt(results, (int)testManager.metaTestProfile, (int)MetaTestProfile.Off, "TestManager.metaTestProfile", testManager);
+			CheckBool(results, testManager.metaTestQueueUnlockReveals, false, "TestManager.metaTestQueueUnlockReveals", testManager);
+			CheckBool(results, testManager.autoSettle, false, "TestManager.autoSettle", testManager);
 			CheckFloat(results, testManager.combatAnimationSpeedScale, 1f, "TestManager.combatAnimationSpeedScale", testManager);
 			CheckBool(results, testManager.recordShopStats, true, "TestManager.recordShopStats", testManager);
 			CheckBool(results, testManager.recordWinRate, true, "TestManager.recordWinRate", testManager);
@@ -142,6 +145,8 @@ public static class BuildConfigValidator
 		if (testManager.logDamageFloater) onSwitches.Add("logDamageFloater");
 		if (testManager.logShopFlow) onSwitches.Add("logShopFlow");
 		if (testManager.logHpDisplayDiag) onSwitches.Add("logHpDisplayDiag");
+		if (testManager.logMetaSettle) onSwitches.Add("logMetaSettle");
+		if (testManager.logAbandonRun) onSwitches.Add("logAbandonRun");
 		if (testManager.logUncategorized) onSwitches.Add("logUncategorized");
 
 		string detail = onSwitches.Count == 0

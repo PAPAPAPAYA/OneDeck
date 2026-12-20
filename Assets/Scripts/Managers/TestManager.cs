@@ -10,6 +10,7 @@ namespace DefaultNamespace.Managers
 	/// Each toggle pushes its own flag to the target system: shuffle order override,
 	/// debug enemy deck loader, combat auto-reveal, and the data recording/upload masters.
 	/// </summary>
+	[DefaultExecutionOrder(-10000)]
 	public class TestManager : MonoBehaviour
 	{
 		#region SINGLETON
@@ -25,6 +26,14 @@ namespace DefaultNamespace.Managers
 		private void Awake()
 		{
 			Me = this;
+			// MetaStateClient.FetchAndMerge runs from PhaseManager.OnEnable. Install a requested
+			// profile here, before that fetch, or the real server state can merge over it.
+			if (metaTestProfile != MetaTestProfile.Off) ApplyMetaTestProfileNow();
+		}
+
+		private void OnDestroy()
+		{
+			MetaTestSandbox.Restore(this);
 		}
 
 		#endregion
@@ -54,6 +63,16 @@ namespace DefaultNamespace.Managers
 
 		[Tooltip("Deterministic combat RNG: non-zero = every combat re-seeds RngService with this seed (bug reproduction — same seed + same decks = same combat). 0 = normal per-run random. Also settable via command line '-odseed N'.")]
 		public int overrideCombatSeed;
+
+		[Header("Outer Loop Test Helpers")]
+		[Tooltip("Play-start meta progression preset. Any non-Off choice redirects the local mirror, run journal, opponent cache and upload outbox to a temp sandbox and disables server traffic for the session. Off = normal game. To reapply mid-Play, use the component context menu.")]
+		public MetaTestProfile metaTestProfile = MetaTestProfile.Off;
+
+		[Tooltip("Queue newly granted non-Common cards for the compendium unlock reveal. Only meaningful with AllCards / AllCardsAndTiers; off = silent unlocks. Leave OFF for normal play.")]
+		public bool metaTestQueueUnlockReveals;
+
+		[Tooltip("Outer-loop settle automation: auto-picks the first offer in every pick row, reveals every spread card, presses forward through the whole settlement and starts the new run. Complements autoSpace, which stops at the settle UI. Leave OFF for normal play.")]
+		public bool autoSettle;
 
 		[Header("Data Recording (local files)")]
 		[Tooltip("Shop stats recording (shop_stats.json/CSV). Pushed to ShopStatsManager.enableStats.")]
@@ -256,7 +275,7 @@ namespace DefaultNamespace.Managers
 			ServerConfig serverConfig = ServerConfig.Active;
 			if (serverConfig != null)
 			{
-				serverConfig.enabled = uploadServerData;
+				serverConfig.enabled = MetaTestSandbox.BlocksServerTraffic ? false : uploadServerData;
 				serverConfig.opponentsIncludeSelf = fightOwnGhostsOnly || includeSelfOpponentDecks;
 			}
 
@@ -274,7 +293,10 @@ namespace DefaultNamespace.Managers
 				+ " uploadServerData=" + (uploadServerData ? "ON" : "OFF")
 				+ " includeSelfOpponentDecks=" + (includeSelfOpponentDecks ? "ON" : "OFF")
 				+ " fightOwnGhostsOnly=" + (fightOwnGhostsOnly ? "ON" : "OFF")
-				+ " overrideCombatSeed=" + overrideCombatSeed);
+				+ " overrideCombatSeed=" + overrideCombatSeed
+				+ " metaTestProfile=" + metaTestProfile
+				+ " metaTestQueueUnlockReveals=" + (metaTestQueueUnlockReveals ? "ON" : "OFF")
+				+ " autoSettle=" + (autoSettle ? "ON" : "OFF"));
 		}
 
 		/// <summary>
