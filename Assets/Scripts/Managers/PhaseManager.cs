@@ -722,12 +722,14 @@ public class PhaseManager : MonoBehaviour
 		/// <summary>
 		/// Reward-only mirror of SettleOuterLoopRunEnd for an early-ended run: same ApplyRunEnd
 		/// formula, but no ConcludedRuns increment ever happened (rolls read the UNCHANGED game
-		/// count so game-count-gated pools never advance), the meta seed and commit id are
-		/// salted with the run id (user ruling 2026-12-18: consecutive early ends share the
-		/// plain game-count seed and id - the server dedupes open_id and would silently drop
-		/// the second settlement), and the pack rows would replay identically. Returns true
-		/// when the settle-UI session was armed (caller enters the settlement visit); false
-		/// means bypass/fail-safe (caller resets to a fresh run).
+		/// count so game-count-gated pools never advance). The commit id is salted with the run
+		/// id (user ruling) because the unchanged count makes the normal "end-{games}-{pick}"
+		/// id repeat across consecutive early ends and the server's open_id dedupe would
+		/// silently drop the second settlement's XP/picks. The meta seed takes the same salt as
+		/// belt-and-braces only - ResetRun re-rolls RunSeed via Rng.NewRun, so the plain
+		/// InitMeta(ConcludedRuns) rows already differ per run. Returns true when the settle-UI
+		/// session was armed (caller enters the settlement visit); false means bypass/fail-safe
+		/// (caller resets to a fresh run).
 		/// </summary>
 		private bool SettleOuterLoopEarlyEnd()
 		{

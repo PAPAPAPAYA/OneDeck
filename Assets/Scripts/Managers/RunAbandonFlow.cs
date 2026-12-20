@@ -70,11 +70,14 @@ public static class RunAbandonFlow
 	}
 
 	/// <summary>
-	/// Early ends never advance ConcludedRuns, so the normal InitMeta(ConcludedRuns) seed and
-	/// the "end-{games}-{pick}" commit id would repeat verbatim across consecutive early ends
-	/// - the server dedupes open_id and would silently drop the second settlement's XP/picks.
-	/// Salt both with the abandoned run's journal id, hashed with the project's stable FNV-1a
-	/// (string.GetHashCode is not stable across processes).
+	/// Salt for an early-end settlement, derived from the abandoned run's journal id with the
+	/// project's stable FNV-1a (string.GetHashCode is not stable across processes).
+	/// The commit id needs it: early ends never advance ConcludedRuns, so the normal
+	/// "end-{games}-{pick}" id repeats across consecutive early ends and the server's open_id
+	/// dedupe would silently drop the second settlement's XP/picks. The meta seed shares the
+	/// salt as belt-and-braces only - ResetRun re-rolls RunSeed via Rng.NewRun, so the plain
+	/// InitMeta(ConcludedRuns) rows already differ per run - keeping both on the same token
+	/// keys the early-end roll stream to the abandoned journal.
 	/// </summary>
 	public static int MetaSeedSalt()
 	{
