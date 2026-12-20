@@ -85,6 +85,7 @@ public class ShopSectionPanels : MonoBehaviour
 	private TMP_Text _rerollLabel;
 	private PaletteTint _rerollLabelTint;
 	private GameObject _rerollButtonPrefab;
+	private bool _shelfVisible = true;
 	private bool _rerollRolling;
 	private string _lastRerollLabel;
 	private bool _lastRerollDisabled;
@@ -205,6 +206,7 @@ public class ShopSectionPanels : MonoBehaviour
 	/// <summary>Hides or shows the shop shelf panel, its header and the reroll button (R2).</summary>
 	public void SetShelfVisible(bool visible)
 	{
+		_shelfVisible = visible;
 		if (_shopPanel != null) _shopPanel.gameObject.SetActive(visible);
 		if (_shopHeader != null) _shopHeader.gameObject.SetActive(visible);
 		if (_rerollButton != null) _rerollButton.gameObject.SetActive(visible);
@@ -438,7 +440,13 @@ public class ShopSectionPanels : MonoBehaviour
 	private void FitPanel(SpriteRenderer panel, TextMeshPro header, TextMeshPro counterUsed, TextMeshPro counterTotal, List<Vector3> centers, float halfW, float aboveH, float belowH, bool reroll)
 	{
 		Bounds content = ComputeContentBounds(centers, halfW, aboveH, belowH);
-		bool visible = content.size.sqrMagnitude > 0.0001f;
+		// VISUAL-FIX(2026-12-16): a shop refit during settle mode re-showed the hidden shelf trio
+		//   Cause:   FitPanel derived visibility from stale pre-clear shelf targets, so a later
+		//            RefreshLayout overrode SetShelfVisible(false) while settle was still active
+		//   Affects: ShopSectionPanels (shop panel, its header and the reroll button)
+		//   Regress: enter settle mode with a pack pick; after its deck relayout the shop trio
+		//            must stay hidden; after 开始新局 the shelf trio must return
+		bool visible = content.size.sqrMagnitude > 0.0001f && (!reroll || _shelfVisible);
 		panel.gameObject.SetActive(visible);
 		header.gameObject.SetActive(visible);
 		if (counterUsed != null) counterUsed.gameObject.SetActive(visible);

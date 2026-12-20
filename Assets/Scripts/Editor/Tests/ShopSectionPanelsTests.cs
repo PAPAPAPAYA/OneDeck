@@ -1,4 +1,7 @@
 using NUnit.Framework;
+using System.Collections.Generic;
+using System.Reflection;
+using TMPro;
 using UnityEngine;
 
 /// <summary>
@@ -116,6 +119,55 @@ public class ShopSectionPanelsTests
 		var deck = CreateDeck(CreateCard("imp"));
 		Assert.AreEqual("01/", ShopSectionPanels.FormatCounterUsed(ShopSectionPanels.CountUsedSlots(deck, false)));
 		Assert.AreEqual("03", ShopSectionPanels.FormatCounterTotal(3));
+	}
+
+	[Test]
+	public void FitPanel_ShelfSuppressionPersistsAcrossRefits_AndClearsOnRestore()
+	{
+		var root = new GameObject("TestShopSectionPanels");
+		_cleanup.Add(root);
+		var panels = root.AddComponent<ShopSectionPanels>();
+		CreateShopShelfParts(root.transform, panels, out SpriteRenderer panel, out TextMeshPro header, out PhysButton reroll);
+		panels.SetShelfVisible(false);
+
+		// Simulate the stale shelf targets left behind by shop entry: FitPanel used to re-show
+		// all three shelf objects from their mere presence during a later settle refit.
+		InvokeFitPanel(panels, panel, header);
+		Assert.IsFalse(panel.gameObject.activeSelf, "shelf panel must stay hidden while settle owns the visit");
+		Assert.IsFalse(header.gameObject.activeSelf, "shelf header must stay hidden while settle owns the visit");
+		Assert.IsFalse(reroll.gameObject.activeSelf, "reroll button must stay hidden while settle owns the visit");
+
+		panels.SetShelfVisible(true);
+		Assert.IsTrue(panel.gameObject.activeSelf, "shelf panel must return once settle releases its hold");
+		Assert.IsTrue(header.gameObject.activeSelf, "shelf header must return once settle releases its hold");
+		Assert.IsTrue(reroll.gameObject.activeSelf, "reroll button must return once settle releases its hold");
+	}
+
+	private static void CreateShopShelfParts(Transform root, ShopSectionPanels panels, out SpriteRenderer panel, out TextMeshPro header, out PhysButton reroll)
+	{
+		const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+		var panelObj = new GameObject("PanelShop");
+		panelObj.transform.SetParent(root, false);
+		panel = panelObj.AddComponent<SpriteRenderer>();
+		var headerObj = new GameObject("HeaderShop");
+		headerObj.transform.SetParent(root, false);
+		header = headerObj.AddComponent<TextMeshPro>();
+		var rerollObj = new GameObject("Reroll");
+		rerollObj.transform.SetParent(root, false);
+		reroll = rerollObj.AddComponent<PhysButton>();
+		typeof(ShopSectionPanels).GetField("_shopPanel", flags).SetValue(panels, panel);
+		typeof(ShopSectionPanels).GetField("_shopHeader", flags).SetValue(panels, header);
+		typeof(ShopSectionPanels).GetField("_rerollButton", flags).SetValue(panels, reroll);
+	}
+
+	private static void InvokeFitPanel(ShopSectionPanels panels, SpriteRenderer panel, TextMeshPro header)
+	{
+		MethodInfo fit = typeof(ShopSectionPanels).GetMethod("FitPanel", BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.IsNotNull(fit);
+		fit.Invoke(panels, new object[]
+		{
+			panel, header, null, null, new List<Vector3> { Vector3.zero }, 1.4f, 2.0f, 2.5f, true
+		});
 	}
 
 	private GameObject CreateCard(string cardTypeID, bool occupiesDeckSlot = true)
