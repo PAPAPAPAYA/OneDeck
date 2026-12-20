@@ -91,12 +91,30 @@ public static class HeadlessCardBridge
 	}
 
 	/// <summary>
+	/// True when the reference already points at one of the fixture's own GameEvent instances.
+	/// A clone of a bridged card copies those references; they have an empty name because the
+	/// fixture creates them with CreateInstance. Treating them as real assets made
+	/// MapRealEventToFixtureEvent log "Unmapped GameEvent asset ''" and left every cloned
+	/// listener inert (Card Bench blind spot B, 2026-12-19: SLIME_4.0's copy had no deathrattle).
+	/// </summary>
+	public static bool IsFixtureEvent(GameEvent real, GameEventStorage storage)
+	{
+		if (real == null || storage == null) return false;
+		foreach (FieldInfo field in typeof(GameEventStorage).GetFields(BindingFlags.Public | BindingFlags.Instance))
+		{
+			if (field.FieldType == typeof(GameEvent) && ReferenceEquals(field.GetValue(storage), real)) return true;
+		}
+		return false;
+	}
+
+	/// <summary>
 	/// Maps a real serialized event asset to the fixture's equivalent instance, or null when
 	/// the asset has no fixture counterpart (the listener then stays inert in the fixture).
 	/// </summary>
 	public static GameEvent MapRealEventToFixtureEvent(GameEvent real, GameEventStorage storage)
 	{
 		if (real == null) return null;
+		if (IsFixtureEvent(real, storage)) return real;
 
 		if (!EventFieldByName.TryGetValue(real.name, out string fieldName))
 		{
@@ -119,6 +137,93 @@ public static class HeadlessCardBridge
 			Debug.LogError("[HeadlessCardBridge] GameEventStorage." + fieldName + " is null; cannot map '" + real.name + "'.");
 		}
 		return mapped;
+	}
+
+	private const string ValueTrackerManagerScriptGuid = "38cabddb164646d4ba57306b2b52ec22";
+	private static readonly string GameScenePath = System.IO.Path.Combine(Application.dataPath, "Scenes/GameScene.unity");
+	private static Dictionary<ScriptableObject, FieldInfo> s_TrackingAssetFields;
+
+	/// <summary>
+	/// Production reads counters through the persistent IntSO assets serialized on GameScene's
+	/// ValueTrackerManager, and card prefabs point at those same assets (for example
+	/// AttackGiverEffect.ownerIntSO -> FriendlyExiledByOwnerThisRoundRef.asset). The headless
+	/// managers use fresh CreateInstance copies instead, so without redirecting the prefab-side
+	/// references the two ends disagree: the rig counter is 2 while the effect reads 0. That
+	/// silently neutered the 8 cards reading ownerIntSO/enemyIntSO (Card Bench blind spot A,
+	/// 2026-12-19). The map is parsed from GameScene because asset file names do not always
+	/// match the VTM field names (TotalPowerCountRef vs totalPowerCountInDeckRef, ...).
+	/// </summary>
+	private static Dictionary<ScriptableObject, FieldInfo> TrackingAssetFields()
+	{
+		if (s_TrackingAssetFields != null) return s_TrackingAssetFields;
+		s_TrackingAssetFields = new Dictionary<ScriptableObject, FieldInfo>();
+		if (!System.IO.File.Exists(GameScenePath)) return s_TrackingAssetFields;
+
+		string[] lines = System.IO.File.ReadAllLines(GameScenePath);
+		int scriptLine = -1;
+		for (int i = 0; i < lines.Length; i++)
+		{
+			if (lines[i].Contains(ValueTrackerManagerScriptGuid)) { scriptLine = i; break; }
+		}
+		if (scriptLine < 0) return s_TrackingAssetFields;
+
+		const string reference = ": {fileID: 11400000, guid: ";
+		for (int i = scriptLine + 1; i < lines.Length && !lines[i].StartsWith("--- !u!", StringComparison.Ordinal); i++)
+		{
+			string line = lines[i];
+			// Scene YAML indents with two spaces, not tabs.
+			if (!line.StartsWith("  ", StringComparison.Ordinal) || line.StartsWith("   ", StringComparison.Ordinal)) continue;
+			int colon = line.IndexOf(reference, StringComparison.Ordinal);
+			if (colon < 0) continue;
+			int guidStart = colon + reference.Length;
+			if (guidStart + 32 > line.Length) continue;
+			string fieldName = line.Substring(2, colon - 2);
+			string guid = line.Substring(guidStart, 32);
+			string assetPath = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+			if (string.IsNullOrEmpty(assetPath)) continue;
+			var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<ScriptableObject>(assetPath);
+			var field = typeof(ValueTrackerManager).GetField(fieldName, BindingFlags.Public | BindingFlags.Instance);
+			if (asset != null && field != null) s_TrackingAssetFields[asset] = field;
+		}
+		return s_TrackingAssetFields;
+	}
+
+	/// <summary>
+	/// Redirects serialized references that still point at a production tracking asset to the
+	/// headless manager's live IntSO instance, so writes through ValueTrackerManager.me and
+	/// reads through effect fields hit the same object. Only asset refs are redirected: the
+	/// smoke test that assigns fresh IntSOs before bridging keeps its own instances.
+	/// </summary>
+	private static void RebindTrackingReferences(GameObject card)
+	{
+		var tracker = ValueTrackerManager.me;
+		var assetFields = TrackingAssetFields();
+		if (tracker == null || assetFields.Count == 0) return;
+
+		var assetToRigRef = new Dictionary<ScriptableObject, ScriptableObject>();
+		foreach (var pair in assetFields)
+		{
+			var rigRef = pair.Value.GetValue(tracker) as ScriptableObject;
+			if (rigRef != null && !ReferenceEquals(rigRef, pair.Key)) assetToRigRef[pair.Key] = rigRef;
+		}
+		if (assetToRigRef.Count == 0) return;
+
+		foreach (var component in card.GetComponentsInChildren<Component>(true))
+		{
+			if (component == null) continue;
+			var so = new UnityEditor.SerializedObject(component);
+			bool changed = false;
+			var property = so.GetIterator();
+			while (property.NextVisible(true))
+			{
+				if (property.propertyType != UnityEditor.SerializedPropertyType.ObjectReference) continue;
+				var current = property.objectReferenceValue as ScriptableObject;
+				if (current == null || !assetToRigRef.TryGetValue(current, out var rigRef)) continue;
+				property.objectReferenceValue = rigRef;
+				changed = true;
+			}
+			if (changed) so.ApplyModifiedPropertiesWithoutUndo();
+		}
 	}
 
 	/// <summary>
@@ -159,6 +264,8 @@ public static class HeadlessCardBridge
 			listener.@event = target;
 			target.RegisterListener(listener);
 		}
+
+		RebindTrackingReferences(card);
 	}
 
 	/// <summary>Flips one UnityEvent field's persistent calls from RuntimeOnly to EditorAndRuntime (instance copy only).</summary>
