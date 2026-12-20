@@ -42,12 +42,16 @@ public class SettleFlyTargetTests
 	public void ResolveFlyAwayTarget_NoOptions_UsesLegacyViewportCornerAndRepinsZ()
 	{
 		var camGo = new GameObject("FallbackTargetDummyCamera");
+		var rt = new RenderTexture(1600, 900, 24);
 		try
 		{
 			Camera cam = camGo.AddComponent<Camera>();
 			cam.orthographic = true;
 			cam.orthographicSize = 6.06f;
 			cam.aspect = 16f / 9f;
+			// A fixed-size target keeps pixelRect integral: the editor Game View can report a
+			// fractional pixelRect width, which ViewportToWorldPoint normalizes against.
+			cam.targetTexture = rt;
 			camGo.transform.position = new Vector3(1f, -2f, -10f);
 
 			Vector3 target = ShopSettleMode.ResolveFlyAwayTarget(null, cam, 0.75f);
@@ -59,7 +63,11 @@ public class SettleFlyTargetTests
 		}
 		finally
 		{
+			Camera cam = camGo.GetComponent<Camera>();
+			if (cam != null) cam.targetTexture = null;
 			Object.DestroyImmediate(camGo);
+			rt.Release();
+			Object.DestroyImmediate(rt);
 		}
 	}
 
