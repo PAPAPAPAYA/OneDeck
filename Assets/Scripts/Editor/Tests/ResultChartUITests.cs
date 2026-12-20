@@ -55,18 +55,23 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 
 		tabs.ScaleButton.button.onClick.Invoke();
 		Assert.AreEqual(1, scaleToggles, "scale pill fires the toggle callback");
-		Assert.IsFalse(tabs.ScaleButton.face.color == GameColorPalette.ResultChartInkColor, "scale pill carries no pressed state (charts are the feedback)");
+		Assert.AreEqual(GameColorPalette.ButtonFaceColor, tabs.ScaleButton.face.color,
+			"scale pill carries no pressed state (charts are the feedback)");
+		Assert.AreEqual(GameColorPalette.ResultChartInkColor, tabs.ScaleButton.label.color,
+			"scale pill keeps the resting ink label");
 
 		tabs.transform.Find("TabsRow").GetChild(2).GetComponent<Button>().onClick.Invoke();
 		Assert.AreEqual(2, changed, "tab click reports its index");
 		Assert.AreEqual(2, tabs.ActiveTab);
 		var pressedPill = tabs.transform.Find("TabsRow").GetChild(2);
 		var pressedFace = pressedPill.Find("Face").GetComponent<Image>();
-		Assert.AreEqual(GameColorPalette.ResultChartInkColor, pressedFace.color,
-			"selected tab = inverted ink chip (ink face)");
+		Assert.AreEqual(GameColorPalette.StartCardColor, pressedFace.color,
+			"selected tab uses the StartCard gold face (ruling 2026-12-19)");
+		Assert.AreNotEqual(GameColorPalette.ResultChartInkColor, pressedFace.color,
+			"selected tab no longer uses the old ink-chip face");
 		var pressedLabel = pressedPill.Find("Face/Label").GetComponent<TMP_Text>();
-		Assert.AreEqual(GameColorPalette.ButtonFaceColor, pressedLabel.color,
-			"selected tab label flips to the paper colour on the ink face");
+		Assert.AreEqual(GameColorPalette.StartCardTextColor, pressedLabel.color,
+			"selected tab label uses the StartCard navy text colour");
 		var unpressedPill = tabs.transform.Find("TabsRow").GetChild(0);
 		var unpressedFace = unpressedPill.Find("Face").GetComponent<Image>();
 		Assert.AreEqual(GameColorPalette.ButtonFaceColor, unpressedFace.color,
