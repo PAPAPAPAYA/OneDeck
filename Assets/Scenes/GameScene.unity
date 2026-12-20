@@ -4499,13 +4499,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DefaultNamespace.Managers.TestManager
   overrideShuffleOrder: 0
-  useTestEnemyDeck: 0
+  useTestEnemyDeck: 1
   includeSelfOpponentDecks: 0
   fightOwnGhostsOnly: 0
   autoReveal: 1
   autoSpace: 0
-  combatAnimationSpeedScale: 3
+  combatAnimationSpeedScale: 1
   overrideCombatSeed: 0
+  metaTestProfile: 1
+  metaTestQueueUnlockReveals: 0
+  autoSettle: 0
   recordShopStats: 0
   recordWinRate: 0
   uploadServerData: 0
@@ -4526,6 +4529,9 @@ MonoBehaviour:
   logStatusEffectDisplay: 0
   logDamageFloater: 0
   logShopFlow: 0
+  logHpDisplayDiag: 0
+  logMetaSettle: 0
+  logAbandonRun: 0
   logUncategorized: 0
 --- !u!4 &898235415
 Transform:
@@ -5477,7 +5483,7 @@ MonoBehaviour:
   cardsRevealedThisRound: 0
   isPlayingEffectAnimations: 0
   autoReveal: 1
-  combatAnimationSpeedScale: 3
+  combatAnimationSpeedScale: 1
   roundNumRef: {fileID: 11400000, guid: ab0b41f3dddb85b4da0879597008d14f, type: 2}
   roundsLastCombat: 0
   revealsLastCombat: 0
@@ -8727,7 +8733,7 @@ MonoBehaviour:
   - {fileID: 8718476725744197808, guid: 036c22b55cab33c44a3b319fdf0827a1, type: 3}
   - {fileID: 8718476725744197808, guid: e4b44fbc53cccdc429b7e122bfaf38f5, type: 3}
   - {fileID: 1808145013887896563, guid: 4f8d2e8b145222b4096f942cac005ded, type: 3}
-  useDebugEnemyDeck: 0
+  useDebugEnemyDeck: 1
   debugEnemyDeck: {fileID: 11400000, guid: 7c4c427c8e6a9bf4f8e17cc44d562b8a, type: 2}
   onlyGhostEnemyDeck: 0
   defaultEnemyDeckPool:
