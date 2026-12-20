@@ -382,3 +382,23 @@ Settled by the user on 2026-12-15:
 - Not done in this pass: `docs/RegressionChecklist.md` row 185 still carries the old
   "4-pack row" condensed wording because another active session owns that file; sync
   that one line when the claim clears. Play verification of the matrix stays pending.
+
+## 12. Result -> Shop scenario (2026-12-17)
+
+- Added the editor-only `OuterLoopResultToShopScenario` and a window button
+  `Stage Result -> Shop (fresh G1 run end)` in `OuterLoopPlaygroundWindow`.
+- The button requires Play Mode, a Shop visit with the settle entry path available,
+  `DeckTester.autoSpace` off, and an unblocked shop input gate. It starts a fresh
+  sandboxed `MetaProgress`, clears any pending settlement and per-card stats, then
+  writes a fresh G1 run-end result (2 wins / 4 battles through `BattlesForRun`,
+  `WinTargetForRun`, and 2 losses), so production `SettleOuterLoopRunEnd` creates
+  the real pending pack settlement.
+- It then invokes production `EnteringResultPhase` on the combat page. The normal
+  Result page, `ResultAdvanceButton`, `RequestResultToShop`, camera travel and
+  settle-aware `EnterShop` run unchanged; the user clicks the on-screen button
+  after it arms. No combat, combat loop or stats recording is simulated.
+- The snapshot now prints `phase`, `pendingSettlement`, and the Result button state
+  (`none` / `wait` / `armed`) so the window shows the handoff without the Console.
+- Scope is T3+T2 (seeded run-end state plus production UI/transition handlers), not a
+  real completed run and not T1 visual acceptance. No Play-mode execution was run in
+  this implementation pass; the new editor code compiled in Unity with no errors.

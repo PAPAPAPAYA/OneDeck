@@ -99,6 +99,7 @@ namespace OneDeckPlayTools
 		public string typeId;
 		public bool hasPriceButton;
 		public bool disabled;
+		public bool inputSuppressed;
 		public string priceText;
 		public bool enlarged;
 	}
@@ -165,6 +166,9 @@ namespace OneDeckPlayTools
 		public int sessionNum;
 		public bool isRunEnded;
 		public bool pendingSettlement;
+		public string currentPhase = "";
+		public bool resultAdvancePresent;
+		public bool resultAdvanceArmed;
 		public int ownedCount;
 		public int progressPicksGranted;
 		public float careerXp;
@@ -202,7 +206,9 @@ namespace OneDeckPlayTools
 		{
 			var sb = new StringBuilder();
 			sb.AppendLine("frame=" + frame + " modeActive=" + modeActive + " stageOk=" + stageOk + " panelShown=" + panelShown
-				+ " pick=" + currentPick + "/" + pickCount + " endState=" + endState + " forwardReady=" + forwardReady);
+				+ " pick=" + currentPick + "/" + pickCount + " endState=" + endState + " forwardReady=" + forwardReady
+				+ " phase=" + currentPhase + " pendingSettlement=" + pendingSettlement
+				+ " resultButton=" + (resultAdvancePresent ? (resultAdvanceArmed ? "armed" : "wait") : "none"));
 			sb.AppendLine("header=[" + headerPlain + "] lv=[" + lvText + "] xp=" + xpBar01.ToString("0.###")
 				+ " leave=[" + leaveButtonLabel + "] disabled=" + leaveButtonDisabled);
 			sb.AppendLine("packs=" + packs.Count + " spread=" + spreadTotal + " flipped=" + flipped
@@ -251,6 +257,10 @@ namespace OneDeckPlayTools
 				s.concludedRuns = phase.ConcludedRuns;
 				s.sessionNum = phase.sessionNum != null ? phase.sessionNum.value : 0;
 				s.purse = phase.purseRef != null ? phase.purseRef.value : 0;
+				s.currentPhase = phase.currentGamePhaseRef != null ? phase.currentGamePhaseRef.Value().ToString() : "";
+				ResultAdvanceButton advance = OuterLoopPlayReflection.GetField<ResultAdvanceButton>(phase, "_advanceButton");
+				s.resultAdvancePresent = advance != null && advance.gameObject.activeInHierarchy;
+				s.resultAdvanceArmed = s.resultAdvancePresent && advance.IsArmed;
 				if (phase.playerStatusRef != null)
 				{
 					s.hp = phase.playerStatusRef.hp;
@@ -460,6 +470,7 @@ namespace OneDeckPlayTools
 					typeId = script != null ? script.cardTypeID : "",
 					hasPriceButton = price != null,
 					disabled = price != null && price.IsDisabled,
+					inputSuppressed = price != null && price.IsInputSuppressed,
 					priceText = price != null && price.label != null ? price.label.text : "",
 					enlarged = view != null && view.IsEnlarged
 				});

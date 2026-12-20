@@ -287,9 +287,20 @@ namespace OneDeckPlayTools
 		{
 			OuterLoopRect panel = s.Rect("PackPanel");
 			OuterLoopRect upgrades = s.Rect("UpgradesPanel");
+			OuterLoopRect deck = s.Rect("DeckPanel");
+			ShopUXManager ux = ShopUXManager.Instance;
+			var layout = new ShopSettleMode.Layout();
+			float expectedFaceW = 3.3f * (ux != null ? ux.physCardSize.x : 0.8f) * layout.packScaleFactor;
+			float expectedFaceH = 4.7f * (ux != null ? ux.physCardSize.y : 0.8f) * layout.packScaleFactor;
+			float pitchX = ux != null ? ux.xOffset : 2.9f;
+			float pitchY = ux != null ? ux.yOffset : 4.5f;
 			bool inside = s.packs.Count == expectedCount;
 			bool noOverlap = upgrades.valid;
 			bool labelsFit = true;
+			bool authoredSize = s.packs.Count == expectedCount && expectedCount > 0;
+			bool wrapped = s.packs.Count == expectedCount && expectedCount > 0;
+			OuterLoopRect firstFace = s.packs.Count > 0 ? s.packs[0].faceRect : null;
+			if (firstFace == null || !firstFace.valid) wrapped = false;
 			for (int i = 0; i < s.packs.Count; i++)
 			{
 				OuterLoopPackSnapshot p = s.packs[i];
@@ -299,11 +310,34 @@ namespace OneDeckPlayTools
 				if (p.buttonRect != null && p.buttonRect.Overlaps(upgrades, 0f)) noOverlap = false;
 				if (p.labelRect != null && p.labelRect.Overlaps(upgrades, 0f)) noOverlap = false;
 				if (p.labelRect == null || !p.labelRect.valid || p.buttonRect == null || !p.buttonRect.valid || !p.buttonRect.Contains(p.labelRect, 0.05f)) labelsFit = false;
+				if (p.faceRect == null || !p.faceRect.valid
+					|| Mathf.Abs(p.faceRect.Width - expectedFaceW) > 0.05f
+					|| Mathf.Abs(p.faceRect.Height - expectedFaceH) > 0.05f) authoredSize = false;
+				if (firstFace != null && firstFace.valid && p.faceRect != null && p.faceRect.valid)
+				{
+					int row = i / 3;
+					int col = i % 3;
+					float expectedX = firstFace.CenterX + col * pitchX;
+					float expectedY = firstFace.CenterY - row * pitchY;
+					if (Mathf.Abs(p.faceRect.CenterX - expectedX) > 0.06f
+						|| Mathf.Abs(p.faceRect.CenterY - expectedY) > 0.06f) wrapped = false;
+				}
 			}
+			bool panelsPinned = panel.valid && upgrades.valid && deck.valid
+				&& s.upgradesPanelActive && s.deckPanelActive
+				&& Mathf.Abs(panel.yMax - upgrades.yMax) <= 0.12f
+				&& Mathf.Abs(panel.yMin - deck.yMax - layout.deckGap) <= 0.12f;
 			Check(s.panelShown && s.packs.Count == expectedCount && inside, id + "a",
 				"expectedPacks=" + expectedCount + " actual=" + s.packs.Count + " insideColumn=" + inside + " labels=" + string.Join(",", s.packs.ConvertAll(x => x.currentLabel)));
 			Check(noOverlap, id + "b", "upgrades=" + upgrades + " packs=" + s.packs.Count + " noOverlap=" + noOverlap);
 			Check(labelsFit, id + "c", "labelsFit=" + labelsFit);
+			Check(authoredSize && wrapped, id + "d",
+				"authoredSize=" + authoredSize + " wrapped=" + wrapped + " expectedFace=" + expectedFaceW.ToString("0.###") + "x"
+				+ expectedFaceH.ToString("0.###") + " pitches=" + pitchX.ToString("0.##") + "," + pitchY.ToString("0.##")
+				+ " faces=" + string.Join(";", s.packs.ConvertAll(x => x.faceRect != null ? x.faceRect.ToString() : "null")));
+			Check(panelsPinned, id + "e",
+				"pack=" + panel + " upgrades=" + upgrades + " deck=" + deck + " gap=" + (panel.yMin - deck.yMax).ToString("0.###")
+				+ " active(upgrades/deck)=" + s.upgradesPanelActive + "/" + s.deckPanelActive);
 		}
 
 		private IEnumerator Case6()
@@ -311,6 +345,7 @@ namespace OneDeckPlayTools
 			yield return Reseed(OuterLoopPreset.G8_WideRow);
 			if (_seedOk)
 			{
+				yield return OuterLoopProbeKit.Sleep(0.25f);
 				OuterLoopUiSnapshot s = OuterLoopUiSnapshotReader.Capture();
 				CheckWideRow(s, 4, "OLM-6a-");
 			}
@@ -319,6 +354,7 @@ namespace OneDeckPlayTools
 			yield return Reseed(OuterLoopPreset.G10_FixedXp5);
 			if (_seedOk)
 			{
+				yield return OuterLoopProbeKit.Sleep(0.25f);
 				OuterLoopUiSnapshot s = OuterLoopUiSnapshotReader.Capture();
 				CheckWideRow(s, 5, "OLM-6b-");
 			}

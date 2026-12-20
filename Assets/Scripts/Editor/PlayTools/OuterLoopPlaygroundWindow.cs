@@ -82,6 +82,15 @@ namespace OneDeckPlayTools
 			Repaint();
 		}
 
+		private void StageResultToShop()
+		{
+			_lastAction = OuterLoopResultToShopScenario.Stage()
+				? "Staged fresh G1 run end - wait for the Result button to arm, then click it"
+				: "Result -> Shop stage failed: " + OuterLoopResultToShopScenario.LastSummary;
+			RefreshSnapshot();
+			Repaint();
+		}
+
 		private void OnGUI()
 		{
 			EditorGUILayout.LabelField("Outer Loop Playground (Editor-only)", EditorStyles.boldLabel);
@@ -101,7 +110,10 @@ namespace OneDeckPlayTools
 			_seed = Mathf.Max(0, EditorGUILayout.IntField("Seed (0 = auto)", _seed));
 			_includeUtility = EditorGUILayout.Toggle("Include utility passive (row 9)", _includeUtility);
 
-			using (new EditorGUI.DisabledScope(!canSeed || OuterLoopMatrixProbe.Running))
+			bool probeRunning = OuterLoopMatrixProbe.Running || OuterLoopRevealProbe.Running;
+			string stageReason;
+			bool canStage = OuterLoopResultToShopScenario.CanStage(out stageReason);
+			using (new EditorGUI.DisabledScope(!canSeed || probeRunning))
 			{
 				EditorGUILayout.LabelField("Presets", EditorStyles.boldLabel);
 				OuterLoopPresetInfo[] presets = OuterLoopPlayFixtures.Presets;
@@ -114,7 +126,17 @@ namespace OneDeckPlayTools
 					OuterLoopMatrixProbe.StartRun();
 					_lastAction = "Auto subset started - watch the Console for [PROBE ...]";
 				}
+				if (GUILayout.Button("Run settle reveal suite (OLR-1..7)"))
+				{
+					OuterLoopRevealProbe.StartRun();
+					_lastAction = "Settle reveal suite started - watch the Console for [PROBE ...]";
+				}
 			}
+			using (new EditorGUI.DisabledScope(!canStage || probeRunning))
+			{
+				if (GUILayout.Button("Stage Result -> Shop (fresh G1 run end)")) StageResultToShop();
+			}
+			if (canSeed && !canStage) EditorGUILayout.HelpBox("Result -> Shop unavailable: " + stageReason, MessageType.Warning);
 
 			using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
 			{
@@ -128,10 +150,16 @@ namespace OneDeckPlayTools
 			if (!string.IsNullOrEmpty(_lastAction)) EditorGUILayout.HelpBox(_lastAction, MessageType.None);
 			if (!string.IsNullOrEmpty(OuterLoopPlayFixtures.LastSummary))
 				EditorGUILayout.LabelField("Last seed", OuterLoopPlayFixtures.LastSummary);
+			if (!string.IsNullOrEmpty(OuterLoopResultToShopScenario.LastSummary))
+				EditorGUILayout.LabelField("Last Result -> Shop", OuterLoopResultToShopScenario.LastSummary);
 			if (OuterLoopMatrixProbe.Running)
 				EditorGUILayout.HelpBox("Matrix probe is running...", MessageType.Info);
 			else if (!string.IsNullOrEmpty(OuterLoopMatrixProbe.LastSummary))
 				EditorGUILayout.LabelField("Last probe", OuterLoopMatrixProbe.LastSummary);
+			if (OuterLoopRevealProbe.Running)
+				EditorGUILayout.HelpBox("Settle reveal probe is running...", MessageType.Info);
+			else if (!string.IsNullOrEmpty(OuterLoopRevealProbe.LastSummary))
+				EditorGUILayout.LabelField("Last reveal probe", OuterLoopRevealProbe.LastSummary);
 
 			EditorGUILayout.LabelField("Live snapshot", EditorStyles.boldLabel);
 			if (!string.IsNullOrEmpty(_snapshotError))
