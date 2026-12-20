@@ -128,6 +128,11 @@ public class PauseMenu : MonoBehaviour
 		if (_instance == this) _instance = null;
 		GamePause.PauseChanged -= HandlePauseChanged;
 		GamePause.AnimationSpeedIndexChanged -= HandleAnimationSpeedIndexChanged;
+		if (_compendiumPage != null)
+		{
+			_compendiumPage.DisposeRuntime();
+			_compendiumPage = null;
+		}
 	}
 
 	private void Update()
@@ -299,7 +304,7 @@ public class PauseMenu : MonoBehaviour
 		if (_exiting || !GamePause.IsOpen || IsExitConfirmationOpen || IsCompendiumOpen) return;
 		DeckSO pool = ResolveCompendiumPool();
 		if (!_compendiumPage.Open(pool)) return;
-		_mainPanelGroup.gameObject.SetActive(false);
+		_overlay.SetActive(false);
 		ClearUiSelection();
 	}
 
@@ -307,6 +312,7 @@ public class PauseMenu : MonoBehaviour
 	{
 		if (!IsCompendiumOpen) return;
 		_compendiumPage.Close();
+		_overlay.SetActive(true);
 		RestoreMainPanel();
 		ClearUiSelection();
 	}
@@ -405,6 +411,7 @@ public class PauseMenu : MonoBehaviour
 
 		BuildConfirmation(overlayRect);
 		BuildAbandonConfirmation(overlayRect);
+		_compendiumPage = CompendiumPage.Create(ResolveCompendiumPool(), CloseCompendium);
 		_overlay.SetActive(false);
 	}
 

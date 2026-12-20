@@ -36,10 +36,11 @@ MonoBehaviour:
   resultPanelBg: {fileID: 11400000, guid: 92e5441414931bb40b3caa2378cfa4a5, type: 2}
   resultPanelText: {fileID: 11400000, guid: d714db718d43e64429051d1421639534, type: 2}
   shopPanelBg: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
-  cardShadow: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
+  cardShadow: {fileID: 11400000, guid: 60c93f48498d1064e9793eb8dc09b466, type: 2}
   settleDim: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}
   cardFaceDim: {fileID: 11400000, guid: 26ce20a8085bc7e44a35331ef352fd51, type: 2}
   cardTextSoft: {fileID: 11400000, guid: 5e4eef3c417549e68ab5890dbf9c54f8, type: 2}
+  metaCardArt: {fileID: 11400000, guid: 8aebab09097c4ffcbc9a36af0e406ffc, type: 2}
   slotRecess: {fileID: 11400000, guid: 2e7057f8a6dc41da9599f99984fcc01c, type: 2}
   emptySlotWell: {fileID: 11400000, guid: 2593e16c80fe4f26977964313be6966f, type: 2}
   chipBg: {fileID: 11400000, guid: b79607e2262792b46b2fa5bd8b37bdb2, type: 2}

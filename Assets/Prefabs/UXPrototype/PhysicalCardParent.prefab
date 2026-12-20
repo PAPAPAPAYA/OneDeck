@@ -105,6 +105,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8939476616460146747}
   - component: {fileID: 8472143205765622495}
+  - component: {fileID: 8949332389767038881}
   m_Layer: 0
   m_Name: PhysicalCardBigShadow
   m_TagString: Untagged
@@ -186,6 +187,20 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &8949332389767038881
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1057845463582774450}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbf2fa025c5739e4dae78f0854f64475, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
+  slot: 5
+  tintMaterialColor: 0
 --- !u!1 &2276868505904591332
 GameObject:
   m_ObjectHideFlags: 0
@@ -377,6 +392,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1443353505132937714}
   - component: {fileID: 2717574538431649701}
+  - component: {fileID: 8025000966843440649}
   m_Layer: 0
   m_Name: PhysicalCardShadow
   m_TagString: Untagged
@@ -458,6 +474,20 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &8025000966843440649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3454990514496199436}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbf2fa025c5739e4dae78f0854f64475, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
+  slot: 5
+  tintMaterialColor: 0
 --- !u!1 &3785916681777038154
 GameObject:
   m_ObjectHideFlags: 0

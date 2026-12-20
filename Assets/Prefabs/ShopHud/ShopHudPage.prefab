@@ -204,7 +204,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4726606368245968630, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
       propertyPath: m_Color.a
-      value: 0.69803923
+      value: 0.5019608
+      objectReference: {fileID: 0}
+    - target: {fileID: 4726606368245968630, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
+      propertyPath: m_Color.b
+      value: 0.09803922
+      objectReference: {fileID: 0}
+    - target: {fileID: 4726606368245968630, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
+      propertyPath: m_Color.g
+      value: 0.05490196
+      objectReference: {fileID: 0}
+    - target: {fileID: 4726606368245968630, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
+      propertyPath: m_Color.r
+      value: 0.039215688
       objectReference: {fileID: 0}
     - target: {fileID: 5237253574650761317, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
       propertyPath: m_Name
@@ -1044,7 +1056,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2694315743752044352, guid: fe890d25eb1b70f46914123d5cb74da0, type: 3}
       propertyPath: m_Color.a
-      value: 0.69803923
+      value: 0.5019608
       objectReference: {fileID: 0}
     - target: {fileID: 3193633739150672339, guid: fe890d25eb1b70f46914123d5cb74da0, type: 3}
       propertyPath: m_Name

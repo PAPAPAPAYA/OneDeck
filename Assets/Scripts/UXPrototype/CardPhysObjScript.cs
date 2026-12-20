@@ -211,6 +211,11 @@ public class CardPhysObjScript : MonoBehaviour
 	/// under; null on prefabs that skipped BuildFlipRoot (start cards / face-less prefabs).
 	/// </summary>
 	public Transform FlipRoot { get { return _flipRoot; } }
+	/// <summary>Idempotent flip-root build for edit-mode previews; runtime Awake normally owns this.</summary>
+	public void EnsureFlipRootForPreview()
+	{
+		if (_flipRoot == null) BuildFlipRoot();
+	}
 	private SpriteRenderer _cardBackRenderer;
 	private Transform[] _faceElements;
 	private Tween _flipTween;

@@ -105,6 +105,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 14
+  tintMaterialColor: 0
 --- !u!1 &3778757061037539662
 GameObject:
   m_ObjectHideFlags: 0
@@ -188,7 +189,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: -5177388603050735206, guid: ee4c724560d27684d969ba363b913448, type: 3}
-  m_Color: {r: 0.101960786, g: 0.1882353, b: 0.21568628, a: 0.69803923}
+  m_Color: {r: 0.039215688, g: 0.05490196, b: 0.09803922, a: 0.5019608}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 1
@@ -210,6 +211,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 5
+  tintMaterialColor: 0
 --- !u!1 &5528265960891351868
 GameObject:
   m_ObjectHideFlags: 0
@@ -503,6 +505,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 9
+  tintMaterialColor: 0
 --- !u!1 &6905803715281078551
 GameObject:
   m_ObjectHideFlags: 0
@@ -698,6 +701,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 15
+  tintMaterialColor: 0
 --- !u!1 &7561597960106547042
 GameObject:
   m_ObjectHideFlags: 0
@@ -893,6 +897,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 9
+  tintMaterialColor: 0
 --- !u!1 &8267733360753854993
 GameObject:
   m_ObjectHideFlags: 0
@@ -1088,6 +1093,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 9
+  tintMaterialColor: 0
 --- !u!1 &8406178841091745369
 GameObject:
   m_ObjectHideFlags: 0
@@ -1283,3 +1289,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 9
+  tintMaterialColor: 0

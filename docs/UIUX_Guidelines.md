@@ -25,7 +25,7 @@ The demo hex values are stand-ins only and are never ported. Production colors c
 | `--face-dim` | disabled face | `cardFaceDim` | `GreyWhite 2` |
 | `--ink` | primary text / dark card | `ownerTextColor` | `Navy` |
 | `--ink-soft` | secondary text | `cardTextSoft` | `SlateGrey` |
-| `--shadow-c` | hard shadow | `cardShadow` | `Navy Alpha` |
+| `--shadow-c` | hard shadow | `cardShadow` | `Midnight Alpha` (#0A0E19 @ 0.50) |
 | `--card-art` (retired 2026-12-15) | card art zone (dark navy) | — not in palette | — |
 | tooltip bg / text | tooltip item | `tooltipBg` / `tooltipText` | `Navy Alpha` / `GreyWhite` |
 | ~~price & numeric accent (retired 2026-12-15)~~ | ~~price, emphasized numbers~~ | — not in palette | — |
@@ -159,7 +159,7 @@ Layout rules:
 Replaces the per-side avatar + username block (`CombatIconPresenter`) and the horizontal HP display (`HPNumericDisplayHorizontal`) with ONE merged element per side. Design confirmed via `docs/demo/HPNamePlateDemo.html` (user-approved 2026-10-07, geometry pixel-measured from the mockup); replacement plan `plans/plan-hp-name-plate-2026-10-07.md`.
 
 - **Structure**: a face (`HP` label + current digits + slash + max digits in one baseline row) over the **standard hard shadow** — the shadow is extended downward into a band that holds the username. No avatar image anywhere.
-- **The band is not a colored region**: it IS `GameColorPalette.cardShadow` ("Navy Alpha" #1A3037 @ 70%, the same `PaletteTint` slot the world buttons use), extended to fit the name; it composites over whatever is behind it. No new palette color.
+- **The band is not a colored region**: it IS `GameColorPalette.cardShadow` ("Midnight Alpha" #0A0E19 @ 50%, the same `PaletteTint` slot the world buttons use), extended to fit the name; it composites over whatever is behind it. No new palette color.
 - **R0**: the shadow extends down-right on BOTH sides — no mirroring; the enemy plate differs only by face/ink colors.
 - **R2 exception (user-approved design)**: the plate is read-only yet carries the hard shadow — the shadow is the extended name band, not a lift affordance. All graphics keep `raycastTarget = false`.
 - **Geometry** (em; 1em = current-digit font size): face pad-x 0.12 / pad-y 0.01, corner radius 0.21, shadow extend-x 0.16 (right overhang) / extend-y 0.41 (band height), band inset 0.11 from the face's left edge, max scale 0.47 raised 0.05em off the baseline, slash at the full digit size (user ruling 2026-10-07), `HP` label at full digit size with a 0.11em gap, name scale 0.32 / tracking 0.05em, name right edge == face right edge.

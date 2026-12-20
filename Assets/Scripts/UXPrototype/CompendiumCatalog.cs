@@ -19,6 +19,8 @@ public sealed class CompendiumEntry
 	public string AttackText { get; internal set; }
 	public IReadOnlyList<EnumStorage.Tag> Tags { get; internal set; }
 	public Sprite Art { get; internal set; }
+	/// <summary>Authored card prefab component used by the world-space compendium preview.</summary>
+	public CardScript Card { get; internal set; }
 
 	public bool HasTag(EnumStorage.Tag tag)
 	{
@@ -96,7 +98,8 @@ public static class CompendiumCatalog
 				ShowAttack = card.HasAttackDisplay,
 				AttackText = card.printedAttack.ToString(),
 				Tags = tags,
-				Art = card.ownerCardFaceSprite
+				Art = card.ownerCardFaceSprite,
+				Card = card
 			});
 		}
 		entries.Sort((a, b) =>

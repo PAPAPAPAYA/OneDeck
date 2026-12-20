@@ -170,6 +170,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 11
+  tintMaterialColor: 0
 --- !u!1 &6893287512035383666
 GameObject:
   m_ObjectHideFlags: 0
@@ -365,3 +366,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 12
+  tintMaterialColor: 0

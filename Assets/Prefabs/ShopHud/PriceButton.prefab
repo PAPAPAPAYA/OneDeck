@@ -196,6 +196,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaletteTint
   slot: 4
+  tintMaterialColor: 0
 --- !u!1 &7306253504359168886
 GameObject:
   m_ObjectHideFlags: 0
@@ -347,6 +348,22 @@ PrefabInstance:
     - target: {fileID: 5572032865407825734, guid: bad20356592834a4895ef0e120543d65, type: 3}
       propertyPath: m_Size.y
       value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5572032865407825734, guid: bad20356592834a4895ef0e120543d65, type: 3}
+      propertyPath: m_Color.a
+      value: 0.5019608
+      objectReference: {fileID: 0}
+    - target: {fileID: 5572032865407825734, guid: bad20356592834a4895ef0e120543d65, type: 3}
+      propertyPath: m_Color.b
+      value: 0.09803922
+      objectReference: {fileID: 0}
+    - target: {fileID: 5572032865407825734, guid: bad20356592834a4895ef0e120543d65, type: 3}
+      propertyPath: m_Color.g
+      value: 0.05490196
+      objectReference: {fileID: 0}
+    - target: {fileID: 5572032865407825734, guid: bad20356592834a4895ef0e120543d65, type: 3}
+      propertyPath: m_Color.r
+      value: 0.039215688
       objectReference: {fileID: 0}
     - target: {fileID: 8791752274157095208, guid: bad20356592834a4895ef0e120543d65, type: 3}
       propertyPath: m_Size.x

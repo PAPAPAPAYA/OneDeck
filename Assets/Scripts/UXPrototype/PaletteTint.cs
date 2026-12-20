@@ -45,6 +45,8 @@ public class PaletteTint : MonoBehaviour
 
 	[Tooltip("Which GameColorPalette slot paints this GameObject's SpriteRenderer / TMP_Text.")]
 	public Slot slot = Slot.TooltipBg;
+	[Tooltip("Also tint a material-rendered sprite through MaterialPropertyBlock (_BaseColor/_Color); used by the soft minion physical-card shadow.")]
+	public bool tintMaterialColor;
 
 	private void OnEnable()
 	{
@@ -79,7 +81,21 @@ public class PaletteTint : MonoBehaviour
 	{
 		Color c = Resolve(slot);
 		SpriteRenderer sr = GetComponent<SpriteRenderer>();
-		if (sr != null) sr.color = c;
+		if (sr != null)
+		{
+			if (tintMaterialColor && sr.sharedMaterial != null)
+			{
+				var block = new MaterialPropertyBlock();
+				sr.GetPropertyBlock(block);
+				block.SetColor("_BaseColor", c);
+				block.SetColor("_Color", c);
+				sr.SetPropertyBlock(block);
+			}
+			else
+			{
+				sr.color = c;
+			}
+		}
 		TMP_Text tmp = GetComponent<TMP_Text>();
 		if (tmp != null) tmp.color = c;
 	}

@@ -1,6 +1,6 @@
 # Color Palette and ColorSO
 
-Status: active - audited 2026-12-15; dead slots and log-only colours pruned 2026-12-15; empty-slot well token added 2026-12-17.
+Status: active - audited 2026-12-15; dead slots and log-only colours pruned 2026-12-15; empty-slot well token added 2026-12-17; physical card shadow split to Midnight Alpha 2026-12-18.
 
 Chinese usage map (per-colour consumers + merge candidates, 2026-12-15): [ColorPalette_Usage_zh-CN.md](ColorPalette_Usage_zh-CN.md).
 
@@ -24,7 +24,7 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 - EditMode guards: GameColorPaletteWiringTests.cs -> ColorAssets_OneAssetPerDistinctValue,
   EveryColorAsset_IsWiredByThePalette, MergedSlots_ShareCanonicalAssets.
 
-## Inventory 2026-12-17
+## Inventory 2026-12-18
 
 | ColorSO asset | RGBA hex | Palette fields |
 |---|---|---|
@@ -32,8 +32,10 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 | `GreyWhite 2` | #BFBCB5 | `hpBarPlayer`, `hpNormalEnemy`, `cardFaceDim`, `hpPlateInkEnemy`, `hpPlateNameEnemy` |
 | `Cream` | #D9D5CA | `opponentTextColor` |
 | `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterShadow`, `resultPanelBg`, `resultChartInk` |
-| `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `cardShadow`, `chipBg`, `hpPlateShadow`, `settleDim` |
+| `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `chipBg`, `hpPlateShadow`, `settleDim` |
 | `Navy Faint` | #1A3037 @ 0.42 | `emptySlotWell` |
+| `Midnight Alpha` | #0A0E19 @ 0.502 | `cardShadow` |
+| `Midnight` | #121824 | `metaCardArt` |
 | `Red 1` | #A81D27 | `opponentCardColor`, `hpPlateFaceEnemy` |
 | `Red 2` | #801424 | `hpBarEnemy`, `hpLow` |
 | `Red` | #FF0000 | `damage` |
@@ -60,7 +62,20 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 
 `resultChartLines` order (index 0-11): BrickRed, SteelBlue, SeaGreen, Amethyst, Ochre, Teal, Orchid, Olive, Rust, Indigo, Taupe, Cerulean.
 
-The 29 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup: 17 general colours + 12 chart lines. The 2026-12-17 empty-slot refresh added `Navy Faint` / `emptySlotWell`.
+The 31 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup, the 2026-12-17 empty-slot refresh (`Navy Faint` / `emptySlotWell`), the 2026-12-18 card-shadow split (`Midnight Alpha` / `cardShadow`) and the 2026-12-19 meta card art window (`Midnight` / `metaCardArt`).
+
+## 2026-12-19 meta upgrade card art window
+
+- Added `Midnight` (#121824) -> `metaCardArt`, the opaque recessed art window on the six world-space meta upgrade card faces built by `MetaCardFace`. `ShopSettleMode.SpawnTile` passes `GameColorPalette.MetaCardArtColor` into the builder; the builder itself owns no palette lookup.
+- It matches the in-combat card art well (`--card-art` = #121824) but is deliberately not merged with `Midnight Alpha` (different RGB and alpha) or `DarkSlate` (`slotRecess`, #24353C).
+- Guards: `MetaCardFaceTests` (art-window colour binding on the built face) and `GameColorPaletteWiringTests`.
+
+## 2026-12-18 physical card shadow
+
+- `Navy Alpha` was doing two unrelated jobs: translucent navy panel/wash fills and the hard shadow under paper and buttons. `cardShadow` now points at `Midnight Alpha` (#0A0E19 @ 0.50), a darker translucent ink that reads on both navy and paper. `Navy Alpha` keeps the overlays (`tooltipBg`, `shopPanelBg`, `chipBg`, `hpPlateShadow`, `settleDim`).
+- `PaletteTint.Slot.CardShadow` resolves the new token. `PhysicalCardParent.prefab` and `StartCardParent.prefab` carry `PaletteTint` on their active `PhysicalCardBigShadow` / `PhysicalCardShadow` renderers. `PhysicalCard.prefab` (and nested `MinionPhysicalCardParent.prefab`) sets `PaletteTint.tintMaterialColor = true`: `Mat_CardShadow` receives the ink through a `MaterialPropertyBlock` (`_BaseColor` + `_Color`) while `SpriteRenderer.color` stays white. World-space shop buttons, compendium buttons, result/chart shadows and other `CardShadowColor` readers all follow `cardShadow`; inactive legacy shadows are untouched.
+- Rationale: the old `cardShadow` was opaque navy on a navy page, so button shadows vanished there. One token now keeps card paper, shop buttons, compendium buttons and chart chrome on the same hard-shadow colour.
+- Guards: `CardShadowPaletteTests` (token identity, active card shadow renderers, material-property-block minion path, shop world-button wiring) and `GameColorPaletteWiringTests`.
 
 ## 2026-12-17 empty-slot refresh
 

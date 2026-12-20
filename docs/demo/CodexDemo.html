@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图鉴 · OneDeck 界面 Demo</title>
+<style>
+	:root {
+		--navy: #1a3037;
+		--navy-a: rgba(26, 48, 55, 0.7);
+		--panel: rgba(26, 48, 55, 0.5);
+		--face: #d1cdc8;
+		--dim: #bfbcb5;
+		--chip-text: #bfbcb5;
+		--white: #ffffff;
+		--art: #0a0e19;
+		--soft: #5a6669;
+		--recess: #24353c;
+		--hover-dur: 120ms;
+		--press-dur: 60ms;
+		--ease: cubic-bezier(0.34, 1.7, 0.64, 1);
+		--card-shadow: rgba(10, 14, 25, 0.6);
+	}
+
+	* { box-sizing: border-box; }
+	html, body { margin: 0; min-height: 100%; }
+	body {
+		background: #1b282e;
+		color: var(--face);
+		font-family: "Segoe UI", Arial, "Microsoft YaHei", sans-serif;
+		-webkit-font-smoothing: antialiased;
+	}
+	button { font: inherit; }
+	button:focus-visible, .cell:focus-visible { outline: 2px solid var(--face); outline-offset: 3px; }
+	[hidden] { display: none !important; }
+
+	/* Dimmed game page behind the overlay, with the usual topographic ground. */
+	.stage {
+		height: 100vh;
+		min-height: 660px;
+		padding: 12px 24px 16px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		background-color: #ecece8;
+		background-image:
+			linear-gradient(rgba(10, 14, 25, 0.62), rgba(10, 14, 25, 0.62)),
+			repeating-radial-gradient(circle at 88% 12%, transparent 0 30px, rgba(26, 48, 55, 0.045) 30px 32px),
+			repeating-radial-gradient(circle at 12% 88%, transparent 0 40px, rgba(26, 48, 55, 0.035) 40px 42px),
+			repeating-radial-gradient(circle at 55% 55%, transparent 0 52px, rgba(26, 48, 55, 0.03) 52px 54px);
+	}
+
+	/* Demo-only strip, outside the game UI. */
+	.demo-bar {
+		flex: none;
+		width: min(1280px, 100%);
+		height: 22px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		color: rgba(209, 205, 200, 0.58);
+		font-size: 11px;
+		letter-spacing: 0.07em;
+	}
+	.demo-bar button {
+		border: 0;
+		border-radius: 6px;
+		padding: 4px 10px;
+		background: rgba(26, 48, 55, 0.55);
+		color: var(--face);
+		font-size: 11px;
+		line-height: 1.35;
+		letter-spacing: 0.02em;
+		cursor: pointer;
+		transition: background 120ms ease, color 120ms ease;
+	}
+	.demo-bar button:hover { background: rgba(26, 48, 55, 0.9); color: var(--white); }
+
+	/* The codex page itself. */
+	.codex {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		width: min(1280px, 100%);
+		padding: 24px 36px 0;
+		display: flex;
+		flex-direction: column;
+		background: var(--panel);
+		border-radius: 14px;
+		color: var(--face);
+	}
+	.codex-head {
+		flex: none;
+		height: 36px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.codex-title {
+		margin: 0;
+		font-size: 26px;
+		font-weight: 700;
+		line-height: 1.15;
+		letter-spacing: 0.12em;
+		color: var(--face);
+	}
+	.head-tools { display: flex; align-items: center; gap: 24px; }
+	.counter { display: flex; align-items: baseline; gap: 5px; line-height: 1; white-space: nowrap; }
+	.counter-label { margin-right: 2px; font-size: 12px; letter-spacing: 0.05em; color: var(--chip-text); }
+	.counter-cur { font-size: 20px; font-weight: 700; color: var(--white); font-variant-numeric: tabular-nums; }
+	.counter-total { font-size: 13px; color: var(--chip-text); font-variant-numeric: tabular-nums; }
+
+	.btn {
+		border: 0;
+		border-radius: 8px;
+		background: var(--face);
+		color: var(--navy);
+		font-size: 13px;
+		font-weight: 700;
+		line-height: 1;
+		padding: 10px 18px;
+		box-shadow: 3px 3px 0 var(--navy-a);
+		cursor: pointer;
+		user-select: none;
+		transition: transform var(--hover-dur) var(--ease), box-shadow var(--hover-dur) var(--ease);
+	}
+	.btn:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--navy-a); }
+	.btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--navy-a); transition-duration: var(--press-dur); }
+
+	.filters {
+		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 14px;
+		margin-bottom: 16px;
+	}
+	.filter {
+		border: 0;
+		border-radius: 6px;
+		padding: 6px 11px;
+		background: rgba(26, 48, 55, 0.72);
+		color: var(--chip-text);
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.2;
+		cursor: pointer;
+		user-select: none;
+		transition: background 120ms ease, color 120ms ease;
+	}
+	.filter:hover { background: rgba(26, 48, 55, 0.92); color: var(--white); }
+	.filter[aria-pressed="true"] { background: var(--face); color: var(--navy); font-weight: 700; }
+
+	.grid-wrap {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overflow-x: hidden;
+		overscroll-behavior: contain;
+		margin: 0 -8px;
+		padding: 4px 8px 24px;
+		scrollbar-width: thin;
+		scrollbar-color: rgba(209, 205, 200, 0.26) transparent;
+	}
+	.grid-wrap::-webkit-scrollbar { width: 8px; }
+	.grid-wrap::-webkit-scrollbar-track { background: transparent; }
+	.grid-wrap::-webkit-scrollbar-thumb {
+		background: rgba(209, 205, 200, 0.24);
+		border-radius: 4px;
+		border: 2px solid transparent;
+		background-clip: padding-box;
+	}
+	.grid-wrap::-webkit-scrollbar-thumb:hover { background: rgba(209, 205, 200, 0.38); background-clip: padding-box; border: 2px solid transparent; }
+
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+		column-gap: 24px;
+		row-gap: 26px;
+		align-items: start;
+	}
+
+	/* Either a face-up card (interactive) or a recessed locked slot. */
+	.cell {
+		position: relative;
+		aspect-ratio: 5 / 7;
+		min-width: 0;
+	}
+	.cell.done { cursor: pointer; }
+	.card-lift {
+		position: absolute;
+		inset: 0;
+		transition: transform var(--hover-dur) var(--ease);
+		will-change: transform;
+	}
+	.cell.done:hover .card-lift,
+	.cell.done:focus-visible .card-lift { transform: translate(-4px, -4px); }
+
+	.flipper {
+		position: absolute;
+		inset: 0;
+		transform-origin: 50% 50%;
+		transform: scaleX(1);
+		will-change: transform;
+	}
+
+	.cface {
+		position: absolute;
+		inset: 0;
+		border-radius: 10px;
+		background: var(--face);
+		box-shadow: 5px 5px 0 var(--card-shadow);
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		transition: box-shadow var(--hover-dur) var(--ease);
+	}
+	/* Shop reroll squash: scaleX 1→0→1, with the visible side swapped at zero width. */
+	.card-front { display: none; }
+	.cell.revealed .card-front { display: flex; }
+	.cell.revealed .card-back { display: none; }
+	.card-back {
+		position: absolute;
+		inset: 0;
+		border-radius: 10px;
+		background: var(--face);
+		box-shadow: 5px 5px 0 var(--card-shadow);
+		transition: box-shadow var(--hover-dur) var(--ease);
+	}
+	.cell.done:hover .cface,
+	.cell.done:hover .card-back,
+	.cell.done:focus-visible .cface,
+	.cell.done:focus-visible .card-back { box-shadow: 9px 9px 0 var(--card-shadow); }
+
+	/* Card face template v1.1: art 56% / rarity under art / >-prefixed desc / divider / name + attack. */
+	.cf-art {
+		height: 56%;
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: var(--art);
+		color: rgba(209, 205, 200, 0.24);
+		font-size: 44px;
+		line-height: 1;
+	}
+	.cf-rar {
+		position: absolute;
+		right: 8px;
+		top: calc(56% + 3px);
+		color: var(--navy);
+		font-size: 12px;
+		line-height: 1;
+		letter-spacing: 1px;
+	}
+	.cf-desc {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		padding: 4px 10px 7px;
+		color: var(--navy);
+		font-size: 11.5px;
+		line-height: 1.55;
+	}
+	.cf-desc-text { white-space: pre-wrap; }
+	.cf-desc b { font-weight: 700; }
+	.cf-div { height: 1px; flex: none; margin: 0 8px; background: rgba(26, 48, 55, 0.25); }
+	.cf-bottom {
+		flex: none;
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 6px;
+		padding: 5px 10px 7px;
+	}
+	.cf-name { min-width: 0; overflow: hidden; color: var(--navy); font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+	.cf-atk { color: var(--navy); font-size: 19px; font-weight: 700; line-height: 1; }
+
+	/* Locked slots only show rarity stars. */
+	.slot-recess {
+		position: absolute;
+		inset: 0;
+		border-radius: 10px;
+		background: var(--recess);
+		box-shadow: inset 3px 3px 0 rgba(10, 14, 25, 0.28), inset -1px -1px 0 rgba(209, 205, 200, 0.045);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		user-select: none;
+	}
+	.slot-stars { color: rgba(209, 205, 200, 0.58); font-size: 15px; line-height: 1; letter-spacing: 3px; white-space: nowrap; padding-left: 3px; }
+
+	/* Read-only enlarged preview, opened by clicking a face-up card. */
+	.preview {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: rgba(10, 14, 25, 0.72);
+		cursor: zoom-out;
+	}
+	.preview-card { position: relative; flex: none; width: 180px; height: 252px; transform: scale(2); }
+	.preview-card .cface { box-shadow: 8px 8px 0 var(--card-shadow); }
+	.preview-close { position: absolute; top: 28px; right: 32px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="stage">
+	<div class="demo-bar">
+		<span>图鉴 · 界面 Demo</span>
+		<button type="button" id="replay">↻ 重播新解锁翻面</button>
+	</div>
+
+	<section class="codex" aria-label="图鉴">
+		<header class="codex-head">
+			<h1 class="codex-title">图鉴</h1>
+			<div class="head-tools">
+				<div class="counter" aria-label="收集进度">
+					<span class="counter-label">已解锁</span>
+					<span class="counter-cur" id="unlocked-count"></span>
+					<span class="counter-total">/ <span id="total-count"></span></span>
+				</div>
+				<button type="button" class="btn" id="back">返回</button>
+			</div>
+		</header>
+
+		<nav class="filters" id="filters" aria-label="按 tag 筛选"></nav>
+		<div class="grid-wrap" id="grid-wrap">
+			<div class="grid" id="grid"></div>
+		</div>
+	</section>
+</div>
+
+<div class="preview" id="preview" hidden aria-hidden="true">
+	<button type="button" class="btn preview-close" id="preview-close">关闭</button>
+	<div class="preview-card" id="preview-card"></div>
+</div>
+
+<script>
+(function () {
+	"use strict";
+
+	const RAW = [{"cardTypeID":"AVENGER_4.0","displayName":"厉鬼","rarityName":"common","cardDesc":"攻击;遗言:强化自身 \u003cb>1\u003c/b>","printedAttack":"1","cardType":"Creature","myTags":["DeathRattle","Enhance","MultiAttack"]},{"cardTypeID":"BEAST_REVIVER","displayName":"安全检测员","rarityName":"common","cardDesc":"攻击;每回合一次,复活 \u003cb>1\u003c/b> 友方实体","printedAttack":"1","cardType":"Creature","myTags":["Revive"]},{"cardTypeID":"BLACKSMITH_4.0","displayName":"锦鲤人","rarityName":"common","cardDesc":"攻击;强化 \u003cb>1\u003c/b> 友方实体","printedAttack":"2","cardType":"Creature","myTags":["Enhance"]},{"cardTypeID":"CURSE_REVIVER","displayName":"门的邀请","rarityName":"common","cardDesc":"攻击;复活 \u003cb>1\u003c/b> 敌方诅咒","printedAttack":"0","cardType":"Creature","myTags":["Curse","Revive"]},{"cardTypeID":"ELITE_REVIVER","displayName":"带角面具","rarityName":"common","cardDesc":"攻击;每回合一次,复活 \u003cb>1\u003c/b> 被强化过的友方实体","printedAttack":"1","cardType":"Creature","myTags":["Revive"]},{"cardTypeID":"GRAVE_DREDGER","displayName":"苍蝇人","rarityName":"common","cardDesc":"攻击;埋葬卡组顶 \u003cb>3\u003c/b> 卡","printedAttack":"2","cardType":"Creature","myTags":["Bury"]},{"cardTypeID":"GRAVE_FIST","displayName":"吊饰","rarityName":"common","cardDesc":"埋葬 \u003cb>1\u003c/b> 友方;攻击","printedAttack":"4","cardType":"Creature","myTags":["Bury"]},{"cardTypeID":"GRAVE_HEXER","displayName":"自行移动的箱子","rarityName":"common","cardDesc":"强化 \u003cb>1\u003c/b> 敌方诅咒;每回合一次,复活\u003cb>1\u003c/b> 友方","printedAttack":"0","cardType":"None","myTags":["Curse","Revive"]},{"cardTypeID":"GRAVE_PUNCH_4.0","displayName":"胶带","rarityName":"common","cardDesc":"埋葬 \u003cb>1\u003c/b> 友方;攻击","printedAttack":"2","cardType":"Creature","myTags":["Bury","MultiAttack"]},{"cardTypeID":"HEXER","displayName":"天鹅","rarityName":"common","cardDesc":"攻击;强化 \u003cb>2\u003c/b> 敌方诅咒","printedAttack":"0","cardType":"Creature","myTags":["Curse"]},{"cardTypeID":"SYSTEM_INCREASE_DECK_SIZE_LITE","displayName":"扩容","rarityName":"common","cardDesc":"购买: 卡位 \u003cb>+1\u003c/b>, 放逐自身","printedAttack":"0","cardType":"None","myTags":[]},{"cardTypeID":"SYSTEM_INCREASE_HP_MAX","displayName":"增强","rarityName":"common","cardDesc":"购买: 生命值上限 \u003cb>+8\u003c/b>, 放逐自身","printedAttack":"0","cardType":"None","myTags":[]},{"cardTypeID":"SYSTEM_INCREASE_UPGRADE_CAP","displayName":"开悟","rarityName":"common","cardDesc":"购买: 升级位 \u003cb>+1\u003c/b>, 放逐自身","printedAttack":"0","cardType":"None","myTags":[]},{"cardTypeID":"LAST_GIFT","displayName":"遗赠","rarityName":"common","cardDesc":"攻击;遗言:强化 \u003cb>2\u003c/b> 友方实体","printedAttack":"2","cardType":"Creature","myTags":["DeathRattle","Enhance"]},{"cardTypeID":"RIFT_ACOLYTE","displayName":"信仰增殖","rarityName":"common","cardDesc":"生成 \u003cb>1\u003c/b> 信徒;苏醒:生成 \u003cb>1\u003c/b>信徒","printedAttack":"0","cardType":"None","myTags":["Believer","Awaken"]},{"cardTypeID":"RIFT_INSECT_4.0","displayName":"新皈依者","rarityName":"common","cardDesc":"攻击;生成 \u003cb>1\u003c/b> 信徒","printedAttack":"2","cardType":"Creature","myTags":["Believer"]},{"cardTypeID":"RIFT_SHEPHERD","displayName":"牧羊人","rarityName":"common","cardDesc":"攻击;每回合一次,复活 \u003cb>1\u003c/b> 张tag为[\u003ctag:Believer>]的友方卡","printedAttack":"1","cardType":"Creature","myTags":["Believer","Revive"]},{"cardTypeID":"SACRIFICIAL_SPIRIT","displayName":"电话机","rarityName":"common","cardDesc":"埋葬 \u003cb>1\u003c/b> 友方;强化 \u003cb>4\u003c/b> 敌方诅咒","printedAttack":"0","cardType":"None","myTags":["Bury","Curse"]},{"cardTypeID":"SOLDIER_SKELETON_4.0","displayName":"蘑菇小手","rarityName":"common","cardDesc":"攻击;遗言:复活自身","printedAttack":"2","cardType":"Creature","myTags":["DeathRattle"]},{"cardTypeID":"SPIKE_SKELETON_4.0","displayName":"金针菇人","rarityName":"common","cardDesc":"攻击;遗言:攻击x2","printedAttack":"2","cardType":"Creature","myTags":["DeathRattle","MultiAttack"]},{"cardTypeID":"SPIRIT_CALLER","displayName":"活动衣橱","rarityName":"common","cardDesc":"每回合两次,复活 \u003cb>1\u003c/b> 友方现象","printedAttack":"0","cardType":"None","myTags":["Revive"]},{"cardTypeID":"TWIN_STRIKER","displayName":"刺人","rarityName":"common","cardDesc":"攻击","printedAttack":"1","cardType":"Creature","myTags":["MultiAttack"]},{"cardTypeID":"UTILITY_DISCOUNT_1","displayName":"碎片整理","rarityName":"common","cardDesc":"被动: 不占用卡位, \u003cb>25%\u003c/b> 概率:\u003cb>1\u003c/b> 件随机商品半价","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_INCOME_1","displayName":"增值","rarityName":"common","cardDesc":"被动: 收入 \u003cb>+4\u003c/b>, 不占用卡位","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_ODDS_1","displayName":"探索","rarityName":"common","cardDesc":"被动: 首个货架必含 \u003cb>1\u003c/b> 件商店被动卡, 不占用卡位","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_OPTION_P_1","displayName":"过载","rarityName":"common","cardDesc":"被动: 不占用卡位, \u003cb>25%\u003c/b> 概率:货架\u003cb>+1\u003c/b>","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_REROLL_1","displayName":"重播","rarityName":"common","cardDesc":"被动: 免费重掷次数 \u003cb>+1\u003c/b>, 不占用卡位","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_SLOT_U_1","displayName":"裂变","rarityName":"common","cardDesc":"被动: 不占用卡位, \u003cb>25%\u003c/b> 概率:多出\u003cb>1\u003c/b> 张✦✦卡 ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_WEIGHT_U","displayName":"深入","rarityName":"common","cardDesc":"被动: 不占用卡位, ✦✦卡的出货权重\u003cb>×2\u003c/b> ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"WAKING_FIGHTER","displayName":"虫","rarityName":"common","cardDesc":"攻击;苏醒:强化自身 \u003cb>1\u003c/b>","printedAttack":"2","cardType":"Creature","myTags":["Enhance","Awaken"]},{"cardTypeID":"WAR_TRAINER","displayName":"灯人","rarityName":"common","cardDesc":"强化 \u003cb>2\u003c/b> 友方实体","printedAttack":"1","cardType":"Creature","myTags":["Enhance"]},{"cardTypeID":"WOKEN_BLADE","displayName":"鸡人","rarityName":"common","cardDesc":"攻击;苏醒:攻击x2","printedAttack":"2","cardType":"Creature","myTags":["Awaken","MultiAttack"]},{"cardTypeID":"AWAKENED_REAPER","displayName":"洗衣机众","rarityName":"uncommon","cardDesc":"攻击;苏醒:埋葬 \u003cb>1\u003c/b> 敌方","printedAttack":"2","cardType":"Creature","myTags":["Awaken","Bury"]},{"cardTypeID":"COMBO_GRANTER","displayName":"多面头","rarityName":"uncommon","cardDesc":"攻击;本回合 \u003cb>1\u003c/b> 友方实体攻击次数\u003cb>+1\u003c/b>","printedAttack":"1","cardType":"Creature","myTags":[]},{"cardTypeID":"COMBO_STARTER","displayName":"人面甲虫","rarityName":"uncommon","cardDesc":"攻击;强化反应:攻击次数 \u003cb>+1\u003c/b>","printedAttack":"1","cardType":"Creature","myTags":["EnhanceReaction"]},{"cardTypeID":"CURSE_EATER","displayName":"人头人","rarityName":"uncommon","cardDesc":"攻击;攻击力=敌方诅咒攻击力","printedAttack":"0","cardType":"Creature","myTags":["Curse"]},{"cardTypeID":"CURSE_GARDENER","displayName":"强行开启的门","rarityName":"uncommon","cardDesc":"强化 \u003cb>1\u003c/b> 敌方诅咒;复活 \u003cb>1\u003c/b>敌方诅咒","printedAttack":"0","cardType":"None","myTags":["Curse","Revive"]},{"cardTypeID":"CURSE_SUMMONER","displayName":"窒息","rarityName":"uncommon","cardDesc":"复活 \u003cb>1\u003c/b> 敌方诅咒;每回合一次,复活\u003cb>1\u003c/b> 友方","printedAttack":"0","cardType":"None","myTags":["Curse","Revive"]},{"cardTypeID":"CURSE_THIRST_BEAST_4.0","displayName":"噬咒兽","rarityName":"uncommon","cardDesc":"敌方诅咒揭晓时:复活自身;攻击","printedAttack":"2","cardType":"Creature","myTags":["Curse","Revive"]},{"cardTypeID":"CURSE_THIRST_SHAMAN_4.0","displayName":"落寞小丑","rarityName":"uncommon","cardDesc":"敌方诅咒每有 \u003cb>1\u003c/b> 攻击力:强化\u003cb>1\u003c/b> 友方实体","printedAttack":"1","cardType":"Creature","myTags":["Curse","Enhance"]},{"cardTypeID":"DEATHBED_GRANT","displayName":"挣扎","rarityName":"uncommon","cardDesc":"被动:友方实体被埋葬时:该友方实体攻击","printedAttack":"0","cardType":"None","myTags":["Bury","Passive"]},{"cardTypeID":"DEATHBED_PORTER","displayName":"伞菇人","rarityName":"uncommon","cardDesc":"攻击;遗言:攻击;复活 \u003cb>1\u003c/b> 友方现象","printedAttack":"2","cardType":"Creature","myTags":["DeathRattle"]},{"cardTypeID":"DETERIORATION_4.0","displayName":"诅咒加深","rarityName":"uncommon","cardDesc":"强化 \u003cb>2\u003c/b> 敌方诅咒;敌方诅咒每有\u003cb>3\u003c/b> 攻击力:再强化 \u003cb>1\u003c/b>","printedAttack":"0","cardType":"None","myTags":["Curse"]},{"cardTypeID":"DOOM_HERALD","displayName":"内心的黑暗","rarityName":"uncommon","cardDesc":"攻击;复活 \u003cb>1\u003c/b> 攻击力最高敌方;强化\u003cb>3\u003c/b> 敌方诅咒","printedAttack":"0","cardType":"Creature","myTags":["Curse","Revive"]},{"cardTypeID":"EULOGIST","displayName":"转角的邀请","rarityName":"uncommon","cardDesc":"埋葬 \u003cb>1\u003c/b> 张tag为[\u003ctag:DeathRattle>]的友方卡;攻击","printedAttack":"2","cardType":"Creature","myTags":["Bury"]},{"cardTypeID":"EXILE_BERSERKER","displayName":"火人","rarityName":"uncommon","cardDesc":"攻击;本回合每放逐过 \u003cb>3\u003c/b> 友方,本回合攻击次数\u003cb>+1\u003c/b>","printedAttack":"1","cardType":"Creature","myTags":["Exile"]},{"cardTypeID":"FINAL_ESCORT","displayName":"蘑菇人","rarityName":"uncommon","cardDesc":"攻击;遗言:回合结束前:复活\u003cb>1\u003c/b> 墓地最高攻击力友方实体","printedAttack":"1","cardType":"Creature","myTags":["DeathRattle","Revive"]},{"cardTypeID":"FLURRY_REVIVER","displayName":"狂乱复活","rarityName":"uncommon","cardDesc":"复活 \u003cb>1\u003c/b> 攻击次数最多友方实体","printedAttack":"0","cardType":"None","myTags":["Revive"]},{"cardTypeID":"FUNERAL_WILL","displayName":"散发香气的电梯","rarityName":"uncommon","cardDesc":"埋葬卡组顶 \u003cb>2\u003c/b> 卡;遗言:复活\u003cb>1\u003c/b> 友方到末尾","printedAttack":"0","cardType":"None","myTags":["DeathRattle","Revive"]},{"cardTypeID":"GRAVE_GIANT","displayName":"招魂者","rarityName":"uncommon","cardDesc":"攻击力=墓地友方数量;攻击","printedAttack":"0","cardType":"Creature","myTags":[]},{"cardTypeID":"GRAVE_PUPPETEER","displayName":"无法安眠的夜晚","rarityName":"uncommon","cardDesc":"墓地 \u003cb>1\u003c/b> 友方实体攻击;墓地无则埋葬\u003cb>1\u003c/b> [\u003ctag:DeathRattle>]友方卡","printedAttack":"0","cardType":"None","myTags":["Bury"]},{"cardTypeID":"GRAVE_ROBBER","displayName":"邀请的小丑","rarityName":"uncommon","cardDesc":"复活 \u003cb>1\u003c/b> 攻击力最高敌方;攻击力变为该卡攻击力;攻击","printedAttack":"0","cardType":"Creature","myTags":["Revive"]},{"cardTypeID":"GRAVE_TOGETHER_4.0","displayName":"阁楼怪物","rarityName":"uncommon","cardDesc":"攻击;埋葬 \u003cb>1\u003c/b> 友方;埋葬 \u003cb>2\u003c/b>敌方","printedAttack":"1","cardType":"Creature","myTags":["Bury"]},{"cardTypeID":"HEXBLADE","displayName":"香烟","rarityName":"uncommon","cardDesc":"攻击;每有 \u003cb>1\u003c/b> 攻击力,强化 \u003cb>1\u003c/b>敌方诅咒","printedAttack":"0","cardType":"Creature","myTags":["Curse"]},{"cardTypeID":"KINGSLAYER","displayName":"地下室怪物","rarityName":"uncommon","cardDesc":"埋葬 \u003cb>1\u003c/b> 攻击力最高敌方;每回合一次,复活\u003cb>1\u003c/b> 友方","printedAttack":"1","cardType":"Creature","myTags":["Bury","Revive"]},{"cardTypeID":"MIMIC_BLADE","displayName":"模仿者","rarityName":"uncommon","cardDesc":"攻击力=友方最高攻击力;攻击","printedAttack":"0","cardType":"Creature","myTags":["MultiAttack"]},{"cardTypeID":"REANIMATOR","displayName":"爬行人","rarityName":"uncommon","cardDesc":"攻击;攻击力=本回合复活友方数","printedAttack":"0","cardType":"Creature","myTags":["Revive"]},{"cardTypeID":"RELIC_ATTACK_BURIAL","displayName":"额外的关心","rarityName":"uncommon","cardDesc":"被动:友方每次攻击时,埋葬卡组顶\u003cb>1\u003c/b> 卡","printedAttack":"0","cardType":"None","myTags":["Bury","Passive"]},{"cardTypeID":"RELIC_CHAIN_BURIAL","displayName":"死亡通知","rarityName":"uncommon","cardDesc":"被动:每次友方被埋葬时,埋葬卡组顶\u003cb>1\u003c/b> 卡","printedAttack":"0","cardType":"None","myTags":["Bury","Passive"]},{"cardTypeID":"RELIC_CURSE_GRAVE","displayName":"沉没","rarityName":"uncommon","cardDesc":"被动:敌方诅咒揭晓时,埋葬\u003cb>1\u003c/b> 敌方","printedAttack":"0","cardType":"None","myTags":["Curse","Bury","Passive"]},{"cardTypeID":"RELIC_CURSE_REVIVAL","displayName":"响应复活","rarityName":"uncommon","cardDesc":"被动:敌方诅咒揭晓时,每回合三次,复活\u003cb>1\u003c/b> 友方","printedAttack":"0","cardType":"None","myTags":["Curse","Passive","Revive"]},{"cardTypeID":"RELIC_GRAVE_CURSE","displayName":"骷髅诅咒","rarityName":"uncommon","cardDesc":"被动:敌方诅咒攻击力=墓地友方卡数量","printedAttack":"0","cardType":"None","myTags":["Curse","Passive"]},{"cardTypeID":"RELIC_TALLY","displayName":"水下的异动","rarityName":"uncommon","cardDesc":"被动:回合结束前:本回合每埋葬\u003cb>1\u003c/b> 友方,强化 \u003cb>1\u003c/b> 敌方诅咒","printedAttack":"0","cardType":"None","myTags":["Bury","Curse","Passive"]},{"cardTypeID":"RELIC_TRAINER","displayName":"禁药","rarityName":"uncommon","cardDesc":"被动:回合开始:强化 \u003cb>1\u003c/b> 攻击力最低友方实体","printedAttack":"0","cardType":"None","myTags":["Enhance","Passive"]},{"cardTypeID":"RELIC_WHITE_BANNER","displayName":"计划制定","rarityName":"uncommon","cardDesc":"被动:回合开始:置顶 \u003cb>1\u003c/b> 友方攻击力最高实体","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"REVIVE_SUMMONER","displayName":"见证人","rarityName":"uncommon","cardDesc":"生成 \u003cb>1\u003c/b> 信徒;每回合一次,复活\u003cb>1\u003c/b> 友方","printedAttack":"1","cardType":"Creature","myTags":["Believer","Revive"]},{"cardTypeID":"RIFT_GUIDE_4.0","displayName":"手术","rarityName":"uncommon","cardDesc":"放逐 \u003cb>1\u003c/b> 友方信徒: 埋葬 \u003cb>2\u003c/b>敌方现象","printedAttack":"0","cardType":"None","myTags":["Exile","Bury"]},{"cardTypeID":"RIFT_HATCHERY","displayName":"黑弥撒","rarityName":"uncommon","cardDesc":"生成 \u003cb>3\u003c/b> 信徒;回合开始:埋葬自身","printedAttack":"0","cardType":"None","myTags":["Believer","Bury"]},{"cardTypeID":"RIFT_MEDIUM","displayName":"信徒的变形","rarityName":"uncommon","cardDesc":"生成 \u003cb>2\u003c/b> 信徒;苏醒:复活 \u003cb>1\u003c/b>友方","printedAttack":"0","cardType":"None","myTags":["Believer","Awaken","Revive"]},{"cardTypeID":"RIFT_PRIEST","displayName":"施洗者","rarityName":"uncommon","cardDesc":"生成 \u003cb>2\u003c/b> 信徒;强化 \u003cb>1\u003c/b> 友方实体","printedAttack":"1","cardType":"Creature","myTags":["Believer","Enhance"]},{"cardTypeID":"RIFT_REVIVER","displayName":"监视进行中","rarityName":"uncommon","cardDesc":"放逐 \u003cb>1\u003c/b> 友方信徒: 每回合两次,复活\u003cb>2\u003c/b> 友方现象","printedAttack":"0","cardType":"None","myTags":["Exile","Revive","Believer"]},{"cardTypeID":"RIFT_STRIKER","displayName":"监督者","rarityName":"uncommon","cardDesc":"攻击;生成 \u003cb>1\u003c/b> 信徒","printedAttack":"1","cardType":"Creature","myTags":["Believer","MultiAttack"]},{"cardTypeID":"SACRIFICE_WEAKEST","displayName":"蜕皮","rarityName":"uncommon","cardDesc":"埋葬 \u003cb>1\u003c/b> 攻击力最低友方实体;强化\u003cb>1\u003c/b> 该卡","printedAttack":"0","cardType":"None","myTags":["Bury","Enhance"]},{"cardTypeID":"SNOWBALL","displayName":"恶魔","rarityName":"uncommon","cardDesc":"攻击;强化反应:强化自身 \u003cb>1\u003c/b>","printedAttack":"1","cardType":"Creature","myTags":["MultiAttack","EnhanceReaction","Enhance"]},{"cardTypeID":"SOUL_TRADER","displayName":"小型复活","rarityName":"uncommon","cardDesc":"埋葬 \u003cb>1\u003c/b> 友方;每回合一次,复活\u003cb>2\u003c/b> 友方","printedAttack":"0","cardType":"None","myTags":["Bury","Revive"]},{"cardTypeID":"UNDYING_WARRIOR","displayName":"雪糕筒人","rarityName":"uncommon","cardDesc":"攻击;强化反应:复活自身","printedAttack":"2","cardType":"Creature","myTags":["EnhanceReaction","Revive"]},{"cardTypeID":"UTILITY_CREATURES_1","displayName":"实体化","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, \u003cb>25%\u003c/b> 概率只掷出实体卡 ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_HALFPRICE_1","displayName":"精明","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, 必出 \u003cb>1\u003c/b>件半价商品 ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_ODDS_2","displayName":"自审","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, \u003cb>25%\u003c/b> 概率多出\u003cb>1\u003c/b> 商店被动卡 ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_OPTION_1","displayName":"明晰","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, 商店货架\u003cb>+1\u003c/b> ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_SLOT_U_2","displayName":"升级","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, 每次生成货架必出\u003cb>1\u003c/b> 张✦✦卡 ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_SPELLS_1","displayName":"窥探","rarityName":"uncommon","cardDesc":"被动: 不占用卡位,  \u003cb>25%\u003c/b> 概率:只掷出现象卡","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_TAG_AWAKEN","displayName":"清醒","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, \u003cb>25%\u003c/b> 概率:多出\u003cb>1\u003c/b> 张[苏醒]卡","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_TAG_CURSE","displayName":"增生","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, \u003cb>25%\u003c/b> 概率:多出\u003cb>1\u003c/b> 张[诅咒]卡 ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_TAG_REVIVE","displayName":"感染","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, \u003cb>25%\u003c/b> 概率:多出\u003cb>1\u003c/b> 张[复活]卡 ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"UTILITY_WEIGHT_R","displayName":"迭代","rarityName":"uncommon","cardDesc":"被动: 不占用卡位, ✦✦✦卡的出货权重\u003cb>×2\u003c/b> ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"WEAKENING_FIELD","displayName":"噩梦","rarityName":"uncommon","cardDesc":"所有实体本回合攻击力 \u003cb>-1\u003c/b>","printedAttack":"0","cardType":"None","myTags":["Curse"]},{"cardTypeID":"WOKEN_HEX","displayName":"螳螂人","rarityName":"uncommon","cardDesc":"强化 \u003cb>1\u003c/b> 敌方诅咒;苏醒:强化\u003cb>2\u003c/b> 敌方诅咒","printedAttack":"0","cardType":"Creature","myTags":["Awaken","Curse"]},{"cardTypeID":"BATTLE_HORN","displayName":"升华","rarityName":"rare","cardDesc":"本回合友方实体攻击次数 \u003cb>+1\u003c/b>","printedAttack":"0","cardType":"None","myTags":[]},{"cardTypeID":"DECIMATION","displayName":"继承者","rarityName":"rare","cardDesc":"埋葬 \u003cb>4\u003c/b> 友方,本回合每埋葬过\u003cb>1\u003c/b> 友方,埋葬数 \u003cb>-1\u003c/b>;攻击","printedAttack":"2","cardType":"Creature","myTags":["MultiAttack","Bury"]},{"cardTypeID":"DUO_REVIVER","displayName":"高等复活","rarityName":"rare","cardDesc":"每回合一次,复活 \u003cb>2\u003c/b> 友方✦✦卡","printedAttack":"0","cardType":"None","myTags":["Revive"]},{"cardTypeID":"GRAVE_MILLER","displayName":"堆积的死亡通知","rarityName":"rare","cardDesc":"攻击;埋葬 \u003cb>2\u003c/b> 友方;埋葬卡组顶\u003cb>5\u003c/b> 卡","printedAttack":"2","cardType":"Creature","myTags":["Bury"]},{"cardTypeID":"LAST_RITES","displayName":"真菌城市","rarityName":"rare","cardDesc":"遗言:触发所有在墓地友方的遗言","printedAttack":"0","cardType":"None","myTags":["DeathRattle"]},{"cardTypeID":"MASS_REVIVER","displayName":"大量复活","rarityName":"rare","cardDesc":"每回合一次,复活 \u003cb>3\u003c/b> 友方✦卡","printedAttack":"0","cardType":"None","myTags":["Revive"]},{"cardTypeID":"MASS_SACRIFICE","displayName":"转化者","rarityName":"rare","cardDesc":"埋葬所有友方;每埋葬 \u003cb>1\u003c/b> 友方,生成\u003cb>1\u003c/b> 信徒","printedAttack":"1","cardType":"Creature","myTags":["Bury","Believer"]},{"cardTypeID":"MILLBLADE","displayName":"切割的小丑","rarityName":"rare","cardDesc":"攻击;每有 \u003cb>1\u003c/b> 攻击力,埋葬卡组顶\u003cb>1\u003c/b> 卡","printedAttack":"2","cardType":"Creature","myTags":["Bury"]},{"cardTypeID":"NECROMANCER","displayName":"多重复活","rarityName":"rare","cardDesc":"苏醒:复活 \u003cb>1\u003c/b> 友方;每回合一次,复活 \u003cb>1\u003c/b> 友方","printedAttack":"0","cardType":"None","myTags":["Awaken","Revive"]},{"cardTypeID":"QUAD_STRIKER","displayName":"狂人","rarityName":"rare","cardDesc":"攻击","printedAttack":"1","cardType":"Creature","myTags":["MultiAttack"]},{"cardTypeID":"RELIC_ATTACK_HEX","displayName":"饲咒","rarityName":"rare","cardDesc":"被动:友方攻击时,强化 \u003cb>1\u003c/b> 敌方诅咒","printedAttack":"0","cardType":"None","myTags":["Curse","Passive"]},{"cardTypeID":"RELIC_BLOOD_PACT","displayName":"契约","rarityName":"rare","cardDesc":"被动:友方攻击敌方时不再造成伤害,而是强化等量敌方诅咒","printedAttack":"0","cardType":"None","myTags":["Curse","Passive"]},{"cardTypeID":"RELIC_CURSE_HASTE","displayName":"恶化","rarityName":"rare","cardDesc":"被动:敌方诅咒攻击次数 \u003cb>+1\u003c/b>","printedAttack":"0","cardType":"None","myTags":["Curse","Passive"]},{"cardTypeID":"RELIC_DEATH_KNELL","displayName":"真菌爆发","rarityName":"rare","cardDesc":"被动:友方苏醒时:触发其遗言","printedAttack":"0","cardType":"None","myTags":["DeathRattle","Awaken","Passive"]},{"cardTypeID":"RELIC_GRAVE_LORD","displayName":"骨孩","rarityName":"rare","cardDesc":"被动:墓地中的友方实体攻击力\u003cb>+1\u003c/b>","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"RELIC_HIVE","displayName":"以血布道","rarityName":"rare","cardDesc":"被动:友方攻击时,生成 \u003cb>1\u003c/b> 信徒","printedAttack":"0","cardType":"None","myTags":["Believer","Passive"]},{"cardTypeID":"RELIC_RIFT_OVERRIDE","displayName":"伪信徒","rarityName":"rare","cardDesc":"被动:友方信徒效果变为:复活\u003cb>1\u003c/b> 敌方诅咒;放逐自身","printedAttack":"0","cardType":"None","myTags":["Believer","Curse","Passive","Revive","Exile"]},{"cardTypeID":"REVIVING_STRIKER","displayName":"蘑菇狂人","rarityName":"rare","cardDesc":"攻击;遗言:攻击次数 \u003cb>+1\u003c/b>,复活自身","printedAttack":"1","cardType":"Creature","myTags":["DeathRattle"]},{"cardTypeID":"RIFT_REAPER","displayName":"圣骸","rarityName":"rare","cardDesc":"放逐所有信徒,每放逐 \u003cb>1\u003c/b>,强化\u003cb>1\u003c/b> 友方实体","printedAttack":"0","cardType":"None","myTags":["Enhance","Exile"]},{"cardTypeID":"SLIME_4.0","displayName":"分裂人","rarityName":"rare","cardDesc":"攻击;遗言:复制自身","printedAttack":"2","cardType":"Creature","myTags":["DeathRattle"]},{"cardTypeID":"SWARM_CURSER","displayName":"唱诗弥漫","rarityName":"rare","cardDesc":"生成 \u003cb>1\u003c/b> 信徒;每有 \u003cb>1\u003c/b> 友方信徒,强化\u003cb>1\u003c/b> 敌方诅咒","printedAttack":"0","cardType":"None","myTags":["Believer","Curse"]},{"cardTypeID":"SWARM_QUEEN","displayName":"传教徒","rarityName":"rare","cardDesc":"攻击;每有 \u003cb>1\u003c/b> 攻击力,生成 \u003cb>1\u003c/b>信徒","printedAttack":"2","cardType":"Creature","myTags":["Believer"]},{"cardTypeID":"UNFINISHED_ROBOT_4.0","displayName":"电锯人","rarityName":"rare","cardDesc":"攻击;攻击力翻倍","printedAttack":"0","cardType":"Creature","myTags":["Enhance"]},{"cardTypeID":"UTILITY_SLOT_R","displayName":"癫狂","rarityName":"rare","cardDesc":"被动: 不占用卡位,  \u003cb>25%\u003c/b> 概率:多出\u003cb>1\u003c/b> ✦✦✦卡 ","printedAttack":"0","cardType":"None","myTags":["Passive"]},{"cardTypeID":"WEAPON_SPIRIT_4.0","displayName":"再整合","rarityName":"rare","cardDesc":"被动:友方被强化时:强化 \u003cb>1\u003c/b>该友方","printedAttack":"0","cardType":"None","myTags":["Enhance","EnhanceReaction","Passive"]}];
+	const TAG_NAME = {
+		Revive: "复活",
+		Awaken: "苏醒",
+		Believer: "信徒",
+		Exile: "放逐",
+		Curse: "诅咒",
+		Bury: "埋葬",
+		DeathRattle: "遗言",
+		Enhance: "强化",
+		EnhanceReaction: "强化反应",
+		MultiAttack: "多次攻击",
+		Passive: "被动"
+	};
+	const TAG_HELP = {
+		Revive: "从墓地复活卡牌的效果",
+		Awaken: "被复活时触发效果",
+		Believer: "生成或增益[信徒]的效果",
+		Exile: "将卡牌移出对局的效果",
+		Curse: "给予或利用诅咒的效果",
+		Bury: "与埋葬（送入牌组底部）相关的效果",
+		DeathRattle: "被埋葬时触发效果",
+		Enhance: "强化卡牌（攻击力等）的效果",
+		EnhanceReaction: "卡牌被强化时触发的反应",
+		MultiAttack: "一次攻击分为多段造成伤害",
+		Passive: "在场期间持续生效的效果"
+	};
+	const TAGS = [
+		{ key: "all", name: "全部" },
+		{ key: "Revive", name: TAG_NAME.Revive },
+		{ key: "Awaken", name: TAG_NAME.Awaken },
+		{ key: "Believer", name: TAG_NAME.Believer },
+		{ key: "Exile", name: TAG_NAME.Exile },
+		{ key: "Curse", name: TAG_NAME.Curse },
+		{ key: "Bury", name: TAG_NAME.Bury },
+		{ key: "DeathRattle", name: TAG_NAME.DeathRattle },
+		{ key: "Enhance", name: TAG_NAME.Enhance },
+		{ key: "EnhanceReaction", name: TAG_NAME.EnhanceReaction },
+		{ key: "MultiAttack", name: TAG_NAME.MultiAttack },
+		{ key: "Passive", name: TAG_NAME.Passive }
+	];
+	const STARS = { common: "✦", uncommon: "✦✦", rare: "✦✦✦" };
+	const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2 };
+
+	// Demo state: all Commons are unlocked by default; these U/R cards are the owned sample.
+	const OWNED_SAMPLE = [
+		"DECIMATION", "DUO_REVIVER", "GRAVE_MILLER", "LAST_RITES", "MASS_REVIVER", "MASS_SACRIFICE",
+		"QUAD_STRIKER", "RELIC_DEATH_KNELL", "RELIC_RIFT_OVERRIDE", "RIFT_REAPER", "UNFINISHED_ROBOT_4.0", "WEAPON_SPIRIT_4.0",
+		"AWAKENED_REAPER", "COMBO_STARTER", "CURSE_EATER", "DEATHBED_PORTER", "EXILE_BERSERKER", "FLURRY_REVIVER",
+		"GRAVE_ROBBER", "KINGSLAYER", "MIMIC_BLADE", "REANIMATOR", "RIFT_PRIEST", "SNOWBALL", "UNDYING_WARRIOR",
+		"WOKEN_HEX", "UTILITY_HALFPRICE_1", "UTILITY_OPTION_1"
+	];
+	// These four owned rares are "just unlocked": they flip from back to front on entry, one by one.
+	const NEW_CARDS = ["RELIC_RIFT_OVERRIDE", "RIFT_REAPER", "UNFINISHED_ROBOT_4.0", "WEAPON_SPIRIT_4.0"];
+
+	// Mirrors ShopUXManager reroll defaults: 0.30s per card, 0.04s stagger between cards.
+	const FLIP_MS = 300;
+	const FLIP_HALF_MS = FLIP_MS / 2;
+	const FIRST_DELAY = 520;
+	const FLIP_STEP = 40;
+	const FLIP_EASE_IN = "cubic-bezier(0.55, 0.085, 0.68, 0.53)";
+	const FLIP_EASE_OUT = "cubic-bezier(0.25, 0.46, 0.45, 0.94)";
+
+	const owned = new Set();
+	const cards = RAW.map(function (c) { return Object.assign({}, c, { myTags: c.myTags || [] }); });
+	cards.forEach(function (c) { if (c.rarityName === "common") owned.add(c.cardTypeID); });
+	OWNED_SAMPLE.forEach(function (id) { owned.add(id); });
+	cards.sort(function (a, b) { return (RARITY_ORDER[a.rarityName] - RARITY_ORDER[b.rarityName]); });
+	const newSet = new Set(NEW_CARDS);
+
+	const grid = document.getElementById("grid");
+	const gridWrap = document.getElementById("grid-wrap");
+	const filtersEl = document.getElementById("filters");
+	const preview = document.getElementById("preview");
+	const previewCard = document.getElementById("preview-card");
+	const previewClose = document.getElementById("preview-close");
+	const replayBtn = document.getElementById("replay");
+	const backBtn = document.getElementById("back");
+	const cellById = new Map();
+	let activeTag = "all";
+	let flipTimers = [];
+	let previewOpener = null;
+
+	document.getElementById("unlocked-count").textContent = String(cards.filter(function (c) { return owned.has(c.cardTypeID); }).length);
+	document.getElementById("total-count").textContent = String(cards.length);
+
+	function resolvedDesc(raw) {
+		return raw.replace(/<tag:([A-Za-z]+)>/g, function (match, key) { return TAG_NAME[key] || key; });
+	}
+
+	function faceHtml(c) {
+		const attack = c.cardType === "Creature" ? "<span class=\"cf-atk\">" + c.printedAttack + "</span>" : "";
+		return "<div class=\"cface\">"
+			+ "<div class=\"cf-art\">✦</div>"
+			+ "<div class=\"cf-rar\">" + STARS[c.rarityName] + "</div>"
+			+ "<div class=\"cf-desc\"><div class=\"cf-desc-text\">> " + resolvedDesc(c.cardDesc) + "</div></div>"
+			+ "<div class=\"cf-div\"></div>"
+			+ "<div class=\"cf-bottom\"><span class=\"cf-name\">" + c.displayName + "</span>" + attack + "</div>"
+			+ "</div>";
+	}
+
+	function buildCell(c) {
+		const cell = document.createElement("div");
+		cell.className = "cell";
+		cell.dataset.id = c.cardTypeID;
+		cell.dataset.tags = c.myTags.join(" ");
+		cellById.set(c.cardTypeID, cell);
+
+		if (owned.has(c.cardTypeID)) {
+			const fresh = newSet.has(c.cardTypeID);
+			cell.innerHTML = "<div class=\"card-lift\"><div class=\"flipper\"><div class=\"card-front\">" + faceHtml(c) + "</div><div class=\"card-back\"></div></div></div>";
+			// faceHtml wraps the face in .cface; move .card-front onto that element during DOM insertion.
+			const front = cell.querySelector(".card-front");
+			const face = front.firstElementChild;
+			front.replaceWith(face);
+			face.classList.add("card-front");
+			cell.setAttribute("aria-label", c.displayName);
+			if (!fresh) {
+				cell.classList.add("done", "revealed");
+				cell.tabIndex = 0;
+				cell.setAttribute("role", "button");
+				cell.setAttribute("aria-label", c.displayName + "，查看大图");
+				cell.addEventListener("click", function () { if (cell.classList.contains("done")) openPreview(c, cell); });
+				cell.addEventListener("keydown", function (e) {
+					if ((e.key === "Enter" || e.key === " ") && cell.classList.contains("done")) {
+						e.preventDefault();
+						openPreview(c, cell);
+					}
+				});
+			}
+		} else {
+			cell.classList.add("locked");
+			cell.setAttribute("aria-label", "未解锁，" + STARS[c.rarityName]);
+			cell.innerHTML = "<div class=\"slot-recess\"><span class=\"slot-stars\">" + STARS[c.rarityName] + "</span></div>";
+		}
+		return cell;
+	}
+
+	cards.forEach(function (c) { grid.appendChild(buildCell(c)); });
+
+	TAGS.forEach(function (t) {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "filter";
+		b.dataset.tag = t.key;
+		b.textContent = t.name;
+		b.title = t.key === "all" ? "显示全部卡牌" : TAG_HELP[t.key];
+		b.setAttribute("aria-pressed", t.key === "all" ? "true" : "false");
+		b.addEventListener("click", function () { setFilter(t.key); });
+		filtersEl.appendChild(b);
+	});
+
+	function setFilter(tag) {
+		activeTag = tag;
+		Array.prototype.forEach.call(filtersEl.children, function (b) {
+			b.setAttribute("aria-pressed", b.dataset.tag === tag ? "true" : "false");
+		});
+		cards.forEach(function (c) {
+			const visible = tag === "all" || c.myTags.indexOf(tag) !== -1;
+			const cell = cellById.get(c.cardTypeID);
+			if (cell) cell.hidden = !visible;
+		});
+		gridWrap.scrollTop = 0;
+	}
+
+	function openPreview(c, opener) {
+		const box = opener.getBoundingClientRect();
+		previewCard.style.width = box.width + "px";
+		previewCard.style.height = box.height + "px";
+		previewCard.innerHTML = faceHtml(c);
+		preview.hidden = false;
+		preview.setAttribute("aria-hidden", "false");
+		previewOpener = opener;
+		previewClose.focus({ preventScroll: true });
+	}
+
+	function closePreview() {
+		if (preview.hidden) return;
+		preview.hidden = true;
+		preview.setAttribute("aria-hidden", "true");
+		previewCard.innerHTML = "";
+		if (previewOpener) previewOpener.focus({ preventScroll: true });
+		previewOpener = null;
+	}
+
+	preview.addEventListener("click", closePreview);
+	document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePreview(); });
+	backBtn.addEventListener("click", function () { closePreview(); });
+
+	function clearFlipTimers() {
+		flipTimers.forEach(clearTimeout);
+		flipTimers = [];
+	}
+
+	function newCellsInOrder() {
+		return cards.filter(function (c) { return owned.has(c.cardTypeID) && newSet.has(c.cardTypeID); }).map(function (c) { return cellById.get(c.cardTypeID); }).sort(function (a, b) {
+			const ra = a.getBoundingClientRect();
+			const rb = b.getBoundingClientRect();
+			if (Math.abs(ra.top - rb.top) > 1) return rb.top - ra.top;
+			return ra.left - rb.left;
+		});
+	}
+
+	function armNewCard(cell) {
+		cell.classList.add("done");
+		cell.tabIndex = 0;
+		cell.setAttribute("role", "button");
+		cell.setAttribute("aria-label", (cards.find(function (c) { return c.cardTypeID === cell.dataset.id; }) || {}).displayName + "，新解锁，查看大图");
+		const c = cards.find(function (card) { return card.cardTypeID === cell.dataset.id; });
+		cell.onclick = function () { if (cell.classList.contains("done")) openPreview(c, cell); };
+		cell.onkeydown = function (e) {
+			if ((e.key === "Enter" || e.key === " ") && cell.classList.contains("done")) { e.preventDefault(); openPreview(c, cell); }
+		};
+	}
+
+	function startShopFlip(cell) {
+		const flipper = cell.querySelector(".flipper");
+		flipper.style.transition = "transform " + FLIP_HALF_MS + "ms " + FLIP_EASE_IN;
+		flipper.style.transform = "scaleX(0)";
+		flipTimers.push(setTimeout(function () {
+			cell.classList.add("revealed");
+			flipper.style.transition = "transform " + FLIP_HALF_MS + "ms " + FLIP_EASE_OUT;
+			flipper.style.transform = "scaleX(1)";
+			flipTimers.push(setTimeout(function () { armNewCard(cell); }, FLIP_HALF_MS + 20));
+		}, FLIP_HALF_MS));
+	}
+
+	// New cards start face-down and squash-flip up once, from the lowest row upward.
+	function playUnlockFlips(resetView) {
+		clearFlipTimers();
+		closePreview();
+		if (resetView) {
+			setFilter("all");
+			// Entry and replay land on the new-unlock section so the flip sequence is actually visible.
+			gridWrap.scrollTop = gridWrap.scrollHeight;
+		}
+		const fresh = newCellsInOrder();
+		fresh.forEach(function (cell) {
+			const flipper = cell.querySelector(".flipper");
+			flipper.style.transition = "none";
+			flipper.style.transform = "scaleX(1)";
+			cell.classList.remove("revealed", "done");
+			cell.removeAttribute("tabindex");
+			cell.removeAttribute("role");
+			cell.removeAttribute("aria-label");
+			cell.onclick = null;
+			cell.onkeydown = null;
+		});
+		// Force the backed-face state to settle before the first squash starts.
+		void grid.offsetWidth;
+		requestAnimationFrame(function () {
+			fresh.forEach(function (cell, i) {
+				const start = FIRST_DELAY + i * FLIP_STEP;
+				flipTimers.push(setTimeout(function () {
+					startShopFlip(cell);
+				}, start));
+			});
+		});
+	}
+
+	replayBtn.addEventListener("click", function () { playUnlockFlips(true); });
+
+	playUnlockFlips(true);
+})();
+</script>
+</body>
+</html>
