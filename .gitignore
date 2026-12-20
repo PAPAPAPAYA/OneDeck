@@ -136,3 +136,7 @@ __pycache__/
 # P5 scanner reporter playerId (credential-shaped: playerId is the API credential)
 /tools/outputs/_scan_reporter.txt
 /tools/outputs/_scan56.json
+
+# Local agent scratch workspaces and SFX audition downloads (never commit)
+.agent_workspace/
+/SoundAudition/
