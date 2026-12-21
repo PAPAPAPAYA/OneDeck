@@ -18,6 +18,8 @@ public class CardPhysObjScript : MonoBehaviour
 	[Header("Shop Settings")]
 	[Tooltip("Shop item index, -1 means not a shop item")]
 	public int shopItemIndex = -1;
+	[Tooltip("Fixed shelf slot index for layout only; stays constant for the whole shop visit and is cleared to -1 when the card leaves the shelf")]
+	public int shopSlotIndex = -1;
 	[Tooltip("Long press duration required to purchase (seconds)")]
 	public float holdTimeRequired = 0.5f;
 

@@ -222,7 +222,13 @@ public class ShopSectionPanels : MonoBehaviour
 		float aboveH = FaceAboveHalfHeightFactor * scale;
 		float belowH = FaceBelowHalfHeightFactor * scale;
 
-		FitPanel(_shopPanel, _shopHeader, null, null, TargetsOf(ux != null ? ux.SpawnedShopCards : null), halfW, aboveH, belowH, reroll: true);
+		// Shop panel covers cards + their persistent shelf frames: within a visit purchases
+		// remove cards but never frames, so the panel no longer shrinks or hides on a
+		// bought-out shelf (plan-shop-shelf-empty-slot-frames-2026-12-21). Same model as the
+		// Deck / Upgrades panels below (cards + their frames).
+		List<Vector3> shopCenters = TargetsOf(ux != null ? ux.SpawnedShopCards : null);
+		shopCenters.AddRange(TargetsOf(ux != null ? ux.SpawnedShopSlots : null));
+		FitPanel(_shopPanel, _shopHeader, null, null, shopCenters, halfW, aboveH, belowH, reroll: true);
 		List<Vector3> deckCenters = TargetsOf(ux != null ? ux.SpawnedPlayerCards : null);
 		deckCenters.AddRange(TargetsOf(ux != null ? ux.SpawnedEmptySlots : null));
 		FitPanel(_deckPanel, _deckHeader, _deckCounterUsed, _deckCounterTotal, deckCenters, halfW, aboveH, belowH, reroll: false);

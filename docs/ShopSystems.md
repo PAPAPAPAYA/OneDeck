@@ -6,6 +6,17 @@
 
 `ShopManager.duplicateCopiesShareSlotRef` (BoolSO in `Assets/SORefs/ShopRefs/`, default OFF). ON: copies sharing a `cardTypeID` take 1 deck slot (first copy only), stack upper-left in the shop display, and only the stack base shows price (`ShopCardView.suppressPriceDisplay`); count via `UtilityFuncManagerScript.CountCardsTakingUpSpace`; empty `cardTypeID` never deduped; `CombatStartCardGiver` and enemy deck unaffected. Shop empty slots are persistent background objects (`ShopUXManager._spawnedEmptySlots`, one per deckSize grid slot) — never consumed/respawned by buy/sell; `_spawnedPlayerCards` holds real cards only; buy/sell just add/remove + `RelayoutPlayerDeckCards()`. Plan: `plans/plan-duplicate-cards-share-deck-slot-2026-07-31.md`.
 
+## Shelf Persistent Empty Slot Frames (2026-12-21)
+
+Plan: `plans/plan-shop-shelf-empty-slot-frames-2026-12-21.md`. The shelf carries persistent empty-slot frames (`ShopUXManager.ShelfSlots.cs` partial, `_spawnedShopSlots`, same `emptyCardSpacePrefab` as the deck/utility frames) — one per shelf slot of the current board, sitting at the card grid positions + `emptySlotZOffset` (behind cards, in front of the panel). Rules:
+
+- Count = the board's card count (`shopItems.deck.Count`) at entry / reroll; rebuild happens in `InstantiateShopPhysCards` (entry / settle exit) and `SpawnShopCardsInternal` (reroll, after the coroutine's clear). A suppressed settle board keeps zero frames.
+- Purchases never change the frame count: `RemoveFromShopCards` removed the reflow — remaining cards keep their fixed `shopSlotIndex` (layout) while only `shopItemIndex` (the BuyFunc list index) renumbers; the bought slot shows its frame. Panel geometry, title and reroll button are stable within a visit.
+- `ShopSectionPanels.RefreshLayout` feeds the Shop panel cards + frames (same model as Deck/Upgrades), so a bought-out shelf keeps the trio active. The settle gate still wins: `SetShelfVisible(false)` hides the trio even with non-zero frame bounds.
+- `CurrentDeckPos` rows follow `max(frameCount, cardCount)` — the wrapped deck band stays put while cards get bought and follows the new frame count after a reroll.
+- Lifecycle: `ClearSpawnedShopCards` also clears the frames (after the `PhaseTransitionDriver.OwnsDeckCards` early return), so frames and cards share the transition deferral. Live tuning: `RelayoutDeckBand` snaps frames to `GetShopItemSlotPosition` (single sync point; `RelayoutAll` calls it and positions cards by `shopSlotIndex`).
+- Supersedes the 2026-09-22 ruling "an empty shelf hides the Shop panel + header + reroll button entirely" (`plans/plan-shop-sectionpanels-live-tuning-2026-09-22.md`, historical). Tests: `ShopShelfSlotFramesTests`.
+
 ## Shop Utility Passives & Board Pipeline
 
 Plan & execution state: `plans/plan-utility-passive-shop-pipeline-2026-08-31.md` (§6); probability + mixed-pool rework 2026-09-11: `plans/plan-shop-utility-probability-mixedpool-2026-09-11.md` (§5).

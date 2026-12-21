@@ -4,7 +4,8 @@ using TMPro;
 using UnityEngine;
 using DG.Tweening;
 
-public class ShopUXManager : MonoBehaviour
+// partial: shelf empty-slot frames live in ShopUXManager.ShelfSlots.cs (plan-shop-shelf-empty-slot-frames-2026-12-21).
+public partial class ShopUXManager : MonoBehaviour
 {
 	#region Singleton
 	public static ShopUXManager Instance;
@@ -251,17 +252,17 @@ public class ShopUXManager : MonoBehaviour
 	public void InstantiateShopPhysCards()
 	{
 		ClearSpawnedShopCards();
-		
+
 		if (shopItems == null || shopItems.deck == null || shopItems.deck.Count == 0)
 		{
 			return;
 		}
-		
+
 		if (physicalCardPrefab == null)
 		{
 			return;
 		}
-		
+
 		for (int i = 0; i < shopItems.deck.Count; i++)
 		{
 			GameObject cardPrefab = shopItems.deck[i];
@@ -269,29 +270,30 @@ public class ShopUXManager : MonoBehaviour
 			{
 				continue;
 			}
-			
+
 			CardScript cardScript = cardPrefab.GetComponent<CardScript>();
 			if (cardScript == null)
 			{
 				continue;
 			}
-			
+
 			Vector3 spawnPosition = GetShopItemSlotPosition(i);
-			
+
 			Vector3 initialPosition = shopItemStartPos.position;
 			GameObject physicalCard = Instantiate(physicalCardPrefab, initialPosition, Quaternion.identity, spawnParent);
-			
+
 			CardPhysObjScript physObjScript = physicalCard.GetComponent<CardPhysObjScript>();
 			physicalCard.AddComponent<ShopCardView>();
 			if (physObjScript != null)
 			{
 				physObjScript.cardImRepresenting = cardScript;
 				physObjScript.shopItemIndex = i;
+				physObjScript.shopSlotIndex = i;
 				physObjScript.SetPositionImmediate(initialPosition);
 				physObjScript.SetTargetPosition(spawnPosition);
 				physObjScript.SetScaleImmediate(Vector3.zero);
 				physObjScript.SetTargetScale(physCardSize);
-				
+
 				// VISUAL-FIX(2026-06-30): Shop cards show raw <dmg> placeholders instead of damage numbers
 				//   Cause:    ShopUXManager initialized cardDescPrint.text with raw cardDesc,
 				//             bypassing CardScript.GetCardDescForDisplay() used in combat
@@ -305,9 +307,14 @@ public class ShopUXManager : MonoBehaviour
 				// Debug.LogWarning($"[ShopUXManager] Physical card prefab does not have CardPhysObjScript component!");
 				physicalCard.transform.localScale = physCardSize;
 			}
-			
+
 			_spawnedShopCards.Add(physicalCard);
 		}
+
+		// Shelf frames follow the board count so the Shop panel keeps its full-visit bounds
+		// while cards get bought (plan-shop-shelf-empty-slot-frames-2026-12-21); before the
+		// band relayout so the same-frame refit sees them.
+		RebuildShelfSlots(shopItems.deck.Count);
 
 		// DIAG-LOG(2026-09-06): physical shelf contents (pairs with [ShopBoard] board list)
 		LogSpawnedShopCardIds();
@@ -347,6 +354,9 @@ public class ShopUXManager : MonoBehaviour
 			}
 		}
 		_spawnedShopCards.Clear();
+		// Shelf frames share the cards' lifecycle (plan-shop-shelf-empty-slot-frames-2026-12-21),
+		// so a suppressed settle board also stays frame-free.
+		ClearSpawnedShopSlots();
 	}
 	
 	public void ClearSpawnedPlayerCards()
@@ -530,7 +540,11 @@ public class ShopUXManager : MonoBehaviour
 			return new Vector3(playerDeckPos.x, y, playerDeckPos.z);
 		}
 		int perRow = Mathf.Max(1, objPerRow);
-		int shelfRows = Mathf.CeilToInt((float)_spawnedShopCards.Count / perRow);
+		// Shelf rows follow the visit's SLOT count, not the remaining cards: a purchase leaves
+		// the frames (and the wrapped band) in place (plan-shop-shelf-empty-slot-frames-2026-12-21).
+		// The Max keeps pre-rebuild transients and old test fixtures overlap-free.
+		int shelfSlotCount = Mathf.Max(_spawnedShopSlots.Count, _spawnedShopCards.Count);
+		int shelfRows = Mathf.CeilToInt((float)shelfSlotCount / perRow);
 		return playerDeckPos + new Vector3(0f, -Mathf.Max(0, shelfRows - 1) * yOffset, 0f);
 	}
 
@@ -656,16 +670,18 @@ public class ShopUXManager : MonoBehaviour
 		{
 			if (card == null) continue;
 			var physObj = card.GetComponent<CardPhysObjScript>();
+			// Guard stays on shopItemIndex ("is on the shelf"); positions read the fixed
+			// shopSlotIndex so live tuning never re-flows a partially bought shelf.
 			if (physObj == null || physObj.shopItemIndex < 0) continue;
 			var view = card.GetComponent<ShopCardView>();
 			if (view != null && view.IsEnlarged) continue;
 			if (view != null && view.IsHoverLifted)
 			{
 				// Snap would yank the lifted card back mid-hover; sync its base and keep the lift.
-				view.NotifySlotMoved(GetShopItemSlotPosition(physObj.shopItemIndex));
+				view.NotifySlotMoved(GetShopItemSlotPosition(physObj.shopSlotIndex));
 				continue;
 			}
-			physObj.SetPositionImmediate(GetShopItemSlotPosition(physObj.shopItemIndex));
+			physObj.SetPositionImmediate(GetShopItemSlotPosition(physObj.shopSlotIndex));
 		}
 
 		RelayoutDeckBand();
@@ -678,6 +694,25 @@ public class ShopUXManager : MonoBehaviour
 	/// </summary>
 	private void RelayoutDeckBand()
 	{
+		// Shelf frames sit on fixed shelf grid slots and snap (like the utility frames) so
+		// live Inspector tuning of shopItemPos / xOffset / yOffset moves them with the cards;
+		// on entry / reroll they are born on their slots and the snap is a no-op.
+		for (int i = 0; i < _spawnedShopSlots.Count; i++)
+		{
+			GameObject slot = _spawnedShopSlots[i];
+			if (slot == null) continue;
+			Vector3 slotPosition = GetShopItemSlotPosition(i) + new Vector3(0f, 0f, emptySlotZOffset);
+			var physObj = slot.GetComponent<CardPhysObjScript>();
+			if (physObj != null)
+			{
+				physObj.SetPositionImmediate(slotPosition);
+			}
+			else
+			{
+				slot.transform.position = slotPosition;
+			}
+		}
+
 		// List order equals slot index (slots are appended sequentially by SpawnEmptySlots).
 		for (int i = 0; i < _spawnedEmptySlots.Count; i++)
 		{
@@ -767,8 +802,32 @@ public class ShopUXManager : MonoBehaviour
 	//             enlarged card during a purchase restores to its new slot on release.
 	//   Related:  VISUAL-FIX(2026-09-10) shelf wrap + band push-down (GetShopItemSlotPosition /
 	//             CurrentDeckPos) — wrapping was added but the purchase reflow was never wired.
+	//   (2026-12-21: the purchase reflow this block describes was REMOVED — cards now keep
+	//   their slot for the whole visit; see the VISUAL-FIX(2026-12-21) block below.)
+	// VISUAL-FIX(2026-12-21): buying a shelf card reflowed the shelf, and an emptied shelf hid
+	//   the Shop panel trio
+	//   Cause:    RemoveFromShopCards retargeted the remaining cards to their re-indexed list
+	//             slots (the reflow), and RefreshLayout's shop bounds came from cards only, so
+	//             a bought-out shelf hit the zero-bounds branch and SetActive(false) hid panel
+	//             + header + reroll button
+	//   Affects:  ShopUXManager.RemoveFromShopCards (reflow removed; this block supersedes the
+	//             2026-09-11 one above), CurrentDeckPos (shelf rows follow the slot frames, not
+	//             the remaining card count), RelayoutDeckBand (shelf frames sync here),
+	//             RelayoutAll (cards position by shopSlotIndex), OnCardPurchased (shopSlotIndex
+	//             cleared with shopItemIndex), ShopSectionPanels.RefreshLayout (shop targets =
+	//             cards + shelf frames), SpawnShopCardsInternal / InstantiateShopPhysCards /
+	//             SpawnNewShopCardsAfterDelay / ClearSpawnedShopCards (frame lifecycle)
+	//   Regress:  buy any card: other cards do not move and the bought slot shows its frame;
+	//             buy all: frames remain and the trio stays active; a hover/enlarged card
+	//             restores to its ORIGINAL slot; reroll to a new count rebuilds the frames and
+	//             re-fits the deck-band rows; a settle visit keeps the trio hidden
+	//   Related:  plan-shop-shelf-empty-slot-frames-2026-12-21, ShopUXManager.ShelfSlots.cs
+	//             VISUAL-FIX(2026-12-21), docs/RegressionChecklist.md rows 91/92 (reflow
+	//             assertions marked obsolete 2026-12-21)
 	/// <summary>
 	/// Remove a purchased card from the shop list and re-index the remaining shop cards.
+	/// Remaining cards keep their fixed shelf slots (shopSlotIndex, layout); only the list
+	/// index (shopItemIndex, what BuyFunc consumes) renumbers.
 	/// </summary>
 	private void RemoveFromShopCards(int purchasedCardIndex)
 	{
@@ -782,26 +841,9 @@ public class ShopUXManager : MonoBehaviour
 			}
 		}
 
-		// Reflow the shelf: remaining cards tween to their re-indexed slots (also closes the hole
-		// left by any mid-row purchase). Enlarged cards keep hover ownership of their target;
-		// sync their captured restore position instead so RestoreCard lands on the new slot.
-		// Hover-lifted cards do the same for their lift base (the lift rides the reflow).
-		foreach (var card in _spawnedShopCards)
-		{
-			if (card == null) continue;
-			CardPhysObjScript physObj = card.GetComponent<CardPhysObjScript>();
-			if (physObj == null || physObj.shopItemIndex < 0) continue;
-			var view = card.GetComponent<ShopCardView>();
-			Vector3 slotPosition = GetShopItemSlotPosition(physObj.shopItemIndex);
-			if (view != null && (view.IsEnlarged || view.IsHoverLifted))
-			{
-				view.NotifySlotMoved(slotPosition);
-				continue;
-			}
-			physObj.SetTargetPosition(slotPosition);
-		}
-
-		// A purchase that crosses the objPerRow threshold (4->3) slides the deck band back up.
+		// No shelf reflow: cards stay on their fixed slots (shopSlotIndex) and the bought
+		// slot shows its persistent frame (plan-shop-shelf-empty-slot-frames-2026-12-21).
+		// The band relayout still runs for the panels refit and the frame sync.
 		RelayoutDeckBand();
 	}
 
@@ -1214,8 +1256,8 @@ public class ShopUXManager : MonoBehaviour
 			return;
 		}
 
-		// Panel scale is applied at spawn only (SpawnDeckCardInstance), so a utility bought
-		// from the shelf would otherwise keep the shelf scale until the next shop entry.
+		// Panel scale is applied at spawn (SpawnDeckCardInstance) and again after purchase;
+		// a utility bought from the shelf would otherwise keep the shelf scale until the next shop entry.
 		if (!OccupiesSlot(cardScript) && purchasedCardPhys != null)
 		{
 			purchasedCardPhys.SetScaleImmediate(physCardSize * utilityPanelCardScale);
@@ -1229,6 +1271,7 @@ public class ShopUXManager : MonoBehaviour
 			if (purchasedCardPhys != null)
 			{
 				purchasedCardPhys.shopItemIndex = -1;
+				purchasedCardPhys.shopSlotIndex = -1;
 			}
 
 			List<GameObject> targetList = OccupiesSlot(cardScript) ? _spawnedPlayerCards : _spawnedUtilityCards;
@@ -1259,6 +1302,7 @@ public class ShopUXManager : MonoBehaviour
 		if (purchasedCardPhys != null)
 		{
 			purchasedCardPhys.shopItemIndex = -1;
+			purchasedCardPhys.shopSlotIndex = -1;
 		}
 
 		RelayoutPlayerDeckCards();
@@ -1516,7 +1560,10 @@ public class ShopUXManager : MonoBehaviour
 			}
 		}
 		_spawnedShopCards.Clear();
-		
+		// Frames die with the old board; SpawnShopCardsInternal rebuilds them for the new one
+		// (plan-shop-shelf-empty-slot-frames-2026-12-21).
+		ClearSpawnedShopSlots();
+
 		SpawnShopCardsInternal();
 		// DIAG-LOG(2026-08-08): tracing whether the reroll visual refresh completed
 		TestManager.Log("[ShopButton] Reroll visual refresh done. newCards=" + _spawnedShopCards.Count);
@@ -1591,6 +1638,7 @@ public class ShopUXManager : MonoBehaviour
 			{
 				physObjScript.cardImRepresenting = cardScript;
 				physObjScript.shopItemIndex = i;
+				physObjScript.shopSlotIndex = i;
 				physObjScript.flipDuration = rerollFlipDuration;
 				physObjScript.SetPositionImmediate(spawnPosition);
 				physObjScript.SetScaleImmediate(physCardSize);
@@ -1614,6 +1662,11 @@ public class ShopUXManager : MonoBehaviour
 		
 		// DIAG-LOG(2026-09-06): physical shelf contents after reroll respawn (pairs with [ShopBoard] board list)
 		LogSpawnedShopCardIds();
+
+		// Frames follow the new board count so a reroll that changes the count re-fits the
+		// panel and deck-band rows (plan-shop-shelf-empty-slot-frames-2026-12-21); the old
+		// frames were cleared by the reroll coroutine before this call.
+		RebuildShelfSlots(shopItems.deck.Count);
 
 		// Reroll can cross the objPerRow threshold (4->3): slide the deck band back to the single-row position.
 		RelayoutDeckBand();
