@@ -101,6 +101,23 @@ public class ShopCardView : MonoBehaviour
 	[Tooltip("Hide the price print (set for stacked duplicate copies; only the base card of a stack shows price)")]
 	public bool suppressPriceDisplay = false;
 
+	/// <summary>
+	/// Builds the price label text and the leading character count PriceStrikeLine should span.
+	/// The text stays plain: an &lt;s&gt; tag would make TMP draw a second, horizontal strike line.
+	/// </summary>
+	public static string FormatPriceDisplay(int basePrice, int displayPrice, int discountOff, out int struckCharacterCount)
+	{
+		if (discountOff <= 0)
+		{
+			struckCharacterCount = 0;
+			return "$" + displayPrice;
+		}
+
+		string basePriceText = "$" + basePrice;
+		struckCharacterCount = basePriceText.Length;
+		return basePriceText + " $" + displayPrice;
+	}
+
 	private void UpdatePriceDisplay()
 	{
 		// Start cards / face-less prefabs never build a FlipRoot — no price button there.
@@ -152,23 +169,20 @@ public class ShopCardView : MonoBehaviour
 		priceButton.SetWorldAction(isShopItem ? _buyAction : _sellAction);
 		priceButton.hoverText = isShopItem ? "买入" : "售出";
 
-		if (discountOff > 0)
+		// VISUAL-FIX(2026-12-22): utility discounts showed TMP's horizontal line plus PriceStrikeLine
+		//   Cause:    the discounted label still carried <s> markup as PriceStrikeLine metadata;
+		//             TMP rendered that tag's own horizontal strikethrough as well.
+		//   Affects:  ShopCardView.UpdatePriceDisplay discount text, PriceStrikeLine struck range.
+		//   Regress:  With a utility discount active, only the diagonal line crosses the old price;
+		//             hover hides it and pointer exit restores it.
+		//   Related:  ShopManager.GetBoardDiscount, PriceButton.prefab.
+		string priceText = FormatPriceDisplay(basePrice, displayPrice, discountOff, out int struckCharacterCount);
+		SetPriceText(priceText);
+		PriceStrikeLine strikeLine = struckCharacterCount > 0 ? EnsureStrikeLine() : _strikeLine;
+		if (strikeLine != null)
 		{
-			// Discounted board offer: struck-through base price + the reduced one. The <s> markup
-			// is kept as metadata for PriceStrikeLine, which overlays the crisp diagonal line
-			// (TMP's built-in strike line can never render opaque on this font, 2026-09-11).
-			// The strike overlays the price text, so it hides while the hover text swap is up.
-			string priceText = "<s>$" + basePrice + "</s> $" + displayPrice;
-			SetPriceText(priceText);
-			EnsureStrikeLine().SetVisible(!priceButton.IsPointerOver);
-		}
-		else
-		{
-			SetPriceText("$" + displayPrice);
-			if (_strikeLine != null)
-			{
-				_strikeLine.SetVisible(false);
-			}
+			strikeLine.SetStruckRange(0, struckCharacterCount);
+			strikeLine.SetVisible(struckCharacterCount > 0 && !priceButton.IsPointerOver);
 		}
 	}
 

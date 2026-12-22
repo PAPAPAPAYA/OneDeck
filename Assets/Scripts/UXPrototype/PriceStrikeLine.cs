@@ -2,14 +2,9 @@ using UnityEngine;
 
 /// <summary>
 /// Solid diagonal strikethrough line for shop discount prices (2026-09-11).
-/// TMP's built-in <s> line samples the underscore glyph SDF from the font atlas;
-/// for RobotoCondensed that bar is thinner than the SDF spread, so the built-in
-/// line can never render fully opaque (thickening it only stretches the soft
-/// profile into a translucent band). ShopCardView therefore keeps the <s> markup
-/// as pure metadata and overlays this crisp quad instead.
-/// Attached lazily by ShopCardView as a child of the CardPrice object. Every frame
-/// it scans the TMP character infos for characters carrying the Strikethrough style
-/// and spans a top-left -> bottom-right diagonal quad across that region.
+/// ShopCardView selects the struck characters with SetStruckRange; the label text stays plain
+/// because TMP renders a second, horizontal line for &lt;s&gt; markup. Every frame the line spans
+/// a top-left -> bottom-right diagonal quad across the selected characters.
 /// All numbers are public so they can be tuned live in the inspector during play.
 /// </summary>
 public class PriceStrikeLine : MonoBehaviour
@@ -47,6 +42,8 @@ public class PriceStrikeLine : MonoBehaviour
 	private Material _material;
 	private Color _appliedColor;
 	private bool _visible;
+	private int _strikeStart;
+	private int _strikeEnd;
 
 	private void Awake()
 	{
@@ -100,22 +97,43 @@ public class PriceStrikeLine : MonoBehaviour
 		}
 	}
 
+	/// <summary>Select the characters to span; end is exclusive.</summary>
+	public void SetStruckRange(int start, int end)
+	{
+		_strikeStart = start;
+		_strikeEnd = end;
+	}
+
 	private bool TryGetStruckRegion(out float minX, out float maxX, out float minY, out float maxY)
 	{
 		minX = float.MaxValue;
 		maxX = float.MinValue;
 		minY = float.MaxValue;
 		maxY = float.MinValue;
-		var infos = _priceText.textInfo != null ? _priceText.textInfo.characterInfo : null;
+		return _priceText != null && TryGetStruckRegion(_priceText.textInfo, _strikeStart, _strikeEnd,
+			out minX, out maxX, out minY, out maxY);
+	}
+
+	/// <summary>Bounds of the visible glyphs in [start, end); used by the overlay and its EditMode guard.</summary>
+	public static bool TryGetStruckRegion(TMPro.TMP_TextInfo textInfo, int start, int end,
+		out float minX, out float maxX, out float minY, out float maxY)
+	{
+		minX = float.MaxValue;
+		maxX = float.MinValue;
+		minY = float.MaxValue;
+		maxY = float.MinValue;
+		var infos = textInfo != null ? textInfo.characterInfo : null;
 		if (infos == null || infos.Length == 0)
 		{
 			return false;
 		}
 
+		int first = Mathf.Max(0, start);
+		int last = Mathf.Min(end, Mathf.Min(infos.Length, textInfo.characterCount));
 		bool found = false;
-		for (int i = 0; i < infos.Length; i++)
+		for (int i = first; i < last; i++)
 		{
-			if ((infos[i].style & TMPro.FontStyles.Strikethrough) == 0)
+			if (!infos[i].isVisible)
 			{
 				continue;
 			}
