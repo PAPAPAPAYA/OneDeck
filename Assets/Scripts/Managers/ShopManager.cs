@@ -337,6 +337,9 @@ public class ShopManager : MonoBehaviour
 		int buyPrice = GetEffectiveBuyPrice(cardToBuyScript);
 		if (purse.value < buyPrice) return;
 		purse.value -= buyPrice;
+		// Purchase is committed here: the SH-06 beat is the money/deck state change itself,
+		// once per order regardless of amount or copies (v6 manifest §4).
+		Sfx.Play(SfxCue.SH06);
 
 		// Deck-slot meter card never enters the deck (self-exile): its onMeBought effect bumps the
 		// run purchase counter + deckSize; the shop-entry formula reproduces the same deck size.
@@ -394,6 +397,8 @@ public class ShopManager : MonoBehaviour
 		playerDeckRef.deck.Remove(cardToSell);
 		RefreshUtilityBonus();
 		ApplyHpMaxFromDeck();
+		// Refund + removal are committed: SH-12 rides this state transition, once per sale.
+		Sfx.Play(SfxCue.SH12);
 		
 		if (physicalCardInstance != null)
 		{

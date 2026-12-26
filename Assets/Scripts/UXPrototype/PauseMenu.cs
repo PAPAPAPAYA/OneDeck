@@ -48,6 +48,7 @@ public class PauseMenu : MonoBehaviour
 	private ResultPillButton _cancelAbandonButton;
 	private ResultPillButton _confirmAbandonButton;
 	private bool _exiting;
+	private bool _skipNextShellSound;
 	private bool _initialized;
 
 	public static PauseMenu Instance => _instance;
@@ -191,6 +192,7 @@ public class PauseMenu : MonoBehaviour
 		_mainPanelGroup.interactable = false;
 		_mainPanelGroup.blocksRaycasts = false;
 		ClearUiSelection();
+		Sfx.Play(SfxCue.MOpen, 1f, 0.88f);
 	}
 
 	public void CancelExitConfirmation()
@@ -199,6 +201,7 @@ public class PauseMenu : MonoBehaviour
 		_confirmOverlay.SetActive(false);
 		RestoreMainPanel();
 		ClearUiSelection();
+		Sfx.Play(SfxCue.MClose, 1f, 0.88f);
 	}
 
 	public void OpenAbandonConfirmation()
@@ -211,6 +214,7 @@ public class PauseMenu : MonoBehaviour
 		_mainPanelGroup.interactable = false;
 		_mainPanelGroup.blocksRaycasts = false;
 		ClearUiSelection();
+		Sfx.Play(SfxCue.MOpen, 1f, 0.78f);
 	}
 
 	public void CancelAbandonConfirmation()
@@ -219,6 +223,7 @@ public class PauseMenu : MonoBehaviour
 		_abandonConfirmOverlay.SetActive(false);
 		RestoreMainPanel();
 		ClearUiSelection();
+		Sfx.Play(SfxCue.MClose, 1f, 0.78f);
 	}
 
 	public void ConfirmAbandon()
@@ -233,6 +238,9 @@ public class PauseMenu : MonoBehaviour
 		}
 		// The dispatch landed on the settlement visit synchronously - close the pause layer
 		// on top of it. ApplyPauseState(false) also folds both confirmation sub-layers.
+		// PA-09 is the terminal consequence and takes over the shell sound (v6 manifest §7).
+		_skipNextShellSound = true;
+		Sfx.Play(SfxCue.PA09);
 		GamePause.Close();
 	}
 
@@ -259,6 +267,9 @@ public class PauseMenu : MonoBehaviour
 	{
 		if (_exiting || !GamePause.IsOpen || !IsExitConfirmationOpen) return;
 		_exiting = true;
+		// The exit cue must be started before teardown; it is short by design so it can
+		// finish while the app is already closing (v6 manifest §7).
+		Sfx.Play(SfxCue.PA06);
 		if (_confirmExitButton != null) _confirmExitButton.button.interactable = false;
 		if (_cancelExitButton != null) _cancelExitButton.button.interactable = false;
 		QuitRequested?.Invoke();
@@ -280,6 +291,8 @@ public class PauseMenu : MonoBehaviour
 
 	private void HandleAnimationSpeedIndexChanged(int index)
 	{
+		// GamePause only raises this on a real detent change, so mid-drag travel stays silent.
+		Sfx.Play(SfxCue.UI11);
 		SyncSpeedControls();
 	}
 
@@ -292,6 +305,11 @@ public class PauseMenu : MonoBehaviour
 		RestoreMainPanel();
 		if (isOpen) SyncSpeedControls();
 		_overlay.SetActive(isOpen);
+		// Shell sound rides the real layer transition only: Initialize's state sync (before
+		// _initialized) stays silent, and terminal consequences (quit/abandon) consume the
+		// suppression flag instead of stacking M-Close on their own cue (v6 manifest §7).
+		if (_initialized && !_skipNextShellSound) Sfx.Play(isOpen ? SfxCue.MOpen : SfxCue.MClose);
+		_skipNextShellSound = false;
 		// A modal can leave an InputField or Button selected underneath the overlay.
 		// Drop that selection so Submit/Enter cannot activate the covered uGUI control.
 		ClearUiSelection();
@@ -318,6 +336,8 @@ public class PauseMenu : MonoBehaviour
 		if (!_compendiumPage.Open(pool)) return;
 		_overlay.SetActive(false);
 		ClearUiSelection();
+		// CP-01 owns the page-turn beat; no M-Close on the pause layer underneath (v6 §8).
+		Sfx.Play(SfxCue.CP01);
 	}
 
 	public void CloseCompendium()
@@ -327,6 +347,8 @@ public class PauseMenu : MonoBehaviour
 		_overlay.SetActive(true);
 		RestoreMainPanel();
 		ClearUiSelection();
+		// CP-02 owns the return beat; the re-shown pause layer adds no M-Open (v6 §8).
+		Sfx.Play(SfxCue.CP02);
 	}
 
 	private static DeckSO ResolveCompendiumPool()

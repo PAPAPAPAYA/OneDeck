@@ -297,6 +297,8 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 			}
 			else if (recorder.animationRequests.Count > 0 && !sourceNeedsPeelFocus)
 			{
+				// C-Focus rides the emphasize pulse start (the same "lift" the shop borrow plays).
+				Sfx.Play(SfxCue.CFocus);
 				yield return StartCoroutine(PlayEmphasizeAnimation(recorder.cardObject));
 			}
 			else
@@ -696,6 +698,7 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 
 				targetCardScript.ApplyDisplayDelta(req.statusEffect, req.statusEffectDelta);
 				req.displayDeltaApplied = true;
+				PlayStatusChangeCue(req);
 			}
 			else if (req.type == AnimationRequestType.AttackChange)
 			{
@@ -704,6 +707,7 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 
 				targetCardScript.CommitAttackDisplayDelta(req.statusEffectAmount);
 				req.displayDeltaApplied = true;
+				PlayAttackChangeCue(req);
 			}
 		}
 	}
@@ -885,6 +889,7 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 			{
 				targetCardScript.ApplyDisplayDelta(req.statusEffect, req.statusEffectDelta);
 				req.displayDeltaApplied = true;
+				PlayStatusChangeCue(req);
 			}
 			else if (req.type == AnimationRequestType.AttackChange)
 			{
@@ -898,12 +903,38 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					targetCardScript.CommitAttackTimesDisplayDelta(req.statusEffectAmount);
 				}
 				req.displayDeltaApplied = true;
+				PlayAttackChangeCue(req);
 				if (visuals != null) visuals.RefreshCardAttackDisplay(targetCardScript);
 				// Diagnostic: must appear after "[CombatUXManager] SpawnProjectile COMPLETE"
 				// for the same target — the card face changes exactly here.
 				TestManager.Log("[RecorderAnimationPlayer] AttackChange deferred commit on projectile completion: card=" + targetCardScript.GetDisplayName() + " amount=" + req.statusEffectAmount + " timesChange=" + req.attackTimesChange + " attackDisplay=" + targetCardScript.GetAttackForDisplay() + " timesDisplay=" + targetCardScript.GetAttackTimesForDisplay());
 			}
 		}
+	}
+
+	// CA-09/10/11/12 and CA-18/19+20 share a caller-level batch latch: rapid per-card
+	// commits of one group effect read as a single envelope instead of N stacked clips
+	// (v6 manifest §1.4); the catalog carries no interface guard for these cues.
+	private static float _lastAttackChangeCueAt;
+	private static float _lastStatusChangeCueAt;
+
+	private static void PlayAttackChangeCue(AnimationRequest request)
+	{
+		if (request == null) return;
+		if (Time.unscaledTime - _lastAttackChangeCueAt < 0.15f) return;
+		_lastAttackChangeCueAt = Time.unscaledTime;
+		if (request.attackTimesChange)
+			Sfx.Play(request.statusEffectAmount >= 0 ? SfxCue.CA11 : SfxCue.CA12);
+		else
+			Sfx.Play(request.statusEffectAmount >= 0 ? SfxCue.CA09 : SfxCue.CA10);
+	}
+
+	private static void PlayStatusChangeCue(AnimationRequest request)
+	{
+		if (request == null) return;
+		if (Time.unscaledTime - _lastStatusChangeCueAt < 0.15f) return;
+		_lastStatusChangeCueAt = Time.unscaledTime;
+		Sfx.Play(request.statusEffectDelta >= 0 ? SfxCue.CA18 : SfxCue.CA19_CA20);
 	}
 
 	public IEnumerator PlayRequestCoroutine(AnimationRequest request)
@@ -943,6 +974,22 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 				yield return combatUX.StartCoroutine(combatUX.RestoreDeckFocusCoroutine());
 			}
 		}
+		// C-Move rides the visible start of any deck movement (shuffle included); batch
+		// requests read as one envelope, and skipped requests never reach this dispatch.
+		if (request.type == AnimationRequestType.MoveToBottom ||
+		    request.type == AnimationRequestType.MoveToBottomBatch ||
+		    request.type == AnimationRequestType.MoveToTop ||
+		    request.type == AnimationRequestType.MoveToTopBatch ||
+		    request.type == AnimationRequestType.MoveToIndex ||
+		    request.type == AnimationRequestType.PopUp ||
+		    request.type == AnimationRequestType.PopUpBatch ||
+		    request.type == AnimationRequestType.MoveToPopUpPosition ||
+		    request.type == AnimationRequestType.MoveToTopPopUpBatch ||
+		    request.type == AnimationRequestType.Shuffle)
+		{
+			Sfx.Play(SfxCue.CMove);
+		}
+
 		TestManager.Log("[RecorderAnimationPlayer] PlayRequest type=" + request.type + " target=" + (request.targetCard != null ? request.targetCard.name : (request.attackerCard != null ? request.attackerCard.name : "null")));
 		switch (request.type)
 		{
@@ -1201,6 +1248,7 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 			{
 				if (request.targetCard == null) break;
 				visuals.ApplyAnimationResult(request);
+				Sfx.Play(SfxCue.CRemove);
 				bool done = false;
 				visuals.DestroyCardWithAnimation(request.targetCard, () => { done = true; if (request.onComplete != null) request.onComplete(); });
 				yield return new WaitUntil(() => done);
@@ -1231,6 +1279,7 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 				{
 					targetCardScript.ApplyDisplayDelta(request.statusEffect, request.statusEffectDelta);
 					request.displayDeltaApplied = true;
+					PlayStatusChangeCue(request);
 				}
 
 				request.onComplete?.Invoke();
@@ -1271,6 +1320,7 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 						targetCardScript.CommitAttackTimesDisplayDelta(request.statusEffectAmount);
 					}
 					request.displayDeltaApplied = true;
+					PlayAttackChangeCue(request);
 
 					visuals.RefreshCardAttackDisplay(targetCardScript);
 				}
@@ -1286,6 +1336,10 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					TestManager.Log("[RecorderAnimationPlayer] StatusEffectProjectile skipped: no attacker");
 					break;
 				}
+
+				// CA-14 forward launch / CA-17 reverse absorption: one cue per request even
+				// when several projectiles stagger out of the same group (v6 manifest §1.4).
+				Sfx.Play(request.reverseProjectile ? SfxCue.CA17 : SfxCue.CA14);
 
 				ApplySpawnDeltasForProjectile(_currentRecorder, request);
 
@@ -1490,6 +1544,8 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 				bool done = false;
 				visuals.SlotInCard(request.targetCard, () => { done = true; if (request.onComplete != null) request.onComplete(); });
 				yield return new WaitUntil(() => done);
+				// C-Place rides the landing, not the launch of the slot-in flight.
+				Sfx.Play(SfxCue.CPlace);
 				break;
 			}
 			case AnimationRequestType.PopUpBatch:
@@ -1566,6 +1622,8 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					});
 				}
 				yield return new WaitUntil(() => completedCount >= filteredCount);
+				// One soft landing envelope for the whole batch (v6 manifest §1.4).
+				Sfx.Play(SfxCue.CPlace);
 				break;
 			}
 			case AnimationRequestType.Shuffle:
@@ -1590,6 +1648,8 @@ public IEnumerator PlayRecorderCoroutine(EffectRecorder recorder)
 					var physScript = physicalCard.GetComponent<CardPhysObjScript>();
 					if (physScript != null)
 					{
+						// C-Shake (optional cue): rides the wiggle start; silent when no clip exists.
+						Sfx.Play(SfxCue.CShake);
 						bool done = false;
 						physScript.PlayCustomShake(() => { done = true; });
 						yield return new WaitUntil(() => done);

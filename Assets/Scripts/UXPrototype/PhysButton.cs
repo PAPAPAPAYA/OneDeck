@@ -75,7 +75,9 @@ public class PhysButton : MonoBehaviour
 	private bool _externalDisabled;
 	private bool _appliedDisabled;
 	private bool _inputSuppressed;
+	private bool _playGenericPressSfx = true;
 	private Action _worldAction;
+	private bool _activatingWorldAction;
 
 	/// <summary>True while the pointer is over the face. Callers holding the rest label text (live price) skip their rewrite while this is set.</summary>
 	public bool IsPointerOver { get; private set; }
@@ -234,6 +236,12 @@ public class PhysButton : MonoBehaviour
 		_worldAction = action;
 	}
 
+	/// <summary>Controls the generic press and release-confirm cues; handler-owned consequence cues can opt out.</summary>
+	public void SetGenericPressSfx(bool enabled)
+	{
+		_playGenericPressSfx = enabled;
+	}
+
 	/// <summary>
 	/// Face/shadow sliced size plus the root collider's envelope — the union of the face at
 	/// rest, hover and press, the grounded shadow, and the deny excursion — so the pointer
@@ -296,6 +304,7 @@ public class PhysButton : MonoBehaviour
 	{
 		if (IsDisabled || _inputSuppressed || ShopInputGate.Blocked || GamePause.GameplayBlocked) return;
 		_pressed = true;
+		if (_playGenericPressSfx) Sfx.Play(SfxCue.BPress);
 		EnterPressVisual();
 	}
 
@@ -318,6 +327,7 @@ public class PhysButton : MonoBehaviour
 			EnterPressVisual();
 			return;
 		}
+		Sfx.Play(SfxCue.BHover);
 		EnterHoverVisual();
 	}
 
@@ -330,12 +340,31 @@ public class PhysButton : MonoBehaviour
 		EnterRestVisual();
 	}
 
+	// VISUAL-FIX(2026-12-22): pressing a PhysButton whose world action disables itself
+	//   stacked B-Confirm with the refusal's B-Deny on the same frame.
+	//   Cause:    FinishPress played B-Confirm, then the synchronous world action set
+	//             disabled while the pointer stayed over, so ApplyDisabledVisual played B-Deny.
+	//   Affects:  PhysButton.FinishPress / ApplyDisabledVisual; settle forward and any
+	//             self-disabling world button
+	//   Regress:  Play: hover/press/release 开始新局 with enough XP to disable it -> only
+	//             B-Hover, B-Press and B-Confirm play; no B-Deny. Entering a disabled button
+	//             or disabling the hovered button externally still plays B-Deny once.
+	//   Related:  docs/SfxIterationGuide.md; docs/RegressionChecklist.md
 	private void FinishPress(bool inside)
 	{
 		_pressed = false;
 		if (inside && !IsDisabled && !_inputSuppressed && !ShopInputGate.Blocked && !GamePause.GameplayBlocked && _worldAction != null)
 		{
-			_worldAction();
+			if (_playGenericPressSfx) Sfx.Play(SfxCue.BConfirm);
+			_activatingWorldAction = true;
+			try
+			{
+				_worldAction();
+			}
+			finally
+			{
+				_activatingWorldAction = false;
+			}
 		}
 		RestoreHoverOrRest();
 	}
@@ -405,7 +434,7 @@ public class PhysButton : MonoBehaviour
 		}
 		if (disabled)
 		{
-			if (IsPointerOver) PlayDenyOncePerEnter();
+			if (IsPointerOver && !_activatingWorldAction) PlayDenyOncePerEnter();
 		}
 		else
 		{
@@ -418,7 +447,8 @@ public class PhysButton : MonoBehaviour
 	{
 		if (_denyPlayedThisEnter || _inputSuppressed) return;
 		_denyPlayedThisEnter = true;
-		_denyRoutine = StartCoroutine(DenyRoutine());
+		Sfx.Play(SfxCue.BDeny);
+		if (Application.isPlaying) _denyRoutine = StartCoroutine(DenyRoutine());
 	}
 
 	/// <summary>

@@ -1283,6 +1283,8 @@ public class CardPhysObjScript : MonoBehaviour
 		}
 
 		float halfDuration = GetCombatScaledDuration(flipDuration * 0.5f);
+		// C-Flip rides the animated flip start; instant (non-animated) state flips stay silent.
+		Sfx.Play(SfxCue.CFlip);
 		Sequence flipSeq = DOTween.Sequence();
 		flipSeq.Append(_flipRoot.DOScaleX(0f, halfDuration).SetEase(Ease.InQuad));
 		flipSeq.AppendCallback(() => ApplyFaceVisibility());
@@ -2054,6 +2056,7 @@ public class CardPhysObjScript : MonoBehaviour
 			if (delay <= 0f)
 			{
 				_hoverPoppedUp = true;
+				Sfx.Play(SfxCue.CHover);
 				CombatUXManager.visuals.PopUpCard(cardImRepresenting.gameObject);
 			}
 			else
@@ -2183,6 +2186,7 @@ public class CardPhysObjScript : MonoBehaviour
 			{
 				TestManager.Log("[Hover] pop-up delay elapsed, PopUpCard card=" + name);
 				_hoverPoppedUp = true;
+				Sfx.Play(SfxCue.CHover);
 				CombatUXManager.visuals.PopUpCard(cardImRepresenting.gameObject);
 			}
 		}

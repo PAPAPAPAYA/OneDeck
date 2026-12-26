@@ -237,6 +237,10 @@ public void ReleaseDeckFocus()
 
 		bool isInRevealZone = _combatManager != null && _combatManager.revealZone == data.attackerLogicalCard;
 
+		// CA-01+CA-02: the visible anticipation starts here (deck focus or reveal wind-up).
+		// Every skip path above fires no visual, so the cue stays silent on skipped attacks.
+		Sfx.Play(SfxCue.CA01_CA02);
+
 
 		// If NOT in reveal zone, focus deck on this card first
 		if (!isInRevealZone)
@@ -291,6 +295,9 @@ public void ReleaseDeckFocus()
 
 			// ========== Phase 4: Pause at target pos, trigger damage resolution and screen shake ==========
 			data.onHit?.Invoke();
+			// CA-04 rides the impact frame together with the hit shake; the HP change above is
+			// already committed when the thud lands.
+			Sfx.Play(SfxCue.CA04);
 			
 			if (cameraShaker != null && hitShakePreset != null)
 			{
@@ -306,6 +313,8 @@ public void ReleaseDeckFocus()
 			// ========== Phase 6: Return to appropriate position ==========
 			// Ease the attack-lift offset back to rest across the return flight.
 			physScript.SetBigShadowLift(0f, CombatAnimationSpeed.ScaleDuration(returnToRevealDuration));
+			// CA-08: the bespoke attack-return flight is not the generic C-Move slide-back.
+			Sfx.Play(SfxCue.CA08);
 			if (isInRevealZone)
 			{
 				// Return to reveal position

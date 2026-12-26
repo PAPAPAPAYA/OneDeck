@@ -329,6 +329,8 @@ public class PhaseTransitionDriver : MonoBehaviour
 		_transitioning = true;
 		_flightInProgress = true;
 		_travel = TransitionTravel.ToSelection;
+		// TR-01 rides the lift-off beat; the legacy hard-cut bypass never enters this routine.
+		Sfx.Play(SfxCue.TR01);
 		_landingPageY = _selectionPageY;
 		if (ShopUXManager.Instance != null) ShopUXManager.Instance.RestoreAllEnlargedCards();
 		_suppressCombatCanvasUI = true;
@@ -374,6 +376,8 @@ public class PhaseTransitionDriver : MonoBehaviour
 	{
 		var cfg = PhaseTransitionConfigSO.Me;
 		_travel = TransitionTravel.ToCombat;
+		// TR-04 opens the combat-entry composite; B-Confirm from the pick click stacks below it.
+		Sfx.Play(SfxCue.TR04);
 		_landingPageY = _combatPageY;
 		// leg2 rides leg1's transition latch (never sets _transitioning itself) — re-arm the
 		// flight signal explicitly, the dwell cleared it at landing.
@@ -732,6 +736,8 @@ public class PhaseTransitionDriver : MonoBehaviour
 		_transitioning = true;
 		_flightInProgress = true;
 		_travel = TransitionTravel.ToCombat;
+		// TR-04 covers the direct shop → combat entry the same as the selection leg2 path.
+		Sfx.Play(SfxCue.TR04);
 		_landingPageY = _combatPageY;
 		_ownsDeckCards = true;
 		// F2 (plan-phase-transition-audit-fixes-2026-10-02): dismiss any enlarge preview BEFORE
@@ -847,6 +853,8 @@ public class PhaseTransitionDriver : MonoBehaviour
 		_transitioning = true;
 		_flightInProgress = true;
 		_travel = TransitionTravel.ToShop;
+		// TR-07 rides the descent start; its landing tail covers the arrival beat.
+		Sfx.Play(SfxCue.TR07);
 		ShopInputGate.Block();
 		if (CombatManager.Me != null) CombatManager.Me.BlockInput(this);
 

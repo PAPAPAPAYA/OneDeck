@@ -47,6 +47,25 @@ namespace DefaultNamespace.Managers
 			get { return _sessionDirectory; }
 		}
 
+		public static string CurrentPhase
+		{
+			get { return _currentPhase; }
+		}
+
+		public static int CurrentCombat
+		{
+			get { return _currentCombat; }
+		}
+
+		public static double SessionElapsedSeconds
+		{
+			get
+			{
+				Stopwatch stopwatch = _stopwatch;
+				return stopwatch != null ? stopwatch.Elapsed.TotalSeconds : 0d;
+			}
+		}
+
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 		private static void ResetStatics()
 		{

@@ -1,6 +1,55 @@
 using System;
 using UnityEngine;
 
+public enum SfxPlayStatus
+{
+	Played,
+	InvalidRequest,
+	MissingClip,
+	Cooldown,
+	PoolFull
+}
+
+/// <summary>Structured outcome for one voice-pool request; diagnostics use it without changing the bool Play contract.</summary>
+public readonly struct SfxPlaybackResult
+{
+	public SfxPlayStatus Status { get; }
+	public int VoiceIndex { get; }
+	public string ClipName { get; }
+	public float ClipLengthSeconds { get; }
+	public int ActiveCountBefore { get; }
+	public bool Played => Status == SfxPlayStatus.Played;
+
+	public string Reason
+	{
+		get
+		{
+			switch (Status)
+			{
+				case SfxPlayStatus.Played: return "ok";
+				case SfxPlayStatus.MissingClip: return "missing-clip";
+				case SfxPlayStatus.Cooldown: return "cooldown";
+				case SfxPlayStatus.PoolFull: return "pool-full";
+				default: return "invalid-request";
+			}
+		}
+	}
+
+	public SfxPlaybackResult(
+		SfxPlayStatus status,
+		int voiceIndex,
+		string clipName,
+		float clipLengthSeconds,
+		int activeCountBefore)
+	{
+		Status = status;
+		VoiceIndex = voiceIndex;
+		ClipName = clipName;
+		ClipLengthSeconds = clipLengthSeconds;
+		ActiveCountBefore = activeCountBefore;
+	}
+}
+
 /// <summary>
 /// Runtime playback adapter for the temporary SFX catalog.
 /// Loads optional clips from Resources/Sfx, owns a small pooled set of 2D AudioSources,
@@ -19,6 +68,7 @@ public sealed class SfxService : MonoBehaviour
 	private AudioSource[] _voices;
 	private AudioClip[] _clips;
 	private bool[] _busy;
+	private SfxCue[] _voiceCues;
 	private SfxPlaybackRouter _router;
 
 	public int VoiceCount => _voices != null ? _voices.Length : 0;
@@ -72,6 +122,7 @@ public sealed class SfxService : MonoBehaviour
 		_clips = new AudioClip[SfxCatalog.Count];
 		_busy = new bool[DefaultVoiceCount];
 		_voices = new AudioSource[DefaultVoiceCount];
+		_voiceCues = new SfxCue[DefaultVoiceCount];
 
 		for (int i = 0; i < DefaultVoiceCount; i++)
 		{
@@ -132,16 +183,35 @@ public sealed class SfxService : MonoBehaviour
 		return GetClip(cue) != null;
 	}
 
+	/// <summary>True while a pooled voice is still playing the requested cue.</summary>
+	public bool IsCuePlaying(SfxCue cue)
+	{
+		if (_voices == null || _voiceCues == null || !SfxCatalog.TryGet(cue, out _)) return false;
+		for (int i = 0; i < _voices.Length; i++)
+		{
+			AudioSource voice = _voices[i];
+			if (voice != null && voice.isPlaying && _voiceCues[i] == cue) return true;
+		}
+		return false;
+	}
+
 	/// <summary>
 	/// Routes one short one-shot. Missing clip, invalid argument, cooldown and an exhausted pool
 	/// return false without throwing. Volume is clamped to 0..1; pitch is clamped to the source range.
 	/// </summary>
 	public bool Play(SfxCue cue, float volume = 1f, float pitch = 1f)
 	{
-		if (_clips == null || _voices == null || !SfxCatalog.TryGet(cue, out _)) return false;
+		return TryPlay(cue, volume, pitch).Played;
+	}
+
+	public SfxPlaybackResult TryPlay(SfxCue cue, float volume = 1f, float pitch = 1f)
+	{
+		if (_clips == null || _voices == null || _voiceCues == null || !SfxCatalog.TryGet(cue, out _))
+			return new SfxPlaybackResult(SfxPlayStatus.InvalidRequest, -1, null, 0f, 0);
 		AudioClip clip = _clips[(int)cue];
-		if (clip == null) return false;
-		if (float.IsNaN(volume) || float.IsNaN(pitch) || volume <= 0f || pitch <= 0f) return false;
+		if (clip == null) return new SfxPlaybackResult(SfxPlayStatus.MissingClip, -1, null, 0f, 0);
+		if (float.IsNaN(volume) || float.IsNaN(pitch) || volume <= 0f || pitch <= 0f)
+			return new SfxPlaybackResult(SfxPlayStatus.InvalidRequest, -1, clip.name, clip.length, 0);
 
 		int used = 0;
 		for (int i = 0; i < _voices.Length; i++)
@@ -150,15 +220,38 @@ public sealed class SfxService : MonoBehaviour
 			_busy[i] = busy;
 			if (busy) used++;
 		}
-		if (used >= _voices.Length) return false;
-		if (!_router.TryRoute(cue, Time.unscaledTimeAsDouble, _busy, out int voiceIndex)) return false;
+		if (used >= _voices.Length) return new SfxPlaybackResult(SfxPlayStatus.PoolFull, -1, clip.name, clip.length, used);
+		if (!_router.TryRoute(cue, Time.unscaledTimeAsDouble, _busy, out int voiceIndex))
+			return new SfxPlaybackResult(SfxPlayStatus.Cooldown, -1, clip.name, clip.length, used);
 
 		AudioSource voice = _voices[voiceIndex];
-		if (voice == null) return false;
+		if (voice == null) return new SfxPlaybackResult(SfxPlayStatus.InvalidRequest, -1, clip.name, clip.length, used);
 		voice.clip = clip;
 		voice.volume = Mathf.Clamp01(volume);
 		voice.pitch = Mathf.Clamp(pitch, MinPitch, MaxPitch);
 		voice.Play();
-		return true;
+		_voiceCues[voiceIndex] = cue;
+		return new SfxPlaybackResult(SfxPlayStatus.Played, voiceIndex, clip.name, clip.length, used);
+	}
+
+	/// <summary>Returns the cues on currently playing voices in voice-index order.</summary>
+	public SfxCue[] SnapshotActiveCues()
+	{
+		if (_voices == null || _voiceCues == null) return Array.Empty<SfxCue>();
+		int count = 0;
+		for (int i = 0; i < _voices.Length; i++)
+		{
+			AudioSource voice = _voices[i];
+			if (voice != null && voice.isPlaying) count++;
+		}
+		if (count == 0) return Array.Empty<SfxCue>();
+		var active = new SfxCue[count];
+		int write = 0;
+		for (int i = 0; i < _voices.Length; i++)
+		{
+			AudioSource voice = _voices[i];
+			if (voice != null && voice.isPlaying) active[write++] = _voiceCues[i];
+		}
+		return active;
 	}
 }

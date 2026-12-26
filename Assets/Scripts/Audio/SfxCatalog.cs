@@ -38,6 +38,21 @@ public readonly struct SfxCueInfo
 	}
 }
 
+/// <summary>Per-cue runtime mix applied by the Sfx facade before a request reaches the voice pool.</summary>
+public readonly struct SfxCueMix
+{
+	public float GainDb { get; }
+	public float PitchSemitones { get; }
+	public float PitchJitterCents { get; }
+
+	public SfxCueMix(float gainDb, float pitchSemitones = 0f, float pitchJitterCents = 0f)
+	{
+		GainDb = gainDb;
+		PitchSemitones = pitchSemitones;
+		PitchJitterCents = pitchJitterCents;
+	}
+}
+
 /// <summary>
 /// Read-only cue table and clip-name mapping. It owns no Unity objects and has no game-state access.
 /// Clip files live directly under a Resources folder named "Sfx"; file names may use the enum spelling
@@ -99,16 +114,19 @@ public static class SfxCatalog
 	};
 
 	private static readonly Dictionary<string, SfxCue> _clipNames = BuildClipNames();
+	private static readonly SfxCueMix[] _mix = BuildMix();
 
 	public static IReadOnlyList<SfxCueInfo> All => _all;
 
 	static SfxCatalog()
 	{
 		if (_all.Length != Count) throw new InvalidOperationException("SfxCatalog.Count does not match the cue table.");
+		if (_mix.Length != Count) throw new InvalidOperationException("SfxCatalog mix table does not match the cue table.");
 		for (int i = 0; i < _all.Length; i++)
 		{
 			if ((int)_all[i].Cue != i || string.IsNullOrEmpty(_all[i].Id) || _all[i].MinIntervalSeconds < 0f)
 				throw new InvalidOperationException("SfxCatalog must list every SfxCue once, in value order, with valid metadata.");
+			if (_mix[i].PitchJitterCents < 0f) throw new InvalidOperationException("SfxCatalog pitch jitter ranges must be non-negative.");
 		}
 	}
 
@@ -128,6 +146,12 @@ public static class SfxCatalog
 	{
 		if (!TryGet(cue, out SfxCueInfo info)) throw new ArgumentOutOfRangeException(nameof(cue));
 		return info;
+	}
+
+	public static SfxCueMix GetMix(SfxCue cue)
+	{
+		if (!TryGet(cue, out _)) throw new ArgumentOutOfRangeException(nameof(cue));
+		return _mix[(int)cue];
 	}
 
 	/// <summary>Maps a clip's file name (without extension) back to its logical cue.</summary>
@@ -164,5 +188,57 @@ public static class SfxCatalog
 			names.Add(key, _all[i].Cue);
 		}
 		return names;
+	}
+
+	private const float DefaultPitchJitterCents = 40f;
+
+	private static SfxCueMix[] BuildMix()
+	{
+		var mix = new SfxCueMix[Count];
+		for (int i = 0; i < mix.Length; i++) mix[i] = new SfxCueMix(0f, 0f, DefaultPitchJitterCents);
+
+		mix[(int)SfxCue.BHover] = new SfxCueMix(0f, 0f, 50f);
+		mix[(int)SfxCue.BConfirm] = new SfxCueMix(0f, 0f, 30f);
+		mix[(int)SfxCue.BDeny] = new SfxCueMix(0f, 0f, 25f);
+		mix[(int)SfxCue.MOpen] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.MClose] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.CHover] = new SfxCueMix(-5f, -8f, 70f);
+		mix[(int)SfxCue.CTap] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CFlip] = new SfxCueMix(0f, 0f, 50f);
+		mix[(int)SfxCue.CMove] = new SfxCueMix(0f, 0f, 30f);
+		mix[(int)SfxCue.CPlace] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CRemove] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CShake] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA01_CA02] = new SfxCueMix(0f, 0f, 35f);
+		mix[(int)SfxCue.CA04] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA08] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA09] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA10] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA11] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA12] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA14] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA17] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA18] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA19_CA20] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA23] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.CA24] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.SH06] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.SH12] = new SfxCueMix(0f, 0f, 45f);
+		mix[(int)SfxCue.SH23] = new SfxCueMix(0f, 0f, 35f);
+		mix[(int)SfxCue.MS01] = new SfxCueMix(0f, 0f, 25f);
+		mix[(int)SfxCue.MS02] = new SfxCueMix(0f, 0f, 25f);
+		mix[(int)SfxCue.MS03] = new SfxCueMix(0f, 0f, 25f);
+		mix[(int)SfxCue.MS04] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.MS06] = new SfxCueMix(0f, 0f, 30f);
+		mix[(int)SfxCue.RS01] = new SfxCueMix(0f, 0f, 25f);
+		mix[(int)SfxCue.PA06] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.PA09] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.CP01] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.CP02] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.TR01] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.TR04] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.TR07] = new SfxCueMix(0f, 0f, 20f);
+		mix[(int)SfxCue.NT02] = new SfxCueMix(0f, 0f, 20f);
+		return mix;
 	}
 }

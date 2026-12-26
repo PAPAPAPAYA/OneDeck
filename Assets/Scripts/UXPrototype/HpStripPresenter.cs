@@ -375,8 +375,17 @@ public class HpStripPresenter : MonoBehaviour
 		ShakeSplit(shareDelta);
 	}
 
+	// CA-23 latch: both sides healing in the same burst read as one rising phrase, so
+	// multi-source heals must not stack the (fairly long) clip (v6 manifest §1.4).
+	private static float _lastHealCueAt;
+
 	private void PlayHeal(bool playerSide, float oldShare, float newShare)
 	{
+		if (Time.unscaledTime - _lastHealCueAt >= 2f)
+		{
+			_lastHealCueAt = Time.unscaledTime;
+			Sfx.Play(SfxCue.CA23);
+		}
 		// The demo cancels that side's running animation on heal.
 		KillGhostTween(playerSide);
 		ClearGhostEdge(playerSide);

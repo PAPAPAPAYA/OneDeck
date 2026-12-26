@@ -1,5 +1,7 @@
 # 临时音效最终制作与接入清单 v6
 
+> **2026-12-21 amendment:** the active Options shop button now suppresses generic `B-Press`/`B-Confirm` and uses the pause modal's `M-Open` as its single release confirmation; its `B-Hover` is unchanged. Per-cue gain/pitch/jitter and the `sfx.jsonl` Play Mode trace are specified in `docs/SfxIterationGuide.md`. The 2026-12-19 manifest below is kept as the historical authoring record.
+
 > 状态：筛选定稿 · 模态壳收口修订 · 2026-12-19  
 > 用途：临时音效的**制作 cue sheet + 视觉触发接口表**。只整理方案与文档，没有改动运行时代码、Prefab、Clip、混音或运行行为。
 

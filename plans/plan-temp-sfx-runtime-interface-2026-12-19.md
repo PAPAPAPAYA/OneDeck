@@ -2,6 +2,8 @@
 
 Status: interface skeleton implemented on 2026-12-19. It is deliberately independent of all gameplay call sites; trigger wiring is the next phase.
 
+> 2026-12-21: the runtime interface has advanced beyond this historical skeleton. Current `Sfx.Play` accepts per-call volume/pitch, applies per-cue gain/pitch/jitter, and optionally writes `sfx.jsonl`; see `docs/SfxIterationGuide.md` for the live contract.
+
 Source of truth for cue meaning, trigger timing and mix layering: `plans/plan-temp-sfx-final-manifest-v6-2026-12-19.md`. This note covers only the runtime contract.
 
 ## 1. What this phase provides

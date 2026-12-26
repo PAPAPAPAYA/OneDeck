@@ -37,6 +37,8 @@ public struct XpEntryAnimWaypoint
 	public int packsAfter;
 	public float moveDur;
 	public float holdSec;
+	public bool playFillBed;
+	public bool playLevelChime;
 }
 
 public sealed class XpEntryAnimPlanResult
@@ -298,11 +300,23 @@ public partial class ShopSettleMode : MonoBehaviour
 		ApplyXpFillValues(_entryAnimatedXp, _entryPrePicks + _entryCrossed);
 	}
 
+	// VISUAL-FIX(2026-12-22): a multi-threshold settlement entry stacked five MS-01 fill
+	//   cues and one MS-02 per threshold, and MS-01 started while TR-07's tail was still playing.
+	//   Cause:    EntryAnimationRoutine replayed MS-01 on every moving waypoint and MS-02 on
+	//             every threshold; the transition's visual state ended before its 3.5s audio cue.
+	//   Affects:  ShopSettleMode.EntryAnimationRoutine / XpEntryAnimPlan; settlement entry audio
+	//   Regress:  Play: settle a run that crosses multiple XP thresholds -> one MS-01 (0.5
+	//             volume), one MS-02 at the highest threshold, then MS-03/MS-04; MS-01 starts
+	//             only after TR-07 is no longer playing. No same-cue stacking in sfx.jsonl.
+	//   Related:  docs/SfxIterationGuide.md; docs/RegressionChecklist.md
 	private IEnumerator EntryAnimationRoutine()
 	{
 		yield return null;
 		float timeoutAt = Time.unscaledTime + 3f;
 		while (PhaseTransitionDriver.IsTransitioning && Time.unscaledTime < timeoutAt)
+			yield return null;
+		float tailTimeoutAt = Time.unscaledTime + 8f;
+		while (Sfx.IsCuePlaying(SfxCue.TR07) && Time.unscaledTime < tailTimeoutAt)
 			yield return null;
 		if (!_entryAnimRunning) yield break;
 
@@ -315,6 +329,8 @@ public partial class ShopSettleMode : MonoBehaviour
 				float fromXp = _entryAnimatedXp;
 				if (wp.moveDur > 0f && fromXp != wp.toXp)
 				{
+					// MS-01: one low-volume fill bed per entry, not one per movement segment.
+					if (wp.playFillBed) Sfx.Play(SfxCue.MS01, 0.5f);
 					float elapsed = 0f;
 					while (elapsed < wp.moveDur)
 					{
@@ -328,6 +344,7 @@ public partial class ShopSettleMode : MonoBehaviour
 				_entryAnimatedXp = wp.toXp;
 				if (wp.crossesThreshold) _entryCrossed++;
 				ApplyEntryFrame();
+				if (wp.playLevelChime) Sfx.Play(SfxCue.MS02);
 				if (wp.crossesThreshold)
 				{
 					float held = 0f;
@@ -341,6 +358,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		}
 		if (!_entryAnimRunning) yield break;
 
+		// MS-03: the fill reached its final value and holds for the pack row.
+		Sfx.Play(SfxCue.MS03);
 		RenderPick();
 		if (!_entryAnimRunning || !Active) yield break;
 		for (int i = 0; i < _packButtons.Count; i++) SetPackPopScale(i, 0f);
@@ -357,6 +376,8 @@ public partial class ShopSettleMode : MonoBehaviour
 	{
 		int count = Mathf.Min(_packFaceRoots.Count, _packButtons.Count);
 		if (count <= 0) yield break;
+		// MS-04: one envelope for the staggered pack pop-in group.
+		Sfx.Play(SfxCue.MS04);
 		float duration = Mathf.Max(0f, layout.packPopDur) * _entryPopScale;
 		float stagger = Mathf.Max(0f, layout.packPopStagger) * _entryPopScale;
 		float total = duration + (count - 1) * stagger;
@@ -556,6 +577,22 @@ public partial class ShopSettleMode : MonoBehaviour
 				moveDur = moveDur,
 				holdSec = 0f
 			});
+		}
+		for (int i = 0; i < result.waypoints.Count; i++)
+		{
+			if (result.waypoints[i].moveDur <= 0f) continue;
+			XpEntryAnimWaypoint wp = result.waypoints[i];
+			wp.playFillBed = true;
+			result.waypoints[i] = wp;
+			break;
+		}
+		for (int i = result.waypoints.Count - 1; i >= 0; i--)
+		{
+			if (!result.waypoints[i].crossesThreshold) continue;
+			XpEntryAnimWaypoint wp = result.waypoints[i];
+			wp.playLevelChime = true;
+			result.waypoints[i] = wp;
+			break;
 		}
 		return result;
 	}
@@ -1141,6 +1178,9 @@ public partial class ShopSettleMode : MonoBehaviour
 
 		var claimed = MetaSettleService.ClaimPick(_session, MetaProgressStore.Current,
 			MetaPoolProvider.Build(_pool), _cfg, offerIndex, Rng.Channel(RngChannel.Meta));
+		// MS-06: the pack is consumed and the reveal sequence (dim + spread) begins;
+		// B-Confirm from the pack button stacks underneath per the v6 mix rules.
+		Sfx.Play(SfxCue.MS06);
 		ClearPacks();
 		ShopInputGate.Block();
 		_gateHeld = true;

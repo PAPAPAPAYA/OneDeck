@@ -397,6 +397,19 @@ public class ShopSettleModeTests
 				Assert.AreEqual(i < 4 ? 0.12f : 0f, wp.holdSec, 0.0001f);
 			}
 			Assert.AreEqual(1f, plan.popScale, 0.0001f);
+			int fillBeds = 0;
+			int levelChimes = 0;
+			foreach (XpEntryAnimWaypoint wp in plan.waypoints)
+			{
+				if (wp.playFillBed) fillBeds++;
+				if (wp.playLevelChime) levelChimes++;
+			}
+			Assert.AreEqual(1, fillBeds, "the rising fill gets one bed instead of one cue per waypoint");
+			Assert.IsTrue(plan.waypoints[0].playFillBed);
+			Assert.IsFalse(plan.waypoints[4].playFillBed, "the leftover-only waypoint does not restart the bed");
+			Assert.AreEqual(1, levelChimes, "only the highest crossed threshold gets the completion chime");
+			for (int i = 0; i < 3; i++) Assert.IsFalse(plan.waypoints[i].playLevelChime);
+			Assert.IsTrue(plan.waypoints[3].playLevelChime);
 		}
 		finally
 		{
@@ -463,6 +476,10 @@ public class ShopSettleModeTests
 			Assert.IsTrue(plan.waypoints[0].crossesThreshold);
 			Assert.IsTrue(plan.waypoints[1].crossesThreshold);
 			Assert.IsFalse(plan.waypoints[2].crossesThreshold);
+			foreach (XpEntryAnimWaypoint wp in plan.waypoints) Assert.IsFalse(wp.playFillBed, "zero-duration bars have no fill sound");
+			Assert.IsFalse(plan.waypoints[0].playLevelChime);
+			Assert.IsTrue(plan.waypoints[1].playLevelChime, "the highest reached threshold still announces completion");
+			Assert.IsFalse(plan.waypoints[2].playLevelChime);
 			Assert.LessOrEqual(total, budget + 0.0001f);
 			Assert.AreEqual(budget, total, 0.0001f);
 		}

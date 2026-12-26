@@ -284,6 +284,7 @@ public class CompendiumCardView : MonoBehaviour
 		}
 		if (_hovered == hovering) return;
 		_hovered = hovering;
+		if (hovering) Sfx.Play(SfxCue.CHover);
 		float lift = hovering ? HoverLift / Mathf.Max(0.01f, _baseScale) : 0f;
 		_visualRoot.localPosition = _restLocalPosition + new Vector3(0f, lift, 0f);
 	}

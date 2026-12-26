@@ -58,6 +58,8 @@ public class UsernameRegistrationPanel : MonoBehaviour
 		hintText.text = string.Empty;
 		busy = false;
 		overlay.SetActive(true);
+		// NT-01 rides the shared modal shell (v6 manifest §10): plain M-Open form.
+		Sfx.Play(SfxCue.MOpen);
 		inputField.ActivateInputField();
 	}
 
@@ -157,6 +159,7 @@ public class UsernameRegistrationPanel : MonoBehaviour
 	private void OnLaterClicked()
 	{
 		overlay.SetActive(false);
+		Sfx.Play(SfxCue.MClose);
 	}
 
 	private void HandleResult(bool ok, string message)
@@ -165,6 +168,8 @@ public class UsernameRegistrationPanel : MonoBehaviour
 		if (ok)
 		{
 			Debug.Log("[UsernameRegistrationPanel] registered as " + PlayerIdentity.Username);
+			// M-Close only when the layer actually leaves, after the server said yes (v6 §7).
+			Sfx.Play(SfxCue.MClose);
 			Destroy(gameObject);
 			// Scene start skipped the outbox for lack of identity - flush the backlog now.
 			// (The card catalog backfill moved to CombatCompletionGate.MarkCompleted,
@@ -173,6 +178,8 @@ public class UsernameRegistrationPanel : MonoBehaviour
 			return;
 		}
 		hintText.text = HintFor(message);
+		// NT-02: only on the visible hint change; random-name retries never reach here.
+		Sfx.Play(SfxCue.NT02);
 	}
 
 	private TMP_InputField CreateInputField(Transform parent, Vector2 offsetMin, Vector2 offsetMax)
