@@ -419,8 +419,15 @@ namespace TestWriteRead
 		/// </summary>
 		private bool TryFillFromCandidate(OpponentDeckEntry candidate)
 		{
+			// A cross-version ghost must never be fought: its result would score this version's MMR
+			// pool and the other version's defense counters (server also rejects the report).
+			if (candidate == null || (!string.IsNullOrEmpty(candidate.gameVersion)
+				&& candidate.gameVersion != OpponentDeckCache.CurrentGameVersion))
+			{
+				return false;
+			}
 			var cardPrefabs = new List<GameObject>();
-			bool allKnown = candidate != null && candidate.cardTypeIDs != null && candidate.cardTypeIDs.Count > 0;
+			bool allKnown = candidate.cardTypeIDs != null && candidate.cardTypeIDs.Count > 0;
 			if (allKnown)
 			{
 				foreach (var typeID in candidate.cardTypeIDs)

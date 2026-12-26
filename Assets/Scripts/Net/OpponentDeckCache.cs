@@ -57,6 +57,15 @@ public static class OpponentDeckCache
 	/// <summary>Test seam: when non-null, overrides ResolveRunNumber() without a scene PhaseManager.</summary>
 	public static Func<int> RunNumberOverrideForTests;
 
+	/// <summary>Test seam: when non-empty, overrides Application.version for cache version isolation.</summary>
+	public static string GameVersionOverrideForTests;
+
+	/// <summary>The game version bound to this cache; other versions' files are discarded on load.</summary>
+	public static string CurrentGameVersion
+	{
+		get { return string.IsNullOrEmpty(GameVersionOverrideForTests) ? DeckNetworkClient.GameVersion : GameVersionOverrideForTests; }
+	}
+
 	/// <summary>
 	/// Test toggle (pushed by TestManager.fightOwnGhostsOnly): takes are restricted to the
 	/// player's own decks; a session without own decks returns null (cache-dry, DeckSaver
@@ -70,6 +79,7 @@ public static class OpponentDeckCache
 	[Serializable]
 	private class CacheFile
 	{
+		public string gameVersion;
 		public List<OpponentDeckEntry> decks = new List<OpponentDeckEntry>();
 		public List<int> usedDeckIds = new List<int>();
 		/// <summary>The requester's rating from the last prefetch; 0 = unknown (old cache/offline).</summary>
@@ -295,6 +305,7 @@ public static class OpponentDeckCache
 				existing.fingerprint = deck.fingerprint;
 				continue;
 			}
+			deck.gameVersion = CurrentGameVersion;
 			cache.decks.Add(deck);
 		}
 		// Infinity gate (plan §20.3): decks flagged since this cache was filled must not be
@@ -609,16 +620,23 @@ public static class OpponentDeckCache
 	private static CacheFile Load()
 	{
 		if (cache != null) return cache;
-		cache = new CacheFile();
+		string currentVersion = CurrentGameVersion;
+		cache = new CacheFile { gameVersion = currentVersion };
+		bool versionMismatch = false;
 		try
 		{
 			if (File.Exists(CacheFilePath))
 			{
 				CacheFile file = JsonUtility.FromJson<CacheFile>(File.ReadAllText(CacheFilePath, Encoding.UTF8));
-				if (file != null)
+				if (file != null && !string.IsNullOrEmpty(file.gameVersion) && file.gameVersion == currentVersion)
 				{
 					if (file.decks != null) cache.decks = file.decks;
 					if (file.usedDeckIds != null) cache.usedDeckIds = file.usedDeckIds;
+					cache.playerRating = file.playerRating;
+				}
+				else
+				{
+					versionMismatch = true;
 				}
 			}
 		}
@@ -626,7 +644,14 @@ public static class OpponentDeckCache
 		{
 			// A corrupt cache must never break the game; worst case we fall back locally.
 			Debug.LogWarning("[OpponentDeckCache] cache file unreadable, starting empty: " + e.Message);
-			cache = new CacheFile();
+			cache = new CacheFile { gameVersion = currentVersion };
+		}
+		if (versionMismatch)
+		{
+			// File-level isolation drops old decks, usedDeckIds and MMR together, and persists the
+			// clean file at once so a version-flagged ghost can never re-enter on a later read.
+			Debug.Log("[OpponentDeckCache] cache gameVersion mismatch -> resetting cache for " + currentVersion);
+			Save();
 		}
 		return cache;
 	}
@@ -694,6 +719,7 @@ public static class OpponentDeckCache
 		ClearPendingPick();
 		OnlyOwnDecks = false;
 		RunNumberOverrideForTests = null;
+		GameVersionOverrideForTests = null;
 		prefetchMaxSession = DefaultPrefetchMaxSession;
 	}
 
@@ -701,6 +727,7 @@ public static class OpponentDeckCache
 	public static void InjectForTests(OpponentDeckEntry deck)
 	{
 		Load();
+		if (deck != null && string.IsNullOrEmpty(deck.gameVersion)) deck.gameVersion = CurrentGameVersion;
 		cache.decks.Add(deck);
 		Save();
 	}

@@ -325,7 +325,9 @@ public class OpponentFtuePacingTests
 			}
 			Assert.IsFalse(File.Exists(MetaPacingTelemetry.LogFilePath));
 
-			// Now drop back to playerRating = 0 for the FTUE zero-MMR check via fresh cache (playerRating is memory-only on load).
+			// Zero-MMR FTUE path reloads decks from disk, where Load() restores playerRating too; zero the persisted rating only.
+			string cacheFile = Path.Combine(tempDir, "opponent_cache.json");
+			File.WriteAllText(cacheFile, File.ReadAllText(cacheFile).Replace("\"playerRating\":1000", "\"playerRating\":0"));
 			OpponentDeckCache.ResetCacheForTests();
 			Assert.AreEqual(0, OpponentDeckCache.PlayerRating);
 

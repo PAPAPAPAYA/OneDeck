@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
+using TestWriteRead;
 using UnityEngine;
 
 /// <summary>
@@ -661,4 +662,176 @@ public class OpponentDeckCacheTests
 
 		Assert.IsFalse(OpponentDeckCache.HasReservedEntry);
 	}
+
+	[Test]
+	public void Load_VersionlessLegacyCacheFile_IsDiscardedAndRewrittenWithCurrentVersion()
+	{
+		OpponentDeckCache.GameVersionOverrideForTests = "0.3.0";
+		string cachePath = Path.Combine(tempDir, "opponent_cache.json");
+		File.WriteAllText(cachePath,
+			"{\"decks\":[{\"deckId\":30,\"sessionNum\":3,\"username\":\"legacyGhost\",\"cardTypeIDs\":[\"wolf\"],\"hpMax\":25}],\"usedDeckIds\":[30],\"playerRating\":1234}");
+
+		Assert.IsNull(OpponentDeckCache.TakeCandidate(3), "legacy versionless cache entries must not be playable in 0.3.0");
+		Assert.AreEqual(0, OpponentDeckCache.PeekCandidates(3, 5).Count);
+		List<int> bounties;
+		Assert.IsNull(OpponentDeckCache.PeekSlate(3, 10, 3, matchConfig, out bounties));
+		Assert.AreEqual(0, OpponentDeckCache.PlayerRating, "legacy MMR must not carry into a new version");
+
+		string rewritten = File.ReadAllText(cachePath);
+		StringAssert.Contains("\"gameVersion\":\"0.3.0\"", rewritten);
+		StringAssert.Contains("\"playerRating\":0", rewritten);
+		StringAssert.DoesNotContain("legacyGhost", rewritten);
+	}
+
+	[Test]
+	public void Load_OlderVersionCacheFile_IsDiscardedTogetherWithUsedIdsAndRating()
+	{
+		OpponentDeckCache.GameVersionOverrideForTests = "0.2.0";
+		OpponentDeckCache.InjectForTests(MakeDeck(1, 3));
+		OpponentDeckCache.InjectForTests(MakeDeck(2, 4));
+		OpponentDeckCache.InjectForTests(MakeDeck(3, 5));
+		SetPlayerRating(1350);
+		Assert.IsNotNull(OpponentDeckCache.TakeCandidate(3));
+
+		SimulateRestart("0.3.0");
+
+		Assert.IsNull(OpponentDeckCache.TakeCandidate(5), "old 0.2.0 unused ghosts must not be served to 0.3.0");
+		Assert.AreEqual(0, OpponentDeckCache.PeekCandidates(4, 5).Count);
+		List<int> bounties;
+		Assert.IsNull(OpponentDeckCache.PeekSlate(4, 10, 3, matchConfig, out bounties));
+		Assert.AreEqual(0, OpponentDeckCache.PlayerRating, "0.2.0 MMR must not be reused by 0.3.0");
+
+		// Fresh 0.3.0 prefetch populates cleanly after the reset; old 0.2.0 ids stay gone.
+		OpponentDeckCache.MergeResponse(new OpponentDecksResponse
+		{
+			decks = new List<OpponentDeckEntry> { MakeDeck(99, 4) },
+			playerRating = 1000,
+		});
+		OpponentDeckEntry fresh = OpponentDeckCache.TakeCandidate(4);
+		Assert.IsNotNull(fresh);
+		Assert.AreEqual(99, fresh.deckId);
+		Assert.AreEqual("0.3.0", fresh.gameVersion);
+		Assert.IsNull(OpponentDeckCache.FindEntry(1), "discarded 0.2.0 entries must not reappear");
+	}
+
+	[Test]
+	public void Load_SameVersionCache_RestoresPlayerRatingAndSaveDoesNotClobberIt()
+	{
+		OpponentDeckCache.GameVersionOverrideForTests = "0.3.0";
+		OpponentDeckCache.InjectForTests(MakeDeck(7, 3));
+		SetPlayerRating(1425);
+
+		SimulateRestart("0.3.0");
+		Assert.AreEqual(1425, OpponentDeckCache.PlayerRating,
+			"Load must restore the persisted playerRating (previously dropped, then overwritten with 0 by Save)");
+
+		OpponentDeckEntry taken = OpponentDeckCache.TakeCandidate(3);
+		Assert.IsNotNull(taken);
+		Assert.AreEqual(7, taken.deckId);
+		Assert.AreEqual(1425, OpponentDeckCache.PlayerRating);
+
+		SimulateRestart("0.3.0");
+		Assert.AreEqual(1425, OpponentDeckCache.PlayerRating, "a Save after reload must not write playerRating:0 to disk");
+		StringAssert.Contains("\"playerRating\":1425", File.ReadAllText(Path.Combine(tempDir, "opponent_cache.json")));
+	}
+
+	[Test]
+	public void MergeResponse_StampsCurrentGameVersionOnMergedEntries()
+	{
+		OpponentDeckCache.GameVersionOverrideForTests = "0.3.0";
+		OpponentDeckEntry incoming = MakeDeck(50, 3);
+		Assert.IsNull(incoming.gameVersion);
+
+		OpponentDeckCache.MergeResponse(new OpponentDecksResponse
+		{
+			decks = new List<OpponentDeckEntry> { incoming },
+			playerRating = 1010,
+		});
+
+		Assert.AreEqual("0.3.0", incoming.gameVersion);
+		SimulateRestart("0.3.0");
+		OpponentDeckEntry peeked = OpponentDeckCache.PeekCandidates(3, 1)[0];
+		Assert.AreEqual(50, peeked.deckId);
+		Assert.AreEqual("0.3.0", peeked.gameVersion);
+	}
+
+	[Test]
+	public void DeckSaver_RejectsCrossVersionCandidate_AndAcceptsSameVersionCandidate()
+	{
+		OpponentDeckCache.GameVersionOverrideForTests = "0.3.0";
+
+		DeckSO enemyDeck = ScriptableObject.CreateInstance<DeckSO>();
+		enemyDeck.deck = new List<GameObject>();
+		PlayerStatusSO enemyStatus = ScriptableObject.CreateInstance<PlayerStatusSO>();
+		enemyStatus.hpMaxOg = 20;
+		enemyStatus.ResetHpMax();
+		IntSO sessionNumber = ScriptableObject.CreateInstance<IntSO>();
+		sessionNumber.value = 3;
+
+		GameObject fakeCard = new GameObject("FakeWolf");
+		fakeCard.AddComponent<CardScript>().cardTypeID = "wolf";
+		DeckSO shopPool = ScriptableObject.CreateInstance<DeckSO>();
+		shopPool.deck = new List<GameObject> { fakeCard };
+
+		GameObject saverGo = new GameObject("DeckSaver");
+		try
+		{
+			DeckSaver saver = saverGo.AddComponent<DeckSaver>();
+			saver.enemyDeckToPopulate = enemyDeck;
+			saver.enemyStatusRef = enemyStatus;
+			saver.sessionNumber = sessionNumber;
+			saver.shopPoolRef = shopPool;
+
+			// Take-loop path: a mismatched entry present in memory is refused and discarded.
+			OpponentDeckEntry wrongVerTake = MakeDeck(101, 3, null, new List<string> { "wolf" });
+			wrongVerTake.gameVersion = "0.2.0";
+			OpponentDeckCache.InjectForTests(wrongVerTake);
+			Assert.AreEqual("0.2.0", OpponentDeckCache.FindEntry(101).gameVersion);
+
+			saver.PopulateEnemyDeckBySessionNumber();
+
+			Assert.AreEqual(0, enemyDeck.deck.Count, "a 0.2.0 ghost must never be injected into a 0.3.0 combat");
+			Assert.IsNull(OpponentDeckCache.Current, "a rejected ghost must never be stashed as Current");
+			Assert.IsNull(OpponentDeckCache.FindEntry(101), "the rejected ghost should be discarded from the cache");
+
+			// Select-page reservation path: same Layer 2 guard via TryFillFromCandidate.
+			OpponentDeckEntry wrongVerReserved = MakeDeck(102, 3, null, new List<string> { "wolf" });
+			wrongVerReserved.gameVersion = "0.2.0";
+			OpponentDeckCache.InjectForTests(wrongVerReserved);
+			OpponentDeckCache.ConsumeCandidate(3, 102);
+			Assert.IsTrue(OpponentDeckCache.HasReservedEntry, "harness precondition: reservation was staged");
+
+			saver.PopulateEnemyDeckBySessionNumber();
+
+			Assert.AreEqual(0, enemyDeck.deck.Count, "a cross-version reserved pick must also be refused");
+			Assert.IsNull(OpponentDeckCache.Current);
+			Assert.IsFalse(OpponentDeckCache.HasReservedEntry);
+
+			// Positive control: proves the fixture's card database and DeckSaver wiring work.
+			OpponentDeckCache.InjectForTests(MakeDeck(103, 3, null, new List<string> { "wolf" }));
+			saver.PopulateEnemyDeckBySessionNumber();
+
+			Assert.AreEqual(1, enemyDeck.deck.Count);
+			Assert.AreEqual(fakeCard, enemyDeck.deck[0]);
+			Assert.AreEqual(25, enemyStatus.hpMax);
+			Assert.IsNotNull(OpponentDeckCache.Current);
+			Assert.AreEqual(103, OpponentDeckCache.Current.deckId);
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(saverGo);
+			UnityEngine.Object.DestroyImmediate(shopPool);
+			UnityEngine.Object.DestroyImmediate(fakeCard);
+			UnityEngine.Object.DestroyImmediate(sessionNumber);
+			UnityEngine.Object.DestroyImmediate(enemyStatus);
+			UnityEngine.Object.DestroyImmediate(enemyDeck);
+		}
+	}
+
+	private static void SimulateRestart(string gameVersion)
+	{
+		OpponentDeckCache.ResetCacheForTests();
+		OpponentDeckCache.GameVersionOverrideForTests = gameVersion;
+	}
 }
+

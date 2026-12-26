@@ -197,11 +197,33 @@ test('forced draw is audited but leaves the rating alone', async () =>
 
 test('ratings are scoped by game_version', async () =>
 {
-	await post('/api/matches/report', reportBody({
-		reportId: 'matchtest-report-6', gameVersion: GAME_VERSION_2,
+	const deckV2 = await post('/api/decks', {
+		playerId: uploader,
+		gameVersion: GAME_VERSION_2,
+		sessionNum: 2,
+		hpMax: 25,
+		winAmount: 1,
+		heartLeft: 3,
+		cardTypeIDs: ['CARD_A', 'CARD_B'],
+	});
+	assert.strictEqual(deckV2.status, 201, JSON.stringify(deckV2.body));
+
+	const mmrV1Before = ratingRow(attacker, GAME_VERSION).mmr;
+	const ok = await post('/api/matches/report', reportBody({
+		reportId: 'matchtest-report-6', opponentDeckId: deckV2.body.deckId, gameVersion: GAME_VERSION_2,
 	}));
+	assert.strictEqual(ok.status, 201, JSON.stringify(ok.body));
 	assert.strictEqual(ratingRow(attacker, GAME_VERSION_2).mmr, 1020);
-	assert.strictEqual(ratingRow(attacker, GAME_VERSION).mmr, 1009);
+	assert.strictEqual(ratingRow(attacker, GAME_VERSION).mmr, mmrV1Before);
+
+	const mmrV2Before = ratingRow(attacker, GAME_VERSION_2).mmr;
+	const mismatch = await post('/api/matches/report', reportBody({
+		reportId: 'matchtest-report-6-cross', gameVersion: GAME_VERSION_2,
+	}));
+	assert.strictEqual(mismatch.status, 400);
+	assert.strictEqual(mismatch.body.error, 'game_version_mismatch');
+	assert.strictEqual(ratingRow(attacker, GAME_VERSION_2).mmr, mmrV2Before);
+	assert.strictEqual(reportRow('matchtest-report-6-cross'), undefined);
 });
 
 test('opponent response carries the deck rating and the viewer rating', async () =>
@@ -353,7 +375,7 @@ test('the match report stores the slate telemetry', async () =>
 {
 	const response = await post('/api/matches/report', reportBody({
 		reportId: 'matchtest-report-8',
-		gameVersion: 'matchtest3',
+		gameVersion: GAME_VERSION,
 		targetRating: 900,
 		offeredDeckIds: [deckId, 9999],
 		bounty: 6,
@@ -366,4 +388,42 @@ test('the match report stores the slate telemetry', async () =>
 	assert.strictEqual(row.pick_slot, 1);
 	assert.strictEqual(row.bounty, 6);
 	assert.strictEqual(row.offered_deck_ids, JSON.stringify([deckId, 9999]));
+});
+
+test('cross-version report never touches MMR, defense counters, or attack_wins; omitted gameVersion falls back', async () =>
+{
+	const mmrV1Before = ratingRow(attacker, GAME_VERSION).mmr;
+	const gamesV1Before = ratingRow(attacker, GAME_VERSION).mmr_games;
+	const defenseBefore = deckRow(deckId);
+	const attackWinsBefore = playerRow().attack_wins;
+
+	const rejected = await post('/api/matches/report', reportBody({
+		reportId: 'matchtest-report-xver-1', gameVersion: '0.3.0', won: true,
+	}));
+	assert.strictEqual(rejected.status, 400);
+	assert.strictEqual(rejected.body.error, 'game_version_mismatch');
+
+	const naturalDrawRejected = await post('/api/matches/report', reportBody({
+		reportId: 'matchtest-report-xver-2', gameVersion: '0.3.0', won: false, drawKind: 'natural',
+	}));
+	assert.strictEqual(naturalDrawRejected.status, 400);
+	assert.strictEqual(naturalDrawRejected.body.error, 'game_version_mismatch');
+
+	assert.strictEqual(ratingRow(attacker, '0.3.0'), undefined);
+	assert.strictEqual(ratingRow(attacker, GAME_VERSION).mmr, mmrV1Before);
+	assert.strictEqual(ratingRow(attacker, GAME_VERSION).mmr_games, gamesV1Before);
+	const defenseAfter = deckRow(deckId);
+	assert.strictEqual(defenseAfter.defense_wins, defenseBefore.defense_wins);
+	assert.strictEqual(defenseAfter.defense_losses, defenseBefore.defense_losses);
+	assert.strictEqual(defenseAfter.defense_draws_natural, defenseBefore.defense_draws_natural);
+	assert.strictEqual(defenseAfter.defense_draws_forced, defenseBefore.defense_draws_forced);
+	assert.strictEqual(playerRow().attack_wins, attackWinsBefore);
+	assert.strictEqual(reportRow('matchtest-report-xver-1'), undefined);
+	assert.strictEqual(reportRow('matchtest-report-xver-2'), undefined);
+
+	const legacyBody = reportBody({ reportId: 'matchtest-report-xver-legacy' });
+	delete legacyBody.gameVersion;
+	const legacy = await post('/api/matches/report', legacyBody);
+	assert.strictEqual(legacy.status, 201, JSON.stringify(legacy.body));
+	assert.strictEqual(reportRow('matchtest-report-xver-legacy').game_version, GAME_VERSION);
 });

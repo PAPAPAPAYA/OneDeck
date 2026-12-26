@@ -1004,7 +1004,12 @@ app.post('/api/matches/report', (req, res) =>
 	const drawKind = normalizeDrawKind(req.body.drawKind);
 	const won = drawKind === '' && req.body.won === true ? 1 : 0;
 	const sessionNum = toInt(req.body.sessionNum, 0, 99, deck.session_num);
-	const gameVersion = isStr(req.body.gameVersion, 1, 32) ? req.body.gameVersion : deck.game_version;
+	// Cross-version guard: a ghost from another game_version must never score MMR or defense
+	// stats in this version's pool (stale client caches can hold old-version ghosts). 4xx items
+	// are dropped by UploadOutbox without retry, so rejecting cannot wedge the upload queue.
+	if (isStr(req.body.gameVersion, 1, 32) && req.body.gameVersion !== deck.game_version)
+		return badRequest(res, 'game_version_mismatch');
+	const gameVersion = deck.game_version;
 	const ratingRow = stmts.playerRating.get(player.player_id, gameVersion);
 	const mmrBefore = ratingRow ? ratingRow.mmr : MMR_ENTRY;
 	const mmrGames = ratingRow ? ratingRow.mmr_games : 0;

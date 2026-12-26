@@ -43,6 +43,8 @@ public class OpponentDeckEntry
 	public int deckId;
 	public int sessionNum;
 	public string username;
+	/// <summary>Game version this ghost was uploaded from; cross-version fights must never enter the cache.</summary>
+	public string gameVersion;
 	public List<string> cardTypeIDs;
 	public int hpMax;
 	public int winAmount;
