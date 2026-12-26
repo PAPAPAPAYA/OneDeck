@@ -1,6 +1,6 @@
 ---
 name: unity-notion-card-sync
-last_reviewed: 2026-09-05
+last_reviewed: 2026-12-20
 description: Sync the Notion "4.0 card database" (inside the "OD" page) with the actual card prefab configs under Assets/Prefabs/Cards/4.0 in the OneDeck Unity project. Use when the user asks to compare, audit, sync, or update the Notion card list/database against the real Unity card configurations, or mentions "更新notion卡片列表", "sync notion cards", "对比卡片库", "4.0 db 一致性", or similar requests.
 ---
 
@@ -42,10 +42,10 @@ Compare the Notion 4.0 card database against the actual card prefabs and update 
 
    Writes `tools/outputs/unity_cards_current.json` (UTF-8): file name, cardTypeID, displayName, rarity, cardDesc, printedAttack, cardType, folder. Do NOT rely on console stdout for Chinese text — Windows consoles often render GBK mojibake; read the JSON file instead.
 
-2. **Query the Notion database** via the Notion MCP `query-data-sources` tool:
+2. **Query the Notion database** via the Notion plugin `notion-query-data-sources` tool (read its live tool schema first):
 
    ```sql
-   SELECT "userDefined:ID", "CARD_TYPE_ID", "中文名", "rarity", "ATK", "card desc", "tag", "状态", "Unity 配置状态", "url"
+   SELECT "url", "userDefined:ID", "CARD_TYPE_ID", "中文名", "rarity", "ATK", "card desc", "tag", "状态", "Unity 配置状态"
    FROM "collection://3c7827b8-c3c1-8002-8b45-000bc02fa836"
    ORDER BY "userDefined:ID" ASC
    ```
@@ -58,8 +58,8 @@ Compare the Notion 4.0 card database against the actual card prefabs and update 
    - `状态` / `side note`: never touch (the pool-audit skill owns them).
 
 4. **Update** via Notion MCP:
-   - Missing rows: `create-pages` with `parent: {data_source_id: 3c7827b8-c3c1-8002-8b45-000bc02fa836}` (a batch of ~18 pages in one call works; leave `状态` unset = 启用).
-   - Field fixes: `update-page` (`command: update_properties`), one call per row, `page_id` = last UUID segment of the row `url` (dashes optional). `CARD_TYPE_ID` is the title property but is set by name like any other.
+   - Missing rows: `notion-create-pages` with `parent: {data_source_id: 3c7827b8-c3c1-8002-8b45-000bc02fa836}`. Check the live tool schema and result; leave `状态` unset.
+   - Field fixes: `notion-update-page` (`update_properties`), one call per row, `page_id` = last UUID segment of the row `url` (dashes optional). `CARD_TYPE_ID` is the title property set by name like any other.
    - Multi-select `tag` takes a JSON array of option names matching existing options exactly.
 
 5. **Verify** by re-querying (row counts + changed rows).
@@ -68,7 +68,7 @@ Compare the Notion 4.0 card database against the actual card prefabs and update 
 
 ## Guardrails (learned 2026-08-02, 2026-09-05)
 
-- Skip `-1_Test/` prefabs (test cards). Everything else under `4.0/` is pool material — including `UTILITY_*` and `SYSTEM_INCREASE_*` (the old `_UTILITY/` exclusion applied to 3.0 only).
+- Skip `-1_Test/` prefabs when comparing serialized card configs. Include `UTILITY_*` and `SYSTEM_INCREASE_*`; the old `_UTILITY/` exclusion applied to 3.0 only. Directory membership is **not** shop-pool membership: `_Default cards/ZOMBIE` is a baseline, and actual pool membership is checked only by `check-shop-pool-ref` against `ShopPoolRef`.
 - **cardTypeID pitfall**: some prefabs carry an earlier shop-view component whose `cardTypeID` is a StringSO reference (`{fileID: ..., guid: ...}`) — currently GRAVE_HEXER, HEXER, RELIC_TALLY, SACRIFICIAL_SPIRIT, DETERIORATION_4.0, DOOM_HERALD. Always take the LAST literal `cardTypeID: <WORD>` line (CardScript serializes last); the brace form never matches a literal pattern.
 - **cardDesc is multi-line YAML**: a line-anchored regex (`^  cardDesc: (.*)$`) truncates long values. Use the field-boundary lookahead form `^  cardDesc: (.*?)(?=^  \w)` with `re.S`, and parse occurrences with findall + last-match.
 - A prefab with no serialized `rarity` deserializes to `0` = normal; a missing field is not an error.

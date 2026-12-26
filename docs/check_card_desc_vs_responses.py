@@ -307,22 +307,20 @@ def extract_trigger_event(segment):
 # - OnRoundEnd.asset fires after EVERY start-card shuffle animation settles, BEFORE the
 #   per-round resets: the post-shuffle round boundary (round-end effects read the completed
 #   round; staged cards land on top and are revealed first next round).
-# - AfterShuffle.asset fires after the shuffle completes and the round's first card has
-#   reached the reveal zone.
-# Desc phrases for the boundary therefore accept the whole family: a card may write
-# 「回合开始」 while deliberately wiring the post-shuffle OnRoundEnd (RELIC_WHITE_BANNER).
+# - AfterShuffle.asset fires after the shuffle completes; it is not a round-end alias.
+# Keep the phrases separate: current boundary cards wire 回合开始→BeforeRoundFinished
+# and 回合结束前→BeforeStartCardReveal. BeforeRoundStart also runs on round one;
+# OnRoundEnd runs only after the opening start-card shuffle.
 def round_boundary_events(text):
 	evs = set()
 	if "回合结束前" in text:
-		# pre-shuffle round end: the start card is still on the deck top, its shuffle has
-		# not run yet (FINAL_ESCORT "遗言：回合结束前：复活墓地的最高攻击力友方生物").
 		evs.add("BeforeStartCardReveal")
 	elif "回合结束" in text:
 		evs.add("OnRoundEnd")
 	if "回合开始" in text:
-		evs.update(("BeforeRoundFinished", "OnRoundEnd"))
+		evs.add("BeforeRoundFinished")
 	if "洗牌后" in text:
-		evs.update(("AfterShuffle", "OnRoundEnd"))
+		evs.add("AfterShuffle")
 	return evs
 
 
@@ -505,10 +503,8 @@ def check_card(card):
 			# No recognizable effect in this segment (e.g. pure trigger like "萦绕")
 			continue
 
-		# Find listener bindings for this trigger event. Round-boundary phrases accept the
-		# whole GAME FLOW family (see round_boundary_events): the desc may say 回合开始 while
-		# the prefab deliberately wires the post-shuffle OnRoundEnd (RELIC_WHITE_BANNER),
-		# or 回合结束 on that same event (FINAL_ESCORT, RELIC_TALLY).
+		# Find listener bindings for this trigger event. Round-boundary phrases map to their
+		# specific events (see round_boundary_events); never accept the whole family.
 		trigger_set = {trigger} | round_boundary_events(seg)
 		matching_listeners = [lst for lst in card["listeners"] if lst["event"] in trigger_set]
 		if not matching_listeners:

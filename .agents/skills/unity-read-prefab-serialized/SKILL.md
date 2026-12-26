@@ -1,74 +1,17 @@
 ---
 name: unity-read-prefab-serialized
-last_reviewed: never
-description: Read Unity .prefab serialized component data via unity-MCP execute_code. Use when Kimi needs to inspect prefab configurations programmatically, including UnityEvent bindings, component field values, serialized references, and array/list contents. Covers CardScript, CostNEffectContainer, HPAlterEffect, and any MonoBehaviour fields exposed in the Inspector.
+last_reviewed: 2026-12-20
+description: Read serialized Unity prefab components, fields, references and UnityEvent calls through Unity MCP execute_code. Use for programmatic inspection of current OneDeck card prefabs and other serialized assets.
 ---
 
-# Unity Prefab Serialized Data Inspector
+# Read Prefab Serialized Data
 
-Inspect Unity prefab component configurations through unity-MCP's `execute_code` tool. This avoids manual Editor clicking and enables batch/card-by-card automation.
+Use the connected Unity Editor (`execute_code`, then `read_console`). The old 3.0 field templates were deleted; inspect the **current** component type and serialize everything you rely on.
 
-## Constraints (execute_code compiler)
+1. Load with `AssetDatabase.LoadAssetAtPath<GameObject>(path)` for read-only inspection. For edits use `PrefabUtility.LoadPrefabContents`, save/unload in `finally`.
+2. Get root/children with `GetComponent<T>()` / `GetComponentsInChildren<T>(true)`; for dynamic types match `GetType().Name` (do not rely on `Type.GetType("X, Assembly-CSharp")`).
+3. Read public fields directly and Unity-managed data through `new SerializedObject(component)`. Do not assume removed fields exist: `rg "public .* fieldName" Assets/Scripts` first.
+4. For a UnityEvent, walk `FindProperty("effectEvent").FindPropertyRelative("m_PersistentCalls.m_Calls")`; record each call's `m_TargetAssemblyTypeName`, `m_MethodName`, `m_Mode`, `m_Arguments`, `m_CallState`, and target reference. For arrays/lists record `arraySize` and each element; for enum properties record `enumDisplayNames[enumValueIndex]` and raw int. Emit escaped single-line JSON or UTF-8 file records, including component type and asset path.
+5. If a `.cs` file changed first, follow the project's compile-refresh rule; reading a stale assembly is not evidence. Assert expected type/field presence and fail loudly if missing.
 
-The Unity-MCP `execute_code` tool defaults to `compiler: "auto"`, which resolves to **Roslyn (C# 12+)** (verified 2026-07-18). Modern C# — `$""` interpolation, `?.` null-conditional, `using` declarations, pattern matching — works out of the box.
-
-`codedom` (C# 6) remains as a fallback only. If Roslyn is ever unavailable, respect these constraints:
-
-| Forbidden (codedom only) | Alternative |
-|-----------|-------------|
-| File-level `using` declarations | Fully-qualified names (`UnityEngine.Debug.Log`) |
-| `return;` (void) | `return <value>;` on **all** paths |
-| `$""` string interpolation | `+` concatenation or `string.Format` |
-| `?.` null-conditional operator | Explicit `!= null` checks |
-| `yield return` | No coroutines |
-
-## Workflow
-
-1. **Load prefab** with `UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path)`
-2. **Get components** via `GetComponent<T>()` or `GetComponentsInChildren<T>()`
-3. **Read fields** via direct property access for public fields, or via `UnityEditor.SerializedObject` for private/internal/UnityEvent data
-4. **Log results** with `UnityEngine.Debug.Log(...)`
-5. **Retrieve logs** with `read_console` tool
-
-## Key APIs
-
-### Direct field access (public fields)
-```csharp
-var hpAlter = child.GetComponent<HPAlterEffect>();
-UnityEngine.Debug.Log("baseDmg=" + (hpAlter.baseDmg != null ? hpAlter.baseDmg.value.ToString() : "null"));
-```
-
-### SerializedObject access (private fields, UnityEvent, arrays)
-```csharp
-var so = new UnityEditor.SerializedObject(targetComponent);
-var prop = so.FindProperty("fieldName");
-UnityEngine.Debug.Log("value=" + prop.intValue);  // or .stringValue, .boolValue, .objectReferenceValue, etc.
-```
-
-### UnityEvent persistent calls
-```csharp
-var eventProp = so.FindProperty("effectEvent");
-var calls = eventProp.FindPropertyRelative("m_PersistentCalls.m_Calls");
-for (int i = 0; i < calls.arraySize; i++)
-{
-    var call = calls.GetArrayElementAtIndex(i);
-    string targetType = call.FindPropertyRelative("m_TargetAssemblyTypeName").stringValue;
-    string methodName = call.FindPropertyRelative("m_MethodName").stringValue;
-}
-```
-
-## Tool Sequence
-
-1. Call `execute_code` with the C# snippet
-2. Call `read_console` (action=get, types=["log"]) to collect output
-3. Parse output for assertions or documentation
-
-## Variations
-
-For ready-to-use templates covering:
-- **Card prefab full inspection** (CardScript + all child CostNEffectContainers + HPAlterEffect bindings)
-- **Reading array/list fields**
-- **Reading ScriptableObject references**
-- **Reading enum values**
-
-See [references/csharp-templates.md](references/csharp-templates.md).
+Current card root fields include `cardTypeID`, `displayName`, `cardDesc`, `rarity`, `printedAttack`, `cardType`, `lifeMax`, `isPassive`, `utilityKind`, `physicalDeckCard`, `occupiesDeckSlot`, `myTags`, `myStatusEffects` (`Assets/Scripts/Card/CardScript.cs`). Costs (`buryCost`, `delayCost`, `exposeCost`, `minionCost*`) and `isMinion` are retired; use `cardType == Creature` / `IsCreature` when that is the question. Commands and field lists in old prose are examples, not schema—the serialized type is authoritative.

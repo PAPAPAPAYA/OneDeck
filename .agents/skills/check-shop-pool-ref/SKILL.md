@@ -1,34 +1,35 @@
 ---
 name: check-shop-pool-ref
-description: Verify that the OneDeck ShopPoolRef ScriptableObject contains every card prefab under the 4.0 card folder (including subfolders, excluding the -1_Test folder). Use when the user asks to check, validate, compare, audit, or sync ShopPoolRef against the card prefabs. Triggers include: "check ShopPoolRef", "validate shop pool", "compare ShopPoolRef with prefabs", "are all 4.0 cards in the shop pool", "ShopPoolRef missing cards", or any similar request about ShopPoolRef completeness.
+last_reviewed: 2026-12-20
+description: Verify that the OneDeck ShopPoolRef ScriptableObject matches the eligible 4.0 shop-card prefabs. Use when the user asks to check, validate, compare, audit, or sync ShopPoolRef against the card prefabs.
 ---
 
 # Check ShopPoolRef
 
-Run the bundled script to compare `Assets/SORefs/ShopRefs/ShopPoolRef.asset` against the 4.0 card prefab folder under `Assets/Prefabs/Cards/`.
+Run the bundled script to compare `Assets/SORefs/ShopRefs/ShopPoolRef.asset` against the eligible shop-card prefabs under `Assets/Prefabs/Cards/4.0/`.
 
-The expected pool layout (rebuilt 2026-09-04): all 4.0 prefabs, nothing else. IncreaseHpMax and IncreaseDeckSizeLite (hpMax gain / deck-slot meter) were moved into `4.0/0_Common/` on 2026-09-04, so they are covered by the normal 4.0 scan. All other 3.0 cards are intentionally absent — including `IncreaseDeckSize` (still at 3.0 `_UTILITY/`), which stays out of the pool on purpose (dominance vs. the Lite deck-slot card) and outside this scan.
+The eligible set is the three shop rarity folders (`0_Common`, `1_Uncommon`, `2_Rare`). Exclude test cards (`-1_Test`), `_DONT INCLUDE`, and the non-shop default baseline (`_Default cards/ZOMBIE.prefab`). `ZOMBIE` is a playable baseline, not merchandise; never add it to `ShopPoolRef` to silence a diff. The script exits non-zero on any missing or orphaned GUID.
 
 ## Usage
 
 From the project root:
 
 ```bash
-.agents/skills/check-shop-pool-ref/scripts/check-shop-pool.sh
+bash .agents/skills/check-shop-pool-ref/scripts/check-shop-pool.sh
 ```
 
 Or with an explicit project root:
 
 ```bash
-.agents/skills/check-shop-pool-ref/scripts/check-shop-pool.sh "d:/Unity Projects/OneDeck"
+bash .agents/skills/check-shop-pool-ref/scripts/check-shop-pool.sh "d:/Unity Projects/OneDeck"
 ```
 
 ## What it does
 
 1. Locates the 4.0 card folder (the directory under `Assets/Prefabs/Cards` whose name starts with `4.0`).
-2. Collects GUIDs from every `.prefab` in that folder and its subfolders, excluding anything under `-1_Test` or `_DONT INCLUDE`.
+2. Collects GUIDs from `.prefab` files in the three shop rarity folders only.
 3. Extracts GUIDs from `ShopPoolRef.asset`'s `deck` list.
 4. Reports:
-   - Total prefab count (4.0 folder) vs. ShopPoolRef deck count.
+   - Total eligible prefab count vs. ShopPoolRef deck count.
    - Prefabs missing from `ShopPoolRef`.
    - `ShopPoolRef` entries that are not a 4.0 prefab (orphaned/removed).

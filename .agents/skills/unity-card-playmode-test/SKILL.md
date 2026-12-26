@@ -1,7 +1,7 @@
 ---
 name: unity-card-playmode-test
 description: Execute Strategy B (Play Mode Integration Test) for any OneDeck card prefab. Use when the user wants to run a real Play Mode test on a card's effects, verify event bindings, animation behavior, and end-to-end combat flow. Canonical Strategy B reference (absorbs docs/StrategyB_PlayMode_SOP.md).
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-20
 ---
 
 # Unity Card Play Mode Integration Test (Strategy B)
@@ -31,11 +31,11 @@ The project has `com.unity.test-framework` installed and a large EditMode suite 
 ## 2. Preconditions & Safety
 
 - **Focus discipline (hang killer #1).** `Application.runInBackground` is `false` in this project — while the Unity window is unfocused (the normal state during MCP-driven runs) the player loop **freezes**: coroutines, `FlushDelayedEvents`, and any frame-dependent wait never advance. At session start run `UnityEngine.Application.runInBackground = true;` (runtime-only, does not touch ProjectSettings). For frame-dependent assertions, also assert `Time.frameCount` is climbing in the same probe.
-- **Event-deferral gate (hang killer #2 / silent-fail killer).** Every `GameEvent.Raise*` goes through `AnimationStateTracker.TryExecute` (`Assets/Scripts/Managers/AnimationStateTracker.cs`): while `_pendingAnimations > 0` (`HasActiveBatch == true`) raised events are **silently queued** and only run when playback drains via `FlushDelayedEvents()` — which needs frames. A single-frame test with a leftover animation batch reads stale state and every effect looks dead. **Assert `AnimationStateTracker.me.HasActiveBatch == false` before triggering** (the setup template does this and fails fast).
+- **Event-deferral gate (hang killer #2 / silent-fail killer).** `AnimationStateTracker.TryExecute` queues raises while `HasActiveBatch` is true **or** `GamePause.GameplayBlocked` is true (`Assets/Scripts/Managers/AnimationStateTracker.cs:67-76`). `HasActiveBatch` means `_pendingAnimations > 0`; `Update()` also flushes queued work only when unpaused and idle. Before triggering, wait for `!HasActiveBatch && !GamePause.GameplayBlocked` and let the queue drain for at least one advancing frame (`Time.frameCount`). A single-frame read with pending playback sees stale state.
 - **L0 budget gate.** `CombatBudgetGuard.Me.RoundForceClearActive == true` makes `TriggerRevealedCardEffect` skip effects for every non-start card (`CombatManager.cs`). The setup template fails fast when it is on; clear it by finishing/abandoning the forced round or re-entering Play.
 - **Run at combat start (right after entering Play Mode) or in a dedicated test scene.** The setup template resets both players' HP, clears `combinedDeckZone`, destroys `revealZone`, and forces the Combat phase — running it mid-combat irreversibly corrupts the ongoing session. The template snapshots and restores state via `try/finally`; keep that wrapper.
 - **`TriggerRevealedCardEffect` fires FOUR event families** (verified 2026-12-06): global `onAnyCardRevealed.Raise()`, `onMeRevealed.RaiseSpecific(revealZone)`, `onEnemyCurseCardRevealed` (when the card's `cardTypeID` matches `GameEventStorage.me.curseCardTypeID`), and `onHostileCardRevealed` (owner/opponent by faction). Every linger card in the scene responds — run with a clean scene or account for collateral triggers in assertions.
-- **Determinism.** All logic-path randomness reads `RngService` (channels Deck/Target/Shop/Setup). Pin reproducibility with `TestManager.overrideCombatSeed` (or cmdline `-odseed N`); per-combat `Seed_*.txt` / `DeterminismDigest_*.txt` land in `CombatLogs/`. Where the engine shuffles candidate lists (e.g. `BuryTheirCards` shuffles via the Target channel), write **seed-agnostic assertions** ("one of the eligible cards moved to bottom", not "card X moved").
+- **Determinism.** Logic randomness reads `RngService`. `TestManager.overrideCombatSeed` seeds combat Deck/Target through `InitCombat`; shop visits and Setup/Meta use separate channels, so one seed is not whole-run reproducibility for every path (`Assets/Scripts/Managers/RngService.cs:71-90`). Per-combat `Seed_*.txt` / `DeterminismDigest_*.txt` land in `CombatLogs/`. Where candidate order is shuffled (e.g. `BuryTheirCards` through Target), assert the invariant ("one eligible card moved to bottom") without naming it.
 - **Logs are gated.** `TestManager.Log` output is controlled by `log*` fields (default `false`) and the static `TestRunSilence` flag — combat diagnostics may be invisible. Your `[TEST ...]` lines must go through `UnityEngine.Debug.Log` directly, never through `TestManager.Log`.
 - **Compiler:** `execute_code` with `compiler: "auto"` resolves to **Roslyn (C# 12+)** — string interpolation, `?.`, `using` declarations, and `try/finally` all work. `codedom` (C# 6) is a fallback only; if it is ever needed, avoid `$""`, `?.`, file-level `using`, and bare `return;`.
 
@@ -49,7 +49,7 @@ The project has `com.unity.test-framework` installed and a large EditMode suite 
 | 4 | `GameEventListener` type not found in `execute_code` | The class lives in namespace `DefaultNamespace` — the old bare-name `Type.GetType("GameEventListener, Assembly-CSharp")` returns **null** | Use `typeof(DefaultNamespace.GameEventListener)` directly (Assembly-CSharp is referenced), or `System.Type.GetType("DefaultNamespace.GameEventListener, Assembly-CSharp")` | 2026-12-06 (live) |
 | 5 | `SerializedProperty` name mismatch | Field declared as `public GameEvent event;` — serialized verbatim as `event:` in prefab YAML (confirmed on RIFT_COFFIN) | Use `so.FindProperty("event")`, not `"gameEvent"` | 2026-12-06 (static) |
 | 6 | State pollution between tests | Reused instances accumulate status effects | **Destroy and re-instantiate** the card-under-test for each test case. **Do NOT wipe `myTags` / `myStatusEffects` after Instantiate** — the prefab's own serialized tags (e.g. RIFT_COFFIN's Linger) are live config; a fresh `Instantiate` already carries them and wiping them makes tag-gated logic diverge from production | 2026-12-06 |
-| 7 | Second consecutive trigger has no effect | **Chain guards are generation-persistent (2026-09-17)**: invocation history survives `CloseOpenedChain()` and `chainDepth` only resets via `ResetGenerationGuards()` — closing the chain alone re-arms nothing | `CloseChain()` must call `CloseOpenedChain()` + `lastEffectObject = null` **and `ResetGenerationGuards()`**, before the first trigger **and between consecutive triggers** — proven live by the TWIN-STRIKER-2 same-instance re-trigger case | 2026-12-06 (live) |
+| 7 | Second trigger in the same generation has no effect | **Chain guards are generation-persistent (2026-09-17)**: invocation history survives `CloseOpenedChain()`. `ResetGenerationGuards()` clears history + `chainDepth` only at real reveal/round boundaries in production (`CombatManager.cs:923-925,954-956`) | `CloseChain()` finalizes recorders only (`CloseOpenedChain` + `lastEffectObject = null`). **Never reset guards between triggers.** To test a second legitimate reveal, advance the production reveal/round flow; the unchanged smoke case now asserts the same-generation guard blocks the second trigger | 2026-12-20 (static) |
 | 8 | `GamePhaseSO` has no `SetValue()` method | API mismatch | Directly assign `cm.currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Combat;` | 2026-12-06 (static) |
 | 9 | **Event path vs. direct container invocation — pick one, never both** | `TriggerRevealedCardEffect` raises events (it does **not** invoke containers directly); containers on one card are typically bound to **different** events via different listeners | Default: use the **event path**. Use direct `InvokeEffectEvent()` **only** when the event path cannot apply (#10, #11) or listeners must be bypassed deliberately. **Never do both** — a direct invocation on top of the event path double-triggers effects | 2026-12-06 (live) |
 | 10 | **Cost checks that require the card to be inside the deck fail after reveal** (e.g. `CheckCost_IndexBeforeStartCard`) | A revealed card left `combinedDeckZone`; `IndexOf` returns -1 | Test via **direct `InvokeEffectEvent()`** while the card is still in `combinedDeckZone`. Exact semantics (`CostNEffectContainer.cs`): cost passes iff `thisCardIndex < startCardIndex`, where the start card is located by scanning `isStartCard`. Since the real Start Card sits at index 0 (bottom), put a dummy with `cs.isStartCard = true` at a **higher index** than the card under test | 2026-12-06 (static) |
@@ -61,11 +61,11 @@ The project has `com.unity.test-framework` installed and a large EditMode suite 
 | 16 | **`PlayRecorderAnimationsAndWait` not started in direct tests** | `CombatManager.RevealCards()` starts the coroutine automatically; direct triggers bypass it | To test the full animation flow, call `StartAnimationPhase()` (Section 5.4) — and remember the deferral gate (#19): while it plays, further raises queue | 2026-12-06 (static) |
 | 17 | **Animation request capture not visible in single-frame tests** | Two-phase system: effects capture `AnimationRequest`s on the recorder; playback happens after the chain closes | Damage/status still resolve **synchronously** (good for tests); inspect the captured requests on `EffectChainManager.Me.closedEffectRecorders` (Section 8) | 2026-12-06 (static) |
 | 18 | ~~Async status-effect projectiles need `Apply*Single` reflection~~ **(obsolete — method deleted)** | The two-phase rework made status application synchronous: `EffectScript.ApplyStatusEffectCore` applies immediately and raises `onMeGotStatusEffect` / Power events; `CaptureBatchStatusEffectAnimation` only captures the projectile visuals | **No workaround needed.** Read `myStatusEffects` counts right after the trigger. The old `ApplyStatusEffectToLastXCardSingle` / `ApplyStatusEffectToFriendlySingle` methods no longer exist | 2026-12-06 (static) |
-| 19 | **All triggers dead after an animation run; results never arrive** | `AnimationStateTracker.TryExecute` **queues** every raise while `HasActiveBatch == true`; the flush only runs when playback drains — which needs frames (and a focused editor) | Assert `HasActiveBatch == false` in setup; never interleave triggers with an unfinished animation phase; if queued, either wait frames (`runInBackground = true` + focus) or restart the play session | 2026-12-06 (static) |
+| 19 | **All triggers dead after an animation run; results never arrive** | `AnimationStateTracker.TryExecute` queues while `HasActiveBatch` or `GamePause.GameplayBlocked`; flush needs an unpaused Update frame | Gate on `!HasActiveBatch && !GamePause.GameplayBlocked`, wait advancing frames; never interleave triggers with unfinished playback; restart Play if a stale batch will not drain | 2026-12-20 (static) |
 | 20 | **Reveal trigger silently does nothing** | `CombatBudgetGuard.Me.RoundForceClearActive` (L0 hard stop) skips effects for all non-start cards | Fail fast in setup when the gate is on (template does this) | 2026-12-06 (static) |
 | 21 | **Script hangs forever waiting for frames/animations** | Unfocused editor freezes the player loop (`runInBackground = false` in this project) | `Application.runInBackground = true` at session start; assert `Time.frameCount` climbing in the same probe; bring Unity to foreground for long waits | 2026-12-06 |
 | 22 | **`[TEST FAIL] Prefab not found`** | Card pool reorganizations move prefabs; retired cards live under `_DONT INCLUDE/_Recycle Bin/` (e.g. GRUDGE, retired; replaced by RIFT_COFFIN in the skill's examples) | Resolve the path before pasting: `ls` the pool folder or search the prefab by name; never hard-code a path you have not verified this session | 2026-12-06 |
-| 23 | **Effect behavior differs between runs on random-effect cards** | Logic randomness now flows through `RngService` (seeded) | Pin `TestManager.overrideCombatSeed`; write seed-agnostic assertions where the engine shuffles candidate lists (`BuryTheirCards` picks via the Target channel) | 2026-12-06 (static) |
+| 23 | **Effect behavior differs between runs on random-effect cards** | Combat randomness flows through `RngService`; shop/setup/meta channels are separate | Pin `TestManager.overrideCombatSeed` for combat Deck/Target, and write seed-agnostic assertions for shuffled candidate lists | 2026-12-20 (static) |
 
 > Rows not re-verified within the last 3 months are suspect — re-verify before relying on them and update the date (process: see the `unity-skill-review` skill). `(live)` = confirmed by an actual Play Mode run on that date; others verified statically against source/prefabs.
 
@@ -124,13 +124,14 @@ try
 	cm.fatigueRevealThreshold = 0; // keep the fatigue clock out of single-frame tests
 	if (EffectChainManager.Me != null)
 	{
-		EffectChainManager.Me.CloseOpenedChain();
-		EffectChainManager.Me.lastEffectObject = null;
-		EffectChainManager.Me.ResetGenerationGuards();
+	EffectChainManager.Me.CloseOpenedChain();
+	EffectChainManager.Me.lastEffectObject = null;
+	// Harness setup starts a fresh generation, like entering a new reveal boundary.
+	EffectChainManager.Me.ResetGenerationGuards();
 	}
-	if (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch)
+	if (AnimationStateTracker.me != null && (AnimationStateTracker.me.HasActiveBatch || GamePause.GameplayBlocked))
 	{
-		UnityEngine.Debug.Log("[TEST FAIL] AnimationStateTracker has a pending batch — raises would be silently queued. Wait for playback to drain or restart Play.");
+		UnityEngine.Debug.Log("[TEST FAIL] Playback/pause gate active — raises would be silently queued. Wait for drain or restart Play.");
 		return 1;
 	}
 
@@ -250,7 +251,7 @@ System.Action TriggerFriendlyCardExiled = () =>
 
 ### 5.3 CloseChain
 
-> **Critical:** Call this after **every** effect trigger and **between consecutive triggers**. `ResetGenerationGuards()` is mandatory — chain guards persist across `CloseOpenedChain()` (Challenge #7).
+> **Critical:** Call `CloseChain()` after each effect to finalize recorders. Do **not** reset generation guards here: `CloseOpenedChain()` preserves invocation history, so a same-generation re-trigger must stay blocked (Challenge #7). Only the production reveal/round boundary resets guards.
 
 ```csharp
 System.Action CloseChain = () =>
@@ -259,7 +260,6 @@ System.Action CloseChain = () =>
 	{
 		EffectChainManager.Me.CloseOpenedChain();
 		EffectChainManager.Me.lastEffectObject = null;
-		EffectChainManager.Me.ResetGenerationGuards();
 	}
 };
 ```
@@ -316,7 +316,7 @@ System.Action ResetState = () =>
 	- For normal `onMeRevealed` cards: `TriggerRevealedEffect(testCard)` (event path — fires all listeners; never add direct `InvokeEffectEvent()` on top).
 	- For cost checks that require the card in deck (e.g. `CheckCost_IndexBeforeStartCard`): direct `InvokeEffectEvent()` while the card is in `combinedDeckZone` (Challenge #10 for exact placement semantics).
 	- For **Linger / faction cards**: raise the event with the correct faction method (`RaiseOwner()` / `RaiseOpponent()` / `Raise()` for globals).
-6. **Immediately call `CloseChain()`** (and between any consecutive triggers).
+6. **Immediately call `CloseChain()`** to finalize recorders. Do not reset guards to force a consecutive trigger; use a new production reveal/round generation or assert the guard blocks it.
 7. *(Optional)* For **animation request capture**, inspect `EffectChainManager.Me.closedEffectRecorders` (Section 8).
 8. *(Optional)* For the **full animation phase**, call `StartAnimationPhase()` and wait until `AnimationStateTracker.me.HasActiveBatch == false` — **this needs frames and a focused editor** (#21). No triggers until it drains.
 9. Record post-state and compute delta.
@@ -349,12 +349,12 @@ bool anEnemyNowAtBottom = combinedDeckZone.Count > 0
 A self-contained, paste-ready script that doubles as (a) the full working example and (b) a ~30-second regression check for this skill's own template, on a **live 4.0 pool card** (the old AVENGER 3.0 smoke card is retired). **Run it after editing this skill or after combat-system refactors.**
 
 - **Script:** [references/twin-striker-smoke-test.cs](references/twin-striker-smoke-test.cs) — paste the entire file into `execute_code` (Play Mode, at combat start).
-- **What it covers:** session discipline gates, setup with snapshot/restore, the merged `CreateTestCard` helper (no tag wiping), event-path reveal trigger (TWIN-STRIKER-1, expects 2 damage = `GetAttack() x GetAttackTimes()` — printedAttack 1, extraAttackTimes 1, i.e. an x2 attacker), and — the load-bearing case — a **same-instance re-trigger after `CloseChain()`** (TWIN-STRIKER-2) which only passes because `ResetGenerationGuards()` re-arms the persistent chain guard history.
-- **Expected output** (verified live 2026-12-06):
+- **What it covers:** gates, snapshot/restore, `CreateTestCard`, event-path reveal (TWIN-STRIKER-1 expects 2 damage = printedAttack 1 x two attack instances), and the **same-instance re-trigger in one generation** (TWIN-STRIKER-2 must deal 0 because `CloseChain()` does not re-arm chain guards).
+- **Expected output** (static expectation after 2026-12-20 rewrite; Play Mode is user-gated and was not re-run):
 
 ~~~
 [TEST PASS] TWIN-STRIKER-1 Reveal Attack | Expected: 2, Actual: 2
-[TEST PASS] TWIN-STRIKER-2 Re-trigger After CloseChain | Expected: 2, Actual: 2
+[TEST PASS] TWIN-STRIKER-2 Same-Generation Retrigger Blocked | Expected: 0, Actual: 0
 [TEST CLEANUP] State restored (HP/phase/fatigue/chains)
 ~~~
 
@@ -425,7 +425,7 @@ Prefab bindings (verified 2026-12-06): listener `event` = `OnFriendlyCardExiled.
 | Effects fired, but state reads unchanged / results never arrive | A pending animation batch is deferring every raise (`TryExecute` queue) | Setup template fails fast on `HasActiveBatch == true`; wait for drain (frames + focus) or restart Play |
 | `NullReferenceException` in effect method | Non-standard parenting prevented `OnEnable()` from wiring `EffectScript` fields | The fallback reflection block in `CreateTestCard` wires any unwired fields; verify the effect objects are children of the card root |
 | Damage is always 0 | `isStatusEffectDamage=false` + animation not completing | Set `hae.isStatusEffectDamage = true` |
-| `EffectCanBeInvoked` returns false / second trigger no-ops | Chain guard generation still armed (`CloseOpenedChain` alone does not clear history) | `CloseChain()` = `CloseOpenedChain()` + `lastEffectObject = null` + `ResetGenerationGuards()` |
+| `EffectCanBeInvoked` returns false / same-generation retrigger no-ops | Expected loop guard: `CloseOpenedChain()` preserves invocation history | Assert blocked (0 new effect). For a legitimate later reveal, drive a real reveal/round boundary; never call `ResetGenerationGuards()` between triggers |
 | Reveal trigger logs "Round force-clear active: skipping reveal effects" | L0 `CombatBudgetGuard` gate on | Fail fast in setup; finish/abandon the forced round or restart Play |
 | `[TEST FAIL] Prefab not found` | Pool reorganization moved/retired the card (GRUDGE → `_DONT INCLUDE/_Recycle Bin/`) | Verify the path this session before pasting; pick a live replacement |
 | Power/status count wrong between tests | Same card instance reused | `DestroyImmediate` old card and `Instantiate` fresh one; never wipe `myTags`/`myStatusEffects` (#6) |
@@ -454,7 +454,9 @@ Prefab bindings (verified 2026-12-06): listener `event` = `OnFriendlyCardExiled.
 - [ ] `CombatBudgetGuard.Me.RoundForceClearActive == false`
 - [ ] `AnimationStateTracker.me.HasActiveBatch == false` before every trigger
 - [ ] Setup template includes the **snapshot / `try/finally` restore** wrapper (HP/phase/fatigue/chains)
-- [ ] Setup block clears old `revealZone` and `combinedDeckZone`; `CloseChain()` (with `ResetGenerationGuards()`) called before the first trigger and between consecutive triggers
+- [ ] Setup block starts a fresh test generation; `CloseChain()` finalizes recorders after each trigger and does **not** reset guards
+- [ ] Same-generation retrigger stays blocked; a second legitimate trigger uses a production reveal/round boundary
+- [ ] Playback/pause gate is clear: `!HasActiveBatch && !GamePause.GameplayBlocked`, with queued work drained on advancing frames
 - [ ] Card-under-test is **freshly instantiated** (not reused); `myTags` / `myStatusEffects` NOT wiped
 - [ ] `EffectScript` fields verified auto-wired by `OnEnable()` (reflection fallback only for non-standard parenting)
 - [ ] `HPAlterEffect.isStatusEffectDamage = true` if testing damage synchronously
@@ -471,7 +473,6 @@ Prefab bindings (verified 2026-12-06): listener `event` = `OnFriendlyCardExiled.
 ## 13. Related
 
 - **General Play Mode verification** (shop feedback, tweens, entry/transition paths, flags, silence): `unity-playmode-verify` — use it instead of this skill when the subject is not a card effect.
-- **Recorded deck artifacts** (`Assets/SORefs/Decks/Recorded/**`): commit guidance lives with the deck-recording workflow — see the `check-default-enemy-deck-pool` skill.
 - **Prefab serialized-binding audits** (Edit Mode, no Play Mode needed): `unity-read-prefab-serialized` skill.
 - **Headless logic tests**: `Assets/Scripts/Editor/Tests/` (`HeadlessCombatTestFixture` + `NullCombatVisuals`), driven via the `run_tests` MCP tool.
 - **Animation capture semantics**: `docs/AnimationSystem.md`; face-up/flip rules: `docs/FaceDownFlipSystem.md`; RNG determinism: `docs/RngDeterminism.md`.

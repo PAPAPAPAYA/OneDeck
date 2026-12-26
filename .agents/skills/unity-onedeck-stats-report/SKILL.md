@@ -1,6 +1,6 @@
 ---
 name: unity-onedeck-stats-report
-last_reviewed: never
+last_reviewed: 2026-12-20
 description: Generate an HTML report from OneDeck's card_winrate.json and shop_stats.json persistence files. Use when the user asks to view, summarize, export, or format combat win rate and shop purchase statistics.
 ---
 
@@ -52,6 +52,6 @@ start "" "summaries/stats_report.html"
 
 ## Notes
 
-- If a JSON file is missing, the script raises `FileNotFoundError`.
+- If a JSON file is missing, the script raises `FileNotFoundError`; `--help` and Python compilation were verified 2026-12-20, but no local player data was assumed present.
 - Tables are sorted by rate (descending), then by volume.
 - The report is self-contained (no external CSS/JS dependencies).

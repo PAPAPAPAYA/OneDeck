@@ -3,15 +3,17 @@
 // Covers the five Play items of RegressionChecklist row 172:
 //   1 buy a utility passive -> its panel card pulses (first copy, real buy path)
 //   2 reroll signatures: hit = emphasize, miss = shake, ~0.1 s stagger, kind isolation
-//   3 entry playback: bypass branch (immediate) + transition-latched branch (0.6 s cap)
+//   3 entry playback: bypass branch (waits the entry settle) + transition-latched branch
 //   4 half-price discount: struck price appears + the owning passive emphasizes
 //     (both halves are forced independently here for determinism; their simultaneity is a
 //      production call-order property — ApplyBoardDiscount appends the outcome to the same
 //      LastRollOutcomes the entry/reroll playback consumes. Observe it in the T1 entry run.)
 //   5 utilityRollFeedbackEnabled = false -> total silence (positive control = case 2)
 //
-// STATUS: LIVE-VERIFIED 2026-12-06 in GameScene (Play Mode, shop phase): items 1-5 pass.
-// Item 3's real phase-entry leg (T1) remains pending (needs a full Shop->Combat->Shop run).
+// STATUS: ITEMS 1-2,4-5 LIVE-VERIFIED 2026-12-06; entry timing rewritten after the
+// 2026-12-06 c6b8a518 change (always waits the settle; a transition latch extends the wait).
+// Case 3 is static-verified 2026-12-20, not rerun here. Item 3's real phase-entry leg (T1)
+// remains pending. Never-clears backstop is settle + EntryTransitionSafetyCap (3 s).
 // Case 1 was verified on a cleaned runtime deck with shelf slot 0 substituted (T3 shelf
 // setup, T1 BuyFunc path) after 8 rerolls failed to offer a utility (the owned-pool was dry).
 //
@@ -102,7 +104,7 @@ System.Collections.IEnumerator Settle(float seconds)
 }
 
 // ==========================================
-// 2. Signature readers (ratio-based; see SKILL.md 5.1 panel-scale asymmetry)
+// 2. Signature readers (ratio-based; see SKILL.md 5.1 panel-scale normalization)
 // ==========================================
 float PeakScaleRatio(int i)
 {
@@ -498,7 +500,7 @@ System.Collections.IEnumerator CaseFlagOff()
 		if (missKind != EnumStorage.UtilityKind.None) outcomes.Add(Outcome(missKind, null, false));
 
 		ux.PlayUtilityRollFeedback(outcomes);       // T2 hook
-		ux.PlayUtilityRollFeedbackEntry(outcomes);  // T2 hook, bypass branch
+		ux.PlayUtilityRollFeedbackEntry(outcomes);  // T2 hook, entry settle
 		CardScript first = ScriptOf(owned[0]);
 		if (first != null) ux.PulsePlayerCard(first); // T2 hook, buy pulse
 
@@ -520,7 +522,7 @@ System.Collections.IEnumerator CaseFlagOff()
 }
 
 // ==========================================
-// 7. Case 3 — entry playback: bypass + transition-latched
+// 7. Case 3 — entry playback: settle floor + transition-latched wait
 // ==========================================
 System.Collections.IEnumerator CaseEntry()
 {
@@ -541,7 +543,7 @@ System.Collections.IEnumerator CaseEntry()
 	var outcomes = new System.Collections.Generic.List<ShopBoardPipeline.RollOutcome>();
 	outcomes.Add(Outcome(kind, null, true));
 
-	// 3a: bypass branch — no transition, playback starts immediately.
+	// 3a: bypass branch — no transition still waits the full entry settle.
 	yield return Settle(0.8f);
 	ClearTracks();
 	Track(owned[0]);
@@ -550,10 +552,11 @@ System.Collections.IEnumerator CaseEntry()
 	yield return Sample(0.8f);
 	float onset = ScaleOnset(0, 0.02f);
 	float delay = onset >= 0f ? onset - t0 : -1f;
-	Assert(delay >= 0f && delay <= 0.15f, "SHOP-ROLL-3a entry-bypass",
-		"delay=" + delay.ToString("F3") + "s (<=0.15; no transition should not wait)");
+	float settle = ux.utilityRollFeedbackEntryDelay;
+	Assert(delay >= settle - 0.12f && delay <= settle + 0.25f, "SHOP-ROLL-3a entry-settle",
+		"delay=" + delay.ToString("F3") + "s expected~" + settle.ToString("F3") + "s (unconditional settle)");
 
-	// 3b: transition-latched branch — the entry coroutine waits out the 0.6 s cap.
+	// 3b: transition-latched branch — the latch keeps the coroutine waiting beyond the settle.
 	if (PhaseTransitionDriver.Me == null)
 	{
 		Skip("SHOP-ROLL-3b entry-transition-wait", "PhaseTransitionDriver absent (transitions disabled/headless)");
@@ -575,14 +578,20 @@ System.Collections.IEnumerator CaseEntry()
 	Track(owned[0]);
 	float t1 = UnityEngine.Time.unscaledTime;
 	ux.PlayUtilityRollFeedbackEntry(outcomes);
-	yield return Sample(0.95f);
-	latch.SetValue(PhaseTransitionDriver.Me, previousLatch);
+	try
+	{
+		yield return Sample(0.9f);
+	}
+	finally
+	{
+		latch.SetValue(PhaseTransitionDriver.Me, previousLatch);
+	}
+	yield return Sample(1.2f);
 
 	float onset2 = ScaleOnset(0, 0.02f);
 	float delay2 = onset2 >= 0f ? onset2 - t1 : -1f;
-	float cap = ux.utilityRollFeedbackEntryDelay;
-	Assert(delay2 >= cap - 0.12f && delay2 <= cap + 0.25f, "SHOP-ROLL-3b entry-transition-wait",
-		"delay=" + delay2.ToString("F3") + "s expected~" + cap.ToString("F3") + "s (cap)");
+	Assert(delay2 >= settle + 0.2f, "SHOP-ROLL-3b entry-transition-wait",
+		"delay=" + delay2.ToString("F3") + "s > settle=" + settle.ToString("F3") + "s (latch held for 0.9 s)");
 }
 
 // ==========================================

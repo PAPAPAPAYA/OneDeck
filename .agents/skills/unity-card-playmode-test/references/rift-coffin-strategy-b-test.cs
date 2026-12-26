@@ -96,7 +96,6 @@ System.Action CloseChain = () =>
 	{
 		EffectChainManager.Me.CloseOpenedChain();
 		EffectChainManager.Me.lastEffectObject = null;
-		EffectChainManager.Me.ResetGenerationGuards();
 	}
 };
 
@@ -124,9 +123,11 @@ try
 	}
 	cm.fatigueRevealThreshold = 0;
 	CloseChain();
-	if (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch)
+	// Harness setup starts a fresh generation, like entering a new reveal boundary.
+	if (EffectChainManager.Me != null) EffectChainManager.Me.ResetGenerationGuards();
+	if (AnimationStateTracker.me != null && (AnimationStateTracker.me.HasActiveBatch || GamePause.GameplayBlocked))
 	{
-		UnityEngine.Debug.Log("[TEST FAIL] AnimationStateTracker has a pending batch — raises would be silently queued");
+		UnityEngine.Debug.Log("[TEST FAIL] Playback/pause gate active — raises would be silently queued");
 		return 1;
 	}
 

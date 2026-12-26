@@ -5,17 +5,17 @@
 // after combat-system refactors.
 //
 // Case 2 is the load-bearing one for this skill: it triggers the SAME card instance twice
-// in a row and only passes because CloseChain() re-arms the generation guards via
-// ResetGenerationGuards() — without that call the second trigger is silently blocked.
+// in one generation. CloseOpenedChain() preserves the invocation history, so the second
+// trigger must be blocked. ResetGenerationGuards() belongs only at real reveal/round boundaries.
 //
 // Usage:
 // 1. Enter Play Mode in GameScene, at combat start (or a dedicated test scene).
 // 2. Paste this ENTIRE file into execute_code (compiler: "auto" / omitted).
 // 3. Collect results via read_console filtered on "[TEST".
 //
-// Expected output (verified live 2026-12-06):
-//   [TEST PASS] TWIN-STRIKER-1 Reveal Attack | Expected: 1, Actual: 1
-//   [TEST PASS] TWIN-STRIKER-2 Re-trigger After CloseChain | Expected: 1, Actual: 1
+// Expected output (static expectation; live smoke is user-gated):
+//   [TEST PASS] TWIN-STRIKER-1 Reveal Attack | Expected: 2, Actual: 2
+//   [TEST PASS] TWIN-STRIKER-2 Same-Generation Retrigger Blocked | Expected: 0, Actual: 0
 //   [TEST CLEANUP] State restored (HP/phase/fatigue/chains)
 
 // ==========================================
@@ -91,14 +91,13 @@ System.Func<string, bool, GameObject> CreateTestCard = (prefabPath, isEnemy) =>
 	return card;
 };
 
-// Chain guards are generation-persistent: CloseOpenedChain alone re-arms nothing.
+// Finalize recorders only. Guard history persists until a real reveal/round boundary.
 System.Action CloseChain = () =>
 {
 	if (EffectChainManager.Me != null)
 	{
 		EffectChainManager.Me.CloseOpenedChain();
 		EffectChainManager.Me.lastEffectObject = null;
-		EffectChainManager.Me.ResetGenerationGuards();
 	}
 };
 
@@ -135,9 +134,11 @@ try
 	}
 	cm.fatigueRevealThreshold = 0;
 	CloseChain();
-	if (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch)
+	// Harness setup starts a fresh generation, like entering a new reveal boundary.
+	if (EffectChainManager.Me != null) EffectChainManager.Me.ResetGenerationGuards();
+	if (AnimationStateTracker.me != null && (AnimationStateTracker.me.HasActiveBatch || GamePause.GameplayBlocked))
 	{
-		UnityEngine.Debug.Log("[TEST FAIL] AnimationStateTracker has a pending batch — raises would be silently queued");
+		UnityEngine.Debug.Log("[TEST FAIL] Playback/pause gate active — raises would be silently queued");
 		return 1;
 	}
 
@@ -161,9 +162,8 @@ try
 		UnityEngine.Debug.Log("[TEST " + result + "] TWIN-STRIKER-1 Reveal Attack | Expected: " + expectedDmg + ", Actual: " + actualDmg);
 	}
 
-	// ---------- TWIN-STRIKER-2: SAME instance triggered again after CloseChain ----------
-	// Proves the generation-guard re-arm (ResetGenerationGuards) — without it this trigger
-	// is silently blocked by the persistent chain guard history and deals 0.
+	// ---------- TWIN-STRIKER-2: same instance again in the same generation ----------
+	// Closing recorders must NOT re-arm the persistent chain-guard history, so this deals 0.
 	{
 		cm.enemyPlayerStatusRef.hp = 100;
 		int hpBefore = cm.enemyPlayerStatusRef.hp;
@@ -172,9 +172,9 @@ try
 		CloseChain();
 
 		int actualDmg = hpBefore - cm.enemyPlayerStatusRef.hp;
-		int expectedDmg = testCard.GetComponent<CardScript>().GetAttack() * testCard.GetComponent<CardScript>().GetAttackTimes();
+		int expectedDmg = 0;
 		string result = (actualDmg == expectedDmg) ? "PASS" : "FAIL";
-		UnityEngine.Debug.Log("[TEST " + result + "] TWIN-STRIKER-2 Re-trigger After CloseChain | Expected: " + expectedDmg + ", Actual: " + actualDmg);
+		UnityEngine.Debug.Log("[TEST " + result + "] TWIN-STRIKER-2 Same-Generation Retrigger Blocked | Expected: " + expectedDmg + ", Actual: " + actualDmg);
 	}
 
 	if (cm.revealZone == testCard) cm.revealZone = null;
@@ -190,6 +190,7 @@ finally
 	cm.fatigueRevealThreshold = prevFatigueThreshold;
 	if (cm.currentGamePhaseRef != null) cm.currentGamePhaseRef.currentGamePhase = prevPhase;
 	CloseChain();
+	if (EffectChainManager.Me != null) EffectChainManager.Me.ResetGenerationGuards();
 	UnityEngine.Debug.Log("[TEST CLEANUP] State restored (HP/phase/fatigue/chains)");
 }
 return 0;

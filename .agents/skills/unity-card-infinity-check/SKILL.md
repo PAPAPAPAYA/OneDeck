@@ -1,97 +1,27 @@
 ---
 name: unity-card-infinity-check
-last_reviewed: never
-description: Check OneDeck card designs for infinite loop combos (single-card, two-card, three-card). Use when analyzing card design documents, prefab configurations, or effect changes to detect same-turn infinite loops, resource inflation, and state explosion risks. Trigger on requests like "check cards for infinite loops", "analyze infinite combos", "review card design for balance issues", or when modifying card effects involving Stage, Bury, DeathRattle, Linger, or self-replication.
+last_reviewed: 2026-12-20
+description: Design-time triage for candidate infinite loops in OneDeck card drafts. Use before card designs reach a prefab or deck, to list loop hypotheses and route them to the production simulator. This never certifies termination.
 ---
 
-# OneDeck Infinite Loop Checker
+# Card Infinity Preflight (design-time only)
 
-## Purpose
+This skill produces **unverified candidates** for a new card design. Production termination and detection are already implemented; do not recreate their algorithm or thresholds in prose.
 
-Analyze OneDeck card designs to detect infinite loops and balance-breaking combos.
+## Authority
+
+- `CombatManager` / `CombatBudgetGuard`: L0 is the only hard guarantee that every combat ends.
+- `CombatArrangementCycleDetector`: L1 collects arrangement-cycle evidence; attribution and minimization run in the editor only.
+- `RunBudgetSim.Options.LoopDetection()` (fatigue off) is the risk verdict. `Production()` is only for harm measurement: fatigue can inject cards and destroy a real loop, so a single "no loop" production seed proves nothing.
+- Design, operation and limits: `plans/plan-infinity-detection-2026-09-17.md` §20–§24, especially §24; limits are `ScanGuardTotal=400`, `ScanMinimizerMaxRuns=120`, and scans must be sliced to avoid OOM.
 
 ## Workflow
 
-### Step 1: Load Card Data
+1. Read the draft and, when available, the real serialized prefab/deck bindings — not a fixed list of triggers or card names. Check how reveals, cross-round persistent effects, delayed/deferred events, generated or revived instances, and repeated effect entry points could return all state to a prior arrangement with no progress.
+2. Write only testable hypotheses: card(s), repeatable state cycle, resource/position invariant, and why the cycle might never reach a start-card break. Flag designs that copy/reuse instances, grow resources without a cap, or establish persistent triggers; absence from this list is not safety.
+3. Route the actual prefab/deck to the production `LoopDetection()` simulator and Infinity Gate evidence path. Keep attacker attribution, minimization and reporting limited to PROVEN evidence. A static checklist, intuition, or a fatigue-on run is never a verdict.
+4. Return: candidates with confidence/unknowns, suggested probe scenario, and validation status (`NOT RUN` / `TESTED`). Do not cite old fixed cutoffs, hard-coded example verdicts, or claim an exhaustive finite trigger taxonomy.
 
-Read the current card design document or prefab data.
+## Why the old algorithm was removed
 
-- **Document path**: `docs/CardDesign_v*.md` or user-specified path.
-- **Prefab path**: `Assets/Prefabs/Cards/` (use unity-read-prefab-serialized skill if inspecting prefabs directly).
-
-### Step 2: Extract StageMyCards Effects
-
-Scan all cards for effects that stage friendly cards to the top of the deck.
-
-**Critical risk**: `onMeRevealed` triggers `StageMyCards(N)` unconditionally.
-
-**Known high-risk cards** (verify current design):
-- `ARMED_SUMMONER`
-- `ALMIGHTY`
-- `UNSTABLE_PORTAL`
-- `OVERCHARGED_SUMMONER`
-- `CURSE_SUMMONER`
-- `ADVANCE_PORTAL`
-- `BOOSTER` (verify trigger timing)
-- `DR_MANHATTON` (conditional: Power >= 4)
-- `RIFT_SUMMONER` (conditional: Minion Cost)
-
-**Exception**: `RIFT` has `ExileSelf` and is safe.
-
-**Rule**: Any two unconditional `StageMyCards` cards from the same player form a **Type A same-turn infinite** — they can stage each other indefinitely, trapping the Start Card in the middle of the deck forever.
-
-### Step 3: Extract Self-Replication Effects
-
-Check for cards that add copies of themselves to the deck.
-
-**Known risk cards**:
-- `SLIME` — `CheckCost_Counter(2) + AddSelfToMe` on bury.
-
-**Check**: Does the cost consumption actually decrement the Counter? If not, every bury after the 2nd generates infinite copies.
-
-### Step 4: Extract Linger Event Feedback Loops
-
-Check Linger cards that respond to events by re-triggering the same event.
-
-**Known risk cards**:
-- `WEAPON_SPIRIT` — listens to "friendly card gains Power" and gives that card more Power. If the "give" action fires the same event, this creates an infinite chain (mitigated by EffectChainManager depth 9, but still a design flaw that inflates Power 8x beyond intent).
-
-### Step 5: Extract Exponential State Growth
-
-Check cards that multiply their own state each reveal.
-
-**Known risk cards**:
-- `UNFINISHED_ROBOT` — doubles own Power on reveal.
-- `POWER_CRAVER` — gains 3x current Power on reveal.
-
-**Cross-check**: Does the deck contain cards that stage this card back to top (e.g., `THE_FOOL` stages highest-Power enemy)? If yes, this enables exponential growth across turns.
-
-### Step 6: Generate Report
-
-Use this format:
-
-```markdown
-## Infinite Loop Check Report
-
-### Type A: Same-Turn Infinite (Critical)
-| Combo | Cards Needed | Loop Mechanism |
-|-------|-------------|----------------|
-
-### Type B: Resource Infinite (High)
-| Card/Combo | Mechanism | Fix Needed |
-|------------|-----------|------------|
-
-### Type C: State Explosion (Medium)
-| Card/Combo | Mechanism | Risk |
-|------------|-----------|------|
-
-### Design Concerns
-- List suspicious but non-infinite interactions
-
-### Recommendations
-- Suggested fixes for each finding
-```
-
-## Reference
-
-For detailed rules and deck simulation logic, see [references/infinity-rules.md](references/infinity-rules.md).
+State includes ownership, generation, position, statuses and enabled effect identities; ordinary reveal effects, nested/deferred effects and cross-round triggers behave differently. HP≤0 does not universally end the current arrangement, resources can return, and a no-damage loop can still be infinite. Any recurrence of a missed loop should become a simulator regression test, not more prose here.
