@@ -210,6 +210,37 @@ public class HpStripMathTests
 		Assert.AreEqual(12f, HpStripMath.ShakeStrengthPx(0.1f, 1000f, 0.12f, 2f, 14f), Tol, "mid hit keeps the formula");
 	}
 
+	[Test]
+	public void OutBackPeakFraction_MatchesTheOldOutBackAmplitude()
+	{
+		Assert.AreEqual(0f, HpStripMath.OutBackPeakFraction(0f), Tol, "amplitude 0 never passes the target");
+		Assert.AreEqual(0.25f, HpStripMath.OutBackPeakFraction(3f), Tol, "amplitude 3 peaks 25% past the target");
+		Assert.AreEqual(0.09983f, HpStripMath.OutBackPeakFraction(1.7f), 1e-4f, "the canvas bar's amplitude peaks ~10%");
+		Assert.AreEqual(0.037037f, HpStripMath.OutBackPeakFraction(1f), 1e-4f, "the old amplitude-1 settle was 3.7%");
+		Assert.Less(HpStripMath.OutBackPeakFraction(1f), HpStripMath.OutBackPeakFraction(3f), "more overshoot = higher peak");
+	}
+
+	[Test]
+	public void OvershootOverrunWorld_SmallHpStep_UsesTheScreenPixelFloor()
+	{
+		const float screenHeight = 1080f;
+		float floorWorld = HpStripMath.ScreenPxToWorld(14f, PageH, screenHeight);
+		Assert.AreEqual(14f / 1080f * PageH, floorWorld, Tol, "14 real screen px of the page height");
+		// One point of damage on the 21/46 probe moves the boundary 1/46 of the page (~23.5 px
+		// at 1080p); a 3-amplitude OutBack would only peek ~5.9 px past the target.
+		float onePointTravel = PageH / 46f;
+		float small = HpStripMath.OvershootOverrunWorld(onePointTravel, 3f, PageH, 14f, screenHeight);
+		Assert.AreEqual(floorWorld, small, Tol, "the pixel floor wins for a small HP step");
+		Assert.AreEqual(small, HpStripMath.OvershootOverrunWorld(-onePointTravel, 3f, PageH, 14f, screenHeight), Tol, "a heal overshoots by the same magnitude");
+		// Four points move the boundary 4/46 of the page; 25% of that (~23.5 px) clears the floor.
+		float fourPointTravel = 4f * PageH / 46f;
+		Assert.AreEqual(fourPointTravel * 0.25f, HpStripMath.OvershootOverrunWorld(fourPointTravel, 3f, PageH, 14f, screenHeight), 1e-4f, "large steps keep the proportional peak");
+		Assert.AreEqual(0f, HpStripMath.OvershootOverrunWorld(onePointTravel, 0f, PageH, 14f, screenHeight), Tol, "overshoot 0 disables the bounce and the floor");
+		Assert.AreEqual(0f, HpStripMath.OvershootOverrunWorld(0f, 3f, PageH, 14f, screenHeight), Tol, "no travel, no overshoot");
+		Assert.AreEqual(7f / 1080f * PageH, HpStripMath.ScreenPxToWorld(7f, PageH, 1080f), Tol, "fewer screen px = less world");
+		Assert.AreEqual(0f, HpStripMath.ScreenPxToWorld(14f, PageH, 0f), Tol, "no viewport height reads as 0");
+	}
+
 	private static float BoundaryOnScreen(float splitY, float rigY)
 	{
 		return HpStripMath.BoundaryScreenY(splitY, rigY, PageH);

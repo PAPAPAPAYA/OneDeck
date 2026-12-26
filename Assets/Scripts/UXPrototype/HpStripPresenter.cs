@@ -17,11 +17,17 @@ public class HpStripPresenter : MonoBehaviour
 	private static HpStripPresenter Me;
 
 	[Header("Boundary")]
-	[Tooltip("Boundary settle tween duration in seconds at normal combat speed.")]
-	public float shareTweenDuration = 0.25f;
+	[Tooltip("Boundary settle rise + hold + return in seconds at normal combat speed.")]
+	public float shareTweenDuration = 0.35f;
 
-	[Tooltip("OutBack overshoot of the boundary settle tween. 0 = no bounce.")]
-	public float fillSettleOvershoot = 1f;
+	[Tooltip("OutBack-equivalent overshoot of the boundary settle: 3 peaks 25% past the target (1 = 3.7%). 0 = no bounce.")]
+	public float fillSettleOvershoot = 3f;
+
+	[Tooltip("Minimum peak overrun in real screen pixels, so small HP steps still read. 0 = proportional only.")]
+	public float fillSettleMinOvershootPx = 14f;
+
+	[Tooltip("Seconds the boundary holds at its peak before returning to the target.")]
+	public float fillSettlePeakHold = 0.05f;
 
 	[Header("Damage ghost (carried over from the canvas bar)")]
 	[Tooltip("Seconds the removed chunk holds before collapsing into the new boundary.")]
@@ -282,15 +288,7 @@ public class HpStripPresenter : MonoBehaviour
 			{
 				KillBoundaryTween();
 				_targetY = targetY;
-				_boundaryTween = DOTween.To(() => _baseBoundaryY, v =>
-					{
-						_baseBoundaryY = v;
-						WriteBoundary();
-					}, targetY, shareTweenDuration)
-					.SetEase(Ease.OutBack, fillSettleOvershoot);
-				// timeScale, not a scaled duration, so the tween re-reads the combat speed
-				// setting; same convention as the retired canvas bar.
-				_boundaryTween.timeScale = CombatAnimationSpeed.SpeedScale;
+				StartBoundarySettle(targetY);
 			}
 		}
 		_displayedPlayerHp = playerHp;
@@ -552,6 +550,76 @@ public class HpStripPresenter : MonoBehaviour
 		return _phaseManager != null && _phaseManager.currentGamePhaseRef != null
 			? _phaseManager.currentGamePhaseRef.Value()
 			: EnumStorage.GamePhase.Result;
+	}
+
+	// VISUAL-FIX(2026-12-22): the HP boundary overshoot was easy to miss: a single OutBack at
+	// amplitude 1 peaked only 3.7% of the travel past the target (~3.5 px for a 4-damage hit
+	// on the 21/46 probe), under the ~4.7 px shake and inside the white ghost band.
+	//   Cause:   OutBack's overshoot is proportional to the travel, and amplitude 1 was tiny.
+	//   Affects: HpStripPresenter boundary settle (not the shader ghost/flash overlays).
+	//   Regress: Play combat, take 1- and 4-damage hits: the split must clearly pass the new
+	//            boundary, hold, then ease back to it. EditMode: HpStripMathTests overshoot
+	//            goldens (OutBackPeakFraction, OvershootOverrunWorld).
+	private void StartBoundarySettle(float targetY)
+	{
+		float startY = _baseBoundaryY;
+		float travel = targetY - startY;
+		if (Mathf.Abs(travel) < 0.0001f)
+		{
+			_baseBoundaryY = targetY;
+			WriteBoundary();
+			return;
+		}
+		if (fillSettleOvershoot <= 0f)
+		{
+			_boundaryTween = DOTween.To(() => startY, v =>
+				{
+					_baseBoundaryY = v;
+					WriteBoundary();
+				}, targetY, shareTweenDuration)
+				.SetEase(Ease.OutCubic);
+			_boundaryTween.timeScale = CombatAnimationSpeed.SpeedScale;
+			return;
+		}
+
+		float pageHeight = _strip.PageHeight;
+		float overrun = HpStripMath.OvershootOverrunWorld(
+			travel, fillSettleOvershoot, pageHeight, fillSettleMinOvershootPx, Screen.height);
+		float peakY = targetY + Mathf.Sign(travel) * overrun;
+		float hold = Mathf.Clamp(fillSettlePeakHold, 0f, shareTweenDuration);
+		float motion = shareTweenDuration - hold;
+		if (motion <= 0f)
+		{
+			_baseBoundaryY = targetY;
+			WriteBoundary();
+			return;
+		}
+		float rise = motion * 0.5f;
+		float settle = motion - rise;
+
+		// Both segments pin their endpoints (start -> peak, peak -> target), so the start value
+		// of each tween is fixed when the sequence is built, not read when it becomes active.
+		Sequence sequence = DOTween.Sequence();
+		sequence.Append(DOTween.To(() => startY, v =>
+			{
+				_baseBoundaryY = v;
+				WriteBoundary();
+			}, peakY, rise)
+			.SetEase(Ease.OutQuad));
+		if (hold > 0f)
+		{
+			sequence.AppendInterval(hold);
+		}
+		sequence.Append(DOTween.To(() => peakY, v =>
+			{
+				_baseBoundaryY = v;
+				WriteBoundary();
+			}, targetY, settle)
+			.SetEase(Ease.InOutSine));
+		// timeScale, not a scaled duration, so the tween re-reads the combat speed setting;
+		// same convention as the retired canvas bar.
+		sequence.timeScale = CombatAnimationSpeed.SpeedScale;
+		_boundaryTween = sequence;
 	}
 
 	private void WriteBoundary()

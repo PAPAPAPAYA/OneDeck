@@ -24,7 +24,7 @@ The sheet IS the HP bar. One shader pass picks the region per pixel — enemy at
 | Shop → Selection (leg1) | unchanged (world-locked) | red enters from the top and fills the screen |
 | Selection dwell | shop page top edge | all enemy |
 | Selection → Combat (leg2) | follows the rig's eased Y: shop top edge → opening boundary | gray rises from the bottom edge to the opening share |
-| Combat | HP boundary (`OutBack` tween on the displayed HP share) | the boundary follows HP |
+| Combat | HP boundary (overshoot → hold → ease back on the displayed HP share) | the boundary follows HP |
 | Result | unchanged | final ratio kept |
 | Result → Shop | unchanged; reset to the shop top edge on landing | ratio scrolls up and out, selection slot gray, shop slides in |
 
@@ -33,8 +33,9 @@ The sheet IS the HP bar. One shader pass picks the region per pixel — enemy at
 - The only reset point is a settled shop. After the pick the selection slot is player region whatever the final ratio, so the two-page return never shows red.
 - Driver bypass (config off / seed / NullVisuals) and tutorial combat run no travel: the first combat poll snaps to the reading, on the page the camera is on.
 - The sheet sorts at **-2** (`HpStripMath.SheetSortingOrder`), below the Global Canvas (-1) — ladder in `docs/RenderLayering.md`. The canvas compare bar (`CombatHPBarPresenter`, scene objects `HPBarRoot` / `HPBarPresenter`) was deleted 2026-12-13 (Stage 3); its ghost / flash / heal overlays return as shader uniforms in Stage 2 (landed 2026-12-13, composited before the lines; the low-HP pulse is deliberately not ported — user ruling, the player region and the camera gray are 2/255 apart); the hit shake is a vertical offset on the split itself (not a shader uniform, so the contour pattern stays world-locked).
+- Boundary settle is an explicit overshoot → short hold → ease back: `HpStripPresenter.StartBoundarySettle` peaks `fillSettleOvershoot` = 3 worth of DOTween's OutBack curve (25% of the travel; amplitude 1 was 3.7%), holds `fillSettlePeakHold` = 0.05 s, and eases home inside `shareTweenDuration` = 0.35 s (OutQuad rise, InOutSine return). `fillSettleMinOvershootPx` = 14 real viewport pixels floors the peak (converted with `HpStripMath.ScreenPxToWorld` and `Screen.height`, unlike `PhaseFlightPlanner.PxToWorld`'s demo pixels), so a 1-point hit on a 46 HP pool still clears the ghost band and the shake. `fillSettleOvershoot` = 0 keeps a no-bounce settle.
 - Prerequisite: shop wheel scroll stays downward only (`ShopUXManager.cameraMaxY == 0`) — the rest split sits on the shop viewport's top edge.
-- Pure-math goldens: `HpStripMathTests` (both sweep directions, rest rule, return rule, sorting order, ghost band edges, shake clamp).
+- Pure-math goldens: `HpStripMathTests` (both sweep directions, rest rule, return rule, sorting order, ghost band edges, shake clamp, boundary overshoot peak and pixel floor).
 
 ## Orchestration: `PhaseTransitionDriver`
 

@@ -63,6 +63,48 @@ public static class HpStripMath
 	}
 
 	/// <summary>
+	/// Peak of DOTween's OutBack curve past its end value, as a fraction of the travel, for an
+	/// amplitude parameter. The boundary settle reuses this fraction so "overshoot" keeps the
+	/// meaning it had when the settle was a single OutBack tween.
+	/// </summary>
+	public static float OutBackPeakFraction(float overshoot)
+	{
+		float s = Mathf.Max(0f, overshoot);
+		if (s <= 0f)
+		{
+			return 0f;
+		}
+		float u = -2f * s / (3f * (s + 1f));
+		return (s + 1f) * u * u * u + s * u * u;
+	}
+
+	/// <summary>World units spanned by a count of viewport-height pixels on one page.</summary>
+	public static float ScreenPxToWorld(float screenPx, float pageHeightWorld, float screenHeightPx)
+	{
+		if (screenHeightPx <= 0f)
+		{
+			return 0f;
+		}
+		return screenPx / screenHeightPx * pageHeightWorld;
+	}
+
+	/// <summary>
+	/// World Y a boundary settle overshoots its target by: the OutBack-equivalent share of the
+	/// travel, floored at minOvershootScreenPx so small HP steps still clear the ghost band and
+	/// the shake. 0 = no overshoot. The floor is in real viewport pixels, not demo pixels.
+	/// </summary>
+	public static float OvershootOverrunWorld(float travelWorld, float overshoot, float pageHeightWorld, float minOvershootScreenPx, float screenHeightPx)
+	{
+		if (overshoot <= 0f || travelWorld == 0f)
+		{
+			return 0f;
+		}
+		float proportional = Mathf.Abs(travelWorld) * OutBackPeakFraction(overshoot);
+		float floor = ScreenPxToWorld(Mathf.Max(0f, minOvershootScreenPx), pageHeightWorld, screenHeightPx);
+		return Mathf.Max(proportional, floor);
+	}
+
+	/// <summary>
 	/// Progress of a one-page camera travel, read back from the rig's eased position.
 	/// Unclamped: the shared OutBack ease overshoots past 1 and callers must see it.
 	/// </summary>
