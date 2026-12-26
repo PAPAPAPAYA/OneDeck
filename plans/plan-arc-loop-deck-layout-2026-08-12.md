@@ -1,7 +1,7 @@
 # Elliptical Arc Loop Deck Layout — PRD / Implementation Plan
 
 Date: 2026-08-12
-Status: Approved design (doc only; implementation pending)
+Status: Implemented and committed (bac16efb, 2026-08-14: "feat(ux): Arc Loop + Float Stack deck layout modes"). ArcLoop is a live value of `deckLayoutMode` and is covered by `DeckArcLoopLayoutTests` (status reconciled 2026-12-26; previously read "implementation pending").
 Interactive reference: `docs/demo/CardArcArrangementDemo.html` (validated in browser, incl. reveal-conveyor simulation)
 Scope: combat-phase physical deck layout only. Shop layout, card logic/effects, animation request pipeline are untouched.
 

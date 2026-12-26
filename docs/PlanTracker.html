@@ -55,15 +55,15 @@
 <body>
 <div class="wrap">
 	<h1>OneDeck Plan 状态追踪</h1>
-	<div class="meta">生成于 2026-10-04 · 数据源:plans/ 全量扫描(116 个 plan/prd 文件)+ 仓库会话记忆 · 状态口径见页尾 · 点击标题打开对应 plan 文件</div>
+	<div class="meta">生成于 2026-10-04 · 数据源:plans/ 全量扫描(116 个 plan/prd 文件,2026-12-26 局部回填已归档/状态头修正条目)+ 仓库会话记忆 · 状态口径见页尾 · 点击标题打开对应 plan 文件</div>
 
 	<details class="advice">
 		<summary>建议下一步(按影响力排)</summary>
 		<ol>
-			<li><b>5 个待拍板都是一句话的事</b>:transition-entrance-and-shadow-audit(10-04 新审计,两项裁定)、ui-aspect-adaptation(P1-P4 等开工令)、zero-attack-dry-swing、card-selector-targeting、popup-deck-centering。</li>
+			<li><b>待拍板快照提醒</b>:本页主体为 2026-10-04 时点快照,popup-deck-centering 已于 2026-12-26 裁定归档不做,其余条目请以 plan 文件最新状态头为准。</li>
 			<li><b>部分完成里影响面最大</b>:async-pvp 批 F(上线链路联调+部署)、infinity-detection §24.2(运维收尾清单)、prd-card-life-system(引擎已好,缺卡配置)。</li>
 			<li><b>48 个待验证可攒一个 Play 验证批量日</b>:集中在商店 UI 链(09-22~10-03 的 prefab 化/翻牌/置顶系列,Play 矩阵都列在各 plan §里)和转场链(10-02/10-03 审计修复矩阵)。</li>
-			<li><b>未开始仅 1 个</b>:plan-setup-effect(2026-08-03),若不做可考虑归档。</li>
+			<li><b>Setup 方案已归档</b>:plan-setup-effect(2026-08-03)已于 2026-12-26 按用户裁定归档(当前无新增 Setup 卡牌效果计划,永不实施),不再计入未开始项。</li>
 		</ol>
 	</details>
 
@@ -112,7 +112,7 @@ const DATA = [
 	{f:"plan-4.0-core-cards-2026-08-27.md",t:"4.0 核心池 24 卡 prefab 配置",d:"2026-08-27",g:"卡池",s:"verify",c:"6259c66d",r:["静态验证第 6 步无执行记录:24 张全量 listener-check + Strategy B 抽查×4(GRAVE_PUNCH/RIFT_MONSTER/DETERIORATION/SNOWBALL)"]},
 	{f:"plan-4.0-implementation-roadmap-2026-08-28.md",t:"4.0 卡片实施推进总路线图",d:"2026-08-28",g:"卡池",s:"done",r:[],n:"第 0-5 步全部完成(第 5 步 61 张 08-30 a47a825 收官;显示层中文名/desc 09-08/09-22 同步);10-04 复核 DB↔prefab 零漂移:活跃行(含 RIFT/JU_ON token)全有 prefab,备用 4 张(51/52/78/102)全无 prefab;唯一 Unity 侧多出 SYSTEM_INCREASE_UPGRADE_CAP 无 DB 行(升级位计划已知项)"},
 	{f:"plan-4.0-passive-cards-2026-08-29.md",t:"4.0 被动卡引擎(isPassive)",d:"2026-08-29",g:"卡池",s:"done",r:[],n:"引擎+15 张 prefab 配置全部落地(08-30~09-05 分批提交;10-04 复核:15 张 isPassive=1 且监听事件全部接线);RELIC_TAINT 无 prefab,DB 状态本就=备用(10-04 复核),§6 开放问题#3「相邻」语义随备用搁置;实际被动家族更大:WHITE_BANNER/ATTACK_BURIAL/DEATHBED_GRANT/UTILITY_* 也挂 isPassive"},
-	{f:"plan-cardtype-shiti-xianxiang-2026-09-14.md",t:"desc 谓词改名实体/现象 + CardType.Token",d:"2026-09-14",g:"卡池",s:"verify",r:["EditMode + hover 类型行待验(会话记忆)","plan 状态行未回填(仍写待「修改代码」,实际 2026-09-14 已实施)"],n:"25 张 desc 替换 + Status→Token 改名 + alwaysShowAttack + 类型 SO 均已落地"},
+	{f:"plan-cardtype-shiti-xianxiang-2026-09-14.md",t:"desc 谓词改名实体/现象 + CardType.Token",d:"2026-09-14",g:"卡池",s:"verify",r:["EditMode + hover 类型行待验(会话记忆)"],n:"25 张 desc 替换 + Status→Token 改名 + alwaysShowAttack + 类型 SO 均已落地(文件头已于 2026-12-26 回填)"},
 	{f:"plan-card-template-v1.1-port-2026-09-05.md",t:"卡面模板 v1.1 移植(UIKitDemo §03)",d:"2026-09-05",g:"卡池",s:"verify",r:["Play-mode 验证待用户明确要求","ShopCardView 买卖仍长按;CardStatusEffect 显示区域 / art 暗底盒待定(Not done 清单)"],n:"模板层已完成"},
 	{f:"plan-card-name-horizontal-squash-2026-09-06.md",t:"卡名超长横向压缩替代省略号",d:"2026-09-06",g:"卡池",s:"done",n:"6 项 handoff 全过(最长实测名 squash 0.735)"},
 	{f:"plan-card-colors-palette-single-source-2026-08-17.md",t:"卡牌颜色单源化(GameColorPalette)",d:"2026-08-17",g:"卡池",s:"partial",c:"d4bc30e",r:["死资产清理:Red.asset / Red 2.asset / FloaterPlayer.asset / FloaterEnemy.asset 仍未删"]},
@@ -125,7 +125,7 @@ const DATA = [
 	{f:"plan-float-stack-shadow-follow-2026-08-16.md",t:"Float Stack 大影子跟随",d:"2026-08-16",g:"布局",s:"partial",r:["Iteration 2(pop-up follow gate / rotation 复评)与 Iteration 3(ComputeFollowPose goldens / checklist / AGENTS.md)未开始(§4/§5)","调参值为占位,待 Play 调整"],n:"影子跟随本体(enable/disable)已现行"},
 	{f:"plan-float-stack-center-scale-2026-08-15.md",t:"Float Stack 居中/压缩/底限布局",d:"2026-08-15",g:"布局",s:"done",n:"文件头 implementation pending 未回填"},
 	{f:"plan-float-stack-reveal-layout-2026-08-13.md",t:"Float Stack 揭示布局(第四模式)",d:"2026-08-13",g:"布局",s:"done",c:"bac16efb"},
-	{f:"plan-arc-loop-deck-layout-2026-08-12.md",t:"椭圆弧环牌堆布局",d:"2026-08-12",g:"布局",s:"done",c:"bac16efb",n:"文件头未回填;DeckArcLoopLayout + 测试在库"},
+	{f:"plan-arc-loop-deck-layout-2026-08-12.md",t:"椭圆弧环牌堆布局",d:"2026-08-12",g:"布局",s:"done",c:"bac16efb",n:"DeckArcLoopLayout + 测试在库,ArcLoop 为 deckLayoutMode 可选布局(文件头已于 2026-12-26 回填)"},
 	{f:"plan-peel-deck-via-cascade-2026-08-03.md",t:"PeelDeck 改级联前槽布局",d:"2026-08-03",g:"布局",s:"done",c:"7e3d890e",n:"_focusSegmentCount 驱动,文件头未回填"},
 	{f:"plan-deck-peel-focus-system-2026-05-05.md",t:"卡组剥离聚焦(PeelDeck)系统",d:"2026-05-05",g:"布局",s:"partial",r:["LiftCardInDeckCoroutine 次级抬卡动画未实现","测试用例 7(墓中卡状态效果抬卡)不可测"],n:"_deckFocusOffset 偏移机制已由级联前槽方案退役(部分被接替)"},
 	{f:"plan-card-cascade-layout-2026-07-17.md",t:"平滑曲线瀑布式牌堆布局",d:"2026-07-17",g:"布局",s:"done",n:"toggle 已并入 deckLayoutMode 枚举"},
@@ -136,7 +136,7 @@ const DATA = [
 	{f:"plan-fatigue-revive-wildcard-2026-09-16.md",t:"疲劳卡复活通配(自毁弹药)",d:"2026-09-16",g:"动画",s:"verify",c:"62f7222",r:["§5 Play 观察点:overtime 后 BEAST_REVIVER/FINAL_ESCORT 拉坍塌、揭晓双向 1 伤、FLURRY/ELITE 拉不到"]},
 	{f:"plan-per-segment-attack-events-2026-09-05.md",t:"每段攻击独立事件",d:"2026-09-05",g:"动画",s:"verify",r:["Play Mode:RELIC_HIVE 多段生成信徒与动画交错","RELIC 组合平衡复核(unity-card-infinity-check / pool audit)"]},
 	{f:"plan-popup-peak-live-follow-2026-09-18.md",t:"弹起峰值逐帧跟随牌位",d:"2026-09-18",g:"动画",s:"verify",c:"d7086d70",r:["移动中 jitter 修复后的复验口径(913 三卡组无逐帧拔河)无回填记录"]},
-	{f:"plan-popup-deck-centering-2026-07-01.md",t:"弹起源卡组居中聚焦",d:"2026-07-01",g:"动画",s:"ruling",r:["决策 1:恢复时机(弹起阶段后 vs 效果全程)","决策 2:AddTempCard 索引用插入前/后计数"],n:"代码零痕迹,两决策确认后才实施(§7)"},
+	{f:"plan-popup-deck-centering-2026-07-01.md",t:"弹起源卡组居中聚焦",d:"2026-07-01",g:"动画",s:"dead",n:"用户 2026-12-26 裁定不做并归档(永不实施);代码零痕迹(enablePopupDeckCentering 未实现)"},
 	{f:"plan-card-flip-face-down-2026-07-20.md",t:"牌堆卡面朝下/翻面系统",d:"2026-07-20",g:"动画",s:"verify",r:["§6 Manual PlayMode 清单 8 项(翻面时机/洗牌盖回/Start Card 豁免等)无执行记录","真卡背素材(可选后续)"]},
 	{f:"plan-damage-floater-2026-07-26.md",t:"伤害飘字(-N 数字)",d:"2026-07-26",g:"动画",s:"verify",r:["§8 Play 视觉核对 2–8 项(落地帧/多段/护盾 0 损失/治疗不飘/阶段重同步/倍速)"]},
 	{f:"plan-damage-floater-delta-commit-2026-08-04.md",t:"飘字按每击 HP 损失归因",d:"2026-08-04",g:"动画",s:"done",n:"Play 复现已验(2026-08-04,2/2/1)"},
@@ -180,27 +180,27 @@ const DATA = [
 	{f:"plan-physbutton-price-button-2026-09-16.md",t:"PhysButton + 价签按钮买卖移植",d:"2026-09-16",g:"商店",s:"dead",n:"UI 模式 09-18 裁定弃用待删;世界模式价签按钮保留为现行。被取代:plan-world-entity-shop-chrome"},
 	{f:"plan-duplicate-cards-share-deck-slot-2026-07-31.md",t:"重复卡共享卡组槽位",d:"2026-07-31",g:"商店",s:"verify",r:["§8 Play 视觉检查:堆叠/售出/占位符/DeckSizeIncrease"]},
 	{f:"plan-utility-non-slot-physical-2026-09-14.md",t:"utility 不占卡位双轴拆分",d:"2026-09-14",g:"商店",s:"verify",r:["Play 观感:牌库条显示/pulse/换行","§7 商店升级面板实装待拍板"],n:"20 prefab + Notion 18 行已落地;EditMode 已被后续全量覆盖"},
-	{f:"plan-utility-passive-shop-pipeline-2026-08-31.md",t:"utility 被动商店管线 v2",d:"2026-08-31",g:"商店",s:"partial",c:"2e13d24/753ec69/fbad597",r:["①16 张新卡中文名/desc 占位待圈改","②摘「中」卡位卡出池待用户追认","③分 session 胜率基线观察需 Play 跑局待授权"],n:"方案七步全部完成并 push"},
-	{f:"plan-palette-chip-button-color-decoupling-2026-09-25.md",t:"Palette 颜色解耦(chip/按钮)",d:"2026-09-25",g:"商店",s:"verify",r:["Play 目检:§4 探针矩阵、Money/Income chip 半透明确认"]},
+	{f:"plan-utility-passive-shop-pipeline-2026-08-31.md",t:"utility 被动商店管线 v2",d:"2026-08-31",g:"商店",s:"verify",c:"2e13d24d/753ec694/fbad597d",r:["分 session 胜率基线观察需 Play 跑局授权"],n:"方案七步全部完成并 push;后续混合池/meter 卡演进已覆盖早期占位与卡位方案(2026-12-26 回填)"},
+	{f:"plan-palette-chip-button-color-decoupling-2026-09-25.md",t:"Palette 颜色解耦(chip/按钮)",d:"2026-09-25",g:"商店",s:"verify",c:"1941c930",r:["Play 目检:§4 探针矩阵、Money/Income chip 半透明确认(计划内未回写)"],n:"代码已提交(1941c930,2026-12-15);文件头「未提交」已于 2026-12-26 校正"},
 	{f:"plan-hud-topbar-inventory-2026-09-17.md",t:"商店顶栏 chip 库存",d:"2026-09-17",g:"商店",s:"done",c:"540c91c",n:"Play 已验(09-17);canvas ShopHudBar 被 09-18 世界化接替,HudChip 通用件保留"},
 	// ===== 战斗引擎 =====
 	{f:"plan-forced-draw-reporting-2026-11-26.md",t:"平局统计(自然+强制)与上报(L0 强制结算 + admin 拆分显示)",d:"2026-11-26",g:"战斗",s:"verify",c:"083ced97",r:["D1-D4 全部按拍板实施(11-26,用户「修改代码」):guard latch 重试 + forced 免确认 + 五态 CombatOutcome + 双端 drawKind + 必做瘦身 + 900kb + admin Draws 段","主会话独立复核:server npm test 27/27(新增 8 例);EditMode 目标过滤 40/40 + 全量 843/842 过 0 失败 1 skip(既有 Ignore)","已提交并推送 main 083ced97(11-26)","服务端已部署(11-26 23:13):DB 在线备份 + pm2 restart;health 200/新列已迁移/admin Draws 段 200;同时激活此前未部署的 §26 unbounded 判据","生产取证为空:run/match 数据止于 09-16(98 场全 <20 回合,0 条 rounds>=60,0 条 413)→ 丢失点未能用生产数据证实,诊断仍为代码追踪","待:新客户端包(enabled=1/Production/markAsTest=0)+ Play 实机验证"],n:"rev.3 全部落地;生产库已迁移(纯加法列);瘦身在 UploadOutbox.Enqueue(含恢复路径);旧客户端兼容;D3 暂缓照旧"},
 	{f:"plan-zero-attack-dry-swing-2026-09-14.md",t:"0 攻生物空挥",d:"2026-09-14",g:"战斗",s:"ruling",r:["dry-swing 主体(门禁改 <0/空挥捕获/RIFT_ACOLYTE 等死绑定清理/测试改写)等「修改代码」","3.0 池 sweep 与「4.0=现行池」口径待拍板确认"]},
 	{f:"plan-card-selector-targeting-2026-09-01.md",t:"共享 CardSelector 目标选取统一化",d:"2026-09-01",g:"战斗",s:"ruling",r:["Step 0–5 全部未实施,每步 gate 等「修改代码」指令(§4)","排除集相对 09-01 已有漂移,实施前需重核"],n:"方向已拍板(共享 CardSelector,不扩 Tag)"},
-	{f:"plan-setup-effect-2026-08-03.md",t:"新增 Setup(准备)效果",d:"2026-08-03",g:"战斗",s:"notstarted",r:["SetupEffect.cs / Tag Setup / 卡 prefab 绑定全部未做(§Implementation 1-3)"],n:"全仓 grep 零命中"},
+	{f:"plan-setup-effect-2026-08-03.md",t:"新增 Setup(准备)效果",d:"2026-08-03",g:"战斗",s:"dead",n:"用户 2026-12-26 归档:当前无计划新增 Setup 机制卡牌效果,永不实施(原未开始)"},
 	{f:"plan-infinity-detection-2026-09-17.md",t:"无限检测与防下发(L0–P5)",d:"2026-09-17",g:"战斗",s:"partial",r:["§24.2:归因生产触发时机 + 打包内 verdict 来源缺失","组合自动复验无 CI 钩子;P4 客户端↔服务端 E2E 未跑","deck 5/55/6/91 未上报;阈值标定未做;缓存 purge fail-open 窗口","§26.7:deck 65 边缘个案;扫描单 seed"],n:"L0–P5 全链已上线;后续由 revive-loop-mitigation / specimen-synthetic 接续"},
 	{f:"plan-tutorial-combat-2026-07-28.md",t:"首次启动教学战斗",d:"2026-07-28",g:"战斗",s:"partial",r:["教程 DeckSO 未创建/未接线(GameScene tutorialPlayerDeck/EnemyDeck fileID:0,功能休眠)","场景资产配置与 Play 验证未做"],n:"TutorialManager.cs 与 PhaseManager 接线已存在"},
 	{f:"prd-card-life-system-2026-08-07.md",t:"卡牌生命值系统(每轮可揭示次数)",d:"2026-08-07",g:"战斗",s:"partial",c:"78ef4772",r:["第一批 5-8 张卡配置 life 值(当前无任何 prefab lifeMax>0)","§6 playtest 与 §8 life 0 行为回归 diff"],n:"引擎 R1-R13 已实现"},
 	{f:"plan-revive-gate-mirror-cost-2026-09-21.md",t:"RIFT_REVIVER 闸镜像 cost 检查",d:"2026-09-21",g:"战斗",s:"verify",r:["未提交(计划不含提交步骤,等用户指示)"],n:"EditMode 651 例无新增红灯"},
 	{f:"plan-deterministic-rng-seed-2026-09-12.md",t:"随机种子化与战斗复现",d:"2026-09-12",g:"战斗",s:"done",c:"cc53f02/b4068f2",n:"Play 已验 + 后续全量套件多轮绿(会话记忆);plan 头「待验」未回填"},
-	{f:"plan-attack-resolver-recursion-fix-2026-08-25.md",t:"攻击解析器无限递归修复",d:"2026-08-25",g:"战斗",s:"done",n:"文件头 not implemented 未回填;守卫 + 测试均在库"},
+	{f:"plan-attack-resolver-recursion-fix-2026-08-25.md",t:"攻击解析器无限递归修复",d:"2026-08-25",g:"战斗",s:"done",n:"自我排除守卫(AttackResolverSource) + AttackResolverSourceTests 均在库(文件头已于 2026-12-26 回填)"},
 	{f:"plan-4.0-revive-awaken-2026-08-29.md",t:"4.0 复活/苏醒引擎(ReviveEffect)",d:"2026-08-29",g:"战斗",s:"done",n:"开放问题裁决 #1–#4 全部落地"},
 	{f:"plan-4.0-engine-long-tail-2026-08-30.md",t:"4.0 引擎长尾(攻击次数/回合结束等)",d:"2026-08-30",g:"战斗",s:"done",c:"f97e97a/3470a4e/eb6c3c2"},
 	{f:"plan-revive-loop-mitigation-2026-09-19.md",t:"无条件复活互拉循环治理",d:"2026-09-19",g:"战斗",s:"done",c:"3919a102/027fdd0a",n:"14 红为用户裁定暂留;侦测器标本重造/苏醒禁令/疲劳稀释均转另案"},
 	{f:"plan-infinity-specimen-synthetic-2026-09-21.md",t:"无限正控合成标本重建",d:"2026-09-21",g:"战斗",s:"done",c:"0910816c",n:"14 个预期红按用户裁定暂留"},
 	{f:"plan-bury-cost-mechanism-2026-03-19.md",t:"Bury Cost(发动前置埋葬)机制",d:"2026-03-19",g:"战斗",s:"dead",n:"随 3.0 无费用改版移除(buryCost 已不在代码库)"},
 	// ===== 网络 =====
-	{f:"plan-async-pvp-client-2026-09-03.md",t:"异步 PvP 客户端(上传/幽灵/记录)",d:"2026-09-03",g:"网络",s:"partial",r:["批 F 未开始:Play 双端互见验证/本地起服全流程联调/测试数据清理/部署 S0 到 ECS/AGENTS.md 收尾(§6)","批 B「Play 双端互见」待人工跑;§5 服务器低危 2 项(report 事务/trust proxy)"],n:"S0/A/B/C/D/E/G 批已完成"},
+	{f:"plan-async-pvp-client-2026-09-03.md",t:"异步 PvP 客户端(上传/幽灵/记录)",d:"2026-09-03",g:"网络",s:"partial",r:["批 F 人工联调收尾核对:Play Mode 双端互见验证记录 / 本地全流程联调核对 / 测试数据清理核对","§5 服务器低危 2 项跟进(report 事务 / trust proxy ops 说明)"],n:"S0/A/B/C/D/E/G 代码批全部完成并已上 ECS 生产(ECS 部署早完成);原文件头「待实施」已于 2026-12-26 回填"},
 	{f:"plan-username-registration-panel-2026-09-04.md",t:"用户名注册面板",d:"2026-09-04",g:"网络",s:"partial",r:["手工 Play 弹窗全流程(确认/随机/重名/稍后再说/进店重弹)并入批 F 双端联调(§5 ⬜)"]},
 	{f:"plan-combat-completion-upload-gate-2026-09-06.md",t:"完成战斗前的上传/记录门禁",d:"2026-09-06",g:"网络",s:"verify",r:["§4 手工联网验收:新档逛店退出→无上传;打完首战→快照/counters/catalog 到位","§2.7 服务器端加固(可选,后续)"],n:"§5 执行状态全 ✅,每局哨兵已落地"},
 	{f:"plan-card-catalog-content-fingerprint-2026-09-17.md",t:"卡目录上传改内容指纹去重",d:"2026-09-17",g:"网络",s:"verify",c:"e67f86b",r:["§4 末项 Play 观察:故意改一张卡名 → 下一场结算 → 服务器 catalog 该卡更新"]},

@@ -1,6 +1,7 @@
 # Plan: Setup Effect (准备)
 
 Date: 2026-08-03
+Status: ARCHIVED — NOT DOING (user decision 2026-12-26): no card effects using the Setup mechanic are planned, so this engine (`SetupEffect`, `Tag.Setup`, card prefab bindings) will not be implemented. Kept in `plans/` as a closed historical design record only; zero implementation exists in code or prefabs.
 
 ## Goal
 

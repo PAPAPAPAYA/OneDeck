@@ -1,7 +1,7 @@
 # Plan: Palette 颜色解耦 — SlotRecess 实时化 + Chip/Button/Tooltip 分色
 
 - 日期: 2026-09-25
-- 状态: **已实施未提交**(2026-09-25,两案全落地 + 实施勘误 2 条见 §6);EditMode 664/663/1 绿,Play 目检待用户
+- 状态: **已实施并已提交**（commit `1941c930`，2026-12-15 `fix(colors): unify palette, restore button tints, remove combat log`；2026-12-26 回填，原误写为「已实施未提交」）。2026-09-25 两案全落地 + 实施勘误 2 条见 §6；实施时 EditMode 664/663/1 绿（Play 目检未在计划内回写；配色后续演进以 `docs/ColorPalette.md` 与 `1941c930` 调色板统一规范为准）
 - 范围: GameColorPalette 新增槽位 / PaletteTint 枚举追加 / 3 个 prefab 换绑 / 2 处代码读点
 - 前置调查: 2026-09-25 会话(palette 链路、PaletteTint 槽位分布、EmptyCardSpace 烘焙约定均已逐一验证)
 

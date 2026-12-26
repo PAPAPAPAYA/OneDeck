@@ -3,7 +3,7 @@
 Date: 2026-08-25
 Revised: 2026-08-25 (review pass 1 — self-exclusion moved from CollectCards to the
 aggregating sites, test-2 expectation corrected, stale line-ending note dropped)
-Status: Design only — not implemented (user to approve before coding)
+Status: Implemented (reconciled 2026-12-26; previously read "Design only — not implemented"). The self-exclusion / recursion guard lives in `Assets/Scripts/Effects/AttackResolverSource.cs` (self excluded at the aggregating sites) and is covered by `AttackResolverSourceTests`.
 Scope: `AttackResolverSource` (phase-3 常态结算 resolver) infinite-recursion crash. Card
 logic/effects, display pipeline, and other phase-3 mechanisms are untouched.
 Supersedes: nothing. Follow-up to the phase-3 implementation review (attack-attribute 期 3).

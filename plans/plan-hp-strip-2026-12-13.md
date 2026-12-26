@@ -1,5 +1,7 @@
 # Cross-Page HP Strip — World Topo Sheet as the HP Bar (Implementation Plan)
 
+> **Status**: Implemented across Stages 1–3 (Stage 1 `c717f0cb`, Play-verified 2026-12-13; Stage 2 and Stage 3 cleanup landed; Task 7 parent checkbox reconciled 2026-12-26). The legacy `CombatHPBarPresenter` and `HPBarRoot` canvas bar are deleted.
+
 > **For agentic workers:** implement stage by stage; steps use checkbox (`- [ ]`) syntax for tracking. One step-gate report after each STAGE — stop and wait for the user's Play confirmation before the next stage.
 
 **Goal:** make the world topo sheet BE the HP bar across the three pages. The shop page is the full player bar (gray), the selection page is the full enemy bar (red), and the selection-to-combat transition pushes the enemy bar up to the opening share. Contour lines stay visible on top of everything the strip draws. The canvas compare bar (`CombatHPBarPresenter`) is retired.
@@ -102,7 +104,7 @@ Delivers the whole choreography with the HP-driven boundary. Ghost / flash / pul
 
 - [x] **Task 6: Docs** — `docs/RenderLayering.md` (ladder: strip -2 / Global -1 / cards 0 / phase canvases +1), `docs/PhaseTransition.md` (new "Cross-page HP strip" section, stale compare-bar clauses updated), `docs/RegressionChecklist.md` (row 177; rows 52 / 53 / 142 / 143 annotated).
 
-- [ ] **Task 7: Gates**
+- [x] **Task 7: Gates**
   - [x] Offline `dotnet build` (temporary csproj copies): 0 errors, 25 pre-existing warnings, all new symbols present in the DLLs.
   - [x] Editor compile landed (DLL newer than every source); targeted `run_tests` (`HpStripMathTests`, total 15, 15 passed) and the full EditMode suite: 980 = 979 passed / 0 failed / 1 skipped (+15 against the pre-change count; the skip is the pre-existing `[Ignore]`).
   - [x] Commit after the user's Play check — Play passed (user, 2026-12-13); committed `c717f0cb` and pushed to `origin/main` the same day.

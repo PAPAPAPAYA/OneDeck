@@ -1,5 +1,7 @@
 # Popup Deck Centering — Implementation Plan
 
+**Status: ARCHIVED — NOT DOING (user decision 2026-12-26).** This proposal will not be implemented: the `enablePopupDeckCentering` flag and rigid-block popup centering were never built and are intentionally dropped. Kept in `plans/` as a closed historical record; the open decisions in §7 are void.
+
 ## 1. Overview
 
 ### 1.1 Goal

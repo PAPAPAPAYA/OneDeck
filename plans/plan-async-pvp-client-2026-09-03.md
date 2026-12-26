@@ -2,7 +2,7 @@
 
 日期：2026-09-03
 上游：服务器端已上线（`server/onedeck-api/`，ECS `8.153.150.197`，Express + better-sqlite3，pm2 托管 + Nginx 反代，端到端验证通过）；本文件只做 Unity 客户端
-状态：**待实施**
+状态：**代码批 S0 / A / B / C / D / E / G 全部已实施并投入生产**（客户端 `Assets/Scripts/Net/` 层在产线运行，ECS 生产服 `8.153.150.197` 已上线并持续迭代；2026-12-26 回填状态行，原误写为「待实施」）。剩余仅为 §6 批 F 的人工联调收尾核对项（Play Mode 双端互见人工验证记录、本地全流程联调核对、§5 服务器低危两项跟进），详见 §6。
 审核：2026-09-04 补数据模型增补（新增 §0.1，§2.5-2.8 相应扩充，批次表加 S0）、勘误 §5 的 .gitignore 声明、扩写 §3 开关面板（本地/云端环境 + 分项上传开关）
 ## 0. 服务器端既成事实
 
@@ -191,4 +191,4 @@ DATA_DIR=data node server.js        # Git Bash；PowerShell: $env:DATA_DIR="data
 | D | ✅ 完成并验证（2026-09-04） | `RunRecorder`：run_start（ResetRun/场景启动，先恢复未完结 journal）/ shop_visit（ShopManager 四埋点：OnShopEnter/OnPayday 金币两时点、OnCardOffered 区分功能板、OnCardBought、OnReroll；PhaseManager 离店时 CloseShopVisit 收 goldExit）/ combat_end（rounds 用 Result 屏口径，perCard 取 CombatPerCardStatsTracker 的 Player 侧行）/ run_end（defeat/victory 判定即 CloseRun，finalDeck 取 playerDeckRef）。`current_run.jsonl` 逐快照追加，恢复时坏尾行跳过、未完结补 abandoned 上传。EditMode：`RunRecorderTests` 4/4 |
 | E | ✅ 完成并验证（2026-09-04） | `CardCatalogUploader`：场景启动检查版本漂移 → 遍历 shopPoolRef + additionalCardPrefabs（cardTypeID 去重），name=GetDisplayName、tags=myTags∪reservedTag、rarity=枚举名、cost=GetCardPrice（开局即基价）→ 入发件箱，成功入队后记录版本文件。PhaseManager.OnEnable 触发 |
 | G（零战斗剔除） | ✅ 完成并验证（2026-09-05） | **A. run 记录门禁**：`RunRecorder.RecoverUnfinishedRun`/`UploadCurrent` 在 `combats` 为空时不上传（journal 照常落盘/清理，恢复语义不变）；`/api/runs` 零战斗跳过入库、返回 ok 让 outbox 丢弃。**B. 商店统计门禁**：`ShopStatsManager` 改 per-visit 暂存（Record* 只写暂存），`PhaseManager.ExitingShopPhase` 先 `CommitStagedVisit()` 再 `UploadIfDirty()`；`totalShopVisits`/`totalRerolls`/session 桶全部随提交生效。新增 `ShopStatsManager.OverrideDirectoryForTests` + 惰性初始化（**踩坑**：EditMode `AddComponent` 不触发 Awake，Awake 只留 `Me` 赋值 + 预初始化）。存量库清理 SQL（可选）：先删 `run_shop_visits` 再删 `runs` 中 `NOT EXISTS run_combats` 的行。EditMode：`RunRecorderTests` 6/6 + `ShopStatsManagerTests` 4/4；全量回归 473 中 472 过 / 1 既有跳过 |
-| F | ⬜ 未开始（需人工联调） | 全部代码批已完成。剩余：Play Mode 双端互见验证、本地起服全流程联调（方案 §3.2）、测试数据清理、部署 S0 到 ECS、AGENTS.md 收尾更新 |
+| F | 🟡 代码批全部完成，仅剩人工联调收尾核对（2026-12-26 校正） | 全部代码批已完成。ECS 生产部署已完成（生产服已在 `8.153.150.197` 上线运行并承载后续 meta/匹配/无限门禁功能，见首段）。剩余人工收尾核对项：Play Mode 双端互见人工验证记录、本地起服全流程联调（方案 §3.2）核对、测试数据清理核对、AGENTS.md 收尾核对 |

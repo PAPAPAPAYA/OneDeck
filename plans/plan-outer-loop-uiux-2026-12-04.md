@@ -1,7 +1,13 @@
 # Plan: Outer Loop UI/UX v2 - Push-Up / Push-Down Page Flow (2026-12-04)
 
-> Status: implementation NOT started (design + interaction demo only). Step-gated: each step reports
-> and waits for confirmation before the next (roadmap-step-gate-protocol).
+> Status: IMPLEMENTED IN MAIN (reconciled 2026-12-26; header previously read "implementation NOT started").
+> P0, A-D, E1/E2a/E2b/E4/E5/E6 and F landed in production (F shipped as PauseMenu + world-space compendium:
+> `PauseMenuTests`/`GamePauseTests`/`PauseGateTests`/`CompendiumTests`, commits 4fe5b217 and 66ac18a3);
+> terminal-Result-to-settle routing and settle shelf/chip refresh are also live
+> (`PhaseManager.ShouldDeferResetToSettleMode`, `ShopManager.RebuildShelfAfterSettle`, `ShopChrome.Refresh`).
+> Abandon-run landed via `plans/plan-abandon-run-2026-12-18.md`. Remaining follow-ups live in §6 Open Items
+> (mixer volume #2, 图鉴 UI pass #3, portrait #4, Miro sync #6, graduation baseline #7, shelved #11). The step
+> log below is the historical per-slice record from implementation time.
 > Design source of truth: `docs/OuterLoop_Design_Of_Record.md` - this plan IMPLEMENTS it and does not
 > restate its numbers (pack rule §4, gold §5, progression §6, curves §7, meta roster §8, state §12).
 > Interaction prototype: `docs/demo/OuterLoopSettleDemo.html` (2026-12-13 settled; its numbers are
@@ -491,7 +497,7 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
   - Evidence: `ShopSettleModeTests` 8 (labels / pack depth / counter+LV / XP bar / panel width) +
     `MetaSettleSessionTests` 8 (zero-grant session); targeted 36/36; full EditMode
     **1079 = 1078 passed / 0 failed / 1 skipped**. Play walk still pending (flag stays OFF).
-- E3 TODO: terminal Result button routes into the mode; S4 chips recompute twice per settle visit.
+- E3 DONE (reconciled 2026-12-26; historical log said TODO): terminal Result run-end routes into the settle mode (`PhaseManager.ShouldDeferResetToSettleMode`), and settle shelf / S4 chip refresh runs via `ShopManager.RebuildShelfAfterSettle` and `ShopChrome.Refresh` (exit refresh covered by `SettleExitShopRefreshTests`).
 - E4 DONE 2026-12-13 (the four dead roster tiers are wired):
   - Amounts are now config data: `MetaConfigSO.hpPerTier` (2) / `fundsPerTier` (2) / `incomePerTier` (1)
     / `xpPerTierBonus` (0.5, read by `MetaRollService.RunXp`; the 升级 face copy reads all four).

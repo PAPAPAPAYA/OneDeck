@@ -1,7 +1,7 @@
 # Plan: Hover tooltip card-reference block — curse axis (JU_ON 诅咒) (2026-11-25)
 
 - **Date**: 2026-11-25
-- **Status**: IMPLEMENTED, tests green, uncommitted (2026-11-25 ~23:00 +08:00). Targeted `CardRefTooltipBlocksTests` 21/21 and full suite 787 = 786 passed / 0 failed / 1 pre-existing skip, both on a fresh assembly. Play verification per section 6 checklist, then commit.
+- **Status**: IMPLEMENTED AND COMMITTED as `0527b117` ("feat(tooltip): curse axis of the hover-tooltip card-reference block (JU_ON 诅咒)", 2026-11-25; status reconciled 2026-12-26, previously said "uncommitted"). Recorded at implementation time (2026-11-25 ~23:00 +08:00): targeted `CardRefTooltipBlocksTests` 21/21 and full suite 787 = 786 passed / 0 failed / 1 pre-existing skip, both on a fresh assembly.
 - **Request (user, 2026-11-25 evening)**: the curse token gets the same hover-tooltip card-reference block as the believer token. Proposal presented with one decision point; user picked option A and said 修改代码.
 
 ## 1. Correction recorded (proposal vs reality)
