@@ -11,20 +11,43 @@ public class GraveRobberEffect : EffectScript
 {
 	[Tooltip("ReviveEffect configured for enemy-side max-attack revive (same child GO)")]
 	public ReviveEffect reviveEngine;
+	[Tooltip("AttackEffect on the same child GO that follows this effect in the container chain")]
+	public AttackEffect attackEffect;
 
 	public void ReviveStrongestEnemyAndSnapshot()
 	{
-		if (reviveEngine == null || myCardScript == null) return;
-		reviveEngine.ReviveTheirCards(1);
+		if (myCardScript == null || combatManager == null) return;
+		ResolveReviveEngine()?.ReviveTheirCards(1);
 
-		var revived = combatManager != null ? combatManager.lastCardRevived : null;
-		if (revived == null) return;
-		if (revived.myStatusRef == myCardScript.myStatusRef) return; // defensive: only enemy sources
-		myCardScript.attackSnapshotValue = revived.GetAttack();
-		// The snapshot REPLACES the card's attack identity — pre-snapshot buffs must not
-		// survive as attackGrowth residue, or enhancedOnly / onlyEnhanced pools would still
-		// count this card as "enhanced" after the hold masks everything.
-		myCardScript.attackGrowth = 0;
-		myCardScript.attackModThisRound = 0;
+		var revived = combatManager.lastCardRevived;
+		if (revived != null
+			&& revived.gameObject != myCard
+			&& revived.myStatusRef != null
+			&& revived.myStatusRef != myCardScript.myStatusRef)
+		{
+			myCardScript.attackSnapshotValue = revived.GetAttack();
+			// The snapshot REPLACES the card's attack identity — pre-snapshot buffs must not
+			// survive as attackGrowth residue, or enhancedOnly / onlyEnhanced pools would still
+			// count this card as "enhanced" after the hold masks everything.
+			myCardScript.attackGrowth = 0;
+			myCardScript.attackModThisRound = 0;
+			return;
+		}
+
+		ResolveAttackEffect()?.ForceDrySwingOnce();
+	}
+
+	private ReviveEffect ResolveReviveEngine()
+	{
+		if (reviveEngine != null) return reviveEngine;
+		var local = GetComponent<ReviveEffect>();
+		return local != null ? local : myCardScript.GetComponentInChildren<ReviveEffect>(true);
+	}
+
+	private AttackEffect ResolveAttackEffect()
+	{
+		if (attackEffect != null) return attackEffect;
+		var local = GetComponent<AttackEffect>();
+		return local != null ? local : myCardScript.GetComponentInChildren<AttackEffect>(true);
 	}
 }

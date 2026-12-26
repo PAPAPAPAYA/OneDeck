@@ -1289,68 +1289,38 @@ def shuffle_round_40(state, rng):
 
 
 def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
-					  times=None):
+					  times=None, force_dry_swing=False):
 	"""Unified attack resolution (mirrors the single-entry idea of Unity
 	AttackResolverSource).
 
 	terms: list of ('self_atk',) | ('fixed', n); default [('self_atk',)].
-	times: number of hits; default attacker.attack_times.
-	N hits apply as ONE resolution with a single reaction window (xN rule).
+	times: number of segments; default attacker.attack_times.
+	force_dry_swing: GRAVE_ROBBER miss — swing exactly ONE dry-swing segment
+	even when total_per_hit > 0 (user ruling 2026-12-26, plan
+	plans/plan-zero-attack-dry-swing-2026-09-14.md).
 
-	Engine parity (2026-12-06 fidelity fix): when the card's attack
-	attribute (sum of self_atk terms, i.e. Unity GetAttack()) is <= 0 the
-	whole action no-ops with no HP change and NO attack events — mirroring
-	the AttackEffect.AttackTimes / AttackSelfTimes entry guards. The sim
-	previously dealt negative totals as target healing (a weakened ATK 0
-	card attacking at -1 healed the enemy).
+	2026-12-26 dry-swing ruling (mirrors AttackEffect.AttackTimes): only
+	exiled or times <= 0 (without force_dry_swing) no-ops. A segment whose
+	ComputeTotalDamage() (total_per_hit) is <= 0 dry-swings: 0 damage (never
+	heals on negative totals), no blood-pact conversion, still raises the
+	'attack' event with total=0, actual=0 and captures its dry-swing Attack
+	request in Unity. total_per_hit is recomputed per segment because attack
+	reactions in segment N can change the attack read in segment N+1.
 	"""
 	if attacker.exiled:
 		return 0
-	if times is None:
-		times = attacker.attack_times
 	if terms is None:
 		terms = [('self_atk',)]
-	total_per_hit = 0
-	card_atk_total = 0  # attack-attribute component only (engine GetAttack())
 	for term in terms:
-		if term[0] == 'self_atk':
-			# read live: a rule-defined attack (CURSE_EATER / GRAVE_GIANT /
-			# MIMIC_BLADE / REANIMATOR) resolves at the attack, whatever
-			# made it attack (attack_now_40, backlog A6)
-			atk = attack_now_40(state, attacker)
-			# RELIC_GRAVE_LORD (R): graveyard creatures atk +1 aura
-			# (CardScript.GetGraveCreatureAttackAura). GetAttack() adds it on
-			# the plain and resolver branches only — a snapshot hold
-			# (GRAVE_ROBBER) returns the held value as is.
-			if (attacker.is_creature and attacker.attack_snapshot is None
-					and attacker in state.deck
-					and is_in_graveyard_40(state, attacker)):
-				atk += state.passive_flags.get('grave_lord', {}).get(
-					attacker.owner, 0)
-			if attacker.cid == CURSE_TOKEN_CID:
-				# RELIC_GRAVE_CURSE (R): enemy curse atk = passive owner's
-				# graveyard card count (set-override).
-				for side in ('A', 'B'):
-					if side != attacker.owner and \
-							state.passive_flags.get('grave_curse', {}).get(side):
-						atk = sum(1 for c in graveyard_cards(state)
-								  if c.owner == side)
-						break
-			total_per_hit += atk
-			card_atk_total += atk
-		elif term[0] == 'fixed':
-			total_per_hit += term[1]
-		else:
+		if term[0] not in ('self_atk', 'fixed'):
 			state._trip(f'unknown attack term {term!r}')
 			return 0
-	# Engine parity (AttackEffect.AttackTimes / AttackSelfTimes, 2026-12-06
-	# fidelity fix): the whole attack action no-ops when the card's attack
-	# attribute is <= 0 — no HP change and NO attack events fire. Gate on
-	# the self_atk component only: fixed addends must not rescue a card
-	# whose Unity GetAttack() is <= 0.
-	if card_atk_total <= 0:
+	if times is None:
+		times = attacker.attack_times
+	if force_dry_swing:
+		times = 1
+	if times <= 0:
 		return 0
-	total = 0
 	target = target_state_owner or opp(attacker.owner)
 	# A18 (AttackSelfTimes): the attacker's own owner is the target for
 	# self-attacks (JU_ON curse, fatigue token); the payload marks them so
@@ -1359,39 +1329,68 @@ def resolve_attack_40(state, attacker, target_state_owner=None, terms=None,
 		target_state_owner == attacker.owner
 	blood_pact = state.passive_flags.get('blood_pact', {}).get(
 		attacker.owner, 0)
-	for segment in range(times):
-		# actual = HP the victim loses in this segment (backlog A4): 0 for a
-		# blood-pact conversion (no DecreaseTheirHp call, so Unity never
-		# reaches RecordDamage) and for the part of a hit past 0 HP.
+	segments = times
+	total = 0
+	for segment in range(segments):
+		total_per_hit = 0
+		for term in terms:
+			if term[0] == 'self_atk':
+				# read live: a rule-defined attack (CURSE_EATER / GRAVE_GIANT /
+				# MIMIC_BLADE / REANIMATOR) resolves at the attack, whatever
+				# made it attack (attack_now_40, backlog A6)
+				atk = attack_now_40(state, attacker)
+				# RELIC_GRAVE_LORD (R): graveyard creatures atk +1 aura
+				# (CardScript.GetGraveCreatureAttackAura). GetAttack() adds it on
+				# the plain and resolver branches only — a snapshot hold
+				# (GRAVE_ROBBER) returns the held value as is.
+				if (attacker.is_creature and attacker.attack_snapshot is None
+						and attacker in state.deck
+						and is_in_graveyard_40(state, attacker)):
+					atk += state.passive_flags.get('grave_lord', {}).get(
+						attacker.owner, 0)
+				if attacker.cid == CURSE_TOKEN_CID:
+					# RELIC_GRAVE_CURSE (R): enemy curse atk = passive owner's
+					# graveyard card count (set-override).
+					for side in ('A', 'B'):
+						if side != attacker.owner and \
+								state.passive_flags.get('grave_curse', {}).get(side):
+							atk = sum(1 for c in graveyard_cards(state)
+									  if c.owner == side)
+							break
+				total_per_hit += atk
+			elif term[0] == 'fixed':
+				total_per_hit += term[1]
+		is_dry_swing = force_dry_swing or total_per_hit <= 0
 		actual = 0
-		if blood_pact and not is_self:
-			# RELIC_BLOOD_PACT (R): attacks deal no damage; each segment
-			# enhances the attacker's enemy curse by the same amount.
-			# Self-damage is excluded: AttackSelfTimes calls DecreaseMyHp
-			# directly, so BloodPactConvertsDamage never sees it (A18).
-			verb_enhance_enemy_curse(state, attacker, total_per_hit)
-		else:
-			if state.hp.get(target) is not None:
-				# HPAlterEffect.ProcessDamage: clamp at 0; the HP actually
-				# lost is what the per-card stats record. The damage events
-				# still carry the nominal amount.
-				before = state.hp[target]
-				state.hp[target] = max(0, before - total_per_hit)
-				actual = before - state.hp[target]
+		if not is_dry_swing:
+			if blood_pact and not is_self:
+				# RELIC_BLOOD_PACT (R): attacks deal no damage; each segment
+				# enhances the attacker's enemy curse by the same amount.
+				# Self-damage is excluded: AttackSelfTimes calls DecreaseMyHp
+				# directly, so BloodPactConvertsDamage never sees it (A18).
+				verb_enhance_enemy_curse(state, attacker, total_per_hit)
 			else:
-				actual = total_per_hit  # no-HP runs keep the nominal ledger
-			state.damage_dealt[target] += actual
-		total += total_per_hit
+				if state.hp.get(target) is not None:
+					# HPAlterEffect.ProcessDamage: clamp at 0; the HP actually
+					# lost is what the per-card stats record. The damage events
+					# still carry the nominal amount.
+					before = state.hp[target]
+					state.hp[target] = max(0, before - total_per_hit)
+					actual = before - state.hp[target]
+				else:
+					actual = total_per_hit  # no-HP runs keep the nominal ledger
+				state.damage_dealt[target] += actual
+			total += total_per_hit
 		# 2026-09-05 ruling: attack events fire PER SEGMENT (攻击xN -> N
-		# reaction windows), not once per resolution.
+		# reaction windows), and 2026-12-26 dry-swing ruling: dry-swing
+		# segments raise the same attack events with total=0, actual=0.
 		state.bus.fire('attack', {'attacker': attacker,
 								  'target_owner': target,
-								  'total': total_per_hit,
+								  'total': 0 if is_dry_swing else total_per_hit,
 								  'actual': actual,
 								  'self': is_self,
-								  'segment': segment + 1, 'segments': times})
+								  'segment': segment + 1, 'segments': segments})
 	return total
-
 
 def check_invariants_40(state):
 	"""Return a list of zone-invariant violations (empty list = healthy)."""
@@ -2252,7 +2251,7 @@ def selftest_verbs_40():
 	sb = GameState40(hp_max=25)
 	setup_start_card_40(sb, Card40('START', 'N', is_start=True))
 	ju_sb = build_card40(CURSE_TOKEN_CID, 'A')
-	ju_sb.enhance_total = 3  # atk 0 would no-op the whole attack
+	ju_sb.enhance_total = 3  # self-attack converts to no HP loss via DecreaseMyHp path (not blood-pact enhanced)
 	add_alive_40(sb, ju_sb, position='top')
 	register_card_triggers_40(sb, ju_sb)
 	sb.passive_flags['blood_pact'] = {'A': 1, 'B': 0}
@@ -2284,7 +2283,7 @@ def selftest_verbs_40():
 	sd = GameState40(hp_max=25)
 	setup_start_card_40(sd, Card40('START', 'N', is_start=True))
 	ju_sd = build_card40(CURSE_TOKEN_CID, 'A')
-	ju_sd.enhance_total = 1  # atk 0 would no-op the attack (no event at all)
+	ju_sd.enhance_total = 1  # give 1 attack (0 attack would still dry-swing and raise attack events since 2026-12-26)
 	add_alive_40(sd, ju_sd, position='top')
 	hive_sd = add_alive_40(sd, build_card40('RELIC_HIVE', 'A'),
 						   position='top')
@@ -3584,7 +3583,14 @@ def _grave_robber_reveal(state, card):
 		# (so awaken buffs are part of the hold), then the hold masks the
 		# card from every later grant.
 		verb_hold_attack_40(state, card, attack_now_40(state, target))
-	verb_attack(state, card)
+		verb_attack(state, card)
+	else:
+		# Miss ruling (2026-12-26): GRAVE_ROBBER still swings once as a forced
+		# dry swing (exactly 1 segment, 0 HP loss, no snapshot, no leak into
+		# later attacks). Call resolve_attack_40 directly, not verb_attack,
+		# so the miss does not swing twice (GraveRobberEffect.ForceDrySwingOnce
+		# is consumed by the container's single follow-up Attack()).
+		resolve_attack_40(state, card, force_dry_swing=True)
 
 
 _handler40('GRAVE_ROBBER', on_revealed=_grave_robber_reveal)

@@ -22,9 +22,15 @@ class Sim4Step5Tests(unittest.TestCase):
 			sum(card['containers_by_event'].values())
 			for _cid, card in pool_rows
 		]
-		self.assertEqual(sum(container_counts), 156)
+		# 2026-12-26 dry-swing cleanup: removed the dead 0-ATK attack container on
+		# RIFT_ACOLYTE and SACRIFICIAL_SPIRIT (3 -> 2 containers each, sum 162 -> 160).
+		self.assertEqual(sum(container_counts), 160)
 		self.assertEqual(sorted(container_counts),
-						 sorted([0] * 18 + [1] * 39 + [2] * 48 + [3] * 7))
+						 sorted([0] * 18 + [1] * 36 + [2] * 50 + [3] * 8))
+		self.assertEqual(sim.CARD_POOL_40['RIFT_ACOLYTE']['containers_by_event'],
+						 {'OnMeRevealed': 1, 'OnMeRevived': 1})
+		self.assertEqual(sim.CARD_POOL_40['SACRIFICIAL_SPIRIT']['containers_by_event'],
+						 {'OnMeRevealed': 2})
 		self.assertEqual(sum(1 for n in container_counts if n > 0), 94)
 		self.assertEqual(sim.CARD_POOL_40['DOOM_HERALD']
 						 ['containers_by_event'], {'OnMeRevealed': 3})
@@ -214,6 +220,126 @@ class Sim4Step5Tests(unittest.TestCase):
 				self.assertEqual(
 					row['enhRec'],
 					sum(v for _r, v in row['rounds']['enhRec']))
+
+
+	def test_zero_attack_dry_swing_raises_events_without_hp_or_damage(self):
+		state = sim.setup_combat_40(
+			[sim.build_card40('TWIN_STRIKER', 'A')], [], hp_max=50)
+		stats = sim.CombatStats(state)
+		card = next(c for c in state.deck if c.cid == 'TWIN_STRIKER')
+		card.printed_atk = 0
+		card.enhance_total = 0
+		card.atk_mod_round = 0
+		payloads = []
+		state.bus.subscribe('attack', payloads.append)
+
+		self.assertEqual(sim.resolve_attack_40(state, card, times=1), 0)
+		self.assertEqual(state.hp['B'], 50)
+		self.assertEqual(state.hp['A'], 50)
+		self.assertEqual(len(payloads), 1)
+		self.assertEqual((payloads[0]['total'], payloads[0]['actual']), (0, 0))
+		self.assertFalse(payloads[0]['self'])
+		self.assertEqual(stats.attack_events, 1)
+		self.assertEqual(stats.dropped_nogate, 1)
+		self.assertEqual(stats.dropped_bloodpact, 0)
+		self.assertEqual(sum(stats.dmg.values()), 0)
+		self.assertEqual(stats.attacks_by.get((card.cid, 'A'), (0, 0)), (0, 0))
+
+	def test_negative_total_dry_swing_never_heals_target(self):
+		state = sim.setup_combat_40(
+			[sim.build_card40('TWIN_STRIKER', 'A')], [], hp_max=50)
+		card = next(c for c in state.deck if c.cid == 'TWIN_STRIKER')
+		card.printed_atk = 0
+		state.hp['B'] = 42
+		payloads = []
+		state.bus.subscribe('attack', payloads.append)
+
+		ret = sim.resolve_attack_40(state, card, times=1, terms=[('fixed', -3)])
+		self.assertEqual(ret, 0)
+		self.assertEqual(state.hp['B'], 42)
+		self.assertEqual(state.damage_dealt['B'], 0)
+		self.assertEqual(len(payloads), 1)
+		self.assertEqual((payloads[0]['total'], payloads[0]['actual']), (0, 0))
+
+	def test_dry_swing_skips_blood_pact_and_times_zero_noops(self):
+		state = sim.setup_combat_40(
+			[sim.build_card40('TWIN_STRIKER', 'A')], [], hp_max=50)
+		stats = sim.CombatStats(state)
+		card = next(c for c in state.deck if c.cid == 'TWIN_STRIKER')
+		card.printed_atk = 0
+		state.passive_flags['blood_pact'] = {'A': 1, 'B': 0}
+		payloads = []
+		state.bus.subscribe('attack', payloads.append)
+
+		self.assertEqual(sim.resolve_attack_40(state, card, times=3), 0)
+		self.assertEqual(state.hp['B'], 50)
+		self.assertEqual(len(payloads), 3)
+		self.assertEqual([p['segment'] for p in payloads], [1, 2, 3])
+		self.assertTrue(all(p['total'] == 0 and p['actual'] == 0 for p in payloads))
+		self.assertEqual(stats.attack_events, 3)
+		self.assertEqual(stats.dropped_nogate, 3)
+		self.assertEqual(stats.dropped_bloodpact, 0)
+		self.assertFalse(stats.enh_giv_by)
+		self.assertFalse([c for c in state.deck
+						  if c.cid == sim.CURSE_TOKEN_CID and c.owner == 'B'])
+
+		payloads.clear()
+		self.assertEqual(sim.resolve_attack_40(state, card, times=0), 0)
+		self.assertEqual(sim.resolve_attack_40(state, card, times=-2), 0)
+		self.assertEqual(len(payloads), 0)
+
+	def test_force_dry_swing_one_segment_even_with_positive_attack(self):
+		state = sim.setup_combat_40(
+			[sim.build_card40('TWIN_STRIKER', 'A')], [], hp_max=50)
+		stats = sim.CombatStats(state)
+		card = next(c for c in state.deck if c.cid == 'TWIN_STRIKER')
+		card.printed_atk = 6
+		state.passive_flags['blood_pact'] = {'A': 1, 'B': 0}
+		payloads = []
+		state.bus.subscribe('attack', payloads.append)
+
+		self.assertEqual(
+			sim.resolve_attack_40(state, card, times=3, force_dry_swing=True), 0)
+		self.assertEqual(state.hp['B'], 50)
+		self.assertEqual(len(payloads), 1)
+		self.assertEqual((payloads[0]['total'], payloads[0]['segments']), (0, 1))
+		self.assertEqual(stats.attack_events, 1)
+		self.assertEqual(stats.dropped_nogate, 1)
+		self.assertEqual(stats.dropped_bloodpact, 0)
+
+		# Next attack is not tainted by the one-shot force flag and blood pact still works for >0 hits.
+		state.passive_flags['blood_pact'] = {'A': 0, 'B': 0}
+		self.assertEqual(sim.resolve_attack_40(state, card, times=3), 18)
+		self.assertEqual(state.hp['B'], 32)
+
+	def test_grave_robber_miss_and_hit_paths_via_reveal(self):
+		# Miss: enemy grave empty -> forced single dry swing even when robber has attackGrowth.
+		miss = sim.setup_combat_40(
+			[sim.build_card40('GRAVE_ROBBER', 'A')], [], hp_max=50)
+		miss_stats = sim.CombatStats(miss)
+		robber = next(c for c in miss.deck if c.cid == 'GRAVE_ROBBER')
+		robber.enhance_total = 4
+		sim.reveal_top_40(miss)
+		self.assertEqual(miss.hp['B'], 50)
+		self.assertIsNone(robber.attack_snapshot)
+		self.assertEqual(miss_stats.attack_events, 1)
+		self.assertEqual(miss_stats.dropped_nogate, 1)
+		self.assertEqual(sum(miss_stats.dmg.values()), 0)
+
+		# Hit: enemy grave has a creature -> snapshot its live attack and swing normally.
+		hit = sim.setup_combat_40(
+			[sim.build_card40('GRAVE_ROBBER', 'A')], [], hp_max=50)
+		hit_stats = sim.CombatStats(hit)
+		robber_h = next(c for c in hit.deck if c.cid == 'GRAVE_ROBBER')
+		enemy_body = sim.build_card40('TWIN_STRIKER', 'B')
+		enemy_body.printed_atk = 5
+		hit.deck.insert(0, enemy_body)
+		hit.start_card_index += 1
+		sim.reveal_top_40(hit)
+		self.assertEqual(robber_h.attack_snapshot, 5)
+		self.assertFalse(sim.is_in_graveyard_40(hit, enemy_body))
+		self.assertEqual(hit.hp['B'], 45)
+		self.assertEqual(sum(hit_stats.dmg.values()), 5)
 
 
 if __name__ == '__main__':

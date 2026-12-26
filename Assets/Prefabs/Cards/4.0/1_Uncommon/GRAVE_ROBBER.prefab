@@ -94,6 +94,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GraveRobberEffect
   reviveEngine: {fileID: 8932295581785941937}
+  attackEffect: {fileID: 8821034570123456789}
 --- !u!114 &8932295581785941937
 MonoBehaviour:
   m_ObjectHideFlags: 0

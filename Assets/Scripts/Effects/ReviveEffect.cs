@@ -144,6 +144,7 @@ public class ReviveEffect : EffectScript
 
 	private void ReviveChosenCards(List<GameObject> cardsToRevive, int amount)
 	{
+		if (combatManager != null) combatManager.lastCardRevived = null;
 		if (OncePerRoundSpent())
 		{
 			TestManager.Log("[ReviveEffect] oncePerRound gate spent, revive fizzles for " + (myCard != null ? myCard.name : "?"));

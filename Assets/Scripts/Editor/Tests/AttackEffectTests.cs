@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Reflection;
 using DefaultNamespace;
 using DefaultNamespace.SOScripts;
@@ -61,18 +62,25 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void Attack_ZeroAttackDealsNoDamageAndNoAnimation()
+	public void Attack_ZeroAttackDrySwingsCapturesAttackRequestAndKeepsHp()
 	{
 		var card = CreateCard(true, "Attacker");
 		var atk = CreateEffect<AttackEffect>(card);
+		int dmgEvents = 0;
+		RegisterDamageEventListeners(() => dmgEvents++);
 
 		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
 		atk.Attack();
-
-		var recorder = EffectChainManager.currentEffectRecorder.GetComponent<EffectRecorder>();
-		Assert.AreEqual(0, recorder.animationRequests.Count, "0 attack resolves nothing");
-		Assert.AreEqual(100, EnemyStatus.hp, "No damage with 0 attack");
+		var requests = CollectAttackRequests();
 		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(100, EnemyStatus.hp, "Dry swing deals no damage to enemy");
+		Assert.AreEqual(100, OwnerStatus.hp, "Dry swing deals no damage to owner");
+		Assert.AreEqual(0, dmgEvents, "Dry swing raises no damage events");
+		Assert.AreEqual(1, requests.Count, "0-attack Attack captures 1 dry-swing Attack request for presentation parity");
+		Assert.AreEqual(card, requests[0].attackerCard, "Dry swing request carries the attacking card");
+		Assert.IsTrue(requests[0].isAttackingEnemy, "Owner attacker dry swing points at enemy");
+		Assert.IsNull(requests[0].onHit, "Dry swing request has no HP-commit callback");
 	}
 
 	[Test]
@@ -155,19 +163,34 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void Attack_ZeroAttackDoesNotRaiseAttackEvent()
+	public void Attack_ZeroAttackRaisesAttackEventsPerOwnerSide()
 	{
 		var card = CreateCard(true, "Attacker");
 		var atk = CreateEffect<AttackEffect>(card);
-
-		int attackCount = 0;
-		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackCount++);
+		int ownerAny = 0;
+		int ownerFriendly = 0;
+		int enemyAny = 0;
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => ownerAny++);
+		RegisterEventCallback(GameEventStorage.onAnyFriendlyCardAttacked, () => ownerFriendly++);
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => enemyAny++, EnemyStatus);
 
 		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
 		atk.Attack();
 		EffectChainManager.Me.CloseOpenedChain();
 
-		Assert.AreEqual(0, attackCount, "No attack action when there is nothing to resolve");
+		Assert.AreEqual(1, ownerAny, "0-attack owner dry swing raises onAnyCardAttacked on owner side");
+		Assert.AreEqual(1, ownerFriendly, "0-attack owner dry swing raises onAnyFriendlyCardAttacked on owner side");
+		Assert.AreEqual(0, enemyAny, "0-attack owner dry swing does not reach enemy-side listeners");
+		Assert.AreSame(card.GetComponent<CardScript>(), CombatManager.lastCardAttacked, "lastCardAttacked updates on dry swing");
+
+		var enemyCard = CreateCard(false, "EnemyAttacker");
+		var enemyAtk = CreateEffect<AttackEffect>(enemyCard);
+		EffectChainManager.MakeANewEffectRecorder(enemyCard, enemyAtk.gameObject);
+		enemyAtk.Attack();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(1, ownerAny, "Enemy dry swing does not reach owner-side listeners");
+		Assert.AreEqual(1, enemyAny, "0-attack enemy dry swing raises onAnyCardAttacked on enemy side");
 	}
 
 	[Test]
@@ -187,19 +210,34 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void AttackSelf_ZeroAttackDoesNothing()
+	public void AttackSelf_ZeroAttackDrySwingsAndRaisesFriendlyAttackEvents()
 	{
 		var card = CreateCard(true, "SelfAttacker");
 		var atk = CreateEffect<AttackEffect>(card);
+		OwnerStatus.shield = 5;
+		int anyCount = 0;
 		int friendlyCount = 0;
+		int enemyFriendlyCount = 0;
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => anyCount++);
 		RegisterEventCallback(GameEventStorage.onAnyFriendlyCardAttacked, () => friendlyCount++);
+		RegisterEventCallback(GameEventStorage.onAnyFriendlyCardAttacked, () => enemyFriendlyCount++, EnemyStatus);
+		int dmgEvents = 0;
+		RegisterDamageEventListeners(() => dmgEvents++);
 
 		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
 		atk.AttackSelf();
+		var requests = CollectAttackRequests();
 		EffectChainManager.Me.CloseOpenedChain();
 
-		Assert.AreEqual(100, OwnerStatus.hp, "No self damage with 0 attack");
-		Assert.AreEqual(0, friendlyCount, "No attack action when there is nothing to resolve");
+		Assert.AreEqual(100, OwnerStatus.hp, "0-attack self dry swing loses no HP");
+		Assert.AreEqual(5, OwnerStatus.shield, "0-attack self dry swing loses no shield");
+		Assert.AreEqual(0, dmgEvents, "0-attack self dry swing raises no damage events");
+		Assert.AreEqual(1, anyCount, "0-attack self dry swing raises onAnyCardAttacked");
+		Assert.AreEqual(1, friendlyCount, "0-attack self dry swing raises onAnyFriendlyCardAttacked per ruling");
+		Assert.AreEqual(0, enemyFriendlyCount, "Owner self dry swing does not reach enemy listeners");
+		Assert.AreEqual(1, requests.Count, "Self dry swing captures 1 Attack request");
+		Assert.IsFalse(requests[0].isAttackingEnemy, "Owner self-attack dry swing matches DecreaseMyHp isAttackingEnemy=false");
+		Assert.IsNull(requests[0].onHit, "Self dry swing has no HP-commit callback");
 	}
 
 	[Test]
@@ -526,6 +564,540 @@ public class AttackEffectTests : HeadlessCombatTestFixture
 		{
 			var cs = card != null ? card.GetComponent<CardScript>() : null;
 			if (cs != null && cs.cardTypeID == cardTypeID) count++;
+		}
+		return count;
+	}
+
+	[Test]
+	public void AttackTimes_AllZeroMultiSegmentSwingsOriginalSegmentCount()
+	{
+		var card = CreateCard(true, "ZeroMulti");
+		var cs = card.GetComponent<CardScript>();
+		cs.printedAttack = 0;
+		cs.extraAttackTimes = 2;
+		var atk = CreateEffect<AttackEffect>(card);
+		int attackEvents = 0;
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
+
+		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
+		atk.Attack();
+		var requests = CollectAttackRequests();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(3, requests.Count, "Attack x3 at 0 attack swings all 3 segments");
+		Assert.AreEqual(3, attackEvents, "Each of the 3 dry-swing segments raises attack event");
+		Assert.AreEqual(100, EnemyStatus.hp, "All 3 dry-swing segments deal 0 damage");
+	}
+
+	[Test]
+	public void AttackTimes_NegativeComputedDamageDrySwingsWithoutHealing()
+	{
+		var card = CreateCard(true, "WeakenedMulti");
+		var cs = card.GetComponent<CardScript>();
+		cs.printedAttack = 1;
+		cs.attackGrowth = -4;
+		var atk = CreateEffect<AttackEffect>(card);
+		Assert.AreEqual(0, cs.GetAttack(), "GetAttack floors negative totals to 0");
+		atk.extraDmg = -2;
+
+		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
+		atk.AttackTimes(2);
+		var requests = CollectAttackRequests();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(100, EnemyStatus.hp, "Negative computed damage dry swings instead of healing enemy");
+		Assert.AreEqual(2, requests.Count, "Both negative-damage segments dry swing");
+		Assert.IsTrue(requests.TrueForAll(r => r.onHit == null), "All dry-swing requests omit onHit");
+	}
+
+	[Test]
+	public void AttackTimes_RecomputesAttackEachSegment_DropsToZeroAfterFirstHit()
+	{
+		var card = CreateCard(true, "DecayAttacker");
+		var cs = card.GetComponent<CardScript>();
+		cs.printedAttack = 3;
+		var atk = CreateEffect<AttackEffect>(card);
+		int attackEvents = 0;
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () =>
+		{
+			attackEvents++;
+			if (attackEvents == 1) cs.ModifyAttackThisRound(-3);
+		});
+
+		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
+		atk.AttackTimes(3);
+		var requests = CollectAttackRequests();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(97, EnemyStatus.hp, "Segment 1 deals 3 damage; segments 2 and 3 dry swing at 0 attack");
+		Assert.AreEqual(3, attackEvents, "All 3 segments raise attack events");
+		Assert.AreEqual(3, requests.Count, "All 3 segments capture Attack requests");
+		Assert.IsNotNull(requests[0].onHit, "First segment is a normal damaging hit");
+		Assert.IsNull(requests[1].onHit, "Second segment is a dry swing");
+		Assert.IsNull(requests[2].onHit, "Third segment is a dry swing");
+	}
+
+	[Test]
+	public void AttackTimes_ZeroOrNegativeTimesStillNoOps()
+	{
+		var card = CreateCard(true, "Attacker");
+		var atk = CreateEffect<AttackEffect>(card);
+		int attackEvents = 0;
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
+
+		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
+		atk.AttackTimes(0);
+		atk.AttackTimes(-2);
+		var requests = CollectAttackRequests();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(0, requests.Count, "times <= 0 never swings");
+		Assert.AreEqual(0, attackEvents, "times <= 0 raises no attack events");
+	}
+
+	[Test]
+	public void AttackTimes_DrySwingUnderBloodPactDoesNotEnhanceEnemyCurse()
+	{
+		GameEventStorage.curseCardTypeID.value = "JU_ON";
+		var card = CreateCard(true, "PactDryAttacker");
+		card.GetComponent<CardScript>().printedAttack = 0;
+		var atk = CreateEffect<AttackEffect>(card);
+		ValueTrackerManager.bloodPactOwnerThisRoundRef.value = 1;
+		int attackEvents = 0;
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
+
+		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
+		atk.AttackTimes(2);
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(100, EnemyStatus.hp, "Dry swing deals no HP damage under blood pact");
+		Assert.AreEqual(0, CountDeckCards("JU_ON"), "Dry swing does not trigger blood-pact curse enhancement/creation");
+		Assert.AreEqual(2, attackEvents, "Dry swing still raises attack events under blood pact");
+	}
+
+	[Test]
+	public void AttackTimes_DrySwingLeavesShieldUntouched()
+	{
+		var card = CreateCard(true, "ShieldTester");
+		card.GetComponent<CardScript>().printedAttack = 0;
+		EnemyStatus.shield = 10;
+		var atk = CreateEffect<AttackEffect>(card);
+
+		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
+		atk.Attack();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(10, EnemyStatus.shield, "Dry swing does not absorb through shield");
+		Assert.AreEqual(100, EnemyStatus.hp, "Dry swing does not touch HP");
+	}
+
+	[Test]
+	public void AttackTimes_ExtraDmgRescuesZeroPrintedAttack()
+	{
+		var card = CreateCard(true, "ExtraDmgAttacker");
+		card.GetComponent<CardScript>().printedAttack = 0;
+		var atk = CreateEffect<AttackEffect>(card);
+		atk.extraDmg = 2;
+		int attackEvents = 0;
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
+
+		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
+		atk.Attack();
+		var requests = CollectAttackRequests();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(98, EnemyStatus.hp, "extraDmg > 0 makes ComputeTotalDamage() positive -> normal hit");
+		Assert.AreEqual(1, attackEvents, "Normal hit raises 1 attack event");
+		Assert.AreEqual(1, requests.Count);
+		Assert.IsNotNull(requests[0].onHit, "Positive total damage uses normal damage request path");
+	}
+
+	[Test]
+	public void AttackSelf_DrySwingEnemyFactionDeliversToEnemyListenersOnly()
+	{
+		var card = CreateCard(false, "EnemySelfAttacker");
+		card.GetComponent<CardScript>().printedAttack = 0;
+		var atk = CreateEffect<AttackEffect>(card);
+		int ownerFriendly = 0;
+		int enemyAny = 0;
+		int enemyFriendly = 0;
+		RegisterEventCallback(GameEventStorage.onAnyFriendlyCardAttacked, () => ownerFriendly++);
+		RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => enemyAny++, EnemyStatus);
+		RegisterEventCallback(GameEventStorage.onAnyFriendlyCardAttacked, () => enemyFriendly++, EnemyStatus);
+
+		EffectChainManager.MakeANewEffectRecorder(card, atk.gameObject);
+		atk.AttackSelfTimes(2);
+		var requests = CollectAttackRequests();
+		EffectChainManager.Me.CloseOpenedChain();
+
+		Assert.AreEqual(0, ownerFriendly, "Enemy self dry swing does not reach owner listeners");
+		Assert.AreEqual(2, enemyAny, "Enemy self dry swing raises onAnyCardAttacked on enemy side per segment");
+		Assert.AreEqual(2, enemyFriendly, "Enemy self dry swing raises onAnyFriendlyCardAttacked on enemy side per segment");
+		Assert.AreEqual(2, requests.Count);
+		Assert.IsTrue(requests.TrueForAll(r => r.isAttackingEnemy && r.onHit == null),
+			"Enemy self dry swing matches DecreaseMyHp isAttackingEnemy=true and captures no HP commit");
+		Assert.AreEqual(100, EnemyStatus.hp);
+		Assert.AreEqual(100, OwnerStatus.hp);
+	}
+
+	[Test]
+	public void GraveRobber_EmptyGrave_FullContainerProducesExactlyOneDrySwing()
+	{
+		GameObject robber = null;
+		GameObject start = null;
+		GameObject stale = null;
+		try
+		{
+			robber = InstantiatePrefabCard("Assets/Prefabs/Cards/4.0/1_Uncommon/GRAVE_ROBBER.prefab", OwnerStatus, 301);
+			var robberCs = robber.GetComponent<CardScript>();
+			robberCs.cardType = EnumStorage.CardType.Creature;
+			robberCs.attackGrowth = 4; // must be ignored by forced dry swing on miss
+			start = CreateStartCard();
+			CombatManager.combinedDeckZone.Add(start);
+			stale = CreateCard(false, "StaleRevivedEnemy");
+			stale.GetComponent<CardScript>().printedAttack = 7;
+			CombatManager.lastCardRevived = stale.GetComponent<CardScript>();
+
+			var container = FindRobberContainer(robber);
+			Assert.IsNotNull(container, "GRAVE_ROBBER prefab container exists");
+
+			int attackEvents = 0;
+			RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
+			int dmgEvents = 0;
+			RegisterDamageEventListeners(() => dmgEvents++);
+
+			EffectChainManager.MakeANewEffectRecorder(robber, container.gameObject);
+			container.InvokeEffectEventVoid();
+			EffectChainManager.Me.CloseOpenedChain();
+			var requests = CollectAttackRequests();
+
+			Assert.IsNull(CombatManager.lastCardRevived, "Empty-grave revive clears stale lastCardRevived");
+			Assert.AreEqual(-1, robberCs.attackSnapshotValue, "Miss must not snapshot stale card's attack (7)");
+			Assert.AreEqual(100, EnemyStatus.hp, "Miss dry swing deals 0 damage even with robber attackGrowth=4 and stale attack 7");
+			Assert.AreEqual(100, OwnerStatus.hp);
+			Assert.AreEqual(0, dmgEvents, "Miss dry swing raises no damage events");
+			Assert.AreEqual(1, requests.Count, "Container chain produces exactly 1 dry-swing Attack request (no double swing)");
+			Assert.AreEqual(robber, requests[0].attackerCard);
+			Assert.IsTrue(requests[0].isAttackingEnemy);
+			Assert.IsNull(requests[0].onHit);
+			Assert.AreEqual(1, attackEvents, "Miss produces exactly 1 attack event");
+		}
+		finally
+		{
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			CombatManager.combinedDeckZone.Clear();
+			if (robber != null) UnityEngine.Object.DestroyImmediate(robber);
+			if (start != null) UnityEngine.Object.DestroyImmediate(start);
+			if (stale != null) UnityEngine.Object.DestroyImmediate(stale);
+		}
+	}
+
+	[Test]
+	public void GraveRobber_MissForcedDrySwingDoesNotLeakIntoNextAttack()
+	{
+		GameObject robber = null;
+		GameObject start = null;
+		try
+		{
+			robber = CreateCard(true, "RobberDirect");
+			var robberCs = robber.GetComponent<CardScript>();
+			robberCs.cardType = EnumStorage.CardType.Creature;
+			robberCs.printedAttack = 0;
+			start = CreateStartCard();
+			CombatManager.combinedDeckZone.Add(start);
+
+			var rev = CreateEffect<ReviveEffect>(robber);
+			rev.targetSelector.sort = CardSelector.SelectorSort.MaxAttack;
+			var effect = CreateEffect<GraveRobberEffect>(robber);
+			effect.reviveEngine = rev;
+			var atk = robber.GetComponentInChildren<AttackEffect>(true);
+			if (atk == null) atk = CreateEffect<AttackEffect>(robber);
+
+			int attackEvents = 0;
+			RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
+
+			effect.ReviveStrongestEnemyAndSnapshot();
+			int beforeMiss = CountAttackRequests();
+			EffectChainManager.MakeANewEffectRecorder(robber, atk.gameObject);
+			atk.Attack();
+			EffectChainManager.Me.CloseOpenedChain();
+			var afterMissAll = CollectAttackRequests();
+			var missRequests = afterMissAll.GetRange(beforeMiss, afterMissAll.Count - beforeMiss);
+			Assert.AreEqual(1, missRequests.Count, "Miss arms 1 forced dry swing consumed by the paired Attack()");
+			Assert.IsNull(missRequests[0].onHit);
+			Assert.AreEqual(100, EnemyStatus.hp);
+
+			robberCs.printedAttack = 3;
+			int beforeNormal = CountAttackRequests();
+			EffectChainManager.MakeANewEffectRecorder(robber, atk.gameObject);
+			atk.Attack();
+			EffectChainManager.Me.CloseOpenedChain();
+			var afterNormalAll = CollectAttackRequests();
+			var normalRequests = afterNormalAll.GetRange(beforeNormal, afterNormalAll.Count - beforeNormal);
+
+			Assert.AreEqual(1, normalRequests.Count);
+			Assert.IsNotNull(normalRequests[0].onHit, "Following normal Attack is not a forced dry swing");
+			Assert.AreEqual(97, EnemyStatus.hp, "Following normal Attack deals 3 damage");
+			Assert.AreEqual(2, attackEvents);
+		}
+		finally
+		{
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			CombatManager.combinedDeckZone.Clear();
+			if (robber != null) UnityEngine.Object.DestroyImmediate(robber);
+			if (start != null) UnityEngine.Object.DestroyImmediate(start);
+		}
+	}
+
+	[Test]
+	public void GraveRobber_WithEnemyGraveCreature_RevivesMaxAttackSnapshotsAndAttacks()
+	{
+		GameObject robber = null;
+		GameObject start = null;
+		GameObject victim = null;
+		GameObject weaker = null;
+		try
+		{
+			robber = InstantiatePrefabCard("Assets/Prefabs/Cards/4.0/1_Uncommon/GRAVE_ROBBER.prefab", OwnerStatus, 302);
+			var robberCs = robber.GetComponent<CardScript>();
+			robberCs.cardType = EnumStorage.CardType.Creature;
+
+			victim = CreateCard(false, "StrongEnemyGraveCard");
+			var victimCs = victim.GetComponent<CardScript>();
+			victimCs.cardType = EnumStorage.CardType.Creature;
+			victimCs.printedAttack = 5;
+			weaker = CreateCard(false, "WeakEnemyGraveCard");
+			var weakCs = weaker.GetComponent<CardScript>();
+			weakCs.cardType = EnumStorage.CardType.Creature;
+			weakCs.printedAttack = 2;
+			start = CreateStartCard();
+			CombatManager.combinedDeckZone.Add(victim);
+			CombatManager.combinedDeckZone.Add(weaker);
+			CombatManager.combinedDeckZone.Add(start);
+			CombatManager.lastCardRevived = weakCs;
+
+			var container = FindRobberContainer(robber);
+			Assert.IsNotNull(container);
+
+			int attackEvents = 0;
+			RegisterEventCallback(GameEventStorage.onAnyCardAttacked, () => attackEvents++);
+
+			EffectChainManager.MakeANewEffectRecorder(robber, container.gameObject);
+			container.InvokeEffectEventVoid();
+			EffectChainManager.Me.CloseOpenedChain();
+			var requests = CollectAttackRequests();
+
+			Assert.AreSame(victimCs, CombatManager.lastCardRevived, "Strongest enemy (atk 5) revived over atk 2 and stale");
+			Assert.AreEqual(5, robberCs.attackSnapshotValue, "Snapshot holds revived card's live attack");
+			Assert.AreEqual(5, robberCs.GetAttack(), "GetAttack reads snapshot");
+			Assert.AreEqual(0, robberCs.attackGrowth, "Pre-snapshot growth residue cleared");
+			Assert.AreEqual(95, EnemyStatus.hp, "Robber attacks for snapshotted 5");
+			Assert.AreEqual(1, attackEvents, "Successful revive attacks once");
+			Assert.AreEqual(1, requests.Count, "One Attack request on normal attack");
+			Assert.IsNotNull(requests[0].onHit, "Normal attack has HP-commit callback (not dry swing)");
+		}
+		finally
+		{
+			EffectChainManager.Me.CloseOpenedChain();
+			EffectChainManager.Me.ResetGenerationGuards();
+			CombatManager.combinedDeckZone.Clear();
+			if (robber != null) UnityEngine.Object.DestroyImmediate(robber);
+			if (start != null) UnityEngine.Object.DestroyImmediate(start);
+			if (victim != null) UnityEngine.Object.DestroyImmediate(victim);
+			if (weaker != null) UnityEngine.Object.DestroyImmediate(weaker);
+		}
+	}
+
+	[Test]
+	public void ReviveTheirCards_EmptyGraveClearsStaleLastCardRevived()
+	{
+		var reviver = CreateCard(true, "Reviver");
+		var rev = CreateEffect<ReviveEffect>(reviver);
+		var start = CreateStartCard();
+		var liveAboveStart = CreateCard(false, "LiveEnemyAboveStart");
+		liveAboveStart.GetComponent<CardScript>().cardType = EnumStorage.CardType.Creature;
+		liveAboveStart.GetComponent<CardScript>().printedAttack = 6;
+		CombatManager.combinedDeckZone.Add(start);
+		CombatManager.combinedDeckZone.Add(liveAboveStart);
+
+		var stale = CreateCard(true, "StaleCard");
+		stale.GetComponent<CardScript>().printedAttack = 9;
+		CombatManager.lastCardRevived = stale.GetComponent<CardScript>();
+
+		rev.ReviveTheirCards(1);
+
+		Assert.IsNull(CombatManager.lastCardRevived, "Failed ReviveTheirCards clears stale lastCardRevived");
+	}
+
+	[Test]
+	public void ReviveTheirCards_WithRevivableEnemyStillSetsLastCardRevived()
+	{
+		var reviver = CreateCard(true, "Reviver");
+		var rev = CreateEffect<ReviveEffect>(reviver);
+		var enemyGrave = CreateCard(false, "EnemyGraveCreature");
+		var enemyCs = enemyGrave.GetComponent<CardScript>();
+		enemyCs.cardType = EnumStorage.CardType.Creature;
+		enemyCs.printedAttack = 4;
+		var start = CreateStartCard();
+		CombatManager.combinedDeckZone.Add(enemyGrave);
+		CombatManager.combinedDeckZone.Add(start);
+
+		var other = CreateCard(true, "OtherCard");
+		CombatManager.lastCardRevived = other.GetComponent<CardScript>();
+
+		rev.ReviveTheirCards(1);
+
+		Assert.AreSame(enemyCs, CombatManager.lastCardRevived, "Successful revive writes lastCardRevived after clearing");
+	}
+
+	[Test]
+	public void DrySwingPrefabCleanup_RiftAcolyteAndSacrificialSpiritHaveNoAttackLeftovers()
+	{
+		string[] paths =
+		{
+			"Assets/Prefabs/Cards/4.0/0_Common/RIFT_ACOLYTE.prefab",
+			"Assets/Prefabs/Cards/4.0/0_Common/SACRIFICIAL_SPIRIT.prefab"
+		};
+		foreach (string path in paths)
+		{
+			var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+			Assert.IsNotNull(prefab, path);
+			Assert.AreEqual(0, prefab.GetComponentsInChildren<AttackEffect>(true).Length, path + " has no leftover AttackEffect");
+
+			foreach (var listener in prefab.GetComponentsInChildren<GameEventListener>(true))
+			{
+				Assert.GreaterOrEqual(listener.response.GetPersistentEventCount(), 1, path + " has no empty dead GameEventListener");
+				AssertPersistentCallsValid(listener.response, path);
+			}
+			foreach (var container in prefab.GetComponentsInChildren<CostNEffectContainer>(true))
+			{
+				AssertPersistentCallsValid(container.effectEvent, path);
+			}
+
+			foreach (var warning in CardBenchDiagnostics.Inspect(prefab))
+			{
+				StringAssert.DoesNotContain(CardBenchDiagnostics.PrefixUnboundAttackEffect, warning, path);
+				StringAssert.DoesNotContain(CardBenchDiagnostics.PrefixDescAttackNoEffect, warning, path);
+				StringAssert.DoesNotContain(CardBenchDiagnostics.PrefixPrintedAttackNoEffect, warning, path);
+			}
+		}
+
+		var acolyte = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(paths[0]);
+		Assert.AreEqual(2, acolyte.GetComponentsInChildren<GameEventListener>(true).Length, "RIFT_ACOLYTE keeps exactly its two real listeners");
+		foreach (var listener in acolyte.GetComponentsInChildren<GameEventListener>(true))
+		{
+			Assert.IsNotNull(new UnityEditor.SerializedObject(listener).FindProperty("event").objectReferenceValue, "RIFT_ACOLYTE listener GameEvent wired");
+			Assert.AreEqual(1, listener.response.GetPersistentEventCount(), "each RIFT_ACOLYTE listener invokes its own container once");
+			Assert.AreEqual("InvokeEffectEventVoid", listener.response.GetPersistentMethodName(0));
+			var targetContainer = listener.response.GetPersistentTarget(0) as CostNEffectContainer;
+			Assert.IsNotNull(targetContainer, "listener target is a CostNEffectContainer");
+			Assert.AreNotEqual(acolyte, targetContainer.gameObject, "no listener targets a root attack container");
+		}
+		Assert.AreEqual(2, CountContainerEffectMethodCalls(acolyte, "AddCardToMe"), "RIFT_ACOLYTE keeps both believer-grant container effect calls");
+		var spirit = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(paths[1]);
+		Assert.AreEqual(1, spirit.GetComponentsInChildren<GameEventListener>(true).Length, "SACRIFICIAL_SPIRIT keeps its single OnMeRevealed listener");
+		var spiritListener = spirit.GetComponentsInChildren<GameEventListener>(true)[0];
+		Assert.AreEqual(2, spiritListener.response.GetPersistentEventCount(), "spirit listener invokes bury + enhance containers (dead attack call removed)");
+		for (int i = 0; i < spiritListener.response.GetPersistentEventCount(); i++)
+		{
+			Assert.AreEqual("InvokeEffectEventVoid", spiritListener.response.GetPersistentMethodName(i));
+			Assert.IsNotNull(spiritListener.response.GetPersistentTarget(i) as CostNEffectContainer);
+		}
+		Assert.AreEqual(1, CountContainerEffectMethodCalls(spirit, "BuryMyCards"), "SACRIFICIAL_SPIRIT keeps BuryMyCards");
+		Assert.AreEqual(1, CountContainerEffectMethodCalls(spirit, "EnhanceCurse"), "SACRIFICIAL_SPIRIT keeps EnhanceCurse");
+	}
+
+	[Test]
+	public void GraveRobberPrefabAudit_ReviveAndAttackWired()
+	{
+		var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+			"Assets/Prefabs/Cards/4.0/1_Uncommon/GRAVE_ROBBER.prefab");
+		Assert.IsNotNull(prefab);
+		Assert.AreEqual(1, prefab.GetComponentsInChildren<GraveRobberEffect>(true).Length);
+		Assert.AreEqual(1, prefab.GetComponentsInChildren<AttackEffect>(true).Length);
+		Assert.AreEqual(1, prefab.GetComponentsInChildren<ReviveEffect>(true).Length);
+		var gr = prefab.GetComponentInChildren<GraveRobberEffect>(true);
+		Assert.IsNotNull(gr.reviveEngine, "GRAVE_ROBBER reviveEngine wired in prefab");
+		Assert.AreSame(prefab.GetComponentInChildren<AttackEffect>(true), gr.attackEffect, "GRAVE_ROBBER attackEffect explicitly wired in prefab");
+		foreach (var warning in CardBenchDiagnostics.Inspect(prefab))
+		{
+			StringAssert.DoesNotContain(CardBenchDiagnostics.PrefixUnboundAttackEffect, warning);
+		}
+	}
+
+	private List<AnimationRequest> CollectAttackRequests()
+	{
+		var result = new List<AnimationRequest>();
+		var seenRecorders = new HashSet<GameObject>();
+		if (EffectChainManager.Me == null) return result;
+		foreach (var recorderGo in EffectChainManager.closedEffectRecorders)
+		{
+			if (recorderGo == null || !seenRecorders.Add(recorderGo)) continue;
+			var rec = recorderGo.GetComponent<EffectRecorder>();
+			if (rec == null || rec.animationRequests == null) continue;
+			foreach (var req in rec.animationRequests)
+			{
+				if (req != null && req.type == AnimationRequestType.Attack) result.Add(req);
+			}
+		}
+		var currentGo = EffectChainManager.currentEffectRecorder;
+		if (currentGo != null && seenRecorders.Add(currentGo))
+		{
+			var rec = currentGo.GetComponent<EffectRecorder>();
+			if (rec != null && rec.animationRequests != null)
+			{
+				foreach (var req in rec.animationRequests)
+				{
+					if (req != null && req.type == AnimationRequestType.Attack) result.Add(req);
+				}
+			}
+		}
+		return result;
+	}
+
+	private int CountAttackRequests()
+	{
+		return CollectAttackRequests().Count;
+	}
+
+	private void RegisterDamageEventListeners(System.Action onDamageEvent)
+	{
+		RegisterEventCallback(GameEventStorage.onTheirPlayerTookDmg, onDamageEvent, OwnerStatus);
+		RegisterEventCallback(GameEventStorage.onTheirPlayerTookDmg, onDamageEvent, EnemyStatus);
+		RegisterEventCallback(GameEventStorage.onMyPlayerTookDmg, onDamageEvent, OwnerStatus);
+		RegisterEventCallback(GameEventStorage.onMyPlayerTookDmg, onDamageEvent, EnemyStatus);
+	}
+
+	private CostNEffectContainer FindRobberContainer(GameObject robber)
+	{
+		foreach (var container in robber.GetComponentsInChildren<CostNEffectContainer>(true))
+		{
+			if (container.GetComponent<GraveRobberEffect>() != null) return container;
+		}
+		return null;
+	}
+
+	private static void AssertPersistentCallsValid(UnityEngine.Events.UnityEvent unityEvent, string path)
+	{
+		Assert.IsNotNull(unityEvent, path + " UnityEvent non-null");
+		for (int i = 0; i < unityEvent.GetPersistentEventCount(); i++)
+		{
+			Assert.IsNotNull(unityEvent.GetPersistentTarget(i), path + " has no dangling persistent call target at index " + i);
+			Assert.IsFalse(string.IsNullOrEmpty(unityEvent.GetPersistentMethodName(i)), path + " persistent method name non-empty");
+		}
+	}
+
+	private static int CountContainerEffectMethodCalls(GameObject root, string methodName)
+	{
+		int count = 0;
+		foreach (var container in root.GetComponentsInChildren<CostNEffectContainer>(true))
+		{
+			for (int i = 0; i < container.effectEvent.GetPersistentEventCount(); i++)
+			{
+				if (container.effectEvent.GetPersistentMethodName(i) == methodName) count++;
+			}
 		}
 		return count;
 	}

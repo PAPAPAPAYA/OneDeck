@@ -1,3 +1,4 @@
+using DefaultNamespace;
 using DefaultNamespace.SOScripts;
 using UnityEngine;
 
@@ -12,6 +13,8 @@ using UnityEngine;
 /// </summary>
 public class AttackEffect : HPAlterEffect
 {
+	private bool _forceNextDrySwing;
+
 	protected override int ComputeTotalDamage()
 	{
 		return (myCardScript != null ? myCardScript.GetAttack() : 0) + extraDmg;
@@ -19,7 +22,7 @@ public class AttackEffect : HPAlterEffect
 
 	/// <summary>
 	/// Attack: one segment per attack-time on the card (attack xN).
-	/// No-ops when the card has no attack to resolve (0 or negative).
+	/// Swings dry-swing (no HP loss, still animates and raises attack events) when damage is <= 0.
 	/// </summary>
 	public void Attack()
 	{
@@ -28,8 +31,16 @@ public class AttackEffect : HPAlterEffect
 	}
 
 	/// <summary>
+	/// Arms a single forced dry swing consumed by the next Attack/AttackSelf (GRAVE_ROBBER miss).
+	/// </summary>
+	public void ForceDrySwingOnce()
+	{
+		_forceNextDrySwing = true;
+	}
+
+	/// <summary>
 	/// Attack with an explicit segment count (e.g. a woken card attacking once with its own attack).
-	/// No-ops when the card has no attack to resolve (0 or negative).
+	/// Only myCardScript == null or times <= 0 no-ops; non-positive per-segment damage dry-swings.
 	/// Per-segment attack events (plans/plan-per-segment-attack-events-2026-09-05.md): every
 	/// segment opens its own chain scope, so attack-event reactions (RELIC_HIVE, RELIC_ATTACK_HEX,
 	/// RELIC_ATTACK_BURIAL) fire once PER SEGMENT instead of once per attack action. The segment
@@ -38,7 +49,9 @@ public class AttackEffect : HPAlterEffect
 	/// </summary>
 	public void AttackTimes(int times)
 	{
-		if (myCardScript == null || times <= 0 || myCardScript.GetAttack() <= 0) return;
+		if (myCardScript == null || times <= 0) return;
+		bool forceDrySwing = ConsumeForcedDrySwing();
+		if (forceDrySwing) times = 1;
 		var chainManager = EffectChainManager.Me;
 		for (int i = 0; i < times; i++)
 		{
@@ -47,11 +60,15 @@ public class AttackEffect : HPAlterEffect
 			{
 				chainManager.BeginAttackSegmentScope(myCardScript.gameObject, gameObject);
 			}
-			// RELIC_BLOOD_PACT (ruling 2026-08-31): while armed, friendly attacks on the ENEMY
-			// player deal NO damage and instead enhance the enemy curse by the same amount —
-			// self-damage (AttackSelfTimes -> DecreaseMyHp) is untouched. Attack events still
-			// raise below (the attack action happened, only its resolution changed).
-			if (BloodPactConvertsDamage())
+			if (forceDrySwing || ComputeTotalDamage() <= 0)
+			{
+				CaptureDrySwingAttackRequest(false);
+			}
+			// RELIC_BLOOD_PACT (ruling 2026-08-31): while armed, damaging friendly attacks on
+			// the ENEMY player deal NO damage and instead enhance the enemy curse by the same
+			// amount — self-damage (AttackSelfTimes -> DecreaseMyHp) is untouched. Dry swings
+			// skip blood-pact conversion; attack events still raise below.
+			else if (BloodPactConvertsDamage())
 			{
 				EnhanceCurseForBloodPact();
 			}
@@ -94,7 +111,9 @@ public class AttackEffect : HPAlterEffect
 
 	public void AttackSelfTimes(int times)
 	{
-		if (myCardScript == null || times <= 0 || myCardScript.GetAttack() <= 0) return;
+		if (myCardScript == null || times <= 0) return;
+		bool forceDrySwing = ConsumeForcedDrySwing();
+		if (forceDrySwing) times = 1;
 		var chainManager = EffectChainManager.Me;
 		for (int i = 0; i < times; i++)
 		{
@@ -103,7 +122,14 @@ public class AttackEffect : HPAlterEffect
 			{
 				chainManager.BeginAttackSegmentScope(myCardScript.gameObject, gameObject);
 			}
-			DecreaseMyHp();
+			if (forceDrySwing || ComputeTotalDamage() <= 0)
+			{
+				CaptureDrySwingAttackRequest(true);
+			}
+			else
+			{
+				DecreaseMyHp();
+			}
 			// Self-attacks are attack actions for both attack-action events; the
 			// attack-reactive passives react to JU_ON / fatigue self-damage too
 			// (user ruling 2026-12-15). Delivery stays faction-scoped below.
@@ -151,6 +177,32 @@ public class AttackEffect : HPAlterEffect
 		IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
 		if (intSO == null) return;
 		AttackTimes(intSO.value);
+	}
+
+	private bool ConsumeForcedDrySwing()
+	{
+		bool forced = _forceNextDrySwing;
+		_forceNextDrySwing = false;
+		return forced;
+	}
+
+	private void CaptureDrySwingAttackRequest(bool isSelfAttack)
+	{
+		if (myCard == null || myCardScript == null || combatManager == null) return;
+		var targetStatus = isSelfAttack ? myCardScript.myStatusRef : myCardScript.theirStatusRef;
+		bool isAttackingEnemy = targetStatus != combatManager.ownerPlayerStatusRef;
+		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
+		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
+		if (recorder != null)
+		{
+			recorder.animationRequests.Add(new AnimationRequest {
+				type = AnimationRequestType.Attack,
+				attackerCard = myCard,
+				isAttackingEnemy = isAttackingEnemy,
+				onHit = null,
+				onComplete = null
+			});
+		}
 	}
 
 	/// <summary>
