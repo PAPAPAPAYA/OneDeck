@@ -117,12 +117,23 @@ namespace DefaultNamespace.Managers
 			return CountActive(obtained, CeilingG4Id, CeilingG6Id, CeilingG10Id, CeilingG20Id);
 		}
 
-		/// <summary>Every known unlock whose rung is reached and that is not obtained yet, in All order.</summary>
+		/// <summary>Every known unlock whose rung is reached and that is not obtained yet, in All order (uncapped).</summary>
 		public static List<MetaFixedUnlockDef> Due(int games, ICollection<string> obtained)
+		{
+			return Due(games, obtained, 0);
+		}
+
+		/// <summary>
+		/// Capped Due overload for settlement presentation. Unpresented rungs are not marked obtained,
+		/// so capping needs no deferral ledger: un-obtained ids remain due for the next settlement.
+		/// maxCount &lt;= 0 means unlimited.
+		/// </summary>
+		public static List<MetaFixedUnlockDef> Due(int games, ICollection<string> obtained, int maxCount)
 		{
 			var result = new List<MetaFixedUnlockDef>();
 			for (int i = 0; i < All.Count; i++)
 			{
+				if (maxCount > 0 && result.Count >= maxCount) break;
 				MetaFixedUnlockDef def = All[i];
 				if (games < def.Games) continue;
 				if (obtained != null && obtained.Contains(def.Id)) continue;

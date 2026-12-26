@@ -105,8 +105,9 @@ namespace DefaultNamespace.Managers
 				return result;
 			}
 			// Bypass (tests AND production with the settle mode off - the !deferToUi path): no UI
-			// exists, so the due fixed unlocks are recorded right here or they would re-present
-			// forever. Never touches claimedCards/owned - different axes (plan §4.5.4).
+			// exists and no later settlement is owed, so ALL due fixed unlocks are recorded here
+			// (intentionally not offer-capped) or they would re-present forever. Never touches
+			// claimedCards/owned - different axes (plan §4.5.4).
 			foreach (MetaFixedUnlockDef def in MetaFixedUnlockCatalog.Due(games, progress.fixedUnlocks))
 			{
 				ApplyFixedUnlockObtained(progress, def.Id);
@@ -144,8 +145,9 @@ namespace DefaultNamespace.Managers
 		}
 
 		/// <summary>
-		/// Roll one row per pick and store the session for the settle mode, snapshotting the due
-		/// fixed unlock ids (the mode mounts them on the first reveal; obtaining happens per flip).
+		/// Roll one row per pick and store the session for the settle mode, snapshotting up to
+		/// cfg.fixedUnlockOfferCap due fixed unlock ids in catalog order (the mode mounts them on
+		/// the first reveal; obtaining happens per flip; unpresented rungs stay due next settlement).
 		/// Rows roll against the pre-flip ActiveSnapshotIds, never live fixedUnlocks.
 		/// </summary>
 		public static MetaSettleSession BeginSession(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg,
@@ -166,7 +168,8 @@ namespace DefaultNamespace.Managers
 					if (MetaFixedUnlockCatalog.IsKnown(id)) session.ActiveSnapshotIds.Add(id);
 				session.ActiveSnapshotIds.Sort(StringComparer.Ordinal);
 			}
-			foreach (MetaFixedUnlockDef def in MetaFixedUnlockCatalog.Due(games, progress.fixedUnlocks))
+			int offerCap = cfg != null ? cfg.fixedUnlockOfferCap : 0;
+			foreach (MetaFixedUnlockDef def in MetaFixedUnlockCatalog.Due(games, progress != null ? progress.fixedUnlocks : null, offerCap))
 				session.FixedUnlockIds.Add(def.Id);
 			for (int i = 0; i < granted; i++)
 			{

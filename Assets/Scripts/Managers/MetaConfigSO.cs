@@ -63,6 +63,10 @@ namespace DefaultNamespace.Managers
 		[Tooltip("How many unlocked stable target cards a rarity/tag utility needs before it can be offered. 0 disables the gate.")]
 		public int utilityStableTargetMin = 5;
 
+		[Header("Fixed unlock offers")]
+		[Tooltip("Max due fixed-unlock tiles presented per settlement UI (0 or less = unlimited). Unpresented rungs stay un-obtained and are offered by later settlements.")]
+		public int fixedUnlockOfferCap = 3;
+
 		[Header("Roster (14 slots in 6 kinds; labels live in the UI)")]
 		public MetaRosterEntry[] roster =
 		{

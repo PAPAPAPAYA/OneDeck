@@ -258,8 +258,77 @@ public class MetaClaimGatingTests
 	}
 
 	[Test]
+	public void OfferCap_DefaultsToThree_CapsPresentedBatch_AndDrainsBacklogAcrossSettlements()
+	{
+		var assetCfg = AssetDatabase.LoadAssetAtPath<MetaConfigSO>(ConfigAssetPath);
+		Assert.IsNotNull(assetCfg, "production MetaConfig.asset exists");
+		Assert.AreEqual(3, assetCfg.fixedUnlockOfferCap, "production asset caps presentation at 3 tiles per settlement");
+		Assert.AreEqual(3, new MetaConfigSO().fixedUnlockOfferCap, "code default is also 3");
+
+		var p = MetaProgressStore.Current;
+		Assert.AreEqual(13, MetaFixedUnlockCatalog.Due(20, p.fixedUnlocks).Count, "uncapped Due still reports the full backlog");
+
+		// Batch 1: G20 with empty fixedUnlocks offers only the first 3 in catalog order.
+		MetaRunEndResult b1 = MetaSettleService.ApplyRunEnd(p, _pool, _cfg, 4, 0, 2, 20, new System.Random(201), false);
+		CollectionAssert.AreEqual(
+			new List<string> { MetaFixedUnlockCatalog.DirectedPackId, MetaFixedUnlockCatalog.GoldPackId, MetaFixedUnlockCatalog.SlotG4Id },
+			b1.session.FixedUnlockIds);
+		Assert.IsEmpty(p.fixedUnlocks, "presentation alone never marks fixed unlocks obtained");
+
+		// Obtain all 3 in batch 1, then run batch 2: next 3 in catalog order, no repeats.
+		foreach (string id in b1.session.FixedUnlockIds)
+			Assert.IsTrue(MetaSettleService.MarkFixedUnlockObtained(b1.session, p, id));
+		MetaProgressStore.PendingSettlement = null;
+
+		MetaRunEndResult b2 = MetaSettleService.ApplyRunEnd(p, _pool, _cfg, 4, 0, 2, 20, new System.Random(202), false);
+		CollectionAssert.AreEqual(
+			new List<string> { MetaFixedUnlockCatalog.CeilingG4Id, MetaFixedUnlockCatalog.RunShapeG4Id, MetaFixedUnlockCatalog.CeilingG6Id },
+			b2.session.FixedUnlockIds);
+
+		// Partial obtain (leave CeilingG6Id of batch 2 un-obtained): leftover leads batch 3, never dropped.
+		MetaSettleService.MarkFixedUnlockObtained(b2.session, p, MetaFixedUnlockCatalog.CeilingG4Id);
+		MetaSettleService.MarkFixedUnlockObtained(b2.session, p, MetaFixedUnlockCatalog.RunShapeG4Id);
+		MetaProgressStore.PendingSettlement = null;
+
+		MetaRunEndResult b3 = MetaSettleService.ApplyRunEnd(p, _pool, _cfg, 4, 0, 2, 20, new System.Random(203), false);
+		CollectionAssert.AreEqual(
+			new List<string> { MetaFixedUnlockCatalog.CeilingG6Id, MetaFixedUnlockCatalog.SlotG8Id, MetaFixedUnlockCatalog.RowWidthId },
+			b3.session.FixedUnlockIds);
+	}
+
+	[Test]
+	public void OfferCap_PartialBatchRemainderStaysFirst_NonPositiveUnlimited_AndBypassUncapped()
+	{
+		// Partial leftover leads the next batch because Due preserves catalog order.
+		var partial = MetaProgressStore.Current;
+		partial.fixedUnlocks.Add(MetaFixedUnlockCatalog.DirectedPackId);
+		partial.fixedUnlocks.Add(MetaFixedUnlockCatalog.GoldPackId);
+		MetaRunEndResult rPartial = MetaSettleService.ApplyRunEnd(partial, _pool, _cfg, 4, 0, 2, 20, new System.Random(204), false);
+		CollectionAssert.AreEqual(
+			new List<string> { MetaFixedUnlockCatalog.SlotG4Id, MetaFixedUnlockCatalog.CeilingG4Id, MetaFixedUnlockCatalog.RunShapeG4Id },
+			rPartial.session.FixedUnlockIds);
+		MetaProgressStore.PendingSettlement = null;
+
+		_cfg.fixedUnlockOfferCap = 2;
+		MetaRunEndResult rTwo = MetaSettleService.ApplyRunEnd(new MetaProgress(), _pool, _cfg, 4, 0, 2, 20, new System.Random(205), false);
+		Assert.AreEqual(2, rTwo.session.FixedUnlockIds.Count, "configured cap 2 is honoured");
+		MetaProgressStore.PendingSettlement = null;
+
+		_cfg.fixedUnlockOfferCap = 0;
+		Assert.AreEqual(13, MetaSettleService.ApplyRunEnd(new MetaProgress(), _pool, _cfg, 4, 0, 2, 20, new System.Random(206), false).session.FixedUnlockIds.Count,
+			"cap 0 disables presentation cap");
+		MetaProgressStore.PendingSettlement = null;
+
+		_cfg.fixedUnlockOfferCap = 3;
+		MetaRunEndResult auto = MetaSettleService.ApplyRunEnd(new MetaProgress(), _pool, _cfg, 4, 0, 2, 20, new System.Random(207), true);
+		Assert.AreEqual(13, auto.claimedFixedUnlocks.Count, "headless/no-UI bypass records ALL due fixed unlocks regardless of UI offer cap");
+	}
+
+	[Test]
 	public void G10XpCard_GrantsXpTierOnlyOnObtain_Idempotently_AndOnlyAffectsNextSettlementXp()
 	{
+		// Targets XpGainId rung timing (11th in catalog order), not batch cap.
+		_cfg.fixedUnlockOfferCap = 0;
 		var baselineProgress = new MetaProgress();
 		float baselineXp = MetaRollService.RunXp(4, 0, 2, baselineProgress, _cfg);
 		Assert.AreEqual(4f, baselineXp, 0.0001f);
@@ -306,6 +375,8 @@ public class MetaClaimGatingTests
 	[Test]
 	public void ClaimPick_And_MarkFixedUnlock_PersistPendingSettlement_AndReloadRestoresExactSnapshotAndRows()
 	{
+		// Test flips RowWidthId mid-session; opt out of the 3-tile presentation cap so it is in the batch.
+		_cfg.fixedUnlockOfferCap = 0;
 		MetaProgress p = MetaProgressStore.Current;
 		p.fixedUnlocks.Add(MetaFixedUnlockCatalog.DirectedPackId);
 		p.fixedUnlocks.Add(MetaFixedUnlockCatalog.GoldPackId);
@@ -410,6 +481,8 @@ public class MetaClaimGatingTests
 	[Test]
 	public void PendingSettlement_SamePathReassign_ReloadsFromDiskWithFrozenSnapshot()
 	{
+		// Test flips RowWidthId mid-session; opt out of the 3-tile presentation cap so it is in the batch.
+		_cfg.fixedUnlockOfferCap = 0;
 		MetaProgressStore.OverrideFilePathForTests = _tempPath;
 		MetaProgressStore.ResetForTests();
 		MetaProgress p = MetaProgressStore.Current;

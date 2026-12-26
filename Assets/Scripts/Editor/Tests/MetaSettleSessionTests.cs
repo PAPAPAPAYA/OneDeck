@@ -62,6 +62,8 @@ public class MetaSettleSessionTests
 	[Test]
 	public void DeferredSettlement_RollsOneRowPerPick_AndClaimsNothing()
 	{
+		// Tests G11 meta pool rung gating; presentation batching is covered separately.
+		cfg.fixedUnlockOfferCap = 0;
 		var result = Defer(11, 31);
 		var session = result.session;
 		Assert.IsNotNull(session);
@@ -112,6 +114,8 @@ public class MetaSettleSessionTests
 	[Test]
 	public void Run10FirstRow_UsesSnapshotWidth_AndXpTierGrantsOnlyOnObtain()
 	{
+		// Tests the G10 xp rung gate itself; presentation batching is covered separately.
+		cfg.fixedUnlockOfferCap = 0;
 		var session = Defer(10, 34).session;
 		var firstRow = session.Picks[0].Row;
 		Assert.AreEqual(MetaRollService.RowWidth(session.Snapshot, cfg), firstRow.Count, "no extra K+1 xp slot is injected");

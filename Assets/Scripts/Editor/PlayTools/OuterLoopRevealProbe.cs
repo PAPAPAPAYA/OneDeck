@@ -419,6 +419,18 @@ namespace OneDeckPlayTools
 				+ " offset=" + exitAfterOff.ToString("0.##") + "->" + exitAfterOffMoved.ToString("0.##"));
 		}
 
+		private static float MeasurePrefabTileFaceWidth(ShopUXManager ux)
+		{
+			if (ux == null || ux.metaCardPrefab == null) return 0f;
+			GameObject probeRoot = new GameObject("OLR2dSizeProbe");
+			probeRoot.transform.position = new Vector3(0f, -500f, 0f);
+			GameObject face = Object.Instantiate(ux.metaCardPrefab, probeRoot.transform, false);
+			MetaCardFaceView view = face.GetComponent<MetaCardFaceView>();
+			Vector2 size = view != null ? view.MeasureFaceWorldSize() : Vector2.zero;
+			UnityEngine.Object.DestroyImmediate(probeRoot);
+			return size.x;
+		}
+
 		private IEnumerator TileRevealAndMidFadeExit()
 		{
 			yield return Reseed(OuterLoopPreset.G10_FixedXp5);
@@ -449,7 +461,10 @@ namespace OneDeckPlayTools
 			bool tileAlpha = dim != null && Mathf.Abs(dim.color.a - TargetAlpha()) <= 0.01f;
 			float tileWidth = oneTile && items[0].GetComponent<BoxCollider2D>() != null
 				? items[0].GetComponent<BoxCollider2D>().bounds.size.x : -1f;
-			float expectedTileWidth = 3.3f * ux.physCardEnlargeSize;
+			// Tile wrapper scales to spreadScale / physCardSize.x while its collider holds the prefab's
+			// authored face width; hardcoded 3.3f belonged to the retired runtime MetaCardFace builder.
+			float spreadScale = ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : ux.physCardSize.x;
+			float expectedTileWidth = MeasurePrefabTileFaceWidth(ux) * (spreadScale / Mathf.Max(0.0001f, ux.physCardSize.x));
 			bool tileSized = oneTile && Mathf.Abs(tileWidth - expectedTileWidth) <= 0.05f;
 			Check(appear.ok && oneTile && covered && centered && tileAlpha && tileSized, "OLR-2d",
 				"waitOk=" + appear.ok + " oneTile=" + oneTile + " item=" + (items.Count > 0 ? items[0].name : "none")

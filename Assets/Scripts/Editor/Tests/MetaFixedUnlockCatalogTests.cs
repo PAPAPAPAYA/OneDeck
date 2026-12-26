@@ -165,6 +165,24 @@ public class MetaFixedUnlockCatalogTests
 	}
 
 	[Test]
+	public void Due_WithCap_TakesFirstNInCatalogOrder_AndNonPositiveMeansUnlimited()
+	{
+		CollectionAssert.AreEqual(
+			new[] { "fixed_g1_directed_packs", "fixed_g2_gold_pack", "fixed_g4_slots" },
+			IdsOf(MetaFixedUnlockCatalog.Due(20, null, 3)));
+
+		var firstBatchObtained = new HashSet<string> { "fixed_g1_directed_packs", "fixed_g2_gold_pack", "fixed_g4_slots" };
+		CollectionAssert.AreEqual(
+			new[] { "fixed_g4_ceilings", "fixed_g4_run_shape", "fixed_g6_ceilings" },
+			IdsOf(MetaFixedUnlockCatalog.Due(20, firstBatchObtained, 3)),
+			"cap applies after filtering already-obtained ids");
+
+		Assert.AreEqual(13, MetaFixedUnlockCatalog.Due(20, null, 0).Count);
+		Assert.AreEqual(13, MetaFixedUnlockCatalog.Due(20, null, -1).Count);
+		Assert.AreEqual(1, MetaFixedUnlockCatalog.Due(1, null, 3).Count, "cap never invents below-rung entries");
+	}
+
+	[Test]
 	public void Resolve_AndIsKnown_RejectUnknowns()
 	{
 		Assert.NotNull(MetaFixedUnlockCatalog.Resolve("fixed_g1_directed_packs"));

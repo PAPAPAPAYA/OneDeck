@@ -118,6 +118,8 @@ public class MetaSettleServiceTests
 	[Test]
 	public void ApplyRunEnd_TracksGHighWater_AndXpTierOnlyOnObtain()
 	{
+		// Tests the G10 rung gate itself; presentation batching is covered separately.
+		cfg.fixedUnlockOfferCap = 0;
 		MetaSettleService.ApplyRunEnd(p, pool, cfg, 0, 0, 2, 5, new System.Random(1));
 		Assert.AreEqual(5, p.concludedRuns);
 		Assert.AreEqual(0, p.MetaTier("xp"), "below the G10 rung grants nothing");

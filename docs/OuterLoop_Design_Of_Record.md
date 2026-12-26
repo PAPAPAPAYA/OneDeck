@@ -30,7 +30,10 @@
 > still-unclaimed packs and still-unobtained fixed tiles; (c) packs themselves are never blocked by
 > fixed tiles - fixed tiles ride the first pack spread (or a no-pack unlock scene) and only the lit
 > 开始新局 button waits for unflipped due tiles; (d) FTUE runs 1-3 prefer the weakest EffectiveRating
-> candidates in a widened band (`ftuePreferWeakest`, `ftueBandRelaxation` 99) and log `meta_pacing_log.jsonl`.
+> candidates in a widened band (`ftuePreferWeakest`, `ftueBandRelaxation` 99) and log `meta_pacing_log.jsonl`;
+> (e) each settlement PRESENTS at most 3 due fixed tiles (`MetaConfigSO.fixedUnlockOfferCap`, default 3,
+> <= 0 = unlimited); unpresented rungs stay un-obtained so they lead the next settlement's due batch with
+> no deferral ledger (the headless autoClaim bypass stays uncapped).
 > **OPEN supply gate**: live prod ghosts all have uploader_mmr 1048-1106, giving 43-60% Elo expected win
 > rate at -512 - the 95% target is NOT proven and must NOT be claimed until pool supply or telemetry
 > proves it. Plan: `plans/plan-ftue-unlock-pacing-2026-12-22.md`.
@@ -202,7 +205,10 @@ any tile is claimed; runtime run shape, slot grants and ceilings read the live o
 (`PhaseManager.RunTier` / `SlotGrantBonus` / `SlotCeilingBonus`); the free G10 XP-gain grant
 (card #11, `fixed_g10_xp_gain`) adds `xp` tier 1 on obtain and raises `RunXp` from the NEXT
 settlement. G11's meta pool tile opens the upgrade pack pool once obtained (see 8 below). G alone
-never backfills `fixedUnlocks` (2026-12-26 ruling).
+never backfills `fixedUnlocks` (2026-12-26 ruling). Presentation per settlement is capped at
+`MetaConfigSO.fixedUnlockOfferCap` due tiles (default 3, catalog order) so a backlog (e.g. rungs
+skipped on an old save without backfill) drains over several settlements instead of piling 13
+tiles onto one spread; unpresented tiles remain un-obtained and therefore still due next time.
 
 - The post-run stats panel is a BASIC FEATURE, default-open - not a ladder rung (2026-12-05).
 - The former "G12 rare guarantee" beat is retired; the gold pack replaces it.
@@ -471,6 +477,7 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 14. Milestone unlock display: an "unlock tile" rides the run-end's first PACK reveal; every rung
     announces incl. G1. IMPLEMENTED 2026-12-21 (13 cards + a no-pack unlock scene; same card back as
     the upgrade tiles - the old "distinct back" and "ceiling-only rungs implicit" ideas are superseded).
+    AMENDED 2026-12-26: at most `MetaConfigSO.fixedUnlockOfferCap` (default 3) due tiles per settlement.
 15. Matching x XP coupling: WEAKENED by graded XP (13).
 16. Small Rare-dense packs (遗言 4/7, 强化反应 1/4, BelieverExile 6/14) are a cheap Rare rush - watch.
 17. Tools: the simulator lived in the archived economy prototype; new models must be checked in.
@@ -508,6 +515,14 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 - Full tables: `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (verbatim history).
 
 ## Appendix C - Decision log (newest first)
+
+**2026-12-26 (fixed-unlock per-settlement presentation cap - user ruling, implemented)**
+- A settlement offers at most `MetaConfigSO.fixedUnlockOfferCap` due fixed-unlock tiles (`BeginSession`
+  slices `Due(G, obtained, cap)`; default 3 in code and `MetaConfig.asset`; `<= 0` = unlimited). Cap applies
+  AFTER filtering already-obtained ids so obtained rungs never eat batch slots. Leftover/unobtained rungs
+  need no ledger - they stay un-obtained and appear first in the next settlement's `Due`. The `autoClaim`
+  bypass (no UI) still records all due rungs so headless runs never strand unlocks. Motivation: with the
+  G backfill cancelled, a G20 save with empty `fixedUnlocks` would otherwise mount 13 tiles on one spread.
 
 **2026-12-26 (implementation rulings on FTUE pacing & fixed-unlock claim gating - implemented)**
 1. Backfill cancelled: NO one-time `Games <= concludedRuns` merge into `fixedUnlocks` (reverses item 1 of

@@ -33,6 +33,7 @@ MonoBehaviour:
   packSizeLate: 3
   earlyPickCount: 5
   utilityStableTargetMin: 5
+  fixedUnlockOfferCap: 3
   roster:
   - id: xp
     cap: 2

@@ -1,7 +1,7 @@
 # FTUE 胜率带、固定解锁门控与局外卡包节奏方案
 
 - 日期：2026-12-22
-- 状态：**已实施（2026-12-26）**：客户端代码、配置资产、本地持久化与埋点均已落地并通过 EditMode（1403 通过 / 0 失败 / 1 既有 skipped）与 Play Mode 走查；**例外与保留项**：§2.4 旧存档回填经用户 2026-12-26 拍板**取消不实现**；§4 的 95% 胜率目标受线上幽灵池供给限制（见 §4.5 实测），先看 `meta_pacing_log.jsonl` 实测胜率再校准供给。失败补偿维持仅记录
+- 状态：**已实施（2026-12-26）**：客户端代码、配置资产、本地持久化与埋点均已落地；2026-12-26 补加**每次结算投放上限 `fixedUnlockOfferCap = 3`**（见 §2.1 第 2 条）。验证：EditMode 全量 **1407 总 = 1406 通过 / 0 失败 / 1 既有 skipped**（含 3 个投放上限新测试全过）；Play Mode 行为走查 43/43 通过，`OuterLoopMatrixProbe` **80/80 通过**、`OuterLoopRevealProbe` **22/22 通过**（`OLR-2d` 期望宽度已对齐 `MetaCardParent` 预制体实测面宽 × 缩放比），Result→Shop T1 按钮回调落店与进结算验证通过，G20 投放上限沙盒 Play 11/11 通过（真实 `meta_progress.json` 与 `GameScene.unity` SHA 全程不变）。仅保留人类真实鼠标点击/滚轮/肉眼观察 T1。**例外与保留项**：§2.4 旧存档回填经用户 2026-12-26 拍板**取消不实现**；§4 的 95% 胜率目标受线上幽灵池供给限制（见 §4.5 实测），先看 `meta_pacing_log.jsonl` 实测胜率再校准供给。失败补偿维持仅记录
 - 取代：`plans/plan-meta-fixed-unlock-cards-2026-12-21.md` 中「固定解锁的数值按 G（累计局数）自动生效，翻牌只记已获得」的口径；其余内容仍有效
 - 相关：`docs/OuterLoop_Design_Of_Record.md`（局外设计基准与决策日志）
 - 范围：账号前 3 局的匹配胜率带、固定解锁的生效时机、定向强化卡包的概率、首局经验与卡包数量
@@ -50,7 +50,7 @@
 ### 2.1 规则
 
 1. `G = progress.concludedRuns` 保留为累计局数与到期表依据，也继续作为 FTUE 的账号局序号来源；但它**不再**作为任何数值门槛。
-2. 到期集合 `due(G) = { d | d.Games <= G 且 d.Id 不在 progress.fixedUnlocks }`：只决定本次结算展示哪些可翻的固定解锁牌，以及未领取提示。
+2. 到期集合 `due(G) = { d | d.Games <= G 且 d.Id 不在 progress.fixedUnlocks }`：只决定本次结算展示哪些可翻的固定解锁牌，以及未领取提示。**每次结算投放上限（2026-12-26 用户拍板新增）**：`BeginSession` 取 `MetaFixedUnlockCatalog.Due(games, obtained, cfg.fixedUnlockOfferCap)`（`MetaConfigSO.fixedUnlockOfferCap` 默认 **3**，代码与 `MetaConfig.asset` 同步，`<= 0` 表示不限），按目录 `All` 顺序先过滤已领取再截取前 N 张。未投放 / 未翻的档位因仍未进入 `fixedUnlocks` 而自动留在下一次结算的 `Due` 前部，**不需要欠账台账**。注意区分：`autoClaim = true` 无 UI 直领路径**不受此上限约束**（仍把全部 `Due` 记为已获得，避免无后续结算可翻导致永久漏领）。
 3. 生效集合 `active = progress.fixedUnlocks`（与目录取交集）：**唯一**的数值 / 卡池 / 局型判定依据。
 4. 玩家点击翻牌（`MarkFixedUnlockObtained`）后，id 进入 `progress.fixedUnlocks` 并照旧保存 / 同步。理论上领取即生效，但本次结算的卡包行已经在结算开始时全部生成，所以：
 	- 本次结算已生成的行（含尚待翻的卡包）不回改；
