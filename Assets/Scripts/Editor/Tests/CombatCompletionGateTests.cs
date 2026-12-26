@@ -150,6 +150,11 @@ public class CombatCompletionGateTests
 		List<CatalogCardEntry> minusOne = SampleEntries();
 		minusOne.RemoveAt(1);
 		Assert.AreNotEqual(baseline, CardCatalogUploader.ComputeFingerprint(minusOne));
+
+		Assert.AreEqual(baseline, CardCatalogUploader.ComputeFingerprint(SampleEntries(), DeckNetworkClient.GameVersion),
+			"explicit current gameVersion must match the default overload");
+		Assert.AreNotEqual(baseline, CardCatalogUploader.ComputeFingerprint(SampleEntries(), "0.0.0-test-other"),
+			"gameVersion drift must change the fingerprint so a version-only bump still re-uploads card_catalog");
 	}
 
 	[Test]

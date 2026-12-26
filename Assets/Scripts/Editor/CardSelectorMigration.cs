@@ -110,10 +110,12 @@ public static class CardSelectorMigrationTool
 		"reviveTargetSide", "creatureFilter", "typeIDFilter", "sortBy", "rarityFilter",
 		"onlyEnhanced", "tagsToCheck", "excludeSelf", "useTargetSelector"
 	};
+	// lastSuccessfulBuryCount is a live BuryEffect output counter read by MassSacrificeEffect,
+	// not a legacy targeting field: Unity serializes it on every prefab save.
 	private static readonly Dictionary<string, HashSet<string>> LegacySerializedFields =
 		new Dictionary<string, HashSet<string>>
 		{
-			{ "BuryEffect", new HashSet<string> { "tagsToCheck", "excludeSelf", "creatureFilter", "targetFriendly", "useTargetSelector", "lastSuccessfulBuryCount" } },
+			{ "BuryEffect", new HashSet<string> { "tagsToCheck", "excludeSelf", "creatureFilter", "targetFriendly", "useTargetSelector" } },
 			{ "StageEffect", new HashSet<string> { "tagToCheck", "targetFriendly", "excludeSelf", "creatureOnly", "creatureFilter", "useTargetSelector" } },
 			{ "ExileEffect", new HashSet<string> { "tagToCheck", "cardTypeIDSO", "useTargetSelector" } },
 			{ "ReviveEffect", new HashSet<string>(ReviveLegacyFields) },

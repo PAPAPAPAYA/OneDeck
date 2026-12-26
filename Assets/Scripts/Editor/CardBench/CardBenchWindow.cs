@@ -360,6 +360,12 @@ public sealed class CardBenchWindow : EditorWindow
 		if (!string.IsNullOrEmpty(_statusMessage))
 			EditorGUILayout.HelpBox(_statusMessage, MessageType.Info);
 
+		if (_session != null && _session.StaticWarnings != null && _session.StaticWarnings.Count > 0)
+		{
+			foreach (string warning in _session.StaticWarnings)
+				EditorGUILayout.HelpBox(warning, MessageType.Warning);
+		}
+
 		if (_lastResult != null)
 		{
 			EditorGUILayout.LabelField("Last action: " + _lastResult.Action, EditorStyles.boldLabel);
@@ -390,11 +396,11 @@ public sealed class CardBenchWindow : EditorWindow
 					}
 				}
 			}
-		}
-		if (_lastResult.DroppedLogCount > 0)
-		{
-			EditorGUILayout.LabelField("..." + _lastResult.DroppedLogCount
-				+ " more log(s) dropped (256-entry cap). Narrow the action to see them.", EditorStyles.wordWrappedMiniLabel);
+			if (_lastResult.DroppedLogCount > 0)
+			{
+				EditorGUILayout.LabelField("..." + _lastResult.DroppedLogCount
+					+ " more log(s) dropped (256-entry cap). Narrow the action to see them.", EditorStyles.wordWrappedMiniLabel);
+			}
 		}
 
 		if (_session == null) return;

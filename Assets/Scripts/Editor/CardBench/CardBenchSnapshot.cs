@@ -14,6 +14,8 @@ public sealed class CardBenchCardState
 	public int DeckIndex = -1;
 	public int Attack;
 	public int AttackTimes;
+	public string CardType = "";
+	public bool HasAttackEffect;
 	public int LifeCurrent;
 	public int LifeMax;
 	public readonly List<string> Statuses = new List<string>();
@@ -55,7 +57,8 @@ public sealed class CardBenchSnapshot
 			string zone = card.Zone == "Deck" ? "Deck[" + card.DeckIndex + "]" : card.Zone;
 			string life = card.LifeMax > 0 ? "  Life " + card.LifeCurrent + "/" + card.LifeMax : "";
 			sb.Append("  " + zone + "  " + card.DisplayName + " [" + card.Label + "]  ATK " + card.Attack
-				+ " x" + card.AttackTimes + life);
+				+ " x" + card.AttackTimes + life + "  type=" + card.CardType
+				+ "  atkEffect=" + (card.HasAttackEffect ? "yes" : "no"));
 			if (card.Statuses.Count > 0) sb.Append("  status=[" + string.Join(",", card.Statuses) + "]");
 			if (card.Tags.Count > 0) sb.Append("  tags=[" + string.Join(",", card.Tags) + "]");
 			sb.AppendLine();
@@ -104,6 +107,10 @@ public static class CardBenchSnapshotDiff
 				diffs.Add(DescribeCard(next) + " max Life: " + previous.LifeMax + " -> " + next.LifeMax);
 			if (previous.Zone != next.Zone || previous.DeckIndex != next.DeckIndex)
 				diffs.Add(DescribeCard(next) + " position: " + Position(previous) + " -> " + Position(next));
+			if (!string.Equals(previous.CardType, next.CardType, StringComparison.Ordinal))
+				diffs.Add(DescribeCard(next) + " cardType: " + previous.CardType + " -> " + next.CardType);
+			if (previous.HasAttackEffect != next.HasAttackEffect)
+				diffs.Add(DescribeCard(next) + " AttackEffect present: " + previous.HasAttackEffect + " -> " + next.HasAttackEffect);
 			if (!previous.Statuses.SequenceEqual(next.Statuses))
 				diffs.Add(DescribeCard(next) + " statuses: [" + string.Join(",", previous.Statuses) + "] -> ["
 					+ string.Join(",", next.Statuses) + "]");
@@ -180,12 +187,14 @@ public sealed class CardBenchActionResult
 	public int DroppedLogCount;
 	public readonly List<string> Diff = new List<string>();
 	public readonly List<CardBenchLogEntry> Logs = new List<CardBenchLogEntry>();
+	public readonly List<string> Warnings = new List<string>();
 
 	public string ToReport()
 	{
 		var sb = new StringBuilder();
 		sb.AppendLine("Action: " + Action);
 		if (!string.IsNullOrEmpty(Error)) sb.AppendLine("ERROR: " + Error);
+		foreach (string warning in Warnings) sb.AppendLine("WARNING: " + warning);
 		if (Diff.Count == 0) sb.AppendLine("Observed state: no change.");
 		else
 		{

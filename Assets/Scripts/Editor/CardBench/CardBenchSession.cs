@@ -126,6 +126,7 @@ public sealed class CardBenchSession : IDisposable
 	public CardBenchOptions Options { get; private set; }
 	public CardBenchSnapshot Current { get; private set; }
 	public IReadOnlyList<CardBenchLogEntry> SetupLogs { get; private set; } = new List<CardBenchLogEntry>();
+	public IReadOnlyList<string> StaticWarnings { get; private set; } = new List<string>();
 	public IReadOnlyList<string> DeclaredEventFields { get { return _declaredEventFields; } }
 	public int ActionCount { get; private set; }
 
@@ -180,6 +181,7 @@ public sealed class CardBenchSession : IDisposable
 		try
 		{
 			BuildSandbox();
+			StaticWarnings = CardBenchDiagnostics.Inspect(_main);
 			Current = CaptureState();
 			SetupLogs = new List<CardBenchLogEntry>(_capturedLogs);
 			_capturedLogs.Clear();
@@ -515,6 +517,7 @@ public sealed class CardBenchSession : IDisposable
 		};
 		result.Diff.AddRange(CardBenchSnapshotDiff.Between(before, after));
 		result.Logs.AddRange(_capturedLogs);
+		result.Warnings.AddRange(StaticWarnings);
 		return result;
 	}
 
@@ -596,6 +599,8 @@ public sealed class CardBenchSession : IDisposable
 			DeckIndex = deckIndex,
 			Attack = card.GetAttack(),
 			AttackTimes = card.GetAttackTimes(),
+			CardType = card.cardType.ToString(),
+			HasAttackEffect = cardObject.GetComponentInChildren<AttackEffect>(true) != null,
 			LifeCurrent = card.currentLife,
 			LifeMax = card.lifeMax,
 		};

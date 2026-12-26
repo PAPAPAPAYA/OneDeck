@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using System.Reflection;
+using DefaultNamespace;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
 
 /// <summary>
 /// Pilot coverage for Card Bench's real-prefab headless session. These tests are intentionally
@@ -431,6 +434,122 @@ public class CardBenchToolTests
 			Assert.AreEqual("Enemy", curse.Side);
 			Assert.AreEqual(2, curse.Attack);
 		}
+	}
+
+	[TestCase("攻击", true)]
+	[TestCase("攻击;埋葬自身", true)]
+	[TestCase("每回合一次,复活 1 友方;攻击", true)]
+	[TestCase("敌方诅咒揭晓时:复活自身;攻击", true)]
+	[TestCase("攻击 2 次", true)]
+	[TestCase("攻击<b>2</b>次,回复", true)]
+	[TestCase("攻击x2", true)]
+	[TestCase("攻击力最高敌方 +2", false)]
+	[TestCase("攻击力 +1", false)]
+	[TestCase("攻击次数最多的友方 +1", false)]
+	[TestCase("友方攻击时,使其+1", false)]
+	[TestCase("使全体友方攻击时获得庇护", false)]
+	[TestCase("", false)]
+	public void CardBench_SelfAttackClause_IgnoresAttackMentionsOfOthers(string desc, bool expected)
+	{
+		Assert.AreEqual(expected, CardBenchDiagnostics.HasSelfAttackClause(desc), desc);
+	}
+
+	[Test]
+	public void CardBench_Inspect_FlagsMissingAttackAndUnboundAttackEffect()
+	{
+		var go = new GameObject("SyntheticCardBenchDiag");
+		try
+		{
+			var card = go.AddComponent<CardScript>();
+			card.cardTypeID = "SYNTH_DIAG";
+			card.printedAttack = 3;
+			card.cardDesc = "攻击";
+
+			List<string> warnings = CardBenchDiagnostics.Inspect(go);
+			Assert.AreEqual(1, CountPrefix(warnings, CardBenchDiagnostics.PrefixPrintedAttackNoEffect), string.Join("\n", warnings));
+			Assert.AreEqual(1, CountPrefix(warnings, CardBenchDiagnostics.PrefixDescAttackNoEffect), string.Join("\n", warnings));
+
+			var atkGo = new GameObject("attack");
+			atkGo.transform.SetParent(go.transform, false);
+			var atk = atkGo.AddComponent<AttackEffect>();
+
+			warnings = CardBenchDiagnostics.Inspect(go);
+			Assert.AreEqual(0, CountPrefix(warnings, CardBenchDiagnostics.PrefixPrintedAttackNoEffect), string.Join("\n", warnings));
+			Assert.AreEqual(0, CountPrefix(warnings, CardBenchDiagnostics.PrefixDescAttackNoEffect), string.Join("\n", warnings));
+			Assert.AreEqual(1, CountPrefix(warnings, CardBenchDiagnostics.PrefixUnboundAttackEffect), string.Join("\n", warnings));
+
+			var container = go.AddComponent<CostNEffectContainer>();
+			container.effectEvent = new UnityEngine.Events.UnityEvent();
+			UnityEditor.Events.UnityEventTools.AddPersistentListener(container.effectEvent,
+				new UnityEngine.Events.UnityAction(atk.Attack));
+			warnings = CardBenchDiagnostics.Inspect(go);
+			Assert.AreEqual(0, warnings.Count, string.Join("\n", warnings));
+
+			container.effectEvent = new UnityEngine.Events.UnityEvent();
+			var listener = go.AddComponent<GameEventListener>();
+			UnityEditor.Events.UnityEventTools.AddPersistentListener(listener.response,
+				new UnityEngine.Events.UnityAction(atk.Attack));
+			warnings = CardBenchDiagnostics.Inspect(go);
+			Assert.AreEqual(0, warnings.Count, "GameEventListener.response binding must count as referenced: " + string.Join("\n", warnings));
+		}
+		finally
+		{
+			Object.DestroyImmediate(go);
+		}
+	}
+
+	[Test]
+	public void CardBench_ActivePool_HasZeroAttackWiringDiagnostics()
+	{
+		CardBenchCatalog.Refresh();
+		var allWarnings = new List<string>();
+		foreach (CardBenchCardInfo info in CardBenchCatalog.ActiveCards)
+		{
+			GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(info.AssetPath);
+			Assert.IsNotNull(prefab, "missing prefab asset at " + info.AssetPath);
+			foreach (string warning in CardBenchDiagnostics.Inspect(prefab))
+			{
+				allWarnings.Add(info.CardTypeId + ": " + warning);
+			}
+		}
+		Assert.AreEqual(0, allWarnings.Count,
+			"Active pool attack wiring diagnostics should be clean:\n" + string.Join("\n", allWarnings.ToArray()));
+	}
+
+	[Test]
+	public void CardBench_SnapshotReportsCardTypeAndAttackEffectAndWarnings()
+	{
+		using (var bench = CardBenchSession.Launch("WAR_TRAINER", new CardBenchOptions { Seed = 1 }))
+		{
+			Assert.AreEqual(0, bench.StaticWarnings.Count, string.Join("\n", bench.StaticWarnings));
+			CardBenchCardState main = FindCard(bench.Current, "WAR_TRAINER");
+			Assert.IsNotNull(main);
+			Assert.AreEqual("Creature", main.CardType);
+			Assert.IsTrue(main.HasAttackEffect);
+			StringAssert.Contains("type=Creature  atkEffect=yes", bench.Current.ToText());
+		}
+
+		var result = new CardBenchActionResult { Action = "synthetic" };
+		result.Warnings.Add("w-sample");
+		StringAssert.Contains("WARNING: w-sample", result.ToReport());
+
+		var before = new CardBenchSnapshot();
+		before.Cards.Add(new CardBenchCardState { InstanceId = 1, Label = "C", CardType = "None", HasAttackEffect = false });
+		var after = new CardBenchSnapshot();
+		after.Cards.Add(new CardBenchCardState { InstanceId = 1, Label = "C", CardType = "Creature", HasAttackEffect = true });
+		List<string> diff = CardBenchSnapshotDiff.Between(before, after);
+		Assert.IsTrue(Contains(diff, "cardType: None -> Creature"), string.Join("\n", diff));
+		Assert.IsTrue(Contains(diff, "AttackEffect present: False -> True"), string.Join("\n", diff));
+	}
+
+	private static int CountPrefix(List<string> lines, string prefix)
+	{
+		int count = 0;
+		foreach (string line in lines)
+		{
+			if (line.StartsWith(prefix, System.StringComparison.Ordinal)) count++;
+		}
+		return count;
 	}
 
 	private static int CountCards(CardBenchSnapshot snapshot, string label)

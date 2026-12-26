@@ -54,14 +54,14 @@ public class ReviveOncePerRoundPrefabTests
 	public void Kingslayer_Gated()
 	{
 		AssertGated(Uncommon + "KINGSLAYER.prefab", "revive 1 friend",
-			"埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活 <b>1</b> 友方");
+			"攻击;埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活 <b>1</b> 友方");
 	}
 
 	[Test]
 	public void ReviveSummoner_Gated()
 	{
 		AssertGated(Uncommon + "REVIVE_SUMMONER.prefab", "revive 1",
-			"生成 <b>1</b> 信徒;每回合一次,复活 <b>1</b> 友方");
+			"攻击;每回合一次,复活 <b>1</b> 友方;生成 <b>1</b> 信徒");
 	}
 
 	[Test]

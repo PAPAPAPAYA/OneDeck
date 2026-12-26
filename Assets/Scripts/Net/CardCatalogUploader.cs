@@ -10,9 +10,9 @@ using UnityEngine;
 /// plans/plan-card-catalog-content-fingerprint-2026-09-17.md): after registration,
 /// the whole card pool's metadata is posted so the admin dashboards can translate
 /// cardTypeIDs into names/tags/rarity. Dedup is content-based: a SHA-1 fingerprint
-/// of the collected catalog is compared against the local sentinel, so any pool
-/// change (name / tags / rarity / price / membership) re-uploads without waiting
-/// for a build-version bump. Idempotent server-side (upsert per version); delivered
+/// of the collected catalog (plus gameVersion, since server upserts are keyed by it) is
+/// compared against the local sentinel, so any pool or version change re-uploads without
+/// relying on pool metadata alone. Idempotent server-side (upsert per version); delivered
 /// through the outbox, so the fingerprint is only recorded after successful enqueue.
 /// </summary>
 public static class CardCatalogUploader
@@ -46,13 +46,14 @@ public static class CardCatalogUploader
 		List<CatalogCardEntry> cards = CollectCards(saver);
 		if (cards.Count == 0) return;
 
-		string fingerprint = ComputeFingerprint(cards);
+		string gameVersion = DeckNetworkClient.GameVersion;
+		string fingerprint = ComputeFingerprint(cards, gameVersion);
 		if (ReadLocalFingerprint() == fingerprint) return;
 
 		UploadOutbox.Enqueue(NetUploadKind.CardCatalog, new CatalogUploadRequest
 		{
 			playerId = PlayerIdentity.PlayerId,
-			gameVersion = DeckNetworkClient.GameVersion,
+			gameVersion = gameVersion,
 			cards = cards
 		});
 		WriteLocalFingerprint(fingerprint);
@@ -110,21 +111,23 @@ public static class CardCatalogUploader
 	}
 
 	/// <summary>
-	/// Deterministic SHA-1 digest of the collected catalog (content-fingerprint plan
-	/// §2.2): entries are sorted by cardTypeID (ordinal, on a copy so the caller's
+	/// Deterministic SHA-1 digest of gameVersion (default DeckNetworkClient.GameVersion) and
+	/// the collected catalog (content-fingerprint plan §2.2): entries are sorted by cardTypeID (ordinal, on a copy so the caller's
 	/// list order survives for the outbox payload), tags are copied + sorted and
 	/// comma-joined (insensitive to myTags serialization order), and every field is
 	/// length-prefixed (`len:value|`) so embedded delimiters cannot shift fields.
 	/// UTF-8 bytes → SHA-1 → lowercase hex.
 	/// </summary>
-	public static string ComputeFingerprint(List<CatalogCardEntry> cards)
+	public static string ComputeFingerprint(List<CatalogCardEntry> cards, string gameVersion = null)
 	{
 		if (cards == null || cards.Count == 0) return string.Empty;
+		if (gameVersion == null) gameVersion = DeckNetworkClient.GameVersion;
 
 		List<CatalogCardEntry> sorted = new List<CatalogCardEntry>(cards);
 		sorted.Sort((a, b) => string.CompareOrdinal(a != null ? a.cardTypeID : null, b != null ? b.cardTypeID : null));
 
 		StringBuilder content = new StringBuilder();
+		AppendField(content, gameVersion);
 		foreach (CatalogCardEntry card in sorted)
 		{
 			List<string> tags = card != null && card.tags != null ? new List<string>(card.tags) : new List<string>();

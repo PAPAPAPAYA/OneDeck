@@ -557,7 +557,15 @@ public class EffectScript : MonoBehaviour
 	{
 		if (attackerCard == null) return;
 		var attackEffect = attackerCard.GetComponentInChildren<AttackEffect>(true);
-		if (attackEffect == null) return;
+		if (attackEffect == null)
+		{
+#if UNITY_EDITOR
+			// Why-only: forced-attack drivers used to no-op silently when target had no AttackEffect, masking miswired cards.
+			Debug.LogWarning("[PerformAttackAs] " + attackerCard.name + " (cardTypeID="
+				+ attackerCard.cardTypeID + ") has no AttackEffect; forced attack did nothing.", attackerCard.gameObject);
+#endif
+			return;
+		}
 		CaptureDriverPopUpForStrikeFeedback();
 		if (EffectChainManager.Me != null)
 		{

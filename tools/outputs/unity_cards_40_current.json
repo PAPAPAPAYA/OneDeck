@@ -520,7 +520,7 @@
   "displayName": "灯人",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "强化 <b>2</b> 友方实体",
+  "cardDesc": "攻击;强化 <b>2</b> 友方实体",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -676,7 +676,7 @@
   "displayName": "落寞小丑",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "敌方诅咒每有 <b>1</b> 攻击力:强化 <b>1</b> 友方实体",
+  "cardDesc": "攻击;敌方诅咒每有 <b>1</b> 攻击力:强化 <b>1</b> 友方实体",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -934,7 +934,7 @@
   "displayName": "地下室怪物",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活 <b>1</b> 友方",
+  "cardDesc": "攻击;埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活 <b>1</b> 友方",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -1132,7 +1132,7 @@
   "displayName": "见证人",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "生成 <b>1</b> 信徒;每回合一次,复活 <b>1</b> 友方",
+  "cardDesc": "攻击;每回合一次,复活 <b>1</b> 友方;生成 <b>1</b> 信徒",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -1205,7 +1205,7 @@
   "displayName": "施洗者",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "生成 <b>2</b> 信徒;强化 <b>1</b> 友方实体",
+  "cardDesc": "攻击;生成 <b>2</b> 信徒;强化 <b>1</b> 友方实体",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -1639,7 +1639,7 @@
   "displayName": "转化者",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "埋葬所有友方;每埋葬 <b>1</b> 友方,生成 <b>1</b> 信徒",
+  "cardDesc": "攻击;埋葬所有友方;每埋葬 <b>1</b> 友方,生成 <b>1</b> 信徒",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
