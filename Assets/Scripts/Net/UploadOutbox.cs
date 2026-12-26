@@ -49,8 +49,10 @@ public static class UploadOutbox
 
 	private static string FilePath
 	{
-		get { return OverrideFilePathForTests ?? Path.Combine(Application.persistentDataPath, FileName); }
+		get { return OverrideFilePathForTests ?? Path.Combine(Application.persistentDataPath, ServerConfig.SessionTelemetryIsolated ? IsolatedFileName : FileName); }
 	}
+
+	private const string IsolatedFileName = "outbox_editor_play.json";
 
 	public static int PendingCount { get { return Load().Count; } }
 

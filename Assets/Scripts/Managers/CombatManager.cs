@@ -790,12 +790,13 @@ public class CombatManager : MonoBehaviour
 	private System.Collections.IEnumerator InvokeRevealMoveCallbackAfterPause(Action callback)
 	{
 		while (GamePause.GameplayBlocked) yield return null;
+		if (combatFinished != null && combatFinished.value) yield break;
 		callback?.Invoke();
 	}
 
 	private void RevealCards()
 	{
-		if (GamePause.GameplayBlocked) return;
+		if (combatFinished.value || GamePause.GameplayBlocked) return;
 		if (IsInputBlocked) return;
 
 		if (visuals != null && visuals.IsPlayingAttackAnimation())
@@ -817,6 +818,10 @@ public class CombatManager : MonoBehaviour
 			ForceConcludeCombat(reason);
 			return;
 		}
+
+		// Rev.4 ruling 【2】: once a global cap is latched and animations are still playing, no new
+		// card is revealed and afterShuffle must not fire — wait for the next unlatched-animation tick.
+		if (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.ConclusionTripped) return;
 
 		if (revealZone == null && cardsRevealedThisRound == 0)
 		{
@@ -862,6 +867,11 @@ public class CombatManager : MonoBehaviour
 					isPlayingEffectAnimations = true;
 					RevealNextCard(() =>
 					{
+						if (combatFinished.value || (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.ConclusionTripped))
+						{
+							isPlayingEffectAnimations = false;
+							return;
+						}
 						_raiseAfterShuffleOnNextReveal = false;
 						GameEventStorage.me.afterShuffle.Raise();
 						
@@ -910,6 +920,7 @@ public class CombatManager : MonoBehaviour
 			if (revealZone == null && combinedDeckZone.Count > 0)
 			{
 				RevealNextCard();
+				if (combatFinished.value || (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.ConclusionTripped)) return;
 				awaitingRevealConfirm = false;
 
 				// 3. Trigger delayed afterShuffle event if pending
@@ -1019,13 +1030,18 @@ public class CombatManager : MonoBehaviour
 			while (GamePause.GameplayBlocked) yield return null;
 			isPlayingEffectAnimations = false;
 		}
+		if (combatFinished.value || (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.ConclusionTripped))
+		{
+			isPlayingEffectAnimations = false;
+			yield break;
+		}
 		RevealCards();
 	}
 
 
 	private void RevealNextCard(Action onMoveToRevealZoneComplete = null)
 	{
-		if (GamePause.GameplayBlocked) return;
+		if (combatFinished.value || GamePause.GameplayBlocked) return;
 		// Round-end pre-shuffle boundary: when the start card is the next reveal, fire
 		// beforeStartCardReveal first so armed effects (FINAL_ESCORT grave revive) can land
 		// cards on the deck top; flush their animations, then reveal whatever is on top now
@@ -1056,6 +1072,7 @@ public class CombatManager : MonoBehaviour
 
 	private System.Collections.IEnumerator RevealAfterBeforeStartCardRevealRoutine(Action onMoveToRevealZoneComplete)
 	{
+		if (combatFinished.value) yield break;
 		GameEventStorage.me?.beforeStartCardReveal?.Raise();
 		// The raise ran the logic phase (AnimationRequests captured); flush the recorder
 		// animations before continuing so the revived creature is settled on the deck top.
@@ -1068,12 +1085,16 @@ public class CombatManager : MonoBehaviour
 			while (GamePause.GameplayBlocked) yield return null;
 			isPlayingEffectAnimations = false;
 		}
+		if (combatFinished.value) yield break;
 		RevealNextCardCore(onMoveToRevealZoneComplete);
 	}
 
 	private void RevealNextCardCore(Action onMoveToRevealZoneComplete = null)
 	{
 		if (GamePause.GameplayBlocked) return;
+		if (combatFinished.value) return;
+		if (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.ConclusionTripped) return;
+		if (combinedDeckZone == null || combinedDeckZone.Count == 0) return;
 		CombatAnimationPace.CommitUserSpeedPreference();
 		var cardRevealed = combinedDeckZone[^1].GetComponent<CardScript>();
 		revealZone = combinedDeckZone[^1];
@@ -1090,6 +1111,7 @@ public class CombatManager : MonoBehaviour
 		{
 			visuals.MoveCardToRevealZone(cardRevealed.gameObject, () =>
 			{
+				if (combatFinished.value) return;
 				if (GamePause.GameplayBlocked) StartCoroutine(InvokeRevealMoveCallbackAfterPause(onMoveToRevealZoneComplete));
 				else onMoveToRevealZoneComplete();
 			});
@@ -1102,6 +1124,7 @@ public class CombatManager : MonoBehaviour
 
 		// L0 hard stop (2026-09-17): per-round / global fuses + passive budget telemetry
 		CombatBudgetGuard.Me?.NotifyReveal(cardsRevealedThisRound, totalCardsRevealed, combinedDeckZone.Count, roundNumRef.value);
+		if (combatFinished.value) return;
 
 		RunRecorder.OnCombatCardRevealed(cardRevealed);
 		PlayModeTrace.Reveal(
@@ -1241,7 +1264,21 @@ public class CombatManager : MonoBehaviour
 	private void HandleNewRoundStart()
 	{
 		// L0 hard stop (2026-09-17): fresh per-round reveal budget
-		if (CombatBudgetGuard.Me != null) CombatBudgetGuard.Me.NotifyRoundStart();
+		if (CombatBudgetGuard.Me != null)
+		{
+			// Rev.4 ruling 【2】: roundNumRef.value was incremented by StartCardShuffleEffect; its
+			// value here is the round ABOUT TO START, so NotifyRoundStart trips only after maxRounds
+			// full rounds have played, and round 61's beforeRoundStart is skipped once tripped.
+			int nextRoundNumber = roundNumRef != null ? Mathf.Max(1, roundNumRef.value) : 1;
+			CombatBudgetGuard.Me.NotifyRoundStart(nextRoundNumber, totalCardsRevealed,
+				combinedDeckZone != null ? combinedDeckZone.Count : 0);
+			if (CombatBudgetGuard.Me.ConclusionTripped)
+			{
+				TestManager.Log("[CombatManager] L0 round cap latched after " + CombatBudgetGuard.Me.Conclusion.round
+					+ " completed rounds; skipping next round-start boundary");
+				return;
+			}
+		}
 		if (CombatArrangementCycleDetector.Me != null) CombatArrangementCycleDetector.Me.NotifyRoundStart();
 		// cardsRevealedThisRound is per-round by name (the never-called ResetCardsRevealedCount
 		// API confirms the intent); it previously only reset at combat cleanup, which made the
@@ -1382,6 +1419,13 @@ public class CombatManager : MonoBehaviour
 		// Draw plan Step 1f: the settled line pairs the FORCE CONCLUDE COMBAT request line, so
 		// logs stop over-counting trips that were swallowed by the animation/click gates.
 		if (forced) TestManager.Log("[CombatManager] FORCE CONCLUDE COMBAT settled");
+		// Rev.4 ruling 【3】: every forced draw leaves durable, self-contained loop evidence (and
+		// immediate non-flagging server evidence) before physical visuals/decks are torn down.
+		if (forced)
+		{
+			LoopEvidenceQueue.CaptureL0FromCombat(this,
+				CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.Conclusion != null ? CombatBudgetGuard.Me.Conclusion : lastCombatConclusion);
+		}
 		// Determinism ledger: write the combat digest (reveal sequence + per-card damage)
 		DeterminismTracker.EndCombat();
 		visuals.ClearAllPhysicalCards();

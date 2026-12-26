@@ -77,12 +77,12 @@ namespace DefaultNamespace.Managers
 		/// claim each granted pick here (bypass) or hand a stored session to the settle mode.
 		/// </summary>
 		public static MetaRunEndResult ApplyRunEnd(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg,
-			int wins, int losses, int target, int games, System.Random rng, bool autoClaim = true)
+			int wins, int losses, int target, int games, System.Random rng, bool autoClaim = true, int draws = 0)
 		{
 			var result = new MetaRunEndResult();
 			if (progress == null || cfg == null) return result;
 
-			result.xp = MetaRollService.RunXp(wins, losses, target, progress, cfg);
+			result.xp = MetaRollService.RunXp(wins, losses, target, progress, cfg, draws);
 			progress.careerXp += result.xp;
 			// Rows in this settlement read only pre-settlement unlocks; the xp tier is likewise read
 			// inside RunXp above so obtaining fixed_g10_xp_gain never boosts its own settlement.

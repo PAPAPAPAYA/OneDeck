@@ -52,6 +52,8 @@ public class PhaseManager : MonoBehaviour
 	// Run-ending state
 	// Run-scoped loss tally for the outer-loop XP formula (economy doc 6.2). Reset in ResetRun.
 	private int _runLosses;
+	// Run-scoped draw tally for the outer-loop XP formula (draw plan rev.4 【4】: 0.5 x lossXp per draw).
+	private int _runDraws;
 	// Funds bonus already added to this run's purse (plan E5): lets a late server merge top it up
 	// without double-applying, and ResetRun re-arms it after the purse reset.
 	private int _fundsBonusApplied;
@@ -310,10 +312,12 @@ public class PhaseManager : MonoBehaviour
 			_lastCombatOfferedDeckIds = OpponentDeckCache.TakePendingOfferedDeckIds();
 			if (outcome == CombatOutcome.Abnormal)
 			{
-				// Unreachable by construction (the only combatFinished writers are the HP check and
-				// the forced conclusion). No heart, win or stats change; uploads as an ordinary
-				// non-draw loss so the anomaly is at least visible on the server.
-				Debug.LogError("[PhaseManager] combat finished with both sides alive and no forced-conclusion latch; recording an ordinary non-draw loss (Abnormal)");
+				// Both sides alive without the forced-conclusion latch. Local hearts/wins/session/XP/
+				// card-win-rate stay untouched; UI shows 异常 (never a stale or misleading 平局/胜利);
+				// MatchReport sends won=false, drawKind="" (server records it as non-draw non-win,
+				// i.e. a ghost defense win — surfaced in match_reports for anomaly auditing).
+				_resultText = "ABNORMAL";
+				Debug.LogError("[PhaseManager] combat finished with both sides alive and no forced-conclusion latch (Abnormal): local counters unchanged, Result shows 异常, uploaded as non-draw non-win");
 			}
 
 			if (outcome == CombatOutcome.Loss)
@@ -348,6 +352,7 @@ public class PhaseManager : MonoBehaviour
 				// otherwise an all-draw autoSpace batch never reaches sessionAmountTarget and never
 				// terminates. Win/loss counters stay untouched.
 				_resultText = "DRAW";
+				_runDraws++;
 				DeckTester.me.currentSessionAmount++;
 				DeckTester.me.deckAHPs.Add(CombatManager.Me.ownerPlayerStatusRef.hp);
 				DeckTester.me.deckBHPs.Add(CombatManager.Me.enemyPlayerStatusRef.hp);
@@ -617,6 +622,7 @@ public class PhaseManager : MonoBehaviour
 		combatStartCardGiver?.ResetTriggerState();
 
 		_runLosses = 0;
+		_runDraws = 0;
 		_isRunEnded = false;
 		_lastRunBattleCount = -1;
 		_earlyEnded = false;
@@ -673,7 +679,7 @@ public class PhaseManager : MonoBehaviour
 		var result = MetaSettleService.ApplyRunEnd(
 			MetaProgressStore.Current, pool, metaConfig,
 			wins != null ? wins.value : 0, _runLosses, WinTargetForRun(), ConcludedRuns,
-			Rng.Channel(RngChannel.Meta), !deferToUi);
+			Rng.Channel(RngChannel.Meta), !deferToUi, _runDraws);
 		TestManager.Log("[MetaSettle] G" + ConcludedRuns + " xp=" + result.xp.ToString("0.##")
 			+ " picks=" + result.picksGranted + (deferToUi ? " deferred=S1" : " auto-claim")
 			+ " cards=" + result.claimedCards.Count
@@ -786,7 +792,7 @@ public class PhaseManager : MonoBehaviour
 			var result = MetaSettleService.ApplyRunEnd(
 				MetaProgressStore.Current, pool, metaConfig,
 				wins != null ? wins.value : 0, _runLosses, WinTargetForRun(), ConcludedRuns,
-				Rng.Channel(RngChannel.Meta), !deferToUi);
+				Rng.Channel(RngChannel.Meta), !deferToUi, _runDraws);
 			if (result.session != null)
 			{
 				// The stored session carries the salted commit id; RefreshCurrentRow appends its
@@ -811,6 +817,21 @@ public class PhaseManager : MonoBehaviour
 		}
 
 		#endregion
+
+	/// <summary>
+	/// Clean-quit journal hook (draw plan rev.4 【3】; called by RunRecorder's Application.quitting
+	/// handler and by EditorPlayTelemetryIsolation before Play mode teardown). Closes any open
+	/// run journal as abandoned using completed battles only. Unlike AbandonRunEarly it never
+	/// touches meta progression, G/concludedRuns or XP, and is idempotent via IsCurrentRunEnded.
+	/// </summary>
+	public void CloseOpenRunJournalForQuit()
+	{
+		if (_earlyEnded || _isRunEnded || RunRecorder.IsCurrentRunEnded) return;
+		bool inResult = currentGamePhaseRef != null && currentGamePhaseRef.Value() == EnumStorage.GamePhase.Result;
+		int completedBattles = sessionNum != null ? Mathf.Max(0, sessionNum.value + (inResult ? 1 : 0)) : 0;
+		RunRecorder.CloseRun(RunRecorder.ResultAbandoned, completedBattles,
+			hearts != null ? hearts.value : 0, CollectPlayerDeckTypeIDs());
+	}
 
 	private List<string> CollectPlayerDeckTypeIDs()
 	{

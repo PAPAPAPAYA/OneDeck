@@ -331,3 +331,132 @@ test('a ~900kb run body is accepted', async () =>
 	const stored = db.prepare('SELECT COUNT(*) AS c FROM run_combats WHERE run_id = ?').get('run-fat-body');
 	assert.strictEqual(stored.c, 10);
 });
+
+// --------------------------------------------------------------------------- draw plan rev.4 guardrails
+
+test('pool_eligible defaults exclude test_ uploads while Ghost Publisher poolEligible:true opts in', async () =>
+{
+	const POOL_VERSION = 'poolgate';
+	const testPlayerId = 'test_poolpub01';
+	const testUsername = 'test_poolpub';
+	db.prepare('INSERT INTO players (player_id, username, username_norm, created_at) VALUES (?, ?, ?, ?)').run(
+		testPlayerId, testUsername, testUsername, new Date().toISOString());
+
+	const casualRes = await post('/api/decks', {
+		playerId: testPlayerId, gameVersion: POOL_VERSION, sessionNum: 1, hpMax: 30, winAmount: 0, heartLeft: 3,
+		cardTypeIDs: ['POOLCASUAL001', 'POOLCASUAL002'],
+	});
+	assert.strictEqual(casualRes.status, 201, JSON.stringify(casualRes.body));
+	assert.strictEqual(casualRes.body.poolEligible, false, 'casual test_ upload defaults to pool_eligible=false');
+
+	const publishedRes = await post('/api/decks', {
+		playerId: testPlayerId, gameVersion: POOL_VERSION, sessionNum: 1, hpMax: 30, winAmount: 1, heartLeft: 2,
+		cardTypeIDs: ['POOLPUB001', 'POOLPUB002', 'POOLPUB003'],
+		poolEligible: true,
+	});
+	assert.strictEqual(publishedRes.status, 201, JSON.stringify(publishedRes.body));
+	assert.strictEqual(publishedRes.body.poolEligible, true, 'explicit poolEligible:true opts a test_ publisher into the pool');
+
+	const realRes = await post('/api/decks', {
+		playerId: player, gameVersion: POOL_VERSION, sessionNum: 1, hpMax: 25, winAmount: 0, heartLeft: 3,
+		cardTypeIDs: ['POOLREAL001', 'POOLREAL002'],
+	});
+	assert.strictEqual(realRes.status, 201);
+	assert.strictEqual(realRes.body.poolEligible, true, 'non-test_ account defaults to pool_eligible=1');
+
+	assert.strictEqual(db.prepare('SELECT pool_eligible FROM decks WHERE deck_id = ?').get(casualRes.body.deckId).pool_eligible, 0);
+	assert.strictEqual(db.prepare('SELECT pool_eligible FROM decks WHERE deck_id = ?').get(publishedRes.body.deckId).pool_eligible, 1);
+
+	// Third-party viewer: both pool_eligible=1 decks served, pool_eligible=0 casual test deck withheld.
+	const viewerRes = await post('/api/players/register', { username: 'odtest_poolv' });
+	assert.strictEqual(viewerRes.status, 201, JSON.stringify(viewerRes.body));
+	const viewerId = viewerRes.body.playerId;
+	const thirdParty = await get('/api/decks/opponents?playerId=' + viewerId + '&gameVersion=' + POOL_VERSION + '&maxSession=2&perSession=5');
+	assert.strictEqual(thirdParty.status, 200);
+	const thirdIds = thirdParty.body.decks.map((d) => d.deckId);
+	assert.ok(thirdIds.includes(publishedRes.body.deckId), 'published ghost from test_ account IS served to real players');
+	assert.ok(thirdIds.includes(realRes.body.deckId), 'normal pool deck is served');
+	assert.ok(!thirdIds.includes(casualRes.body.deckId), 'casual test_ snapshot is NEVER served as a random opponent');
+
+	// Owner querying without includeSelf never sees own decks (even pool_eligible=1 ones).
+	const selfNoInclude = await get('/api/decks/opponents?playerId=' + testPlayerId + '&gameVersion=' + POOL_VERSION + '&maxSession=2&perSession=5');
+	const selfNoIds = selfNoInclude.body.decks.map((d) => d.deckId);
+	assert.ok(!selfNoIds.includes(publishedRes.body.deckId) && !selfNoIds.includes(casualRes.body.deckId));
+
+	// Owner with includeSelf=1 sees its pool_eligible deck but still not pool_eligible=0.
+	const selfInclude = await get('/api/decks/opponents?playerId=' + testPlayerId + '&gameVersion=' + POOL_VERSION + '&maxSession=2&perSession=5&includeSelf=1');
+	const selfIncludeIds = selfInclude.body.decks.map((d) => d.deckId);
+	assert.ok(selfIncludeIds.includes(publishedRes.body.deckId), 'includeSelf serves pool_eligible ghost');
+	assert.ok(!selfIncludeIds.includes(casualRes.body.deckId), 'pool_eligible=0 withheld even under includeSelf');
+});
+
+test('admin draws shows 0 rounds/reveals and hides test_ draws unless showTestDraws=1, card table shows decisive WR', async () =>
+{
+	const zeroRes = await uploadRun('run-zero-round-draw', [combat({
+		won: false, drawKind: 'forced', forcedReason: 'rounds', rounds: 0, reveals: 0, combatSeed: 777,
+	})]);
+	assert.strictEqual(zeroRes.status, 201, JSON.stringify(zeroRes.body));
+
+	const testPlayerId = 'test_drawhide1';
+	const testUsername = 'test_drawhide';
+	db.prepare('INSERT INTO players (player_id, username, username_norm, created_at) VALUES (?, ?, ?, ?)').run(
+		testPlayerId, testUsername, testUsername, new Date().toISOString());
+	const testDrawRes = await post('/api/runs', {
+		playerId: testPlayerId, runId: 'run-test-draw-hidden', gameVersion: GAME_VERSION, result: 'abandoned',
+		finalDeck: ['CARD_A'], shopVisits: [],
+		combats: [combat({ drawKind: 'natural', rounds: 4, reveals: 20 })],
+	});
+	assert.strictEqual(testDrawRes.status, 201, JSON.stringify(testDrawRes.body));
+
+	const extractDrawsSection = (html) => {
+		const start = html.indexOf('Draws · natural + forced');
+		assert.ok(start >= 0, 'draws section header present');
+		const end = html.indexOf('<details class="sec"', start + 20);
+		return end > start ? html.slice(start, end) : html.slice(start);
+	};
+
+	const hiddenDefault = await get('/admin?token=' + encodeURIComponent(adminToken));
+	const drawsDefault = extractDrawsSection(hiddenDefault.text);
+	assert.ok(drawsDefault.includes('>run-zero<'), '0-round forced draw appears in default admin draws');
+	const zeroIdx = drawsDefault.indexOf('>run-zero<');
+	const zeroRowStart = drawsDefault.lastIndexOf('<tr>', zeroIdx);
+	const zeroRow = drawsDefault.slice(zeroRowStart, zeroIdx + 30);
+	assert.ok(zeroRow.includes('<td class="num">0</td><td class="num">0</td>'),
+		'rounds=0 and reveals=0 render as 0 (not "-"): ' + zeroRow);
+	assert.ok(!drawsDefault.includes('>run-test<'), 'test_ account draw hidden by default in draws section');
+	assert.ok(hiddenDefault.text.includes('<th>decisive WR</th>'), 'card win-rate table shows decisive WR alongside legacy WR');
+
+	const shownAll = await get('/admin?token=' + encodeURIComponent(adminToken) + '&showTestDraws=1');
+	const drawsAll = extractDrawsSection(shownAll.text);
+	assert.ok(drawsAll.includes('>run-test<'), 'test_ draw shown with showTestDraws=1');
+	assert.ok(drawsAll.includes('>run-zero<'), 'normal draw still shown with showTestDraws=1');
+});
+
+test('L0 non-flagging loop evidence (verdict="") is stored without flagging the deck', async () =>
+{
+	const up = await post('/api/decks', {
+		playerId: player, gameVersion: 'l0evidence', sessionNum: 1, hpMax: 30, winAmount: 0, heartLeft: 3,
+		cardTypeIDs: ['L0EVCARD001', 'L0EVCARD002'],
+	});
+	assert.strictEqual(up.status, 201);
+	const deckId = up.body.deckId;
+	const evidencePayload = {
+		source: 'L0', forcedReason: 'rounds', forcedRound: 60, combatSeed: -559038737, enemyDeckId: deckId,
+		playerCardTypeIDs: ['L0EVCARD001'], enemyCardTypeIDs: ['L0EVCARD001', 'L0EVCARD002'],
+	};
+	const victimPlayerId = 'l0evreporter01';
+	db.prepare('INSERT INTO players (player_id, username, username_norm, created_at) VALUES (?, ?, ?, ?)').run(
+		victimPlayerId, 'l0ev_reporter', 'l0ev_reporter', new Date().toISOString());
+	const res = await post('/api/loop-reports', {
+		playerId: victimPlayerId, gameVersion: 'l0evidence', opponentDeckId: deckId, verdict: '', seed: 0,
+		signals: 'L0 forced draw (rounds) completedRounds=60 combatSeed=-559038737',
+		payload: JSON.stringify(evidencePayload),
+	});
+	assert.strictEqual(res.status, 201, JSON.stringify(res.body));
+	assert.strictEqual(res.body.flagged, false, 'L0 evidence-only verdict never flags');
+	const deck = db.prepare('SELECT flag FROM decks WHERE deck_id = ?').get(deckId);
+	assert.strictEqual(deck.flag, 0, 'deck stays in pool (flag=0)');
+	const row = db.prepare('SELECT * FROM loop_reports ORDER BY rowid DESC LIMIT 1').get();
+	assert.strictEqual(row.verdict, '');
+	assert.strictEqual(row.deck_id, deckId);
+});

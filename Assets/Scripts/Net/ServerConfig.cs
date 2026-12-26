@@ -97,6 +97,26 @@ public class ServerConfig : ScriptableObject
 		set { active = value; }
 	}
 
+	private static bool sessionTelemetryIsolated;
+
+	/// <summary>
+	/// Editor Play hard isolation (draw plan rev.4 ruling 【1】 / D4). While true, RunRecorder,
+	/// UploadOutbox and CardWinRateTracker read/write dedicated *_editor_play files instead of
+	/// the player's real local files, and RunRecorder suppresses RunRecord uploads. Toggling
+	/// this flag clears the in-memory outbox cache so items from one file never leak into the other.
+	/// Never serialized on the asset; EditorPlayTelemetryIsolation sets it on entering/leaving Play.
+	/// </summary>
+	public static bool SessionTelemetryIsolated
+	{
+		get { return sessionTelemetryIsolated; }
+		set
+		{
+			if (sessionTelemetryIsolated == value) return;
+			sessionTelemetryIsolated = value;
+			UploadOutbox.ResetCacheForTests();
+		}
+	}
+
 	public string BaseUrl
 	{
 		get { return (environment == ServerEnvironment.Local ? localBaseUrl : productionBaseUrl).TrimEnd('/'); }
@@ -108,12 +128,13 @@ public class ServerConfig : ScriptableObject
 
 	private void OnValidate()
 	{
-		// Environment / master switch flips must never let locally-captured payloads reach
-		// production (or vice versa), so the pending queue is dropped on any such change.
-		if (changeTrackingInitialized && (environment != lastEnvironment || enabled != lastEnabled))
+		// Environment flips must never let locally-captured payloads reach production (or vice
+		// versa), so the pending queue is dropped on environment change. Toggling `enabled` alone
+		// no longer discards queued uploads (draw plan rev.4 guardrail).
+		if (changeTrackingInitialized && environment != lastEnvironment)
 		{
 			UploadOutbox.DiscardAll();
-			Debug.LogWarning("[ServerConfig] environment/enabled changed - outbox discarded to avoid cross-environment leakage.");
+			Debug.LogWarning("[ServerConfig] environment changed - outbox discarded to avoid cross-environment leakage.");
 		}
 		lastEnvironment = environment;
 		lastEnabled = enabled;

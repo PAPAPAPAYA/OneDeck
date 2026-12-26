@@ -16,8 +16,9 @@ namespace TestWriteRead
 		private void Awake()
 		{
 			Me = this;
-			_jsonPath = Application.persistentDataPath + "/card_winrate.json";
-			_csvPath = Application.persistentDataPath + "/card_winrate.csv";
+			bool isolated = ServerConfig.SessionTelemetryIsolated;
+			_jsonPath = Application.persistentDataPath + (isolated ? "/card_winrate_editor_play.json" : "/card_winrate.json");
+			_csvPath = Application.persistentDataPath + (isolated ? "/card_winrate_editor_play.csv" : "/card_winrate.csv");
 			LoadData();
 			
 			if (resetOnStart)

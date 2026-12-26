@@ -47,7 +47,40 @@ public static class RunRecorder
 
 	private static string FilePath
 	{
-		get { return Path.Combine(OverrideDirectoryForTests ?? Application.persistentDataPath, FileName); }
+		get { return Path.Combine(OverrideDirectoryForTests ?? Application.persistentDataPath, ServerConfig.SessionTelemetryIsolated ? IsolatedFileName : FileName); }
+	}
+
+	private const string IsolatedFileName = "editor_play_run.jsonl";
+
+	/// <summary>True when no run is open or the open run journal has already been closed.</summary>
+	public static bool IsCurrentRunEnded => current == null || ended;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+	private static void RegisterQuitHook()
+	{
+		Application.quitting -= OnApplicationQuitting;
+		Application.quitting += OnApplicationQuitting;
+	}
+
+	/// <summary>
+	/// Clean-quit hardening (draw plan rev.4 【3】): quitting used to rely solely on the next
+	/// launch's RecoverUnfinishedRun. Close any still-open run journal immediately as abandoned
+	/// (completed battles only, no XP/G settlement) so it enters the persistent outbox before
+	/// exit; a best-effort Flush starts delivery, and outbox.json guarantees delivery next launch.
+	/// </summary>
+	private static void OnApplicationQuitting()
+	{
+		try
+		{
+			PhaseManager pm = UnityEngine.Object.FindFirstObjectByType<PhaseManager>();
+			if (pm != null) pm.CloseOpenRunJournalForQuit();
+		}
+		catch (Exception e)
+		{
+			Debug.LogWarning("[RunRecorder] quit journal close failed: " + e.Message);
+		}
+		try { UploadOutbox.Flush(); }
+		catch (Exception e) { Debug.LogWarning("[RunRecorder] quit outbox flush failed: " + e.Message); }
 	}
 
 
@@ -394,6 +427,7 @@ public static class RunRecorder
 
 	private static void UploadCurrent()
 	{
+		if (ServerConfig.SessionTelemetryIsolated) return;
 		if (string.IsNullOrEmpty(current.playerId) && PlayerIdentity.HasIdentity)
 		{
 			current.playerId = PlayerIdentity.PlayerId;

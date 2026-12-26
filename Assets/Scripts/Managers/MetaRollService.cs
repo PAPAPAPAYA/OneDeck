@@ -100,11 +100,11 @@ namespace DefaultNamespace.Managers
 			return total;
 		}
 
-		/// <summary>Run XP: wins x winXp x the XP-upgrade multiplier + losses x lossXp, graded by performance.</summary>
-		public static float RunXp(int wins, int losses, int target, MetaProgress progress, MetaConfigSO cfg)
+		/// <summary>Run XP: wins x winXp x the XP-upgrade multiplier + (losses + 0.5 x draws) x lossXp, graded by wins.</summary>
+		public static float RunXp(int wins, int losses, int target, MetaProgress progress, MetaConfigSO cfg, int draws = 0)
 		{
 			float mult = 1f + cfg.xpPerTierBonus * progress.MetaTier("xp");
-			float xp = wins * cfg.winXp * mult + losses * cfg.lossXp;
+			float xp = wins * cfg.winXp * mult + (losses + draws * 0.5f) * cfg.lossXp;
 			float grade = wins >= target + 2 ? cfg.gradeOverflow : (wins >= target ? cfg.gradeOnTarget : cfg.gradeBelow);
 			return xp * grade;
 		}

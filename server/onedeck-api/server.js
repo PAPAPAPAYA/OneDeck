@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS decks (
 	-- D2 ruling (2026-11-26): a draw no longer credits a defense win/loss; it lands here.
 	defense_draws_natural INTEGER NOT NULL DEFAULT 0,
 	defense_draws_forced INTEGER NOT NULL DEFAULT 0,
+	pool_eligible INTEGER NOT NULL DEFAULT 1,
 	fingerprint TEXT NOT NULL DEFAULT '',
 	flag INTEGER NOT NULL DEFAULT 0,
 	flag_reason TEXT NOT NULL DEFAULT '',
@@ -341,7 +342,9 @@ function ensureColumn(table, columnDdl)
 {
 	const cols = db.prepare('PRAGMA table_info(' + table + ')').all().map((c) => c.name);
 	const name = columnDdl.split(/\s+/)[0];
-	if (!cols.includes(name)) db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + columnDdl);
+	if (cols.includes(name)) return false;
+	db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + columnDdl);
+	return true;
 }
 ensureColumn('run_combats', 'rounds INTEGER NOT NULL DEFAULT 0');
 ensureColumn('run_combats', 'opponent_deck_id INTEGER');
@@ -360,8 +363,15 @@ ensureColumn('match_reports', 'owner_hp INTEGER');
 ensureColumn('match_reports', 'enemy_hp INTEGER');
 ensureColumn('stats_snapshots', 'draws_natural INTEGER');
 ensureColumn('stats_snapshots', 'draws_forced INTEGER');
-ensureColumn('decks', 'defense_draws_natural INTEGER NOT NULL DEFAULT 0');
-ensureColumn('decks', 'defense_draws_forced INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('decks', 'defense_draws_natural INTEGER NOT NULL DEFAULT 0');
+	ensureColumn('decks', 'defense_draws_forced INTEGER NOT NULL DEFAULT 0');
+	// Draw plan rev.4 【1】 (2026-12-26): ghost-pool eligibility is separate from upload. Casual
+	// uploads from test_ accounts default to pool_eligible = 0 so they cannot pollute matchmaking;
+	// deliberate GhostPoolPublisherWindow uploads pass poolEligible: true and are served normally.
+	if (ensureColumn('decks', 'pool_eligible INTEGER NOT NULL DEFAULT 1'))
+	{
+		db.prepare("UPDATE decks SET pool_eligible = 0 WHERE LOWER(username) LIKE 'test_%'").run();
+	}
 // Nullable-with-default: the upsert INSERTs NULL when a legacy client omits enemySource,
 // so these must accept NULL (COALESCE in DO UPDATE keeps the stored value then).
 ensureColumn('stats_meta', 'enemy_source_server INTEGER DEFAULT 0');
@@ -433,16 +443,17 @@ const stmts = {
 
 	insertDeck: db.prepare(`INSERT INTO decks
 		(player_id, username, game_version, session_num, hp_max, win_amount, heart_left,
-		 uploader_mmr, uploader_games, card_type_ids, fingerprint, flag, flag_reason, flagged_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		 uploader_mmr, uploader_games, card_type_ids, fingerprint, flag, flag_reason, flagged_at, pool_eligible, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 	deckById: db.prepare('SELECT * FROM decks WHERE deck_id = ?'),
 	decksByFingerprint: db.prepare('SELECT * FROM decks WHERE fingerprint = ? ORDER BY deck_id'),
-	// plan §20: flagged decks are never served. This is the single dequeue gate for ghosts.
+	// plan §20: flagged decks are never served; pool_eligible = 0 decks (e.g. casual test_ uploads)
+	// are never served either. This is the single dequeue gate for ghosts.
 	randomDecks: db.prepare(`SELECT * FROM decks
-		WHERE game_version = ? AND session_num = ? AND player_id != ? AND flag = 0
+		WHERE game_version = ? AND session_num = ? AND player_id != ? AND flag = 0 AND COALESCE(pool_eligible, 1) = 1
 		ORDER BY RANDOM() LIMIT ?`),
 	randomDecksIncludeSelf: db.prepare(`SELECT * FROM decks
-		WHERE game_version = ? AND session_num = ? AND flag = 0
+		WHERE game_version = ? AND session_num = ? AND flag = 0 AND COALESCE(pool_eligible, 1) = 1
 		ORDER BY RANDOM() LIMIT ?`),
 	deckDefenseWin: db.prepare('UPDATE decks SET defense_wins = defense_wins + 1 WHERE deck_id = ?'),
 	deckDefenseLoss: db.prepare('UPDATE decks SET defense_losses = defense_losses + 1 WHERE deck_id = ?'),
@@ -895,12 +906,16 @@ app.post('/api/decks', (req, res) =>
 	const ratingRow = stmts.playerRating.get(player.player_id, req.body.gameVersion);
 	const uploaderMmr = ratingRow ? ratingRow.mmr : MMR_ENTRY;
 	const uploaderGames = player.games_played || 0;
+	// Explicit poolEligible: true (GhostPoolPublisherWindow) always opts into matchmaking; otherwise
+	// test_ accounts are excluded by default so casual Play uploads never enter random opponents.
+	const poolEligible = req.body.poolEligible === true
+		|| !String(player.username || '').toLowerCase().startsWith('test_');
 	const info = stmts.insertDeck.run(
 		player.player_id, player.username, req.body.gameVersion, sessionNum,
 		hpMax, winAmount, heartLeft, uploaderMmr, uploaderGames, JSON.stringify(ids),
 		fingerprint, known ? 1 : 0, known ? 'auto: flagged deck fingerprint (re-upload)' : '',
-		known ? nowIso() : null, nowIso());
-	return res.status(201).json({ deckId: Number(info.lastInsertRowid), flagged: known });
+		known ? nowIso() : null, poolEligible ? 1 : 0, nowIso());
+	return res.status(201).json({ deckId: Number(info.lastInsertRowid), flagged: known, poolEligible });
 });
 
 app.get('/api/decks/opponents', (req, res) =>
@@ -1707,16 +1722,18 @@ app.get('/admin', requireAdmin, (req, res) =>
 	const winBody = groupedStatsTable(winRows,
 		(r) => r.game_version + '|' + r.session_num,
 		(r) => esc(r.game_version) + ' · session ' + r.session_num,
-		'<th>card</th><th>combats</th><th>wins</th><th>losses</th><th>draws nat</th><th>draws forced</th><th>win rate</th>',
+		'<th>card</th><th>combats</th><th>wins</th><th>losses</th><th>draws nat</th><th>draws forced</th><th>win rate</th><th>decisive WR</th>',
 		(r) =>
 		{
-			// Rate stays wins / combats: new clients count draws in combats, so
-			// combats = wins + losses + natural + forced per key (draw plan §4).
+			// Draw plan rev.4 【4】: show both wins/combats (legacy) and wins/(wins+losses) (draw-free,
+			// same denominator convention as ghost defense WR) so stall-heavy decks are not hidden.
 			const rate = r.combats > 0 ? (100 * r.wins / r.combats).toFixed(1) + '%' : '-';
+			const decisive = r.wins + r.losses;
+			const decisiveRate = decisive > 0 ? (100 * r.wins / decisive).toFixed(1) + '%' : '-';
 			return '<tr><td>' + esc(cardName(catalog, r.card_type_id)) + '</td><td class="num">' + r.combats
 				+ '</td><td class="num">' + r.wins + '</td><td class="num">' + r.losses
 				+ '</td><td class="num">' + r.draws_natural + '</td><td class="num">' + r.draws_forced
-				+ '</td><td class="num">' + rate + '</td></tr>';
+				+ '</td><td class="num">' + rate + '</td><td class="num">' + decisiveRate + '</td></tr>';
 		});
 	const winHtml = section('Card win rates (per session) · ' + winRows.length + ' rows', winBody, false);
 
@@ -1863,6 +1880,10 @@ app.get('/admin', requireAdmin, (req, res) =>
 	// Draws (2026-11-26 draw plan §4): every settled draw with its kind, from run_combats.
 	// LEFT JOIN decks on purpose — a draw against a default-pool opponent has opponent_deck_id
 	// NULL and an inner join would silently drop exactly the rows this section exists to show.
+	const showTestDraws = req.query.showTestDraws === '1';
+	const testToggleUrl = '/admin?token=' + esc(token) + '&showTestDraws=' + (showTestDraws ? '0' : '1');
+	const testToggleHtml = '<p class="muted"><a href="' + testToggleUrl + '">'
+		+ (showTestDraws ? 'hide test_ accounts' : 'show test_ accounts') + '</a></p>';
 	let drawsHtml = section('Draws · natural + forced (L0 conclusions) · latest 50', (() =>
 	{
 		const drawRows = db.prepare(`SELECT rc.session_num, rc.draw_kind, rc.forced_reason, rc.rounds,
@@ -1873,10 +1894,13 @@ app.get('/admin', requireAdmin, (req, res) =>
 			LEFT JOIN runs r ON r.run_id = rc.run_id
 			LEFT JOIN players p ON p.player_id = r.player_id
 			LEFT JOIN decks d ON d.deck_id = rc.opponent_deck_id
-			WHERE rc.draw_kind <> ''
+			WHERE rc.draw_kind <> ''` + (showTestDraws ? '' : " AND (p.username IS NULL OR p.username NOT LIKE 'test_%')") + `
 			ORDER BY rc.id DESC LIMIT 50`).all();
-		if (drawRows.length === 0) return '<p class="muted">no draws yet</p>';
-		let html = '<table><tr><th>when</th><th>kind</th><th>cap reason</th><th>player</th><th>version</th>'
+		if (drawRows.length === 0)
+		{
+			return '<p class="muted">no draws yet' + (showTestDraws ? '' : ' (or hidden test_ accounts)') + '</p>' + testToggleHtml;
+		}
+		let html = testToggleHtml + '<table><tr><th>when</th><th>kind</th><th>cap reason</th><th>player</th><th>version</th>'
 			+ '<th>session</th><th>rounds</th><th>reveals</th><th>HP left</th><th>seed</th><th>opponent deck</th><th>run</th></tr>';
 		for (const c of drawRows)
 		{
@@ -1885,7 +1909,7 @@ app.get('/admin', requireAdmin, (req, res) =>
 			html += '<tr><td class="muted">' + esc(c.ts || '-') + '</td><td>' + esc(c.draw_kind)
 				+ '</td><td>' + esc(c.forced_reason || '-') + '</td><td>' + esc(c.player_username || '?')
 				+ '</td><td>' + esc(c.game_version || '?') + '</td><td class="num">' + c.session_num
-				+ '</td><td class="num">' + (c.rounds || '-') + '</td><td class="num">' + (c.reveals || '-')
+				+ '</td><td class="num">' + (c.rounds ?? '-') + '</td><td class="num">' + (c.reveals ?? '-')
 				+ '</td><td class="num">' + esc(hp) + '</td><td class="num">' + c.combat_seed
 				+ '</td><td>' + (c.opponent_deck_id
 					? esc(c.opponent_username || ('#' + c.opponent_deck_id)) + ' <span class="muted">#' + c.opponent_deck_id + '</span>'
@@ -2040,8 +2064,8 @@ app.get('/admin/run/:id', requireAdmin, (req, res) =>
 			const hpLeft = (c.owner_hp === null || c.owner_hp === undefined ? '-' : c.owner_hp) + ' / '
 				+ (c.enemy_hp === null || c.enemy_hp === undefined ? '-' : c.enemy_hp);
 			html += '<tr><td class="num">' + c.session_num + '</td><td>' + esc(resultText)
-				+ '</td><td class="num">' + esc(hpLeft) + '</td><td class="num">' + (c.reveals || '-')
-				+ '</td><td class="num">' + c.hearts_left + '</td><td class="num">' + (c.rounds || '-')
+				+ '</td><td class="num">' + esc(hpLeft) + '</td><td class="num">' + (c.reveals ?? '-')
+				+ '</td><td class="num">' + c.hearts_left + '</td><td class="num">' + (c.rounds ?? '-')
 				+ '</td><td class="num">' + (c.opponent_deck_id || '-')
 				+ '</td><td>' + hpCurveSvg(series)
 				+ '</td><td>' + esc(top || '-') + '</td></tr>';

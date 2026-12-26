@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Result page hero band — exactly two parts per ruling 6/7/8 (rev.3): the outcome glyph
-/// (胜利/失败/平局, colored by CombatOutcome — win uses the player card color, loss the
+/// (胜利/失败/平局; Abnormal shows 异常, colored by CombatOutcome — win uses the player card color, loss the
 /// opponent card color, draws a neutral palette slot) and the HP mini line (dual series +
 /// hpMax dashed cap + end-value labels + bare-number round ticks). No reason line, no
 /// context chips, no caption line — those were ruled out. The band's width matches the
@@ -19,13 +19,14 @@ public class ResultHeroBand : MonoBehaviour
 	public TMP_Text enemyEndLabel;
 	public ResultLineChartGraphic hpChart;
 
-	/// <summary>Outcome → glyph text. Draws collapse to 平局 (no per-kind copy).</summary>
+	/// <summary>Outcome → glyph text. Draws collapse to 平局 (no per-kind copy); Abnormal shows 异常.</summary>
 	public static string OutcomeText(CombatOutcome outcome)
 	{
 		switch (outcome)
 		{
 			case CombatOutcome.Win: return "胜利";
 			case CombatOutcome.Loss: return "失败";
+			case CombatOutcome.Abnormal: return "异常";
 			default: return "平局";
 		}
 	}
@@ -37,6 +38,7 @@ public class ResultHeroBand : MonoBehaviour
 		{
 			case CombatOutcome.Win: return GameColorPalette.OwnerCardColor;
 			case CombatOutcome.Loss: return GameColorPalette.OpponentCardColor;
+			case CombatOutcome.Abnormal: return GameColorPalette.OpponentCardColor;
 			default: return GameColorPalette.ResultChartDrawNeutralColor;
 		}
 	}

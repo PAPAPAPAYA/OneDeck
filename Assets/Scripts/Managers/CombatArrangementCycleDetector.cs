@@ -218,6 +218,11 @@ public class CombatArrangementCycleDetector : MonoBehaviour
 			cm != null ? cm.playerDeck : null, cm != null ? cm.enemyDeck : null,
 			ghost != null ? ghost.deckId : 0,
 			cycles, period, roundStarved);
+		// Draw plan rev.4 【3】: also persist self-contained typeIDs + seed to the disk queue so
+		// offline Editor attribution survives Play stop / app quit (InfinityTripJournal is RAM-only).
+		LoopEvidenceQueue.AppendL1Trip(hash, cycles, period, roundStarved, TripCount, SightingsThisRound,
+			Rng.CombatSeed, cm != null ? cm.playerDeck : null, cm != null ? cm.enemyDeck : null,
+			ghost != null ? ghost.deckId : 0);
 		if (PlayModeTrace.IsActive)
 		{
 			PlayModeTrace.Anomaly("arrangement-cycle", null,

@@ -5,7 +5,11 @@
 /// RunCombatEntry.drawKind) and the local win-rate buckets derive from it.
 /// Abnormal is unreachable by construction (the only combatFinished writers are the HP check
 /// and the forced conclusion) and is kept as an assertable error state so an engine anomaly
-/// cannot silently cost a heart: it records nothing and uploads as an ordinary non-draw loss.
+/// cannot silently cost a heart or a win: locally it changes no heart/win/session/XP/card-win-rate
+/// counter and the Result hero band shows 异常 (with _resultText = "ABNORMAL"). It uploads as
+/// won=false, drawKind="" — which the server treats as a non-draw non-win (i.e. a ghost defense win,
+/// not a recorded loss for the local player), so the anomaly stays visible in match_reports without
+/// polluting draw counters or local run progression.
 /// </summary>
 public enum CombatOutcome
 {

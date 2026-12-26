@@ -3,11 +3,11 @@ using UnityEngine;
 
 /// <summary>
 /// EditMode tests for the L0 hard-stop budget guard (2026-09-17,
-/// plans/plan-infinity-detection-2026-09-17.md): per-round reveal force-clear, global
-/// total-reveal / round caps with a swappable placeholder conclusion, and the passive
-/// telemetry peak tracking. Unit-level state machine tests; the reveal-flow wiring is
-/// driven headlessly at the production notify points (RunBudgetSim,
-/// InfiniteDeckTerminationTests).
+/// plans/plan-infinity-detection-2026-09-17.md; draw plan rev.4 ruling 【2】 2026-12-26):
+/// per-round reveal force-clear, global total-reveal cap and round cap (trips only after
+/// maxRounds COMPLETED rounds — entering round maxRounds+1 — never on round maxRounds's
+/// first reveal), latch-only global conclusion state (settled by CombatManager.RevealCards
+/// once animations clear and gameplay is unpaused), and telemetry peak tracking.
 /// </summary>
 public class CombatBudgetHardStopTests : HeadlessCombatTestFixture
 {
@@ -53,15 +53,33 @@ public class CombatBudgetHardStopTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void GlobalRounds_TripsConclude()
+	public void GlobalRounds_TripsOnlyAfterMaxRoundsCompleted()
 	{
 		var guard = CreateGuard(0, 0, 30);
 
-		guard.NotifyReveal(1, 5, 10, 29);
-		Assert.IsFalse(guard.ConcludeRequested, "round 29 below the cap");
+		guard.NotifyReveal(1, 5, 10, 30);
+		Assert.IsFalse(guard.ConclusionTripped, "first reveal of round 30 = only 29 completed rounds — must NOT trip");
+
+		Assert.IsFalse(guard.NotifyRoundStart(30, 5, 10), "entering round 30 = 29 completed rounds — still below cap");
+
+		Assert.IsTrue(guard.NotifyRoundStart(31, 5, 10), "entering round 31 = 30 completed rounds — trips after 30 full rounds");
+		Assert.IsTrue(guard.ConclusionTripped);
+		Assert.AreEqual(BudgetCapKind.Rounds, guard.Conclusion.kind);
+		Assert.AreEqual(30, guard.Conclusion.round, "Conclusion.round reports completed rounds (matches reported rounds)");
+		Assert.IsTrue(guard.RoundForceClearActive, "global latch also stops further non-Start-Card reveal effects");
+	}
+
+	[Test]
+	public void GlobalRounds_RevealFallback_TripsWhenRevealingInRoundPastMaxRounds()
+	{
+		var guard = CreateGuard(0, 0, 30);
 
 		guard.NotifyReveal(1, 5, 10, 30);
-		Assert.IsTrue(guard.ConcludeRequested, "round cap trips the forced conclusion");
+		Assert.IsFalse(guard.ConclusionTripped, "round 30 reveal does not trip");
+
+		guard.NotifyReveal(1, 6, 10, 31);
+		Assert.IsTrue(guard.ConclusionTripped, "fallback for custom drivers that reveal in round maxRounds+1 without boundary hook");
+		Assert.AreEqual(30, guard.Conclusion.round, "completed rounds = currentRound - 1");
 	}
 
 	[Test]

@@ -108,8 +108,9 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 		typeof(CombatBudgetGuard)
 			.GetProperty("Me", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
 			.SetValue(null, guard);
-		guard.NotifyReveal(1, 1, 10, 60);
+		Assert.IsTrue(guard.NotifyRoundStart(61, 1, 10), "setup: entering round 61 after 60 completed rounds trips the guard");
 		Assert.IsTrue(guard.ConclusionTripped, "setup: the guard must be latched");
+		Assert.AreEqual(60, guard.Conclusion.round, "setup: conclusion records 60 completed rounds");
 		return guard;
 	}
 
@@ -251,5 +252,14 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 		Assert.AreEqual(0, DeckTester.currentSessionAmount, "Abnormal records nothing");
 		Assert.AreEqual(0, DeckTester.deckAHPs.Count);
 		Assert.AreEqual(0, DeckTester.deckBHPs.Count);
+
+		// Guardrail (draw plan rev.4 【5】): Abnormal never leaves stale WIN/LOSE/DRAW result text
+		// and never renders as "平局" on the hero band.
+		string resultText = (string)typeof(PhaseManager)
+			.GetField("_resultText", BindingFlags.NonPublic | BindingFlags.Instance)
+			.GetValue(phaseManager);
+		Assert.AreEqual("ABNORMAL", resultText);
+		Assert.AreEqual("异常", ResultHeroBand.OutcomeText(CombatOutcome.Abnormal));
+		Assert.AreEqual(GameColorPalette.OpponentCardColor, ResultHeroBand.OutcomeColor(CombatOutcome.Abnormal));
 	}
 }

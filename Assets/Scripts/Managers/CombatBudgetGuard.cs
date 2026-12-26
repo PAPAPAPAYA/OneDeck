@@ -64,10 +64,17 @@ public class BudgetCapConclusion
 /// Three independent fuses guarantee every combat terminates in bounded time:
 /// - Per-round reveal cap: past the cap the rest of the round flips cards WITHOUT effect
 ///   processing (the Start Card shuffle still fires so the round boundary survives).
-/// - Global total-reveal cap / global round cap: force-conclude combat. The conclusion is a
-///   DRAW (plans/plan-forced-draw-reporting-2026-11-26.md; replaces the §7.7 HP-ratio
+/// - Global total-reveal cap / global round cap: latch a forced conclusion. The conclusion is
+///   a DRAW (plans/plan-forced-draw-reporting-2026-11-26.md; replaces the §7.7 HP-ratio
 ///   placeholder): no HP is touched and no heart is lost — PhaseManager resolves
-///   CombatOutcome.DrawForced from the ConclusionTripped latch.
+///   CombatOutcome.DrawForced from the ConclusionTripped latch. A global trip ONLY latches
+///   (rev.4 ruling 【2】): it never calls ForceConcludeCombat inline and never drains open
+///   chains, so in-flight effects and recorder animations finish cleanly and CombatManager
+///   settles through RevealCards once !isPlayingEffectAnimations and unpaused.
+/// - Round-cap semantics (rev.4 ruling 【2】): maxRounds counts FULL COMPLETED rounds. Round
+///   maxRounds is allowed to play to completion; the cap trips when entering round maxRounds + 1
+///   (HandleNewRoundStart boundary or a fallback reveal at currentRound > maxRounds).
+///   Conclusion.round stores COMPLETED rounds (= maxRounds).
 /// Also feeds passive budget telemetry (per-round reveal peak / cascade depth peak /
 /// combined pool peak) into the DeterminismDigest for threshold calibration.
 /// The per-round bury-cascade cap was dropped by ruling (2026-09-17): the chainDepth fuse
@@ -85,9 +92,9 @@ public class CombatBudgetGuard : MonoBehaviour
 	[Header("Hard-Stop Budget (0 = disabled)")]
 	[Tooltip("Per-round reveal cap; past it the round continues with all non-Start-Card reveal effects skipped.")]
 	public int maxRevealsPerRound = 200;
-	[Tooltip("Global total-reveal cap for the whole combat; hitting it force-concludes combat.")]
+	[Tooltip("Global total-reveal cap for the whole combat; hitting it latches a forced draw settled once animations finish.")]
 	public int maxTotalReveals = 1500;
-	[Tooltip("Global round cap for the whole combat; hitting it force-concludes combat.")]
+	[Tooltip("Global cap of FULL COMPLETED rounds; combat concludes (forced draw) at the boundary into round maxRounds + 1.")]
 	public int maxRounds = 60;
 
 	/// <summary>True once the per-round cap tripped: reveal effects are skipped until the next round.</summary>
@@ -127,6 +134,22 @@ public class CombatBudgetGuard : MonoBehaviour
 		RoundForceClearActive = false;
 	}
 
+	/// <summary>
+	/// Round-boundary evaluation (draw plan rev.4 ruling 【2】). currentRoundNumber is the
+	/// round ABOUT TO START (1 after the opening shuffle, 61 after 60 full rounds have
+	/// completed). Trips only when completedRounds = currentRoundNumber - 1 >= maxRounds,
+	/// i.e. round maxRounds itself always plays out. Returns true when the global latch is set.
+	/// </summary>
+	public bool NotifyRoundStart(int currentRoundNumber, int totalCardsRevealed, int poolSize)
+	{
+		RoundForceClearActive = false;
+		if (_concluded || maxRounds <= 0) return false;
+		int completedRounds = currentRoundNumber - 1;
+		if (completedRounds < maxRounds) return false;
+		LatchGlobalConclusion(BudgetCapKind.Rounds, maxRounds, totalCardsRevealed, poolSize, currentRoundNumber);
+		return true;
+	}
+
 	/// <summary>Cascade depth reported by EffectChainManager.ResetGenerationGuards before clearing.</summary>
 	public void NotifyCascadeDepth(int depth)
 	{
@@ -143,38 +166,18 @@ public class CombatBudgetGuard : MonoBehaviour
 
 		if (_concluded) return;
 
-		// Global caps first: they outrank the per-round clear.
-		if ((maxTotalReveals > 0 && totalCardsRevealed >= maxTotalReveals)
-			|| (maxRounds > 0 && currentRound >= maxRounds))
+		// Global caps first: they outrank the per-round clear. Round cap here is a fallback for
+		// drivers that reveal past the round boundary without calling HandleNewRoundStart:
+		// currentRound == maxRounds is round maxRounds IN PROGRESS (not yet completed).
+		bool roundCapTripped = maxRounds > 0 && currentRound > maxRounds;
+		bool totalRevealCapTripped = maxTotalReveals > 0 && totalCardsRevealed >= maxTotalReveals;
+		if (roundCapTripped || totalRevealCapTripped)
 		{
-			_concluded = true;
-			RoundForceClearActive = true;
-			ConcludeRequested = true;
-			// Draw plan Step 1a: latch the facts at the trip frame. Both caps can trip on the
-			// same reveal; the round cap is the one reported then.
-			ConclusionTripped = true;
-			Conclusion = new BudgetCapConclusion(
-				maxRounds > 0 && currentRound >= maxRounds ? BudgetCapKind.Rounds : BudgetCapKind.TotalReveals,
-				currentRound, totalCardsRevealed, poolSize, PeakCascadeDepth);
-			TestManager.Log("[CombatBudgetGuard] Global budget cap hit (totalReveals=" + totalCardsRevealed + "/" + maxTotalReveals
-				+ ", round=" + currentRound + "/" + maxRounds + ") -> force conclude requested");
-			if (PlayModeTrace.IsActive)
-			{
-				PlayModeTrace.Anomaly("budget-global-cap", Conclusion.DescribeReason(),
-					"kind=" + Conclusion.kind
-					+ " round=" + Conclusion.round
-					+ " totalReveals=" + Conclusion.totalReveals
-					+ " poolSize=" + Conclusion.poolSize
-					+ " peakCascadeDepth=" + Conclusion.peakCascadeDepth
-					+ " roundReveals=" + cardsRevealedThisRound
-					+ " maxRevealsPerRound=" + maxRevealsPerRound
-					+ " maxTotalReveals=" + maxTotalReveals
-					+ " maxRounds=" + maxRounds);
-			}
-			if (Application.isPlaying && CombatManager.Me != null)
-			{
-				CombatManager.Me.ForceConcludeCombat("[CombatBudgetGuard] " + Conclusion.DescribeReason());
-			}
+			BudgetCapKind kind = roundCapTripped && (!totalRevealCapTripped || currentRound - 1 >= maxRounds)
+				? BudgetCapKind.Rounds
+				: BudgetCapKind.TotalReveals;
+			int completedRounds = roundCapTripped ? currentRound - 1 : currentRound;
+			LatchGlobalConclusion(kind, completedRounds, totalCardsRevealed, poolSize, currentRound);
 			return;
 		}
 
@@ -193,6 +196,31 @@ public class CombatBudgetGuard : MonoBehaviour
 					+ " poolSize=" + poolSize);
 			}
 			DrainChains();
+		}
+	}
+
+	private void LatchGlobalConclusion(BudgetCapKind kind, int completedRounds, int totalCardsRevealed, int poolSize, int currentRoundNumber)
+	{
+		_concluded = true;
+		// RoundForceClearActive also suppresses any non-Start-Card trigger that a reactive
+		// chain tries to fire before RevealCards settles the latched combat.
+		RoundForceClearActive = true;
+		ConcludeRequested = true;
+		ConclusionTripped = true;
+		Conclusion = new BudgetCapConclusion(kind, completedRounds, totalCardsRevealed, poolSize, PeakCascadeDepth);
+		TestManager.Log("[CombatBudgetGuard] Global budget cap latched (kind=" + kind + ", totalReveals=" + totalCardsRevealed + "/" + maxTotalReveals
+			+ ", completedRounds=" + completedRounds + "/" + maxRounds + ") -> settle once animations finish");
+		if (PlayModeTrace.IsActive)
+		{
+			PlayModeTrace.Anomaly("budget-global-cap", Conclusion.DescribeReason(),
+				"kind=" + Conclusion.kind
+				+ " completedRounds=" + Conclusion.round
+				+ " roundNumber=" + currentRoundNumber
+				+ " totalReveals=" + Conclusion.totalReveals
+				+ " poolSize=" + Conclusion.poolSize
+				+ " peakCascadeDepth=" + Conclusion.peakCascadeDepth
+				+ " maxTotalReveals=" + maxTotalReveals
+				+ " maxRounds=" + maxRounds);
 		}
 	}
 

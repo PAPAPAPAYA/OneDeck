@@ -5,12 +5,14 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// The D1 fix end-to-end (plans/plan-forced-draw-reporting-2026-11-26.md §5.2/§5.3): a real
-/// budget-cap trip must SETTLE (combatFinished flips) with no player click, driven by the
-/// guard latch retry in CombatManager.RevealCards — not by the play-mode-only call in
-/// NotifyReveal that used to be swallowed by the effect-animation / confirmation gates
-/// (draw plan §2.2). Uses the production HeadlessCombatRig: real RevealCards pumping with
-/// the guard wired, exactly like the plan's EditMode reachability requirement.
+/// L0 settle wiring and rev.4 【2】 semantics (plans/plan-forced-draw-reporting-2026-11-26.md):
+/// - Global trips LATCH only (no mid-animation ForceConcludeCombat, no mid-round wipe).
+/// - Round cap counts COMPLETED rounds: maxRounds=1 trips after round 1 completes (entering
+///   round 2), and default maxRounds=60 never trips on round 60's first reveal.
+/// - Settlement runs on the guard latch retry in CombatManager.RevealCards once animations
+///   clear and gameplay is unpaused, with NO player click (ShouldAutoConfirm skipped on the
+///   forced path).
+/// Uses the production HeadlessCombatRig: real RevealCards pumping with the guard wired.
 /// </summary>
 public class ForcedConclusionSettleTests
 {
@@ -21,6 +23,8 @@ public class ForcedConclusionSettleTests
 	{
 		RunRecorder.ResetForTests();
 		ServerConfig.Active = null;
+		LoopEvidenceQueue.OverrideFilePathForTests = System.IO.Path.Combine(
+			System.IO.Path.GetTempPath(), "onedeck_l0_test_queue_" + System.Guid.NewGuid().ToString("N") + ".json");
 		// Per-round and total caps disabled; the round cap at 1 is the trip under test.
 		rig = HeadlessCombatRig.Create(0, 0, 1);
 		rig.SetCombatSeed(42);
@@ -31,6 +35,8 @@ public class ForcedConclusionSettleTests
 	{
 		// rig.Dispose destroys the rig's TestManager; GatherDecks reads the override seed via
 		// TestManager.Me, which cleanup nulls — nothing leaks into later tests.
+		LoopEvidenceQueue.Clear();
+		LoopEvidenceQueue.OverrideFilePathForTests = null;
 		if (rig != null) rig.Dispose();
 	}
 
@@ -66,57 +72,121 @@ public class ForcedConclusionSettleTests
 			.Invoke(cm, null);
 	}
 
-	/// <summary>Trip + settle, the exact production sequence: reveal (trips, animation flag
-	/// set) -> animations clear -> next RevealCards tick settles off the latch.</summary>
-	private void TripAndAssertSwallowedState()
+	private static void InvokeRoundBoundaryStart(CombatManager cm)
+	{
+		typeof(CombatManager)
+			.GetMethod("HandleNewRoundStart", BindingFlags.NonPublic | BindingFlags.Instance)
+			.Invoke(cm, null);
+	}
+
+	/// <summary>
+	/// Production sequence under rev.4 【2】: round 1's first reveal does NOT trip a 1-round cap;
+	/// after round 1 completes (roundNumRef becomes 2 at Start Card shuffle) HandleNewRoundStart
+	/// latches the round cap while reveal animations are still playing (swallowed state of §2.2).
+	/// </summary>
+	private void TripAtRoundBoundaryAndAssertSwallowedState()
 	{
 		BuildCombat();
+		var cm = rig.CombatManager;
 
-		// Round-start reveal: trips the round cap (1/1). Production's afterShuffle branch sets
-		// isPlayingEffectAnimations right at the trip — the exact swallowed state of §2.2.
-		PumpRevealCards(rig.CombatManager);
+		PumpRevealCards(cm);
 
-		Assert.IsTrue(rig.Guard.ConclusionTripped, "the round cap trip must latch ConclusionTripped");
-		Assert.IsNotNull(rig.Guard.Conclusion, "the trip must latch the conclusion record");
+		Assert.AreEqual(1, cm.totalCardsRevealed, "setup: round 1's first reveal happened");
+		Assert.IsTrue(cm.isPlayingEffectAnimations, "setup: round-start afterShuffle branch set the animation flag");
+		Assert.IsFalse(rig.Guard.ConclusionTripped,
+			"rev.4 【2】: round 1's first reveal must NOT trip a 1-round cap (only 0 completed rounds)");
+
+		// Round 1 completes; Start Card shuffle advances to round 2 and calls HandleNewRoundStart.
+		cm.roundNumRef.value = 2;
+		InvokeRoundBoundaryStart(cm);
+
+		Assert.IsTrue(rig.Guard.ConclusionTripped, "round boundary after round 1 must latch ConclusionTripped");
+		Assert.IsNotNull(rig.Guard.Conclusion);
 		Assert.AreEqual(BudgetCapKind.Rounds, rig.Guard.Conclusion.kind);
-		Assert.AreEqual(1, rig.Guard.Conclusion.round);
+		Assert.AreEqual(1, rig.Guard.Conclusion.round, "Conclusion.round = completed rounds");
 		Assert.AreEqual(1, rig.Guard.Conclusion.totalReveals);
-		Assert.IsFalse(rig.CombatManager.combatFinished.value,
-			"pre-fix behavior: the trip landed while effect animations played and did not settle");
-		Assert.IsTrue(rig.CombatManager.isPlayingEffectAnimations,
-			"the round-start afterShuffle branch must be the animation gate that swallowed the trip");
+		Assert.IsFalse(cm.combatFinished.value,
+			"latch-only: the trip does not wipe/settle while effect animations are playing");
+		Assert.IsTrue(cm.isPlayingEffectAnimations);
+
+		// Extra RevealCards ticks while animations still play must not reveal more cards or settle.
+		PumpRevealCards(cm);
+		Assert.IsFalse(cm.combatFinished.value, "still gated on isPlayingEffectAnimations");
+		Assert.AreEqual(1, cm.totalCardsRevealed, "no new reveal happens once the global trip is latched");
 	}
 
 	[Test]
-	public void RoundCapTrip_OnRoundStartReveal_SettlesAsForcedWithoutClick()
+	public void RoundCapTrip_AfterCompletedRound_SettlesAsForcedWithoutClick()
 	{
-		TripAndAssertSwallowedState();
+		TripAtRoundBoundaryAndAssertSwallowedState();
 
-		// The animations finish; the very next RevealCards tick must settle with NO click
-		// (ShouldAutoConfirm skipped on the forced path).
+		// Animations finish; the very next RevealCards tick must settle with NO click.
 		rig.CombatManager.isPlayingEffectAnimations = false;
 		PumpRevealCards(rig.CombatManager);
 
 		Assert.IsTrue(rig.CombatManager.combatFinished.value,
 			"D1: the forced conclusion must settle on the latch retry, with no player input");
-		// The latch itself stays live until ExitCombat (PhaseManager resolves the outcome from it).
 		BudgetCapConclusion conclusion;
 		Assert.IsTrue(rig.CombatManager.TryGetForcedConclusion(out conclusion),
 			"the latch must stay readable after the settle");
 		Assert.AreEqual(BudgetCapKind.Rounds, conclusion.kind);
+		Assert.AreEqual(1, conclusion.round);
+	}
+
+	[Test]
+	public void RoundCap60_DoesNotTripInRound60_TripsAtStartOfRound61()
+	{
+		BuildCombat();
+		var cm = rig.CombatManager;
+		rig.Guard.maxRounds = 60;
+
+		cm.roundNumRef.value = 60;
+		PumpRevealCards(cm);
+
+		Assert.IsFalse(rig.Guard.ConclusionTripped, "round 60's first reveal must not trip a 60-round cap");
+		Assert.IsFalse(cm.combatFinished.value);
+
+		cm.roundNumRef.value = 61;
+		InvokeRoundBoundaryStart(cm);
+
+		Assert.IsTrue(rig.Guard.ConclusionTripped, "after 60 full rounds complete (entering round 61) it trips");
+		Assert.AreEqual(60, rig.Guard.Conclusion.round);
+		Assert.AreEqual(60, cm.roundNumRef.value - 1, "roundsLastCombat - 1 reported to RunRecorder = 60");
+	}
+
+	[Test]
+	public void TotalRevealsCap_TripsLatchOnly_AndSettlesAfterAnimationsWithoutClick()
+	{
+		BuildCombat();
+		var cm = rig.CombatManager;
+		rig.Guard.maxRounds = 0;
+		rig.Guard.maxTotalReveals = 1;
+
+		PumpRevealCards(cm);
+
+		Assert.IsTrue(rig.Guard.ConclusionTripped, "total-reveal cap latches at the production notify point");
+		Assert.AreEqual(BudgetCapKind.TotalReveals, rig.Guard.Conclusion.kind);
+		Assert.IsFalse(cm.combatFinished.value, "latch-only: must NOT force-conclude inline during reveal/effects");
+
+		cm.isPlayingEffectAnimations = false;
+		PumpRevealCards(cm);
+		Assert.IsTrue(cm.combatFinished.value, "settles on the latch retry once animations clear");
+
+		BudgetCapConclusion conclusion;
+		Assert.IsTrue(cm.TryGetForcedConclusion(out conclusion));
+		Assert.AreEqual(BudgetCapKind.TotalReveals, conclusion.kind);
 	}
 
 	[Test]
 	public void AfterForcedSettle_ExitEnterCombat_LatchCleared_NoCrossCombatLeak()
 	{
-		TripAndAssertSwallowedState();
+		TripAtRoundBoundaryAndAssertSwallowedState();
 		rig.CombatManager.isPlayingEffectAnimations = false;
 		PumpRevealCards(rig.CombatManager);
 		Assert.IsTrue(rig.CombatManager.combatFinished.value);
 
-		// ExitCombat (bound to onExitCombatPhase in the scene) must copy the facts out BEFORE
-		// ResetState clears the latch. It cleans up with Object.Destroy, which logs an error in
-		// Edit Mode (production runs in play mode) — ignore just those messages for the call.
+		// ExitCombat copies facts out BEFORE ResetState clears the latch. Object.Destroy logs in
+		// Edit Mode — ignore those messages for the call only.
 		LogAssert.ignoreFailingMessages = true;
 		try
 		{
@@ -124,7 +194,6 @@ public class ForcedConclusionSettleTests
 		}
 		finally
 		{
-			// A throwing ExitCombat must not leave the global log gate open for the rest of the run.
 			LogAssert.ignoreFailingMessages = false;
 		}
 
@@ -132,14 +201,13 @@ public class ForcedConclusionSettleTests
 		Assert.IsNull(rig.Guard.Conclusion);
 		Assert.IsNotNull(rig.CombatManager.lastCombatConclusion, "the conclusion holder must survive ExitCombat");
 		Assert.AreEqual(BudgetCapKind.Rounds, rig.CombatManager.lastCombatConclusion.kind);
-		Assert.AreEqual(1, rig.CombatManager.roundsLastCombat);
+		Assert.AreEqual(2, rig.CombatManager.roundsLastCombat, "roundNumRef advanced to round 2 at the boundary");
+		Assert.AreEqual(1, rig.CombatManager.roundsLastCombat - 1, "reported completed rounds (roundsLastCombat - 1) = 1");
 		Assert.AreEqual(1, rig.CombatManager.revealsLastCombat);
 		Assert.AreEqual(42, rig.CombatManager.lastCombatSeed);
 		BudgetCapConclusion cleared;
 		Assert.IsFalse(rig.CombatManager.TryGetForcedConclusion(out cleared), "no latch after ExitCombat");
 
-		// Next combat: EnterCombat only clears combatFinished; one RevealCards tick must NOT
-		// force-conclude again (no cross-combat leak).
 		rig.CombatManager.EnterCombat();
 		Assert.IsFalse(rig.CombatManager.combatFinished.value);
 		PumpRevealCards(rig.CombatManager);
