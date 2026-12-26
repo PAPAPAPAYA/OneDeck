@@ -1,8 +1,11 @@
 # OneDeck — Enemy Deck Recorder Product Requirements Document (PRD)
 
+> Status: archived
+> Archived: 2026-12-26 — Superseded by v2.0 PRD plans/prd-deck-enemy-recorder-2026-06-14.md (implemented).
+
 > **Version:** v1.1  
 > **Date:** 2026-05-27  
-> **Status:** Draft — Aligned with Existing Codebase
+> **原状态:** Draft — Aligned with Existing Codebase
 
 ---
 
@@ -349,7 +352,7 @@ Assets/
 ### 7.3 Manual Capture Workflow (Designer)
 
 1. In Edit Mode (no need to enter PlayMode):
-   - Configure a test player deck in the `DeckSO` assigned to `DeckSaver.playerDeck`.
+	 - Configure a test player deck in the `DeckSO` assigned to `DeckSaver.playerDeck`.
 2. Click **Record Now** in the Inspector.
 3. New `.asset` is created immediately.
 4. Use this asset for balancing tests in `DeckTester`.

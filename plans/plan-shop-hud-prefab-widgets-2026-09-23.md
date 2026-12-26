@@ -1,7 +1,11 @@
 # Plan: 商店顶栏 Prefab 模板化 — 按钮 + 只读 chip (2026-09-23)
 
+> Status: implemented
+> Evidence: ShopHudPage.prefab with 7 chips + 2 buttons landed (8e153ab7; checklist 1-9 and 11 done 2026-09-24)
+> Note: Step 10 section 6.2 Play matrix pending user; section 8 panel templating left as separate follow-up.
+
 - **Date**: 2026-09-23
-- **Status**: IMPLEMENTED (2026-09-24 执行完毕:checklist 1-9 + 11 + 复审补录对齐;几何/文本 93 字段基线 diff 为空,颜色 20/20 与旧路径静态量逐位相等,EditMode 671/670/1 与基线一致;仅剩步骤 10 的 Play 验证矩阵待用户目测。评审修订同日:§2.2/§3.4/§3.5/§3.7 补 ShopSectionPanels 消费链与 PhysButton/HudChip 事实、§2.3/§7.9 补 bandInsetFromTop 读链、§2.4 镜像现值勘误、§5 探针字段补充。复审补录同日对齐:§3.5 手感出厂值=模板已显式设 0.05/0.05/0.075 ✓、§3.4 Setup 禁用=binder 从不调用且染色归 PaletteTint ✓、§6.1 颜色门槛=补采探针 `tools/outputs/shop_hud_colors_after.json` 20/20 ✓、步骤 3/7 去冗=HudChip 仅删 ApplyLayout ✓)
+- **原状态**: IMPLEMENTED (2026-09-24 执行完毕:checklist 1-9 + 11 + 复审补录对齐;几何/文本 93 字段基线 diff 为空,颜色 20/20 与旧路径静态量逐位相等,EditMode 671/670/1 与基线一致;仅剩步骤 10 的 Play 验证矩阵待用户目测。评审修订同日:§2.2/§3.4/§3.5/§3.7 补 ShopSectionPanels 消费链与 PhysButton/HudChip 事实、§2.3/§7.9 补 bandInsetFromTop 读链、§2.4 镜像现值勘误、§5 探针字段补充。复审补录同日对齐:§3.5 手感出厂值=模板已显式设 0.05/0.05/0.075 ✓、§3.4 Setup 禁用=binder 从不调用且染色归 PaletteTint ✓、§6.1 颜色门槛=补采探针 `tools/outputs/shop_hud_colors_after.json` 20/20 ✓、步骤 3/7 去冗=HudChip 仅删 ApplyLayout ✓)
 - **Request (user, 2026-09-23)**: UIKitDemo 移植效果糟糕——顶栏全部是运行时代码拼装,布局只能改数值盲调。改用「完善 prefab + 可配置通用模板 + 用户自己排版」。范围经逐轮确认:
 	- **只做按钮与只读元素两种原子模板**;面板(内容自适应几何)与头像/HP 镜像各自独立,后续单出小步
 	- 用户自己排版页面 prefab;字体大小/文字排版/TMP 富文本混排字号(参照战斗 HPNumericDisplayHorizontal)必须支持

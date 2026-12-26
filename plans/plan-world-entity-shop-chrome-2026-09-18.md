@@ -1,5 +1,9 @@
 # World-Entity Shop Chrome — all interactive UI converges to world physical buttons
 
+> Status: implemented
+> Evidence: 85a605af (world-entity shop chrome; ShopInputGate world interaction)
+> Note: Verification section 6 Play items pending user confirmation; full chip migration to world later landed via ShopHudPage.prefab (v5).
+
 2026-09-18 · status: **implemented** (offline compile 0 errors, both assemblies; play-look verification pending user — chrome geometry constants are first-tune guesses; the scene YAML was hand-edited, reload the scene in Unity before entering Play)
 
 Supersedes the uGUI half of `plans/plan-physbutton-price-button-2026-09-16.md` (PhysButton UI mode) and the canvas bar of `plans/plan-hud-topbar-inventory-2026-09-17.md` (ShopHudBar on "Shop Canvas"). The price-button world mode and the HudChip concept are kept; their render/event substrate changes.

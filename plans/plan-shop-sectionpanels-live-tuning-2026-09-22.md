@@ -1,7 +1,11 @@
 # Shop Section Panels — Live Inspector Tuning (shared tuning set)
 
+> Status: implemented
+> Evidence: Implemented 2026-09-22; scene wiring committed in 255846e5 and 15a5bfcd
+> Note: Section 6 Play live-tuning checks pending user.
+
 - **Date**: 2026-09-22
-- **Status**: IMPLEMENTED 2026-09-22 (code landed; Play checks §6 still need the user's run)
+- **原状态**: IMPLEMENTED 2026-09-22 (code landed; Play checks §6 still need the user's run)
 - **Execution record (2026-09-22)**: §5 steps 1-2 done as written, no deltas. Compile clean (assembly mtime > both source mtimes, console 0 errors); EditMode full suite 671 total / 670 passed / 0 failed / 1 pre-existing Ignore (RecorderAnimationPlayer nested-coroutine timing, passes standalone). Play checks (§6) pending the user's session. Uncommitted at implementation time.
 - **Request (user, 2026-09-22)**: make `ShopSectionPanels` values Inspector-tunable in Play Mode — one component at a time, chrome/top bar explicitly out of scope for now. The panels must keep following their card areas: Shop panel ↔ shelf cards, Deck panel ↔ deck cards (+ empty slots), Upgrades panel ↔ owned utility cards.
 - **User rulings (2026-09-22)**:

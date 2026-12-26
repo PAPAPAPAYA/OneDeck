@@ -1,5 +1,9 @@
 # 临时音效候选盘点 v1（逐项待删减）
 
+> Status: archived
+> Evidence: 165 candidate IDs screened down to 46 items in final v6
+> Archived: 2026-12-26 — Discovery inventory superseded after screening rounds v2-v4; surviving scope consolidated into final v6 manifest.
+
 > **筛选更新（2026-12-19，优先于以下原始盘点）**：第 1 轮用户原则已写入 §16：所有按钮共用一套状态音；所有物理卡片共用一套实体交互音；结果 / 状态层独立保留为候选。手机可读的独立筛选记录见 `docs/temp-sfx-screening-v2-2026-12-19.html`（以及同内容的 `plans/plan-temp-sfx-screening-v2-2026-12-19.md`）。§3–§15 保留为原始候选池，其中按按钮功能、页面或卡片身份另造音色的建议，以 §16 的合并结果为准。
 
 日期：2026-12-19

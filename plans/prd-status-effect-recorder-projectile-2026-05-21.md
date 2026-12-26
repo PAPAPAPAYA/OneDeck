@@ -1,5 +1,9 @@
 # StatusEffectGiverEffect Recorder-Driven Projectile — PRD
 
+> Status: implemented
+> Evidence: StatusEffectGiverEffect.CaptureBatchStatusEffectAnimation captures StatusEffectProjectile into EffectRecorder
+> Note: Re-verify RegressionChecklist rows 15, 17 and 42 in Play (still pending).
+
 ## 1. Overview
 
 ### 1.1 Goal
@@ -420,10 +424,10 @@ The following private helpers exist **only** to serve as `PlayMultiStatusEffectP
 ## 9. Open Questions
 
 1. **Should `GiveSelfStatusEffect` also capture a `StatusEffectProjectile`?**
-   - Decision: No. Self-target status effects do not need a projectile flying from the card to itself. The existing `StatusEffectChange` (tint + particle) is sufficient.
+	 - Decision: No. Self-target status effects do not need a projectile flying from the card to itself. The existing `StatusEffectChange` (tint + particle) is sufficient.
 
 2. **Should `StatusEffectProjectile` support `customStaggerDelay` via `AnimationRequest`?**
-   - Decision: Not in this PRD. Use `CombatUXManager.projectileStaggerDelay` (existing). If a per-effect stagger is needed later, add `duration` field override to `AnimationRequest`.
+	 - Decision: Not in this PRD. Use `CombatUXManager.projectileStaggerDelay` (existing). If a per-effect stagger is needed later, add `duration` field override to `AnimationRequest`.
 
 3. **Should `PopUp` + `SlotIn` be added around batch projectiles?**
-   - Decision: Not in this PRD. `StatusEffectGiverEffect` typically targets multiple cards; popping up every target would create visual chaos. The batch projectile itself provides enough visual emphasis. Single-target paths (e.g., `CurseEffect`) already have PopUp/SlotIn handled separately.
+	 - Decision: Not in this PRD. `StatusEffectGiverEffect` typically targets multiple cards; popping up every target would create visual chaos. The batch projectile itself provides enough visual emphasis. Single-target paths (e.g., `CurseEffect`) already have PopUp/SlotIn handled separately.

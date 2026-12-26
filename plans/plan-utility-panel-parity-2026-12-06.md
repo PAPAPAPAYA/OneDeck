@@ -1,6 +1,10 @@
 # 升级 panel 与卡组 panel 完全对齐(3 列 / 全尺寸)— A 方案
 
-状态:用户 2026-12-06 拍板 A;3 列 / 全尺寸 + 常驻空槽帧已实施(EditMode 921 = 920/0/1,预存在 Ignore),待 Play 验证。前置:`plan-utility-panel-topright-2026-12-05.md`(右列 panel 首版:2 列 × 0.85 卡)。
+> Status: implemented
+> Evidence: 5df95b20 (utility panel parity A close-out: 3-column full-size + recessed frames), b9736a97
+> Note: Play verification pending.
+
+原状态:用户 2026-12-06 拍板 A;3 列 / 全尺寸 + 常驻空槽帧已实施(EditMode 921 = 920/0/1,预存在 Ignore),待 Play 验证。前置:`plan-utility-panel-topright-2026-12-05.md`(右列 panel 首版:2 列 × 0.85 卡)。
 
 ## 1. 问题
 
@@ -17,12 +21,12 @@
 ## 3. 取值(16:9,ortho 6.06,视口半宽 10.7727;panel 半宽 = 1.65 × 0.8 = 1.32,sidePadding 0.55)
 
 - 左列 L:-3 → **-4.6**(`shopItemPos.x` / `playerDeckPos.x` / `ShopStartPos.x` / `DeckStartPos.x`)。
-  - 卡组/货架 panel:[-9.37, 0.17],左边距 1.40,右边距 0.17。
+	- 卡组/货架 panel:[-9.37, 0.17],左边距 1.40,右边距 0.17。
 - chrome 根:x -2.9 → **-4.5**(保持相对内容 +0.1);OptionsButton 视口钉死不动,canvas 铭牌锚点由世界坐标反推自动跟随。
 - 升级 grid 原点 U:(5.8, 4.0) → **(2.9, -0.2)**;`utilityPanelColumns` 2 → **3**;`utilityPanelYOffset` 4.4 → **4.5**;`utilityPanelCardScale` 0.85 → **1.0**。
-  - 升级 panel:[1.03, 10.57],右边距 0.20;与卡组 panel 间距 **0.86**(RegressionChecklist 行 106 要求 ≥ 0.7)。
-  - 行 y:-0.2 / -4.7 / -9.2 / -13.7(4 行 × 3 列 = 12);row 0 与商店 panel 同高,两 panel 顶边同为 **3.23**(首版 4.0 会把标题/计数器顶出视口)。
-  - 帧也加入 `ComputeDynamicMinY` 的下界:cap 高时 4 行帧必须滚得到。
+	- 升级 panel:[1.03, 10.57],右边距 0.20;与卡组 panel 间距 **0.86**(RegressionChecklist 行 106 要求 ≥ 0.7)。
+	- 行 y:-0.2 / -4.7 / -9.2 / -13.7(4 行 × 3 列 = 12);row 0 与商店 panel 同高,两 panel 顶边同为 **3.23**(首版 4.0 会把标题/计数器顶出视口)。
+	- 帧也加入 `ComputeDynamicMinY` 的下界:cap 高时 4 行帧必须滚得到。
 - `ShopUXManager` 字段初始值同步为 2.9 / -0.2 / 3 / 4.5 / 1.0(纯函数测试传参,不受影响)。
 
 ## 4. 范围更正(2026-12-06 用户澄清)

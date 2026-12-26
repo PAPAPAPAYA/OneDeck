@@ -1,6 +1,9 @@
 # 稀有保底（Rare Pity）— 修改方案
 
-状态：已实施（2026-12-06）。权重 2/4/5 已改（资产）；保底 = **自适应 N**（base 8 + 2×rareOfferBoards）、替换最后通用槽、无 board 0 保底、双保险重置、无 UI。目标组 57/57 绿；周边商店回归 34/34（合计 91/91）。
+> Status: implemented
+> Evidence: 5a55f9f0 (RarePityCounter + forceRare in ShopBoardPipeline; targeted and shop tests green)
+
+原状态：已实施（2026-12-06）。权重 2/4/5 已改（资产）；保底 = **自适应 N**（base 8 + 2×rareOfferBoards）、替换最后通用槽、无 board 0 保底、双保险重置、无 UI。目标组 57/57 绿；周边商店回归 34/34（合计 91/91）。
 
 ## 1. 背景与已落地权重
 

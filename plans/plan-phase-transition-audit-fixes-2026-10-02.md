@@ -1,7 +1,11 @@
 # Phase Transition Audit Fixes (Shop ↔ Combat) — Audit Report + Fix Plan
 
+> Status: implemented
+> Evidence: e75e25aa (F1-F3 plus Space shortcut removal by stronger user ruling), 27a52014 (all 7 re-audit items; checklist rows 132-138)
+> Note: F4 (layout-independent dummy landing) skipped by user ruling. Section 5 Play matrix pending user.
+
 - **Date**: 2026-10-02
-- **Status**: audit complete; fixes designed, NOT implemented (each step waits for 「修改代码」 + step-gate confirmation)
+- **原状态**: audit complete; fixes designed, NOT implemented (each step waits for 「修改代码」 + step-gate confirmation)
 - **Update 2026-10-02**: F1–F3 implemented (F4/F5 skipped by user). The §3.2 optional add-on (gate PhaseManager's Space by `ShopInputGate`) was superseded by a stronger user ruling the same day: the Space shortcut is removed entirely — 离开商店 button is the only player-facing shop→combat trigger (`docs/RegressionChecklist.md` row 131); the F2 dismiss stays as the automation-path defense.
 - **Update 2026-10-02 (late)**: the user's re-audit vs `PhaseTransitionDemo.html` rejected the remaining demo deviations — F4 was NOT taken (layout switching still not on the roadmap), F5 was upgraded from "document as accepted" to open fix item 4, and six NEW items were filed (docs/PhaseTransition.md § "Fixed — 2026-10-02 re-audit items"). All seven open items are now implemented in one pass (RegressionChecklist rows 132-138): shared-ease card flights (1), parallel full-transDur enemy entrance (2), enemy HUD visible through Result + slide-up-out (3), chrome/panels scroll-away symmetry + mirror hiding (4), result panel entrance (5), instant apex cover (6), world-space HUD flight with no scale tween (7). F4 stays unimplemented. EditMode verified (full suite 677/676/1 pre-existing Ignore); Play matrix pending user.
 - **Audit scope**: `PhaseTransitionDriver` / `PhaseFlightPlanner` / `PhaseManager` enter-exit pipeline / scene UnityEvent wiring (`GameScene.unity`) / `ShopChrome` / `ShopSectionPanels` / `ShopUXManager` / `ShopCardView` / `ShopHudBinder` / `PhysButton` / `CombatIconPresenter` / `HPNumericDisplayHorizontal` / `CombatManager` enter-exit / `PhaseTransitionConfig.asset` / `docs/PhaseTransition.md` declared contracts

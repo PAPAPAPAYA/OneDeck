@@ -1,5 +1,8 @@
 # CURSE_SUMMONER(替人叫魂的喇叭)Prefab 配置方案
 
+> Status: implemented
+> Evidence: f1b3f56b (curse summoner prefab and bindings)
+
 > 2026-09-02 落盘。执行环境:**新会话 + Unity MCP `execute_code`**(Unity Editor 需开启并连上 unity-mcp)。
 > Notion 部分不依赖会话 MCP,走 `tools/outputs/notion_curse_summoner_finish.js`(OAuth 自包含)。
 

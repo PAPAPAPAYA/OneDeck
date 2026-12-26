@@ -1,7 +1,11 @@
 # Plan: First-Launch Tutorial Combat
 
+> Status: in_progress
+> Evidence: 09a4bf9d: TutorialManager.cs and PhaseManager hooks exist; TutorialManager GameObject present in GameScene
+> Note: Feature dormant: tutorialPlayerDeck and tutorialEnemyDeck in GameScene are both {fileID: 0}; tutorial DeckSO assets never created or wired; scene setup and Play verification not done.
+
 Date: 2026-07-28
-Status: Proposal (no code written yet)
+原状态: Proposal (no code written yet)
 
 ## Goal
 

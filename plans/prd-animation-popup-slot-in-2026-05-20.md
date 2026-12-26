@@ -1,5 +1,8 @@
 # Pop Up + Slot In Animation — PRD
 
+> Status: implemented
+> Evidence: PopUpBatch / SlotInBatch live in two-phase animation system
+
 ## 1. Overview
 
 ### 1.1 Goal
@@ -263,10 +266,10 @@ case AnimationRequestType.SlotIn:
 
 **Minimal-change implementation**:
 - Modify `AddPhysicalCardToDeck`: after inserting the new card into `physicalCardsInDeck` at index 0, check `EffectChainManager.Me?.currentEffectRecorder != null`.
-  - If **inside an effect chain**: do **NOT** call `SetTargetPosition` / `SetTargetScale` for the new card. Leave it at the spawn position.
-  - If **outside an effect chain** (e.g. initial deck setup): keep existing tween behavior.
+	- If **inside an effect chain**: do **NOT** call `SetTargetPosition` / `SetTargetScale` for the new card. Leave it at the spawn position.
+	- If **outside an effect chain** (e.g. initial deck setup): keep existing tween behavior.
 - Modify `AddTempCard.AddCardToMe()` / `AddCardToThem()` / `AddSelfToMe()` / `AddSelfToThem()`:
-  - After `CombatFuncs.me.AddCard_TargetSpecific(...)`, capture PopUp + SlotIn:
+	- After `CombatFuncs.me.AddCard_TargetSpecific(...)`, capture PopUp + SlotIn:
     ```csharp
     var recorderGo = EffectChainManager.Me?.currentEffectRecorder;
     var recorder = recorderGo?.GetComponent<EffectRecorder>();
@@ -517,10 +520,10 @@ Add to `CombatUXManager` Inspector:
 ## 10. Open Questions
 
 1. **Should ALL card additions use PopUp+SlotIn, or only mid-combat additions?**
-   - Decision: Only mid-combat additions (AddTempCard) use PopUp+SlotIn. Initial deck setup (`InstantiateAllPhysicalCards`) should remain instant to avoid a slow start-of-combat sequence.
+	 - Decision: Only mid-combat additions (AddTempCard) use PopUp+SlotIn. Initial deck setup (`InstantiateAllPhysicalCards`) should remain instant to avoid a slow start-of-combat sequence.
 
 2. **Should the reveal zone card ever PopUp?**
-   - Decision: Yes. PopUp is not restricted to deck cards. Any card with a physical representation can pop up, including the reveal zone card. This is useful when the revealed card itself is about to be exiled or receives a status effect. SlotIn gracefully handles reveal-zone cards by releasing `isPlayingSpecialAnimation` without moving (see §6 EC-1).
+	 - Decision: Yes. PopUp is not restricted to deck cards. Any card with a physical representation can pop up, including the reveal zone card. This is useful when the revealed card itself is about to be exiled or receives a status effect. SlotIn gracefully handles reveal-zone cards by releasing `isPlayingSpecialAnimation` without moving (see §6 EC-1).
 
 3. **Should PopUp play a sound effect?**
-   - Decision: Out of scope for this PRD. Audio can be added later in `CombatUXManager.PopUpCard` if desired.
+	 - Decision: Out of scope for this PRD. Audio can be added later in `CombatUXManager.PopUpCard` if desired.

@@ -1,7 +1,11 @@
 # Plan: 商店顶栏逐元素独立布局 (左缘世界偏移 X) (2026-09-23)
 
+> Status: archived
+> Evidence: d964a2eb (landed then superseded)
+> Archived: 2026-12-26 — Superseded by plan-shop-hud-prefab-widgets-2026-09-23.md and plan-shop-mirror-prefab-2026-09-24.md (per-element SO deleted; authored ShopHudPage.prefab is source of truth).
+
 - **Date**: 2026-09-23
-- **Status**: IMPLEMENTED 2026-09-23 (步骤 1-8 完成；离线编译 0 错/19 存量 CS0618；EditMode 全量 + Play 验证 §4 待 Unity 会话。实现与 §3 有一处顺延：`ViewportToCanvasAnchored` 等 viewport-X 助手按 §3.2 删除，零残留 grep 已验)
+- **原状态**: IMPLEMENTED 2026-09-23 (步骤 1-8 完成；离线编译 0 错/19 存量 CS0618；EditMode 全量 + Play 验证 §4 待 Unity 会话。实现与 §3 有一处顺延：`ViewportToCanvasAnchored` 等 viewport-X 助手按 §3.2 删除，零残留 grep 已验)
 - **Request (user, 2026-09-23)**: 在 cf8c52c（ShopLayoutConfigSO 行模型）基础上二步收敛。用户两思路对比后拍板**思路二：每个 clip 独立配置 XY + 宽高**（参考 UIKitDemo §08 截图；❚❚ 高于行轴、income 是 wins/hearts 的子行——行模型表达不了）。**重叠保护不做**（用户裁定）。**X 采用左缘世界单位偏移**（用户裁定"这一步先左对齐"）：全带统一后 chip 间隙在 aspect 变化下保持固定世界间距。
 - **Reads**: `plans/plan-shop-layout-config-widget-factory-2026-09-23.md`（上一阶段，cf8c52c）
 
@@ -45,9 +49,9 @@ Non-goals:
 - 保留：`ViewportToChromeLocalY` 双载（Y 语义不变）、`PlayerIconShopScale/HpDisplayShopScale` 属性、band 属性族。
 - 新增属性：`PlayerIconXFromLeftEdge / PlayerIconViewportY / HpDisplayXFromLeftEdge / HpDisplayViewportY`（镜像标量四件，fallback 常量在本类）。
 - 新增换算：
-  - `ChromeLocalXFromLeftOffset(offset, halfW) = offset - halfW`（chrome 局部 X）；
-  - `LeftOffsetToCanvasAnchored(xFromLeftEdge, viewportY, canvas, orthoSize)`——canvas 侧 X 换算 **aspect 自消**：screenPx = offset × Screen.height / (2×orthoSize)（halfW 的 aspect 项与 Screen.width 约分），只依赖屏幕高与 ortho；Y 同旧公式。
-  - `MainOrthoSize`（Camera.main.orthoSize，缺省回退 6.06f = 出厂主相机）。
+	- `ChromeLocalXFromLeftOffset(offset, halfW) = offset - halfW`（chrome 局部 X）；
+	- `LeftOffsetToCanvasAnchored(xFromLeftEdge, viewportY, canvas, orthoSize)`——canvas 侧 X 换算 **aspect 自消**：screenPx = offset × Screen.height / (2×orthoSize)（halfW 的 aspect 项与 Screen.width 约分），只依赖屏幕高与 ortho；Y 同旧公式。
+	- `MainOrthoSize`（Camera.main.orthoSize，缺省回退 6.06f = 出厂主相机）。
 - 删除：`ViewportToCanvasAnchored`、`ViewportToChromeLocal` 双载、PlayerIconViewport/HpDisplayViewport/MoneyChipViewport/HudColumn/Odds/Stats 属性与 Default 常量（全部无残余消费方，§5 步骤 8 grep 兜底）。
 
 ### 3.3 ShopChrome

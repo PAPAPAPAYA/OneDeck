@@ -1,7 +1,11 @@
 # Python Sim 升级到 4.0 口径 — 实施计划
 
+> Status: in_progress
+> Evidence: Common trial chain Step 1-6 complete; U/R layers expanded; per-match export, pair enumeration and OLS attribution later landed in 16a249f2
+> Note: Section 4 Step 7 (Layer B deck-population co-evolution) not started — deferred by user ruling ("先扩 U 层再议").
+
 日期:2026-08-31
-状态:执行中(按 step-gate 协议,每步完成后停下汇报,等确认再继续)
+原状态:执行中(按 step-gate 协议,每步完成后停下汇报,等确认再继续)
 试样范围调整(2026-09-08/09):Common 试样 Step 1-6 全通后已扩 U 层(2026-09-09,78 张卡表,对数全绿,U handler 40 张+RELIC U 被动 6 张,五段自测+四配置报告重跑)。池子较计划写作时扩容,数量以实测为准;R 层已补齐(2026-09-16,全池 112 张对数绿、89 handler、血量档改 HP25/HP50 双档去无上限)。下一步=逐场数据导出+两卡组合枚举+特征回归归因(带重尾截尾/批次协变量/已知近似混淆清单三项防护)
 > **交接快照**:`docs/Sim4_Handoff_2026-09-16.md`(状态/口径速查/未决/下一步/会话坑;接手先读它)
 目标文件:`tools/scripts/one_deck_damage_sim.py`(现有 3.0 口径,1590 行)

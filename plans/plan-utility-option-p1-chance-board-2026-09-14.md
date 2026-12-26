@@ -1,5 +1,9 @@
 # Plan: UTILITY_OPTION_P_1 概率货架卡 + OPTION_1 升 Uncommon
 
+> Status: implemented
+> Evidence: 93d7f8c1 (UtilityKind.ShopOptionChance, ChanceOrPercent and prefabs)
+> Note: Placeholder name 魇市游摊 on UTILITY_OPTION_P_1 later replaced by final name 过载.
+
 日期: 2026-09-14。状态: **已实施** (2026-09-14 同日落地)。
 
 ## 实施记录

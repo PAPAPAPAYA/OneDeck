@@ -1,7 +1,10 @@
 # Phase Transition Port (Shop ↔ Combat Continuous World) — PRD / Implementation Plan
 
+> Status: implemented
+> Evidence: 1f695944 (M1-M4 done 2026-09-21, Play full loop x2 verified rigY 0<->12.12); docs/PhaseTransition.md
+
 - **Date**: 2026-09-21
-- **Status**: PRD, not yet implemented
+- **原状态**: PRD, not yet implemented
 - **Interactive reference**: `docs/demo/PhaseTransitionDemo.html` (validated in browser; demo behavior is the single source of truth — port 1:1 unless a deviation is listed in §13)
 - **Referenced standards**: `docs/demo/CardStackRevealDemo.html` (combat stack look), `docs/demo/UIKitDemo.html` (physics / tokens, overshoot default), `docs/FaceDownFlipSystem.md` (never-cover rule)
 

@@ -1,7 +1,11 @@
 # Plan: Dynamic Arc Midpoint (showPos) for Cascade Deck Layout
 
+> Status: implemented
+> Evidence: 209c8cfb (dynamic showPos cascade)
+> Note: Fixed showPos concept later superseded by useDynamicArcMidpoint (default on).
+
 Date: 2026-07-28
-Status: Implemented (compile clean; EditMode tests 10/10 passed)
+原状态: Implemented (compile clean; EditMode tests 10/10 passed)
 
 ## Problem
 
@@ -16,7 +20,7 @@ Use sites (all read `showPos.position` only; z is overridden to the start/target
 
 1. `CombatUXManager.MoveRevealedCardToBottom` (~line 443) — reveal zone -> deck bottom.
 2. `CombatUXManager.MoveCardWithAnimation` (~line 536) — `config.arcMidpoint ?? showPos`
-   fallback for all ToTop / ToBottom / ToIndex / ToPosition arcs.
+	 fallback for all ToTop / ToBottom / ToIndex / ToPosition arcs.
 3. `CombatUXManager.MoveCardToTopPopUpBatch` (~line 764) — Stage arcs.
 4. `CombatUXManager.PlayStartCardShuffleAnimation` (~line 1205) — shuffle arcs.
 
@@ -24,11 +28,11 @@ Use sites (all read `showPos.position` only; z is overridden to the start/target
 
 - Scope: all 4 use sites.
 - Mechanism: compute a virtual midpoint at animation start; the scene `showPos` Transform is
-  NOT moved (kept as legacy fallback only).
+	NOT moved (kept as legacy fallback only).
 - Position anchor: a point along the cascade curve at a configurable normalized t, plus a
-  serialized world-space offset.
+	serialized world-space offset.
 - Mid-arc scale: fixed multiplier (`physicalCardDeckSize * arcMidScaleMultiplier`), applied as a
-  two-phase scale tween (current -> mid -> landing scale).
+	two-phase scale tween (current -> mid -> landing scale).
 
 ## Design
 
@@ -73,10 +77,10 @@ private Vector3 GetArcMidpointPosition(Transform explicitOverride, Vector3 start
 
 Notes:
 - The world point is derived through the same base position / direction mirror the layout seam
-  uses, so peel-focus offsets (`AttackAnimationManager.HoldDeckFocus`) are inherited automatically.
+	uses, so peel-focus offsets (`AttackAnimationManager.HoldDeckFocus`) are inherited automatically.
 - Count comes from `GetCascadeDeckCount()` so `revealCardCountsAsDeckFront` semantics carry over.
 - During batch/shuffle animations every card computes the same point (deck state is static
-  mid-animation); the offsets cache makes this O(1) per card.
+	mid-animation); the offsets cache makes this O(1) per card.
 
 ### 4. Two-phase scale tween
 
@@ -84,23 +88,23 @@ When an arc uses the dynamic midpoint AND `arcMidScaleEnabled`:
 
 - Phase 1 (first half duration): `DOScale(physicalCardDeckSize * arcMidScaleMultiplier, half)`.
 - Phase 2 (second half): `DOScale(existingTargetScale, half)` — the existing per-moveType
-  cascade depth scale logic (`GetDeckScaleAtIndex`, `targetScaleOverride`, shuffle per-card
-  depth scale, stage `peakScale`) is unchanged.
+	cascade depth scale logic (`GetDeckScaleAtIndex`, `targetScaleOverride`, shuffle per-card
+	depth scale, stage `peakScale`) is unchanged.
 
 When off / legacy path: keep the current single joined `DOScale(target, full)` byte-for-byte.
 
 ### 5. Per-site edits
 
 1. `MoveCardWithAnimation` (~536-571):
-   - Replace `Transform arcPoint = config.arcMidpoint ?? showPos` + `GetArcMidpoint(arcPoint.position, ...)`
-     with `GetArcMidpointPosition(config.arcMidpoint, current, target)`.
-   - Replace the single joined scale tween with the two-phase variant when applicable.
+	 - Replace `Transform arcPoint = config.arcMidpoint ?? showPos` + `GetArcMidpoint(arcPoint.position, ...)`
+		 with `GetArcMidpointPosition(config.arcMidpoint, current, target)`.
+	 - Replace the single joined scale tween with the two-phase variant when applicable.
 2. `MoveRevealedCardToBottom` (~437-449): pass `arcMidpoint = null` in the config (the seam
-   resolves dynamic/legacy); no other change — `targetScaleOverride` stays.
+	 resolves dynamic/legacy); no other change — `targetScaleOverride` stays.
 3. `MoveCardToTopPopUpBatch` (~764-778): replace `GetArcMidpoint(showPos.position, current, peakPos)`
-   with the seam; two-phase scale ends at `peakScale` instead of the deck depth scale.
+	 with the seam; two-phase scale ends at `peakScale` instead of the deck depth scale.
 4. Shuffle (~1205-1216): replace `GetArcMidpoint(showPos.position, ...)` with the seam;
-   two-phase scale ends at the existing per-card `GetDeckScaleAtIndex(deckIndex)`.
+	 two-phase scale ends at the existing per-card `GetDeckScaleAtIndex(deckIndex)`.
 
 ### 6. Fallback matrix
 
@@ -120,17 +124,17 @@ the computed dynamic midpoint (using the current deck count) so `arcMidpointCurv
 ### 8. Tests
 
 - `Assets/Scripts/Editor/Tests/DeckCascadeLayoutTests.cs`: add cases for
-  `ComputeOffsetAtCurveT` — t=0 equals offsets[0], t=1 equals offsets[count-1], t=0.5 equals the
-  midpoint of the bracketing pair, monotonic along the walk, coverage-normalized small deck.
+	`ComputeOffsetAtCurveT` — t=0 equals offsets[0], t=1 equals offsets[count-1], t=0.5 equals the
+	midpoint of the bracketing pair, monotonic along the walk, coverage-normalized small deck.
 - No PlayMode test required for the plan; manual regression:
-  - `enableCascadeDeckLayout = false` or `useDynamicArcMidpoint = false` -> all four animations
-    identical to current behavior.
-  - Cascade on: reveal->bottom, Stage, Bury, Delay, shuffle arcs pass through the curve-following
-    midpoint; cards visibly enlarge mid-flight and land at their cascade depth scale.
+	- `enableCascadeDeckLayout = false` or `useDynamicArcMidpoint = false` -> all four animations
+		identical to current behavior.
+	- Cascade on: reveal->bottom, Stage, Bury, Delay, shuffle arcs pass through the curve-following
+		midpoint; cards visibly enlarge mid-flight and land at their cascade depth scale.
 
 ## Out of scope
 
 - Shop layout (unaffected by cascade).
 - Pop-up peak math (`popUpYOffset` / `popUpZBoost`) — peaks already derive from per-card deck
-  positions.
+	positions.
 - Scene `showPos` Transform removal — kept as the legacy fallback.

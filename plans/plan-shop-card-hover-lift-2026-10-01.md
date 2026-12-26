@@ -1,7 +1,11 @@
 # Plan: 商店卡片 hover 弹起动画 — 货架 + 牌库 + 升级区 (2026-10-01)
 
+> Status: implemented
+> Evidence: v2/v3 implemented 2026-10-01 (675/675 zero drift; price tag and big shadow world-pinned)
+> Note: Play visual checks pending; section 6.5 unified global hoverLift shelved by user ruling.
+
 - **Date**: 2026-10-01
-- **Status**: IMPLEMENTED 2026-10-01（v2 基线 675/675 零失败；**v3 本会话实施**：斜向弹起 + 价签/大影子钉地 + 价签接管悬停；§6.5 统一方案按用户要求**搁置**（各消费者保留各自的量，卡片 hoverLift=0.25 独立字段）。v3 实施注记：用户拍板「完全分离」= 弹起时价签与大影子钉在原地（世界钉住，面滑回落地才重挂），光标悬停价签时卡片直接落回（`PriceButtonOwnsCursor` → `DropHoverLift`）；`ApplyPriceButtonPlacement` 在钉住期间跳过重写（`_liftPinActive && _pinButtonTr == buttonRoot`）防每帧互搏；`hoverLiftY/hoverLiftScaleBoost` 字段删除、`hoverLift` 单一斜向量、`hoverLiftDuration` 0.12（场景 YAML 同步改 0.12，用户点 Reload 重载场景）。**v3 EditMode 基线：675 总量 / 674 通过 / 0 失败 / 1 既有忽略**（`PlayRecordersCoroutine_SameSourceMultipleRecorders_PopsUpOnce`，全量套件嵌套协程时序、单跑通过，与本次改动无关）——零漂移。Play 目测待用户。
+- **原状态**: IMPLEMENTED 2026-10-01（v2 基线 675/675 零失败；**v3 本会话实施**：斜向弹起 + 价签/大影子钉地 + 价签接管悬停；§6.5 统一方案按用户要求**搁置**（各消费者保留各自的量，卡片 hoverLift=0.25 独立字段）。v3 实施注记：用户拍板「完全分离」= 弹起时价签与大影子钉在原地（世界钉住，面滑回落地才重挂），光标悬停价签时卡片直接落回（`PriceButtonOwnsCursor` → `DropHoverLift`）；`ApplyPriceButtonPlacement` 在钉住期间跳过重写（`_liftPinActive && _pinButtonTr == buttonRoot`）防每帧互搏；`hoverLiftY/hoverLiftScaleBoost` 字段删除、`hoverLift` 单一斜向量、`hoverLiftDuration` 0.12（场景 YAML 同步改 0.12，用户点 Reload 重载场景）。**v3 EditMode 基线：675 总量 / 674 通过 / 0 失败 / 1 既有忽略**（`PlayRecordersCoroutine_SameSourceMultipleRecorders_PopsUpOnce`，全量套件嵌套协程时序、单跑通过，与本次改动无关）——零漂移。Play 目测待用户。
 - **Request (user, 2026-10-01)**: 商店页面的卡片也加上鼠标 hover 时候的弹起动画，提供方案；**v2 追加：牌库和升级区的卡也要弹起**；**v3 追加：弹起动画改为「类似 button 那种」且「卡片弹起不要包含 price button」（用户澄清 = 完全分离）**。「也」的参照 = 卡片上价格按钮（PhysButton）hover 已有弹起，以及战斗页卡牌 hover pop-up。
 
 ## 1. Goal / non-goals
@@ -148,16 +152,16 @@ public void NotifySlotMoved(Vector3 newBasePosition)
 - 默认体感 ≈ PhysButton（0.12s）与空槽 pop 之间：**0.15s** 弹起 + 0.15s 回落，四参数 + 总开关全部 Inspector live-tunable，三区共用。
 - EditMode 全量回归基线（`StartPositionTween` 只加默认参数，战斗路径行为不变；重排循环只换分支不改分配顺序，预期零漂移）。
 - **Play 验证点**：
-  1. 三区各自 hover：上移 + 微放大（OutBack 回弹感），移开回落到各自槽位；
-  2. 快速扫过同区相邻卡 A→B→C 及沿卡缘慢扫：各弹一次，无抖动循环、无双卡同抬；
-  3. hover 中点击货架卡放大 → 飞到放大位；再点恢复 → 落回**原槽位**（不带偏移），0.5s 冷却内不重新弹起；
-  4. hover 货架卡时点价格按钮购买：卡解除 hover、飞入牌库新槽无回拽；**其余卡重排时抬起中的卡跟随新槽位继续抬着**；
-  5. hover 牌库卡时点「售出」：卡解除 hover、飞出销毁；剩余牌库卡重排，抬起中的卡跟随新槽位；
-  6. 牌库卡 hover 中触发生效脉冲（utility 购买）：脉冲以当前抬起 scale 为 base，结束后无 scale 漂移；
-  7. hover 中重掷：货架卡正常翻背刷新，无位置抖动；牌库卡不受影响；
-  8. 转场进战斗：hover 强制解除，牌库卡交给 PhaseTransitionDriver，飞行无干扰；
-  9. 叠放重复卡（货架与牌库）：光标压在叠上只有最前一张弹（2D mouse events 只命中最前 collider）；
-  10. Inspector live tuning：`hoverLiftY` 即时生效（逐帧比较 re-assert）；`hoverLiftScaleBoost` / `hoverLiftDuration` 下一个 hover 周期生效（缩放不 re-assert，避免与 PulsePlayerCard 的 scale 脉冲互杀）；战斗页 hover pop-up / 洗牌回归不变。
+	1. 三区各自 hover：上移 + 微放大（OutBack 回弹感），移开回落到各自槽位；
+	2. 快速扫过同区相邻卡 A→B→C 及沿卡缘慢扫：各弹一次，无抖动循环、无双卡同抬；
+	3. hover 中点击货架卡放大 → 飞到放大位；再点恢复 → 落回**原槽位**（不带偏移），0.5s 冷却内不重新弹起；
+	4. hover 货架卡时点价格按钮购买：卡解除 hover、飞入牌库新槽无回拽；**其余卡重排时抬起中的卡跟随新槽位继续抬着**；
+	5. hover 牌库卡时点「售出」：卡解除 hover、飞出销毁；剩余牌库卡重排，抬起中的卡跟随新槽位；
+	6. 牌库卡 hover 中触发生效脉冲（utility 购买）：脉冲以当前抬起 scale 为 base，结束后无 scale 漂移；
+	7. hover 中重掷：货架卡正常翻背刷新，无位置抖动；牌库卡不受影响；
+	8. 转场进战斗：hover 强制解除，牌库卡交给 PhaseTransitionDriver，飞行无干扰；
+	9. 叠放重复卡（货架与牌库）：光标压在叠上只有最前一张弹（2D mouse events 只命中最前 collider）；
+	10. Inspector live tuning：`hoverLiftY` 即时生效（逐帧比较 re-assert）；`hoverLiftScaleBoost` / `hoverLiftDuration` 下一个 hover 周期生效（缩放不 re-assert，避免与 PulsePlayerCard 的 scale 脉冲互杀）；战斗页 hover pop-up / 洗牌回归不变。
 
 ## 5. 被否方案
 
@@ -187,9 +191,9 @@ public void NotifySlotMoved(Vector3 newBasePosition)
 ### 6.3 改动（状态机零改动，纯表现层）
 
 1. **参数迁移（ShopUXManager）**：
-   - `hoverLiftY` + `hoverLiftScaleBoost` → 删除，换 **`hoverLift = 0.25f`**（单一量，等量用于 -x/+y，与 `PhysButton.HoverVector` 同约定；按钮 0.1085 是按钮 face 尺度，卡片更大按比例放大，Inspector 可调）。
-   - `hoverLiftDuration` 0.15 → **0.12**（与 `PhysButton.hoverDuration` 一致）。
-   - `hoverRetentionMargin` 不变。
+	 - `hoverLiftY` + `hoverLiftScaleBoost` → 删除，换 **`hoverLift = 0.25f`**（单一量，等量用于 -x/+y，与 `PhysButton.HoverVector` 同约定；按钮 0.1085 是按钮 face 尺度，卡片更大按比例放大，Inspector 可调）。
+	 - `hoverLiftDuration` 0.15 → **0.12**（与 `PhysButton.hoverDuration` 一致）。
+	 - `hoverRetentionMargin` 不变。
 2. **位移向量（ShopCardView.ReassertLiftedPose）**：`liftedPosition = _hoverBase + new Vector3(-hoverLift, +hoverLift, 0f)`（z 不动，保留遮挡关系）。`DropHoverLift` 不变（回 base）。
 3. **阴影钉地（新增）**：`TryArmHoverLift` 缓存 `phys.bigShadowRenderer.transform` + 影子世界位；抬起期间每帧 `shadow.position = 缓存位`（face 斜向滑出、影子留在原地 = button 的立体感）；`NotifySlotMoved` 把缓存位随 base 平移（重排时影子跟槽位）；落下/解除即停写，face 滑回影子正上方。空转安全：影子若被压制不可见，写 transform 无副作用。
 4. **不动的部分**：臂起门槛、保留区轮询、`NotifyTargetTaken` / `NotifySlotMoved` 移交、三区重排接线、`SetTargetPosition` 重载 —— 全部沿用 v2。
@@ -241,8 +245,8 @@ public void NotifySlotMoved(Vector3 newBasePosition)
 ### 7.1 实现（ShopCardView，钉住机制重构）
 
 1. **单一 `_liftPinActive` 拆成两条独立生命周期**：`_pinButtonActive`（价签）与 `_pinShadowActive`（大影子）。
-   - **价签**贯穿 hover 弹起 + **放大预览全程** + 回程滑行；面落回原位才重挂（恢复 authored localPosition + localScale）。
-   - **大影子**只在 hover 弹起/落回期间钉地；放大开始即重挂随卡飞（放大卡带影子是既有观感）。
+	 - **价签**贯穿 hover 弹起 + **放大预览全程** + 回程滑行；面落回原位才重挂（恢复 authored localPosition + localScale）。
+	 - **大影子**只在 hover 弹起/落回期间钉地；放大开始即重挂随卡飞（放大卡带影子是既有观感）。
 2. **放大时的缩放补偿**：价签挂在 FlipRoot 下会随放大根缩放——钉住期间逐帧 `localScale = 捕获的世界缩放 / 父 lossyScale`，位置照旧世界钉住 → 价签在货架上保持与静止时逐像素一致，不随卡变大。
 3. **捕获时机**：`CaptureButtonPin()` 统一入口（已激活则 no-op，无缝跨 hover→放大、回程→再 hover）；`EnlargeCard` 里调用，**直接点击未经过 hover 的卡**也能在起飞前捕获（飞行中点击则放弃捕获，价签随本次飞行，退化安全）。
 4. **移交语义**：`NotifyTargetTaken`（购买/售出）→ 全部重挂随飞行（放大中购买 = 价签归位到卡面一起飞向牌库）；转场（`IsTransitioning`）→ 强制全部重挂，防止钉住的价签与转场驱动抢 transform。

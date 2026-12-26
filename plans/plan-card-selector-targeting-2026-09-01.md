@@ -1,7 +1,11 @@
 # 目标选取统一化：共享 CardSelector 实施计划
 
+> Status: implemented
+> Evidence: Steps 1-5 537bdf57/5a16a3bc/aee60287/8336861d; hardening/migration 919b671e; legacy retirement 8e9e2225 (section 9)
+> Note: Legacy targeting fields and code branches fully deleted 2026-12-17; all non-self targeting runs through CardSelectorSolver.
+
 日期：2026-09-01
-状态：**已全部实施完毕（Step 0-5 完成，2026-10-06 收官）**。Step 0 parity 审计落附录 A 并确认（A.6 裁决 + A.7 审核修订 + #8 复核修正）；**Step 1 引擎 537bdf57；Step 2 Revive 5a16a3bc；Step 3 Bury/Stage aee60287；Step 4 Exile 8336861d（全量 742: 741/0/1 零漂移）**；Step 5 收尾记录见 §7（新卡一律 selector 规范 + Giver 按需另案 + legacy 保留判据状态 + AGENTS.md 引用跳过）。后续事项：存量 74 个组件的逐卡翻转（可选、按需）与 Giver 家族 selector 化（另立计划）。
+原状态：**已全部实施完毕（Step 0-5 完成，2026-10-06 收官）**。Step 0 parity 审计落附录 A 并确认（A.6 裁决 + A.7 审核修订 + #8 复核修正）；**Step 1 引擎 537bdf57；Step 2 Revive 5a16a3bc；Step 3 Bury/Stage aee60287；Step 4 Exile 8336861d（全量 742: 741/0/1 零漂移）**；Step 5 收尾记录见 §7（新卡一律 selector 规范 + Giver 按需另案 + legacy 保留判据状态 + AGENTS.md 引用跳过）。后续事项：存量 74 个组件的逐卡翻转（可选、按需）与 Giver 家族 selector 化（另立计划）。
 上游：2026-09-01 对话拍板。相关：`plans/plan-utility-passive-shop-pipeline-2026-08-31.md`（Tag.Revive 打标，与本计划正交）、`plans/plan-4.0-revive-awaken-2026-08-29.md`（ReviveEffect 现状）。
 
 ## 1. 已拍板决策（对话裁决记录）
@@ -333,15 +337,15 @@ selector 若要覆盖移动四件套 + Giver 家族，§3.1 草图需补：
 
 1. **§3.1 重写**：A.6 拍板的吸收项落进数据类草图（此前 §3.1 停在 09-01 原稿，与 A.6 裁决自相矛盾）。
 2. **新增表达力缺口三处**（A.5 漏项，均有活跃绑定 / 活跃入口支撑，非理论问题）：
-   - `SelectorSide.Both`——`ExileRandomCards` 不做阵营过滤（`ExileEffect.cs:91`）；同族 `ExileCardsWithTag` / `BuryCardsWithTag` / `StageCardsWithTag` 同形（0 绑定）。注意：ExileRandomCards 的唯一绑定在退役池（Mass Burial.prefab），Both 的论据是四个活跃**代码入口**而非活跃绑定。先例：`EnumStorage.TargetType.Random`（`EnumStorage.cs:19-24`）。
-   - `SelectorSort.KeepOrder`——`BuryAllMyCards`（`BuryEffect.cs:319-337`）与 `StageAllFriendlyMinion`（`StageEffect.cs:216-248`）无 shuffle 保序。
-   - `positiveAttackOnly`——`BuryCardWithMinAttack` 的正攻约束（`BuryEffect.cs:201`，`GetAttack() > 0`）；Giver 侧 `GiveFriendlyCardWithMinAttack` 同形。
+	 - `SelectorSide.Both`——`ExileRandomCards` 不做阵营过滤（`ExileEffect.cs:91`）；同族 `ExileCardsWithTag` / `BuryCardsWithTag` / `StageCardsWithTag` 同形（0 绑定）。注意：ExileRandomCards 的唯一绑定在退役池（Mass Burial.prefab），Both 的论据是四个活跃**代码入口**而非活跃绑定。先例：`EnumStorage.TargetType.Random`（`EnumStorage.cs:19-24`）。
+	 - `SelectorSort.KeepOrder`——`BuryAllMyCards`（`BuryEffect.cs:319-337`）与 `StageAllFriendlyMinion`（`StageEffect.cs:216-248`）无 shuffle 保序。
+	 - `positiveAttackOnly`——`BuryCardWithMinAttack` 的正攻约束（`BuryEffect.cs:201`，`GetAttack() > 0`）；Giver 侧 `GiveFriendlyCardWithMinAttack` 同形。
 3. **zone 成员语义校准**（§3.2）：墓地卡在 list 内（`0 <= index < startCardIndex`，埋卡 `Insert(0)`），并非 index -1；-1 = 揭示 / 放逐 / 销毁（不在 deck）。`IsCardBelowStartCard` 的比较式把两个集合 lump 成一个布尔：对 DeckSide 排除是受益（IsBuryable / Stage 总闸顺带排掉揭示卡），反过来当 GraveSide 成员判定则是陷阱——solver 禁止复用，-1 候选双 zone 不命中，揭示卡只能经 `includeRevealZone` 显式回池（Revive 的池构建显式检查 `index < 0`，本就成员正确，非兜底）。
 4. **保留 per-method 增补**：`StageCardWithMostStatusEffect`（按 `statusEffectToCheck` 参数化层数排序，进不了 `SelectorSort`；0 绑定）。
 5. **施工模式落 §3.3**：spec 补丁（同一组件入口间差异）与 UnityEvent 方法参数注入（方法参数 typeID / StringSO→string 映射）。
 6. **基线对齐**：§1 实例数 97 → 109（A.1 口径；09-01 数不含 Exile）；§2 Tag enum 4 → 14 成员（Tag.Revive 已由 utility 管线落地，`EnumStorage.cs:41-59`）；§1 时机目标注记（Bury/Stage 的 `creatureFilter` 系 step-5 铺卡期按旧 per-effect 模式所加、仅覆盖 4/14 入口——漂移已由预言变实证）；§2 行号漂移声明（以附录 A parity 表为准）。
 7. **Step 1 goldens 扩充**（§4）：Both / KeepOrder / positiveAttackOnly / Damager / includeRevealZone 合并去重 / IndexOf==-1 双 zone 不命中 / minionMode 三态 / walk 三规则。
 8. **同日复核修正（ZCode 独立复核本 A.7）**：
-   - **P1（设计级）**：walk 的「reveal/isPassive 源从顶起」系 BuryNextXCards 专属规则（RELIC_CHAIN_BURIAL），不得硬编码进共享入口——已参数化为 `passiveSourceStartsFromTop`（LastX 家族无此规则；已验证当前 2 个活跃 LastX 绑定源 MAD_SCIENTIST / CURSE_THIRST_ARCH_SUMMONER 均 `isPassive=0`，故今天零破坏，属未来卡的静默 parity 陷阱）。
-   - **P3（goldens 补两条）**：walk 的「源不在 deck 且非 reveal → fizzle」分支显式化（BuryNextXCards 的 `currentIndex < 0 return`）；`includeRevealZone` × `excludeSelf` 交互（揭示卡==源且 excludeSelf=false 才并入，Giver includeSelf 去重分支的真实用例）。
-   - **P2（事实勘误三处）**：Tag 实为 **14** 成员（4+10，非 13）；`ExileRandomCards` 唯一绑定在退役池 `_DEPRECATED/1.0 no cost/Exile/Mass Burial.prefab`，Both 的论据改为四个活跃**代码入口**；Revive 池构建显式检查 `index < 0`（`ReviveEffect.cs:187`）本就成员正确，原「靠兜底、不是谓词正确」表述降格失实。
+	 - **P1（设计级）**：walk 的「reveal/isPassive 源从顶起」系 BuryNextXCards 专属规则（RELIC_CHAIN_BURIAL），不得硬编码进共享入口——已参数化为 `passiveSourceStartsFromTop`（LastX 家族无此规则；已验证当前 2 个活跃 LastX 绑定源 MAD_SCIENTIST / CURSE_THIRST_ARCH_SUMMONER 均 `isPassive=0`，故今天零破坏，属未来卡的静默 parity 陷阱）。
+	 - **P3（goldens 补两条）**：walk 的「源不在 deck 且非 reveal → fizzle」分支显式化（BuryNextXCards 的 `currentIndex < 0 return`）；`includeRevealZone` × `excludeSelf` 交互（揭示卡==源且 excludeSelf=false 才并入，Giver includeSelf 去重分支的真实用例）。
+	 - **P2（事实勘误三处）**：Tag 实为 **14** 成员（4+10，非 13）；`ExileRandomCards` 唯一绑定在退役池 `_DEPRECATED/1.0 no cost/Exile/Mass Burial.prefab`，Both 的论据改为四个活跃**代码入口**；Revive 池构建显式检查 `index < 0`（`ReviveEffect.cs:187`）本就成员正确，原「靠兜底、不是谓词正确」表述降格失实。

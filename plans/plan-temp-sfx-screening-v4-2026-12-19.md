@@ -1,8 +1,12 @@
 # 临时音效筛选记录 v4（第 3 轮：滚动与滚轮；按钮保留）
 
+> Status: archived
+> Evidence: Round-3 screening finalized into v6; button confirm restoration live on PhysButton
+> Archived: 2026-12-26 — Round-3 screening snapshot consolidated into final v6 manifest (plan-temp-sfx-final-manifest-v6-2026-12-19.md).
+
 日期：2026-12-19
 
-状态：**本轮筛选建议**。本页覆盖 [v3](plan-temp-sfx-screening-v3-2026-12-19.md) 中所有“按钮让位给立即后果”的建议，并关闭 v3 留待定的滚动纹理。
+原状态：**本轮筛选建议**。本页覆盖 [v3](plan-temp-sfx-screening-v3-2026-12-19.md) 中所有“按钮让位给立即后果”的建议，并关闭 v3 留待定的滚动纹理。
 
 手机阅读版：[筛选记录 v4 HTML](../docs/temp-sfx-screening-v4-2026-12-19.html)
 

@@ -1,5 +1,9 @@
 # PRD: Remove Logic-Phase Deck Sync from ExileEffect
 
+> Status: implemented
+> Evidence: Logic-phase SyncPhysicalCardsWithCombinedDeck removed from ExileEffect.cs (remaining reference is VISUAL-FIX comment at L214; LogicPhaseSyncContractTests)
+> Note: RegressionChecklist row 25 still pending Play re-test (Exile of reveal-zone card, GiveStatusEffect->Exile chain).
+
 ## 1. Problem Statement
 
 `ExileEffect.ExileChosenCards` still calls `combatManager.visuals.SyncPhysicalCardsWithCombinedDeck()` at line 338 during the **logic phase**.
@@ -111,9 +115,9 @@ Compared with `BuryEffect`/`StageEffect`, the risk is lower because those effect
 2. Add a `VISUAL-FIX(YYYY-MM-DD)` comment block above the animation capture section referencing this PRD.
 3. Run all Edit Mode tests (`ExileEffectTests`, `VisualsCallTests`, `ReactiveChainTests`).
 4. Run Play Mode regression:
-   - Any `ExileSelf` / `ExileMyCards` / `ExileTheirCards` card.
-   - Exiling the currently revealed card.
-   - A chain where `GiveStatusEffect` and `Exile` affect the same target.
+	 - Any `ExileSelf` / `ExileMyCards` / `ExileTheirCards` card.
+	 - Exiling the currently revealed card.
+	 - A chain where `GiveStatusEffect` and `Exile` affect the same target.
 5. Update `AGENTS.md` to reflect that `ExileEffect` no longer syncs in the logic phase.
 6. Append a row to `docs/RegressionChecklist.md` if a new verification scenario is identified.
 

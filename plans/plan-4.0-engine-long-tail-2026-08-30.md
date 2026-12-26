@@ -1,8 +1,11 @@
 # 4.0 引擎长尾实施计划（Roadmap 第 4 步）
 
+> Status: implemented
+> Evidence: f97e97a, 3470a4e, eb6c3c2 (engine effects and prefab bindings in production)
+
 日期：2026-08-30
 上游：`plans/plan-4.0-implementation-roadmap-2026-08-28.md` 第 4 步；Notion「4.0 card database」（文案源，2026-08-30 拉取）；`docs/4.0_CardDesc_Spec.md` §嵌套触发（FINAL_ESCORT 内层触发 = 一次性延迟监听）
-状态：**已实施并提交（2026-08-30，用户明示「修改代码」）**。裁决全部落地：D1=JU_ON、D2=施加方口径、D3=不含 fly、D4=带粒子、D5=光环追溯（E7）、D6 按建议（旧计数器维持受害方、新统计施加方）。实施中修正：E8（自方放逐事件）在细读 ExileEffect 后发现 `onFriendlyCardExiled` 本就是**自方自放逐**口径（仅受害卡属于放逐方式时触发）→ 回退 E8 并删除新建资产，EXILE_BERSERKER 直接绑既有事件；D6c 随之作废。批次：1 = E1/E2/E7 + 5 卡（f97e97a，EditMode 354）、2 = E3/E4/E6 + FINAL_ESCORT/RELIC_TALLY（3470a4e，362）、3 = E5 + GRAVE_GIANT/CURSE_EATER/MIMIC_BLADE（eb6c3c2，366）。收尾：listener-check 53 张（6 项疑似均为 matcher 词表误报，绑定手工核对无误）；infinity-check 无新增环（各环均被一次性/单轮触发限界打断）；Notion 同步 10 新卡 + 7 张 X_4.0 改名卡既有漂移全部「已配置」（52 行确认）。
+原状态：**已实施并提交（2026-08-30，用户明示「修改代码」）**。裁决全部落地：D1=JU_ON、D2=施加方口径、D3=不含 fly、D4=带粒子、D5=光环追溯（E7）、D6 按建议（旧计数器维持受害方、新统计施加方）。实施中修正：E8（自方放逐事件）在细读 ExileEffect 后发现 `onFriendlyCardExiled` 本就是**自方自放逐**口径（仅受害卡属于放逐方式时触发）→ 回退 E8 并删除新建资产，EXILE_BERSERKER 直接绑既有事件；D6c 随之作废。批次：1 = E1/E2/E7 + 5 卡（f97e97a，EditMode 354）、2 = E3/E4/E6 + FINAL_ESCORT/RELIC_TALLY（3470a4e，362）、3 = E5 + GRAVE_GIANT/CURSE_EATER/MIMIC_BLADE（eb6c3c2，366）。收尾：listener-check 53 张（6 项疑似均为 matcher 词表误报，绑定手工核对无误）；infinity-check 无新增环（各环均被一次性/单轮触发限界打断）；Notion 同步 10 新卡 + 7 张 X_4.0 改名卡既有漂移全部「已配置」（52 行确认）。
 
 ## 0. 与 roadmap 原文的偏差
 
@@ -136,10 +139,10 @@
 - **D4 攻击次数授予表现**：✅ 已裁决 = 带粒子（与强化授予同款，见 E2）。
 - **D5 BATTLE_HORN 追溯（待拍板）**：现状方案（实例级授予）= 揭晓瞬间给当时在场生物 +1；**本回合之后才生成的卡（信徒 token、AddTempCard 临时卡、RIFT 召唤）吃不到**；复活/置顶/埋葬是实例移动不受影响。追溯方案（E7）：`owner/enemyCreatureAttackTimesAuraThisRoundRef` 阵营级光环，`GetAttackTimes()` 对 `isCreature` 卡读取己侧光环值，`HandleNewRoundStart` 清零——后生成生物自动覆盖、下轮自动失效。推荐 E7（语义即「本回合友方生物攻击次数+1」的直觉读法，且省去逐卡授予的遍历）。
 - **D6 既有统计口径（待拍板，基于 §4 审计）**：
-  - **D6a** 本回合埋葬计数器（BONE_COMBINATION 等 3.0 消费方）：维持受害方（文案「被埋葬的敌方数量」本就是被动语态）或改施加方（动 3 个消费点 + 卡面显示，改变现有卡平衡）。推荐维持。
-  - **D6b** 置顶计数器（BasedOnStaged 两方法）：同上。推荐维持。
-  - **D6c** EXILE_BERSERKER 触发口径：绑受害方 `onFriendlyCardExiled`（敌方放逐我的卡也+1）或新增「自方造成的友方放逐」口径事件（ExileEffect 按施加方追加 raise，约 +10 行）。按 D2 精神推荐后者。
-  - **D6d** 复活计数器口径（2026-12-17 已落地，A22 后续修正）：旧的 `ownerRevivedCountThisRoundRef` / `enemyRevivedCountThisRoundRef` 按**被复活卡牌归属**统计，原语义与累计字段都不动。新增 `friendlyRevivedByOwnerThisRoundRef` / `friendlyRevivedByEnemyThisRoundRef` 按**施动方卡牌**统计且只在自己发出的复活成功复活本方卡时 +1（施动方取 `ReviveEffect.myCardScript.myStatusRef`，目标同阵营才计数，在苏醒 Raise 前）。REANIMATOR 改读新字段，敌方 `DOOM_HERALD` 复活我方卡不再虚增我方爬行人攻击，己方复活敌方诅咒也不再假装增加了友方复活数。回合开始与离开战斗/进入商店时清零；证据见 `docs/Sim4_Approximation_Ledger.md` 二·十八 A22。
+	- **D6a** 本回合埋葬计数器（BONE_COMBINATION 等 3.0 消费方）：维持受害方（文案「被埋葬的敌方数量」本就是被动语态）或改施加方（动 3 个消费点 + 卡面显示，改变现有卡平衡）。推荐维持。
+	- **D6b** 置顶计数器（BasedOnStaged 两方法）：同上。推荐维持。
+	- **D6c** EXILE_BERSERKER 触发口径：绑受害方 `onFriendlyCardExiled`（敌方放逐我的卡也+1）或新增「自方造成的友方放逐」口径事件（ExileEffect 按施加方追加 raise，约 +10 行）。按 D2 精神推荐后者。
+	- **D6d** 复活计数器口径（2026-12-17 已落地，A22 后续修正）：旧的 `ownerRevivedCountThisRoundRef` / `enemyRevivedCountThisRoundRef` 按**被复活卡牌归属**统计，原语义与累计字段都不动。新增 `friendlyRevivedByOwnerThisRoundRef` / `friendlyRevivedByEnemyThisRoundRef` 按**施动方卡牌**统计且只在自己发出的复活成功复活本方卡时 +1（施动方取 `ReviveEffect.myCardScript.myStatusRef`，目标同阵营才计数，在苏醒 Raise 前）。REANIMATOR 改读新字段，敌方 `DOOM_HERALD` 复活我方卡不再虚增我方爬行人攻击，己方复活敌方诅咒也不再假装增加了友方复活数。回合开始与离开战斗/进入商店时清零；证据见 `docs/Sim4_Approximation_Ledger.md` 二·十八 A22。
 
 ### E7（D5 追溯方案时启用）— 阵营生物攻击次数光环
 

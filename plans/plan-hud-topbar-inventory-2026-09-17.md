@@ -1,5 +1,9 @@
 # HUD Top-Bar Inventory + Reusable Info-Chip Design (Guidelines §3.6, shop build-out step 2)
 
+> Status: implemented
+> Evidence: 540c91cf (HUD chip/topbar inventory; HudChip retained)
+> Note: Canvas ShopHudBar later superseded by world chrome (85a605af) and ShopHudPage.prefab.
+
 2026-09-17 · status: **implemented & play-verified** (user confirmed 2026-09-17; offline compile 0 errors; edit-mode smoke test passed)
 
 > 2026-09-18 direction update: the canvas `ShopHudBar` from this plan moves to a world-space header strip as part of the all-world-buttons convergence; the shop canvas is retired (`plans/plan-world-entity-shop-chrome-2026-09-18.md`). `HudChip` (flat read-only unit, palette-driven) is kept, generalized to a world prefab.

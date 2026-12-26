@@ -1,7 +1,12 @@
 # Plan: 选敌页候选面板 prefab（OpponentSelectPanel）
 
+> Status: archived
+> Evidence: d5d1e8f2 (P-S1..S4 completed 2026-10-09 on v1 asset)
+> Note: Superseded: v1 asset later unused and deleted by user ruling.
+> Archived: 2026-12-26 — Superseded by user-authored OpponentSelectPanel v2.prefab (2026-10-10); v1 asset deleted by user ruling in 0c3cb8cc.
+
 日期：2026-10-08
-状态：**已归档（SUPERSEDED + v1 资产已删除）**。P-S1..S4 曾于 2026-10-09 实施，但 2026-10-10 起被用户手摆固化的 `OpponentSelectPanel v2.prefab` 取代；**v1 `Assets/Prefabs/ShopHud/OpponentSelectPanel.prefab`（+.meta）已于 2026-12-26 按用户裁定删除**（GUID 引用为 0、场景无实例）。本文件仅作 v1 历史结构记录留档，文中的文件路径与「Play 目检待做」等时效描述均已失效；现行页面见 `plans/plan-opponent-select-page-layout-2026-10-10.md`。
+原状态：**已归档（SUPERSEDED + v1 资产已删除）**。P-S1..S4 曾于 2026-10-09 实施，但 2026-10-10 起被用户手摆固化的 `OpponentSelectPanel v2.prefab` 取代；**v1 `Assets/Prefabs/ShopHud/OpponentSelectPanel.prefab`（+.meta）已于 2026-12-26 按用户裁定删除**（GUID 引用为 0、场景无实例）。本文件仅作 v1 历史结构记录留档，文中的文件路径与「Play 目检待做」等时效描述均已失效；现行页面见 `plans/plan-opponent-select-page-layout-2026-10-10.md`。
 关联：`plans/plan-opponent-select-page-2026-10-06.md`（主计划；本计划 = §4.3 选敌页内容的第一个交付物细化）、`docs/demo/OpponentSelectDemo.html`（v4 视觉规格）、`plans/plan-hp-name-plate-2026-10-07.md`（名牌规格）、`plans/plan-shop-hud-prefab-widgets-2026-09-23.md`（模板+变体 prefab 体系）
 
 ## 0. 拍板记录（2026-10-08 对话）

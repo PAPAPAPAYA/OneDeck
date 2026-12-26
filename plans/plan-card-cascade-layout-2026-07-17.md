@@ -1,5 +1,8 @@
 # Card Cascade Deck Layout — Implementation Plan
 
+> Status: implemented
+> Evidence: DeckCascadeLayout.cs, DeckPositionCalculator.cs and deckLayoutMode Cascade live
+
 ## 1. Overview
 
 ### 1.1 Goal

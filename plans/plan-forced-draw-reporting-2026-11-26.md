@@ -1,7 +1,11 @@
 # Plan: Draw accounting - natural + forced (L0 detection), server reporting and admin display (2026-11-26, rev. 3)
 
+> Status: implemented
+> Evidence: 083ced97 (server deployed 2026-11-26), 2cc60f56 (client forced-draw reporting)
+> Note: D3 deferred by ruling. Real-client build + Play verification pending; production forensic query found zero historical draw rows.
+
 - **Date**: 2026-11-26 (rev. 3 same day: reviewer fixes; rev. 2: user rulings; rev. 1: forced draws only)
-- **Status**: IMPLEMENTED 2026-11-26 (user ruling 「修改代码」; Steps 0-5 + section 5 tests all landed, see §10). D1/D2 resolved and shipped, D3 deferred, D4 manual-toggle confirmed (no code touched `Assets/Resources/ServerConfig.asset`). Server `npm test` 27/27 (incl. the new `tests/draws.test.js` 8 cases); Unity EditMode full suite 843 run / 842 passed / 0 failed / 1 pre-existing skip; not committed, Play Mode not run (not requested).
+- **原状态**: IMPLEMENTED 2026-11-26 (user ruling 「修改代码」; Steps 0-5 + section 5 tests all landed, see §10). D1/D2 resolved and shipped, D3 deferred, D4 manual-toggle confirmed (no code touched `Assets/Resources/ServerConfig.asset`). Server `npm test` 27/27 (incl. the new `tests/draws.test.js` 8 cases); Unity EditMode full suite 843 run / 842 passed / 0 failed / 1 pre-existing skip; not committed, Play Mode not run (not requested).
 - **Request (user, 2026-11-25)**: forced draws are intermittently missing from the server - provide a plan to detect and record them, and show them in the admin dashboard.
 - **Revision (user ruling, 2026-11-26)**: natural draws (both HP <= 0) must be counted too, and every draw must be recorded and displayed split by kind (`natural` / `forced`). D2 decided: a draw no longer credits a ghost with a defense win; the ghost deck accumulates per-kind draw counters instead. D1 decided: loss point 1 is fixed (the L0 conclusion always settles; combats that run past round 60 end as forced draws there). D3 deferred: a dedicated trip event waits until quit-game handling is added.
 - **Audit (2026-11-26)**: glm-reviewer verdict FIX-FIRST (no P0; 3 P1, 6 P2, 5 P3). All findings are incorporated in rev. 3; the P1 claims were re-verified against the code by the main session (server switch state, latch lifetime, EditMode reachability).

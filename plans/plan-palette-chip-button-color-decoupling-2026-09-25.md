@@ -1,7 +1,11 @@
 # Plan: Palette 颜色解耦 — SlotRecess 实时化 + Chip/Button/Tooltip 分色
 
+> Status: implemented
+> Evidence: 1941c930 (palette chip/button color decoupling landed 2026-12-15; SlotRecess live too)
+> Note: Play visual checks (probe matrix, Money/Income chip translucency) not recorded.
+
 - 日期: 2026-09-25
-- 状态: **已实施并已提交**（commit `1941c930`，2026-12-15 `fix(colors): unify palette, restore button tints, remove combat log`；2026-12-26 回填，原误写为「已实施未提交」）。2026-09-25 两案全落地 + 实施勘误 2 条见 §6；实施时 EditMode 664/663/1 绿（Play 目检未在计划内回写；配色后续演进以 `docs/ColorPalette.md` 与 `1941c930` 调色板统一规范为准）
+- 原状态: **已实施并已提交**（commit `1941c930`，2026-12-15 `fix(colors): unify palette, restore button tints, remove combat log`；2026-12-26 回填，原误写为「已实施未提交」）。2026-09-25 两案全落地 + 实施勘误 2 条见 §6；实施时 EditMode 664/663/1 绿（Play 目检未在计划内回写；配色后续演进以 `docs/ColorPalette.md` 与 `1941c930` 调色板统一规范为准）
 - 范围: GameColorPalette 新增槽位 / PaletteTint 枚举追加 / 3 个 prefab 换绑 / 2 处代码读点
 - 前置调查: 2026-09-25 会话(palette 链路、PaletteTint 槽位分布、EmptyCardSpace 烘焙约定均已逐一验证)
 
@@ -84,11 +88,11 @@
 
 - 编译 0 错(assembly mtime > 源码);EditMode 全量 = 664/663/1 基线。
 - Play 探针矩阵(改各资产 value 后读回 renderer 颜色):
-  - ChipBg 变 → 7 chip 底全变,tooltip/面板底不变;
-  - ChipText 变 → 7 chip 字全变,tooltip 字不变;
-  - ButtonFace 变 → 顶栏+重掷+价格按钮脸全变,卡面/tooltip 不变;
-  - SlotRecess 变 → 空卡位实时变;
-  - Navy/GreyWhite 变 → hover tooltip 变、chip/按钮**不**变(解耦回归项)。
+	- ChipBg 变 → 7 chip 底全变,tooltip/面板底不变;
+	- ChipText 变 → 7 chip 字全变,tooltip 字不变;
+	- ButtonFace 变 → 顶栏+重掷+价格按钮脸全变,卡面/tooltip 不变;
+	- SlotRecess 变 → 空卡位实时变;
+	- Navy/GreyWhite 变 → hover tooltip 变、chip/按钮**不**变(解耦回归项)。
 - 视觉:Money/Income chip 变半透明(裁定 1 的预期变化,需用户 Play 目检)。
 
 ## 5. 风险

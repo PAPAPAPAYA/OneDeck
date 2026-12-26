@@ -1,7 +1,11 @@
 # Plan: Centralized Color System via ScriptableObject
 
+> Status: implemented
+> Evidence: GameColorPalette + ColorSO single source live (see also 2026-12-15 palette hygiene)
+> Note: Color-tag log rich-text and log-only palette colors removed 2026-12-15.
+
 Date: 2026-07-22
-Status: Implemented 2026-07-22 (all 4 phases; unified minion/empty/start card prefab colors to main card colors per user decision)
+原状态: Implemented 2026-07-22 (all 4 phases; unified minion/empty/start card prefab colors to main card colors per user decision)
 
 ## Goal
 

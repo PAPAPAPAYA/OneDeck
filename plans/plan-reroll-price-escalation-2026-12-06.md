@@ -1,6 +1,10 @@
 # 重掷费用递增（每店重置，step+1）— 总案（已实施）
 
-状态：已实施（2026-12-06；EditMode 全量 877 = 876 通过 / 0 失败 / 1 常驻跳过，新增 RerollPriceEscalationTests 5 例全绿；未提交，Play 待验 §7 清单）。
+> Status: implemented
+> Evidence: 68a52198 (reroll price escalation; RerollPriceEscalationTests 5/5)
+> Note: Play verification (section 7 checklist) pending.
+
+原状态：已实施（2026-12-06；EditMode 全量 877 = 876 通过 / 0 失败 / 1 常驻跳过，新增 RerollPriceEscalationTests 5 例全绿；未提交，Play 待验 §7 清单）。
 
 ## 1. 背景与动机
 

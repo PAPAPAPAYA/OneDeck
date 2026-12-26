@@ -1,5 +1,8 @@
 # Plan: 商店顶栏 avatar+HP「高度定标」+ 窗口自由拉伸自适应 (2026-09-21)
 
+> Status: archived
+> Archived: 2026-12-26 — Never implemented; premise (shop-phase canvas avatar+HP resize) superseded same day by world chrome (plan-shop-topbar-world-scroll / plan-world-entity-shop-chrome).
+
 方案 A 落地计划。结论先行：商店页除 avatar+HP 外全部元素是世界空间（尺寸跟窗口高度），这两件是仅有的 Canvas 元素（尺寸跟窗口宽度，CanvasScaler match-width 1080x1920），且摆放是相位边沿的一次性快照 —— 所以自由拉伸窗口时它们与其他元素脱钩、垂直位置漂移。本计划把两件改为「按视口高度定标」并加 resize 重摆。
 
 ## 0. 问题根因（已核实，file:line）

@@ -1,5 +1,9 @@
 # Plan: cardDesc 谓词改名(生物→实体/非生物→现象)+ hover 卡片类型显示 + CardType.Token
 
+> Status: implemented
+> Evidence: 36c65322 (creature predicates renamed 生物/非生物 -> 实体/现象; Status -> Token)
+> Note: Play-mode hover type-row visual check not separately recorded.
+
 > 2026-09-14 · 状态:**已实施上线（2026-12-26 回填状态行，原误写为「八项已拍板,待『修改代码』」）** —— `CardType` {None, Creature, Token}、「实体/现象」谓词、25 张卡 cardDesc 替换、`alwaysShowAttack`、hover 卡片类型显示行与对应类型 SO 均已在产线生效（现行规则见 AGENTS.md Critical Rules）。
 > 依据:v3 世界观 `docs/OneDeck_Worldview_Naming_v3_CultPulp.md` §1 已把生物定义为「实体」、非生物定义为「现象」;本次让 desc 谓词与世界观词汇对齐,并新增 token衍生物 类型收纳信徒/诅咒 token。
 

@@ -1,6 +1,10 @@
 # 无头单元测试实施计划
 
-> 状态：**无头测试基建已实施并成为现行 EditMode 测试骨干**（2026-12-26 回填状态行）：`NullCombatVisuals` / `NullCombatVisualsBehaviour` 与无头战斗测试基建（`HeadlessCombatTestFixture`、`PhaseFlowTestFixture` 等夹具体系）已在库并支撑全量 EditMode 套件；原 §七 中按具名文件迁移的旧测试目标（如 `DeathbedCurseTests` / `FallIntoRiftTests` / `RiftTests`）已实际被现行约 50+ 个测试文件的无头测试体系吸收（以现行测试目录为准）。下方「尚无单元测试」等现状描述为 2026-05-05 时点原文，不再代表现状。
+> Status: implemented
+> Evidence: NullCombatVisuals, NullCombatVisualsBehaviour, HeadlessCombatTestFixture and PhaseFlowTestFixture live and underpin ~50 EditMode test files
+> Note: Legacy named test migrations absorbed into broader test suites rather than original filenames; section 7 checkboxes unticked; optional RunHeadlessTestsMenu (Step 6) not created.
+
+> 原状态：**无头测试基建已实施并成为现行 EditMode 测试骨干**（2026-12-26 回填状态行）：`NullCombatVisuals` / `NullCombatVisualsBehaviour` 与无头战斗测试基建（`HeadlessCombatTestFixture`、`PhaseFlowTestFixture` 等夹具体系）已在库并支撑全量 EditMode 套件；原 §七 中按具名文件迁移的旧测试目标（如 `DeathbedCurseTests` / `FallIntoRiftTests` / `RiftTests`）已实际被现行约 50+ 个测试文件的无头测试体系吸收（以现行测试目录为准）。下方「尚无单元测试」等现状描述为 2026-05-05 时点原文，不再代表现状。
 
 > 目标：利用已实现的 `NullCombatVisuals` + `ICombatVisuals` 接口，搭建可在 Edit Mode 下独立运行的无头战斗单元测试。  
 > 前提：文档 `Architecture_CardLogic_vs_Presentation.md` 中的 P0~P5 重构已完成，`NullCombatVisuals` / `NullCombatVisualsBehaviour` 已存在，但项目中尚无调用它们的单元测试。

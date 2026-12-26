@@ -1,7 +1,10 @@
 # Plan: 选敌页布局（OpponentSelectPanel v2 · 双候选并排）
 
+> Status: implemented
+> Evidence: OpponentSelectPanel v2.prefab live in production (fc28445e, 6bd0a32f, 0c3cb8cc cleanup)
+
 日期：2026-10-10
-状态：**已实施上线**（2026-12-26 回填状态行，原「动代码前待『修改代码』」作废；布局数值来自用户手摆 mockup 固化，v2 面板 `OpponentSelectPanel v2.prefab` 已在选敌页产线使用）。
+原状态：**已实施上线**（2026-12-26 回填状态行，原「动代码前待『修改代码』」作废；布局数值来自用户手摆 mockup 固化，v2 面板 `OpponentSelectPanel v2.prefab` 已在选敌页产线使用）。
 关联：`plans/plan-opponent-select-page-2026-10-06.md`（主计划：页面流 / S2 页面泵 / §4.4 转场）、`plans/plan-opponent-select-panel-prefab-2026-10-08.md`（v1 面板 prefab，§11 实施记录；**2026-10-10 起由 v2 取代**）、`Assets/Prefabs/ShopHud/OpponentSelectPanel v2.prefab`（用户手摆并固化的面板 prefab，本计划的面板基准）
 
 ## 0. 拍板与事实（2026-10-10 对话）

@@ -1,5 +1,9 @@
 # Plan: 疲劳卡复活通配（循环自毁弹药）2026-09-16
 
+> Status: implemented
+> Evidence: 62f7222f (fatigue revive wildcard bypass)
+> Note: Section 5 Play observations (overtime BEAST_REVIVER/FINAL_ESCORT collapse pull, 1-dmg reveal, FLURRY/ELITE non-pull) not recorded.
+
 ## 0. 拍板记录（2026-09-16）
 
 - 意图 = **循环自毁弹药**：无限复活循环会把坍塌（SYSTEM_FATIGUE）反复拉上来，每次揭晓再触发一次双向掉血——疲劳从「堆在墓侧的死牌」变成循环被迫咀嚼的自毁弹药，逼对局收敛。

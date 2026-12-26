@@ -1,6 +1,10 @@
 # Meta 卡片：改用真实实体卡变体（2026-12-22）
 
-- 状态：已实施；EditMode 验证 2026-12-22；未跑 Play Mode。
+> Status: implemented
+> Evidence: 3c7c84b7 (physical meta card face via MetaCardFaceView and PhysicalCardParent slots)
+> Note: Play Mode not run for that slice.
+
+- 原状态：已实施；EditMode 验证 2026-12-22；未跑 Play Mode。
 - 来源：用户 2026-12-22 指出「meta卡片样式和真正物理卡片还是有差别，有办法更靠近吗」，随后授权「修改代码」。
 - 目标：结算里 6 张升级卡 + 13 张固定解锁（8 套图标）的翻面，视觉上应像真正的实体卡，而不是另画的一套平面面板。
 

@@ -1,12 +1,15 @@
 # Settle Mode — Centered Reveal + Full-Viewport Dim (Implementation Plan)
 
+> Status: implemented
+> Evidence: 29d8ff94 (settle centered reveal dim overlay)
+
 > **For agentic workers:** code changes wait for the user's explicit 「修改代码」. One code stage (Stage 1) + one Play gate (Stage 2). Since 2026-12-17 the gate has a repeatable Outer Loop Playground suite (OLR-1..7). Use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** when the player picks a pack in the settle mode, the claimed cards no longer land on the pack row's slots inside the `卡包` panel. They fly to a row CENTERED on the screen, over a full-viewport Navy-alpha dim; only the chrome elements stay bright (top-bar chips, HP name-plate mirror, the borrowed top-left `下一卡包 / 开始新局` button). The dim is purely visual, so deck cards behind it can still be enlarged during the reveal window, and the spread cards (in front of the dim) still flip. Everything outside the reveal window is untouched: the settle page keeps the 2026-12-14 left-column layout, and the claim → flip → forward → exit seams (`TryActivate / Active / ShouldActivate / Exit`, `ShopSettleFlipCard`, the input gate, the exit sequence) do not change.
 
 **Spec:** the 2026-12-16 chat proposal, reviewed and revised the same day: full-viewport dim, chrome-only highlights, card enlarge stays live in the flip window, no `dimAlpha`. Visual layer only — the settlement logic behind the seams is untouched.
 
-**Status:** code and docs implemented 2026-12-16; offline compile clean and Unity refresh + EditMode verified; Play gate verified 2026-12-17 by agent Play Mode probes at T3(seed) + T2(driver/capture) (see Implementation record; real-OS T1 remains optional). In-window supersession of `plans/plan-settle-mode-left-column-2026-12-14.md` R1/R9 (see §Relationship); R15 stays in force.
+**原状态:** code and docs implemented 2026-12-16; offline compile clean and Unity refresh + EditMode verified; Play gate verified 2026-12-17 by agent Play Mode probes at T3(seed) + T2(driver/capture) (see Implementation record; real-OS T1 remains optional). In-window supersession of `plans/plan-settle-mode-left-column-2026-12-14.md` R1/R9 (see §Relationship); R15 stays in force.
 
 **Repeatable probe (added 2026-12-17 after user approval):** `Assets/Scripts/Editor/PlayTools/OuterLoopRevealProbe.cs` codifies the seven Play rows for future regression runs. Open `Tools/Outer Loop Playground` and click `Run settle reveal suite (OLR-1..7)`, or use the sibling menu `Tools/Outer Loop Reveal Suite (OLR-1..7)` (2026-12-17: moved out of `Tools/Outer Loop Playground/...` because a child menu path turns the window's own menu item into a submenu folder). The suite checks its own seeded fixtures (`G1_ThreePicks`, `G10_FixedXp5`, `G1_ZeroPacks`, `Graduated_WithPicks`) and prints `[PROBE PASS|FAIL] OLR-*` plus `[PROBE DONE] pass=/fail=/skip=` to the Console. It shares the single-run lock with `OuterLoopMatrixProbe`.
 

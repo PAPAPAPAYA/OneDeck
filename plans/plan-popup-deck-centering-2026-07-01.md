@@ -1,6 +1,9 @@
 # Popup Deck Centering — Implementation Plan
 
-**Status: ARCHIVED — NOT DOING (user decision 2026-12-26).** This proposal will not be implemented: the `enablePopupDeckCentering` flag and rigid-block popup centering were never built and are intentionally dropped. Kept in `plans/` as a closed historical record; the open decisions in §7 are void.
+> Status: archived
+> Archived: 2026-12-26 — User ruling 2026-12-26: never doing (enablePopupDeckCentering / rigid-block centering dropped, never built).
+
+**原状态: ARCHIVED — NOT DOING (user decision 2026-12-26).** This proposal will not be implemented: the `enablePopupDeckCentering` flag and rigid-block popup centering were never built and are intentionally dropped. Kept in `plans/` as a closed historical record; the open decisions in §7 are void.
 
 ## 1. Overview
 

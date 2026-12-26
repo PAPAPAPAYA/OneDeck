@@ -1,5 +1,8 @@
 # EffectRecorder-Driven Animation System - Research Document
 
+> Status: implemented
+> Evidence: Research completed and adopted by plan-effect-recorder-driven-animation-2026-05-10.md (live EffectRecorder pipeline)
+
 ## 1. Current System Overview
 
 ### 1.1 Animation Coordination: `AnimationStateTracker`
@@ -127,8 +130,8 @@ Tracing the user's example through current `EffectChainManager`:
 **Step 2**: BuryEffect raises `onMeBuried` on Spike_Skeleton
 - Spike_Skeleton listener fires, its `HPAlterEffect` invokes
 - `SameCardDifferentObject(Spike_Skeleton, HPAlterEffect)`:
-  - Compare with Recorder#1: card=Grave_Punch (different card) -> `sameCard = false`
-  - Result: `sameCardDiffObj = false`
+	- Compare with Recorder#1: card=Grave_Punch (different card) -> `sameCard = false`
+	- Result: `sameCardDiffObj = false`
 - `shouldIMakeANewChain = false`
 - **Recorder #3** created: `card=Spike_Skeleton, effect=HPAlterEffect, parent=Recorder#1`
 - Effect executes: deals damage, raises event
@@ -136,15 +139,15 @@ Tracing the user's example through current `EffectChainManager`:
 **Step 3**: Spike_Skeleton damage raises event triggering Eternal_Ghost
 - Eternal_Ghost's `HPAlterEffect` invokes
 - `SameCardDifferentObject(Eternal_Ghost, HPAlterEffect)`:
-  - Compare with Recorder#1: card=Grave_Punch (different) -> false
-  - Compare with Recorder#3: card=Spike_Skeleton (different) -> false
-  - Result: `sameCardDiffObj = false`
+	- Compare with Recorder#1: card=Grave_Punch (different) -> false
+	- Compare with Recorder#3: card=Spike_Skeleton (different) -> false
+	- Result: `sameCardDiffObj = false`
 - **Recorder #4** created: `card=Eternal_Ghost, effect=HPAlterEffect, parent=Recorder#3`
 - Effect executes
 
 **Step 4**: Back to Grave_Punch, its `HPAlterEffect` invokes
 - `SameCardDifferentObject(Grave_Punch, HPAlterEffect)`:
-  - Compare with Recorder#1: card=Grave_Punch (same), effect=BuryEffect (different) -> `sameCardDiffObj = true`
+	- Compare with Recorder#1: card=Grave_Punch (same), effect=BuryEffect (different) -> `sameCardDiffObj = true`
 - `shouldIMakeANewChain = true`
 - `CloseOpenedChain()` closes Recorder#1, #3, #4
 - `currentEffectRecorderParent = null`
@@ -155,8 +158,8 @@ Tracing the user's example through current `EffectChainManager`:
 **Step 5**: Grave_Punch damage raises event triggering Eternal_Ghost
 - Eternal_Ghost's `HPAlterEffect` invokes
 - `SameCardDifferentObject(Eternal_Ghost, HPAlterEffect)`:
-  - Compare with Recorder#2: card=Grave_Punch (different) -> false
-  - Result: `sameCardDiffObj = false`
+	- Compare with Recorder#2: card=Grave_Punch (different) -> false
+	- Result: `sameCardDiffObj = false`
 - **Recorder #5** created: `card=Eternal_Ghost, effect=HPAlterEffect, parent=Recorder#2`
 - Effect executes
 
@@ -654,8 +657,8 @@ Instead of a full two-phase separation, consider a **lightweight recorder-driven
 1. Keep effect execution mostly as-is (immediate)
 2. When an effect wants to play an animation, instead of playing it, **emit an `AnimationRequest` tied to the current EffectRecorder**
 3. An `AnimationRequest` can be:
-   - `Immediate`: play right now (for same-card parallel animations like attack + bury)
-   - `Sequential`: wait for parent's animation to complete before playing
+	 - `Immediate`: play right now (for same-card parallel animations like attack + bury)
+	 - `Sequential`: wait for parent's animation to complete before playing
 4. Maintain a flat queue of `AnimationRequest` ordered by recorder depth-first traversal
 5. `AnimationStateTracker` is replaced by a simple queue processor
 
@@ -681,9 +684,9 @@ public enum AnimationSequenceMode
 
 **Rules for mode assignment**:
 - If `request.recorder.cardObject == request.recorder.parentRecorder.cardObject`:
-  - `mode = ParallelWithParent` (same card's effects animate together)
+	- `mode = ParallelWithParent` (same card's effects animate together)
 - Else:
-  - `mode = AfterParent` (caused-by effects animate after causer)
+	- `mode = AfterParent` (caused-by effects animate after causer)
 
 **Playback**:
 ```

@@ -1,6 +1,9 @@
 # Temporary SFX Runtime Interface (Phase 1)
 
-Status: interface skeleton implemented on 2026-12-19. It is deliberately independent of all gameplay call sites; trigger wiring is the next phase.
+> Status: implemented
+> Evidence: 3f2ea3c6 (Phase 1 runtime skeleton + tests) and e2c89e3a (cue triggers wired across shop, combat, transitions, pause and settle)
+
+原状态: interface skeleton implemented on 2026-12-19. It is deliberately independent of all gameplay call sites; trigger wiring is the next phase.
 
 > 2026-12-21: the runtime interface has advanced beyond this historical skeleton. Current `Sfx.Play` accepts per-call volume/pitch, applies per-cue gain/pitch/jitter, and optionally writes `sfx.jsonl`; see `docs/SfxIterationGuide.md` for the live contract.
 

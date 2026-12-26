@@ -1,7 +1,11 @@
 # Plan: 买/卖价格按钮 Prefab 化 — 纯样式框架 (2026-09-29)
 
+> Status: implemented
+> Evidence: 1a49c105, be00bb67, 9de62937 (PriceButton.prefab with Label port)
+> Note: Section 4.3 Play matrix pending. Code sprite copy intentionally retained per section 3.1-5.
+
 - **Date**: 2026-09-29
-- **Status**: IMPLEMENTED 2026-09-29（本会话实施：PriceButton.prefab 变体烘焙 + ShopCardView prefab 分支 + 场景接线；零视觉探针 23/23 PASS（fallback vs prefab 分支逐项相等，含 re-parent 与 `_faceColor` 捕获）；EditMode 664/663/1 Ignore = 基线零漂移（新程序集上；前两次 run 因 CS0136 编译错静默跑旧 DLL，离线 csproj build 抓出后修复重跑）；§4.3 Play 目测矩阵待用户。EditMode 坑：打包 prefab 实例内部子物体 SetParent 被静默忽略（探针须先 Unpack；Play 不受影响））
+- **原状态**: IMPLEMENTED 2026-09-29（本会话实施：PriceButton.prefab 变体烘焙 + ShopCardView prefab 分支 + 场景接线；零视觉探针 23/23 PASS（fallback vs prefab 分支逐项相等，含 re-parent 与 `_faceColor` 捕获）；EditMode 664/663/1 Ignore = 基线零漂移（新程序集上；前两次 run 因 CS0136 编译错静默跑旧 DLL，离线 csproj build 抓出后修复重跑）；§4.3 Play 目测矩阵待用户。EditMode 坑：打包 prefab 实例内部子物体 SetParent 被静默忽略（探针须先 Unpack；Play 不受影响））
 - **Request (user, 2026-09-29)**: 售出 / 购买按钮（卡牌上的价格按钮）做与重掷按钮同样的 prefab 化处理。
 - **Reads**: `plans/plan-shop-reroll-button-prefab-2026-09-29.md`（同款机制 + 共享 `_faceColor` 捕获修复）, `plans/plan-shop-price-text-style-centralization-2026-09-29.md`（价签文字样式集中化——本计划管不到的第三件事）, `plans/plan-shop-hud-prefab-widgets-2026-09-23.md`, `docs/UIUX_Guidelines.md` §2/§3.1
 

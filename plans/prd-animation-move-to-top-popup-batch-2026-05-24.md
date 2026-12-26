@@ -1,5 +1,8 @@
 # MoveToTopPopUpBatch Animation — PRD
 
+> Status: implemented
+> Evidence: MoveToTopPopUpBatch live in AnimationRequest.cs, RecorderAnimationPlayer.cs and CombatUXManager.cs
+
 ## 1. Overview
 
 ### 1.1 Goal
@@ -81,8 +84,8 @@ Segment 2: showPos.position → peakPos      (halfDuration, Ease.InOutQuad)
 **Why showPos?**
 - `showPos` at `(0, 3, -80)` sits between the camera `(0, 0, -100)` and the deck `(z ≈ 0)`.
 - For a card at deck `(0.5, 0.5, -2.5)` staging to top, the arc goes:
-  - Forward toward camera: `(0.5, 0.5, -2.5) → (0, 3, -80)`
-  - Back toward deck: `(0, 3, -80) → (-0.5, 1, -2.5)` (peak at top position)
+	- Forward toward camera: `(0.5, 0.5, -2.5) → (0, 3, -80)`
+	- Back toward deck: `(0, 3, -80) → (-0.5, 1, -2.5)` (peak at top position)
 - This creates the same "fly-out, fly-back" arc language used by `MoveToBottomBatch` and `MoveToTopBatch`.
 
 **Why not a custom midpoint?**
@@ -430,10 +433,10 @@ if (recorder != null)
 ## 10. Open Questions
 
 1. **Should `MoveToBottomBatch` also use `deckMoveArcDuration`?**
-   - Decision: Yes. This PRD updates `BuryEffect.cs` to read `deckMoveArcDuration` instead of hardcoded `0.5f`, unifying bury and stage arc speeds.
+	 - Decision: Yes. This PRD updates `BuryEffect.cs` to read `deckMoveArcDuration` instead of hardcoded `0.5f`, unifying bury and stage arc speeds.
 
 2. **Should `MoveToTopPopUpBatch` support `onComplete` per card?**
-   - Decision: No. Batch types use a single `onComplete` for the entire batch (same pattern as `MoveToTopBatch` / `MoveToBottomBatch`). Per-card callbacks are not needed because the logic phase has already resolved.
+	 - Decision: No. Batch types use a single `onComplete` for the entire batch (same pattern as `MoveToTopBatch` / `MoveToBottomBatch`). Per-card callbacks are not needed because the logic phase has already resolved.
 
 ---
 

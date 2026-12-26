@@ -1,7 +1,11 @@
 # Plan: Configurable Hover Retention X Band
 
+> Status: implemented
+> Evidence: 38c6b18b (hover retention X band)
+> Note: Play verification tracked on RegressionChecklist row 98 (pending Play check).
+
 Date: 2026-09-14
-Status: Implemented 2026-09-14. Default is a bounded band; 0 restores the legacy full-row behaviour.
+原状态: Implemented 2026-09-14. Default is a bounded band; 0 restores the legacy full-row behaviour.
 
 ## Goal
 

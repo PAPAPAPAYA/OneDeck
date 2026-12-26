@@ -1,7 +1,11 @@
 # utility 被动「不占卡位但保留实体」实施计划（takeUpSpace 两轴拆分）
 
+> Status: implemented
+> Evidence: 5cf885b2 (occupiesDeckSlot vs physicalDeckCard split, 20 prefabs, Notion sync)
+> Note: Play visual checks pending; section 7 Upgrades panel follow-up later landed via shop panels port.
+
 日期：2026-09-14
-状态：**已实施（2026-09-14）**。代码双轴拆分 + 8 消费点迁移 + 20 张 prefab 批改 + 3 文档 + tools 双键 + Notion 18 行 desc 回写全部完成；双程序集离线编译 0 错误。EditMode 测试已写入但**未跑**（需 Unity Test Runner，本会话无 Unity MCP）。
+原状态：**已实施（2026-09-14）**。代码双轴拆分 + 8 消费点迁移 + 20 张 prefab 批改 + 3 文档 + tools 双键 + Notion 18 行 desc 回写全部完成；双程序集离线编译 0 错误。EditMode 测试已写入但**未跑**（需 Unity Test Runner，本会话无 Unity MCP）。
 上游：2026-09-14 对话两轮拍板。第一轮方案（直接复用 `takeUpSpace=false`）被推翻——牌库条必须仍显示已购 utility、且仍可出售。
 
 ## 1. 拍板记录（2026-09-14，全部已定）

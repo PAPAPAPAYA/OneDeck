@@ -1,6 +1,9 @@
 # Shop Chips v2 — Narrow Wins Chip + TOTAL Run-Battle Chip (Implementation Plan)
 
-**Status:** plan only — nothing implemented. Code and prefab changes wait for the user's explicit `修改代码`.
+> Status: implemented
+> Evidence: a60695a0 (shop chip wins count-only + TOTAL run-battles chip)
+
+**原状态:** plan only — nothing implemented. Code and prefab changes wait for the user's explicit `修改代码`.
 
 **Goal:** the live shop top bar keeps only the numbers that still matter after the fixed-battle run shape (commit 5f6add13): the old `ChipWins` shrinks to a crown + current-run win count, and the old `ChipHearts` is replaced by a `TOTAL` chip showing battles completed / the run's fixed battle count. Two new chip prefabs are authored from `Tpl_Chip` and replace the two nested instances in the live `ShopHudPage.prefab`; the old prefab files stay untouched.
 

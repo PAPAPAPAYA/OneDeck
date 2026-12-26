@@ -1,6 +1,10 @@
 # Plan: Utility 被动描述改用「被动(升级)」前缀（2026-12-22）
 
-状态：2026-12-26 已收尾完成。18 张 prefab、Notion 4.0 card database 18 行、`docs/CardDesc_TagReference_Convention_v2.md` 均已改并逐字验证；一致性快照已刷新（`ERROR=0`，18 张无 desc/tag 漂移）。catalog 不存 `cardDesc`、无需上传；Play 卡面展示验证未做（需单独授权）。详见 §9。
+> Status: implemented
+> Evidence: 593cc3d1 (18 prefabs + 18 Notion rows + convention doc; ERROR=0)
+> Note: Play card-face display check not run.
+
+原状态：2026-12-26 已收尾完成。18 张 prefab、Notion 4.0 card database 18 行、`docs/CardDesc_TagReference_Convention_v2.md` 均已改并逐字验证；一致性快照已刷新（`ERROR=0`，18 张无 desc/tag 漂移）。catalog 不存 `cardDesc`、无需上传；Play 卡面展示验证未做（需单独授权）。详见 §9。
 
 ## 1. 裁定
 

@@ -1,5 +1,9 @@
 # 计划：卡目录上传去重改内容指纹（治本「改卡不重传」）
 
+> Status: implemented
+> Evidence: e67f86b5 (content fingerprint catalog upload and change gating)
+> Note: Section 4 final manual Play check (edit a card name -> next settle -> server catalog updates that card) not recorded.
+
 日期：2026-09-17
 上游：`plans/plan-combat-completion-upload-gate-2026-09-06.md`（§2.8 卡目录上传；本计划只换去重键，触发链路沿用）
 来源：09-10 卡表名字漂移事故的治本方向（memory: card-catalog-upload-staleness-20260910），2026-09-17 拍板。

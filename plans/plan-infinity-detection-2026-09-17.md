@@ -1,7 +1,11 @@
 # Plan: 无限检测与防下发(Infinity Detection and Serving Gate)
 
+> Status: implemented
+> Evidence: L0 budget guard, per-content gate + combos serving gate, editor attribution and P5 Batch Scan live in production (AGENTS.md Infinity Gate; plan sections 20-24)
+> Note: Section 24/26 operational follow-ups open: packaged-build verdict source/attribution trigger, CI re-verification hook, P4 client-server E2E, specific deck reporting (5/55/6/91), threshold calibration, cache-purge fail-open window, deck 65 edge case.
+
 - 日期: 2026-09-17
-- 状态: 方案评审稿;2026-09-17 已落地 L0 全部硬终止 + 置顶墓区排除 + 疲劳复活通配(5a09ebb / 34075e5 / 62f7222,EditMode 559 绿,Play 2026-09-18 用户已验),2026-09-18 §9 结果语义拍板 + 检测方向改拍(排列周期 = 无限递归主判据,预算启发降级;配对责不 flag)。**2026-09-19 三批收尾**:①§15 复核更正——lethal 样本实为回合内循环,§14「整周期」结论作废(脚手架触发接线 artifact),运行时验收按生产接线重做;②§15.6 `InfiniteDeckTerminationTests` 统一到生产接线;③§16 P1b `RunBudgetSim` headless 化补齐(离线编译 0 error,EditMode 4/4 已绿)。P1 至此完成。**2026-09-19 P2 客户端核心落地并收口**(§19;76a3099 / 19b7afb / cddc1e4):归因三连 + ddmin 最小化 + 组合条目 + 延迟归因管线(trip 只记证据,出战斗后归因);loop_reports 落表/上报按 §19.6.1 归 P3;遗留 `ProcessPending` 生产触发时机(§19.6.2)。下一期 P3(§8 服务端);**2026-09-19 P3 设计落定(§20):四项拍板 = flag 粒度取内容指纹 / 一次报告即 flag / 服务端出队过滤 + 客户端缓存清理 / node --test 验收;§8「三来源」更正为两来源**;**2026-09-19 P3 已实现并验证(§20.7)**:服务端 flag 列 + `loop_reports` / `flagged_fingerprints` / `POST /api/loop-reports` / 出队过滤 / admin 解封,客户端 journal 记 ghost deckId + 缓存 purge + `LoopReportUploader`;`npm test` 9/9、全量 EditMode 600 total/599 绿/0 失败/1 既有 Ignore、线上库副本迁移实测通过。遗留:打包内无 verdict(保护链依赖 P5)、`ProcessPendingAndUpload` 生产触发时机(§19.6.2)、客户端↔服务端 E2E 未跑。**2026-09-19 P4 已实现(§21)**:组合库 + 入库门槛 + 匹配时多重集包含过滤 + `blockedCombos`;服务端 `npm test` 17/17。**2026-09-19 P5 已实现并首次写入生产(§23/§23.6)**:只读 dump + 无头扫描 + 默认干跑的上报器(触发定为「随卡改动/发版跑」,§11.4 结案);**判定口径修正后全量 109 行实扫 → 16 副无限 / 13 副已证 → 上报为 6 个组合键 + 14 行 deck flag**(线上 `active_combos 0→6`),未证 4 副(5/55/6/91)留报告;扫描器身份 `onedeck-scan`。**当前状态快照与操作手册见 §24**
+- 原状态: 方案评审稿;2026-09-17 已落地 L0 全部硬终止 + 置顶墓区排除 + 疲劳复活通配(5a09ebb / 34075e5 / 62f7222,EditMode 559 绿,Play 2026-09-18 用户已验),2026-09-18 §9 结果语义拍板 + 检测方向改拍(排列周期 = 无限递归主判据,预算启发降级;配对责不 flag)。**2026-09-19 三批收尾**:①§15 复核更正——lethal 样本实为回合内循环,§14「整周期」结论作废(脚手架触发接线 artifact),运行时验收按生产接线重做;②§15.6 `InfiniteDeckTerminationTests` 统一到生产接线;③§16 P1b `RunBudgetSim` headless 化补齐(离线编译 0 error,EditMode 4/4 已绿)。P1 至此完成。**2026-09-19 P2 客户端核心落地并收口**(§19;76a3099 / 19b7afb / cddc1e4):归因三连 + ddmin 最小化 + 组合条目 + 延迟归因管线(trip 只记证据,出战斗后归因);loop_reports 落表/上报按 §19.6.1 归 P3;遗留 `ProcessPending` 生产触发时机(§19.6.2)。下一期 P3(§8 服务端);**2026-09-19 P3 设计落定(§20):四项拍板 = flag 粒度取内容指纹 / 一次报告即 flag / 服务端出队过滤 + 客户端缓存清理 / node --test 验收;§8「三来源」更正为两来源**;**2026-09-19 P3 已实现并验证(§20.7)**:服务端 flag 列 + `loop_reports` / `flagged_fingerprints` / `POST /api/loop-reports` / 出队过滤 / admin 解封,客户端 journal 记 ghost deckId + 缓存 purge + `LoopReportUploader`;`npm test` 9/9、全量 EditMode 600 total/599 绿/0 失败/1 既有 Ignore、线上库副本迁移实测通过。遗留:打包内无 verdict(保护链依赖 P5)、`ProcessPendingAndUpload` 生产触发时机(§19.6.2)、客户端↔服务端 E2E 未跑。**2026-09-19 P4 已实现(§21)**:组合库 + 入库门槛 + 匹配时多重集包含过滤 + `blockedCombos`;服务端 `npm test` 17/17。**2026-09-19 P5 已实现并首次写入生产(§23/§23.6)**:只读 dump + 无头扫描 + 默认干跑的上报器(触发定为「随卡改动/发版跑」,§11.4 结案);**判定口径修正后全量 109 行实扫 → 16 副无限 / 13 副已证 → 上报为 6 个组合键 + 14 行 deck flag**(线上 `active_combos 0→6`),未证 4 副(5/55/6/91)留报告;扫描器身份 `onedeck-scan`。**当前状态快照与操作手册见 §24**
 - 关联: docs/RngDeterminism.md(Rng/digest 基建)、docs/RegressionChecklist.md、docs/AgentRegistry.md;2026-09-13 埋葬递归 SOE 崩溃诊断
 - 核心抽象: `RunBudgetSim(deckA, deckB|木桩, seed) -> BudgetTripReport`,对局归因 / 离线回扫 / 可选预检三处共用一份实现
 
@@ -60,11 +64,11 @@
 - 配对重放永久保留:跨侧虽不立项(§7),此槽位零成本,使管线天然 pair-aware。
 - 组合最小化:ddmin 逐张剔除 + 复跑;最小集须多 seed 稳健(仅单 seed 成环不入库)。
 - 组合条目 schema:
-  - mySide: [cardTypeID...]
-  - enemySide: [cardTypeID...](跨侧预留,现阶段恒空)
-  - roles: 续链角色 engine / chain-switcher / pump(示例见 §6)
-  - tripSignals / reproSeeds / ~~evidenceRef~~(实现落为 `LoopReport.tripSignal` + `liveTripSignal` 两字段承载证据,不单列 evidenceRef;§19.1)
-  - status: candidate → active(admin 复核后)/ retired(卡改动后须复验)
+	- mySide: [cardTypeID...]
+	- enemySide: [cardTypeID...](跨侧预留,现阶段恒空)
+	- roles: 续链角色 engine / chain-switcher / pump(示例见 §6)
+	- tripSignals / reproSeeds / ~~evidenceRef~~(实现落为 `LoopReport.tripSignal` + `liveTripSignal` 两字段承载证据,不单列 evidenceRef;§19.1)
+	- status: candidate → active(admin 复核后)/ retired(卡改动后须复验)
 	- **落地状态(2026-09-19,§21)**:组合库 = 服务端 `combos` 表;入库**自动**(sim 门槛:1-最小 + 多 seed 稳健 + 未截断,§7.6);`retired` 由 admin 在面板上置位/恢复,退役后不再参与匹配扣留
 
 组合库必须由 sim 判定入库,不能靠读 desc 手工维护——desc 会因省略而撒谎(例:丧钟×无头武生在 desc 层看似递归,实际被 ReviveSelf 的墓区早退拦死)。
@@ -132,9 +136,9 @@
 
 - 敌责:第一层 = 下发过滤拦(§8/P3-P4);漏网之局判平局。
 - 我责(玩家侧无限允许,不封牌):
-  - 能打死敌方 → 正常判胜利;造成无限的卡片组合仍 flag;
-  - 不能打死 → 疲劳自杀路径(疲劳卡 2026-09-18 改 AttackSelf 自伤,见 §5)正常判负;疲劳也杀不动(被盾/回复顶住)则判平局;
-  - 两种结局均 flag 卡片组合。
+	- 能打死敌方 → 正常判胜利;造成无限的卡片组合仍 flag;
+	- 不能打死 → 疲劳自杀路径(疲劳卡 2026-09-18 改 AttackSelf 自伤,见 §5)正常判负;疲劳也杀不动(被盾/回复顶住)则判平局;
+	- 两种结局均 flag 卡片组合。
 - 配对责:判平局 + 记录,**不 flag**(2026-09-18 用户拍板维持 §7.1:现无配对才成立的无限;将来立项时 flag 条目需加卡片归属方字段(enemySide)+ 匹配时跨侧组合检测)。
 - L0 硬上限触顶:判平局(替换 §7.7 HP 比例占位)。**已实施(2026-11-26)**:`plans/plan-forced-draw-reporting-2026-11-26.md` §10 —— 强制结算真正落地(guard latch 重试 + forced 免确认,不再被动画/确认门吞掉),结局 = `CombatOutcome.DrawForced`,自然平局同报 `natural`;上报带 `drawKind`,ghost 不再因平局积 `defense_wins`(§20.5 的统一承诺兑现)。
 
@@ -188,10 +192,10 @@ Edit-mode headless 体系复用 HeadlessCombatTestFixture / NullCombatVisuals,�
 - **结果(2026-09-18 接手会话)**:`InfiniteDeckTerminationTests` 两测全绿(提交 b327bc3,含 .meta),全量 EditMode 561 total/560 绿/0 失败/1 既有 Ignore。
 - **追加(2026-09-18,833d385)**:non-lethal 样本启用按揭晓数疲劳——`fatigueRevealThreshold` 0→生产值 40,驱动器每次 RevealTopCard 后反射补调私有 `CheckFatigueByRevealCount`(生产挂 RevealNextCardCore:1077,fixture 原语绕过该路径,不补调则阈值无效)。动机:overtime 型疲劳时钟=回合数,会被复活拉环饿死回合边界冻住(round 1 拖 200 揭晓);按揭晓数型时钟=总揭晓数,饿死回合内照常走针,是该类循环唯一有效的疲劳计量器。启用后 non-lethal 收敛 1.76s→0.26s。
 - **接手会话定位并修复的四个断环(全部在测试文件内,产品代码零改动)**:
-  1. **链代守卫不复位**:fixture 原语不带 `CloseOpenedChain + ResetGenerationGuards`,第一圈后守卫历史烧毁所有(卡,效果)对,后续揭晓全部静默(revivedO/E 卡 1、零伤害)。修复=驱动器每次触发循环末尾补两连调(镜像 CombatManager 确认路径 :952)。
-  2. **`fatigueAmount` 默认 0**:fixture 裸 AddComponent 建的 CombatManager 该字段为 0,AddFatigueCards 空转。修复=测试显式 `fatigueAmount = 1`。
-  3. **Start Card 用了裸桩**:fixture 的 CreateStartCard 只有 isStartCard=true 的 CardScript,无容器/洗牌效果 → 回合边界只发生一次(第一张),之后起始卡被复活轴搅动压在牌堆中部永不再浮出 → rounds 冻结 → thisRound 累到 200 触发 per-round 熔断 → 全部非起始卡触发被跳过。修复=改载真 `StartCard.prefab`,且驱动器镜像生产特判(CombatManager.RevealCards:起始卡不走 reveal 事件广播,直接 `container.InvokeEffectEvent()`)。真身 ExecuteShuffleEffect 内含 round++/疲劳检查/Rng 全洗/AlwaysBottom 回底。
-  4. **`CombatBudgetGuard.Me` 为 null**:EditMode 不跑 Awake,静态单例从不指向测试 guard,HandleNewRoundStart 的 NotifyRoundStart 落空 → forceClear 一旦触发永不清除。修复=CreateGuard 反射写静态 Me。
+	1. **链代守卫不复位**:fixture 原语不带 `CloseOpenedChain + ResetGenerationGuards`,第一圈后守卫历史烧毁所有(卡,效果)对,后续揭晓全部静默(revivedO/E 卡 1、零伤害)。修复=驱动器每次触发循环末尾补两连调(镜像 CombatManager 确认路径 :952)。
+	2. **`fatigueAmount` 默认 0**:fixture 裸 AddComponent 建的 CombatManager 该字段为 0,AddFatigueCards 空转。修复=测试显式 `fatigueAmount = 1`。
+	3. **Start Card 用了裸桩**:fixture 的 CreateStartCard 只有 isStartCard=true 的 CardScript,无容器/洗牌效果 → 回合边界只发生一次(第一张),之后起始卡被复活轴搅动压在牌堆中部永不再浮出 → rounds 冻结 → thisRound 累到 200 触发 per-round 熔断 → 全部非起始卡触发被跳过。修复=改载真 `StartCard.prefab`,且驱动器镜像生产特判(CombatManager.RevealCards:起始卡不走 reveal 事件广播,直接 `container.InvokeEffectEvent()`)。真身 ExecuteShuffleEffect 内含 round++/疲劳检查/Rng 全洗/AlwaysBottom 回底。
+	4. **`CombatBudgetGuard.Me` 为 null**:EditMode 不跑 Awake,静态单例从不指向测试 guard,HandleNewRoundStart 的 NotifyRoundStart 落空 → forceClear 一旦触发永不清除。修复=CreateGuard 反射写静态 Me。
 - **语义修正(拍板记录)**:non-lethal 样本并非「无杀伤」——GRAVE_HEXER 的 EnhanceCurse 叠攻敌方 JU_ON,诅咒自噬约 3 回合即杀死敌方,比疲劳收敛更快。测试改断言:死亡终止 + 过劳机制确已介入(rounds 越过阈值、疲劳卡已入堆)+ 熔断未出手;不再要求玩家被疲劳扣血。
 - **引擎动态观察**:复活轴(ReviveBatch 移顶)+ 回底插 0 的组合可把起始卡压在牌堆中部饿死回合边界(round 1 曾拖到 200 揭晓)——per-round 熔断的「起始卡洗牌仍触发」设计恰好兜住此场景,边界最终存活。生产整局若出现超大 perRoundRevealPeak 即此形态。
 - 编辑器事故记录:10:09 起主线程长时间无响应(用户处理一次弹窗后短暂恢复;测试启动撞域重载,MCP 插件会话断开;期间出现第 3 个 Unity.exe 进程)。接手会话同款事故复现一次:强同步重编译期间弹「Scene(s) Have Been Modified」模态框阻塞主线程,经 Win32 BM_CLICK「Don't Save」(丢弃的是测试对象脏标记)解除;后续流程先 refresh 编译完再跑测试,未再复现。
@@ -240,12 +244,12 @@ Edit-mode headless 体系复用 HeadlessCombatTestFixture / NullCombatVisuals,�
 
 - `HeadlessCombatTestFixture` 的 `GameEventStorage` 每个事件字段都是 `CreateScriptableObject<GameEvent>()` 新建实例,`curseCardTypeID` 是新建 `StringSO`(`reset` 默认 true → `value` 为空)。预制体里的 listener 序列化指向的是**真实事件资产**,与夹具实例不是同一个对象,所以 `BridgeCard` 只能把**每张卡的每个 listener 一律改指 `onMeRevealed`**("listener re-point & registration")。
 - 生产 `GameScene.unity` 的真实接线(本节已逐字段提取核对):
-  - `onMeRevealed` → `Assets/SORefs/GameEvents/REVEAL/OnMeRevealed.asset`
-  - `onEnemyCurseCardRevealed` → `Assets/SORefs/GameEvents/REVEAL/OnHostileCurseRevealed.asset`
-  - `curseCardTypeID` → JU_ON CardTypeSO(guid `07a2aa37…`)
+	- `onMeRevealed` → `Assets/SORefs/GameEvents/REVEAL/OnMeRevealed.asset`
+	- `onEnemyCurseCardRevealed` → `Assets/SORefs/GameEvents/REVEAL/OnHostileCurseRevealed.asset`
+	- `curseCardTypeID` → JU_ON CardTypeSO(guid `07a2aa37…`)
 - 后果(两块,都是本 combo 的关键路径):
-  1. `TriggerRevealedCard()` 的 `onEnemyCurseCardRevealed.RaiseOwner()` 分支因 `curseCardTypeID` 为空**永不触发**;
-  2. **RELIC_CURSE_REVIVAL(耳语唤尸)的真实触发是 `OnHostileCurseRevealed`**(预制体验证),脚手架收不到 → 它退化成「耳语唤尸**自己揭晓**时复活友方」。CURSE_GARDENER 的真实触发恰是 `OnMeRevealed`,所以它没被扭曲——一个 combo 里只有一半的触发是对的。
+	1. `TriggerRevealedCard()` 的 `onEnemyCurseCardRevealed.RaiseOwner()` 分支因 `curseCardTypeID` 为空**永不触发**;
+	2. **RELIC_CURSE_REVIVAL(耳语唤尸)的真实触发是 `OnHostileCurseRevealed`**(预制体验证),脚手架收不到 → 它退化成「耳语唤尸**自己揭晓**时复活友方」。CURSE_GARDENER 的真实触发恰是 `OnMeRevealed`,所以它没被扭曲——一个 combo 里只有一半的触发是对的。
 
 ### 15.2 实测证据(临时诊断 3 变体,结束即删)
 
@@ -337,8 +341,8 @@ B/C 的排列在同一回合内只在 4 / 15 个不同排列间打转,单个排�
 
 - **已验(离线编译)**:`dotnet build Assembly-CSharp-Editor.csproj` → **0 error / 18 warning(全部在无关文件)**。方法:把 4 个新文件临时加进 Unity 生成的 csproj(该文件在 `.gitignore` 内且 Unity 会重新生成)。**MCP 不可用时的替代验证路径,记于此。**
 - **已验(EditMode)**:`RunBudgetSimTests` **4/4 绿**(2.06s)——两块标本 + 固定 seed 可复现 + 木桩隔离。
-  - lethal 标本实测:`lethal infinite test vs curse-stub(2xJU_ON) seed=4242 infinite=YES [cycle hash=efa31007 repeats=9] reveals=19 rounds=1 iters=20 deck=5 oHp=30 eHp=0 cascadePeak=2`。整局 19 次揭晓全在第 1 回合,检测器第 3 次同排列即触发,L0 熔断未出手。
-  - 控制台同时可见确定的**生产接线**在跑:`[Seed] combat=0 seed=4242 (override)`(即 `overrideCombatSeed` → `Rng.InitCombat` 这条生产路径),以及用户描述的原始环:CURSE_GARDENER「hex 1」→「revive enemy curse」→ JU_ON 揭晓 → RELIC_CURSE_REVIVAL「enemy curse revealed revive 1」→ ReviveBatch 回顶 → 回到 CURSE_GARDENER。
+	- lethal 标本实测:`lethal infinite test vs curse-stub(2xJU_ON) seed=4242 infinite=YES [cycle hash=efa31007 repeats=9] reveals=19 rounds=1 iters=20 deck=5 oHp=30 eHp=0 cascadePeak=2`。整局 19 次揭晓全在第 1 回合,检测器第 3 次同排列即触发,L0 熔断未出手。
+	- 控制台同时可见确定的**生产接线**在跑:`[Seed] combat=0 seed=4242 (override)`(即 `overrideCombatSeed` → `Rng.InitCombat` 这条生产路径),以及用户描述的原始环:CURSE_GARDENER「hex 1」→「revive enemy curse」→ JU_ON 揭晓 → RELIC_CURSE_REVIVAL「enemy curse revealed revive 1」→ ReviveBatch 回顶 → 回到 CURSE_GARDENER。
 - **已验(全量 EditMode)**:**581 total / 580 绿 / 0 失败 / 1 既有 Ignore**。顺带确认:`ShopSectionPanelsTests.ComputeContentBounds_SingleCenter_ReturnsCenteredBounds` 已由并行 shop 任务修掉,本任务的三批改动之外无回归。
 - **本轮额外修复(§15.6 的连带,非 P1b 引入)**:跑全量时 `InfiniteDeckTerminationTests.NonLethalInfiniteDeck_FatigueConverges` 红了(`rounds must have crossed the overtime threshold — expected >2, got 2`,连跑 3 次稳定复现)。根因两层:①§15.6 把 driver 终止条件换成逻辑 HP 后,敌方在**第 2 回合**就死,而 `CheckFatigueNAddFatigue` 的判据是 `roundNum > overtimeRoundThreshold`(=2)——第 3 回合的回合钟疲劳永远没机会触发;旧断言之所以一直绿,是靠旧终止条件(显示层滞后)多攒出来的回合数。②该测试**没有固定 seed**,而 fixture 不建 `TestManager`,于是 `GatherDecks` 走 `Rng.ComputeCombatSeed` ← `Rng.RunSeed` ← `UnityEngine.Random`,同一份代码在不同编辑器会话里跑出不同战局(实测:重启前绿、重启后稳定红)。处置:给该类 `SetUp/TearDown` 增加固定 seed(`PinnedCombatSeed`,走 `TestManager.overrideCombatSeed` 即 `-odseed N` 的同一条路,并在 TearDown 清 `TestManager.Me` 防泄漏),同时把回合钟断言换成**按揭晓数钟**断言(§13 自己认定的「该类循环唯一有效的疲劳计量器」)。产品代码零改动。
 - **待验**:无。
@@ -627,11 +631,11 @@ P3 的 flag 是**等值内容键**:只有"卡表恰好等于被证明那一副"�
 - **核心洞见**:P5 要回答的问题**就是**下发闸门要问的那一个——「这副 deck 作为对手时会不会自环」。所以不必跑 §4 的归因三连,只需要「敌 vs 木桩」这一腿:每副候选 `RunVsDummy(deck, dummySize=3, dummyHp=1e8)`,命中 `SuspectedInfinite` 的再 ddmin 取最小集。木桩参数直接复用 `InfinityAttribution.DefaultDummySize/DefaultDummyHp`(§17 已证 0/1/2 张诅咒结论一致)。
 - **职责按「谁能做什么」切开**(沿用既有边界):网络/运维留在脚本侧,sim 留在 Unity 侧,而**写生产**这一步必须能单独干跑、单独计数:
 
-  | 文件 | 职责 |
-  |---|---|
-  | `tools/outputs/dump_decks.py` | 只读 dump 线上 `decks` 表 → `tools/outputs/decks_current.json`(走 workbench exec,同 dump_catalog.py) |
-  | `Assets/Scripts/Editor/Headless/InfinityBatchScan.cs` | 建 cardTypeID→prefab 映射(`AssetDatabase` 扫 `Assets/Prefabs/Cards`)→ 按卡表去重 → 跳过已 flag → 逐副 sim → 命中则 ddmin → 写 `infinity_scan_<UTC>.json` + `.md`;`[MenuItem]` + `-executeMethod` 入口;也扫本地 `Assets/SORefs/Decks/Recorded/**` 但**不参与上报**(无服务端行)。另含环追踪(`TraceRingsFromLastScan` / `FindTailPeriod`,见 §23.4) |
-  | `tools/outputs/post_loop_reports.js` | 读报告 → POST `/api/loop-reports`;**默认干跑**,`--post` 才真发 |
+	| 文件 | 职责 |
+	|---|---|
+	| `tools/outputs/dump_decks.py` | 只读 dump 线上 `decks` 表 → `tools/outputs/decks_current.json`(走 workbench exec,同 dump_catalog.py) |
+	| `Assets/Scripts/Editor/Headless/InfinityBatchScan.cs` | 建 cardTypeID→prefab 映射(`AssetDatabase` 扫 `Assets/Prefabs/Cards`)→ 按卡表去重 → 跳过已 flag → 逐副 sim → 命中则 ddmin → 写 `infinity_scan_<UTC>.json` + `.md`;`[MenuItem]` + `-executeMethod` 入口;也扫本地 `Assets/SORefs/Decks/Recorded/**` 但**不参与上报**(无服务端行)。另含环追踪(`TraceRingsFromLastScan` / `FindTailPeriod`,见 §23.4) |
+	| `tools/outputs/post_loop_reports.js` | 读报告 → POST `/api/loop-reports`;**默认干跑**,`--post` 才真发 |
 
 - **门槛比「检测到」更严**:poster 默认只发**已证**条目(1-最小 + 多 seed 稳健 + 未截断 = 服务端入库门槛),单 seed 成环的**默认扣下并列出**。这条不是拍脑袋——首跑实测 9 副命中里就有 4 副是单 seed 成环(`multiSeedStable=false`),若按 status 直接上报,会把 4 副真实玩家的 deck 按弱证据 flag 掉,违背 §4「仅单 seed 成环不入库」。`--include-unproven` 供人判断后刻意放行。
 - 报告分档:`.md` 把 infinite 拆成「proven minimum(postable)」与「unproven(NOT posted by default)」两段;`InfinityBatchScan.IsProven` 与 poster 的门槛同构(跨语言镜像,两处注释互指)。

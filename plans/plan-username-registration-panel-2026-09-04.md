@@ -1,5 +1,9 @@
 # 计划：用户名注册面板（首次启动输入用户名）
 
+> Status: implemented
+> Evidence: cbfa3448 (UsernameRegistrationPanel.cs live; EditMode 2/2)
+> Note: Manual Play popup full-flow verification (confirm/random/duplicate-name/later/re-prompt on shop entry) deferred into async-PvP Batch F joint test (section 5 last row unchecked).
+
 日期：2026-09-04
 上游：`plans/plan-async-pvp-client-2026-09-03.md` §2 身份模型 —— batch A 落了 `PlayerIdentity`（注册 API、409 语义、`player_identity.json` 持久化）和 `RegistrationInputNeeded` 事件，batch B 的 UI 层一直空缺。
 

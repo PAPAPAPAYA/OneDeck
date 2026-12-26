@@ -1,7 +1,10 @@
 # Plan: RIFT_REVIVER 闸镜像 cost 检查(2026-09-21)
 
+> Status: implemented
+> Evidence: 67e9bc37 (IsGateSpent, gateSource, CheckCost_ReviveGateOpen; EditMode 651 no new red)
+
 日期:2026-09-21
-状态:**已拍板方向(方案 1A),待执行**。
+原状态:**已拍板方向(方案 1A),待执行**。
 上游:`plans/plan-revive-loop-mitigation-2026-09-19.md` §10(第二波加闸)的遗留事项 1。
 
 ## 1. 问题定义

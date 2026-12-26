@@ -1,6 +1,10 @@
 # 临时音效最终制作与接入清单 v5
 
-> 状态：筛选定稿 · 用户已确认排除全部“建议不做”项 · 2026-12-19  
+> Status: archived
+> Evidence: v5 draft consolidated into v6 on 2026-12-19
+> Archived: 2026-12-26 — Superseded same day (2026-12-19) by v6 manifest plan-temp-sfx-final-manifest-v6-2026-12-19.md (modal-shell M-Open/M-Close revision).
+
+> 原状态：筛选定稿 · 用户已确认排除全部“建议不做”项 · 2026-12-19  
 > 用途：临时音效的**制作 cue sheet + 视觉触发接口表**。只整理方案与文档，没有改动运行时代码、Prefab、Clip、混音或运行行为。
 
 ## 0. 先给结论

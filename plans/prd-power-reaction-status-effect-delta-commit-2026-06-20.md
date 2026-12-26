@@ -1,5 +1,9 @@
 # PRD: Per-Projectile Status Effect Display Commit (PowerReactionEffect Delta Tracking)
 
+> Status: implemented
+> Evidence: a4ea2613 (per-projectile statusEffectDelta, ApplyDisplayDelta and pendingDeltas baseline in RecorderAnimationPlayer.cs)
+> Note: RegressionChecklist rows 29/30 still pending Play re-test (SACRIFICIAL_SWORD + POWER_CRAVER + WEAPON_SPIRIT).
+
 ## 1. Problem Statement
 
 `PowerReactionEffect.GivePowerToCardThatGotPower()` is triggered **after** the target card has already gained Power from a previous effect (e.g. `SACRIFICIAL_SWORD` → `POWER_CRAVER` → `WEAPON_SPIRIT` reaction). The current display-defer mechanism relies on `CardScript.SnapshotDisplayState()` + `CommitDisplayState()`:
@@ -146,12 +150,12 @@ public void ApplyDisplayDelta(EnumStorage.StatusEffect effect, int delta)
 In `RecorderAnimationPlayer`:
 
 - `StatusEffectChange` with `deferDisplayCommit = false`:
-  - Apply its delta immediately: `targetCardScript.ApplyDisplayDelta(request.statusEffect, request.statusEffectDelta)`.
+	- Apply its delta immediately: `targetCardScript.ApplyDisplayDelta(request.statusEffect, request.statusEffectDelta)`.
 - `StatusEffectChange` with `deferDisplayCommit = true`:
-  - Skip delta application; tint/particles still play.
+	- Skip delta application; tint/particles still play.
 - `StatusEffectProjectile` completion:
-  - Find all **deferred** `StatusEffectChange` requests for the same target in the same recorder (or same "projectile group").
-  - Apply their deltas: `targetCardScript.ApplyDisplayDelta(...)`.
+	- Find all **deferred** `StatusEffectChange` requests for the same target in the same recorder (or same "projectile group").
+	- Apply their deltas: `targetCardScript.ApplyDisplayDelta(...)`.
 
 ### 4.5 Linking StatusEffectChange to StatusEffectProjectile
 
@@ -224,10 +228,10 @@ The pre-scan baseline is `current state - (parent delta + child delta)`. Playbac
 2. Populate `statusEffectDelta` in `ApplyStatusEffectCore` and `ConsumeStatusEffect`.
 3. Add `CardScript.ApplyDisplayDelta` helper and baseline-setting API.
 4. Update `RecorderAnimationPlayer`:
-   - Pre-scan recorder tree for pending deltas.
-   - Compute baselines for affected cards before playing root recorders.
-   - Apply immediate deltas for non-deferred `StatusEffectChange`.
-   - Apply deferred deltas inside `StatusEffectProjectile` completion.
+	 - Pre-scan recorder tree for pending deltas.
+	 - Compute baselines for affected cards before playing root recorders.
+	 - Apply immediate deltas for non-deferred `StatusEffectChange`.
+	 - Apply deferred deltas inside `StatusEffectProjectile` completion.
 5. Add detailed temporary logs to verify baseline/delta/application sequence.
 6. Run Edit Mode tests and fix any assertions.
 7. Run Play Mode regression on status-effect-giving cards and the specific `PowerReactionEffect` combo.

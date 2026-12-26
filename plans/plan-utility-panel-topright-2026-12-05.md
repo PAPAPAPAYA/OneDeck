@@ -1,6 +1,10 @@
 # 商店utility升级panel右上重排 + 发效反馈动效 — 总案(已审)
 
-状态:两步均已于 2026-12-06 提交并推送(233a84a2)。第 1 步 Play 已验(左移 -3 已烘焙:prefab 根 x=-2.9 + shopItemPos/playerDeckPos/双起飞 Transform x=-3);第 2 步 EditMode 900=899/0/1 零漂移,Play 待验(验收项见 §8)。第 2 步落地记:reserved 未中分支曾漏记录(测试抓到,已修——miss outcome 在统一记录点落),ReservedSlotFires 退役,回归行 172 = pulse 视觉修复 + 发效反馈,169 = 右列布局。计划文本与落地代码的偏差、已知缺口见 §10;其中 2/3/5 三条审计缺口已于 2026-12-06 修复(用户拍板跳过 EditMode,仅编译通过,Play 待验)。
+> Status: implemented
+> Evidence: 233a84a2, d2101326 (step 1 Play verified; step 2 EditMode 899 passed / 0 failed / 1 skipped)
+> Note: Step 2 Play acceptance (section 8) pending.
+
+原状态:两步均已于 2026-12-06 提交并推送(233a84a2)。第 1 步 Play 已验(左移 -3 已烘焙:prefab 根 x=-2.9 + shopItemPos/playerDeckPos/双起飞 Transform x=-3);第 2 步 EditMode 900=899/0/1 零漂移,Play 待验(验收项见 §8)。第 2 步落地记:reserved 未中分支曾漏记录(测试抓到,已修——miss outcome 在统一记录点落),ReservedSlotFires 退役,回归行 172 = pulse 视觉修复 + 发效反馈,169 = 右列布局。计划文本与落地代码的偏差、已知缺口见 §10;其中 2/3/5 三条审计缺口已于 2026-12-06 修复(用户拍板跳过 EditMode,仅编译通过,Play 待验)。
 
 ## 1. 背景与目标
 

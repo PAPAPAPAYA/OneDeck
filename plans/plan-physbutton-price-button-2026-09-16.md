@@ -1,5 +1,9 @@
 # PhysButton + Price-Button Buy/Sell Port (UIKitDemo §02/§04 → Unity)
 
+> Status: archived
+> Evidence: UI mode implemented and Play-verified 2026-09-17; world PhysButton price button remains live
+> Archived: 2026-12-26 — UI-mode half deprecated by user ruling on 2026-09-18; superseded by plan-world-entity-shop-chrome-2026-09-18.md.
+
 2026-09-16 · status: **implemented & play-verified** (user confirmed 2026-09-17; offline compile 0 errors)
 
 > 2026-09-18 direction update: the **UI mode** from this plan is deprecated for deletion — all interactive shop chrome becomes world-space physical buttons instead (`plans/plan-world-entity-shop-chrome-2026-09-18.md`). The world mode (price button) is unaffected.

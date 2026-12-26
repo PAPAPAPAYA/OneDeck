@@ -1,7 +1,11 @@
 # Shop OptionsButton -> Viewport-Pinned Top-Right Corner (configurable insets)
 
+> Status: implemented
+> Evidence: 322ba18f (HudViewportPin.cs)
+> Note: Section 5 Play matrix (7 items) pending user.
+
 - **Date**: 2026-09-28
-- **Status**: IMPLEMENTED 2026-09-28 (code + prefab + docs + baseline probes landed; Play matrix §5 pending the user's run; see §7 execution record)
+- **原状态**: IMPLEMENTED 2026-09-28 (code + prefab + docs + baseline probes landed; Play matrix §5 pending the user's run; see §7 execution record)
 - **Request (user, 2026-09-28)**: pin the shop-page OptionsButton to the SCREEN top-right corner — option B, i.e. viewport-pinned so it survives wheel scroll — and expose the corner inset as configurable values.
 - **Ruling amendment (user, 2026-09-28)**: this partially supersedes the 2026-09-21 world-scroll ruling #2 ("no pinned elements at all", plan-shop-topbar-world-scroll-2026-09-21). The amendment is scoped to the OptionsButton ONLY: chips, ExitButton, avatar and HP pill remain page content and still scroll away. A scrolled-down shop now shows exactly one chrome element — the options button.
 - **Reads**: `plans/plan-shop-topbar-world-scroll-2026-09-21.md` (the ruling being amended + the VISUAL-FIX that deleted the old LateUpdate pinning), `plans/plan-shop-hud-prefab-widgets-2026-09-23.md` (v5 prefab architecture this plugs into).

@@ -1,7 +1,10 @@
 # 定向强化概率修复方案（p 语义 / gold 带宽）
 
+> Status: implemented
+> Evidence: 246ad8fb (directed upgrade probability fix)
+
 - 日期：2026-12-20
-- 状态：**已按方案 A 实施（2026-12-20）**（代码/测试/文档已改，实施记录见 §9）
+- 原状态：**已按方案 A 实施（2026-12-20）**（代码/测试/文档已改，实施记录见 §9）
 - 背景：ShopBench 巡检 §9.2（`docs/ShopBench_2026-12-19.md`）实测「定向强化第 2 档无效」
 
 ## 0. 一句话结论
@@ -97,11 +100,11 @@ row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
 ## 4. 备选方案 B：绝对份额（保 75% 基线，改 cap + 档位）
 
 - `MetaConfigSO.cs:37-38` + `MetaConfig.asset:27-28`：
-  `directedPerTier` .125 → **.06**；`directedCap` 1 → **.87**（= 1−q）。
+	`directedPerTier` .125 → **.06**；`directedCap` 1 → **.87**（= 1−q）。
 - `RollRow`（gold 仍优先占 [0,q)）：
-  - gold 尚可出：阈值 = `gold + min(p, 1−q)`；mixed 剩余。
-  - gold 已出（goldUsed）：把 directed 归一为 `p/(1−q)`（否则 gold 的 13% 空洞无主）。
-  参考实现：
+	- gold 尚可出：阈值 = `gold + min(p, 1−q)`；mixed 剩余。
+	- gold 已出（goldUsed）：把 directed 归一为 `p/(1−q)`（否则 gold 的 13% 空洞无主）。
+	参考实现：
   ```csharp
   bool goldLive = !goldUsed && GoldLive(games, progress, pool, cfg);
   float gold = goldLive ? cfg.goldChance : 0f;
@@ -122,7 +125,7 @@ row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
 ## 6. 测试与验证
 
 1. 新增分布回归测试（防再犯）：`Assets/Scripts/Editor/Tests/MetaRollServiceTests.cs`
-   - `DirectedUpgrade_RaisesTheRolledShare_OnEveryTier`：tier 0/1/2、games=8（gold live）、seeds 1..4000、`cfg`=生产 MetaConfig；断言 share ≈ .665/.775/.886（±.03），且 `tier2 - tier1 > .05`；games=1（gold 不 live）→ .75/.875/1.0 (±.03)。
+	 - `DirectedUpgrade_RaisesTheRolledShare_OnEveryTier`：tier 0/1/2、games=8（gold live）、seeds 1..4000、`cfg`=生产 MetaConfig；断言 share ≈ .665/.775/.886（±.03），且 `tier2 - tier1 > .05`；games=1（gold 不 live）→ .75/.875/1.0 (±.03)。
 2. 现有测试核对（A 下应全过）：`DirectedP_StartsAtBase_AndTheUpgradeCaps` 不变；`Gold_IsNotLiveBeforeG2...`（goldChance=1 合成）仍恰好 1 gold/行；`DirectedKinds_AreUniquePerRow...`（directedChance=1, goldChance=0）p=1 → 全 directed；`MetaPool_OpensStrictlyAfterRun10`、`Packs_DoNotRepeat...` 不受影响。
 3. Seed 敏感测试：`ShopBenchToolTests`（seed1 行内容 / Claim(0) 卡数）、`MetaSettleSessionTests` —— A 会改部分 seed 的行种类，若固定值断言失败，**重新 pin seed**，不放宽断言。
 4. 回归组（上一轮 15 组）：MetaRollServiceTests, MetaSettleSessionTests, MetaSettleServiceTests, MetaCardFaceTests, ShopBenchToolTests, MetaBonusTests, MetaRosterTests, MetaTestSandboxTests, ShopSettleModeTests, ShopSettleAutoTests, SettleExitShopRefreshTests, ForcedConclusionSettleTests, ShopRollOutcomeTests, ShopRngSeedingTests（另可加 RoundEndAndBurialCountersTests）。

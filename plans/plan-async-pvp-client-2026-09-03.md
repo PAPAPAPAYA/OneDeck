@@ -1,8 +1,12 @@
 # 异步 PvP 客户端实施计划（Unity 侧）
 
+> Status: in_progress
+> Evidence: S0/A/B/C/D/E/G committed and backend deployed on ECS 8.153.150.197 (Assets/Scripts/Net/, server/onedeck-api/)
+> Note: Batch F manual joint verification incomplete (cross-client visibility in Play, local full loop, test-account cleanup). Two low-risk server follow-ups open: report transaction atomicity and trust-proxy/ops doc.
+
 日期：2026-09-03
 上游：服务器端已上线（`server/onedeck-api/`，ECS `8.153.150.197`，Express + better-sqlite3，pm2 托管 + Nginx 反代，端到端验证通过）；本文件只做 Unity 客户端
-状态：**代码批 S0 / A / B / C / D / E / G 全部已实施并投入生产**（客户端 `Assets/Scripts/Net/` 层在产线运行，ECS 生产服 `8.153.150.197` 已上线并持续迭代；2026-12-26 回填状态行，原误写为「待实施」）。剩余仅为 §6 批 F 的人工联调收尾核对项（Play Mode 双端互见人工验证记录、本地全流程联调核对、§5 服务器低危两项跟进），详见 §6。
+原状态：**代码批 S0 / A / B / C / D / E / G 全部已实施并投入生产**（客户端 `Assets/Scripts/Net/` 层在产线运行，ECS 生产服 `8.153.150.197` 已上线并持续迭代；2026-12-26 回填状态行，原误写为「待实施」）。剩余仅为 §6 批 F 的人工联调收尾核对项（Play Mode 双端互见人工验证记录、本地全流程联调核对、§5 服务器低危两项跟进），详见 §6。
 审核：2026-09-04 补数据模型增补（新增 §0.1，§2.5-2.8 相应扩充，批次表加 S0）、勘误 §5 的 .gitignore 声明、扩写 §3 开关面板（本地/云端环境 + 分项上传开关）
 ## 0. 服务器端既成事实
 
@@ -96,9 +100,9 @@ RunRecorder         对局记录：runId、current_run.jsonl 增量落盘、结�
 
 - `run_start`：`PhaseManager.ResetRun` 时生成 `runId=Guid`，清空 `seenCardTypeIDs`（HashSet）。
 - `shop_visit`（离开商店时落盘一条）：
-  - `offered`/`utilityOffered`：本轮刷出卡（商店生成点埋点）；`bought[]`：本阶段购买（可多张可重复可为空）
-  - `rerollCount`：本阶段刷新次数；`goldEnter`（payday 前）、`goldAfterPayday`（消费前购买力）、`goldExit`（离场，含刷新花费）
-  - `seenPoolPct`：本局已见过卡种数 / 商店卡池 distinct cardTypeID 数（分母含功能板卡；口径如需调整再议）
+	- `offered`/`utilityOffered`：本轮刷出卡（商店生成点埋点）；`bought[]`：本阶段购买（可多张可重复可为空）
+	- `rerollCount`：本阶段刷新次数；`goldEnter`（payday 前）、`goldAfterPayday`（消费前购买力）、`goldExit`（离场，含刷新花费）
+	- `seenPoolPct`：本局已见过卡种数 / 商店卡池 distinct cardTypeID 数（分母含功能板卡；口径如需调整再议）
 - `combat_end`：sessionNum、输赢、剩心、`rounds`（= roundsLastCombat - 1）、`opponentDeckId`（可空）、每卡触发次数 / `damageToOpponent` / `damageToSelf`（取自 CombatPerCardStatsTracker，不再合并伤害；schema 见 §0.1）。
 - `run_end`：result(victory/defeat/abandoned)、finalSession、heartsLeft、finalDeck、最终 seenPoolPct → 整包 `POST /api/runs`（发件箱兜底）。
 - 增量落盘 `current_run.jsonl` 防崩溃；下次启动发现未完结记录 → 补 `abandoned` 后上传。

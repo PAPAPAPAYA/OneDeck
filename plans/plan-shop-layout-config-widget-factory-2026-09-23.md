@@ -1,10 +1,14 @@
 # Plan: 商店页面布局配置统一 (ShopLayoutConfigSO) + 世界控件工厂 (ShopWorldWidgets) (2026-09-23)
 
+> Status: archived
+> Evidence: cf8c52cc (implemented 2026-09-23, later superseded)
+> Archived: 2026-12-26 — Superseded: ShopLayoutConfigSO replaced by per-element placement and ShopHudPage.prefab (8e153ab7). ShopWorldWidgets remains in use by ShopSectionPanels.
+
 - **Date**: 2026-09-23
-- **Status**: IMPLEMENTED 2026-09-23 (steps 1-9 + 12 code-complete; step 10 partial: offline `dotnet build` Assembly-CSharp 0 errors / 19 pre-existing CS0618 warnings, no new ones; **step 10 EditMode suite + step 11 基线对照/Play 待 Unity 会话执行** — implementing session had no Unity MCP tools. New files CRLF+Tab; csproj 临时增删仅用于离线编译验证,Unity 刷新后会重生成)
+- **原状态**: IMPLEMENTED 2026-09-23 (steps 1-9 + 12 code-complete; step 10 partial: offline `dotnet build` Assembly-CSharp 0 errors / 19 pre-existing CS0618 warnings, no new ones; **step 10 EditMode suite + step 11 基线对照/Play 待 Unity 会话执行** — implementing session had no Unity MCP tools. New files CRLF+Tab; csproj 临时增删仅用于离线编译验证,Unity 刷新后会重生成)
 - **Request (user, 2026-09-23)**: 商店页实现复杂、多模块、每个元素的位置/大小不方便调。评估结论(2026-09-23 会话):卡片区与面板已可实时调(ShopUXManager 场景字段 + PanelsTuning),**顶栏整体(chips ×7 / 两颗按钮 / band / avatar+HP 镜像)是代码只读**。本计划落两步收敛:
-  - 【1】ShopLayoutConfigSO — 顶栏/镜像的全部布局值收进一份 Resources SO,Play 模式 Inspector 实时调
-  - 【2】ShopWorldWidgets — 按钮/chip/label/sliced 拼装配方去重(ShopChrome 与 ShopSectionPanels 各持一份私有拷贝)
+	- 【1】ShopLayoutConfigSO — 顶栏/镜像的全部布局值收进一份 Resources SO,Play 模式 Inspector 实时调
+	- 【2】ShopWorldWidgets — 按钮/chip/label/sliced 拼装配方去重(ShopChrome 与 ShopSectionPanels 各持一份私有拷贝)
 - **Context note**: 2026-09-23 08:55-08:57(另一会话)已把 `ShopChromeConfigSO`(仅离开商店按钮两个旋钮)接线进 ShopChrome——Build 读取(:227-229)+ `ApplyExitButtonPlacement` 实时路径(:294-301)+ SO OnValidate 回写。本计划【1】把它吸收进 ShopLayoutConfigSO 后删除其类与资产;实施前须与该会话确认已收尾。
 - **Reads**: `plans/plan-shop-sectionpanels-live-tuning-2026-09-22.md` (Tuning 点读 + ApplySharedStyle 重应用先例), `plans/plan-shop-topbar-world-scroll-2026-09-21.md` (band 一次捕获规则), `docs/ShopSystems.md`
 

@@ -1,6 +1,9 @@
 # EditMode phase-flow rig（Shop→Combat→Result→Shop）— 方案
 
-状态：Step 1-4 + 按店播种修复已实施（2026-12-06）。PhaseFlowTests = 4/4 绿；ShopRngSeedingTests = 2/2 绿；RngDeterminismTests 绿；PlayMode shop-board-replay 探针 PASS（board1 != board0）。
+> Status: implemented
+> Evidence: 5a55f9f0 (PhaseFlowTestFixture and PhaseFlowTests live)
+
+原状态：Step 1-4 + 按店播种修复已实施（2026-12-06）。PhaseFlowTests = 4/4 绿；ShopRngSeedingTests = 2/2 绿；RngDeterminismTests 绿；PlayMode shop-board-replay 探针 PASS（board1 != board0）。
 
 ## 1. 背景与目标
 

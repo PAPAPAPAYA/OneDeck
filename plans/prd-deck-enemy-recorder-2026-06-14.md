@@ -1,8 +1,11 @@
 # OneDeck — Enemy Deck Recorder Product Requirements Document (PRD)
 
+> Status: implemented
+> Evidence: 601b1a03 (EnemyDeckRecorder.cs live)
+
 > **Version:** v2.0  
 > **Date:** 2026-06-14  
-> **Status:** Implemented  
+> **原状态:** Implemented  
 > **Replaces:** `plans/prd-deck-enemy-recorder-2026-05-27.md` v1.1
 
 ---
@@ -243,8 +246,8 @@ Assets/
 1. Enter Play Mode.
 2. Buy cards in Shop (or use an existing test player deck).
 3. At any point during Shop or Combat, either:
-   - right-click the `EnemyDeckRecorder` component header and choose **Record Now**, or
-   - press the configured hotkey (default **F12**).
+	 - right-click the `EnemyDeckRecorder` component header and choose **Record Now**, or
+	 - press the configured hotkey (default **F12**).
 4. A new `.asset` appears in `Assets/SORefs/Decks/Recorded/`.
 5. Exit Play Mode.
 6. Drag the new asset into `CombatManager.enemyDeck` or `DeckSaver.defaultEnemyDecks` for future combats.

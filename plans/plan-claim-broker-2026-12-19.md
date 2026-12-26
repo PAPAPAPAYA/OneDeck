@@ -1,7 +1,10 @@
 # Plan: DSH claim broker for parallel sessions
 
+> Status: implemented
+> Evidence: 6b6242c4 (onedeck-dsh-claim-broker bundle live in profile)
+
 Date: 2026-12-19. Owner: lead session (`20261219-094405-dsh-claim-broker` claim).
-Status: implemented in `tools/dsh-claim-broker/`; 18 unit tests passing; isolated DSH runtime verification passed (see Verification); installed and enabled in the real desktop profile on 2026-12-19 after user confirmation.
+原状态: implemented in `tools/dsh-claim-broker/`; 18 unit tests passing; isolated DSH runtime verification passed (see Verification); installed and enabled in the real desktop profile on 2026-12-19 after user confirmation.
 
 ## Problem
 

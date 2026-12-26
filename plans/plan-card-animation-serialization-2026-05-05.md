@@ -1,5 +1,8 @@
 # Card Animation Serialization Plan (Event-Level Animation Delay)
 
+> Status: implemented
+> Evidence: AnimationStateTracker.cs live and wired into two-phase combat animation flow
+
 ## Goal
 
 Implement a global animation coordination system where:
@@ -15,14 +18,14 @@ Implement a global animation coordination system where:
 To make the abstract goal concrete, consider the following card interaction:
 
 - **Card A** (e.g., an attack card with a bury side-effect):
-  - `DecreaseTheirHp` → triggers the **attack animation** (card rushes to enemy, deals damage, returns)
-  - `BuryEffect` → triggers the **bury animation** (target card arcs to the bottom of the deck)
-  - These two animations belong to Card A and play **in parallel**.
+	- `DecreaseTheirHp` → triggers the **attack animation** (card rushes to enemy, deals damage, returns)
+	- `BuryEffect` → triggers the **bury animation** (target card arcs to the bottom of the deck)
+	- These two animations belong to Card A and play **in parallel**.
 
 - **Card B** (the card being buried):
-  - Listens to `onMeBuried` event
-  - `StageEffect` → triggers the **stage animation** (Card B arcs to the top of the deck)
-  - This animation must wait until **Card A's attack and bury animations have both fully completed**.
+	- Listens to `onMeBuried` event
+	- `StageEffect` → triggers the **stage animation** (Card B arcs to the top of the deck)
+	- This animation must wait until **Card A's attack and bury animations have both fully completed**.
 
 **Current behavior (before this plan)**: Card A attacks, Card B is buried, and Card B stages itself — all three animations overlap on screen.
 
@@ -627,13 +630,13 @@ The `DestroyCardWithAnimation` call already delegates to `CombatUXManager`, whic
 2. **Modify `GameEvent.cs`** to wrap all four raise methods with `TryExecute`.
 3. **Modify `AttackAnimationManager.cs`** to Register/Complete around `PlayAttackAnimationCoroutine`.
 4. **Modify `CombatUXManager.cs`**:
-   - `MoveCardWithAnimation`
-   - `PlayShuffleAnimationInternal`
-   - `DestroyCardWithAnimation`
-   - `StartPeelCoroutine`
-   - `TransitionFocusCoroutine`
-   - `RestoreDeckFocusCoroutine`
-   - `PlayStatusEffectProjectile`
+	 - `MoveCardWithAnimation`
+	 - `PlayShuffleAnimationInternal`
+	 - `DestroyCardWithAnimation`
+	 - `StartPeelCoroutine`
+	 - `TransitionFocusCoroutine`
+	 - `RestoreDeckFocusCoroutine`
+	 - `PlayStatusEffectProjectile`
 5. **Add `AnimationStateTracker` to scene**: Attach to an existing manager GameObject (e.g., `CombatManager` or a dedicated "Systems" object).
 6. **Test with debug logging**: Temporarily add `Debug.Log` to `RegisterAnimation` / `CompleteAnimation` / `TryExecute` to verify event delay behavior.
 
@@ -761,8 +764,8 @@ Effects that do not trigger any animation (e.g., `ShieldAlterEffect`, `AddTextEf
 ## Open Design Decisions
 
 1. **Should `AnimationStateTracker` also centralize input blocking?** *(Decision: No — keep existing per-animation BlockInput calls per Decision #6)*
-   - Currently: Each animation calls `BlockInput` / `UnblockInput` individually.
-   - `CombatManager` already uses reference counting, correctly handling concurrent animations.
-   - Some animations (Peel, Destroy, single projectile) currently lack `BlockInput`; these can be added individually if play-testing reveals issues.
+	 - Currently: Each animation calls `BlockInput` / `UnblockInput` individually.
+	 - `CombatManager` already uses reference counting, correctly handling concurrent animations.
+	 - Some animations (Peel, Destroy, single projectile) currently lack `BlockInput`; these can be added individually if play-testing reveals issues.
 
 > **Note**: Delayed event queue uses simple FIFO ordering. Events are flushed in the order they were raised. This is sufficient for current design; no priority system needed.

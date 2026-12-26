@@ -1,7 +1,11 @@
 # Plan: 卡组计数器 HP 样式化 — 双标签大字占用 + 小字总量 (2026-09-29)
 
+> Status: implemented
+> Evidence: 27fa35d0 (shop deck counter HP style)
+> Note: Section 4.2 Play visual matrix pending.
+
 - **Date**: 2026-09-29
-- **Status**: IMPLEMENTED 2026-09-29（本会话实施；EditMode 664/663/1 基线零漂移。注意：**首跑绿是旧程序集假绿**——refresh_unity `refresh_triggered:false` 未扫盘 + 未聚焦延迟，run_tests 664 全绿但程序集 mtime 未动；`AssetDatabase.Refresh()` + `CompilationPipeline.RequestScriptCompilation()` 强制真实编译（其间抓到 CS0034，见 §5）后重跑为准。§4.2 Play 目测矩阵待用户）
+- **原状态**: IMPLEMENTED 2026-09-29（本会话实施；EditMode 664/663/1 基线零漂移。注意：**首跑绿是旧程序集假绿**——refresh_unity `refresh_triggered:false` 未扫盘 + 未聚焦延迟，run_tests 664 全绿但程序集 mtime 未动；`AssetDatabase.Refresh()` + `CompilationPipeline.RequestScriptCompilation()` 强制真实编译（其间抓到 CS0034，见 §5）后重跑为准。§4.2 Play 目测矩阵待用户）
 - **Request (user, 2026-09-29)**: 卡组 panel 右上角的槽位计数器（现显示 `03/05`）改成类似 HP/HpMax 那样的显示：**占用数和 `/` 字号 10、总数数字号 5**。拍板三项：**保留两位零填充**（`03/05`，不去零）；~~两个字号挂 `ShopUXManager.panels` 调参~~（v1 拍板，v2 仍然有效）；**拆成两条独立 TMP 让用户自己调位置**（v2 追加，承载方式选 A = 运行时双标签 + 偏移调参，非 prefab 化）。
 - **Reads**: `plans/plan-shop-sectionpanels-live-tuning-2026-09-22.md`（PanelsTuning 点读模式）, `plans/plan-shop-mirror-prefab-2026-09-24.md`（HpValue/HpMax 双标签参照与调优坑）, `plans/plan-shop-reroll-button-prefab-2026-09-29.md`（同文件并行会话，§5 排序约束）
 

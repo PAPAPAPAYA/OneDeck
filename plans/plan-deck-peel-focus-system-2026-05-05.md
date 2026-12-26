@@ -1,5 +1,9 @@
 # Deck Peel Focus System
 
+> Status: in_progress
+> Evidence: Peel focus shipped via _focusSegmentCount / GetLayoutDeckCount() and plan-peel-deck-via-cascade (7e3d890e)
+> Note: Secondary lift animation LiftCardInDeckCoroutine never implemented (zero code references); _deckFocusOffset approach superseded by cascade front-slot peel. Residual lift never explicitly ruled out.
+
 ## Goal
 Implement a unified deck focus system where:
 1. **Primary animations** (attacker, effect giver): The entire deck shifts forward until the target card's X reaches screen center. Cards in front of the target slide down out of the screen one by one until the target is fully exposed (PeelDeck).
@@ -87,8 +91,8 @@ public Vector3 CalculatePositionAtIndex(int index)
 **`private IEnumerator TransitionFocusCoroutine(int newTargetIndex, int currentTargetIndex)`**
 1. Recompute ideal `_deckFocusOffset` for new target
 2. Determine diff:
-   - Cards that should no longer be peeled (index <= newTargetIndex but were peeled): restore them to deck
-   - Cards that should now be peeled (index > newTargetIndex but weren't): peel them
+	 - Cards that should no longer be peeled (index <= newTargetIndex but were peeled): restore them to deck
+	 - Cards that should now be peeled (index > newTargetIndex but weren't): peel them
 3. Play restore/peel animations accordingly in parallel
 4. Update `_peeledCards` to new state
 
@@ -150,15 +154,15 @@ private IEnumerator ProcessQueue()
 #### Modified `PlayAttackAnimationCoroutine`
 1. At start, determine `bool isInRevealZone = _combatManager.revealZone == data.attackerLogicalCard;`
 2. If NOT in reveal zone:
-   - `yield return StartCoroutine(_combatUXManager.FocusOnCardCoroutine(cardScript));`
-   - `startPos = physicalCard.transform.position;` (now at focused position)
+	 - `yield return StartCoroutine(_combatUXManager.FocusOnCardCoroutine(cardScript));`
+	 - `startPos = physicalCard.transform.position;` (now at focused position)
 3. In `try` block: Phases 1-5 unchanged
 4. Phase 6 and `finally` block:
-   - If in reveal zone: return to `revealPos` / `revealSize` (existing behavior)
-   - If NOT in reveal zone:
-     - Compute return position via `_combatUXManager.CalculatePositionAtIndex(index)` (respects focus offset)
-     - Return to deck position instead of reveal zone
-     - Scale back to original scale
+	 - If in reveal zone: return to `revealPos` / `revealSize` (existing behavior)
+	 - If NOT in reveal zone:
+		 - Compute return position via `_combatUXManager.CalculatePositionAtIndex(index)` (respects focus offset)
+		 - Return to deck position instead of reveal zone
+		 - Scale back to original scale
 
 #### Modified `StopAllAttackAnimations`
 - Added call to `RestoreDeckFocusCoroutine()` if deck is focused

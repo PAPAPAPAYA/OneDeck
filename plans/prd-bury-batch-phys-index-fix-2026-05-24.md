@@ -1,5 +1,8 @@
 # PRD: Bury/Stage Batch 动画目标索引与实际物理位置偏差修复
 
+> Status: implemented
+> Evidence: Index snapshot at capture time enforced (AGENTS.md Animation System rule; LogicPhaseSyncContractTests)
+
 ## 1. 问题背景 (Background)
 
 在 `sacrificial_spirit + soldier_skeleton + start card` 卡组中，`sacrificial_spirit` 揭晓时触发 curse effect 创建 `JU_ON`（pending 状态），随后同 chain 中的 bury effect 将 `soldier_skeleton` 置底。由于 `StageSelf`（reactive effect）在逻辑阶段调用了 `SyncPhysicalCardsWithCombinedDeck()`，污染了 `physicalCardsInDeck` 的顺序，导致 `ApplyAnimationResult` 的 pending skip 逻辑将 `soldier_skeleton` 插入到了 `JU_ON(pending)` 之后（index 1），而非预期的底部（index 0）。
@@ -24,9 +27,9 @@
 
 ### 3.1 In Scope
 - `RecorderAnimationPlayer.cs` 中以下 batch move 类型的动画目标索引计算：
-  - `MoveToBottomBatch`
-  - `MoveToTopBatch`
-  - `MoveToTopPopUpBatch`
+	- `MoveToBottomBatch`
+	- `MoveToTopBatch`
+	- `MoveToTopPopUpBatch`
 
 ### 3.2 Out of Scope
 - `ApplyAnimationResult` 的 pending skip 逻辑（Row 5 的核心保护机制）
@@ -165,7 +168,7 @@ visuals.MoveCardToTopPopUpBatch(request.targetCards, finalIndices, ...);
 
 - **不新增行**：本修复与 Row 7 属于同一根因（`sacrificial_spirit + soldier_skeleton` 动画偏移），Row 7 的验证场景已覆盖本修复。
 - **更新 Row 7 的 Verification 列**：在现有验证说明末尾追加：
-  > "同时验证 `RecorderAnimationPlayer` 使用 `actualPhysIndex` 而非 `correctedIndex` 作为动画目标索引（日志中 `actualPhysIndex == targetIndex`）。"
+	> "同时验证 `RecorderAnimationPlayer` 使用 `actualPhysIndex` 而非 `correctedIndex` 作为动画目标索引（日志中 `actualPhysIndex == targetIndex`）。"
 - **更新 Row 7 的 System 列**：追加 `RecorderAnimationPlayer`。
 
 ## 6. 文件变更清单 (File Changes)

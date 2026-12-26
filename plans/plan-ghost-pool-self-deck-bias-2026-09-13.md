@@ -1,7 +1,11 @@
 # 对手 Ghost 缓存自牌偏置 (只匹配到 self-account 旧卡组)
 
+> Status: implemented
+> Evidence: e0e824d1 (session-5 self-deck bias in ghost pool)
+> Note: Cross-session self-bias explicitly ruled won't-fix by user.
+
 日期: 2026-09-13
-状态: **已实施 (2026-09-13)** — 方案 A+B + `fightOwnGhostsOnly` 只选自牌过滤; OpponentDeckCacheTests 13/13 绿, 全量 EditMode 514/515 (1 存量 Ignore)
+原状态: **已实施 (2026-09-13)** — 方案 A+B + `fightOwnGhostsOnly` 只选自牌过滤; OpponentDeckCacheTests 13/13 绿, 全量 EditMode 514/515 (1 存量 Ignore)
 现象: 新 run 匹配到的 ghost 卡组 username 全是 self-account (自己), 服务器上其他玩家 (player-C / player-B) 的卡组排不上队
 关联: plans/plan-async-pvp-client-2026-09-03.md (§2.4 对手缓存 / §2.5 注入优先级), Net/OpponentDeckCache.cs, Managers/WriteRead/DeckSaver.cs, Managers/TestManager.cs
 

@@ -1,8 +1,11 @@
 # HP Compare Bar Drop Shadow — Implementation Plan
 
+> Status: implemented
+> Evidence: 490bc436 (HP bar shadow)
+
 Date: 2026-07-21 (rev 3 — review feedback applied: single tuning entry point,
 manual verification by user, built-in Shadow rejection rationale)
-Status: Proposal (no code changed yet)
+原状态: Proposal (no code changed yet)
 Related: `plans/plan-hp-compare-bar-2026-07-18.md` (the bar itself)
 
 ## 1. Overview

@@ -1,7 +1,11 @@
 # Combat HP Compare Bar — Implementation Plan
 
+> Status: implemented
+> Evidence: a1cfe129 (HP compare bar)
+> Note: Canvas compare bar later replaced by HpStripPresenter. Low-HP pulse threshold mismatch (bar share <0.25 vs HP < hpMax*0.25) left unruled.
+
 Date: 2026-07-18
-Status: Proposal, revised after review (no code changed yet)
+原状态: Proposal, revised after review (no code changed yet)
 Reference demo: `docs/demo/CombatHPBarDemo.html` (motion design source of truth)
 
 ## 1. Overview

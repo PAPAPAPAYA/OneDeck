@@ -1,5 +1,8 @@
 # Plan: Pixelation Shaders (Fullscreen + Chunky Sprite) — 2026-08-05
 
+> Status: implemented
+> Evidence: 78adfc87 (PixelationEffectController.me toggle live; canvases SSC)
+
 ## Goal
 Port the classic Asset Store "Pixelation"/"Chunky" effects (found in `slash-dash-demo/Assets/Pixelation/`, Built-in RP) to OneDeck (Unity 6000.3 + URP 17.3), fullscreen with UI included, plus a single-sprite chunky variant.
 

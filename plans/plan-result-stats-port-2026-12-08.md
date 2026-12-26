@@ -1,8 +1,9 @@
 # Plan: Result 统计页 v3.10 引擎移植 (2026-12-08, rev.6)
 
+> Status: implemented
+> Evidence: c447ef00 (result stats v3.10 chart engine port), 37cede59 (explicit advance button)
 
-
-**Status**: 已实施并提交（2026-12-26 回填状态行，原文末误写为「待启动 Phase 1 / 待修改代码」）—— 全页图表 Result 页、tab/刻度/布局与 v3.10 引擎移植已落地（commit `c447ef00`），D 步骤显式推进按钮已落地（commit `37cede59`，裸点不再推进），并已接入后续外循环终局结算流程。方案 rev.6 历史定稿信息保留：reviewer 审查 (rev.2) + UI 定稿 (rev.3-5) + tab 拆分与宽度统一 (rev.6, 拍板 18-19)；§8 三点已按默认确认；demo 已同步 v3.14。
+**原状态**: 已实施并提交（2026-12-26 回填状态行，原文末误写为「待启动 Phase 1 / 待修改代码」）—— 全页图表 Result 页、tab/刻度/布局与 v3.10 引擎移植已落地（commit `c447ef00`），D 步骤显式推进按钮已落地（commit `37cede59`，裸点不再推进），并已接入后续外循环终局结算流程。方案 rev.6 历史定稿信息保留：reviewer 审查 (rev.2) + UI 定稿 (rev.3-5) + tab 拆分与宽度统一 (rev.6, 拍板 18-19)；§8 三点已按默认确认；demo 已同步 v3.14。
 
 **Demo 来源**: `docs/demo/ResultStatsDemoV3.html` (v3.10; **rev.3 裁剪以本方案为准, demo 文件未同步 —— 其有用户未提交改动, 避免并行冲突**)
 

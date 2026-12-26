@@ -1,5 +1,9 @@
 # Shop Page Panels Port Implementation Plan
 
+> Status: implemented
+> Evidence: Seven commits on main (1a1de9e through ac2853b5); ShopSectionPanels live
+> Note: RegressionChecklist row 106 still pending Play check; top-bar parts later superseded by world chrome and ShopHudPage prefab.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Port UIKitDemo §08 (v0.9/v1.1) shop-page layout into the engine: three world-space translucent panels (Shop / Deck / Upgrades) with headers + deck slot counter, reroll relocated into the Shop panel header, and an enriched top chrome bar (avatar+username, rarity-odds chips, wins/hearts chips, options placeholder) — per the user-annotated 2026-09-18 layout.
@@ -203,14 +207,14 @@ git commit -m "feat(shop): rarity-odds percentage API for HUD chips"
 Change `BandInsetFromTop` usage: rows are laid from the top edge down (see Step 2), keep `BandInsetFromTop` for the anchor but rows use `RowOneYOffset`.
 
 - [ ] **Step 2: Rewrite `Build()`.** Layout (camera half-width `halfW`, top edge `topY = cam.transform.position.y + cam.orthographicSize`; all chips are flat read-only `HudChip`s except Exit/Options which are `PhysButton`s):
-  - `exitButton` at `(leftX, topY - RowOneYOffset)` (reuse existing `CreateButton`).
-  - `optionsButton` = `CreateButton("OptionsButton", "❚❚", rightX, out _)` at the same row; `SetWorldAction(() => Debug.Log("[ShopChrome] Options pressed (placeholder — no options menu yet)"))`.
-  - Avatar chip at `(leftX, topY - RowOneYOffset - RowPitch)`: flat chip of width `ChipWidth`, label = `PlayerIdentity.Username` (fallback `"???"`), plus a child square `SpriteRenderer` (`SetupSliced`, `GameColorPalette.ShopPanelBgColor`) of size `(AvatarSquareSize, AvatarSquareSize)` positioned at the chip's left inside edge (`localPosition = new Vector3(-ChipWidth / 2f + AvatarSquareSize / 2f + 0.1f, 0f, -0.01f)`); store the label TMP as `_avatarLabel`.
-  - Row 1 (y = `topY - RowOneYOffset`, centered as a group around x=0, lg chips): HP (`_hpChip`), Money (`_moneyChip`, accent). Group width = `2*ChipWidth + ChipSpacing`; start x = `-groupWidth/2 + ChipWidth/2`.
-  - Row 2 (y = `topY - RowOneYOffset - RowPitch`, sm dark chips, `CreateChipVariant(width, fontSize, usePanelBg: true)`): rarity chips `_rarityCommonChip`, `_rarityUncommonChip`, `_rarityRareChip` labeled `"✦ 0%"`, `"✦✦ 0%"`, `"✦✦✦ 0%"` (the `✦` resolves via the RobotoCondensed SDF fallback — see Constraints).
-  - Row 3 (y = `topY - RowOneYOffset - 2*RowPitch`, sm dark chips): `_winsChip` (`"🜲 0/6"` — annotated-layout wins glyph, U+1F732; NOT the demo's ▦), `_heartsChip` (`"♥ 0/3"`), `_incomeChip` (existing, `"+$0/combat"`).
-  - DELETE: `_deckChip` (slot counter moves to the Deck panel header, Task 4) and `_rerollButton`/`_rerollLabel` + their `CreateButton` (reroll moves to the Shop panel header, Task 4).
-  - Factor `CreateChip` into `CreateChip(name, x, y, initialText, accent, float width = ChipWidth, float fontSize = ChipFontSize, bool darkPanel = false)`; when `darkPanel` is true the panel color is `GameColorPalette.ShopPanelBgColor` instead of `TooltipBgColor`.
+	- `exitButton` at `(leftX, topY - RowOneYOffset)` (reuse existing `CreateButton`).
+	- `optionsButton` = `CreateButton("OptionsButton", "❚❚", rightX, out _)` at the same row; `SetWorldAction(() => Debug.Log("[ShopChrome] Options pressed (placeholder — no options menu yet)"))`.
+	- Avatar chip at `(leftX, topY - RowOneYOffset - RowPitch)`: flat chip of width `ChipWidth`, label = `PlayerIdentity.Username` (fallback `"???"`), plus a child square `SpriteRenderer` (`SetupSliced`, `GameColorPalette.ShopPanelBgColor`) of size `(AvatarSquareSize, AvatarSquareSize)` positioned at the chip's left inside edge (`localPosition = new Vector3(-ChipWidth / 2f + AvatarSquareSize / 2f + 0.1f, 0f, -0.01f)`); store the label TMP as `_avatarLabel`.
+	- Row 1 (y = `topY - RowOneYOffset`, centered as a group around x=0, lg chips): HP (`_hpChip`), Money (`_moneyChip`, accent). Group width = `2*ChipWidth + ChipSpacing`; start x = `-groupWidth/2 + ChipWidth/2`.
+	- Row 2 (y = `topY - RowOneYOffset - RowPitch`, sm dark chips, `CreateChipVariant(width, fontSize, usePanelBg: true)`): rarity chips `_rarityCommonChip`, `_rarityUncommonChip`, `_rarityRareChip` labeled `"✦ 0%"`, `"✦✦ 0%"`, `"✦✦✦ 0%"` (the `✦` resolves via the RobotoCondensed SDF fallback — see Constraints).
+	- Row 3 (y = `topY - RowOneYOffset - 2*RowPitch`, sm dark chips): `_winsChip` (`"🜲 0/6"` — annotated-layout wins glyph, U+1F732; NOT the demo's ▦), `_heartsChip` (`"♥ 0/3"`), `_incomeChip` (existing, `"+$0/combat"`).
+	- DELETE: `_deckChip` (slot counter moves to the Deck panel header, Task 4) and `_rerollButton`/`_rerollLabel` + their `CreateButton` (reroll moves to the Shop panel header, Task 4).
+	- Factor `CreateChip` into `CreateChip(name, x, y, initialText, accent, float width = ChipWidth, float fontSize = ChipFontSize, bool darkPanel = false)`; when `darkPanel` is true the panel color is `GameColorPalette.ShopPanelBgColor` instead of `TooltipBgColor`.
 
 - [ ] **Step 3: Extend `Refresh()`** (keep existing diff-guard pattern; add guards `_lastCommonOdds/_lastUncommonOdds/_lastRareOdds` as `int` (rounded), `_lastWins/_lastWinCon/_lastHearts/_lastHeartMax`, `_lastUsername`):
 ```csharp
@@ -258,14 +262,14 @@ git commit -m "feat(shop): chrome top bar v2 — avatar, rarity odds, wins/heart
 **Interfaces:**
 - Consumes: Task 1 `ShopPanelBgColor`; existing `ShopChrome` build recipes; `ShopManager` (`deckSize`, `FreeRerollsLeft`, `RerollPrice`, `purse`, `Reroll()`); `ShopUXManager` spawned lists + `physCardSize`.
 - Produces (later tasks rely on these EXACT names):
-  - `public static ShopSectionPanels Instance`;
-  - `public static void Bootstrap(Sprite sprite, TMP_FontAsset font)`;
-  - `public static void SetRerollRolling(bool rolling)`;
-  - `public void RefreshLayout()` — refits all three panels from current content;
-  - `public void RefreshCounter()` — updates the Deck panel `03/05` counter;
-  - `public static float PanelZ = 0.5f` conceptually (const);
-  - `ShopUXManager` additions: `public IReadOnlyList<GameObject> SpawnedShopCards/SpawnedPlayerCards/SpawnedUtilityCards/SpawnedEmptySlots` (Task 5 populates the utility list; expose all four now).
-  - `public static Bounds ComputeContentBounds(IList<Vector3> centers, float halfWidth, float aboveHalfHeight, float belowHalfHeight)` (pure).
+	- `public static ShopSectionPanels Instance`;
+	- `public static void Bootstrap(Sprite sprite, TMP_FontAsset font)`;
+	- `public static void SetRerollRolling(bool rolling)`;
+	- `public void RefreshLayout()` — refits all three panels from current content;
+	- `public void RefreshCounter()` — updates the Deck panel `03/05` counter;
+	- `public static float PanelZ = 0.5f` conceptually (const);
+	- `ShopUXManager` additions: `public IReadOnlyList<GameObject> SpawnedShopCards/SpawnedPlayerCards/SpawnedUtilityCards/SpawnedEmptySlots` (Task 5 populates the utility list; expose all four now).
+	- `public static Bounds ComputeContentBounds(IList<Vector3> centers, float halfWidth, float aboveHalfHeight, float belowHalfHeight)` (pure).
 
 - [ ] **Step 1: Write the failing test** `Assets/Scripts/Editor/Tests/ShopSectionPanelsTests.cs`:
 ```csharp
@@ -359,37 +363,37 @@ public class ShopSectionPanels : MonoBehaviour
 	private static ShopSectionPanels _instance; // kept private; use Instance
 ```
 (Continue the full implementation:)
-  - `public static void Bootstrap(Sprite sprite, TMP_FontAsset font)` — idempotent; creates scene-root `GameObject("Shop Section Panels")` (inactive), adds component + sets `Instance`, stores sprite/font, `Build()`, then `if (ShopManager.me != null && ShopManager.me.gamePhaseRef.currentGamePhase == EnumStorage.GamePhase.Shop) Show();`
-  - `Build()` — three panels: each = child GameObject with `SpriteRenderer` (`sprite = _sprite`, `drawMode = Sliced`, `color = GameColorPalette.ShopPanelBgColor`, `sortingOrder = 0`), z = PanelZ. Headers: `CreateHeader(parent, "Shop"/"Deck"/"Upgrades")` — world TextMeshPro (`font = _font`, `fontSize = 3.2f`, `color = GameColorPalette.TooltipTextColor`, `alignment = Left`, `enableWordWrapping = false`), z = HeaderZ. Deck counter: right-aligned TextMeshPro (`alignment = Right`, `fontSize = 3.2f`, `color = GameColorPalette.HighlightColor`). Reroll button: replicate `ShopChrome.CreateButton` (Face SpriteRenderer `SetupSliced`-style with `GameColorPalette.OwnerCardColor` + Shadow `CardShadowColor`, label `ButtonFontSize 2.4f`, `OwnerTextColor`, `ConfigureWorldFaceSize(new Vector2(2.0f, 0.56f), Vector2.zero)`, `SetWorldAction(() => { if (ShopManager.me != null) ShopManager.me.Reroll(); })`).
-  - `public static Bounds ComputeContentBounds(IList<Vector3> centers, float halfWidth, float aboveHalfHeight, float belowHalfHeight)` — pure; over `centers` min/max: `min = (minX - halfWidth, minY - belowHalfHeight)`, `max = (maxX + halfWidth, maxY + aboveHalfHeight)` in the XY plane, z ignored (return `new Bounds()` centered at content center with `size` from extents; implement exactly as: center = (min+max)/2, size = max-min; guard empty list → zero bounds at origin).
-  - `public static string FormatSlotCount(int used, int total) => used.ToString("00") + "/" + total.ToString("00");`
-  - `private static List<Vector3> TargetsOf(IReadOnlyList<GameObject> cards)` — collects `CardPhysObjScript.TargetPosition` (skip null).
-  - `public void RefreshLayout()` — compute `s = ShopUXManager.Instance != null ? ShopUXManager.Instance.physCardSize : 0.8f`; halfW/aboveH/belowH from factors × s; fit each panel via `FitPanel(SpriteRenderer panel, TextMeshPro header, TMP_Text counterOrNull, IList<Vector3> centers, bool hasCounter)`:
-    - `Bounds content = ComputeContentBounds(centers, halfW, aboveH, belowH)`; if `content.size == Vector3.zero` → panel + header `SetVisible(false)` (upgrades panel hides when no owned utilities).
-    - panel size = `(content.size.x + 2*SidePadding, content.size.y + TopPadding + BottomPadding + HeaderHeight)`; center = `(content.center.x, content.center.y - HeaderHeight/2f + (TopPadding - BottomPadding)/2f, PanelZ)`.
-    - Tween: `DOTween.To(() => panel.size, v => panel.size = v, targetSize, FitTweenDuration).SetEase(Ease.OutQuad)` and `panel.transform.DOMove(targetCenter, FitTweenDuration).SetEase(Ease.OutQuad)`.
-    - header position = `(panel left inside edge + 0.25f, panel top - HeaderHeight/2f, HeaderZ)`; header text anchored left: set `rectTransform.pivot = new Vector2(0f, 0.5f)` and position accordingly; counter (Deck panel) at right inside edge − 0.25f with pivot `(1f, 0.5f)`.
-    - reroll button position = `(panel right inside edge - ButtonWidth/2f - 0.15f, header Y, 0f)` — only the Shop panel.
-    - Stack order note: Deck panel top = Shop panel bottom − PanelGap; compute Shop panel first, then Deck content bounds are already absolute world positions (grid-derived), so panels never overlap as long as row origins keep gaps — enforcement is `ShopChrome.CheckShelfClearance`-style only (no runtime assertion needed beyond existing log).
-  - `public void RefreshCounter()` — `int total = ShopManager.me != null && ShopManager.me.deckSize != null ? ShopManager.me.deckSize.value : 0; int used = total - (ShopUXManager.Instance != null ? ShopUXManager.Instance.SpawnedEmptySlots.Count : 0); _deckCounter.text = FormatSlotCount(used, total);` (empty slots are spawned for every free deck slot, so `total - emptyCount` = occupied slots).
-    - **Correction (2026-09-21):** the parenthetical assumption was wrong. Empty slots are one recessed frame per GRID slot — `SpawnEmptySlots` fills up to `deckSize` (ShopUXManager.InstantiatePlayerDeckPhysCards / SpawnAdditionalEmptySpaces) and clears only with the cards — so `total - emptyCount` was always 0 and the counter read `00/NN` for the whole run. Shipped form reads the deck SO: `int used = shop != null ? CountUsedSlots(shop.playerDeckRef, shop.DuplicateCopiesShareSlot) : 0;` backed by `UtilityFuncManagerScript.CountSlotOccupyingCards` — the same count the `ShopManager.BuyFunc` deck-full gate uses. See `docs/RegressionChecklist.md` row 109 and the `VISUAL-FIX(2026-09-21)` block in `ShopSectionPanels.RefreshCounter`.
-  - Reroll state — port from `ShopChrome.RefreshRerollState()` verbatim semantics: label `freeLeft > 0 ? "Reroll: $0" : "Reroll: $" + ShopManager.me.RerollPrice`, disabled when rolling or unaffordable, label color `CardTextSoftColor` vs `OwnerTextColor`; `public static void SetRerollRolling(bool rolling)` → sets instance flag + refresh. Called from `Refresh()` and after layout refits (reroll button Y depends on shop panel header Y).
-  - `public void Refresh()` → `RefreshCounter(); RefreshRerollState();`
-  - `public void Show()` / `Hide()` → `gameObject.SetActive(true/false)` + `Refresh()` on show.
-  - `private void OnDestroy()` → clear `Instance`.
+	- `public static void Bootstrap(Sprite sprite, TMP_FontAsset font)` — idempotent; creates scene-root `GameObject("Shop Section Panels")` (inactive), adds component + sets `Instance`, stores sprite/font, `Build()`, then `if (ShopManager.me != null && ShopManager.me.gamePhaseRef.currentGamePhase == EnumStorage.GamePhase.Shop) Show();`
+	- `Build()` — three panels: each = child GameObject with `SpriteRenderer` (`sprite = _sprite`, `drawMode = Sliced`, `color = GameColorPalette.ShopPanelBgColor`, `sortingOrder = 0`), z = PanelZ. Headers: `CreateHeader(parent, "Shop"/"Deck"/"Upgrades")` — world TextMeshPro (`font = _font`, `fontSize = 3.2f`, `color = GameColorPalette.TooltipTextColor`, `alignment = Left`, `enableWordWrapping = false`), z = HeaderZ. Deck counter: right-aligned TextMeshPro (`alignment = Right`, `fontSize = 3.2f`, `color = GameColorPalette.HighlightColor`). Reroll button: replicate `ShopChrome.CreateButton` (Face SpriteRenderer `SetupSliced`-style with `GameColorPalette.OwnerCardColor` + Shadow `CardShadowColor`, label `ButtonFontSize 2.4f`, `OwnerTextColor`, `ConfigureWorldFaceSize(new Vector2(2.0f, 0.56f), Vector2.zero)`, `SetWorldAction(() => { if (ShopManager.me != null) ShopManager.me.Reroll(); })`).
+	- `public static Bounds ComputeContentBounds(IList<Vector3> centers, float halfWidth, float aboveHalfHeight, float belowHalfHeight)` — pure; over `centers` min/max: `min = (minX - halfWidth, minY - belowHalfHeight)`, `max = (maxX + halfWidth, maxY + aboveHalfHeight)` in the XY plane, z ignored (return `new Bounds()` centered at content center with `size` from extents; implement exactly as: center = (min+max)/2, size = max-min; guard empty list → zero bounds at origin).
+	- `public static string FormatSlotCount(int used, int total) => used.ToString("00") + "/" + total.ToString("00");`
+	- `private static List<Vector3> TargetsOf(IReadOnlyList<GameObject> cards)` — collects `CardPhysObjScript.TargetPosition` (skip null).
+	- `public void RefreshLayout()` — compute `s = ShopUXManager.Instance != null ? ShopUXManager.Instance.physCardSize : 0.8f`; halfW/aboveH/belowH from factors × s; fit each panel via `FitPanel(SpriteRenderer panel, TextMeshPro header, TMP_Text counterOrNull, IList<Vector3> centers, bool hasCounter)`:
+		- `Bounds content = ComputeContentBounds(centers, halfW, aboveH, belowH)`; if `content.size == Vector3.zero` → panel + header `SetVisible(false)` (upgrades panel hides when no owned utilities).
+		- panel size = `(content.size.x + 2*SidePadding, content.size.y + TopPadding + BottomPadding + HeaderHeight)`; center = `(content.center.x, content.center.y - HeaderHeight/2f + (TopPadding - BottomPadding)/2f, PanelZ)`.
+		- Tween: `DOTween.To(() => panel.size, v => panel.size = v, targetSize, FitTweenDuration).SetEase(Ease.OutQuad)` and `panel.transform.DOMove(targetCenter, FitTweenDuration).SetEase(Ease.OutQuad)`.
+		- header position = `(panel left inside edge + 0.25f, panel top - HeaderHeight/2f, HeaderZ)`; header text anchored left: set `rectTransform.pivot = new Vector2(0f, 0.5f)` and position accordingly; counter (Deck panel) at right inside edge − 0.25f with pivot `(1f, 0.5f)`.
+		- reroll button position = `(panel right inside edge - ButtonWidth/2f - 0.15f, header Y, 0f)` — only the Shop panel.
+		- Stack order note: Deck panel top = Shop panel bottom − PanelGap; compute Shop panel first, then Deck content bounds are already absolute world positions (grid-derived), so panels never overlap as long as row origins keep gaps — enforcement is `ShopChrome.CheckShelfClearance`-style only (no runtime assertion needed beyond existing log).
+	- `public void RefreshCounter()` — `int total = ShopManager.me != null && ShopManager.me.deckSize != null ? ShopManager.me.deckSize.value : 0; int used = total - (ShopUXManager.Instance != null ? ShopUXManager.Instance.SpawnedEmptySlots.Count : 0); _deckCounter.text = FormatSlotCount(used, total);` (empty slots are spawned for every free deck slot, so `total - emptyCount` = occupied slots).
+		- **Correction (2026-09-21):** the parenthetical assumption was wrong. Empty slots are one recessed frame per GRID slot — `SpawnEmptySlots` fills up to `deckSize` (ShopUXManager.InstantiatePlayerDeckPhysCards / SpawnAdditionalEmptySpaces) and clears only with the cards — so `total - emptyCount` was always 0 and the counter read `00/NN` for the whole run. Shipped form reads the deck SO: `int used = shop != null ? CountUsedSlots(shop.playerDeckRef, shop.DuplicateCopiesShareSlot) : 0;` backed by `UtilityFuncManagerScript.CountSlotOccupyingCards` — the same count the `ShopManager.BuyFunc` deck-full gate uses. See `docs/RegressionChecklist.md` row 109 and the `VISUAL-FIX(2026-09-21)` block in `ShopSectionPanels.RefreshCounter`.
+	- Reroll state — port from `ShopChrome.RefreshRerollState()` verbatim semantics: label `freeLeft > 0 ? "Reroll: $0" : "Reroll: $" + ShopManager.me.RerollPrice`, disabled when rolling or unaffordable, label color `CardTextSoftColor` vs `OwnerTextColor`; `public static void SetRerollRolling(bool rolling)` → sets instance flag + refresh. Called from `Refresh()` and after layout refits (reroll button Y depends on shop panel header Y).
+	- `public void Refresh()` → `RefreshCounter(); RefreshRerollState();`
+	- `public void Show()` / `Hide()` → `gameObject.SetActive(true/false)` + `Refresh()` on show.
+	- `private void OnDestroy()` → clear `Instance`.
 
 - [ ] **Step 4: Wire `ShopUXManager`.**
-  - In `Start()` after `ShopChrome.Bootstrap(chromeSprite, chromeFont);` add: `ShopSectionPanels.Bootstrap(chromeSprite, chromeFont);`
-  - Add public accessors next to the spawned-list declarations:
+	- In `Start()` after `ShopChrome.Bootstrap(chromeSprite, chromeFont);` add: `ShopSectionPanels.Bootstrap(chromeSprite, chromeFont);`
+	- Add public accessors next to the spawned-list declarations:
 ```csharp
 	public IReadOnlyList<GameObject> SpawnedShopCards => _spawnedShopCards;
 	public IReadOnlyList<GameObject> SpawnedPlayerCards => _spawnedPlayerCards;
 	public IReadOnlyList<GameObject> SpawnedUtilityCards => _spawnedUtilityCards; // populated by Task 5
 	public IReadOnlyList<GameObject> SpawnedEmptySlots => _spawnedEmptySlots;
 ```
-  - Add `private readonly List<GameObject> _spawnedUtilityCards = new List<GameObject>();` (Task 5 uses it).
-  - Hook panel refits at the end of `RelayoutDeckBand()` (:402-426), `RelayoutAll()` (:382-395), and `SpawnEmptySlots()` (:919-950): `ShopSectionPanels.Instance?.RefreshLayout();` — and in `SpawnEmptySlots` also `ShopSectionPanels.Instance?.RefreshCounter();`.
-  - Switch reroll rolling call sites: `ShopChrome.SetRerollRolling(true/false)` in `OnReroll()` (:964) and `SpawnNewShopCardsAfterDelay()` (:1030) → `ShopSectionPanels.SetRerollRolling(true/false)`.
+	- Add `private readonly List<GameObject> _spawnedUtilityCards = new List<GameObject>();` (Task 5 uses it).
+	- Hook panel refits at the end of `RelayoutDeckBand()` (:402-426), `RelayoutAll()` (:382-395), and `SpawnEmptySlots()` (:919-950): `ShopSectionPanels.Instance?.RefreshLayout();` — and in `SpawnEmptySlots` also `ShopSectionPanels.Instance?.RefreshCounter();`.
+	- Switch reroll rolling call sites: `ShopChrome.SetRerollRolling(true/false)` in `OnReroll()` (:964) and `SpawnNewShopCardsAfterDelay()` (:1030) → `ShopSectionPanels.SetRerollRolling(true/false)`.
 
 - [ ] **Step 5: Wire `ShopManager` refresh/show/hide.** At each existing `ShopChrome.RefreshIfActive()` call site (`EnterShop` :399 area, `BuyFunc` :340, `SellFunc` :370, `Reroll` :519) append `ShopSectionPanels.Instance?.RefreshIfActive();` — implement `RefreshIfActive()` on `ShopSectionPanels` (`if (Instance != null && Instance.gameObject.activeSelf) Instance.Refresh();`). At `EnterShop` (`ShowIfActive`) append `ShopSectionPanels.Instance?.ShowIfActive();`, at `ExitShop` (`HideIfActive`) append `...HideIfActive();` with the same phase guard. In `EnterShop` (:401) REMOVE `sectionIdentifier.SetActive(true);` and in `ExitShop` (:431) remove `sectionIdentifier.SetActive(false);` (labels superseded by panel headers; objects deleted in Task 6).
 

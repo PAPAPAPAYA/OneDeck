@@ -1,7 +1,11 @@
 # Plan: 无条件复活互拉循环 — 卡面层治理选项(2026-09-19)
 
+> Status: implemented
+> Evidence: 3919a102 (oncePerRound revive gate + 7 tests), 027fdd0a (group-1 prefabs), 499d239d
+> Note: 14 lethal red specimens intentionally kept red by user ruling; specimen rebuild / awaken ban / fatigue dilution routed to separate plans.
+
 日期:2026-09-19
-状态:**已拍板(2026-09-20),待执行**。§1-§7 为分析期陈列(当时约束:不含任何代码 / prefab 改动);拍板结果与逐卡处置见 §8。用户方向(2026-09-19 对话):优先卡面层改动,降低无限复活泛滥;引擎层方案(每卡每轮限复活 / 侦测联动)已陈列存档但暂不取。
+原状态:**已拍板(2026-09-20),待执行**。§1-§7 为分析期陈列(当时约束:不含任何代码 / prefab 改动);拍板结果与逐卡处置见 §8。用户方向(2026-09-19 对话):优先卡面层改动,降低无限复活泛滥;引擎层方案(每卡每轮限复活 / 侦测联动)已陈列存档但暂不取。
 上游:`plans/plan-fatigue-revive-wildcard-2026-09-16.md`(疲劳弹药)、`plans/plan-infinity-detection-2026-09-17.md`(L0/L1 无限侦测)、`plans/plan-4.0-revive-awaken-2026-08-29.md`(复活引擎)。
 
 ## 1. 问题定义

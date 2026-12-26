@@ -1,7 +1,11 @@
 # Plan: Hover Card Tag Tooltip
 
+> Status: implemented
+> Evidence: 4fb0f637 (hover card tag tooltip)
+> Note: Optional highlight annotation not done; follow-mouse positioning later superseded by plan-tag-tooltip-description-and-card-anchor.
+
 Date: 2026-07-22 (revised 2026-07-23)
-Status: Approved (Form B + Rule 1 + z-arbitration + combat hover pop-up), pending implementation
+原状态: Approved (Form B + Rule 1 + z-arbitration + combat hover pop-up), pending implementation
 
 ## Goal
 

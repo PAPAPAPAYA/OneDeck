@@ -1,8 +1,11 @@
 # 4.0 复活/苏醒引擎实施计划（ReviveEffect + onMeRevived）
 
+> Status: implemented
+> Evidence: d90a776a (Revive/awaken engine effects, ReviveEffect and card prefabs live)
+
 日期：2026-08-29
 上游：`plans/plan-4.0-implementation-roadmap-2026-08-28.md` 第 2 步（主线）；`docs/4.0_CardDesc_Spec.md` §Revive & Awaken（ratified 2026-08-26）
-状态：**已实施（2026-08-29，用户明示「修改代码」后执行）**。开放问题裁决：#1 isPassive 预留=加；#2 不重置 currentLife/本轮攻击修饰（实现即默认行为）；#3 RIFT token 收窄确认；#4 OnAnyCardRevived 复用。实施偏差：稀有度过滤器（开放问题 #1 之外）直接实现而非留空钩子——`CardScript.rarity` 已存在，实现零成本且避免"配置后静默 fizzle"陷阱。
+原状态：**已实施（2026-08-29，用户明示「修改代码」后执行）**。开放问题裁决：#1 isPassive 预留=加；#2 不重置 currentLife/本轮攻击修饰（实现即默认行为）；#3 RIFT token 收窄确认；#4 OnAnyCardRevived 复用。实施偏差：稀有度过滤器（开放问题 #1 之外）直接实现而非留空钩子——`CardScript.rarity` 已存在，实现零成本且避免"配置后静默 fizzle"陷阱。
 
 ## 1. 设计基线（已批准，spec 摘录）
 

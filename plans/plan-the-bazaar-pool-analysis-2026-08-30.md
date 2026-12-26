@@ -1,5 +1,8 @@
 # 分析计划:The Bazaar 卡池组成分析(对照 StS2 系列)
 
+> Status: implemented
+> Evidence: 136c7320 — all 11 Bazaar analysis docs delivered under docs/Bazaar_*
+
 ## 0. 目标
 
 对 Tempo 的《The Bazaar》卡池(物品池)做与 2026-08-17 StS2 五角色系列同级的组成分析:
@@ -141,9 +144,9 @@ Bazaar 没有 C/U/R 稀有度、没有费用/能量、没有回合制手牌—�
 - **链接比例 KPI**:单轴件数 / 双轴桥数 / 三轴+件数 / 无轴件数 及各自占比(如 Vanessa 60 单轴 / 51 双轴桥 / 14 三轴 / 11 无轴)。
 - **桥矩阵**:轴×轴对称矩阵,格子 = 两轴交集物品数(只显示 >0;空位即 0)。标注最密桥(如 Vanessa 慢控×水生 18)。
 - **桥的形式分类**(对桥物品逐一归类):
-  - **标签桥** = 物品 type tags 本身跨轴(如 Weapon+Friend);
-  - **文本桥** = 效果文本引用另一轴的机制词(如「When you use a Core or a Ray」);
-  - **双重桥** = 两者皆有。
+	- **标签桥** = 物品 type tags 本身跨轴(如 Weapon+Friend);
+	- **文本桥** = 效果文本引用另一轴的机制词(如「When you use a Core or a Ray」);
+	- **双重桥** = 两者皆有。
 - **桥的 tier 分布**:桥集中落在哪个 tier(对照 StS2「桥多在 Uncommon」的结论,Bazaar 预期 Silver)。
 - **空位审计**:桥数 = 0 的轴对,点名缺口(如 Vanessa 弹药×暴击空位)——对应 OneDeck 的「诅咒×沉睡空位」审计。
 - **闭环示例**:挑 1 条代表构筑链,展示桥如何把多轴串成一个循环(对应 OneDeck 的「五轴接通」示例)。

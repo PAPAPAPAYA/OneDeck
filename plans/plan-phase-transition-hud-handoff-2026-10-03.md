@@ -1,5 +1,9 @@
 # Phase Transition HUD Handoff (Pill/Avatar Swap + Compare-Bar World Pin) Implementation Plan
 
+> Status: implemented
+> Evidence: Tasks 1-5 committed and ticked (85920c2e, 43008546)
+> Note: Task 6 Play matrix pending user; compare-bar parts later superseded by HP name-plate and HP strip.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the player HP pill / avatar mirror swap invisible (same-frame, scale-matched handoff driven by the world flight itself) and turn the full-screen HP compare bar into combat page content that slides with the camera instead of popping at landing.
@@ -518,13 +522,13 @@ git commit -m "phase-transition: compare bar world-pinned during travels (slides
 
 - In the "HUD world flights" paragraph, replace the sentences "During the travel the world Avatar/HpPill mirrors hide (single shared copy; `ShopChrome.SetMirrorsActive`) and return on the shop landing. The full-screen HP compare bar is NOT a shared element — it stays suppressed until landing, combat-only as before." with:
 
-  "During the travel the world Avatar/HpPill mirrors hide (single shared copy) and return at the handoff. **Handoff seam (2026-10-03)**: the swap is driven by the flight itself — on departure the presenter hides the mirror only after `flight.Begin` has world-locked the canvas copy at the mirror spot (no blank frame), and the canvas copy eases from the mirror's shop scale (`ShopMirrorScale.canvasShopScale`) to the combat scale over the flight's opening `HandoffScaleWindow` (0.35, `Ease.OutQuad`); on the return it eases back over the final window and the flight's `OnComplete` shows the mirror + hides the canvas copy in the same frame (`_handedOffToMirror` suppresses re-activation until the settle edge). The full-screen HP compare bar IS page content: a `HudWorldFlight.Pin` world-locks it at its combat-page home for both travels, so it slides in from the top edge with the page and slides up out on the return; `SuppressCombatCanvasUI` no longer gates the bar (it still gates the icon/pill enemy rules)."
+	"During the travel the world Avatar/HpPill mirrors hide (single shared copy) and return at the handoff. **Handoff seam (2026-10-03)**: the swap is driven by the flight itself — on departure the presenter hides the mirror only after `flight.Begin` has world-locked the canvas copy at the mirror spot (no blank frame), and the canvas copy eases from the mirror's shop scale (`ShopMirrorScale.canvasShopScale`) to the combat scale over the flight's opening `HandoffScaleWindow` (0.35, `Ease.OutQuad`); on the return it eases back over the final window and the flight's `OnComplete` shows the mirror + hides the canvas copy in the same frame (`_handedOffToMirror` suppresses re-activation until the settle edge). The full-screen HP compare bar IS page content: a `HudWorldFlight.Pin` world-locks it at its combat-page home for both travels, so it slides in from the top edge with the page and slides up out on the return; `SuppressCombatCanvasUI` no longer gates the bar (it still gates the icon/pill enemy rules)."
 
 - In the Shop → Combat orchestration bullet, replace "canvas UI unsuppressed" with "the compare bar arrives already pinned (it slides with the page)".
 - In the Result → Shop bullet, replace "on landing the world mirrors return (`ShopChrome.SetMirrorsActive(true)`)" with "the world mirrors return inside the flight's `OnComplete` (driver's `SetMirrorsActive(true)` stays as an idempotent safety net)".
 - Under "Deviations from the demo" add:
 
-  "6. Handoff scale window (2026-10-03): the canvas HUD eases between the combat scale and the mirror's `canvasShopScale` over the flight's opening/final 35% (`HandoffScaleWindow`, `Ease.OutQuad`). The demo needs no such tween (one shared element, same size both homes); our two-copy emulation (canvas HUD vs world prefab mirror) does. Not demo-visible: the flight path itself still carries no scale tween per fix 7."
+	"6. Handoff scale window (2026-10-03): the canvas HUD eases between the combat scale and the mirror's `canvasShopScale` over the flight's opening/final 35% (`HandoffScaleWindow`, `Ease.OutQuad`). The demo needs no such tween (one shared element, same size both homes); our two-copy emulation (canvas HUD vs world prefab mirror) does. Not demo-visible: the flight path itself still carries no scale tween per fix 7."
 
 - [x] **Step 2: Regression rows**
 

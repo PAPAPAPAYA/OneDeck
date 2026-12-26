@@ -1,6 +1,9 @@
 # Plan: Pause-Menu Abandon Run — 2026-12-18
 
-Status: implemented 2026-12-18 (rulings: A - soft shop re-entry for all abandon points; run-unique meta seed + salted settlement ids; Play probe in acceptance). `RunAbandonFlow` (availability, salt helpers) + `PhaseManager.AbandonRunEarly`/`SettleOuterLoopEarlyEnd` (dispatch, reward-only settle) + `PhaseTransitionDriver.SnapToShopPage` (hard cut back to the shop page) + `PauseMenu` abandon confirmation sub-layer.
+> Status: implemented
+> Evidence: 06466829 (abandon-run flow, PauseMenu wiring, tests)
+
+原状态: implemented 2026-12-18 (rulings: A - soft shop re-entry for all abandon points; run-unique meta seed + salted settlement ids; Play probe in acceptance). `RunAbandonFlow` (availability, salt helpers) + `PhaseManager.AbandonRunEarly`/`SettleOuterLoopEarlyEnd` (dispatch, reward-only settle) + `PhaseTransitionDriver.SnapToShopPage` (hard cut back to the shop page) + `PauseMenu` abandon confirmation sub-layer.
 
 ## Rulings (user, 2026-12-17 to 2026-12-18)
 

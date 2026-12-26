@@ -1,7 +1,11 @@
 # Plan: Hover Card Spread (open a gap around the hovered deck card)
 
+> Status: implemented
+> Evidence: 38c6b18b (hover card spread)
+> Note: Both spread axes default 0 (off) pending user Inspector tuning; RegressionChecklist row 100 Play check pending.
+
 Date: 2026-09-14
-Status: Implemented 2026-09-14. Defaults are OFF (both spread axes 0) — tune live in the Inspector.
+原状态: Implemented 2026-09-14. Defaults are OFF (both spread axes 0) — tune live in the Inspector.
 
 ## Goal
 

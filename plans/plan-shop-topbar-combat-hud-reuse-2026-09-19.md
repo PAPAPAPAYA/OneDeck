@@ -1,5 +1,9 @@
 # Shop Top Bar: Combat HUD Reuse + Glyph Completion (HANDOFF — mid-task)
 
+> Status: implemented
+> Evidence: 18867803 (shop top bar v3 complete 2026-09-19)
+> Note: Cosmetic open item: Shop panel header inside chrome band (needs shop pitch re-tune); top bar later superseded by v5 ShopHudPage.prefab.
+
 2026-09-19 · status: **COMPLETE (verification + docs closed out the same day; one item deliberately left open — see "Left open")** · supersedes the top-bar half of `plans/plan-shop-panels-port-2026-09-18.md` (its open glyph TODO is now resolved; the follow-up record there is updated)
 
 ## Task definition (user, 2026-09-19)
@@ -15,9 +19,9 @@
 ### Code (all compile clean: `dotnet build Assembly-CSharp.csproj` + `Assembly-CSharp-Editor.csproj`, 0 errors)
 
 - **`Assets/Scripts/UXPrototype/ShopTopBarLayout.cs` (NEW, static)**: single source of viewport anchors shared by the world chrome and the reused canvas components:
-  - **Final values (tuned in the second session's play pass)** — row 0: `PlayerIconViewport (0.292, 0.956)`, `HpDisplayViewport (0.437, 0.959)`, `MoneyChipViewport (0.654, 0.959)`; rows 1-2: `OddsRowViewportY 0.883`, `StatsRowViewportY 0.810`, `HudColumnViewportX 0.252`; `PlayerIconShopScale 0.28` (was 0.35 — clipped the icon's 222×306 `small shadow`), `HpDisplayShopScale 0.5`. New helper `ViewportToChromeLocalY` for the chip rows. (Superseded first-tune guesses were (0.045, 0.904) / (0.170, 0.902) / (0.330, 0.902), scale 0.35.)
-  - `ViewportToCanvasAnchored(viewport, canvas)` — for canvas pieces with bottom-left (0,0) anchors: `viewport * Screen.px / canvas.scaleFactor`.
-  - `ViewportToChromeLocal(viewport, cam)` — into ShopChrome-root local space (root pinned at cam XY + orthoSize − `BandInsetFromTop`).
+	- **Final values (tuned in the second session's play pass)** — row 0: `PlayerIconViewport (0.292, 0.956)`, `HpDisplayViewport (0.437, 0.959)`, `MoneyChipViewport (0.654, 0.959)`; rows 1-2: `OddsRowViewportY 0.883`, `StatsRowViewportY 0.810`, `HudColumnViewportX 0.252`; `PlayerIconShopScale 0.28` (was 0.35 — clipped the icon's 222×306 `small shadow`), `HpDisplayShopScale 0.5`. New helper `ViewportToChromeLocalY` for the chip rows. (Superseded first-tune guesses were (0.045, 0.904) / (0.170, 0.902) / (0.330, 0.902), scale 0.35.)
+	- `ViewportToCanvasAnchored(viewport, canvas)` — for canvas pieces with bottom-left (0,0) anchors: `viewport * Screen.px / canvas.scaleFactor`.
+	- `ViewportToChromeLocal(viewport, cam)` — into ShopChrome-root local space (root pinned at cam XY + orthoSize − `BandInsetFromTop`).
 - **`CombatIconPresenter.cs` (rewritten)**: player icon visible in Combat AND Shop, enemy icon Combat-only; per-phase anchor/scale (combat values captured at Awake, restored on non-shop phases); name label (`PlayerIdentity.Username`, `???` fallback) polls in both phases. Phase detection: `_lastPhase` field + `ApplyPhase(phase)` on change.
 - **`HPNumericDisplayHorizontal.cs`**: player side visible in Combat+Shop (`visible = inCombat || (side == Player && inShop)`); **off-combat HP reads live `PlayerStatusSO.hp`** (the CombatInfoDisplayer queue is frozen between combats — without this, shop shows stale/0); placement moves the component's own RectTransform; exit restores combat placement. Enemy side unchanged (combat-only).
 - **`ShopChrome.cs` (layout rework, reworked again to §08 in the second session)**: REMOVED the world `_hpChip` + `_avatarChip` (replaced by the reused combat components). Exit button 离开商店 (enlarged: `ExitButtonWidth 2.6`, font 2.8), options `❚❚` (`OptionsButtonWidth 0.72`); money chip (`MoneyChipWidth 2.4`, height 0.62, font 2.8) placed via `MoneyChipViewport`. **§08 order**: exit/options/money on row 0 with the avatar+HP; rarity odds left-aligned on row 1 and wins/hearts/income left-aligned on row 2, both anchored at `HudColumnViewportX` (`OptionsToChipsGap` and the old right-aligned placement deleted). Labels: `🜲 {wins}/{winCon}`, `♥ {hearts}/{heartMax}`, `+$N/ROUND`. `CreateButton`/`CreateChip` take width/height/fontSize params. `SmallChipWidth` 1.9→1.7.

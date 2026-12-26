@@ -1,14 +1,18 @@
 # Plan: Shop Shelf Dynamic objPerRow Wrap (初魇 extra card layout fix)
 
+> Status: implemented
+> Evidence: 660276a8 (shop shelf ObjPerRow wrap)
+> Note: Verification 1-8 Play visual checks not run (4-card placement, band rebound, purchase reflow, scroll floor).
+
 Date: 2026-09-10
-Status: IMPLEMENTED 2026-09-10 (ShopUXManager.cs) — Play Mode visual verification pending
+原状态: IMPLEMENTED 2026-09-10 (ShopUXManager.cs) — Play Mode visual verification pending
 Trigger bug: 初魇 (UTILITY_SLOT_U_1, utilityKind=RaritySlotU, firstBoardOnly) appends a guaranteed ✦✦ card to the board; the 4th shelf card is laid out at x=+6.4 (single-row formula), off the right screen edge (visible ≈ ±6.2).
 
 ## Root Cause
 
 - Data layer is BY DESIGN: `ShopBoardPipeline.GenerateBoard` appends reserved guarantee slots after the generic slots ("never displace generic slots", 2026-09-02 ruling). Board = shopItemAmount(3) + reserved(1).
 - Presentation layer bug: `ShopUXManager.GetShopItemSlotPosition` (ShopUXManager.cs:248-251) is a single horizontal row, no wrap:
-  `shopItemPos + ((shopIndex - 1) * xOffset, 0, 0)`
+	`shopItemPos + ((shopIndex - 1) * xOffset, 0, 0)`
 - `objPerRow` (=3) only wraps the player-deck grid (`GetPlayerDeckSlotPosition`, :240-242). The shelf never wrapped; the flaw was invisible while shelf count ≤ 3.
 
 ## Chosen Fix: 方案 B, dynamic row count (user decision 2026-09-10)
@@ -114,11 +118,18 @@ Band slides are tweened for deck cards but snap for empty slots (same as the exi
 
 ## Capacity bound (recorded)
 
-Current pool max shelf = 3 generic + 1 reserved (初魇) + 1 extraShopOptions (魇市新摊) = 5 → 2 rows (6 slots). The generalized band formula already handles a hypothetical 3rd shelf row; a 7th card would still overlap the deck band under today's viewport, so if a second ShopOption utility ever ships, revisit 3-row banding and view sizing.
-
-## Implementation Log (2026-09-10)
-
-Implemented in `Assets/Scripts/UXPrototype/ShopUXManager.cs` per this plan (52 insertions, 4 deletions):
-wrap formula, `CurrentDeckPos`, `RelayoutDeckBand`, `RelayoutAll` refactor, band re-layout in `RemoveFromShopCards`, `InstantiateShopPhysCards` and — discovered during implementation — `SpawnShopCardsInternal` (the reroll respawn path via `SpawnNewShopCardsAfterDelay`; the plan listed only the entry path, the reroll path would have kept the band lowered otherwise).
-
-No scene edits. Roslyn validate_script: 0 errors (1 pre-existing Update() string-concat warning). `docs/RegressionChecklist.md` row 91 appended. Play Mode visual verification per the Verification section is pending (not run; AGENTS.md Play Mode rule).
+Current pool max shelf = 3 generic + 1 reserved (初魇) + 1 extraShopOptions (魇市新摊) = 5 → 2 rows (6 slots). The generalized band formula already handles a hypothetical 3rd shelf row; a 7th card would still overlap the deck band under today's viewport, so if a second ShopOption utility ever ships, revisit 3-row banding and view sizing.
+
+
+
+## Implementation Log (2026-09-10)
+
+
+
+Implemented in `Assets/Scripts/UXPrototype/ShopUXManager.cs` per this plan (52 insertions, 4 deletions):
+
+wrap formula, `CurrentDeckPos`, `RelayoutDeckBand`, `RelayoutAll` refactor, band re-layout in `RemoveFromShopCards`, `InstantiateShopPhysCards` and — discovered during implementation — `SpawnShopCardsInternal` (the reroll respawn path via `SpawnNewShopCardsAfterDelay`; the plan listed only the entry path, the reroll path would have kept the band lowered otherwise).
+
+
+
+No scene edits. Roslyn validate_script: 0 errors (1 pre-existing Update() string-concat warning). `docs/RegressionChecklist.md` row 91 appended. Play Mode visual verification per the Verification section is pending (not run; AGENTS.md Play Mode rule).

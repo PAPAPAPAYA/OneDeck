@@ -1,7 +1,11 @@
 # Plan: 商店头像/HP 镜像 Prefab 化 — 删拷贝机 + canvas 锚点改世界驱动 (2026-09-24)
 
+> Status: implemented
+> Evidence: 8e153ab7 (mirror prefab landed; Tpl_Avatar/Tpl_HpPill later renamed Tpl_HpNamePlate in plan-hp-name-plate)
+> Note: Section 6.2 Play matrix pending user.
+
 - **Date**: 2026-09-24
-- **Status**: IMPLEMENTED (2026-09-24 执行完毕:checklist 1-9;镜像 85 字段 diff NONE——pill 根重定义与 canvas 反演 ulp 均已文档化并验证;EditMode 新基线 **664/663/1 Ignore**(删 ShopPageHudTests −7,符合预期);console 无新告警;仅剩 §6.2 Play 矩阵待用户目测)
+- **原状态**: IMPLEMENTED (2026-09-24 执行完毕:checklist 1-9;镜像 85 字段 diff NONE——pill 根重定义与 canvas 反演 ulp 均已文档化并验证;EditMode 新基线 **664/663/1 Ignore**(删 ShopPageHudTests −7,符合预期);console 无新告警;仅剩 §6.2 Play 矩阵待用户目测)
 - **Request (user, 2026-09-24)**: 顶栏 v5 prefab 化落地后,头像/HP 仍是运行时拷贝机(455 行 `ShopPageHud`)。出 §8.2 独立计划:手做 `Tpl_Avatar` / `Tpl_HpPill` 进 `ShopHudPage.prefab`,删拷贝机,转场锚点配对 + canvas 停靠改世界位置驱动。
 - **Reads**: `plans/plan-shop-hud-prefab-widgets-2026-09-23.md` (§3 组件族、§5 探针纪律、§8.2 本计划出处), `docs/ShopSystems.md` (v5 节 + 镜像 handoff 规则), `Assets/Scripts/UXPrototype/ShopPageHud.cs` (全文 455 行,已核), `Assets/Scripts/UXPrototype/ShopTopBarLayout.cs`, canvas 消费点 `CombatIconPresenter.cs` / `HPNumericDisplayHorizontal.cs`
 

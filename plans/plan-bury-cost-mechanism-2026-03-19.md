@@ -1,5 +1,8 @@
 # Bury Cost 实现计划
 
+> Status: archived
+> Archived: 2026-12-26 — Premise obsolete: buryCost and card cost fields were removed in the 3.0 no-cost redesign.
+
 ## 概述
 
 新增一种 cost 类型——**Bury Cost**：卡牌发动前，根据 cost 数值，将对应数量的己方卡置底。
@@ -140,8 +143,8 @@ public class BuryCostEffect : EffectScript
 1. 选择一张卡牌 Prefab
 2. 在 `CardScript` 组件中设置 `buryCost` 字段（例如：2）
 3. 在卡牌的 `CostNEffectContainer` 组件中：
-   - 将 `BuryCostEffect.ExecuteBuryCost` 添加到 `preEffectEvent`
-   - 将实际效果添加到 `effectEvent`
+	 - 将 `BuryCostEffect.ExecuteBuryCost` 添加到 `preEffectEvent`
+	 - 将实际效果添加到 `effectEvent`
 
 ### 示例配置
 

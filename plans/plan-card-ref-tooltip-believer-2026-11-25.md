@@ -1,7 +1,10 @@
 # Plan: Hover tooltip card-reference block (believer token 信徒) (2026-11-25)
 
+> Status: implemented
+> Evidence: ca35b52b (Believer card-reference tooltip)
+
 - **Date**: 2026-11-25
-- **Status**: DONE (2026-11-25 evening) - implemented, Play-verified by the user, committed to main (feature commit + a separate GameScene chore commit). EditMode green (17 new tests; full suite 783 = 782 passed / 0 failed / 1 pre-existing skip, re-run on a fresh assembly). The 8.4 layout concern was settled by the user's Play screenshot: an Edit Mode emulation artifact, no layout fix applied.
+- **原状态**: DONE (2026-11-25 evening) - implemented, Play-verified by the user, committed to main (feature commit + a separate GameScene chore commit). EditMode green (17 new tests; full suite 783 = 782 passed / 0 failed / 1 pre-existing skip, re-run on a fresh assembly). The 8.4 layout concern was settled by the user's Play screenshot: an Edit Mode emulation artifact, no layout fix applied.
 - **Request (user, 2026-11-25)**: cards that generate or consume the believer token need the hover tooltip to show the believer card's effect, in the form of the current tooltip.
 - **Decisions (user, 2026-11-25)**: block title = the bare name `信徒` (no brackets); block position = last; the curse (诅咒) axis is deferred and NOT part of this plan; documentation work goes to the flash subagent.
 

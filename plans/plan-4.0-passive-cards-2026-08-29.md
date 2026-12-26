@@ -1,8 +1,12 @@
 # 4.0 被动卡引擎实施计划（isPassive）
 
+> Status: implemented
+> Evidence: 84058b80 and follow-up batches 2026-08-30..09-05 on main
+> Note: Backup card RELIC_TAINT intentionally unprefabbed.
+
 日期：2026-08-29
 上游：`plans/plan-4.0-implementation-roadmap-2026-08-28.md` 第 3 步；`docs/4.0_CardDesc_Spec.md` §Passive Cards（ratified 2026-08-26；per-event firing ratified 2026-08-28）
-状态：**已实施（2026-08-29，用户明示「修改代码」后执行）**。开放问题裁决：#1 自定义顺序不含被动、强制垫底 ✓；#2 被动物理表现定案 2026-09-10 = 开场洗牌翻正、此后全程保持正面（洗牌不重置其已揭晓记忆）；#3 TAINT 相邻语义留待第 5 步前拍板。
+原状态：**已实施（2026-08-29，用户明示「修改代码」后执行）**。开放问题裁决：#1 自定义顺序不含被动、强制垫底 ✓；#2 被动物理表现定案 2026-09-10 = 开场洗牌翻正、此后全程保持正面（洗牌不重置其已揭晓记忆）；#3 TAINT 相邻语义留待第 5 步前拍板。
 
 ## 1. 设计基线（spec 摘录）
 
@@ -20,10 +24,10 @@
 - 墓地侧不变量：index < startCardIndex；揭晓从牌堆顶弹出、触发后放回 index 0、回合结束 = 揭晓指针到达 start card。
 - **放置推导**：被动必须垫在 start card **之下**（index 更小），而非其上——若放在 start card 之上（index 1..k），回合内它们会先于 start card 被指针扫到并被揭晓。垫底后 [被动.., start, 活区..]：揭晓队列只含活区，指针到达 start card 即回合结束，被动永不被弹出；回合内揭晓卡插 index 0 会把被动压得更深，index 恒 < startCardIndex ✓（规格括号里的 index < startCardIndex 由此成立）。
 - 移动效果选取池（需补 isPassive 的点，逐处实测）：
-  - `StageEffect` ×9 处过滤（StageMyCards / StageCardsWithTag / StageMyTokens / StageMyCardsWithTag / StageTheirCardsWithTag / StageAllFriendlyMinion / StageMyCards_BasedOnIntSO / StageTheirSpecificCard / StageCardWithMaxAttack / StageCardWithMostStatusEffect）
-  - `CardManipulationEffect.GetCardsByOwner`（DelayMyCards/DelayTheirCards 共用）
-  - `ExileEffect` ×6（ExileMyCards / ExileTheirCards / ExileRandomCards / ExileMyCardsWithTag / ExileTheirCardsWithTag / ExileCardsWithTag）
-  - `BuryEffect` 池已含 `IsCardBelowStartCard` 排除——被动恒在墓地侧，**天然免疫**；`BuryNextXCards` 只作用活区顶部；唯一绕过路径是 `ignoreStartCardBoundary` 测试旗标 → 仍补一条 isPassive 显式检查（纵深防御）
+	- `StageEffect` ×9 处过滤（StageMyCards / StageCardsWithTag / StageMyTokens / StageMyCardsWithTag / StageTheirCardsWithTag / StageAllFriendlyMinion / StageMyCards_BasedOnIntSO / StageTheirSpecificCard / StageCardWithMaxAttack / StageCardWithMostStatusEffect）
+	- `CardManipulationEffect.GetCardsByOwner`（DelayMyCards/DelayTheirCards 共用）
+	- `ExileEffect` ×6（ExileMyCards / ExileTheirCards / ExileRandomCards / ExileMyCardsWithTag / ExileTheirCardsWithTag / ExileCardsWithTag）
+	- `BuryEffect` 池已含 `IsCardBelowStartCard` 排除——被动恒在墓地侧，**天然免疫**；`BuryNextXCards` 只作用活区顶部；唯一绕过路径是 `ignoreStartCardBoundary` 测试旗标 → 仍补一条 isPassive 显式检查（纵深防御）
 - `CanBeAffectedByEffects`（CardScript.cs:40）当前**无调用方**——不动它。
 - Linger 先例：卡片监听器在 OnEnable 注册、常驻整个战斗、无每轮限额 → 被动"常驻 + 每次匹配事件触发"与现有事件模型**天然一致，零引擎改动**。
 - 墓地计数：`ValueTrackerManager.ownerInGraveAmountRef` 统计 index < startCardIndex 的卡 → 被动自动计入 ✓（符合规格"计入墓地计数"）。

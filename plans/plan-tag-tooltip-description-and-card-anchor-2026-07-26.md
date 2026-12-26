@@ -1,7 +1,10 @@
 # Plan: Tag Tooltip Description Text + Card-Anchored Positioning
 
+> Status: implemented
+> Evidence: 73e1a6c6 (tag tooltip description and card anchor)
+
 Date: 2026-07-26
-Status: Implemented (2026-07-26)
+原状态: Implemented (2026-07-26)
 Supersedes: the "follows mouse" tooltip canvas decision in `plans/plan-hover-card-tag-tooltip-2026-07-22.md`
 
 ## Goal

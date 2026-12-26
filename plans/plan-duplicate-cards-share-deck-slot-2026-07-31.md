@@ -1,7 +1,11 @@
 # Duplicate Cards Share Deck Slot — Implementation Plan
 
+> Status: implemented
+> Evidence: 243e0aa1 (duplicate cards share deck slot)
+> Note: Section 8 Play visual checks (stack display, sell, empty slot refresh, DeckSizeIncrease) not recorded.
+
 Date: 2026-07-31
-Status: Implemented (code + tests + scene wiring done; Play Mode visual check pending)
+原状态: Implemented (code + tests + scene wiring done; Play Mode visual check pending)
 Scope confirmed with user: shop purchase check + shop UI empty-slot display + duplicate stacking display. `CombatStartCardGiver` and the enemy deck are explicitly out of scope.
 
 ## 1. Overview

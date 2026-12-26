@@ -1,7 +1,11 @@
 # 移除敌方卡组 local json 中间层（无 ghost 直落 default pool）
 
+> Status: implemented
+> Evidence: D1-B/D2 executed 2026-09-04 (DeckSaver local json read/write and SourceLocal removed; verified 2026-10-06)
+> Note: Section 5 manual Play checks not recorded; optional D4 empty-pool fallback not added.
+
 日期：2026-09-04
-状态：**已执行（2026-09-04 当日完成；核对于 2026-10-06）**。决策点落地：D1-B（读写两半均删）——`DeckSaver` 已无 `TryLoadFromJson`/deckdata.json 写入，玩家卡组快照仅走服务器上传（`SavePlayerDeckSnapshot` → outbox `/api/decks`）；D2——遥测 `SourceLocal` 常量与 `EnemySourceCounters.local` 计数保留、无新调用点（历史值冻结）；D3——场景绑定已改名 `PopulateEnemyDeckBySessionNumber` / `SavePlayerDeckSnapshot`。现状链 = `debug > server ghost > default pool`。
+原状态：**已执行（2026-09-04 当日完成；核对于 2026-10-06）**。决策点落地：D1-B（读写两半均删）——`DeckSaver` 已无 `TryLoadFromJson`/deckdata.json 写入，玩家卡组快照仅走服务器上传（`SavePlayerDeckSnapshot` → outbox `/api/decks`）；D2——遥测 `SourceLocal` 常量与 `EnemySourceCounters.local` 计数保留、无新调用点（历史值冻结）；D3——场景绑定已改名 `PopulateEnemyDeckBySessionNumber` / `SavePlayerDeckSnapshot`。现状链 = `debug > server ghost > default pool`。
 背景：敌方卡组 fallback 链现为 `debug > server ghost > local json (deckdata.json) > default pool`。目标：删除 local json 层，无 ghost 时直接落 default pool；数据上报侧同步收敛。
 
 ## 1. 现状基线（2026-09-04 实测）
@@ -10,10 +14,10 @@
 - local json 读：`TryLoadFromJson`（DeckSaver.cs:531），按 sessionNum 匹配 deckdata.json 里**本次 app 启动以来**保存的玩家卡组（场景 `switchOnSaveLoad: 1`、`resetOnStart: 1` → 每次启动清空、当次启动内有效），命中后 `RecordEnemySource(SourceLocal)`（DeckSaver.cs:463）。
 - local json 写：`SavePlayerDeckToJson`（DeckSaver.cs:363）= 写 deckdata.json + `UploadDeckSnapshot`（ghost 快照上传，outbox 背书）。读写两半共用 `CreateDeckSaveEntry`。
 - 遥测上报面（batch C）：
-  - `OpponentDeckCache.EnemySourceCounters`（server/local/pool 生命周期计数，持久化 enemy_source_counters.json，永不重置）。
-  - `StatsSnapshotUploader.BuildRequest` → `StatsEnemySource.local` → POST /api/stats/snapshot 的 `meta.enemySource`。
-  - server：stats_meta 的 `enemy_source_local` 列（可空 default 0，COALESCE upsert，server.js:121/243）；admin 仪表盘 "local json fallback" 列（server.js:818-830）。
-  - **关键行为**：客户端若发送 meta.enemySource 对象但缺 `local` 字段，server 端 `toInt(undefined,...)` 返回 0 而非 null（server.js:513），COALESCE 会用 0 覆盖该玩家已累计的 local 计数。
+	- `OpponentDeckCache.EnemySourceCounters`（server/local/pool 生命周期计数，持久化 enemy_source_counters.json，永不重置）。
+	- `StatsSnapshotUploader.BuildRequest` → `StatsEnemySource.local` → POST /api/stats/snapshot 的 `meta.enemySource`。
+	- server：stats_meta 的 `enemy_source_local` 列（可空 default 0，COALESCE upsert，server.js:121/243）；admin 仪表盘 "local json fallback" 列（server.js:818-830）。
+	- **关键行为**：客户端若发送 meta.enemySource 对象但缺 `local` 字段，server 端 `toInt(undefined,...)` 返回 0 而非 null（server.js:513），COALESCE 会用 0 覆盖该玩家已累计的 local 计数。
 - run journal（batch D）：`RunCombatEntry.opponentDeckId` 非 ghost 时恒 0，无 per-combat source 字段 → 本改动不涉及 RunRecorder。
 - 测试引用面：`OpponentDeckCacheTests.RecordEnemySource_CountsAndPersistsAcrossReload`（只断言 counters.local 初始为 0）、`StatsSnapshotUploaderTests`（local=2 的 DTO 映射）。两者只依赖字段存在，不依赖 local 分支被调用。
 
@@ -71,10 +75,10 @@ v1 归档后 pool[0]~[7] 为空（仅 8/9 有手工卡组，超界 clamp 到最�
 - 编译无错（refresh_unity + console 检查）。
 - EditMode 网络测试（hermetic，非 Play Mode）：OpponentDeckCacheTests、StatsSnapshotUploaderTests、RunRecorderTests、NetClientBatchATests 全绿。
 - Play Mode 手验：
-  - ServerConfig 关 + `useDebugEnemyDeck=false`：进战斗，行为不再有 json 读取；session 8/9 出池内手工卡组；session 0-7 出空池 warning（D4 预期行为）。
-  - ServerConfig 开 + 已注册身份：ghost 正常注入 VS 显示与战报上报；enemy_source_counters 只有 server/pool 增长，local 冻结。
-  - 商店退出触发 stats snapshot 上传；admin 仪表盘三列仍在，local 列值不增。
-  - run journal：非 ghost 战斗 opponentDeckId 仍为 0。
+	- ServerConfig 关 + `useDebugEnemyDeck=false`：进战斗，行为不再有 json 读取；session 8/9 出池内手工卡组；session 0-7 出空池 warning（D4 预期行为）。
+	- ServerConfig 开 + 已注册身份：ghost 正常注入 VS 显示与战报上报；enemy_source_counters 只有 server/pool 增长，local 冻结。
+	- 商店退出触发 stats snapshot 上传；admin 仪表盘三列仍在，local 列值不增。
+	- run journal：非 ghost 战斗 opponentDeckId 仍为 0。
 
 ## 6. 回滚
 

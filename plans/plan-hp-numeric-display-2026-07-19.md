@@ -1,7 +1,11 @@
 # HP Numeric Display — Implementation Plan
 
+> Status: implemented
+> Evidence: 24d56d9f (HPNumericDisplay)
+> Note: Vertical PlayerHPDisplay/EnemyHPDisplay in GameScene are now m_IsActive: 0 (horizontal variant in use); HPNumericCounter math still shared.
+
 Date: 2026-07-19
-Status: Proposal (no code changed yet)
+原状态: Proposal (no code changed yet)
 Reference demo: `docs/demo/HPNumericDisplayDemo.html` (motion design source of truth)
 Related: `plans/plan-hp-compare-bar-2026-07-18.md` (same integration pattern)
 

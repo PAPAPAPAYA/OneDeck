@@ -1,5 +1,9 @@
 # 每段攻击独立事件（per-segment attack events）（2026-09-05）
 
+> Status: implemented
+> Evidence: Steps 1-4 landed 2026-09-05 (BeginAttackSegmentScope/EndAttackSegmentScope, AttackEffectTests 18/18); b66eaf40 (self-attack events)
+> Note: Play check for RELIC_HIVE multi-segment believer spawning with animation interleave not recorded; RELIC combo balance review open.
+
 ## 背景
 
 - 攻击可有多段：prefab `extraAttackTimes`（永久）、`attackTimesModThisRound` + 生物攻击次数光环（本回合，`AttackTimesGiverEffect`）、动态段数（BONE_COMBINATION 按埋葬数、BODY_CANON 按 IntSO）。

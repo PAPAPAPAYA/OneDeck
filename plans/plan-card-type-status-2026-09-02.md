@@ -1,5 +1,9 @@
 # 卡牌类型 CardType：诅咒改属 Status 类型（2026-09-02）
 
+> Status: implemented
+> Evidence: d8d950bd (CardScript.cardType replaces isCreature)
+> Note: Enum value 2 later renamed Status -> Token in 36c65322 (2026-09-14), serialized value unchanged.
+
 ## 背景
 
 - 引擎「诅咒」= 单一 typeID `JU_ON`（`GameEventStorage.curseCardTypeID` → `Assets/SORefs/CombatRefs/CurseCardTypeID.asset`），prefab 在 `_DONT INCLUDE/Token/JU_ON.prefab`：`isCreature: 1`、`printedAttack: 0`、`myTags` 空。
@@ -25,8 +29,8 @@
 
 ### Step 3 伤害语义修正（唯一语义变更点）
 - `StatusEffectGiverEffect.PassesDamageFilter`（`onlyTargetEnemyDamagingCards`，默认 true，10+ 张 3.0 卡在用）：`isCreature` → `IsCreature || HasAttackAttribute`。
-  - 16 张 0 攻生物（CURSE_EATER / GRAVE_GIANT / HEXBLADE 等）经 `IsCreature` 保持原行为，**零回归**。
-  - 增强后的诅咒（attackGrowth>0）按伤害能力纳入；0 攻新诅咒排除（尚无伤害能力）。
+	- 16 张 0 攻生物（CURSE_EATER / GRAVE_GIANT / HEXBLADE 等）经 `IsCreature` 保持原行为，**零回归**。
+	- 增强后的诅咒（attackGrowth>0）按伤害能力纳入；0 攻新诅咒排除（尚无伤害能力）。
 
 ### Step 4 选区扩展
 - `EffectScript.EffectCreatureFilter` 与 `ReviveEffect.CreatureFilter` 尾部追加 `Status`；Bury/Stage/Revive 过滤加 Status 分支（未来「状态」文案可正选）。

@@ -1,5 +1,9 @@
 # 4.0 卡片实施推进顺序（Roadmap）
 
+> Status: implemented
+> Evidence: Steps 0-5 landed on main (d90a776a, a47a825); display layer names/descs synced 09-08/09-22
+> Note: Backup-pool cards intentionally left unprefabbed by design.
+
 日期：2026-08-28
 上游文档：`plans/plan-4.0-core-cards-2026-08-27.md`（核心池配置）、`docs/4.0_Rarity_Iteration_StS2_2026-08-28.md`（稀有度阶梯 + 删并）、`docs/4.0_CardDesc_Spec.md`（机制规格）
 
@@ -42,11 +46,11 @@
 
 - 解锁约 26 张：18 复活源 + 8 苏醒卡 + 复活×诅咒腿（54/65/70/80/85）
 - 设计已批准（spec §Revive & Awaken）：
-  - 复活 = 墓地 → 卡组顶；延迟复活 = 墓地 → start card 前（复用 R2 bounce 落位）
-  - 苏醒 = "when revived"，仅由复活效果触发（Stage / bounce 不触发）
-  - 选取：仅 `index < startCardIndex`；排除被动 / 中立 / 已放逐 / 揭晓区；空墓地 = fizzle
-  - 复活时：raise onMeRevived + faction 事件 + 每回合复活计数器
-  - 前置：清理 legacy Revive 残留（`StatusEffect.Revive`、`CheckCost_Revive`、相关显示串）
+	- 复活 = 墓地 → 卡组顶；延迟复活 = 墓地 → start card 前（复用 R2 bounce 落位）
+	- 苏醒 = "when revived"，仅由复活效果触发（Stage / bounce 不触发）
+	- 选取：仅 `index < startCardIndex`；排除被动 / 中立 / 已放逐 / 揭晓区；空墓地 = fizzle
+	- 复活时：raise onMeRevived + faction 事件 + 每回合复活计数器
+	- 前置：清理 legacy Revive 残留（`StatusEffect.Revive`、`CheckCost_Revive`、相关显示串）
 - 流程：先写 `plans/plan-4.0-revive-awaken-*.md` 计划文档，审过后明示「修改代码」再实施
 - 随此步切换信徒 token（RIFT prefab）为真复活文案/机制
 
@@ -54,11 +58,11 @@
 
 - 解锁约 15 张 RELIC_*（rare 层主力）
 - 设计已批准（spec §Passive Cards）：
-  - 无独立区域：普通卡 + `isPassive` 标记
-  - 每次洗牌（含战斗开始）置于 start card 后（墓地侧）；永不揭晓、不占揭晓位、不吃疲劳
-  - 免疫一切移动效果（埋葬 / 置顶 / 延后 / 放逐 / 复活，且不进移动效果选取池）
-  - 常驻监听，条件满足即触发（类 Linger，但位置固定）
-  - 仍是卡：可被强化、计入墓地计数、可被谓词读取（仅移动效果排除它）
+	- 无独立区域：普通卡 + `isPassive` 标记
+	- 每次洗牌（含战斗开始）置于 start card 后（墓地侧）；永不揭晓、不占揭晓位、不吃疲劳
+	- 免疫一切移动效果（埋葬 / 置顶 / 延后 / 放逐 / 复活，且不进移动效果选取池）
+	- 常驻监听，条件满足即触发（类 Linger，但位置固定）
+	- 仍是卡：可被强化、计入墓地计数、可被谓词读取（仅移动效果排除它）
 - 同样先计划文档后实施
 
 ### 第 4 步：引擎长尾（打包一个计划）

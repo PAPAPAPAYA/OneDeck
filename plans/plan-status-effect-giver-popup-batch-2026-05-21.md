@@ -1,5 +1,9 @@
 # StatusEffectGiverEffect PopUp Batch 方案
 
+> Status: implemented
+> Evidence: StatusEffectGiverEffect PopUpBatch/SlotInBatch and independent target list copies live (checklist row 42 fix)
+> Note: Phase 3 Play 4-scenario verification (single target, 3 friendly parallel, reveal zone, headless) not recorded.
+
 ## 1. 背景与现状
 
 Pop Up + Slot In 动画基础设施（`AnimationRequestType`、`ICombatVisuals`、`CombatUXManager`、`RecorderAnimationPlayer`）已完备，且 `CurseEffect`（单目标 StatusEffectProjectile）已集成 PopUp → Projectile → SlotIn 的完整序列。

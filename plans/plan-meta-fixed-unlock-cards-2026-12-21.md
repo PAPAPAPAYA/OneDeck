@@ -1,5 +1,9 @@
 # 固定解锁卡片：投放 → 获得（正式计划）
 
+> Status: implemented
+> Evidence: 3c7c84b7, 647bb39f, f627a614 (meta fixed unlock cards + claim-gated FTUE pacing)
+> Note: Original G-auto-effective clause superseded by claim-gated pacing in plan-ftue-unlock-pacing-2026-12-22.md.
+
 > **2026-12-22 取代声明**：用户 2026-12-22 推翻了本文「固定解锁的数值按 G 自动生效、翻牌只记已获得」的口径。现在到期（G）只决定结算里展示哪些牌，**所有数值 / 卡池判定只读已领取的 `fixedUnlocks`**；结算开始时的快照决定本次已生成的行，翻牌不追溯。本文其余内容（目录、存储、UI 实现）仍有效；新口径、迁移与验收见 `plans/plan-ftue-unlock-pacing-2026-12-22.md` §2。
 >
 > 下方 §0 / §1.3 等处的「数值收益仍由 G 自动生效」是历史记录，不再代表现行决定。
@@ -7,7 +11,7 @@
 > **2026-12-22 卡面实现更新**：`MetaCardFace.Request/Create` 已替换为 `MetaCardParent.prefab`（`PhysicalCardParent` 变体）+ `MetaCardFaceView.Apply(displayName, caption, effectText, artSprite)`，详见 [plan-meta-card-physical-face-2026-12-22.md](plan-meta-card-physical-face-2026-12-22.md)。旧 `Assets/Scripts/UXPrototype/MetaCardFace.cs` 已删除；下文涉及该 builder 的行均为 2026-12-21 的历史记录，「解锁」Caption、13 张目录与翻牌语义不变。
 
 - 日期：2026-12-21
-- 状态：**已实施并验证**（2026-12-21 目录 / 卡面 / 本地与服务器存储；2026-12-26 领取后生效 + 结算快照 + 5A `PendingSettlement` 本地持久化与续翻，EditMode 全量 1403 通过 / 0 失败 / 1 既有 skipped，Play Mode 走查通过）；「数值按 G 自动生效」口径已由 2026-12-22 方案取代并于 2026-12-26 落地
+- 原状态：**已实施并验证**（2026-12-21 目录 / 卡面 / 本地与服务器存储；2026-12-26 领取后生效 + 结算快照 + 5A `PendingSettlement` 本地持久化与续翻，EditMode 全量 1403 通过 / 0 失败 / 1 既有 skipped，Play Mode 走查通过）；「数值按 G 自动生效」口径已由 2026-12-22 方案取代并于 2026-12-26 落地
 - 目标：让所有按已结束局数（G）获得的 meta 固定解锁都有可见的「投放 → 翻面 → 记录已获得」过程，并把获得记录保存到本机、同步到服务器
 - 直接来源：用户 2026-12-20 的「要补，所有的 meta 固定解锁都需要有投放 → 获得的过程」，以及 2026-12-21 的「整理为正式计划文档」「两项建议确认，更新计划文档」
 - 相关快照：`docs/demo/FixedUnlockIconOptions.png`（7 主题 × 3 候选）、`docs/demo/FixedUnlockGoldGlowOptions.png`（金色卡包次轮 6 候选）

@@ -1,7 +1,11 @@
 # 商店 utility 概率化 + 混池开关实施计划
 
+> Status: implemented
+> Evidence: bffaf8ba (utility mixed-pool default ON)
+> Note: Placeholder name 魇市游摊 later replaced by final name 精明 on UTILITY_HALFPRICE_1; DB rarity drift ruled in favor of Unity 2026-09-12.
+
 日期：2026-09-11
-状态：**Step1-3 已实施（2026-09-11）**。Step1 管线+开关核对通过（含 EnterShop 补结算折扣、半价 ceil）；Step2 11 张 prefab 批改 + UTILITY_HALFPRICE_1 新建（1_Uncommon，v=50/v2=100）+ ShopPoolRef 入池；Step3 DB 回写 11 张 desc + 新卡建行（中文名「魇市半价」占位待圈改）并回查验证；Step4 测试用例已改写（Pipeline 31 + Bonus 20），未跑绿（待 Unity EditMode run_tests）。
+原状态：**Step1-3 已实施（2026-09-11）**。Step1 管线+开关核对通过（含 EnterShop 补结算折扣、半价 ceil）；Step2 11 张 prefab 批改 + UTILITY_HALFPRICE_1 新建（1_Uncommon，v=50/v2=100）+ ShopPoolRef 入池；Step3 DB 回写 11 张 desc + 新卡建行（中文名「魇市半价」占位待圈改）并回查验证；Step4 测试用例已改写（Pipeline 31 + Bonus 20），未跑绿（待 Unity EditMode run_tests）。
 上游：2026-09-11 对话拍板；被改管线基座 = `plans/plan-utility-passive-shop-pipeline-2026-08-31.md`（已实施）。
 
 ## 1. 已拍板决策
@@ -12,9 +16,9 @@
 - **新增半价被动卡**：每版货架必出 1 件半价商品（= 赊账的 100% 版）。占位 cardTypeID `UTILITY_HALFPRICE_1`，建议落 `1_Uncommon`（赊账是 Common，100% 必中档高一档），名字用户圈改。
 - **wave 双卡（百怪入梦/死寂的梦）行为不变**：代码里首架本就参与波纹掷（`ApplyWaveFilters` 对每张战斗板生效），仅 desc 口径从「每次重掷」改为「每次生成货架」。
 - **ODDS 双卡改语义适配混池**（单一语义、两种模式下都生效）：
-  - 魇市深处（原「首个货架必为奇物架」）→「**首个货架必含 1 件 utility 卡**」（保留首架身份）。
-  - 窥魇镜（原「奇物架概率 +15%」）→「每次生成货架 **25%** 概率：追加 1 件 utility 卡」。
-  - 实现上并 reservedSlots 管线：ReservedSlotSpec 增 utility 谓词模式；原 `firstBoardUtilityForce` / `oddsBonusPercent` 架型加成字段废弃（分架模式下也不再恢复旧语义）。
+	- 魇市深处（原「首个货架必为奇物架」）→「**首个货架必含 1 件 utility 卡**」（保留首架身份）。
+	- 窥魇镜（原「奇物架概率 +15%」）→「每次生成货架 **25%** 概率：追加 1 件 utility 卡」。
+	- 实现上并 reservedSlots 管线：ReservedSlotSpec 增 utility 谓词模式；原 `firstBoardUtilityForce` / `oddsBonusPercent` 架型加成字段废弃（分架模式下也不再恢复旧语义）。
 - **ShopManager 新 bool `splitUtilityCombatBoards`，默认 false**：false = 混池——跳过 Stage0 架型掷，战斗卡与 utility 卡合一个池子掷通用槽，板槽位 = `shopItemAmount + extraOptions`（`utilityBoardSlotCount` 休眠）；wave 过滤作用于合并池；reserved/概率保底候选 = 合并池。true = 现行分架行为。
 - **默认假设（未单独拍板）**：概率独立无 pity；折扣/半价多卡同板命中同一件时 percent 叠加、clamp 100（=白送，罕见组合先接受）；保底候选池空则跳过不补偿（沿用现行规则）。
 

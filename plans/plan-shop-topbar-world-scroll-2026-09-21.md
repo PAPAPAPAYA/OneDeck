@@ -1,7 +1,11 @@
 # Shop Top Bar -> World Page Content (whole top bar scrolls with the wheel)
 
+> Status: implemented
+> Evidence: 02ffe072 (shop top bar world scroll; root placement Play-verified 1a69101 on 2026-09-29)
+> Note: Residual section 6 Play checks pending (partially covered by RT screenshot addendum).
+
 - **Date**: 2026-09-21
-- **Status**: IMPLEMENTED 2026-09-21 (all code + docs landed; Play-mode checks below still need the user's run)
+- **原状态**: IMPLEMENTED 2026-09-21 (all code + docs landed; Play-mode checks below still need the user's run)
 - **Execution record (2026-09-21)**: §5 steps 1-4 done as written, with these deltas from the PRD:
 	- Step 0 probe found the mirror needs MORE than the PRD's scene dump: the player icon has a `big shadow` (192×276 @ (20,−20)) in addition to `small shadow`/`frame`/`image`; the pill root `PlayerHPDisplayH` is a 0×0 rect with `HPDisplayRootH` at anchored (122.5, 0) — so the world pill is offset by that amount inside its block; the pill also has an "HP" prefix word (mirrored as static text) and its `custom button` background is 0.820/0.804/0.784. All Image/TMP children are walked generically (no hardcoded list), as §7 required.
 	- `ShopPageHud.ComputeCanvasScaleFactor` re-derives the ScaleWithScreenSize factor from the CanvasScaler (exponential lerp) instead of reading `canvas.scaleFactor` — the latter is only recomputed on the first willRenderCanvases pass, which runs AFTER `ShopUXManager.Start` where Bootstrap happens (timing hazard the PRD didn't account for).
@@ -60,7 +64,7 @@ screenPx = sizeDelta × localScaleChain(= shop scale: icon 0.28 / HP 0.5) × can
 world    = screenPx / Screen.height × (2 × Camera.main.orthographicSize)
 ```
 
-  Applied to every mirrored child's sizeDelta and anchoredPosition offset. Positions of the two blocks come from the existing `ShopTopBarLayout` viewport constants (`ViewportToChromeLocal`), so row 0 keeps the §08 alignment with the chips by construction.
+	Applied to every mirrored child's sizeDelta and anchoredPosition offset. Positions of the two blocks come from the existing `ShopTopBarLayout` viewport constants (`ViewportToChromeLocal`), so row 0 keeps the §08 alignment with the chips by construction.
 - Nothing interactive added: avatar/HP have no colliders — the world-only input rule (one physics pipeline, `ShopInputGate`) is untouched. The two buttons keep their existing `PhysButton` colliders and simply travel with the page now.
 
 ### 3.3 Canvas pieces: shop-visibility handoff rule

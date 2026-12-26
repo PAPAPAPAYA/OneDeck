@@ -1,7 +1,11 @@
 # Damage Floater — Implementation Plan
 
+> Status: implemented
+> Evidence: 052aa74c, 5c230c51 (DamageFloaterPresenter and DamageFloaterTimeline live)
+> Note: Section 8 Play visual check items 2-8 not recorded.
+
 Date: 2026-07-26
-Status: Implemented (code + tests + scene wiring done; Play Mode visual check pending)
+原状态: Implemented (code + tests + scene wiring done; Play Mode visual check pending)
 Reference demo: `docs/demo/DamageFloaterDemo.html` (motion design source of truth)
 Related: `plans/plan-hp-numeric-display-2026-07-19.md` (same integration pattern;
 floating delta numbers were out of scope there — this plan picks them up)

@@ -1,5 +1,9 @@
 # 临时音效 v6 · GDC 2026 素材库逐条候选清单
 
+> Status: proposed
+> Evidence: Candidate sourcing table from SONNISS GDC 2026 bundle prepared (347-file official index unpacked)
+> Note: Not executed: header states clips were never auditioned by ear, and temporary cues shipped on 2026-12-26 as 46 procedurally generated WAVs instead of GDC cuts. GDC listening, segment selection and cutting remain open if real recordings are wanted.
+
 筛选日期：2026-12-19　｜　输入：[临时音效最终制作与接入清单 v6](plan-temp-sfx-final-manifest-v6-2026-12-19.md)　｜　配套数据：[同条目 CSV](plan-temp-sfx-sourcing-v6-2026-12-19.csv)
 
 > **证据边界。** 这份表是“找素材 + 选段建议”，不是已完成混音或听感验收。筛选依据是官方文件名/库名、PCM 时长、10 ms RMS 包络、峰值、频谱质心及少量频率走势；**尚未逐条人耳试听**。下文的“干净、软、正向、卡通味”等判断多数来自命名和数值线索，需试听后才能定稿。

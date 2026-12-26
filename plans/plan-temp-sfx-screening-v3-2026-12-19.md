@@ -1,8 +1,12 @@
 # 临时音效筛选记录 v3（第 2 轮：同拍去重）
 
+> Status: archived
+> Evidence: Round-2 screening rules superseded on button yielding by v4 and user ruling
+> Archived: 2026-12-26 — Round-2 snapshot button-yield rules revoked by user ruling and v4; surviving non-button dedup rules folded into v6 manifest.
+
 日期：2026-12-19
 
-状态：**历史记录；按钮部分已被 [v4](plan-temp-sfx-screening-v4-2026-12-19.md) 修订。**下文保留第 2 轮当时的建议。用户随后裁决保留按钮确认音，因此本页所有“按钮让位 / 不叠 B-Confirm”的建议均已撤销；其余非按钮同拍删并继续有效。
+原状态：**历史记录；按钮部分已被 [v4](plan-temp-sfx-screening-v4-2026-12-19.md) 修订。**下文保留第 2 轮当时的建议。用户随后裁决保留按钮确认音，因此本页所有“按钮让位 / 不叠 B-Confirm”的建议均已撤销；其余非按钮同拍删并继续有效。
 
 > **按钮裁决（v4）：**有可见确认反馈的按钮释放都保留 `B-Confirm`，即使它同时触发转场、模态、成交或开封。拍点冲突改用混音分层，不再删除按钮声。滚动纹理也已由 v4 关闭：三条滚动候选建议不做。
 

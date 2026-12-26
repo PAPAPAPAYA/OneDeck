@@ -1,7 +1,11 @@
 # 三大管理类拆分方案:CombatManager / RecorderAnimationPlayer / CombatUXManager
 
+> Status: in_progress
+> Evidence: Four split directions ratified (section 7); AGENTS.md Code Placement Guide enforced; CUX-5 partials done
+> Note: CM-1..4, CUX-0..4, RAP-1/2 not started (no CombatManager.* / CombatUXManager.* / RecorderAnimationPlayer.* partial class files exist); CUX-6 tripwire (optional) and section 9 next-gen candidates pending.
+
 日期: 2026-09-16
-状态: **拍板完成,未实施** (2026-09-16 四项全部按低风险选项拍板,见 §7;AGENTS.md Code Placement Guide 已落地;其余切片未动工。最近复核 2026-12-15:2026-10-04 以来 198 个提交,三 god 文件切片仍全部未动工;体量/行号/耦合数据已重测,复核记录见 §4.0;下一代候选见 §9;2026-12-16 已修 §9.1 的 ShopUXManager 落位盲区,AGENTS.md shop 行已改)
+原状态: **拍板完成,未实施** (2026-09-16 四项全部按低风险选项拍板,见 §7;AGENTS.md Code Placement Guide 已落地;其余切片未动工。最近复核 2026-12-15:2026-10-04 以来 198 个提交,三 god 文件切片仍全部未动工;体量/行号/耦合数据已重测,复核记录见 §4.0;下一代候选见 §9;2026-12-16 已修 §9.1 的 ShopUXManager 落位盲区,AGENTS.md shop 行已改)
 目标: 评估三个最庞大管理类是否该拆、怎么拆,给出可分步执行、每步可验证的低风险路线
 关联: plans/refactor-combat-ux-manager-2026-05-17.md (阶段2未执行的旧案,本文档 §4 复活并修正), docs/RegressionChecklist.md, docs/AnimationSystem.md, docs/DeckLayouts.md
 

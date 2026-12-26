@@ -1,5 +1,8 @@
 # PRD: Start Card EffectRecorder Architecture Unification
 
+> Status: implemented
+> Evidence: Start Card EffectRecorder unified in live two-phase animation pipeline
+
 ## 1. Overview
 
 ### 1.1 Background

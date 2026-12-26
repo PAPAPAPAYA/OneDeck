@@ -1,7 +1,11 @@
 # Plan: 商店重掷动画 → 两段式原地翻牌 (2026-09-30)
 
+> Status: implemented
+> Evidence: Implemented 2026-09-30 plus force:true flip-down fix (7211cda7 / da5ce2a aligned on main)
+> Note: Section 4 Play 5-point visual check pending user.
+
 - **Date**: 2026-09-30
-- **Status**: IMPLEMENTED 2026-09-30（本会话实施；EditMode 全量基线零漂移；Play 目测待用户）。**FIX 2026-09-30**:二次以后重掷不翻背 = 重掷自己的翻正把 `everRevealed` 置真，下次重掷的普通翻背被 never-cover 守卫吞掉 → 翻背改 `force:true`（项目第二个 force 点，第一个=战斗洗牌）；EditMode 复跑零漂移。
+- **原状态**: IMPLEMENTED 2026-09-30（本会话实施；EditMode 全量基线零漂移；Play 目测待用户）。**FIX 2026-09-30**:二次以后重掷不翻背 = 重掷自己的翻正把 `everRevealed` 置真，下次重掷的普通翻背被 never-cover 守卫吞掉 → 翻背改 `force:true`（项目第二个 force 点，第一个=战斗洗牌）；EditMode 复跑零漂移。
 - **Request (user, 2026-09-30)**: 重掷时现在的卡片动画改为卡片翻转。拍板（AskUserQuestion）：**两段式原地翻**（旧卡原地翻背 → 原位替换 → 新卡原地翻正），翻正**逐张错开**。
 
 ## 1. Goal / non-goals

@@ -1,7 +1,10 @@
 # 商店货架：面板不缩小、不消失 + 常驻空卡位（实施计划）
 
+> Status: implemented
+> Evidence: 0bb45934 (shop shelf empty-slot frames)
+
 - 日期：2026-12-21
-- 状态：**已实施并提交**（commit `0bb45934`，2026-12-21 `feat(shop): persistent shelf empty-slot frames`；2026-12-26 回填状态行，原误写为「已确认，待实施」且称未改运行时代码/资源）
+- 原状态：**已实施并提交**（commit `0bb45934`，2026-12-21 `feat(shop): persistent shelf empty-slot frames`；2026-12-26 回填状态行，原误写为「已确认，待实施」且称未改运行时代码/资源）
 - 直接来源：用户 2026-12-21 的商店阶段反馈——卡片被购买后商店 panel 动态缩小、货架被清空后商店 panel 消失；要求改为不缩小、不消失，空货架显示空卡位（和卡组 panel、商店升级 panel 一样）
 - 用户已确认（2026-12-21，提问答复）：
 	- 空卡位数量 = **按本轮货架张数**

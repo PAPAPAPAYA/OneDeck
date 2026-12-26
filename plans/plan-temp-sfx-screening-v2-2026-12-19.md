@@ -1,8 +1,12 @@
 # 临时音效筛选记录 v2（第 1 轮）
 
+> Status: archived
+> Evidence: Round-1 screening snapshot consolidated into v6
+> Archived: 2026-12-26 — Round-1 screening snapshot superseded where conflicting by v3/v4; surviving rules folded into final v6 manifest.
+
 日期：2026-12-19
 
-状态：**第 1 轮边界已确认**；同拍重复项已由 [第 2 轮筛选记录 v3](plan-temp-sfx-screening-v3-2026-12-19.md) 继续收紧，按钮保留与滚动结论见 [第 3 轮筛选记录 v4](plan-temp-sfx-screening-v4-2026-12-19.md)。本页保留为第 1 轮决策快照，与 v3 冲突处（tooltip、同拍叠声、Ready 铃等）以 v3 为准；与 v4 冲突处（按钮不因同拍让位、滚动不做）以 v4 为准。按钮与物理卡片各自按控件类别统一；点击后世界发生的状态变化属于独立的结果层，不算按钮或卡片本身的音色。
+原状态：**第 1 轮边界已确认**；同拍重复项已由 [第 2 轮筛选记录 v3](plan-temp-sfx-screening-v3-2026-12-19.md) 继续收紧，按钮保留与滚动结论见 [第 3 轮筛选记录 v4](plan-temp-sfx-screening-v4-2026-12-19.md)。本页保留为第 1 轮决策快照，与 v3 冲突处（tooltip、同拍叠声、Ready 铃等）以 v3 为准；与 v4 冲突处（按钮不因同拍让位、滚动不做）以 v4 为准。按钮与物理卡片各自按控件类别统一；点击后世界发生的状态变化属于独立的结果层，不算按钮或卡片本身的音色。
 
 原始 165 条候选仍保留在 v1 原始池中供索引。本页是筛选记录的可读版，只写经过合并后的规则与删并结果，不使用宽表格。
 

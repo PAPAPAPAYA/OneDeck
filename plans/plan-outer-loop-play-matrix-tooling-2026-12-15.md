@@ -1,6 +1,10 @@
 # Plan: Outer-Loop Settle Play Matrix Test Tooling (2026-12-15)
 
-> Status: IMPLEMENTED IN CODE (2026-12-15) - offline Roslyn and Unity Editor compile-clean;
+> Status: implemented
+> Evidence: Implemented 2026-12-15; Result->Shop scenario in 6fd10331; OLM-1..10 and OLM-184 in OuterLoopMatrixProbe.cs
+> Note: Play matrix execution still pending; RegressionChecklist row 185 still carries pre-dim-overlay 4-pack wording.
+
+> 原状态: IMPLEMENTED IN CODE (2026-12-15) - offline Roslyn and Unity Editor compile-clean;
 > **NOT Play-verified**. No Play run was made for this plan.
 >
 > Acceptance contract: the ten-row `Verification matrix (Play)` in
@@ -24,44 +28,44 @@ owns the tick in the regression checklist.
 ## 2. Why the current probe flow is expensive
 
 - **Reaching a state is the expensive part.** A real run is 4 / 7 / 10 battles and the
-  settle visit opens only after the terminal Result -> Shop travel. E6 proved one
-  settlement by writing an ad hoc `execute_code` probe that injected a session at G0.
-  Every new shape (0 picks, G4 / G8, 4-slot row, graduated account) currently needs a
-  fresh script or a real run.
+	settle visit opens only after the terminal Result -> Shop travel. E6 proved one
+	settlement by writing an ad hoc `execute_code` probe that injected a session at G0.
+	Every new shape (0 picks, G4 / G8, 4-slot row, graduated account) currently needs a
+	fresh script or a real run.
 - **There is no sandbox.** `ShopSettleMode.Exit()` calls `MetaProgressStore.Save()` and
-  `MetaStateClient.CommitSettlement()`, then `ResetRunForNewRun()` /
-  `RebuildShelfAfterSettle()`. In Play Mode `MetaProgressStore.Save` writes the real
-  `meta_progress.json`; `ResetRun` also calls `RunRecorder.StartRun()` and
-  `OpponentDeckCache.OnRunStarted`, and commits flush through the outbox when
-  `ServerConfig.Active.enabled` is on. A seed that only calls `Replace(progress)` would
-  leak test data into the player's real mirror / journal.
+	`MetaStateClient.CommitSettlement()`, then `ResetRunForNewRun()` /
+	`RebuildShelfAfterSettle()`. In Play Mode `MetaProgressStore.Save` writes the real
+	`meta_progress.json`; `ResetRun` also calls `RunRecorder.StartRun()` and
+	`OpponentDeckCache.OnRunStarted`, and commits flush through the outbox when
+	`ServerConfig.Active.enabled` is on. A seed that only calls `Replace(progress)` would
+	leak test data into the player's real mirror / journal.
 - **A session is not the whole fixture.** `ShopSettleMode` reads `MetaProgressStore.Current`,
-  `PendingSettlement`, the shop pool and `MetaConfigSO`, but the slot expectations at the
-  settle visit and on `开始新局` also read `PhaseManager.concludedRuns` and
-  `_isRunEnded` through `GamesForCurrentRun()`: the visit grades the concluded run
-  (steps back one G), the exit after `ResetRun` grades the new G. Seeding only a session
-  would leave the exit slot math on the old G and produce a false failure.
+	`PendingSettlement`, the shop pool and `MetaConfigSO`, but the slot expectations at the
+	settle visit and on `开始新局` also read `PhaseManager.concludedRuns` and
+	`_isRunEnded` through `GamesForCurrentRun()`: the visit grades the concluded run
+	(steps back one G), the exit after `ResetRun` grades the new G. Seeding only a session
+	would leave the exit slot math on the old G and produce a false failure.
 - **The page has no read API.** `ShopSettleStage`, `PackLabel0`, `SettleCard_<id>` and the
-  LV row are runtime-built children of a runtime-created component. Almost every field
-  that would answer a matrix row is private (`_panelShown`, `_forwardReady`, `_header`,
-  `_packButtons`, `_spreadTotal`, `_flipped`), and the three `ShopSectionPanels` are
-  equally private. Today every probe copies reflection lookups and hand-rolled checks.
+	LV row are runtime-built children of a runtime-created component. Almost every field
+	that would answer a matrix row is private (`_panelShown`, `_forwardReady`, `_header`,
+	`_packButtons`, `_spreadTotal`, `_flipped`), and the three `ShopSectionPanels` are
+	equally private. Today every probe copies reflection lookups and hand-rolled checks.
 - **Several rows are motion, not state.** Hover label swap, the 0.42 s landing, the
-  squash flip, the 0.32 s exit flight, the deny wiggle (0.08 + 0.11 + 0.11 + 0.11 +
-  0.15 + 0.12 s with defaults) and camera scroll all need frame sampling and time
-  windows. The existing `unity-playmode-verify` sampler is copied into each probe.
+	squash flip, the 0.32 s exit flight, the deny wiggle (0.08 + 0.11 + 0.11 + 0.11 +
+	0.15 + 0.12 s with defaults) and camera scroll all need frame sampling and time
+	windows. The existing `unity-playmode-verify` sampler is copied into each probe.
 - **Input is not injectable without a seam.** `ShopUXManager.HandleCameraScroll` reads
-  `Input.GetAxis("Mouse ScrollWheel")` directly. A seam is approved in §6.1 so row 7
-  can drive the real scroll logic at T2; the actual OS wheel path still stays a T1
-  manual check. Pointer hover/press paths are private `OnMouseEnter` / `OnMouseDown` /
-  `FinishPress` handlers, so the existing probes call the production handler via
-  reflection (T2) rather than the OS cursor.
+	`Input.GetAxis("Mouse ScrollWheel")` directly. A seam is approved in §6.1 so row 7
+	can drive the real scroll logic at T2; the actual OS wheel path still stays a T1
+	manual check. Pointer hover/press paths are private `OnMouseEnter` / `OnMouseDown` /
+	`FinishPress` handlers, so the existing probes call the production handler via
+	reflection (T2) rather than the OS cursor.
 - **The matrix text had drifted from the source in one place (corrected 2026-12-15).** Row 6 said
-  "4-pack row (G8+, or the run-10 first row)". `MetaSettleService.BeginSession` rolls
-  K=4 at `games >= 8` and then appends the fixed XP offer on the run-10 first row, so
-  that row has **5** slots (`MetaSettleSessionTests.Run10FirstRow_CarriesTheFixedXpOffer`
-  already asserts 5). The matrix now reads 4-slot G8 / 5-slot run-10, and the tooling
-  covers both as its own cases (`G8_WideRow`, `G10_FixedXp5`).
+	"4-pack row (G8+, or the run-10 first row)". `MetaSettleService.BeginSession` rolls
+	K=4 at `games >= 8` and then appends the fixed XP offer on the run-10 first row, so
+	that row has **5** slots (`MetaSettleSessionTests.Run10FirstRow_CarriesTheFixedXpOffer`
+	already asserts 5). The matrix now reads 4-slot G8 / 5-slot run-10, and the tooling
+	covers both as its own cases (`G8_WideRow`, `G10_FixedXp5`).
 
 ## 3. Shape: four editor-only pieces
 
@@ -89,24 +93,24 @@ helpers (wrappers, expected-value math) may have ordinary EditMode tests.
 ### 4.1 Sandbox (once per Play session, before any seed)
 
 - Keep an in-memory disabled copy of `ServerConfig` as `ServerConfig.Active` for the
-  Play session (clone the real asset, set `enabled = false`); never edit the asset.
-  This turns `MetaStateClient.FetchAndMerge` / `CommitSettlement` and
-  `UploadOutbox.IsUploadEnabled` into no-ops.
+	Play session (clone the real asset, set `enabled = false`); never edit the asset.
+	This turns `MetaStateClient.FetchAndMerge` / `CommitSettlement` and
+	`UploadOutbox.IsUploadEnabled` into no-ops.
 - Point every file seam that the exit path reaches at a temp folder:
-  `MetaProgressStore.OverrideFilePathForTests`,
-  `RunRecorder.OverrideDirectoryForTests`,
-  `OpponentDeckCache.OverrideDirectoryForTests`,
-  `UploadOutbox.OverrideFilePathForTests` (whichever static overrides exist for the
-  touched stores). The real `meta_progress.json`, outbox and run journal are never
-  written.
+	`MetaProgressStore.OverrideFilePathForTests`,
+	`RunRecorder.OverrideDirectoryForTests`,
+	`OpponentDeckCache.OverrideDirectoryForTests`,
+	`UploadOutbox.OverrideFilePathForTests` (whichever static overrides exist for the
+	touched stores). The real `meta_progress.json`, outbox and run journal are never
+	written.
 - Restore the overrides / `ServerConfig.Active` on Play exit (an InitializeOnLoad
-  `EditorApplication.playModeStateChanged` hook) and by an explicit `End Sandbox` button.
-  Do NOT restore while a seeded mode is still live (closing the window in Play keeps the
-  sandbox): a later `开始新局` would Save the seed to the real mirror. Log one
-  `[OUTERLOOP SANDBOX] ...` line with the temp folder.
+	`EditorApplication.playModeStateChanged` hook) and by an explicit `End Sandbox` button.
+	Do NOT restore while a seeded mode is still live (closing the window in Play keeps the
+	sandbox): a later `开始新局` would Save the seed to the real mirror. Log one
+	`[OUTERLOOP SANDBOX] ...` line with the temp folder.
 - The window refuses to seed outside Play Mode or outside the Shop phase, and refuses
-  while `ShopSettleMode.Active` is already true. A fresh Play session per scenario
-  batch is the reset; do not try to "undo" a seed with more mutation.
+	while `ShopSettleMode.Active` is already true. A fresh Play session per scenario
+	batch is the reset; do not try to "undo" a seed with more mutation.
 
 ### 4.2 Seed operation
 
@@ -114,22 +118,22 @@ helpers (wrappers, expected-value math) may have ordinary EditMode tests.
 
 1. Build a fresh `MetaProgress` (career XP / picks / owned set as the preset defines).
 2. Build the pool with `MetaPoolProvider.Build(shop.shopPoolRef)` - the same pool the
-   mode uses, not a raw deck list.
+	 mode uses, not a raw deck list.
 3. Call the production `MetaSettleService.BeginSession(progress, pool, cfg, games,
-   new System.Random(seed), firstPickIndex, granted, xp)`. This rolls the rows, sets
-   `PendingSettlement`, and gives the run-10 extra slot for free; the tool does not
-   hand-build rows except in an explicitly labelled `SyntheticRow` scenario.
+	 new System.Random(seed), firstPickIndex, granted, xp)`. This rolls the rows, sets
+	 `PendingSettlement`, and gives the run-10 extra slot for free; the tool does not
+	 hand-build rows except in an explicitly labelled `SyntheticRow` scenario.
 4. Write the phase state the exit reads: `concludedRuns.value = games` and set
-   `PhaseManager._isRunEnded = true` (reflection, T3). G is "concluded runs after this
-   run-end"; the visit grades the previous G internally, the exit after `ResetRun`
-   grades this G. Where a scenario can be observed during the visit, also seed the
-   session count / wins consistently (or state in the log which fields are synthetic).
+	 `PhaseManager._isRunEnded = true` (reflection, T3). G is "concluded runs after this
+	 run-end"; the visit grades the previous G internally, the exit after `ResetRun`
+	 grades this G. Where a scenario can be observed during the visit, also seed the
+	 session count / wins consistently (or state in the log which fields are synthetic).
 5. Re-enter through the production entry `ShopManager.EnterShop()` (it calls
-   `ShopSettleMode.TryActivate` before `GenerateShopItems`, so the shelf is suppressed
-   and the board list is cleared). The scene's `onEnterShopPhase` UnityEvent does not
-   re-fire, so invoke the same spawn calls the listener makes:
-   `ShopUXManager.Instance.InstantiatePlayerDeckPhysCards()` and
-   `InstantiateShopPhysCards()`. This is the E6-style T2 landing, not a T1 run-end.
+	 `ShopSettleMode.TryActivate` before `GenerateShopItems`, so the shelf is suppressed
+	 and the board list is cleared). The scene's `onEnterShopPhase` UnityEvent does not
+	 re-fire, so invoke the same spawn calls the listener makes:
+	 `ShopUXManager.Instance.InstantiatePlayerDeckPhysCards()` and
+	 `InstantiateShopPhysCards()`. This is the E6-style T2 landing, not a T1 run-end.
 6. Log `[OUTERLOOP SEED] preset=... G=... granted=... seed=... rows=[卡包 counts/labels] tier=T3`.
 
 Seed only succeeds when `ShopSettleMode.ShouldActivate` can be true -
@@ -170,83 +174,83 @@ rects; it is not recomputed from `Layout` defaults. The DTO is plain data and ca
 printed as text or JSON.
 
 - **Mode / queue**: `Active`, stage built, `panelShown`, `endState`, `forwardReady`,
-  `exitScheduled`, `CurrentPick`, `Picks.Count`, per-pick row label strings, claimed
-  flags, session.Games, open id / revision.
+	`exitScheduled`, `CurrentPick`, `Picks.Count`, per-pick row label strings, claimed
+	flags, session.Games, open id / revision.
 - **Texts**: raw + tag-stripped header (`卡包 n/m`), LV chip text, XP fill 0..1, all
-  pack labels (rest text), leave-button label.
+	pack labels (rest text), leave-button label.
 - **Geometry** (rect + active + on-screen): LV row, pack panel, pack header, every
-  pack face and label button, every spread item, deck panel + header + both counters,
-  upgrades panel + header + both counters, shop panel, reroll button. A `Rect`
-  overlap helper lives next to it so "header below pack panel", "row stays in the
-  left column", "nothing overlaps 商店升级", "label inside its button" are plain
-  comparisons.
+	pack face and label button, every spread item, deck panel + header + both counters,
+	upgrades panel + header + both counters, shop panel, reroll button. A `Rect`
+	overlap helper lives next to it so "header below pack panel", "row stays in the
+	left column", "nothing overlaps 商店升级", "label inside its button" are plain
+	comparisons.
 - **Spread**: cards / tiles count, each `ShopSettleFlipCard.Flipped`, face-up state,
-  type id or roster id, bounds, and whether anything is still in the stage after a
-  flight.
+	type id or roster id, bounds, and whether anything is still in the stage after a
+	flight.
 - **Page behind the mode**: shelf board count and spawned shop-phys count, spawned
-  player deck cards + empty frames, spawned utility cards + frames,
-  `utilityPanelMaxSlots`, deck / upgrade counters, `deckSize`, `maxDeckSize`,
-  `upgradeCap`, `maxUpgradeSlots`.
+	player deck cards + empty frames, spawned utility cards + frames,
+	`utilityPanelMaxSlots`, deck / upgrade counters, `deckSize`, `maxDeckSize`,
+	`upgradeCap`, `maxUpgradeSlots`.
 - **Buttons**: leave button (`IsDisabled`, `IsPointerOver`, visual offset from the
-  button root), every `ShopCardView.priceButton` on the spawned player and utility
-  lists (`IsDisabled`, its TMP price text, card type id / index, isShopItem).
+	button root), every `ShopCardView.priceButton` on the spawned player and utility
+	lists (`IsDisabled`, its TMP price text, card type id / index, isShopItem).
 - **Run state**: `IsRunEnded`, `ConcludedRuns`, `sessionNum`, `purse`,
-  `playerStatusRef.hp` / `hpMax`, deck type ids, `MetaProgressStore.Current` XP / picks
-  / owned count, `PendingSettlement` presence, `ShopInputGate.Blocked`.
+	`playerStatusRef.hp` / `hpMax`, deck type ids, `MetaProgressStore.Current` XP / picks
+	/ owned count, `PendingSettlement` presence, `ShopInputGate.Blocked`.
 - **Adjacent check in scope**: `OLM-184` uses these rects and frame counts to assert
-  the pending checklist row 184 (upgrade frames and counters above 9, up to 14).
-  Checklist row 183 (panel refit) is explicitly **out of scope** (2026-12-15 user
-  ruling); the snapshot may still print panel rects for debugging, but the runner
-  makes no 183 assertion.
+	the pending checklist row 184 (upgrade frames and counters above 9, up to 14).
+	Checklist row 183 (panel refit) is explicitly **out of scope** (2026-12-15 user
+	ruling); the snapshot may still print panel rects for debugging, but the runner
+	makes no 183 assertion.
 
 ## 6. Probe kit: drivers, frames, signatures
 
 ### 6.1 Drivers (report their tier on every line)
 
 - `Hover(PhysButton)` / `Unhover`: call the production `PointerEnterCommon` /
-  `PointerExitCommon` (the bodies of `OnMouseEnter` / `OnMouseExit`) via reflection.
+	`PointerExitCommon` (the bodies of `OnMouseEnter` / `OnMouseExit`) via reflection.
 - `Click(PhysButton)`: hover -> call `OnMouseDown` -> call `FinishPress(true)`.
-  This runs the same private bodies the engine's mouse messages run and is enough to
-  exercise `_worldAction`, the label swap and the gate. It does **not** prove the
-  collider hit target or the real `Input.GetMouseButtonUp` poll; those stay T1 manual.
+	This runs the same private bodies the engine's mouse messages run and is enough to
+	exercise `_worldAction`, the label swap and the gate. It does **not** prove the
+	collider hit target or the real `Input.GetMouseButtonUp` poll; those stay T1 manual.
 - `Flip(GameObject item)`: call `ShopSettleFlipCard.OnMouseDown` (what E6 did), then
-  wait for `Flipped` and the forward button state.
+	wait for `Flipped` and the forward button state.
 - `ScrollBy(float)`: **in scope (2026-12-15)** - the single approved runtime edit, in
-  `Assets/Scripts/UXPrototype/ShopUXManager.cs`: split `HandleCameraScroll` into the
-  legacy input read (`Input.GetAxis("Mouse ScrollWheel")`) and one shared
-  `ApplyScrollDelta(float)` that owns the existing gates (enabled / camera / target,
-  transition, Shop phase, |delta| < 0.001, enlarged block), the dynamic clamp, camera
-  write and enlarged-card notify. The normal input path calls this same method with
-  the axis value. An editor-only wrapper (`#if UNITY_EDITOR`,
-  `ApplyScrollDeltaForProbe(float)`, returning the applied delta) is the seam the
-  probe calls as `ScrollBy(delta)`. No gameplay change; probe evidence stays T2 (the
-  actual OS wheel path is the T1 manual check). Do not set the camera transform
-  directly.
+	`Assets/Scripts/UXPrototype/ShopUXManager.cs`: split `HandleCameraScroll` into the
+	legacy input read (`Input.GetAxis("Mouse ScrollWheel")`) and one shared
+	`ApplyScrollDelta(float)` that owns the existing gates (enabled / camera / target,
+	transition, Shop phase, |delta| < 0.001, enlarged block), the dynamic clamp, camera
+	write and enlarged-card notify. The normal input path calls this same method with
+	the axis value. An editor-only wrapper (`#if UNITY_EDITOR`,
+	`ApplyScrollDeltaForProbe(float)`, returning the applied delta) is the seam the
+	probe calls as `ScrollBy(delta)`. No gameplay change; probe evidence stays T2 (the
+	actual OS wheel path is the T1 manual check). Do not set the camera transform
+	directly.
 - Drivers log e.g. `driver=T2(reflection)` and the probe line logs
-  `seed=T3(progress/session/phase)`. A seeded click is never reported as T1.
+	`seed=T3(progress/session/phase)`. A seeded click is never reported as T1.
 
 ### 6.2 Frame sampler and waits
 
 - `Sample(seconds, channels)`: one row per frame per track, `Time.unscaledTime`,
-  `Time.frameCount`, values from fields/delegates. Reuse the
-  `unity-playmode-verify` sampler pattern; do not copy the 150-line body into every
-  probe again.
+	`Time.frameCount`, values from fields/delegates. Reuse the
+	`unity-playmode-verify` sampler pattern; do not copy the 150-line body into every
+	probe again.
 - `WaitFor(predicate, timeout)` polls semantic state (spread count equals expected,
-  all `Flipped`, button enabled, header text changed, `Active == false`, shelf
-  populated) and returns the elapsed seconds. Never sleep a fixed time and assume.
+	all `Flipped`, button enabled, header text changed, `Active == false`, shelf
+	populated) and returns the elapsed seconds. Never sleep a fixed time and assume.
 - Signatures: pulse scale ratio / settle (skill canon), deny wiggle = peak
-  `|visualGroup.localPosition - rest|` at least `0.5 * denyShift` from the live
-  button instance, then back to rest, no state change; label swap = exact text change
-  while `IsPointerOver`; flight = item count disappears after `exitFlight`; settle =
-  last 0.2 s within epsilon.
+	`|visualGroup.localPosition - rest|` at least `0.5 * denyShift` from the live
+	button instance, then back to rest, no state change; label swap = exact text change
+	while `IsPointerOver`; flight = item count disappears after `exitFlight`; settle =
+	last 0.2 s within epsilon.
 - `Application.runInBackground = true`; every polled-state probe asserts
-  `Time.frameCount` climbed during the window. Positive control before silence:
-  hover an enabled button and detect its lift/label swap before asserting that the
-  disabled button's wiggle was the only motion; for row 5/10 assert the pack panel is
-  really absent while a 3-pick seed in the same session had it present.
+	`Time.frameCount` climbed during the window. Positive control before silence:
+	hover an enabled button and detect its lift/label swap before asserting that the
+	disabled button's wiggle was the only motion; for row 5/10 assert the pack panel is
+	really absent while a 3-pick seed in the same session had it present.
 - Results: one `[PROBE PASS|FAIL|SKIP] OLM-<row><letter> ... expected=... actual=... tier=...`
-  line per assertion, `[PROBE COVERAGE]` and `[PROBE DONE] pass= fail= skip=`.
-  On FAIL append the first samples of the failing track and the scenario seed.
+	line per assertion, `[PROBE COVERAGE]` and `[PROBE DONE] pass= fail= skip=`.
+	On FAIL append the first samples of the failing track and the scenario seed.
 
 ## 7. Matrix runner
 
@@ -329,76 +333,76 @@ for slices 1-3 and must still be labelled a shortcut, not a from-scratch T1 run.
 ## 9. Guardrails / non-goals
 
 - No runtime logic, balance or persistence fix is smuggled into a test tool. The only
-  runtime edit is the explicitly approved editor-only scroll seam in §6.1 (no
-  gameplay change). If a matrix row fails, log the failure with the snapshot; do not
-  edit production to make the probe pass.
+	runtime edit is the explicitly approved editor-only scroll seam in §6.1 (no
+	gameplay change). If a matrix row fails, log the failure with the snapshot; do not
+	edit production to make the probe pass.
 - No Play Mode tests added to the suite; no Play execution without the user's
-  explicit request. During implementation, compile checks + pure EditMode helper
-  tests are allowed; the first Play run of these tools waits for the user.
+	explicit request. During implementation, compile checks + pure EditMode helper
+	tests are allowed; the first Play run of these tools waits for the user.
 - The seed is evidence for UI state and handler behaviour only. Every probe line
-  carries its tier; `RegressionChecklist` row 185 stays pending until the T1/manual
-  pass is actually done.
+	carries its tier; `RegressionChecklist` row 185 stays pending until the T1/manual
+	pass is actually done.
 - No real data is overwritten; no deleting of the existing mirror/outbox/journal.
-  A new Play session is the reset.
+	A new Play session is the reset.
 - Out of scope: checklist row 183 (panel refit, explicitly excluded), portrait layout,
-  gameplay/economy acceptance, server commit verification (the E6 server checks are
-  separate), and the saved-deck/replay deferred features.
+	gameplay/economy acceptance, server commit verification (the E6 server checks are
+	separate), and the saved-deck/replay deferred features.
 
 ## 10. Scope decisions (2026-12-15) and remaining open point
 
 Settled by the user on 2026-12-15:
 
 - The scroll seam is IN (§6.1), so row 7 becomes a T2 auto check with a separate T1
-  real-wheel manual confirmation.
+	real-wheel manual confirmation.
 - Checklist row 184 (upgrade frame capacity) is IN: add the `G21_MaxSlots` preset and
-  `OLM-184` snapshot assertion.
+	`OLM-184` snapshot assertion.
 - Checklist row 183 (panel refit) is OUT; no 183 assertion is added.
 - The EditorWindow remains the human entry in Slice 1 (the recommended option; if only
-  statics are wanted, Slice 1 can drop the window).
+	statics are wanted, Slice 1 can drop the window).
 
 - Row-6 wording confirmed and corrected on 2026-12-15: G8 has a 4-slot row and the
-  run-10 first row has 5 slots (K=4 + the fixed XP offer); the design of record's
-  "extra 4th slot" wording now reads the extra 5th slot.
+	run-10 first row has 5 slots (K=4 + the fixed XP offer); the design of record's
+	"extra 4th slot" wording now reads the extra 5th slot.
 
 ## 11. Implementation record (2026-12-15)
 
 - Added `Assets/Scripts/Editor/PlayTools/` (editor-only): `OuterLoopPlayFixtures.cs`,
-  `OuterLoopPlayReflection.cs`, `OuterLoopUiSnapshot.cs`, `OuterLoopProbeKit.cs`,
-  `OuterLoopMatrixProbe.cs`, `OuterLoopPlaygroundWindow.cs` (+ Unity metas), and the
-  pure helper tests in `Assets/Scripts/Editor/Tests/OuterLoopPlayToolTests.cs`.
+	`OuterLoopPlayReflection.cs`, `OuterLoopUiSnapshot.cs`, `OuterLoopProbeKit.cs`,
+	`OuterLoopMatrixProbe.cs`, `OuterLoopPlaygroundWindow.cs` (+ Unity metas), and the
+	pure helper tests in `Assets/Scripts/Editor/Tests/OuterLoopPlayToolTests.cs`.
 - Menu entry: `Tools/Outer Loop Playground`. Preset buttons call the sandboxed fixture;
-  the window shows the live snapshot, copies its JSON, and starts
-  `OuterLoopMatrixProbe` (OLM-1..10 + OLM-184).
+	the window shows the live snapshot, copies its JSON, and starts
+	`OuterLoopMatrixProbe` (OLM-1..10 + OLM-184).
 - Approved runtime edit shipped: `ShopUXManager.HandleCameraScroll` now reads the wheel
-  only and calls the shared `ApplyScrollDelta(float)`; the editor-only
-  `ApplyScrollDeltaForProbe(float)` wrapper is the §6.1 seam. No gameplay change.
+	only and calls the shared `ApplyScrollDelta(float)`; the editor-only
+	`ApplyScrollDeltaForProbe(float)` wrapper is the §6.1 seam. No gameplay change.
 - Presets implement the §4.3 table. `Seed` also takes `includeUtilityPassive` so the
-  row-9 sell-lock leg has an Upgrades-panel card; `ResetRun` restores the default deck.
+	row-9 sell-lock leg has an Upgrades-panel card; `ResetRun` restores the default deck.
 - **Evidence:** offline Roslyn against Unity's generated `1900b0aEDbg.dag` response files
-  - runtime 0 errors, editor 0 errors; Unity Editor asset refresh (Ctrl+R) recompiled
-  `Assembly-CSharp.dll` at 21:30:12 and `Assembly-CSharp-Editor.dll` at 21:30:13; a second
-  refresh after the sandbox-guard edit recompiled the editor assembly at 21:32:14, no errors.
-  **No Play-mode execution of the window, presets or probe has happened yet.**
+	- runtime 0 errors, editor 0 errors; Unity Editor asset refresh (Ctrl+R) recompiled
+	`Assembly-CSharp.dll` at 21:30:12 and `Assembly-CSharp-Editor.dll` at 21:30:13; a second
+	refresh after the sandbox-guard edit recompiled the editor assembly at 21:32:14, no errors.
+	**No Play-mode execution of the window, presets or probe has happened yet.**
 - Not done in this pass: `docs/RegressionChecklist.md` row 185 still carries the old
-  "4-pack row" condensed wording because another active session owns that file; sync
-  that one line when the claim clears. Play verification of the matrix stays pending.
+	"4-pack row" condensed wording because another active session owns that file; sync
+	that one line when the claim clears. Play verification of the matrix stays pending.
 
 ## 12. Result -> Shop scenario (2026-12-17)
 
 - Added the editor-only `OuterLoopResultToShopScenario` and a window button
-  `Stage Result -> Shop (fresh G1 run end)` in `OuterLoopPlaygroundWindow`.
+	`Stage Result -> Shop (fresh G1 run end)` in `OuterLoopPlaygroundWindow`.
 - The button requires Play Mode, a Shop visit with the settle entry path available,
-  `DeckTester.autoSpace` off, and an unblocked shop input gate. It starts a fresh
-  sandboxed `MetaProgress`, clears any pending settlement and per-card stats, then
-  writes a fresh G1 run-end result (2 wins / 4 battles through `BattlesForRun`,
-  `WinTargetForRun`, and 2 losses), so production `SettleOuterLoopRunEnd` creates
-  the real pending pack settlement.
+	`DeckTester.autoSpace` off, and an unblocked shop input gate. It starts a fresh
+	sandboxed `MetaProgress`, clears any pending settlement and per-card stats, then
+	writes a fresh G1 run-end result (2 wins / 4 battles through `BattlesForRun`,
+	`WinTargetForRun`, and 2 losses), so production `SettleOuterLoopRunEnd` creates
+	the real pending pack settlement.
 - It then invokes production `EnteringResultPhase` on the combat page. The normal
-  Result page, `ResultAdvanceButton`, `RequestResultToShop`, camera travel and
-  settle-aware `EnterShop` run unchanged; the user clicks the on-screen button
-  after it arms. No combat, combat loop or stats recording is simulated.
+	Result page, `ResultAdvanceButton`, `RequestResultToShop`, camera travel and
+	settle-aware `EnterShop` run unchanged; the user clicks the on-screen button
+	after it arms. No combat, combat loop or stats recording is simulated.
 - The snapshot now prints `phase`, `pendingSettlement`, and the Result button state
-  (`none` / `wait` / `armed`) so the window shows the handoff without the Console.
+	(`none` / `wait` / `armed`) so the window shows the handoff without the Console.
 - Scope is T3+T2 (seeded run-end state plus production UI/transition handlers), not a
-  real completed run and not T1 visual acceptance. No Play-mode execution was run in
-  this implementation pass; the new editor code compiled in Unity with no errors.
+	real completed run and not T1 visual acceptance. No Play-mode execution was run in
+	this implementation pass; the new editor code compiled in Unity with no errors.

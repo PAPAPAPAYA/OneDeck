@@ -1,5 +1,8 @@
 # Source-Card 自动 PopUp / SlotIn 重构方案
 
+> Status: implemented
+> Evidence: c84e6727 (source card auto pop-up / slot-in scoped per card)
+
 ## 1. 目标
 
 把“off-reveal source card 先 popup、再播动画、最后 slotin”的逻辑从各 Effect 的 `AnimationRequest` 捕获层抽出来，统一放到 `RecorderAnimationPlayer` 中处理，让规则变成：

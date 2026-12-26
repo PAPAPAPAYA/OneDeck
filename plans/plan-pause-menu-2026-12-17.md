@@ -1,5 +1,8 @@
 # Pause Menu (2026-12-17)
 
+> Status: implemented
+> Evidence: PauseMenu.cs and GamePause.cs live (4fe5b217, dfb0edff, 06466829); PauseMenuTests, GamePauseTests, PauseGateTests
+
 ## Scope
 
 - Runtime modal pause surface: dim backdrop, centered ink panel, title "暂停", disabled "图鉴" placeholder, combat animation-speed slider, "返回", disabled "放弃本局" placeholder, and "退出游戏" with confirmation.

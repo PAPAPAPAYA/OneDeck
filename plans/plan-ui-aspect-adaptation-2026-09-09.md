@@ -1,7 +1,11 @@
 # UI 窗口比例自适应统一方案（UI Aspect Adaptation）
 
+> Status: proposed
+> Evidence: Design ratified 2026-09-09 and re-audited 2026-10-04 (section 6: shop canvas deleted, P3 switched to orthoSize lever)
+> Note: P1 (CanvasScaler axis unification — GameScene still match=0), P2 (live-element re-anchoring), P3 (CameraAspectCompensator / orthoSize compensation — script does not exist) and P4 (section 4 regression) all unimplemented; awaiting user 修改代码.
+
 日期: 2026-09-09
-状态: 方案已拍板, 待「修改代码」开工
+原状态: 方案已拍板, 待「修改代码」开工
 Re-audit: 2026-10-04 完成 (§6 记录全部事实修订: 商店 canvas 已删 / 相机为正交 / 死件消失), 分阶段清单已按现状刷新
 参考实现: `ResultStatsPanel` B′ 修复 (2026-09-09, 独立根 Canvas + 镜像 renderMode/camera + match height)
 关联: docs/RenderLayering.md, docs/UIUX_Guidelines.md, docs/RegressionChecklist.md 行 84-86
@@ -88,7 +92,7 @@ Re-audit: 2026-10-04 完成 (§6 记录全部事实修订: 商店 canvas 已删 
 ### P3 视锥补偿 (新组件; 2026-10-04 按正交相机重写)
 **前置门**: plan-transition-entrance-and-shadow-audit-2026-10-04.md 两项裁定 (entrance-slide / flip-shadow) 落地后才开工 — 转场编排基于 orthoSize 6.06 调参, 先动补偿必二次返工。
 1. 新组件 `CameraAspectCompensator` (UXPrototype): 挂 Main Camera, 只写 `orthographicSize` (投影属性, 无任何其他系统占用 — rig Y 归 PhaseTransitionDriver, 相机子级 Y 归商店滚轮/Shaker, 零轴重叠)。
-   公式: aspect < 1.0 时 size = 6.06 / aspect (保持可视宽度 >= 12.12); aspect >= 1.0 时 size = 6.06; clamp size 到 [6.06, 10.77] (9:16 -> 10.773)。
+	 公式: aspect < 1.0 时 size = 6.06 / aspect (保持可视宽度 >= 12.12); aspect >= 1.0 时 size = 6.06; clamp size 到 [6.06, 10.77] (9:16 -> 10.773)。
 2. Update 轮询 aspect 变化 (窗口拖拽), 相位切换时重算。下游正交件全部自动适应: ComputeDynamicMinY (ShopUXManager.cs:836)、PageHeightWorld、HudViewportPin 角点、WorldTopoBackground。
 3. 9:16 重验清单: 商店滚动边界 / 战斗牌堆构图 / HUD 与世界卡相对位置 / chrome band 与 panels 纵向构图 (§1.5) / OptionsButton 纵向 inset 屏占比 / 转场编排观感。
 
@@ -122,4 +126,4 @@ Re-audit: 2026-10-04 完成 (§6 记录全部事实修订: 商店 canvas 已删 
 | 3 | 活/死件判定刷新: resultInfoDisplay 活 (PhaseManager.cs:85,305,491,502), playerStatsDisplay 代码 0 引用已消失; P2.1 / P2.3 作废 | 全库 grep + 探针 (Result Canvas 唯一子 = ResultInfoDisplay, inactive 属 Result 阶段常态) |
 | 4 | P1 其余目标现状核实与 plan 一致仍待做: Global ConstantPixelSize(800x600) / tooltip SSC+1920x1080+match 默认 0 / 注册面板 Overlay+1080x1920+match0 | 探针 scaler 现值; CardTagTooltip.cs:192-201; UsernameRegistrationPanel.cs:21,84-90 |
 | 5 | P3 下游正交件清点: ComputeDynamicMinY / PageHeightWorld / HudViewportPin / WorldTopoBackground 均由 orthoSize 推导自动适应; 新增 §1.5 世界空间清单与 P3 前置门 (transition 10-04 裁定) | ShopUXManager.cs:836; PhaseFlightPlannerTests.cs:12-13 (6.06/12.12 为测试参数, 非生产硬编码); HudViewportPin.cs:22-23,129-178 |
-| 6 | 时序结论: P1+P2 可独立先行 (屏幕空间 HUD 近期无改动), P3 等 transition 裁定落地; 战役期建议暂停其他 UI 调参 | 本节 + PlanTracker 状态行同步更新 |
+| 6 | 时序结论: P1+P2 可独立先行 (屏幕空间 HUD 近期无改动), P3 等 transition 裁定落地; 战役期建议暂停其他 UI 调参 | 本节 + plan 头部 Status 块与 docs/PlanIndex.md 同步更新 |

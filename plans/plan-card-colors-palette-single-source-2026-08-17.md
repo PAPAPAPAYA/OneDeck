@@ -1,7 +1,11 @@
 # Physical Card Color Single-Source Refactor: CardPhysObjScript reads GameColorPalette directly
 
+> Status: implemented
+> Evidence: d4bc30e (palette single source; all 18 ColorSO assets wired into GameColorPalette)
+> Note: FloaterPlayer/FloaterEnemy ColorSOs deleted; Red.asset (1,0,0) and Red 2.asset (dark red) both retained because their RGBA values differ.
+
 Date: 2026-08-17
-Status: Implemented 2026-08-17 (commit d4bc30e, "feat(ux): GameColorPalette single source for card and overlay colors"). The tag tooltip / result stats panel overlay colors listed as out of scope here were folded into the same change (regression checklist rows 70-71). Dead legacy color assets (`Red.asset`, `Red 2.asset`, `FloaterPlayer.asset`, `FloaterEnemy.asset`) still pending cleanup. `GameScene.unity` scene drift was swept into the same commit although unrelated to this plan.
+原状态: Implemented 2026-08-17 (commit d4bc30e, "feat(ux): GameColorPalette single source for card and overlay colors"). The tag tooltip / result stats panel overlay colors listed as out of scope here were folded into the same change (regression checklist rows 70-71). Dead legacy color assets (`Red.asset`, `Red 2.asset`, `FloaterPlayer.asset`, `FloaterEnemy.asset`) still pending cleanup. `GameScene.unity` scene drift was swept into the same commit although unrelated to this plan.
 
 ## Goal
 
@@ -31,9 +35,9 @@ Remove the 8 serialized ColorSO fields on `CardPhysObjScript` (and the duplicate
 - Remove fields: `cardEdge` (L31), 6 color fields (L42-47), `infectedTintColor` / `powerTintColor` (L57/L64). Keep the intensity/duration tuning (`infectedTintIntensity`, `powerTintIntensity`, `tintDuration`, `tintTransitionSpeed`) and the face art fields (`ownerCardFaceSprite`, `opponentCardFaceSprite`).
 - `BuildFlipRoot` (L656): remove the L666 color null-guard and its `VISUAL-FIX(2026-07-24)` comment block (palette has no null concept); keep `cardFace == null → return` as the flip master gate; `CardBack` initial color reads `GameColorPalette.OwnerCardColor`; stop adding `cardEdge` to `_faceElements`.
 - `ApplyColor` (L1034) refactor:
-  - Start card branch: `isPhysicalStartCard` → base `StartCardColor`, text `StartCardTextColor` (placed before the `cardImRepresenting == null` early return).
-  - Normal cards: keep the `myStatusRef` ownership check; the `isOwner` flag selects `OwnerCardColor` / `OpponentCardColor`; text color uses the `isOwner` flag (replacing the fragile `baseFaceColor == ownerCardColor.value` value comparison — it mis-picks when both assets are equal and breaks after a recolor).
-  - Tint reads `GameColorPalette.InfectedTintColor` / `PowerTintColor`; remove the `cardEdge.color` write.
+	- Start card branch: `isPhysicalStartCard` → base `StartCardColor`, text `StartCardTextColor` (placed before the `cardImRepresenting == null` early return).
+	- Normal cards: keep the `myStatusRef` ownership check; the `isOwner` flag selects `OwnerCardColor` / `OpponentCardColor`; text color uses the `isOwner` flag (replacing the fragile `baseFaceColor == ownerCardColor.value` value comparison — it mis-picks when both assets are equal and breaks after a recolor).
+	- Tint reads `GameColorPalette.InfectedTintColor` / `PowerTintColor`; remove the `cardEdge.color` write.
 - `ApplyBackColor` (L967): read palette statics; Start card uses `StartCardColor`.
 - No `GameColorPalette.Changed` subscription (physical cards are runtime instances; no Edit Mode preview value).
 

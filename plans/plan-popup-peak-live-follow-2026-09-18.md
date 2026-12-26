@@ -1,5 +1,9 @@
 # plan-popup-peak-live-follow-2026-09-18
 
+> Status: implemented
+> Evidence: d7086d70 (pop-up peak live follow)
+> Note: Play re-verification of moving-card jitter (913 three-deck run without frame tug) not recorded.
+
 弹起峰值 live-follow:修复并发 popup 持有卡重叠在同一峰值的问题。
 
 ## 现象
@@ -52,10 +56,10 @@ live-follow 上线后验证发现:卡片在移动动画过程中抖动。
 ### 证据([PopUpFollowDiag] 探针,Editor.log 16:56 场,探针现已拆除)
 
 - `TWEEN-START while follow` × 12,全部命中 SOLDIER_SKELETON_4.0,目标为牌堆底槽位
-  (如 to=(0.05, -0.85, -3.00));堆栈点名调用方 `CombatUXManager.MoveCardWithAnimation`
-  (b__0 -> SetTargetPosition:890 -> StartPositionTween:723)。
+	(如 to=(0.05, -0.85, -3.00));堆栈点名调用方 `CombatUXManager.MoveCardWithAnimation`
+	(b__0 -> SetTargetPosition:890 -> StartPositionTween:723)。
 - `FIGHT` = 0:探针盯错了把手——移动走自己的 moveSequence,不经过
-  `IsPositionTweenPlaying` 看的 `_positionTween`,故采样期从未命中。
+	`IsPositionTweenPlaying` 看的 `_positionTween`,故采样期从未命中。
 - `EXTERNAL SetTargetPosition` × 20、`FOLLOW` 10Hz 线 × 68。
 
 ### 机理

@@ -1,6 +1,10 @@
 # Attack Floor Clamp + Card-Face x±y Attack Print (2026-12-06)
 
-Status: implemented, full-suite regression pending. Rulings by user in session (see chat):
+> Status: implemented
+> Evidence: 99aeaa54 (attack floor clamp and XY print)
+> Note: Full-suite EditMode regression count not recorded in plan.
+
+原状态: implemented, full-suite regression pending. Rulings by user in session (see chat):
 negative attack is ILLEGAL; Option A debt semantics; x±y face format; JU_ON shows `0+3`;
 monochrome; halfwidth parens for xN.
 
@@ -46,11 +50,11 @@ cache keys stay distinct from an equal unmasked total.
 
 ### CardPhysObjScript — FormatAttackPrint + field-compare cache
 - `FormatAttackPrint(baseAttack, modifier, times, split)` — pure static, all string shapes
-  testable without TMP.
+	testable without TMP.
 - Cache: `_attackPrintApplied/_attackPrintHidden/_attackPrintBase/_attackPrintModifier/
-  _attackPrintTimes` field compare. Replaces the packed int key `(attack*397)^times` —
-  a packed key collides on real values ((1,0,1) vs (0,31,1) under x*31+y style packing)
-  and would silently swallow a change.
+	_attackPrintTimes` field compare. Replaces the packed int key `(attack*397)^times` —
+	a packed key collides on real values ((1,0,1) vs (0,31,1) under x*31+y style packing)
+	and would silently swallow a change.
 
 ## Face format table (clamped world: total >= 0 always)
 
@@ -73,27 +77,27 @@ on equal total different split, hidden print.
 ## Known behavior changes (accepted)
 
 - `FindCardWithExtremeAttack`: negative cards join the 0-tier tie shuffle — the only
-  observable selection change; RNG stream shifts ONLY in matches reaching those states
-  (old Seed_*.txt / DeterminismDigest_*.txt not comparable there). Same caveat applies to
-  CardSelectorSolver ApplySort pickers and ALL_FOR_ONE-style sums of other cards' attacks.
+	observable selection change; RNG stream shifts ONLY in matches reaching those states
+	(old Seed_*.txt / DeterminismDigest_*.txt not comparable there). Same caveat applies to
+	CardSelectorSolver ApplySort pickers and ALL_FOR_ONE-style sums of other cards' attacks.
 - sim4 parity: **DONE same day (user ask)** — `one_deck_damage_sim.py` `atk` property now
-  returns `max(0, printed_atk + enhance_total + atk_mod_round)` (single sum site; the sim
-  does not model the grave aura term). One selftest assertion updated from the old illegal
-  semantics (`atk == -1` after weaken → `atk == 0 and atk_mod_round == -1`); the other four
-  selftests pass unchanged (`--selftest-40` still fails at its pre-existing pool-drift
-  StopIteration, unrelated). Floor is a pure read — no RNG stream impact.
+	returns `max(0, printed_atk + enhance_total + atk_mod_round)` (single sum site; the sim
+	does not model the grave aura term). One selftest assertion updated from the old illegal
+	semantics (`atk == -1` after weaken → `atk == 0 and atk_mod_round == -1`); the other four
+	selftests pass unchanged (`--selftest-40` still fails at its pre-existing pool-drift
+	StopIteration, unrelated). Floor is a pure read — no RNG stream impact.
 
 ## Open follow-ups
 
 - **Width probe result (2026-12-06, edit-mode preferred-width probe on
-  PhysicalCardParent.prefab, fontSize 20.3, attack box 5 local units)**: the singleton
-  split shapes fit about as well as the CURRENT format — `3+1` clears the name box by a
-  hair (0.004 world), same order as today's `3×2` (0.012). The collision is specific to
-  xN + split: `(3+1)×2` (7.11 local > 5 box) intrudes ~0.6 world units into the name box.
-  **RESOLVED same day, user option A**: FormatAttackPrint wraps only that shape in
-  `<size=70%>` rich text — measured fit at 70% (80% still overflows the box);
-  single-segment and masked shapes keep full size. Residual ~0.2-0.26 world can still
-  reach the name-box tail on fully-squashed very long names (same nature as the
-  pre-existing `3×2` boundary case). RegressionChecklist row 171.
+	PhysicalCardParent.prefab, fontSize 20.3, attack box 5 local units)**: the singleton
+	split shapes fit about as well as the CURRENT format — `3+1` clears the name box by a
+	hair (0.004 world), same order as today's `3×2` (0.012). The collision is specific to
+	xN + split: `(3+1)×2` (7.11 local > 5 box) intrudes ~0.6 world units into the name box.
+	**RESOLVED same day, user option A**: FormatAttackPrint wraps only that shape in
+	`<size=70%>` rich text — measured fit at 70% (80% still overflows the box);
+	single-segment and masked shapes keep full size. Residual ~0.2-0.26 world can still
+	reach the name-box tail on fully-squashed very long names (same nature as the
+	pre-existing `3×2` boundary case). RegressionChecklist row 171.
 - sim4 floor (deferred, exact one-liner in the section above).
 - Play verification (all prior attack-display work is also Play-pending).

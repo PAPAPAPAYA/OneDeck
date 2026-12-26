@@ -1,7 +1,10 @@
 # Peel Deck via Cascade Front Slot
 
+> Status: implemented
+> Evidence: 7e3d890e and _focusSegmentCount / GetLayoutDeckCount() live (AGENTS.md)
+
 Date: 2026-08-03
-Status: Proposal (no code changed yet — awaiting explicit "修改代码")
+原状态: Proposal (no code changed yet — awaiting explicit "修改代码")
 
 ## Goal
 

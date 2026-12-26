@@ -1,12 +1,16 @@
 # Settle Mode — Left-Column Layout + Top-Button Forward Control (Implementation Plan)
 
+> Status: implemented
+> Evidence: 1cb062b7 (settle mode left column Stages 1-2 landed 2026-12-15)
+> Note: Layout later adjusted by plan-settle-centered-reveal-dim; RegressionChecklist row 185 Play matrix still pending with stale 4-pack wording.
+
 > **For agentic workers:** implement stage by stage; steps use checkbox (`- [ ]`) syntax for tracking. One step-gate report after each STAGE — stop and wait for the user's Play confirmation before the next stage. Code changes wait for the user's explicit 「修改代码」.
 
 **Goal:** make the outer-loop pack claim (`ShopSettleMode`) read as part of the shop page instead of a modal on top of it. The LV chip + XP bar and the `卡包` panel live in the page's LEFT column above the `卡组` panel, the right column (`商店升级`) does not move, there is no page dim, and the page's only forward control is the top-left button (`离开商店` → `下一卡包` / `开始新局`). The [确认] button is removed.
 
 **Spec:** the user's two mocks (2026-12-14) and the rulings below. The numbers in §Geometry are the mock measured in world units — every one of them is a Play-tunable code default, not a contract.
 
-**Status:** Stages 1-3 implemented and EditMode-verified; committed 2026-12-15 as `1cb062b7` (settle UI), `914cf766` (settle exit) and `f685f373` (slot rule + panel capacity). The Play check of the whole plan is pending (the user sent the work on to Stage 2 and to Stage 3 without reporting a Play result). The 2026-12-15 Play feedback is implemented too: the section-panel refit, the settle exit as a new-run first shop (R17), the starting-card offer (R18) and the slot-growth rule (R19). Supersedes the PRESENTATION half of `plans/plan-outer-loop-uiux-2026-12-04.md` §S1; its seams, predicates and exit sequence are unchanged.
+**原状态:** Stages 1-3 implemented and EditMode-verified; committed 2026-12-15 as `1cb062b7` (settle UI), `914cf766` (settle exit) and `f685f373` (slot rule + panel capacity). The Play check of the whole plan is pending (the user sent the work on to Stage 2 and to Stage 3 without reporting a Play result). The 2026-12-15 Play feedback is implemented too: the section-panel refit, the settle exit as a new-run first shop (R17), the starting-card offer (R18) and the slot-growth rule (R19). Supersedes the PRESENTATION half of `plans/plan-outer-loop-uiux-2026-12-04.md` §S1; its seams, predicates and exit sequence are unchanged.
 
 > **2026-12-16 supersession — reveal window only:** `plans/plan-settle-centered-reveal-dim-2026-12-16.md` rewords **R1** for the reveal: the page itself has no dim, but from a pick until the spread's fade-out a momentary full-viewport world-layer Navy-alpha dim sits behind the centered spread, and the chrome stays bright (an explicitly enlarged preview also draws above it). **R9** is superseded inside that window — claimed cards land in a screen-centered row, not on the pack row's slots; the flip flow is unchanged. **R15** stays in force: card enlarge is still available, because the dim has no collider and adds no input gate. The wheel is locked only while this dim is visible or fading out.
 

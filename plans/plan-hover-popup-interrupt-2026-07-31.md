@@ -1,7 +1,10 @@
 # Plan: Hover Pop-up Interrupt — Fast A→B Gesture
 
+> Status: implemented
+> Evidence: cd224af8 and parallel pop-up addendum (hover pop-up interrupt)
+
 Date: 2026-07-31
-Status: Implemented 2026-07-31 (Fix 1 + Fix 2; deferred parallel-pop-up option not implemented)
+原状态: Implemented 2026-07-31 (Fix 1 + Fix 2; deferred parallel-pop-up option not implemented)
 
 ## Goal
 
@@ -117,28 +120,28 @@ another `popUpYOffset`, so cards climbed without bound (stair-stepping deck).
 **Root causes (two, compounding):**
 
 1. `PopUpCard` computed the peak as `current position + popUpYOffset`. Once the parallel pop-up
-   fix (Addendum above) allowed hover re-entry mid pop-up/slot-in, every re-pop-up launched from
-   an airborne position and ratcheted the peak upward.
+	 fix (Addendum above) allowed hover re-entry mid pop-up/slot-in, every re-pop-up launched from
+	 an airborne position and ratcheted the peak upward.
 2. `CardPhysObjScript.OnMouseEnter` had no re-entry guard: a moving card's collider can re-cross a
-   stationary cursor (during its own pop-up/slot-in or another card's move), firing `OnMouseEnter`
-   again for a card that is already hovering and re-running `BeginHover` → second pop-up.
+	 stationary cursor (during its own pop-up/slot-in or another card's move), firing `OnMouseEnter`
+	 again for a card that is already hovering and re-running `BeginHover` → second pop-up.
 
 **Fix:**
 
 - `PopUpCard` anchors the peak to the card's **logical deck slot**
-  (`GetFinalDeckPositionForCard(physScript, physicalCardsInDeck.IndexOf(physicalCard)) + popUpYOffset`),
-  so re-pop-ups always target the same peak; non-deck cards (reveal zone) keep the legacy
-  current-position math.
+	(`GetFinalDeckPositionForCard(physScript, physicalCardsInDeck.IndexOf(physicalCard)) + popUpYOffset`),
+	so re-pop-ups always target the same peak; non-deck cards (reveal zone) keep the legacy
+	current-position math.
 - On a mid-flight interrupt (`InterruptActivePopUpSlotIn` returns true), `PopUpCard` no longer
-  overwrites `popUpOriginalPosition` / `popUpOriginalScale` — the first pop-up's restore point
-  stays the fallback for reveal-zone cards. (`InterruptActivePopUpSlotIn` now returns bool.)
+	overwrites `popUpOriginalPosition` / `popUpOriginalScale` — the first pop-up's restore point
+	stays the fallback for reveal-zone cards. (`InterruptActivePopUpSlotIn` now returns bool.)
 - `OnMouseEnter` early-outs when `_hoverActive` is already true (duplicate enter).
 - `VISUAL-FIX(2026-07-31)` blocks at both sites; `docs/RegressionChecklist.md` row 61.
 
 **Verification (manual Play Mode):**
 
 - Wiggle the cursor on/off the same face-up deck card rapidly: the card always rises to the same
-  peak above its deck slot, never higher.
+	peak above its deck slot, never higher.
 - Hold the cursor still while other deck cards move across it: no popup restart glitch.
 - Sweep A→B→A quickly: A returns to its deck slot, no climb.
 - Reveal-zone card pop-up unchanged.

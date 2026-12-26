@@ -1,5 +1,8 @@
 # EffectRecorder-Driven Animation System — Implementation Plan
 
+> Status: implemented
+> Evidence: 7dfa65c9 (EffectRecorder-driven two-phase animation pipeline); docs/AnimationSystem.md
+
 ## 1. Overview
 
 ### 1.1 Goal
@@ -12,11 +15,11 @@ Using the user's example:
 - Deck: `Spike_Skeleton` (bottom), `Start_Card`, `Eternal_Ghost`, `Grave_Punch` (top)
 - `Grave_Punch` revealed, triggers `BuryEffect` + `HPAlterEffect`
 - Animation sequence:
-  1. Spike_Skeleton bury animation (parallel if multiple cards)
-  2. Spike_Skeleton attack animation (triggered by `onMeBuried`)
-  3. Eternal_Ghost attack animation (triggered by Spike_Skeleton)
-  4. Grave_Punch attack animation
-  5. Eternal_Ghost attack animation (triggered by Grave_Punch)
+	1. Spike_Skeleton bury animation (parallel if multiple cards)
+	2. Spike_Skeleton attack animation (triggered by `onMeBuried`)
+	3. Eternal_Ghost attack animation (triggered by Spike_Skeleton)
+	4. Grave_Punch attack animation
+	5. Eternal_Ghost attack animation (triggered by Grave_Punch)
 
 ### 1.3 Two-Phase Execution Model
 
@@ -211,12 +214,12 @@ This ensures all animations produced by the same effect instance are played cont
 - In `Awake()`: dynamically create a GameObject with `RecorderAnimationPlayer` component if `me == null`.
 - In `RevealCards()`, Phase 2: replace `StartCoroutine(WaitForAttackAnimationsBeforeNextReveal())` with `StartCoroutine(PlayRecorderAnimationsAndWait())`.
 - New coroutine `PlayRecorderAnimationsAndWait()`:
-  1. Safety wait: `while (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch) yield return null;`
-  2. Close the chain: `EffectChainManager.Me.CloseOpenedChain();`
-  3. Collect root recorders from `closedEffectRecorders` (Transform.parent == EffectChainManager, `animationPlayed == false`).
-  4. If `RecorderAnimationPlayer.me` exists and roots > 0: yield `PlayRecordersCoroutine(roots)`.
-  5. In `try-finally`: mark all recorders in `closedEffectRecorders` as `animationPlayed = true` and call `ResetInputBlock()`.
-  6. Afterward, yield `WaitForAttackAnimationsBeforeNextReveal()` as safety net.
+	1. Safety wait: `while (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch) yield return null;`
+	2. Close the chain: `EffectChainManager.Me.CloseOpenedChain();`
+	3. Collect root recorders from `closedEffectRecorders` (Transform.parent == EffectChainManager, `animationPlayed == false`).
+	4. If `RecorderAnimationPlayer.me` exists and roots > 0: yield `PlayRecordersCoroutine(roots)`.
+	5. In `try-finally`: mark all recorders in `closedEffectRecorders` as `animationPlayed = true` and call `ResetInputBlock()`.
+	6. Afterward, yield `WaitForAttackAnimationsBeforeNextReveal()` as safety net.
 
 ### Phase 2: Effect Intent Capture (Files: 3)
 
@@ -1092,7 +1095,8 @@ Use this snippet to verify that `EffectRecorder`s are building the correct tree 
 // ==========================================
 // Setup (standard Strategy B template)
 // ==========================================
-if (!UnityEditor.EditorApplication.isPlaying){
+if (!UnityEditor.EditorApplication.isPlaying)
+{
     UnityEngine.Debug.Log("[TEST FAIL] Must be in Play Mode");
     return 1;
 }
@@ -1113,7 +1117,8 @@ if (cm.currentGamePhaseRef != null)
     cm.currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Combat;
 
 // Close chains
-if (EffectChainManager.Me != null){
+if (EffectChainManager.Me != null)
+{
     EffectChainManager.Me.CloseOpenedChain();
     EffectChainManager.Me.lastEffectObject = null;
 }
@@ -1121,7 +1126,8 @@ if (EffectChainManager.Me != null){
 // ==========================================
 // Helper: Create card with reflection wiring
 // ==========================================
-System.Func<string, GameObject> CreateTestCard = (System.Func<string, GameObject>)((prefabPath) =>{
+System.Func<string, GameObject> CreateTestCard = (System.Func<string, GameObject>)((prefabPath) =>
+{
     GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
     if (prefab == null) { UnityEngine.Debug.Log("[TEST FAIL] Prefab not found: " + prefabPath); return null; }
     GameObject card = UnityEngine.Object.Instantiate(prefab, cm.playerDeckParent != null ? cm.playerDeckParent.transform : null);
@@ -1143,7 +1149,8 @@ System.Func<string, GameObject> CreateTestCard = (System.Func<string, GameObject
     return card;
 });
 
-System.Action<GameObject> TriggerRevealEffect = (System.Action<GameObject>)((card) =>{
+System.Action<GameObject> TriggerRevealEffect = (System.Action<GameObject>)((card) =>
+{
     cm.revealZone = card;
     System.Reflection.MethodInfo triggerMethod = typeof(CombatManager).GetMethod("TriggerRevealedCardEffect",
         System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);

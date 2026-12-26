@@ -1,5 +1,9 @@
 # Plan: 4.0 Core Pool Prefab Configuration (2026-08-27)
 
+> Status: implemented
+> Evidence: 6259c66d (2026-08-27, 24 core 4.0 prefabs in Assets/Prefabs/Cards/4.0)
+> Note: Static listener-check across all 24 cards and 4x Strategy B Play samples (GRAVE_PUNCH, RIFT_MONSTER, DETERIORATION, SNOWBALL) not recorded.
+
 Goal: configure the 24-card playable core of the 4.0 pool in Unity. Source of truth: Notion
 `4.0 card database` (107 rows) + `docs/4.0_CardDesc_Spec.md`. No code changes required — every
 card in this list maps to existing components.
@@ -23,37 +27,37 @@ Rarity mapping: DB `normal/uncommon/rare` → folder `0/1/2` → `CardScript.rar
 
 - Root GameObject: `CardScript` + N × `GameEventListener`.
 - One child GameObject per effect clause: `CostNEffectContainer` + effect component
-  (`AttackEffect` / `BuryEffect` / `AddTempCard` / `CurseEffect` / `AttackGiverEffect` / …).
+	(`AttackEffect` / `BuryEffect` / `AddTempCard` / `CurseEffect` / `AttackGiverEffect` / …).
 - Listener: `event` = GameEvent SO; `response` → `CostNEffectContainer.InvokeEffectEventVoid`
-  (one listener may invoke several containers — see RIFT_INSECT reveal).
+	(one listener may invoke several containers — see RIFT_INSECT reveal).
 - Container child: `effectEvent` → effect method with serialized args; optional
-  `checkCostEvent` → `CostNEffectContainer.CheckCost_*`.
+	`checkCostEvent` → `CostNEffectContainer.CheckCost_*`.
 - Resolved references:
-  - `OnMeRevealed` SO guid `b9291c6dab76d934a8dfea097c0df6b4`
-    (`Assets/SORefs/GameEvents/REVEAL/OnMeRevealed.asset`)
-  - `OnMeBuried` SO guid `dbdfc6da826817e458050a266ddebda9`
-  - RIFT token prefab guid `e8e562bae93b8c546a9a5d8c51f25855`
-  - default price SO guid `c113456951addca44a8d86642dffd44e`
-  - script guids: CardScript `f47b4b127fc943869d9dbca8f00704e8`, GameEventListener
-    `3cc6290dc6e64dadb7d801d93a3ba7a2`, CostNEffectContainer `a21da06ba55646f29c59d9dbf90834b3`,
-    AttackEffect `9f01314777625ad4bb0bc22828e9728c`, AddTempCard `e8da5b23dfa04f2bb3a8add21531e513`
+	- `OnMeRevealed` SO guid `b9291c6dab76d934a8dfea097c0df6b4`
+		(`Assets/SORefs/GameEvents/REVEAL/OnMeRevealed.asset`)
+	- `OnMeBuried` SO guid `dbdfc6da826817e458050a266ddebda9`
+	- RIFT token prefab guid `e8e562bae93b8c546a9a5d8c51f25855`
+	- default price SO guid `c113456951addca44a8d86642dffd44e`
+	- script guids: CardScript `f47b4b127fc943869d9dbca8f00704e8`, GameEventListener
+		`3cc6290dc6e64dadb7d801d93a3ba7a2`, CostNEffectContainer `a21da06ba55646f29c59d9dbf90834b3`,
+		AttackEffect `9f01314777625ad4bb0bc22828e9728c`, AddTempCard `e8da5b23dfa04f2bb3a8add21531e513`
 - `CardScript` fields: `cardTypeID`, `displayName`, `cardDesc`, `rarity`, `takeUpSpace`,
-  `isStartCard`, `isMinion`, `myTags` (bitmask; 3 = DeathRattle), `printedAttack`,
-  `attackGrowth`, `attackModThisRound`, `extraAttackTimes` (attack xN = extraAttackTimes N−1),
-  `price`, `shopRollWeightMultiplier`.
+	`isStartCard`, `isMinion`, `myTags` (bitmask; 3 = DeathRattle), `printedAttack`,
+	`attackGrowth`, `attackModThisRound`, `extraAttackTimes` (attack xN = extraAttackTimes N−1),
+	`price`, `shopRollWeightMultiplier`.
 - Prefab `cardDesc` follows the in-game style (`揭晓时:…`, `<b>N</b>` numbers); the normalized
-  DB desc is the mechanics source of truth. `displayName` temporarily uses CARD_TYPE_ID until a
-  Chinese naming pass.
+	DB desc is the mechanics source of truth. `displayName` temporarily uses CARD_TYPE_ID until a
+	Chinese naming pass.
 
 ## Sample Card A — ID69 TWIN_STRIKER (攻击x2, ATK 1, normal)
 
 Build: copy `RIFT_INSECT.prefab` as scaffold, delete the `add 1 [rift]` child, then set fields.
 
 - CardScript: cardTypeID `TWIN_STRIKER`, cardDesc `揭晓时:攻击x2`, rarity 0, printedAttack 1,
-  **extraAttackTimes 1** (this is the x2 — `GetAttackTimes() = 1 + extraAttackTimes`).
+	**extraAttackTimes 1** (this is the x2 — `GetAttackTimes() = 1 + extraAttackTimes`).
 - Listener: OnMeRevealed → container.
 - Child `attack`: CostNEffectContainer → `AttackEffect.Attack()` (no args; segments come from
-  the card, not the call).
+	the card, not the call).
 
 ## Sample Card B — ID9 RIFT_INSECT (攻击;生成1信徒, ATK 3, normal)
 
@@ -63,15 +67,15 @@ Same cardTypeID as the 3.0 card, new 4.0 stats: copy the existing `RIFT_INSECT.p
 - printedAttack 1 → **3**.
 - cardDesc → `揭晓时:攻击;生成 <b>1</b> [次元裂缝]` (keep in-game token name until a display pass).
 - Everything else unchanged: OnMeRevealed listener already invokes both containers
-  (`AttackEffect.Attack` + `AddTempCard.AddCardToMe(RIFT, cardCount 1)`).
+	(`AttackEffect.Attack` + `AddTempCard.AddCardToMe(RIFT, cardCount 1)`).
 
 ## Verification
 
 1. After each prefab: run the listener/desc binding check (`.agents/skills/unity-card-listener-check`).
 2. After the two samples: show the user one serialized dump for sign-off before batch work.
 3. After the batch: Play Mode spot-checks (Strategy B, `.agents/skills/unity-card-playmode-test`)
-   on one card per group: GRAVE_PUNCH (bury+deathrattle chain), RIFT_MONSTER (exile cost),
-   DETERIORATION (curse scaling), SNOWBALL (onMeGainedAttack).
+	 on one card per group: GRAVE_PUNCH (bury+deathrattle chain), RIFT_MONSTER (exile cost),
+	 DETERIORATION (curse scaling), SNOWBALL (onMeGainedAttack).
 
 ## The 24-Card Core List
 
@@ -133,7 +137,7 @@ engine decision for the ReviveEffect plan (see ID84 note in the spec).
 ## Execution Order
 
 1. Create folder + sample A (TWIN_STRIKER) + sample B (RIFT_INSECT 4.0) → user sign-off on the
-   serialized dumps.
+	 serialized dumps.
 2. Batch 1 (vanilla/simple): 96, 69(done), 9(done), 47, 30, 10, 79, 87.
 3. Batch 2 (bury group): 34, 56, 17, 37, 33.
 4. Batch 3 (rift group): 8, 29, 63, 31.

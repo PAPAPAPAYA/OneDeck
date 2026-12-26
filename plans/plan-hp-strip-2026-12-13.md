@@ -1,6 +1,9 @@
 # Cross-Page HP Strip — World Topo Sheet as the HP Bar (Implementation Plan)
 
-> **Status**: Implemented across Stages 1–3 (Stage 1 `c717f0cb`, Play-verified 2026-12-13; Stage 2 and Stage 3 cleanup landed; Task 7 parent checkbox reconciled 2026-12-26). The legacy `CombatHPBarPresenter` and `HPBarRoot` canvas bar are deleted.
+> Status: implemented
+> Evidence: c717f0cb (Stage 1 Play-verified), 0d1938ff (Stage 3 cleanup), 80855a74 (boundary overshoot)
+
+> **原状态**: Implemented across Stages 1–3 (Stage 1 `c717f0cb`, Play-verified 2026-12-13; Stage 2 and Stage 3 cleanup landed; Task 7 parent checkbox reconciled 2026-12-26). The legacy `CombatHPBarPresenter` and `HPBarRoot` canvas bar are deleted.
 
 > **For agentic workers:** implement stage by stage; steps use checkbox (`- [ ]`) syntax for tracking. One step-gate report after each STAGE — stop and wait for the user's Play confirmation before the next stage.
 
@@ -85,29 +88,29 @@ Driver bypass (config off / seed / NullVisuals) and tutorial combat: no travel, 
 Delivers the whole choreography with the HP-driven boundary. Ghost / flash / pulse / shake overlays are absent until Stage 2.
 
 - [x] **Task 1: Shader region model** — `Assets/Shaders/ContourLinesBackgroundWorld.shader`
-  - Region test stays `redMask = smoothstep(split - aa, split + aa, y)`; the comment now documents the strip region model and names `HpStripPresenter` as the owner. Lines composite unchanged (still last).
+	- Region test stays `redMask = smoothstep(split - aa, split + aa, y)`; the comment now documents the strip region model and names `HpStripPresenter` as the owner. Lines composite unchanged (still last).
 
 - [x] **Task 2: Pure math + EditMode goldens** — new `Assets/Scripts/UXPrototype/HpStripMath.cs`, `Assets/Scripts/Editor/Tests/HpStripMathTests.cs`
-  - Page bottom/top, `BoundaryY(share)`, `PlayerShare` (NaN when both are 0), `TravelProgress`, `SweepY`, `BoundaryScreenY`, `IsEnemyRegion` (CPU mirror of the shader), `SheetSortingOrder`.
-  - 15 goldens: page edges, share rules, unequal max HP, both sweep directions on screen, pick continuity, overshoot, the rest rule, the selection slot after the sweep, the return rule, sorting order.
+	- Page bottom/top, `BoundaryY(share)`, `PlayerShare` (NaN when both are 0), `TravelProgress`, `SweepY`, `BoundaryScreenY`, `IsEnemyRegion` (CPU mirror of the shader), `SheetSortingOrder`.
+	- 15 goldens: page edges, share rules, unequal max HP, both sweep directions on screen, pick continuity, overshoot, the rest rule, the selection slot after the sweep, the return rule, sorting order.
 
 - [x] **Task 3: Binder** — `Assets/Scripts/UXPrototype/WorldTopoBackground.cs`
-  - `sortingOrder = -2` (+ `VISUAL-FIX(2026-12-13)` block); exposes `Me`, `Ready`, `PageHeight`, `ShopTopY`, `CombatOriginY`, `SplitWorldY`, `SetSplitWorldY`.
-  - Rest split = shop top (was the combat center); `_BgColor` binds to `HpBarPlayerColor`; the stale "depth-testing over the sheet" comment is corrected (Transparent / ZWrite Off: order decides).
+	- `sortingOrder = -2` (+ `VISUAL-FIX(2026-12-13)` block); exposes `Me`, `Ready`, `PageHeight`, `ShopTopY`, `CombatOriginY`, `SplitWorldY`, `SetSplitWorldY`.
+	- Rest split = shop top (was the combat center); `_BgColor` binds to `HpBarPlayerColor`; the stale "depth-testing over the sheet" comment is corrected (Transparent / ZWrite Off: order decides).
 
 - [x] **Task 4: Presenter** — new `Assets/Scripts/UXPrototype/HpStripPresenter.cs` (runtime-created, AfterSceneLoad, `LateUpdate`)
-  - States `Rest` / `Sweeping` / `Boundary`. Travel edges: ToSelection = rest split; ToCombat = sweep that tracks the rig; landing after ToCombat = boundary on the displayed reading; settled shop in `Boundary` = rest.
-  - Combat poll: displayed HP share -> `BoundaryY`, OutBack tween scaled by `CombatAnimationSpeed.SpeedScale`; the first target after a rest state snaps.
+	- States `Rest` / `Sweeping` / `Boundary`. Travel edges: ToSelection = rest split; ToCombat = sweep that tracks the rig; landing after ToCombat = boundary on the displayed reading; settled shop in `Boundary` = rest.
+	- Combat poll: displayed HP share -> `BoundaryY`, OutBack tween scaled by `CombatAnimationSpeed.SpeedScale`; the first target after a rest state snaps.
 
 - [x] **Task 5: Retire the canvas bar in the scene** — `Assets/Scenes/GameScene.unity`
-  - `HPBarRoot` and `HPBarPresenter` set inactive (the only two lines the save changed). They were the only active children of the Global Canvas. The old class file stays until Stage 3.
+	- `HPBarRoot` and `HPBarPresenter` set inactive (the only two lines the save changed). They were the only active children of the Global Canvas. The old class file stays until Stage 3.
 
 - [x] **Task 6: Docs** — `docs/RenderLayering.md` (ladder: strip -2 / Global -1 / cards 0 / phase canvases +1), `docs/PhaseTransition.md` (new "Cross-page HP strip" section, stale compare-bar clauses updated), `docs/RegressionChecklist.md` (row 177; rows 52 / 53 / 142 / 143 annotated).
 
 - [x] **Task 7: Gates**
-  - [x] Offline `dotnet build` (temporary csproj copies): 0 errors, 25 pre-existing warnings, all new symbols present in the DLLs.
-  - [x] Editor compile landed (DLL newer than every source); targeted `run_tests` (`HpStripMathTests`, total 15, 15 passed) and the full EditMode suite: 980 = 979 passed / 0 failed / 1 skipped (+15 against the pre-change count; the skip is the pre-existing `[Ignore]`).
-  - [x] Commit after the user's Play check — Play passed (user, 2026-12-13); committed `c717f0cb` and pushed to `origin/main` the same day.
+	- [x] Offline `dotnet build` (temporary csproj copies): 0 errors, 25 pre-existing warnings, all new symbols present in the DLLs.
+	- [x] Editor compile landed (DLL newer than every source); targeted `run_tests` (`HpStripMathTests`, total 15, 15 passed) and the full EditMode suite: 980 = 979 passed / 0 failed / 1 skipped (+15 against the pre-change count; the skip is the pre-existing `[Ignore]`).
+	- [x] Commit after the user's Play check — Play passed (user, 2026-12-13); committed `c717f0cb` and pushed to `origin/main` the same day.
 
 ## Stage 2 — Effects port (implemented 2026-12-13, after the Stage 1 Play check)
 

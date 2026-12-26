@@ -1,5 +1,9 @@
 # PRD: afterShuffle Event Timing Fix
 
+> Status: implemented
+> Evidence: e1700389 (after-shuffle reveal timing fix)
+> Note: RegressionChecklist row 10 re-test (BOOSTER afterShuffle->Stage after 2026-06-13 sync removal) still pending Play check.
+
 ## 1. Overview
 
 ### 1.1 Background

@@ -1,5 +1,9 @@
 # Recessed Empty Deck Slots (UIKitDemo §06 `.slot` → Unity)
 
+> Status: implemented
+> Evidence: 2858ac0f (recessed empty slots); SlotRecess live recolor later landed in 1941c930
+> Note: Play visual checks (4 items) pending; optional bottom-center label reposition not done.
+
 2026-09-17 · status: **implemented** (prefab edited via `PrefabUtility.LoadPrefabContents`/`SaveAsPrefabAsset`; read-back verified against the plan table; play-mode look verification pending user)
 
 Implementation notes: applied exactly per the change set — face recolored from the live `SlotRecess` ColorSO value (0.141, 0.208, 0.235), edge disabled, 4 strips added (serialized `z: -0.005` confirmed in YAML; read-back display rounds it to -0.01), texts recolored from the live `CardTextSoft` value (0.353, 0.400, 0.412), strips reuse the face's sprite material and the package Square sprite (`com.unity.2d.sprite`, 1×1 u @ PPU 256 — the sprite guid lives in a package, not Assets). `cardImRepresenting` stays null so `ApplyColor`'s placeholder early-return keeps the baked look authoritative.

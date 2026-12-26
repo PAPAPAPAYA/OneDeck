@@ -1,7 +1,11 @@
 # Utility 被动卡与商店出货管线实施计划（v2）
 
+> Status: implemented
+> Evidence: 2e13d24d, 753ec694, fbad597d (utility passive shop pipeline)
+> Note: Later evolutions supersede early parts: mixed pool default on (bffaf8ba), meter cards and upgrade cap (136e88e5). Per-session winrate baseline observation needs Play runs.
+
 日期：2026-08-31（v1）/ 2026-09-01（v2 修订：分板出货、基线成长回归、卡位卡改回购计量条、tag 槽扩族、咒物潮、HP 翻倍）
-状态：**已实施并提交**（核心管线于 2026-09-02 落地：`2e13d24d` 功能卡驻留卡组 + `ShopBoardPipeline` 管线、`753ec694` 从录制敌卡组清理功能卡、`fbad597d` 文档与计划状态；2026-12-26 回填状态行，原误写为「待执行」）。后续功能卡演进（混合池默认开启 `bffaf8ba`、功能卡位 meter 卡、升级位上限 `plans/plan-upgrade-slot-cap-2026-09-30.md` 等）以现行代码与 AGENTS.md 商店章节为准；下文按步骤 gate 等开工指令为历史原文，不再代表当前进度。
+原状态：**已实施并提交**（核心管线于 2026-09-02 落地：`2e13d24d` 功能卡驻留卡组 + `ShopBoardPipeline` 管线、`753ec694` 从录制敌卡组清理功能卡、`fbad597d` 文档与计划状态；2026-12-26 回填状态行，原误写为「待执行」）。后续功能卡演进（混合池默认开启 `bffaf8ba`、功能卡位 meter 卡、升级位上限 `plans/plan-upgrade-slot-cap-2026-09-30.md` 等）以现行代码与 AGENTS.md 商店章节为准；下文按步骤 gate 等开工指令为历史原文，不再代表当前进度。
 上游：2026-08-31～09-01 两轮对话拍板；被动引擎基座 = `plans/plan-4.0-passive-cards-2026-08-29.md`（已实施）。
 
 ## 1. 已拍板决策（含 v2 对 v1 的推翻记录）

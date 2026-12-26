@@ -1,6 +1,9 @@
 # 升级 panel 常驻空槽框(卡组同款)— B 方案
 
-状态:已并入 A 方案并已实施提交（2026-12-26 回填状态行，原误写为「空槽帧是 A 的剩余部分…待开工」）。本方案 2026-12-06 并入 A 方案（`plans/plan-utility-panel-parity-2026-12-06.md` §4），3 列/全尺寸与常驻升级空槽帧（recessed slot frames）已随 `5df95b20`（2026-12-07，parity A close-out）落地（A 方案记录 EditMode 921 = 920 过 / 0 失败 / 1 既有跳过；Play 验证状态以 A 方案头为准）。本文档保留作实现细节参考，所有 "2 列 / 默认 6" 读数均已按 **3 列 / 默认 9** 落地，无需再开工。
+> Status: implemented
+> Evidence: Merged into Option A and landed in 5df95b20 (2026-12-07)
+
+原状态:已并入 A 方案并已实施提交（2026-12-26 回填状态行，原误写为「空槽帧是 A 的剩余部分…待开工」）。本方案 2026-12-06 并入 A 方案（`plans/plan-utility-panel-parity-2026-12-06.md` §4），3 列/全尺寸与常驻升级空槽帧（recessed slot frames）已随 `5df95b20`（2026-12-07，parity A close-out）落地（A 方案记录 EditMode 921 = 920 过 / 0 失败 / 1 既有跳过；Play 验证状态以 A 方案头为准）。本文档保留作实现细节参考，所有 "2 列 / 默认 6" 读数均已按 **3 列 / 默认 9** 落地，无需再开工。
 
 ## 1. 背景与目标
 
@@ -26,9 +29,9 @@
 3. 位置 = `GetUtilityPanelSlotPosition(i) + (0,0,emptySlotZOffset)`;scale = `physCardSize * utilityPanelCardScale`(必须与 panel 卡同乘,卡组帧是全尺寸、此处不同)。
 4. 新方法镜像一对:`SpawnUtilitySlots(fromSlot, count, animate)` + `SpawnAdditionalUtilitySlots()`(补齐 `min(cap, maxSlots) - 已有帧数`)。
 5. 挂点三处:
-   - 进店:`InstantiatePlayerDeckPhysCards` 尾部(utility 卡两段化之后;z 分层保证帧在卡后,spawn 顺序不影响遮挡);
-   - 扩容即时:`UpgradeCapIncreaseEffect.IncreaseUpgradeCapBy` 尾部调 `ShopUXManager.Instance?.SpawnAdditionalUtilitySlots()`(镜像 DeckSizeIncreaseEffect.cs:28);
-   - 入场同步:ShopManager.cs:595 邻域与 `SpawnAdditionalEmptySpaces()` 并排补一行。
+	 - 进店:`InstantiatePlayerDeckPhysCards` 尾部(utility 卡两段化之后;z 分层保证帧在卡后,spawn 顺序不影响遮挡);
+	 - 扩容即时:`UpgradeCapIncreaseEffect.IncreaseUpgradeCapBy` 尾部调 `ShopUXManager.Instance?.SpawnAdditionalUtilitySlots()`(镜像 DeckSizeIncreaseEffect.cs:28);
+	 - 入场同步:ShopManager.cs:595 邻域与 `SpawnAdditionalEmptySpaces()` 并排补一行。
 6. 退出:并入 `ClearSpawnedPlayerCards` 级联(销毁 + 清列表),实施时核对其尾部镜像。
 7. **RefreshLayout :208 一行**:utilityCenters = `SpawnedUtilityCards` + `SpawnedUtilitySlots` 合并 → 面板包住全部帧,常驻达成;0 卡时 = 全帧 → 常驻。
 8. 与 capable-first 排序交互:帧位置由 cap/min-cap 决定(槽 0..N-1),卡排序重排只动卡;已购卡按同序号盖帧(z 分层验证过)。

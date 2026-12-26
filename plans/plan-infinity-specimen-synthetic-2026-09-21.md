@@ -1,7 +1,11 @@
 # Plan: 无限侦测正控标本重建 — 合成活环卡对(2026-09-21)
 
+> Status: implemented
+> Evidence: 0910816c (infinity synthetic specimen suite)
+> Note: 14 expected-red specimens intentionally kept red by user ruling.
+
 日期:2026-09-21
-状态:**已执行完毕(2026-09-21)**。执行记录见 §8。
+原状态:**已执行完毕(2026-09-21)**。执行记录见 §8。
 上游:`plans/plan-revive-loop-mitigation-2026-09-19.md` §10(第二波加闸)、`plans/plan-infinity-detection-2026-09-17.md`(L0/L1 侦测管线,§26 criterion v2)。
 
 ## 1. 问题定义

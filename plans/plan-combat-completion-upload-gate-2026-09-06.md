@@ -1,5 +1,9 @@
 # 计划：上传门禁——完成过一次战斗才上传/记录统计数据
 
+> Status: implemented
+> Evidence: e1bea745, 622b7893 (combat-completion upload gate live on client and server)
+> Note: Section 4 manual networked acceptance not recorded; optional section 2.7 server hardening not done.
+
 日期：2026-09-06
 上游：`plans/plan-async-pvp-client-2026-09-03.md`（§2.3 outbox / §2.4 幽灵牌库 / §2.5 对局报告 / §2.6 单局记录 / §2.7 累计统计快照 / §2.8 卡目录上传）
 需求（用户拍板 2026-09-06）：**所有上传与本地记录的数据都必须来自"完成过至少一次战斗"的玩家**。没打完任何一场战斗就退出的玩家，不产生服务器数据，也不写入本地统计文件。

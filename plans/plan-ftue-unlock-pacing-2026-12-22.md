@@ -1,7 +1,10 @@
 # FTUE 胜率带、固定解锁门控与局外卡包节奏方案
 
+> Status: implemented
+> Evidence: 647bb39f, f627a614 (FTUE unlock pacing; Play walkthrough 43/43 checks)
+
 - 日期：2026-12-22
-- 状态：**已实施（2026-12-26）**：客户端代码、配置资产、本地持久化与埋点均已落地；2026-12-26 补加**每次结算投放上限 `fixedUnlockOfferCap = 3`**（见 §2.1 第 2 条）。验证：EditMode 全量 **1407 总 = 1406 通过 / 0 失败 / 1 既有 skipped**（含 3 个投放上限新测试全过）；Play Mode 行为走查 43/43 通过，`OuterLoopMatrixProbe` **80/80 通过**、`OuterLoopRevealProbe` **22/22 通过**（`OLR-2d` 期望宽度已对齐 `MetaCardParent` 预制体实测面宽 × 缩放比），Result→Shop T1 按钮回调落店与进结算验证通过，G20 投放上限沙盒 Play 11/11 通过（真实 `meta_progress.json` 与 `GameScene.unity` SHA 全程不变）。仅保留人类真实鼠标点击/滚轮/肉眼观察 T1。**例外与保留项**：§2.4 旧存档回填经用户 2026-12-26 拍板**取消不实现**；§4 的 95% 胜率目标受线上幽灵池供给限制（见 §4.5 实测），先看 `meta_pacing_log.jsonl` 实测胜率再校准供给。失败补偿维持仅记录
+- 原状态：**已实施（2026-12-26）**：客户端代码、配置资产、本地持久化与埋点均已落地；2026-12-26 补加**每次结算投放上限 `fixedUnlockOfferCap = 3`**（见 §2.1 第 2 条）。验证：EditMode 全量 **1407 总 = 1406 通过 / 0 失败 / 1 既有 skipped**（含 3 个投放上限新测试全过）；Play Mode 行为走查 43/43 通过，`OuterLoopMatrixProbe` **80/80 通过**、`OuterLoopRevealProbe` **22/22 通过**（`OLR-2d` 期望宽度已对齐 `MetaCardParent` 预制体实测面宽 × 缩放比），Result→Shop T1 按钮回调落店与进结算验证通过，G20 投放上限沙盒 Play 11/11 通过（真实 `meta_progress.json` 与 `GameScene.unity` SHA 全程不变）。仅保留人类真实鼠标点击/滚轮/肉眼观察 T1。**例外与保留项**：§2.4 旧存档回填经用户 2026-12-26 拍板**取消不实现**；§4 的 95% 胜率目标受线上幽灵池供给限制（见 §4.5 实测），先看 `meta_pacing_log.jsonl` 实测胜率再校准供给。失败补偿维持仅记录
 - 取代：`plans/plan-meta-fixed-unlock-cards-2026-12-21.md` 中「固定解锁的数值按 G（累计局数）自动生效，翻牌只记已获得」的口径；其余内容仍有效
 - 相关：`docs/OuterLoop_Design_Of_Record.md`（局外设计基准与决策日志）
 - 范围：账号前 3 局的匹配胜率带、固定解锁的生效时机、定向强化卡包的概率、首局经验与卡包数量
@@ -193,14 +196,14 @@ Elo 偏移只是「向这个分段的候选池要人」，不保证真有对手�
 上线前必须验证并准备供给手段（按顺序）：
 
 1. 埋点看账号局 1~3 的实际单场胜率、局达标率；目标区间为 90%~100%，同时看 r4~6 是否按表单调下降、r7 起回到标准曲线的既有水平。若前 3 局低于 90%，不要直接宣布达标。**已实现埋点**：`Assets/Scripts/Managers/MetaPacingTelemetry.cs` 写 `persistentDataPath/meta_pacing_log.jsonl`（测试可通过 `OverrideDirectoryForTests` 隔离，EditMode 无 override 不写文件）：
-   - `ftue_slate`（每次 `PeekSlate`）：`runNumber`、`battleIndex`、`battleCount`、`playerRating`（有效分，新号为 1000）、`targetOffset`、`targetRating`、`expectedWinRateTarget`、`candidateCount`、`minCandidateEffectiveRating`、`preferWeakest`、`chosenDeckIds`、`chosenEffectiveRatings`、`chosenExpectedWinRates`、`bounties`。
-   - `ftue_battle_result`（每场战斗结算结果上报处，`PhaseManager`）：`runNumber`、`battleIndex`、`outcome`、`bounty`、`targetRating`、`opponentEffectiveRating`、`playerRating`。**注意**：该文件是本机客户端埋点日志，不是服务端聚合报表；看数据需在 Play/灰度设备上读取此 jsonl 做聚合，或后续接入服务端事件接口。
+	 - `ftue_slate`（每次 `PeekSlate`）：`runNumber`、`battleIndex`、`battleCount`、`playerRating`（有效分，新号为 1000）、`targetOffset`、`targetRating`、`expectedWinRateTarget`、`candidateCount`、`minCandidateEffectiveRating`、`preferWeakest`、`chosenDeckIds`、`chosenEffectiveRatings`、`chosenExpectedWinRates`、`bounties`。
+	 - `ftue_battle_result`（每场战斗结算结果上报处，`PhaseManager`）：`runNumber`、`battleIndex`、`outcome`、`bounty`、`targetRating`、`opponentEffectiveRating`、`playerRating`。**注意**：该文件是本机客户端埋点日志，不是服务端聚合报表；看数据需在 Play/灰度设备上读取此 jsonl 做聚合，或后续接入服务端事件接口。
 
-   **2026-12-26 线上供给只读实测（必须先看的数据）**：
-   - 线上库（`i-uf66n1ofpudgn9b6rg7o` `/var/www/onedeck/data/onedeck.db`）共 81 副 `0.2.0` 牌组，其中 **78 副未封禁（`flag=0`）**，3 副 `flag=1`；未封禁牌按 `session_num` 分布为 `0:14, 1:14, 2:12, 3:12, 4:10, 5:9, 6:8, 7:2`（band 8~9 为 0 副）。
-   - **所有 band 的 `uploader_mmr` 最小值都是 1048，最高 1106，平均约 1078~1082**。也就是说服务器上根本不存在接近目标分 `1000 - 512 = 488` 的幽灵。
-   - 用 `3a` 最弱策略实测选人（`playerRating=1000`、`depthStepPerBand=40`、选到 band 0 最低分 1048 的幽灵）算 `EffectiveRating` 与 Elo 期望胜率：首场 `1048` → **43.1%**，第 2 场 `1008` → **49.9%**，第 3 场 `968` → **54.6%**，第 4 场 `928` → **60.2%**（均未考虑非 FTUE 对手曲线下滑前的 r4+）。
-   - EditMode 侧已用 `OpponentFtuePacingTests`（`SelectSlate_FtueWeakest_*`、`PeekSlate_RunNumber0_StaysLegacy_WhileRun1WidensBandAndHandlesZeroPlayerRating` 等 11 项）证明算法本身按设计选到池内最弱者（例如合成池最低有效分 120 时选出的 Elo 期望胜率为 99.37%）；Play 走查也验证了 `PeekSlate` 在最弱供给合成池上确实挑出最小 `EffectiveRating`。**结论：约束不在算法，而在候选池最低 MMR 地板。**
+	 **2026-12-26 线上供给只读实测（必须先看的数据）**：
+	 - 线上库（`i-uf66n1ofpudgn9b6rg7o` `/var/www/onedeck/data/onedeck.db`）共 81 副 `0.2.0` 牌组，其中 **78 副未封禁（`flag=0`）**，3 副 `flag=1`；未封禁牌按 `session_num` 分布为 `0:14, 1:14, 2:12, 3:12, 4:10, 5:9, 6:8, 7:2`（band 8~9 为 0 副）。
+	 - **所有 band 的 `uploader_mmr` 最小值都是 1048，最高 1106，平均约 1078~1082**。也就是说服务器上根本不存在接近目标分 `1000 - 512 = 488` 的幽灵。
+	 - 用 `3a` 最弱策略实测选人（`playerRating=1000`、`depthStepPerBand=40`、选到 band 0 最低分 1048 的幽灵）算 `EffectiveRating` 与 Elo 期望胜率：首场 `1048` → **43.1%**，第 2 场 `1008` → **49.9%**，第 3 场 `968` → **54.6%**，第 4 场 `928` → **60.2%**（均未考虑非 FTUE 对手曲线下滑前的 r4+）。
+	 - EditMode 侧已用 `OpponentFtuePacingTests`（`SelectSlate_FtueWeakest_*`、`PeekSlate_RunNumber0_StaysLegacy_WhileRun1WidensBandAndHandlesZeroPlayerRating` 等 11 项）证明算法本身按设计选到池内最弱者（例如合成池最低有效分 120 时选出的 Elo 期望胜率为 99.37%）；Play 走查也验证了 `PeekSlate` 在最弱供给合成池上确实挑出最小 `EffectiveRating`。**结论：约束不在算法，而在候选池最低 MMR 地板。**
 2. 优先检查候选池：FTUE 期间是否真的能选到 −512 附近的对手。可选供给杠杆：新号专用弱幽灵 / 官方基线牌组池；放宽候选带宽；FTUE 期间直接选最弱候选（配合防守胜率记录作次级排序）；或由服务端对 FTUE 账号开放专用池。任何硬保底或暗改结算都不在首选。
 3. 先小流量灰度再全量；若实际胜率偏高（>100% 不可能，但可能对手过弱）或波动过大，用 `ftueStartOffset` 在 90%~100% 对应偏移之间校准；退坡宽度 `ftueRampRuns` 可单独调。
 4. 失败补偿：见 §7，本期不启用。
@@ -265,8 +268,8 @@ Elo 偏移只是「向这个分段的候选池要人」，不保证真有对手�
 ## 9. 待确认 / 待验证（2026-12-26 更新）
 
 1. **【开放，需用户拍板供给方向】FTUE 前 3 局能否达到 90%~100% 实际胜率**：算法与埋点已上线，但线上候选池最低 `uploader_mmr` 为 1048（目标分 488），纯 Elo 期望胜率只有 43%~60%（§4.5 实测数据）。下一步选项：
-   - a) 先跑一批真实对局，用 `meta_pacing_log.jsonl` 看 1048~1080 分段幽灵的**实际战斗胜率**（Elo 期望只反映玩家历史匹配分，不等价于新手牌组的实际战力）是否已够高；
-   - b) 若实际胜率不足，再补供给杠杆：向卡池注入官方弱基线幽灵牌组（低分 `uploader_mmr`）、放宽 `/api/match/candidates` 候选抽取对低分的偏向，或由服务端对 FTUE 账号开放专用低分池。在此之前**不对外宣称「FTUE 90~100% 已达成」**。
+	 - a) 先跑一批真实对局，用 `meta_pacing_log.jsonl` 看 1048~1080 分段幽灵的**实际战斗胜率**（Elo 期望只反映玩家历史匹配分，不等价于新手牌组的实际战力）是否已够高；
+	 - b) 若实际胜率不足，再补供给杠杆：向卡池注入官方弱基线幽灵牌组（低分 `uploader_mmr`）、放宽 `/api/match/candidates` 候选抽取对低分的偏向，或由服务端对 FTUE 账号开放专用低分池。在此之前**不对外宣称「FTUE 90~100% 已达成」**。
 2. ~~`gradeOverflow` 取 1.0 还是 1.25~~：**已定 1.0 并实施**（用户拍板 3b）。单局卡包上限 / 更紧的「4-0 最多 2 包」门槛变体：**不采用**（用户拍板 3c）。
 3. ~~旧存档是否回填~~：**已取消回填**（用户拍板 2），靠未领取 `Due(G)` 卡在下一次结算补领。
 4. 失败补偿：维持 §7 仅记录，不实施。

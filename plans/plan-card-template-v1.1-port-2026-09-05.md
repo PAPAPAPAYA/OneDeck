@@ -1,5 +1,9 @@
 # Card Template v1.1 Port (UIKitDemo §03 → Unity)
 
+> Status: implemented
+> Evidence: 0654f88b, 6cd28e70, 36b3f62b (card face v1.1 template port)
+> Note: Template v1.1 scope complete; long-press shop buy/sell superseded by world price buttons; CardStatusEffect row intentionally hidden.
+
 2026-09-05 · status: **done** (template level; play-mode verification pending user request)
 
 Port of the card-face layout from `docs/demo/UIKitDemo.html` section 03 (card template v1.1, 2026-08-18) into the single runtime card template `Assets/Prefabs/UXPrototype/PhysicalCardParent.prefab` (used by both shop and combat via `CombatUXManager`/`ShopUXManager.physicalCardPrefab`).

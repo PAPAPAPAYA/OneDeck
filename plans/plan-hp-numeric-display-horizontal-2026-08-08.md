@@ -1,7 +1,11 @@
 # HP Numeric Display (Horizontal) — Implementation Plan
 
+> Status: implemented
+> Evidence: 44a6d363 (HPNumericDisplayHorizontal)
+> Note: Old vertical PlayerHPDisplay/EnemyHPDisplay GameObjects still exist in GameScene deactivated (cleanup not done).
+
 Date: 2026-08-08
-Status: Implemented (2026-08-08)
+原状态: Implemented (2026-08-08)
 Related: `plans/plan-hp-numeric-display-2026-07-19.md` (vertical version this is derived from)
 
 ## 1. Overview

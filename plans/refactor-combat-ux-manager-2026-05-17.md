@@ -1,6 +1,10 @@
 # CombatUXManager 重构计划
 
-> 状态：阶段1 已完成（2026-05-17）  
+> Status: archived
+> Evidence: Stage 1 zero-risk extractions landed 2026-05-17
+> Archived: 2026-12-26 — Stages 2/3 (five-subsystem split, log noise reduction) taken over by plan-manager-split-combatmanager-rap-cux-2026-09-16.md.
+
+> 原状态：阶段1 已完成（2026-05-17）  
 > 目标：将 1968 行的上帝类拆分为职责清晰的子系统
 
 ---
@@ -33,18 +37,18 @@
 ### 2.1 已完成改动
 
 - [x] **CardMoveConfig / CardMoveType 独立文件**
-  - 新建 `Assets/Scripts/UXPrototype/CardMoveConfig.cs`
-  - 从 CombatUXManager 顶部提取 85 行
+	- 新建 `Assets/Scripts/UXPrototype/CardMoveConfig.cs`
+	- 从 CombatUXManager 顶部提取 85 行
 
 - [x] **提取 DeckPositionCalculator 纯静态类**
-  - 新建 `Assets/Scripts/UXPrototype/DeckPositionCalculator.cs`
-  - 核心位置计算公式抽离，CombatUXManager 保留薄包装
+	- 新建 `Assets/Scripts/UXPrototype/DeckPositionCalculator.cs`
+	- 核心位置计算公式抽离，CombatUXManager 保留薄包装
 
 - [x] **减少字典重建（缓存短路）**
-  - 新增 `_cardScriptCacheDirty` 字段
-  - `BuildCardScriptToPhysicalDictionary()` 缓存有效时直接 return
-  - `GetPhysicalCardFromLogicalCard()` 增加自动重建安全网
-  - 在 7 个内部修改点调用 `InvalidateCardScriptCache()`
+	- 新增 `_cardScriptCacheDirty` 字段
+	- `BuildCardScriptToPhysicalDictionary()` 缓存有效时直接 return
+	- `GetPhysicalCardFromLogicalCard()` 增加自动重建安全网
+	- 在 7 个内部修改点调用 `InvalidateCardScriptCache()`
 
 ### 2.2 阶段1 成果
 

@@ -1,7 +1,11 @@
 # Plan: 重掷按钮 Prefab 化 — 样式权威移交 prefab (2026-09-29)
 
+> Status: implemented
+> Evidence: 4b69ac76 (shop reroll button prefab)
+> Note: Section 4.3 Play matrix pending user; optional section 6 binding centralization not done.
+
 - **Date**: 2026-09-29
-- **Status**: IMPLEMENTED 2026-09-29（Unity MCP 路线，本会话实施；烘焙基准 = 场景 panels 现值 1.75/0.52/4 + fontBold=True；EditMode 664/663/1 = 基线零漂移；§4.3 Play 目测矩阵待用户）
+- **原状态**: IMPLEMENTED 2026-09-29（Unity MCP 路线，本会话实施；烘焙基准 = 场景 panels 现值 1.75/0.52/4 + fontBold=True；EditMode 664/663/1 = 基线零漂移；§4.3 Play 目测矩阵待用户）
 - **Request (user, 2026-09-29)**: 重掷按钮想像 ShopChrome 顶栏一样 prefab 化，主要为了能配置样式（颜色 / 字体资产 / 字号 / 加粗 / 按压手感）。拍板：**尺寸权威 = prefab**（PanelsTuning 不再覆写实例尺寸）。
 - **Reads**: `plans/plan-shop-hud-prefab-widgets-2026-09-23.md`（Tpl_WorldButton / PaletteTint / 变体机制 / SyncColliderToFace §3.5）, `plans/plan-shop-sectionpanels-live-tuning-2026-09-22.md`（PanelsTuning 14 参数与 Play 调参）, `plans/plan-shop-price-button-prefab-2026-09-29.md`（姊妹计划，共享 `_faceColor` 捕获修复）, `plans/plan-shop-price-text-style-centralization-2026-09-29.md`
 

@@ -1,10 +1,13 @@
 # Settle Mode — Fly-Away Targets the ❚❚ Options Button's Live Position (Fix Plan)
 
+> Status: implemented
+> Evidence: d6d68c69 (settle fly to Options button; Play verified 2026-12-17)
+
 > **Implementation status (2026-12-16; Play verified 2026-12-17):** code, tests and checklist row landed after the user's explicit 「修改代码」; the agent Play verification ran after the follow-up 「用playmode测试skill测试一下」. Compile verified (assembly DLL newer than sources); EditMode `SettleFlyTargetTests` 5/5 + `ShopSettleModeTests` 24/24; full suite 1140 = 1139 passed / 0 failed / 1 pre-existing skip. Play probes passed 39/39 checks (two forward paths, details below); the temporary `[SettleFly]` log was removed afterwards and the filtered EditMode run stayed green 29/29.
 
 **Goal:** `ShopSettleMode.FlySpreadAway` flies the flipped spread to the ❚❚ options button's live position, closing the "live position" clause of `plans/plan-outer-loop-uiux-2026-12-04.md` (§S1 reveal flow, L168 + L611) that the settle pages never actually implemented. Amends the "`FlySpreadAway` unchanged" note in `plans/plan-settle-mode-left-column-2026-12-14.md` §RevealClaimed — that clause is what carried the corner approximation across the port.
 
-**Status:** implemented 2026-12-16, agent Play verified 2026-12-17 (see implementation status above). Plan written 2026-12-16 after the user asked whether the fly-to-option logic was missing; flow audit found the flight chain complete but the target approximated. Real OS cursor/raycast, real run-end landing and manual screenshot judgement remain optional manual T1 checks.
+**原状态:** implemented 2026-12-16, agent Play verified 2026-12-17 (see implementation status above). Plan written 2026-12-16 after the user asked whether the fly-to-option logic was missing; flow audit found the flight chain complete but the target approximated. Real OS cursor/raycast, real run-end landing and manual screenshot judgement remain optional manual T1 checks.
 
 **User ruling (2026-12-16):** the flight target stays the top-right ❚❚ Options button, not the borrowed top-left forward button.
 

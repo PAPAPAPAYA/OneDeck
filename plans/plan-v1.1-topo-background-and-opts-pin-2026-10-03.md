@@ -1,5 +1,9 @@
 # v1.1 World Topo Background + OptionsButton Always-Pin Implementation Plan
 
+> Status: implemented
+> Evidence: Tasks 1-5 executed and ticked (eae78699, 7fb34c35); in-combat Options button routes to PauseMenu.EnsureCreated().Open() with GamePause gating
+> Note: Task 6 user Play matrix (1-8) unchecked; combat->shop return fly-cards left on v1.1 backlog.
+
 > **For agentic workers:** implement task-by-task in order; steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Port the demo's v1.1 world topo background (ONE sheet spanning both pages + PAD headroom, red band = enemy HP display area) so the OutBack overshoot past either page edge reveals more background instead of a void (2026-10-03 user report: the compare bar's enemy half detached from the screen top at the overshoot peak). Give the ❚❚ OptionsButton its v1.1 resolution per the user ruling: it never flies and never moves — the shop viewport corner serves combat as-is, with the same pressable feel.

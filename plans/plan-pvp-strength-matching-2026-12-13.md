@@ -1,7 +1,11 @@
 # Plan: PvP Strength Matching - Hidden MMR, Select-Page Slate, In-Run Ramp
 
+> Status: implemented
+> Evidence: 136409e6 (S0-S3 implemented, Play-verified 3/3, backend deployed 2026-12-13)
+> Note: Client build release and post-ship production strength calibration pending.
+
 Date: 2026-12-13
-Status: **S0-S3 implemented + Play-verified + deployed 2026-12-13; client release + post-ship calibration pending.**
+原状态: **S0-S3 implemented + Play-verified + deployed 2026-12-13; client release + post-ship calibration pending.**
 Step-gated S0-S3: implement one step, report, wait for the next explicit 「修改代码」.
 S0 landed: prefetch depth `0..(battleCount-1)`, 3 candidates per band, test
 `OpponentDeckCacheTests.OnRunStarted_TakesPrefetchDepthFromRunTier`.

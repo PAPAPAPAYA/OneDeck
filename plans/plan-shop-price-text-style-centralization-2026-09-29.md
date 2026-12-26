@@ -1,7 +1,10 @@
 # Plan: 价签文字样式集中化 (2026-09-29)
 
+> Status: archived
+> Archived: 2026-12-26 — Superseded by PriceButton.prefab Label port (9de62937); mis-targeted AttackPrint fontSize 5 already reverted to 20.3 in be00bb67.
+
 - **Date**: 2026-09-29（20:45 事实修正改写；20:50 场景实例删除更新；20:55 样式拍板并落地）
-- **Status**: **IMPLEMENTED（样式已烘，2026-09-29）** — Bold + 字号 5 已写入 `PhysicalCardParent.prefab`（20.3 → 5，Bold 原已满足）；§4 验证门**转用户侧**（本会话无 Unity MCP，EditMode 基线须编辑器侧跑；Play 目测本就用户）
+- **原状态**: **IMPLEMENTED（样式已烘，2026-09-29）** — Bold + 字号 5 已写入 `PhysicalCardParent.prefab`（20.3 → 5，Bold 原已满足）；§4 验证门**转用户侧**（本会话无 Unity MCP，EditMode 基线须编辑器侧跑；Play 目测本就用户）
 - **Correction (2026-09-29, 修正初版错误事实)**: 初版 §2 声称「print 逐张序列化在 130+ 张卡 prefab、无共享基底、改字号需动 130+ 张」——**核验有误，全部反转**：4.0 池 116 张卡 prefab 无一含 TMP 样式数据；价签 print 只序列化在 2 颗共享壳模板上，运行时全池共用。初版路线 A「批量烘 130+ prefab」随之作废，改写为「编辑模板 + 清理场景覆盖」。修正经过：价签按钮 prefab 化评审 → 用户追问「为何 130+ 张卡不能共享基底」→ 逐张核验发现现状已是共享基底。
 - **Update (2026-09-29 20:46)**: 用户已删除 GameScene 中唯一的 `PhysicalCardParent` 场景实例——5 条 print override 随之消失。已核验：`m_SourcePrefab`（PhysicalCardParent guid）在 GameScene 命中 0、print fileID（133791163835700354）命中 0；`physicalCardPrefab` 管理器引用不受影响、符合预期。§3 第 3 步完成，§5.3 关闭。
 - **Update (2026-09-29 20:49, 拍板 + 落地)**: 用户拍板——**minion 模板不用管**（§5.2 关闭）；**目标样式 = Bold + 字号 5**。层级核验结论：价签 print 是 `PhysicalCardParent` 变体的**新增物体**（基底 `PhysicalCard.prefab` 无 `cardPricePrint`，其 3 个 TMP 是 name/desc 等其它文字），编辑面无歧义。已写入 `PhysicalCardParent.prefab`（:1001-1002，`m_fontSize` / `m_fontSizeBase` 20.3 → 5；`m_fontStyle: 1` Bold 原值保留）。量级提示：print localScale 0.2 不变 → 价签线性尺寸约为原 1/4；`ResizePriceButtonFace` 按 textBounds 自适应，按钮面自动跟随缩小。
@@ -23,8 +26,8 @@ Non-goals:
 ## 2. Current state (verified facts, 2026-09-29 晚复核)
 
 1. **卡 = 数据片段，壳 = 共享模板**（运行时装配，共享基底已是现状）：
-   - 4.0 池 116 张卡 prefab 全部不含 TMP 文字样式：全池 `m_fontSizeBase` 命中 0；抽查 `Assets/Prefabs/Cards/4.0/0_Common/CURSE_REVIVER.prefab` = 311 行、0 个 PrefabInstance 块、无 TMP 组件——纯效果/数据片段（CardScript + GameEventListener/Effect + attack）。
-   - 价签 print（`CardPhysObjScript.cardPricePrint`，CardPhysObjScript.cs:35，public TextMeshPro）**只序列化在 UX 壳模板上**：全 `Assets/Prefabs` 范围 `cardPricePrint` 仅 4 处——`PhysicalCardParent`（实挂，fileID 133791163835700354，**变体新增物体**）、`MinionPhysicalCardParent`（实挂，用户拍板弃管）、`StartCardParent` / `EmptyCardSpace`（`fileID: 0` 空引用）。
+	 - 4.0 池 116 张卡 prefab 全部不含 TMP 文字样式：全池 `m_fontSizeBase` 命中 0；抽查 `Assets/Prefabs/Cards/4.0/0_Common/CURSE_REVIVER.prefab` = 311 行、0 个 PrefabInstance 块、无 TMP 组件——纯效果/数据片段（CardScript + GameEventListener/Effect + attack）。
+	 - 价签 print（`CardPhysObjScript.cardPricePrint`，CardPhysObjScript.cs:35，public TextMeshPro）**只序列化在 UX 壳模板上**：全 `Assets/Prefabs` 范围 `cardPricePrint` 仅 4 处——`PhysicalCardParent`（实挂，fileID 133791163835700354，**变体新增物体**）、`MinionPhysicalCardParent`（实挂，用户拍板弃管）、`StartCardParent` / `EmptyCardSpace`（`fileID: 0` 空引用）。
 2. **壳模板 = 全池卡的物理实例来源**：`GameScene.unity` 中 ShopUXManager / CombatUXManager 的 `physicalCardPrefab` 均指向 `PhysicalCardParent`；`ShopUXManager.cs:183` / `:663` 每卡 `Instantiate` 壳 + 嫁接卡数据。3.0 no cost 现行池与 `_DEPRECATED` 池的卡同样走该壳 → **模板编辑对所有池天然生效**（初版「3.0/_DEPRECATED 是否同批处理」的拍板问题自动消解）。
 3. **模板是变体链**：`PhysicalCardParent` 是 `PhysicalCard.prefab`（guid 142b009c…）的变体；价签 print 为变体新增物体（基底无 print），样式烘在 `PhysicalCardParent.prefab` 本体——2026-09-29 落地值：字号 **5** + `m_fontStyle: 1`（Bold 合成加粗，穿 CJK fallback 零资产）。
 4. **场景实例覆盖坑（已解决 2026-09-29 20:46）**：原 `GameScene.unity` 唯一一颗 `PhysicalCardParent` 场景实例对价签 TMP 挂 5 条 override——09-28 chip「实例 override 盖住变体值」同款。**用户已删除该实例，override 一并清除**（核验：guid 与 print fileID 在场景中均 0 命中）。此类坑的防范仍保留在 §3.4 防漂移约定。

@@ -1,5 +1,9 @@
 # PRD: Card Life System (Reveals per Round)
 
+> Status: in_progress
+> Evidence: 78ef4772: engine R1-R13 in CardScript/CombatManager (placement seam, round-start reset) and docs/GameRules.md R1-R13 updated
+> Note: Section 8.5 card-face life pips and shop lifeMax display NOT implemented (0 life refs in CardPhysObjScript.cs); section 8.7 no prefab has lifeMax > 0 (first 5-8 card assignment and section 6 playtest not done); section 8.8 dedicated life-0 diff regression test not present (lifeMax appears only in rig parity/infinity tests).
+
 ## 1. Overview
 
 ### 1.1 Background
@@ -8,14 +12,14 @@ Design discussion (2026-08-07, Obsidian vault + Notion card DB as source of trut
 frustration sources in the current rules:
 
 1. **Targeting randomness** - bury/stage/power targets are picked uniformly at random from a shuffled
-   pool (`UtilityFuncManagerScript.ShuffleList`), so combo chains (bury -> deathrattle, stage from
-   grave, power on the right card) fire at coin-flip probability. Player intent cannot be expressed.
-   This axis is addressed separately by per-effect targeting predicates (the give-power "filter to
-   damage dealers" option already shipped this pattern). **Not part of this PRD.**
+	 pool (`UtilityFuncManagerScript.ShuffleList`), so combo chains (bury -> deathrattle, stage from
+	 grave, power on the right card) fire at coin-flip probability. Player intent cannot be expressed.
+	 This axis is addressed separately by per-effect targeting predicates (the give-power "filter to
+	 damage dealers" option already shipped this pattern). **Not part of this PRD.**
 2. **Binary reveal economics** - with `StartCardPlacement.AlwaysBottom` the count axis is already
-   deterministic (every card reveals exactly once per round). But burying an enemy card is an all-or-
-   nothing 0/1 event: the target either reveals this round or it does not. When both sides bury,
-   the outcome is a coin flip over whose cards reveal.
+	 deterministic (every card reveals exactly once per round). But burying an enemy card is an all-or-
+	 nothing 0/1 event: the target either reveals this round or it does not. When both sides bury,
+	 the outcome is a coin flip over whose cards reveal.
 
 This PRD introduces an opt-in **life** stat: "how many times this card may be revealed per round".
 When a life > 0 card would enter the grave (below the Start Card), it consumes 1 life and instead
@@ -33,29 +37,29 @@ apply identically to player and enemy cards.
 ### 1.2 Goal
 
 - Add an opt-in per-card `life` stat = deterministic reveal count per round (baseline for life 0
-  cards unchanged: exactly one reveal per round).
+	cards unchanged: exactly one reveal per round).
 - Turn enemy-bury from a 0/1 binary into a degree for life > 0 cards: burying an enemy creature
-  reduces its remaining reveals instead of deleting it from the round.
+	reduces its remaining reveals instead of deleting it from the round.
 - Keep the change rollback-safe: all existing cards default to life 0, which reproduces current
-  behavior exactly.
+	behavior exactly.
 - Provide the setup slot (queue tail) that future positional targeting predicates will consume.
 
 ### 1.3 Design Rationale
 
 - **Bounce to queue tail, not random**: determinism is the point. The tail slot is unique (no
-  tie-breaking), visible on the cascade layout, and preserves the "every card reveals at most once
-  per position" pacing. Extra triggers cluster at the round end (the "parade"), which is accepted
-  consciously as the round's payoff arc (see Risks).
+	tie-breaking), visible on the cascade layout, and preserves the "every card reveals at most once
+	per position" pacing. Extra triggers cluster at the round end (the "parade"), which is accepted
+	consciously as the round's payoff arc (see Risks).
 - **Life resets every round** (ruling): prevents snowballing (attrition never carries over) and
-  keeps each round a fresh game. A persistent life would activate permanent-removal/revive design
-  space and is explicitly out of scope.
+	keeps each round a fresh game. A persistent life would activate permanent-removal/revive design
+	space and is explicitly out of scope.
 - **Default life 0 for all existing cards** (ruling): zero behavior change until values are assigned
-  during balance iteration; every commit stays reversible.
+	during balance iteration; every commit stays reversible.
 - **Rest still consumes life and still bounces** (ruling): one rule, no exceptions - "every grave
-  entry consumes 1 life". Rest only skips the trigger.
+	entry consumes 1 life". Rest only skips the trigger.
 - **Fatigue keeps counting total reveals** (ruling): life cards accelerate fatigue. This is an
-  accepted balance lever (high-life decks trade round length for fatigue pressure), documented in
-  GameRules.md, no code change to the fatigue counters.
+	accepted balance lever (high-life decks trade round length for fatigue pressure), documented in
+	GameRules.md, no code change to the fatigue counters.
 - **Symmetry**: async PVP means rules must be expressible identically for both sides.
 
 ---
@@ -66,12 +70,12 @@ apply identically to player and enemy cards.
 
 - `CardScript`: add `lifeMax` (serialized config, default 0) and `currentLife` (runtime).
 - Bounce rule applied at the two canonical grave placements:
-  - `CombatManager.PutRevealedCardToBottom()` (`Assets/Scripts/Managers/CombatManager.cs:905`).
-  - `BuryEffect` placement (`Assets/Scripts/Effects/BuryEffect.cs:335`, `Insert(0, targetCard)`),
-    and any other effect that places cards into the grave (ToBottom/ToIndex targeting the grave
-    region - via the shared placement seam).
+	- `CombatManager.PutRevealedCardToBottom()` (`Assets/Scripts/Managers/CombatManager.cs:905`).
+	- `BuryEffect` placement (`Assets/Scripts/Effects/BuryEffect.cs:335`, `Insert(0, targetCard)`),
+		and any other effect that places cards into the grave (ToBottom/ToIndex targeting the grave
+		region - via the shared placement seam).
 - Life reset at round start (in the round-start path, alongside `beforeRoundStart` at
-  `CombatManager.cs:309` / after the shuffle animation completes).
+	`CombatManager.cs:309` / after the shuffle animation completes).
 - Card face UI: life pips showing `currentLife` (face-up cards only, same rule as power display).
 - Shop card view: show `lifeMax`.
 - `docs/GameRules.md`: document the life rules (R1-R13 below) and the fatigue lever.
@@ -80,11 +84,11 @@ apply identically to player and enemy cards.
 ### 2.2 Out of Scope
 
 - **Per-card life values** - all cards default 0; values are assigned during balance iteration
-  (expected: most cards 0-1, a few 2, cap 3; curses and rift tokens stay 0, see R6).
+	(expected: most cards 0-1, a few 2, cap 3; curses and rift tokens stay 0, see R6).
 - **Targeting predicates** (tag filter, queue-tail burial, power-based picks, scry) - separate
-  feature; the give-power filter option is the existing pattern.
+	feature; the give-power filter option is the existing pattern.
 - **Recorded enemy deck revalidation** - enemy decks are test/fallback only (async PVP is the
-  target); the symmetric rule set means no special-casing is needed, just per-card values later.
+	target); the symmetric rule set means no special-casing is needed, just per-card values later.
 - **Fatigue threshold re-tuning** - fatigue semantics unchanged by design (R11).
 - **Shop pricing of life** - balance iteration.
 - **Monte Carlo / simulation work** - deferred until values exist.
@@ -95,39 +99,39 @@ apply identically to player and enemy cards.
 ## 3. Game Rules
 
 - **R1 (Life stat)**: Every card has `lifeMax` (configured, >= 0, default 0; design range 0-3) and
-  `currentLife` (runtime). `lifeMax` is part of the card's serialized configuration; `currentLife`
-  is reset to `lifeMax` at the start of every round (R4).
+	`currentLife` (runtime). `lifeMax` is part of the card's serialized configuration; `currentLife`
+	is reset to `lifeMax` at the start of every round (R4).
 - **R2 (Bounce rule)**: Whenever a card with `currentLife > 0` would be placed into the grave
-  (destination index 0 region, below the Start Card): decrement `currentLife` by 1 and place the
-  card at the queue tail instead - the slot immediately above the Start Card
-  (`startCardIndex + 1`). The card will be revealed again this round.
+	(destination index 0 region, below the Start Card): decrement `currentLife` by 1 and place the
+	card at the queue tail instead - the slot immediately above the Start Card
+	(`startCardIndex + 1`). The card will be revealed again this round.
 - **R3 (Life 0)**: A card with `currentLife == 0` (or `lifeMax == 0`) is placed into the grave
-  normally. Current behavior is unchanged.
+	normally. Current behavior is unchanged.
 - **R4 (Reset)**: At round start (Start Card shuffle completes / before the round's first reveal),
-  every card in `combinedDeckZone` has `currentLife = lifeMax`. Neutral/Start Card: `lifeMax` fixed
-  at 0.
+	every card in `combinedDeckZone` has `currentLife = lifeMax`. Neutral/Start Card: `lifeMax` fixed
+	at 0.
 - **R5 (Rest)**: Rest skips the card's trigger but **does not** skip life consumption or the
-  bounce. The card still consumes 1 life and bounces to the queue tail.
+	bounce. The card still consumes 1 life and bounces to the queue tail.
 - **R6 (Curses and tokens)**: Curse cards (`[curse]`, e.g. JU_ON) and rift tokens (`[次元裂缝]`)
-  are hard-coded to `lifeMax = 0` unless an explicit exception is approved. This is a rules
-  decision, not a balance decision (a creature curse would multiply enemy curse-stuffing by its
-  life).
+	are hard-coded to `lifeMax = 0` unless an explicit exception is approved. This is a rules
+	decision, not a balance decision (a creature curse would multiply enemy curse-stuffing by its
+	life).
 - **R7 (Symmetric)**: The rules apply identically to both sides. Enemy cards use the same fields
-  and the same code path.
+	and the same code path.
 - **R8 (Neutral)**: The Start Card is neutral (`isStartCard`), never consumes life, never bounces.
 - **R9 (Stage)**: Staging a card from the grave gives it one extra reveal but does **not** restore
-  life. When the staged card returns, the normal rule applies (R2/R3).
+	life. When the staged card returns, the normal rule applies (R2/R3).
 - **R10 (Exile)**: Exile removes the card from the game; no life interaction. Exile remains the
-  only hard removal (its relative value rises as life values spread - tracked in balance).
+	only hard removal (its relative value rises as life values spread - tracked in balance).
 - **R11 (Fatigue)**: `totalCardsRevealed` counts every reveal, including bounce re-reveals. Life
-  cards therefore accelerate fatigue - an accepted lever, not a bug.
+	cards therefore accelerate fatigue - an accepted lever, not a bug.
 - **R12 (Delay exception)**: Delay moves a card one slot toward index 0 and does **not** trigger
-  the bounce, even if the shift crosses below the Start Card. A delayed life > 0 card may sit in
-  the grave for the rest of the round without consuming life. (Delay is a position shift, not a
-  grave placement; this exception preserves Delay's existing function.)
+	the bounce, even if the shift crosses below the Start Card. A delayed life > 0 card may sit in
+	the grave for the rest of the round without consuming life. (Delay is a position shift, not a
+	grave placement; this exception preserves Delay's existing function.)
 - **R13 (Shuffle window)**: Bounces do not occur during the end-of-round shuffle resolution (Start
-  Card revealed). Cards placed into the grave in that window stay there; life reset (R4) follows
-  immediately.
+	Card revealed). Cards placed into the grave in that window stay there; life reset (R4) follows
+	immediately.
 
 ---
 
@@ -159,21 +163,21 @@ int ResolveGravePlacement(CardScript card, List<GameObject> combinedDeck)
 
 Callers:
 - `CombatManager.PutRevealedCardToBottom()` - replace `combinedDeckZone.Insert(0, cardToBottom)`
-  with the seam result; visuals call `MoveCardToIndex` instead of `MoveRevealedCardToBottom` when
-  the destination is the queue tail (see 4.6).
+	with the seam result; visuals call `MoveCardToIndex` instead of `MoveRevealedCardToBottom` when
+	the destination is the queue tail (see 4.6).
 - `BuryEffect` (line 335 `_combinedDeck.Insert(0, targetCard)`) - via the same seam. The captured
-  animation request becomes `MoveToIndexBatch` (tail) instead of `MoveToBottomBatch` when bouncing.
+	animation request becomes `MoveToIndexBatch` (tail) instead of `MoveToBottomBatch` when bouncing.
 - Any other placement into the grave region (ToBottom/ToIndex effects) - route through the seam.
 
 ### 4.3 Bounce Insertion
 
 - `startCardIndex = combinedDeckZone.IndexOf(startCardGo)`; if `-1` (Start Card in reveal zone /
-  shuffle window), fall back to the grave (R13).
+	shuffle window), fall back to the grave (R13).
 - Insert at `startCardIndex + 1`. Multiple bounced cards stack LIFO: the last card bounced is the
-  topmost of the tail stack, i.e. revealed first. (Documented; the cascade layout renders the tail
-  stack in insertion order.)
+	topmost of the tail stack, i.e. revealed first. (Documented; the cascade layout renders the tail
+	stack in insertion order.)
 - Works identically in Gaussian mode: the tail is still "immediately above the Start Card", keeping
-  the card in the active region of the round.
+	the card in the active region of the round.
 
 ### 4.4 Round-Start Reset
 
@@ -186,10 +190,10 @@ the Start Card shuffle resolves and before/with the `beforeRoundStart` raise
 When a life > 0 card is buried:
 
 1. The bury effect performs its normal placement at index 0 (the card IS in the grave during
-   resolution - `onMeBuried` / `onAnyCardBuried` / `onFriendlyCardBuried` fire as today).
+	 resolution - `onMeBuried` / `onAnyCardBuried` / `onFriendlyCardBuried` fire as today).
 2. Reactive effects resolve (deathrattle, linger, chain reactions).
 3. **After** the reactive resolution, if the card is still in the grave (not staged, exiled, or
-   destroyed by reactions): apply R2 - consume 1 life, move to the queue tail.
+	 destroyed by reactions): apply R2 - consume 1 life, move to the queue tail.
 
 This ordering keeps `CheckCost_IndexBeforeStartCard` semantics correct during resolution (the
 buried card is still "in the grave" while its own events fire) and lets reactions override the
@@ -198,18 +202,18 @@ bounce (a staged deathrattle card does not also bounce).
 ### 4.6 Animation
 
 - Reveal-return bounce: `visuals.MoveCardToIndex(card, tailIndex, ...)` (arc to the queue tail),
-  reusing the existing movement pipeline. No new `AnimationRequestType` is required; `MoveToIndex`
-  already exists and `ApplyAnimationResult` reorders `physicalCardsInDeck` per request.
+	reusing the existing movement pipeline. No new `AnimationRequestType` is required; `MoveToIndex`
+	already exists and `ApplyAnimationResult` reorders `physicalCardsInDeck` per request.
 - Bury-driven bounce: `BuryEffect` captures `MoveToIndexBatch` (tail) instead of
-  `MoveToBottomBatch` when the seam resolved a bounce. All batch/parallel semantics unchanged.
+	`MoveToBottomBatch` when the seam resolved a bounce. All batch/parallel semantics unchanged.
 - The tail slot is a normal cascade index; `DeckPositionCalculator.CalculatePositionAtIndex`
-  renders it without layout changes.
+	renders it without layout changes.
 
 ### 4.7 UI
 
 - Card face: life pips (e.g. small hearts) next to the power display, showing `currentLife`, only
-  on face-up cards (`CardPhysObjScript.SetFaceUp` path). Zero pips = nothing shown (life 0 cards
-  render exactly as today).
+	on face-up cards (`CardPhysObjScript.SetFaceUp` path). Zero pips = nothing shown (life 0 cards
+	render exactly as today).
 - Shop card view (`ShopCardView`): show `lifeMax` (static, no pips needed).
 
 ### 4.8 Edge Cases
@@ -250,9 +254,9 @@ After values are assigned to a first batch of cards (suggested: 5-8 damage/death
 life 1-3), playtest 3-5 combats and record two numbers:
 
 1. **Per-round total reveal count** - must stay close to deck size + modest overhead (target:
-   <= deck size x 1.5). Blowout = life values too high.
+	 <= deck size x 1.5). Blowout = life values too high.
 2. **Parade share** - of the last 5 reveals before the Start Card, how many are bounce re-reveals.
-   If > 3, the round end is scripted past the comfort point.
+	 If > 3, the round end is scripted past the comfort point.
 
 Also watch: friendly-bury miss frequency (predicate PRD must land before life spreads), grave-scale
 card win rate, curse-card reveal damage.
@@ -260,14 +264,14 @@ card win rate, curse-card reveal damage.
 ## 7. Risks & Open Questions
 
 - **Round-end parade**: extra triggers cluster at the tail. Accepted consciously as the round's
-  payoff arc; the fallback would be a non-deterministic bounce position, which defeats the design
-  and is not recommended.
+	payoff arc; the fallback would be a non-deterministic bounce position, which defeats the design
+	and is not recommended.
 - **"Scripted death" window**: with no reaction interface, a player can compute a tail-parade death
-  mid-round with no counterplay. Mitigation lives in deckbuilding (shield/heal/exile) and in
-  keeping life values low - not in the rules.
+	mid-round with no counterplay. Mitigation lives in deckbuilding (shield/heal/exile) and in
+	keeping life values low - not in the rules.
 - **Grave fuel**: documented, proportional to life density (see Interactions).
 - **Power economy**: Power x life multiplicative value; give-power predicates need a life dimension
-  (future).
+	(future).
 - **UI burden**: one more per-card mutable stat on face-up cards; acceptable at life range 0-3.
 
 ## 8. Implementation Checklist (each step independently revertible)

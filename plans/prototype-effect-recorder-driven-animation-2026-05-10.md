@@ -1,5 +1,8 @@
 # Minimum Prototype: EffectRecorder-Driven Animation
 
+> Status: implemented
+> Evidence: Prototype built and absorbed into production EffectRecorder pipeline (plan-effect-recorder-driven-animation-2026-05-10.md)
+
 ## Goal
 Validate the core concept: capture animation intents into EffectRecorders during logic execution, then play them sequentially in tree order after the chain closes.
 
@@ -29,8 +32,8 @@ Add fields:
 ### 4. Modify: `Assets/Scripts/Effects/HPAlterEffect.cs`
 In `DecreaseTheirHp()` and `DecreaseMyHp()`:
 - **Move damage resolution and event raising to logic phase.** Before capturing the `AnimationRequest`, immediately execute:
-  - `ProcessDamage(totalDmg, ...)`
-  - `CheckDmgTargets_DealingDmgToSelf(totalDmg)` / `CheckDmgTargets_DealingDmgToOpponent(totalDmg)`
+	- `ProcessDamage(totalDmg, ...)`
+	- `CheckDmgTargets_DealingDmgToSelf(totalDmg)` / `CheckDmgTargets_DealingDmgToOpponent(totalDmg)`
 - This ensures `onMyPlayerTookDmg` / `onTheirPlayerTookDmg` events fire during effect execution, allowing reactive cards (e.g. Eternal_Ghost) to be captured into the same EffectRecorder tree.
 - Replace `combatManager.RaiseDamageDealtEvent(...)` with capturing an `AnimationRequest` on the current `EffectRecorder`.
 - **How to get current recorder:** `var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null; var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;`
@@ -73,14 +76,14 @@ In `RevealCards()`, Phase 2 (after `TriggerRevealedCardEffect()`):
 - Remove the direct call to `EffectChainManager.Me.CloseOpenedChain()`.
 - Replace `StartCoroutine(WaitForAttackAnimationsBeforeNextReveal())` with `StartCoroutine(PlayRecorderAnimationsAndWait())`.
 - New private coroutine `PlayRecorderAnimationsAndWait()`:
-  1. **Safety wait for legacy animations:** `while (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch) yield return null;`
-     - This forces any pending `AnimationStateTracker` delayed events to flush before the chain closes, ensuring reactive cards triggered by damage/bury events are captured into the **open** recorder tree.
-  2. **Close the chain:** `EffectChainManager.Me.CloseOpenedChain();`
-  3. Collect root recorders from `EffectChainManager.Me.closedEffectRecorders` (those whose Transform.parent is `EffectChainManager` itself and whose `animationPlayed == false`).
-  4. If `RecorderAnimationPlayer.me` exists and roots > 0:
-     - Yield `PlayRecordersCoroutine(roots)`
-  5. In `try-finally`, mark **all** recorders in `closedEffectRecorders` as `animationPlayed = true` and call `ResetInputBlock()` to ensure cleanup even on exception.
-  6. Afterward, yield the original `WaitForAttackAnimationsBeforeNextReveal()` as safety net for any stray legacy animations.
+	1. **Safety wait for legacy animations:** `while (AnimationStateTracker.me != null && AnimationStateTracker.me.HasActiveBatch) yield return null;`
+		 - This forces any pending `AnimationStateTracker` delayed events to flush before the chain closes, ensuring reactive cards triggered by damage/bury events are captured into the **open** recorder tree.
+	2. **Close the chain:** `EffectChainManager.Me.CloseOpenedChain();`
+	3. Collect root recorders from `EffectChainManager.Me.closedEffectRecorders` (those whose Transform.parent is `EffectChainManager` itself and whose `animationPlayed == false`).
+	4. If `RecorderAnimationPlayer.me` exists and roots > 0:
+		 - Yield `PlayRecordersCoroutine(roots)`
+	5. In `try-finally`, mark **all** recorders in `closedEffectRecorders` as `animationPlayed = true` and call `ResetInputBlock()` to ensure cleanup even on exception.
+	6. Afterward, yield the original `WaitForAttackAnimationsBeforeNextReveal()` as safety net for any stray legacy animations.
 
 **Phase 1 `CloseOpenedChain` safety**: The two `CloseOpenedChain()` calls in Phase 1 (auto-reveal and normal reveal paths) remain unchanged. They close the previous card's chain, which should already have had its animations played in Phase 2's `PlayRecorderAnimationsAndWait()`.
 

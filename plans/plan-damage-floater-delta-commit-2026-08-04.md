@@ -1,7 +1,10 @@
 # Plan: Damage Floater Delta Commit (per-hit HP loss attribution)
 
+> Status: implemented
+> Evidence: 66aaf291 (delta-commit per floater; Play repro verified 2/2/1)
+
 **Date:** 2026-08-04
-**Status:** Implemented (EditMode suite green; Play Mode repro pending)
+**原状态:** Implemented (EditMode suite green; Play Mode repro pending)
 **Files:** `Assets/Scripts/Managers/CombatInfoDisplayer.cs`, `Assets/Scripts/Effects/HPAlterEffect.cs`, `Assets/Scripts/UXPrototype/DamageFloaterPresenter.cs`, `Assets/Scripts/Editor/Tests/CombatInfoDisplayerDeltaCommitTests.cs`
 
 ## Symptom
@@ -22,11 +25,11 @@ log matched: `25→23(2), 23→22(1), 22→20(2)`.
 The HP display used a per-side **FIFO queue of absolute post-hit HP values**:
 
 1. Logic phase: `HPAlterEffect` resolves damage immediately and enqueues the
-   post-hit HP (`SnapshotHpDisplay(target, preHitHp, postHitHp)`).
+	 post-hit HP (`SnapshotHpDisplay(target, preHitHp, postHitHp)`).
 2. Animation phase: each attack's `onHit` pops the oldest value
-   (`CommitHpDisplay(target)`).
+	 (`CommitHpDisplay(target)`).
 3. `DamageFloaterPresenter` polled the displayed HP per frame and spawned a
-   floater with the frame diff.
+	 floater with the frame diff.
 
 Enqueue order = **logic resolution order**; pop order = **animation playback
 order**. A reactive chain (bury → `onMeBuried` damage) resolves the ghost's
@@ -40,26 +43,26 @@ Each hit's actual HP loss is already known at logic time and is immune to
 playback ordering, so the commit now carries it instead of an absolute value:
 
 - `CombatInfoDisplayer`
-  - `Queue<int>` replaced by pending counts (`_pendingOwnerHpCount` /
-    `_pendingEnemyHpCount`) + frozen `_displayed*Hp`.
-  - `SnapshotHpDisplay(target, preHitHp)` — first snapshot freezes the display
-    on preHitHp; increments the pending count.
-  - `CommitHpDisplay(target, hpLoss)` — decrements pending, subtracts THIS
-    hit's own loss from the display, then raises
-    `onHpDisplayCommitted(isOwner, hpLoss, newDisplayed)`.
-  - `HasPendingHpDisplay(isOwner)`; `ClearHpDisplayLocks()` also raises
-    `onHpDisplayLocksCleared` so consumers resync silently.
+	- `Queue<int>` replaced by pending counts (`_pendingOwnerHpCount` /
+		`_pendingEnemyHpCount`) + frozen `_displayed*Hp`.
+	- `SnapshotHpDisplay(target, preHitHp)` — first snapshot freezes the display
+		on preHitHp; increments the pending count.
+	- `CommitHpDisplay(target, hpLoss)` — decrements pending, subtracts THIS
+		hit's own loss from the display, then raises
+		`onHpDisplayCommitted(isOwner, hpLoss, newDisplayed)`.
+	- `HasPendingHpDisplay(isOwner)`; `ClearHpDisplayLocks()` also raises
+		`onHpDisplayLocksCleared` so consumers resync silently.
 - `HPAlterEffect` (both capture sites): the `onHit` closure captures
-  `actualHpLoss` and calls `CommitHpDisplay(capturedTarget, capturedHpLoss)`.
+	`actualHpLoss` and calls `CommitHpDisplay(capturedTarget, capturedHpLoss)`.
 - `DamageFloaterPresenter`
-  - Subscribes to `onHpDisplayCommitted` on combat entry: one floater per hit,
-    number = that hit's own loss; `hpLoss <= 0` (full shield absorb) spawns
-    nothing.
-  - Frame polling is now a fallback only, skipped per side while
-    `HasPendingHpDisplay` is true (covers status-effect damage and the legacy
-    no-recorder path, which have no hit moment).
-  - Resyncs its cache silently on `onHpDisplayLocksCleared` (fixes the stale-
-    cache phantom floater after cancelled animations).
+	- Subscribes to `onHpDisplayCommitted` on combat entry: one floater per hit,
+		number = that hit's own loss; `hpLoss <= 0` (full shield absorb) spawns
+		nothing.
+	- Frame polling is now a fallback only, skipped per side while
+		`HasPendingHpDisplay` is true (covers status-effect damage and the legacy
+		no-recorder path, which have no hit moment).
+	- Resyncs its cache silently on `onHpDisplayLocksCleared` (fixes the stale-
+		cache phantom floater after cancelled animations).
 
 Replay of the bug scenario: commits (-2) → (-2) → (-1) produce displayed
 23 → 21 → 20, floaters 2/2/1 — monotonic, order-independent, final value
@@ -79,13 +82,13 @@ totalDmg), `ClearHpDisplayLocks`, plus `frame=` on the existing
 ## Verification
 
 - `CombatInfoDisplayerDeltaCommitTests` (EditMode): out-of-order commit
-  attribution (the exact bug replay), zero-loss commit, per-side independence,
-  clear-locks unfreeze/notify. Full EditMode suite: 241/241 passed.
+	attribution (the exact bug replay), zero-loss commit, per-side independence,
+	clear-locks unfreeze/notify. Full EditMode suite: 241/241 passed.
 - Play Mode repro (manual, verified 2026-08-04): floaters read 2 (reveal),
-  2 (尸爆 anim), 1 (ghost anim). Regression row 67 marked ✅.
+	2 (尸爆 anim), 1 (ghost anim). Regression row 67 marked ✅.
 - Regression row 67 in `docs/RegressionChecklist.md`;
-  `VISUAL-FIX(2026-08-04)` blocks in `CombatInfoDisplayer.cs` and
-  `DamageFloaterPresenter.cs`.
+	`VISUAL-FIX(2026-08-04)` blocks in `CombatInfoDisplayer.cs` and
+	`DamageFloaterPresenter.cs`.
 
 ## Follow-up (same day): HP display timing — nested reactive hit wins the freeze
 
@@ -115,12 +118,12 @@ now run BEFORE `CheckDmgTargets` (display-only state; game logic unchanged —
 The outermost hit always snapshots first and its preHitHp freezes the batch.
 
 - EditMode: `CombatInfoDisplayerDeltaCommitTests.NestedReactiveHit_OuterHitWinsTheFreeze`
-  (one-shot Linger listener dealing nested damage inside the outer hit).
+	(one-shot Linger listener dealing nested damage inside the outer hit).
 - Full suite: 242 tests, 239 passed + 3 pre-existing failures
-  (`AfterShuffleTimingTests` x2, `RecorderAnimationPlayerTests` x1). The 3
-  failures reproduce identically with this change temporarily reverted
-  (bisect), and the failing tests reference neither `HPAlterEffect` nor the HP
-  display — unrelated to this work (likely the 2026-08-03 peel-deck WIP /
-  editor-state coroutine timing).
+	(`AfterShuffleTimingTests` x2, `RecorderAnimationPlayerTests` x1). The 3
+	failures reproduce identically with this change temporarily reverted
+	(bisect), and the failing tests reference neither `HPAlterEffect` nor the HP
+	display — unrelated to this work (likely the 2026-08-03 peel-deck WIP /
+	editor-state coroutine timing).
 - Regression row 68 in `docs/RegressionChecklist.md` (✅ Play Mode verified
-  2026-08-04); `VISUAL-FIX(2026-08-04)` blocks in `HPAlterEffect.cs`.
+	2026-08-04); `VISUAL-FIX(2026-08-04)` blocks in `HPAlterEffect.cs`.

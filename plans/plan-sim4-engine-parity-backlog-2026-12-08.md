@@ -1,6 +1,10 @@
 # sim4 引擎对齐欠账清单(2026-12-08 盘点 → 12-13 复核 rev.2 → 12-13 二次核实 rev.3 → 12-13 Step 1 落地 rev.4 → 12-13 A13 探针定案 rev.5 → 12-13 Step 2 落地 rev.6 → 12-14 Step 3 落地 rev.7 → 12-15 Step 3 提交 → 12-15 卡表同步 + A20 rev.8 → 12-15 Step 4 交接稿 rev.9 → 12-16 Step 4 收尾(A22 + A6 补件)rev.10 → 12-17 Step 5 落地 rev.11)
 
-状态:rev.11(2026-12-17,**Step 5 的 B1 + B2 + B3 + B4 + C3 + C6 已落地并通过本地验证;改动在工作树,尚未提交;第 6 步未开始**)(§8.17)。
+> Status: in_progress
+> Evidence: Steps 1-5 committed on main (Step 5 B1-B4/C3/C6 in 902e5c8b on 2026-12-17)
+> Note: Step 6 (C5 + C1 + B6) NOT started: tools/outputs/sim4/archive does not exist; latest Notion snapshot is still notion_full_snapshot_2026-10-06.json (stale card names/descs/handler comments); 10-06 output files not git-mv archived; matches/pairs/regression/reports not re-exported; result_stats_demo_match.json and demo HTML not regenerated.
+
+原状态:rev.11(2026-12-17,**Step 5 的 B1 + B2 + B3 + B4 + C3 + C6 已落地并通过本地验证;改动在工作树,尚未提交;第 6 步未开始**)(§8.17)。
 - **改动范围(仅 Step 5)**:`tools/scripts/one_deck_damage_sim.py`、`tools/outputs/_result_stats_replay.py`、新增 `tools/scripts/test_sim40.py`、`docs/Sim4_Approximation_Ledger.md`、本清单。没有改引擎、prefab 或 Unity 测试,没有跑 Unity / Play Mode;工作区其他会话的改动不在本步内,也未触碰。
 - **B1 + B4 已落地**:按边、按回合的统计并入主源 `CombatStats`,捕获工具不再有 `PerSideStats` monkey-patch、也不重复订阅 `enhanced`;`run_batch_40` 的每条记录直接带 `stats['rows']`(结算页 10 个指标 × 边 × 回合),捕获工具只保留选场与 JSON 输出。新增测试证明一次强化只记一笔;回放冒烟的 `JU_ON(A).enhRec = 46` 与唯一来源 `RELIC_TALLY(B).enhG = 46` 一致。
 - **B2 已落地**:sim 运行时解析 prefab 的 `GameEventListener → CostNEffectContainer` 接线,`CombatStats.triggers[(cid, 边)]` / `r_trig` 计通过费用与链守卫的容器调用数,原始 `reveals` 与 `reveals_by` 保留;费用卡、被动反应、攻次分段、每回合被动及新增 `after_shuffle` 时机均有回归测试。`trig` 与 `rounds.trig` 改读容器计数。全池对照结果与费用卡/反应映射见 §8.17 和 §4 的 B2 注。

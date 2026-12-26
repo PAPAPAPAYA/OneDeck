@@ -1,7 +1,10 @@
 # Card Bench tool pilot
 
+> Status: implemented
+> Evidence: d454e47d (2026-12-20) plus 2026-12-19 review follow-up; 9/9 bench tests green
+
 - Date: 2026-12-17
-- Status: Pilot v0 implemented; offline compile, Unity refresh/compile, EditMode tests and Editor-window smoke are green. 2026-12-19 review follow-up applied and verified in Unity (9/9 EditMode tests; see §8).
+- 原状态: Pilot v0 implemented; offline compile, Unity refresh/compile, EditMode tests and Editor-window smoke are green. 2026-12-19 review follow-up applied and verified in Unity (9/9 EditMode tests; see §8).
 - User decision: build a deliberately small tool first to test the feel; do not build a full-card verification platform, Godot port, shop loop or full-run flow yet.
 
 ## 1. Question the pilot answers
