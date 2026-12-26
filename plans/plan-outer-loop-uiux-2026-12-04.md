@@ -97,12 +97,12 @@ Transitions:
       "距下一卡包还需 X XP"; the graduation memorial screen renders NO combo/XP bar at all
       (12-09 review: the old "full bar at graduation" clause had no surface to live on).
     - 卡包 panel: header 卡包 n/m - n = the CURRENT pick (1-based, 12-09 ruling), m = picks
-      granted by this run-end; K=3 slots under it, K=4 from G8 (the run-10 settle's first row has
-      5 slots = K=4 + the fixed extra offer - see the S1 EXCEPTION).
+      granted by this run-end; K=3 slots under it, K=4 from G8 (REVISED 2026-12-21: every row keeps
+      K slots; the run-10 5th "fixed extra offer" slot is retired - see the S1 EXCEPTION).
 - Picks (the COUNT is economy doc 6.2; the mode never computes XP or grants): the run-end's stored
   picks are walked in order - offer row -> reveal -> [确认] -> next pick's row; when the last pick is
-  confirmed the mode exits. The run-10 settle's first row has 5 slots: K=4 plus the fixed XP offer
-  (see the EXCEPTION below).
+  confirmed the mode exits. No row has an extra slot: G10's XP-gain #1 is the free fixed unlock
+  card `fixed_g10_xp_gain`, shown on the first reveal without spending a pick (see the EXCEPTION below).
 - Exit = the [确认] of the last pick's reveal, or the single [确认] of a no-pack run-end (2026-12-05:
   there is NO separate [开始下一局] button): -> fire `ResetRun` through the new public entry
   `PhaseManager.ResetRunForNewRun()` (full contents unchanged, S5), THEN
@@ -144,11 +144,11 @@ Transitions:
   economy doc 8). No lane picker. Composition comes from S5 - the mode is a PRESENTATION of
   already-rolled rows,
   it never rolls.
-  EXCEPTION (12-11 ruling; slot count restated 2026-12-15): the run-10 settle's FIXED first offer of
-  the XP-gain purchase rides as an EXTRA slot on the settle's FIRST pick row, APPENDED after the
-  current K slots - 5 slots at G8+ (K=4 + the fixed offer); taking it
-  or skipping both close the fixed offer - continuation runs through the meta pool (opening run > 10).
-  A run-10 settle with ZERO picks never surfaces the fixed offer (counts as skipped - pool fallback).
+  EXCEPTION (12-11 ruling; SUPERSEDED 2026-12-21 by plan-meta-fixed-unlock-cards-2026-12-21): the
+  run-10 settle's FIXED first offer of the XP-gain purchase no longer rides as an EXTRA 5th slot.
+  G10's XP-gain #1 is a FREE fixed grant shown as the fixed unlock card `fixed_g10_xp_gain` on the
+  first reveal (with the 13 fixed unlock cards); it costs no pick and every offer row keeps K slots
+  (K=3, K=4 from G8). The meta pool opens after the run-10 settle as before (run > 10).
 - Meta pack (2026-12-13: UNIFORM with every other pack; roster + behaviour in economy doc 8): a
   FACE-DOWN card-back stack of 2 in the offer slot; 选择 spreads it face-down exactly like a card
   pack, every card must be flipped, [确认] lights only then; faces are upgrade faces (name + effect).
@@ -312,8 +312,8 @@ Transitions:
   Supply: 10%/slot = 27.1% per
   K=3 row, 34.4% per K=4 row (K=4 from G8). The pool opens strictly after the run-10 settle (S5).
 - Roster (14 slots = 7 packs) - every cap is TUNABLE DATA in a config asset, never hardcoded:
-  - XP gain: `player_meta` tier; #1 is the fixed extra 5th slot on the run-10 settle's first row (K=4 + fixed);
-    the multiplier reads the purchase count.
+  - XP gain: `player_meta` tier; #1 is the FREE G10 fixed unlock grant (`fixed_g10_xp_gain`, REVISED 2026-12-21;
+    the old extra 5th-slot offer is retired); #2 comes from the pool; the multiplier reads the purchase count.
   - Directed upgrade: `player_meta` tier read by the row's p.
   - Starting HP+: ADDITIVE INPUT into `UtilityShopBonus.ComputeHpMax` (the shop re-computes hpMax on
     every enter/buy/sell, so a one-shot write at run start is overwritten). Naming: the in-run card is
@@ -457,8 +457,8 @@ E - S1 settle mode (the main UI) - IN PROGRESS, sliced:
   `settleModeEnabled` on `PhaseTransitionConfigSO`, and the PhaseManager defer predicate - when
   `settleModeEnabled && PhaseTransitionDriver.Available` the run-end stores the session instead of
   auto-claiming; every bypass path keeps the inline auto-claim (predicate equality, 12-09 review P1).
-  The run-10 first row carries the fixed XP offer as its 5th slot (K=4 + fixed). Evidence: `MetaSettleSessionTests`
-  (7); full EditMode 1070 = 1069/0/1.
+  (SUPERSEDED 2026-12-21: the run-10 5th-slot fixed XP offer is retired; G10 XP-gain #1 is the free fixed
+  unlock card `fixed_g10_xp_gain`.) Evidence: `MetaSettleSessionTests` (7); full EditMode 1070 = 1069/0/1.
 - E2a DONE 2026-12-13 (the settle loop is playable, plain visuals): `ShopSettleMode` component
   (runtime uGUI overlay): `TryActivate` on the run-end landing, shelf suppression
   (`GenerateShopItems` early-returns while active), the pick queue over the stored session (one offer
@@ -590,11 +590,10 @@ then the collection view (lane progress / unlocked grid; replay = v2; saved deck
   shape (fixed battle ladder 4/7/10 / targets 2/4/6 riding G4/G8; escalation -10/battle floor 20%);
   graded XP boundaries (overflow >= target+2 x2 / on-target x1 / below x0.5; the upgrade multiplies
   win XP only); XP pure functions (thresholds at slope 0.5, picks per run-end = every crossed
-  threshold, no cap, no carry, abandoned run = 0); XP-upgrade supply (12-11 mixed: one fixed
-  run-10 offer as an extra 5th slot on the settle's FIRST pick row (K=4 + fixed)
-  (a zero-pick run-10 = skipped), consuming the pick if taken; pool continuation from run 11 for
-  every unbought purchase, XP priority over the directed upgrade; a skipped G10 offer falls back
-  to the pool, keeping x2 reachable); no Common in any pack; bypass auto-claim
+  threshold, no cap, no carry, abandoned run = 0); XP-upgrade supply (12-11 mixed; SUPERSEDED
+  2026-12-21: the run-10 fixed 5th-slot offer is retired - #1 is the FREE G10 fixed unlock card
+  `fixed_g10_xp_gain`, no pick spent; #2 comes from the pool from run 11, XP priority over the
+  directed upgrade; every row keeps K slots); no Common in any pack; bypass auto-claim
   idempotency (each granted pick consumed once per run, no double claim).
 - `ShopSettleModeTests` (12-09): mode activation gating (activates only on the run-ended landing with
   the flag on; non-terminal shop visits and bypass paths unaffected); shelf suppressed during the
@@ -726,3 +725,13 @@ Kept verbatim for traceability. Where a line contradicts the body above, the BOD
 > Out of v1: starting-card option (empty starter pool), battle replay (v2 by step 5), SAVED ENEMY
 > DECKS (user ruling 2026-12-13 - save button, enemy-deck pack and saved-deck slots all leave).
 > Changed in place: 1, 2, 3, 4, 5 and 6.
+>
+> Revision 2026-12-21 (fixed unlock cards; implemented - plan-meta-fixed-unlock-cards-2026-12-21):
+> the run-10 fixed XP-gain offer (an extra 5th offer slot, K=4 + fixed, costing a pick) is RETIRED.
+> G10's XP-gain #1 is now a FREE fixed grant delivered as the 11th card of the 13-card fixed
+> unlock catalog (`fixed_g10_xp_gain`); the 13 fixed unlock tiles ride the run-end's first pack
+> reveal to the right of the spread (or a no-pack unlock scene) and flipping one records it as
+> obtained. Every offer row keeps its K slots (3 / 4 from G8); the meta pool opens after the
+> run-10 settle as before. Changed in place: settle-page 卡包 panel + picks, offer-row EXCEPTION,
+> S5 meta roster (XP gain), the E1/S5 completion evidence lines marked SUPERSEDED. The current
+> supply rules live in `docs/OuterLoop_Design_Of_Record.md` §6 / §8.

@@ -219,8 +219,10 @@ namespace DefaultNamespace.Managers
 					continue;
 				}
 				// 4.6 reads conditionally: gold with q, ELSE directed with p of the non-gold remainder.
+				// The directed lane is itself a fixed G1 unlock (fixed_g1_directed_packs): the gate is a
+				// pure precondition, so RNG consumption (the u remap) stays byte-identical either way.
 				double u = gold > 0f ? (r - gold) / (1.0 - gold) : r;
-				if (u < Mathf.Clamp01(DirectedP(progress, cfg)))
+				if (games >= cfg.directedFromGame && u < Mathf.Clamp01(DirectedP(progress, cfg)))
 				{
 					var kinds = new List<int>();
 					foreach (int k in AvailableKinds(progress, pool, cfg)) if (!usedKinds.Contains(k)) kinds.Add(k);

@@ -1,7 +1,7 @@
 # Plan: Meta Upgrade Card Face Style and Icons — 2026-12-18
 
-- Status: **implemented; EditMode verified 2026-12-19**. The runtime builder, palette token, six icon assets and settle-tile wiring are in the working tree. No Play Mode test was run.
-- Visual study: [MetaCardFaceProposal.html](../docs/demo/MetaCardFaceProposal.html) · [full-page PNG](../docs/demo/MetaCardFaceProposal.png) · [stage crop](../docs/demo/MetaCardFaceProposal-board.png) · [icon options considered](../docs/demo/MetaCardFaceProposal-icon-options.png) · [Unity-rendered proof](../docs/demo/MetaCardFaceUnityRender.png).
+- Status: **superseded 2026-12-22** by [plan-meta-card-physical-face-2026-12-22.md](plan-meta-card-physical-face-2026-12-22.md): the runtime builder described below was replaced by the MetaCardParent prefab variant. This file is kept as the historical design study (implemented and EditMode-verified 2026-12-19; no Play Mode test was run).
+- Visual study: [MetaCardFaceProposal.html](../docs/demo/MetaCardFaceProposal.html) · [full-page PNG](../docs/demo/MetaCardFaceProposal.png) · [stage crop](../docs/demo/MetaCardFaceProposal-board.png) · [icon options considered](../docs/demo/MetaCardFaceProposal-icon-options.png) · [historical Unity-rendered proof](../docs/demo/MetaCardFaceUnityRender.png) · [current prefab-variant proof](../docs/demo/MetaCardFaceVariantUnityRender.png).
 - Scope: the 升级 cards revealed during the shop settle flow (`ShopSettleMode`), not the card-pack offer tiles (`BuildPacks`).
 
 ## 1. Goal

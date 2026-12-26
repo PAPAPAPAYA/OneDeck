@@ -6,11 +6,12 @@ namespace DefaultNamespace.Managers
 {
 	/// <summary>
 	/// The meta state's wire format (plan E5): `GET /api/meta/state` returns
-	/// `{ playerId, xp, picksGranted, legacyMigrated, meta: {key: tier}, unlocks: [id] }`, and
-	/// `POST /api/meta/commit` takes the same numbers plus `openId` / `gameVersion` / `source`.
-	/// JsonUtility cannot map the `meta` OBJECT into a Dictionary, and the commit must WRITE that
-	/// object, so both directions live here as a tiny hand-rolled reader/writer. Pure: no Unity
-	/// objects, fully unit-testable against the server's exact payload shape.
+	/// `{ playerId, xp, picksGranted, legacyMigrated, concludedRuns, meta: {key: tier},
+	/// unlocks: [cardTypeId], fixedUnlocks: [catalogId] }`, and `POST /api/meta/commit` takes the
+	/// same numbers plus `openId` / `gameVersion` / `source`. JsonUtility cannot map the `meta`
+	/// OBJECT into a Dictionary, and the commit must WRITE that object, so both directions live
+	/// here as a tiny hand-rolled reader/writer. Pure: no Unity objects, fully unit-testable
+	/// against the server's exact payload shape.
 	/// </summary>
 	public static class MetaStateJson
 	{
@@ -19,8 +20,13 @@ namespace DefaultNamespace.Managers
 			public double xp;
 			public int picksGranted;
 			public bool legacyMigrated;
+			/// <summary>Server's high-water concluded-run count (G); absent on old servers -> 0.</summary>
+			public int concludedRuns;
 			public readonly Dictionary<string, int> meta = new Dictionary<string, int>();
+			/// <summary>Card typeIDs (the pull pool) - the compendium set.</summary>
 			public readonly List<string> unlocks = new List<string>();
+			/// <summary>Fixed unlock catalog ids - a SEPARATE axis from `unlocks` (plan §4.5.4).</summary>
+			public readonly List<string> fixedUnlocks = new List<string>();
 		}
 
 		public static State ParseState(string json)
@@ -33,19 +39,25 @@ namespace DefaultNamespace.Managers
 			if (raw != null) int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out state.picksGranted);
 			raw = Member(json, "legacyMigrated");
 			state.legacyMigrated = raw == "true";
+			raw = Member(json, "concludedRuns");
+			if (raw != null) int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out state.concludedRuns);
 			raw = Member(json, "meta");
 			if (raw != null) ParseIntMap(raw, state.meta);
 			raw = Member(json, "unlocks");
 			if (raw != null) ParseStringArray(raw, state.unlocks);
+			raw = Member(json, "fixedUnlocks");
+			if (raw != null) ParseStringArray(raw, state.fixedUnlocks);
 			return state;
 		}
 
 		/// <summary>
-		/// Full cumulative commit body - the server merges monotonically (xp / picks / tiers MAX,
-		/// unlocks INSERT OR IGNORE), so a snapshot is the safe payload for an at-least-once outbox.
+		/// Full cumulative commit body - the server merges monotonically (xp / picks / tiers /
+		/// concludedRuns MAX, unlocks and fixedUnlocks INSERT OR IGNORE), so a snapshot is the safe
+		/// payload for an at-least-once outbox.
 		/// </summary>
 		public static string BuildCommitPayload(string playerId, string openId, double xp, int picksGranted,
-			IEnumerable<string> unlocks, IDictionary<string, int> meta, string gameVersion, string source)
+			int concludedRuns, IEnumerable<string> unlocks, IEnumerable<string> fixedUnlocks,
+			IDictionary<string, int> meta, string gameVersion, string source)
 		{
 			var sb = new StringBuilder(256);
 			sb.Append('{');
@@ -54,6 +66,7 @@ namespace DefaultNamespace.Managers
 			AppendField(sb, "openId", openId);
 			sb.Append(",\"xp\":").Append(FormatNumber(xp));
 			sb.Append(",\"picksGranted\":").Append(picksGranted);
+			sb.Append(",\"concludedRuns\":").Append(System.Math.Max(0, concludedRuns));
 			sb.Append(",\"unlocks\":[");
 			bool first = true;
 			if (unlocks != null)
@@ -63,6 +76,18 @@ namespace DefaultNamespace.Managers
 					if (string.IsNullOrEmpty(id)) continue;
 					if (!first) sb.Append(',');
 					first = false;
+					AppendString(sb, id);
+				}
+			}
+			sb.Append("],\"fixedUnlocks\":[");
+			bool fixedFirst = true;
+			if (fixedUnlocks != null)
+			{
+				foreach (string id in fixedUnlocks)
+				{
+					if (string.IsNullOrEmpty(id)) continue;
+					if (!fixedFirst) sb.Append(',');
+					fixedFirst = false;
 					AppendString(sb, id);
 				}
 			}

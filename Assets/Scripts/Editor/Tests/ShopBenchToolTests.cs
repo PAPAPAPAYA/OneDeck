@@ -334,12 +334,11 @@ public class ShopBenchToolTests
 			Assert.IsNotNull(MetaProgressStore.PendingSettlement, "ApplyRunEnd should leave the session pending for the shop UI");
 
 			List<MetaOffer> row = state.CurrentRow();
-			Assert.AreEqual(MetaRollService.RowWidth(10, state.Config) + 1, row.Count, "games 10 base row is 4 offers plus the forced xp meta pack");
-			Assert.AreEqual(5, row.Count, "first settlement row: 4 slots + forced xp meta pack");
-			bool hasXpMeta = false;
-			foreach (MetaOffer offer in row)
-				if (offer.Kind == MetaOfferKind.Meta && offer.MetaIds.Contains("xp")) hasXpMeta = true;
-			Assert.IsTrue(hasXpMeta, "the first post-run settlement forces the xp meta pack on row 0");
+			// 12-21 (fixed_g10_xp_gain): the old forced xp meta pack (a K+1th slot) is gone; the
+			// tier is a free grant, so the row is the plain RollRow width at G10.
+			Assert.AreEqual(MetaRollService.RowWidth(10, state.Config), row.Count, "games 10 row is the ordinary 4 slots");
+			Assert.AreEqual(4, row.Count, "no extra xp meta slot is injected");
+			Assert.AreEqual(1, state.Progress.MetaTier("xp"), "the G10 xp tier is granted for free");
 		});
 	}
 
@@ -390,19 +389,30 @@ public class ShopBenchToolTests
 	{
 		WithCleanSettlement(() =>
 		{
-			var state = new ShopBenchMetaState(1);
-			state.ApplyRunEnd(5, 0, 5, 10);
-			List<MetaOffer> row = state.CurrentRow();
+			// 12-21: the forced G10 xp meta slot is gone. Once the meta pool opens (G11) meta packs
+			// roll normally; pick a seed whose first row carries one and claim that offer.
+			ShopBenchMetaState state = null;
 			int metaIndex = -1;
-			for (int i = 0; i < row.Count; i++)
-				if (row[i].Kind == MetaOfferKind.Meta) metaIndex = i;
-			Assert.GreaterOrEqual(metaIndex, 0, "seed 1 row 0 should include a meta pack");
+			for (int seed = 1; seed <= 50 && metaIndex < 0; seed++)
+			{
+				state = new ShopBenchMetaState(seed);
+				state.ApplyRunEnd(5, 0, 5, 11);
+				List<MetaOffer> candidate = state.CurrentRow();
+				for (int i = 0; i < candidate.Count; i++)
+					if (candidate[i].Kind == MetaOfferKind.Meta) metaIndex = i;
+			}
+			Assert.GreaterOrEqual(metaIndex, 0, "a seed should roll a meta pack once the meta pool is open at G11");
+			MetaOffer offer = state.CurrentRow()[metaIndex];
+			var expected = new List<string>(offer.MetaIds);
+			int before = 0;
+			foreach (string id in expected) before += state.Progress.MetaTier(id);
 
 			List<string> claimed = state.Claim(metaIndex);
-			Assert.AreEqual(1, claimed.Count);
-			Assert.AreEqual("xp", claimed[0]);
+			CollectionAssert.AreEqual(expected, claimed);
+			int after = 0;
+			foreach (string id in claimed) after += state.Progress.MetaTier(id);
+			Assert.AreEqual(before + claimed.Count, after, "every claimed meta id advances its tier by one");
 			Assert.AreEqual(0, state.Progress.owned.Count, "a meta pack adds no cards to owned");
-			Assert.AreEqual(1, state.Progress.MetaTier("xp"));
 			Assert.AreEqual(1, state.Session.CurrentPick);
 		});
 	}
@@ -482,12 +492,10 @@ public class ShopBenchToolTests
 		{
 			var state = new ShopBenchMetaState(1);
 			state.ApplyRunEnd(5, 0, 5, 10);
-			List<MetaOffer> row = state.CurrentRow();
-			int metaIndex = -1;
-			for (int i = 0; i < row.Count; i++)
-				if (row[i].Kind == MetaOfferKind.Meta) metaIndex = i;
-			Assert.GreaterOrEqual(metaIndex, 0);
-			state.Claim(metaIndex);
+			// 12-21 (fixed_g10_xp_gain): the xp tier is a free G10 grant, not a pack, so the saved
+			// progress carries the meta key without any claim. All three picks are card packs.
+			Assert.AreEqual(1, state.Progress.MetaTier("xp"));
+			state.Claim(0);
 			state.Claim(0);
 			state.Claim(0);
 
@@ -501,10 +509,12 @@ public class ShopBenchToolTests
 				Assert.IsTrue(result.ReloadMatches, "round-trip differences: " + string.Join("; ", result.Differences));
 				Assert.AreEqual(0, result.Differences.Count);
 				Assert.IsTrue(File.Exists(path));
-				Assert.AreEqual(4, state.Progress.owned.Count);
+				Assert.AreEqual(6, state.Progress.owned.Count, "3 picks x 2 cards each");
 				Assert.AreEqual(1, state.Progress.MetaTier("xp"));
 				StringAssert.Contains("\"metaKeys\":[\"xp\"]", result.Json);
 				StringAssert.Contains("\"picksGranted\":3", result.Json);
+				StringAssert.Contains("\"concludedRuns\":10", result.Json);
+				StringAssert.Contains("\"fixedUnlocks\":[]", result.Json);
 				Assert.AreEqual(overrideBefore, MetaProgressStore.OverrideFilePathForTests, "the previous store override should be restored");
 				Assert.AreEqual(pendingBefore != null, MetaProgressStore.PendingSettlement != null, "the pending settlement should be restored");
 			}

@@ -95,6 +95,8 @@ test('fresh account starts empty and is not legacy-migrated', async () =>
 	assert.strictEqual(response.body.xp, 0);
 	assert.strictEqual(response.body.picksGranted, 0);
 	assert.strictEqual(response.body.legacyMigrated, false);
+	assert.strictEqual(response.body.concludedRuns, 0, 'a fresh account has concluded no runs');
+	assert.deepStrictEqual(response.body.fixedUnlocks, [], 'a fresh account owns no fixed unlocks');
 	assert.deepStrictEqual(response.body.unlocks, []);
 	assert.deepStrictEqual(response.body.meta, {});
 });
@@ -116,6 +118,8 @@ test('commit applies xp, picks, unlocks and tiers', async () =>
 	assert.strictEqual(response.body.picksGranted, 2);
 	assert.deepStrictEqual(response.body.unlocks, ['META_A', 'META_B']);
 	assert.deepStrictEqual(response.body.meta, { xp: 1 });
+	assert.strictEqual(response.body.concludedRuns, 0, 'omitted concludedRuns defaults to 0');
+	assert.deepStrictEqual(response.body.fixedUnlocks, [], 'omitted fixedUnlocks defaults to empty');
 });
 
 test('a replayed open_id is a no-op even with a different payload', async () =>
@@ -184,6 +188,13 @@ test('malformed commits are rejected', async () =>
 		playerId: 'no-such-player', openId: 'open-x', xp: 1, picksGranted: 1,
 	});
 	assert.strictEqual(unknownPlayer.status, 401);
+
+	const badFixed = await post('/api/meta/commit', {
+		playerId: player, openId: 'open-bad-fixed', xp: 1, picksGranted: 1,
+		fixedUnlocks: 'fixed_g1_directed_packs',
+	});
+	assert.strictEqual(badFixed.status, 400);
+	assert.strictEqual(badFixed.body.error, 'invalid_fixed_unlocks');
 });
 
 test('legacy accounts get a one-time full unlock of their version catalog', async () =>
@@ -223,4 +234,112 @@ test('a new account that commits does not get the legacy unlock', async () =>
 	assert.strictEqual(commit.status, 200);
 	assert.strictEqual(commit.body.legacyMigrated, false);
 	assert.deepStrictEqual(commit.body.unlocks, ['META_A']);
+});
+
+// Fixed unlock plan (2026-12-21): concludedRuns is a MAX high-water mark, fixedUnlocks is a union
+// kept apart from the owned card list. Both ride the existing commit and are optional on the wire.
+
+test('concludedRuns and fixedUnlocks round-trip through commit and state', async () =>
+{
+	const response = await post('/api/meta/commit', {
+		playerId: player,
+		openId: 'open-fixed-1',
+		gameVersion: GAME_VERSION,
+		xp: 3,
+		picksGranted: 3,
+		concludedRuns: 10,
+		fixedUnlocks: ['fixed_g10_xp_gain', 'fixed_g4_deck_slot', 'fixed_g4_deck_slot'],
+		unlocks: [],
+		meta: {},
+	});
+	assert.strictEqual(response.status, 200, JSON.stringify(response.body));
+	assert.strictEqual(response.body.duplicate, false);
+	assert.strictEqual(response.body.concludedRuns, 10);
+	assert.deepStrictEqual([...response.body.fixedUnlocks].sort(),
+		['fixed_g10_xp_gain', 'fixed_g4_deck_slot'], 'duplicate ids collapse');
+	assert.deepStrictEqual(response.body.unlocks, ['META_A', 'META_B', 'META_R'],
+		'fixed unlock ids must not leak into the owned card list');
+
+	const read = await state(player);
+	assert.strictEqual(read.status, 200);
+	assert.strictEqual(read.body.concludedRuns, 10);
+	assert.deepStrictEqual([...read.body.fixedUnlocks].sort(),
+		['fixed_g10_xp_gain', 'fixed_g4_deck_slot']);
+});
+
+test('a replayed open_id leaves concludedRuns and fixedUnlocks untouched', async () =>
+{
+	const response = await post('/api/meta/commit', {
+		playerId: player,
+		openId: 'open-fixed-1',
+		gameVersion: GAME_VERSION,
+		xp: 999,
+		picksGranted: 99,
+		concludedRuns: 999,
+		fixedUnlocks: ['fixed_g20_deck_ceiling'],
+	});
+	assert.strictEqual(response.status, 200);
+	assert.strictEqual(response.body.duplicate, true, 'same open_id must never apply twice');
+	assert.strictEqual(response.body.concludedRuns, 10);
+	assert.deepStrictEqual([...response.body.fixedUnlocks].sort(),
+		['fixed_g10_xp_gain', 'fixed_g4_deck_slot']);
+});
+
+test('concludedRuns max-merges and fixedUnlocks unions across devices', async () =>
+{
+	const lower = await post('/api/meta/commit', {
+		playerId: player,
+		openId: 'open-fixed-2',
+		gameVersion: GAME_VERSION,
+		xp: 3,
+		picksGranted: 3,
+		concludedRuns: 4,
+		fixedUnlocks: ['fixed_g1_directed_packs'],
+	});
+	assert.strictEqual(lower.status, 200, JSON.stringify(lower.body));
+	assert.strictEqual(lower.body.concludedRuns, 10, 'a lower concluded count never regresses');
+	assert.deepStrictEqual([...lower.body.fixedUnlocks].sort(),
+		['fixed_g10_xp_gain', 'fixed_g1_directed_packs', 'fixed_g4_deck_slot']);
+	assert.deepStrictEqual(lower.body.unlocks, ['META_A', 'META_B', 'META_R']);
+
+	const higher = await post('/api/meta/commit', {
+		playerId: player,
+		openId: 'open-fixed-3',
+		gameVersion: GAME_VERSION,
+		xp: 3,
+		picksGranted: 3,
+		concludedRuns: 12,
+	});
+	assert.strictEqual(higher.status, 200, JSON.stringify(higher.body));
+	assert.strictEqual(higher.body.concludedRuns, 12, 'a higher concluded count is kept');
+	assert.deepStrictEqual([...higher.body.fixedUnlocks].sort(),
+		['fixed_g10_xp_gain', 'fixed_g1_directed_packs', 'fixed_g4_deck_slot'],
+		'omitted fixedUnlocks keeps the stored union');
+});
+
+test('malformed fixed unlock keys are dropped, not stored, without a 400', async () =>
+{
+	const filtered = await post('/api/meta/commit', {
+		playerId: player,
+		openId: 'open-fixed-4',
+		gameVersion: GAME_VERSION,
+		xp: 3,
+		picksGranted: 3,
+		concludedRuns: 12,
+		fixedUnlocks: ['fixed_g6_deck_ceiling', 'bad key', '<script>'],
+	});
+	assert.strictEqual(filtered.status, 200, JSON.stringify(filtered.body));
+	assert.deepStrictEqual([...filtered.body.fixedUnlocks].sort(),
+		['fixed_g10_xp_gain', 'fixed_g1_directed_packs', 'fixed_g4_deck_slot', 'fixed_g6_deck_ceiling']);
+
+	const wrongType = await post('/api/meta/commit', {
+		playerId: player,
+		openId: 'open-fixed-bad',
+		gameVersion: GAME_VERSION,
+		xp: 3,
+		picksGranted: 3,
+		fixedUnlocks: 'fixed_g6_deck_ceiling',
+	});
+	assert.strictEqual(wrongType.status, 400);
+	assert.strictEqual(wrongType.body.error, 'invalid_fixed_unlocks');
 });

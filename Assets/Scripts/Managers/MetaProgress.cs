@@ -13,8 +13,14 @@ namespace DefaultNamespace.Managers
 	{
 		public float careerXp;
 		public int picksGranted;
+		/// <summary>High-water concluded-run count (G). Only raised, never lowered; restored from the
+		/// mirror at startup so the fixed-unlock rungs and slot ladders survive a restart (12-21 plan §4.2).</summary>
+		public int concludedRuns;
 		public readonly Dictionary<string, int> metaTiers = new Dictionary<string, int>();
 		public readonly HashSet<string> owned = new HashSet<string>();
+		/// <summary>Obtained fixed unlock ids (catalog keys). NEVER put card typeIDs here and never
+		/// put these ids into owned - the two sets feed different systems (plan §4.5.4).</summary>
+		public readonly HashSet<string> fixedUnlocks = new HashSet<string>();
 
 		public int MetaTier(string id)
 		{
@@ -38,11 +44,16 @@ namespace DefaultNamespace.Managers
 		[Serializable]
 		private class MirrorDto
 		{
+			/// <summary>1 = post fixed-unlock schema. Files without it are pre-plan mirrors and are
+			/// discarded whole (user ruling 2026-12-21: test-period progress wipes, no migration).</summary>
+			public int schema;
 			public float careerXp;
 			public int picksGranted;
+			public int concludedRuns;
 			public string[] owned;
 			public string[] metaKeys;
 			public int[] metaTiers;
+			public string[] fixedUnlocks;
 		}
 
 		private const string FileName = "meta_progress.json";
@@ -90,8 +101,13 @@ namespace DefaultNamespace.Managers
 				if (!File.Exists(FilePath)) return;
 				var dto = JsonUtility.FromJson<MirrorDto>(File.ReadAllText(FilePath));
 				if (dto == null) return;
+				// Schema gate: a pre-fixed-unlock mirror (schema absent -> 0) is wiped whole - the old
+				// xp/picks/owned are NOT migrated (user ruling 2026-12-21). The server state may still
+				// merge its own values back over the empty mirror afterwards.
+				if (dto.schema < 1) return;
 				_current.careerXp = dto.careerXp;
 				_current.picksGranted = dto.picksGranted;
+				_current.concludedRuns = Mathf.Max(0, dto.concludedRuns);
 				if (dto.owned != null)
 				{
 					for (int i = 0; i < dto.owned.Length; i++)
@@ -102,6 +118,16 @@ namespace DefaultNamespace.Managers
 					int count = Mathf.Min(dto.metaKeys.Length, dto.metaTiers.Length);
 					for (int i = 0; i < count; i++)
 						if (!string.IsNullOrEmpty(dto.metaKeys[i])) _current.metaTiers[dto.metaKeys[i]] = dto.metaTiers[i];
+				}
+				if (dto.fixedUnlocks != null)
+				{
+					for (int i = 0; i < dto.fixedUnlocks.Length; i++)
+					{
+						// Unknown ids are dropped: a mirror written by a newer/edited catalog must not
+						// resurrect keys the current catalog does not declare (plan §4.5.1).
+						if (!string.IsNullOrEmpty(dto.fixedUnlocks[i]) && MetaFixedUnlockCatalog.IsKnown(dto.fixedUnlocks[i]))
+							_current.fixedUnlocks.Add(dto.fixedUnlocks[i]);
+					}
 				}
 			}
 			catch (Exception e)
@@ -127,11 +153,14 @@ namespace DefaultNamespace.Managers
 			}
 			var dto = new MirrorDto
 			{
+				schema = 1,
 				careerXp = progress.careerXp,
 				picksGranted = progress.picksGranted,
+				concludedRuns = Mathf.Max(0, progress.concludedRuns),
 				owned = new List<string>(progress.owned).ToArray(),
 				metaKeys = keys.ToArray(),
-				metaTiers = tiers.ToArray()
+				metaTiers = tiers.ToArray(),
+				fixedUnlocks = new List<string>(progress.fixedUnlocks).ToArray()
 			};
 			try
 			{

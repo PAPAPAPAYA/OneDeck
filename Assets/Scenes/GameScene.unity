@@ -2529,6 +2529,7 @@ MonoBehaviour:
   enlargedPosition: {x: 0, y: 0, z: -1}
   enlargedSortingOrder: 50
   physicalCardPrefab: {fileID: 6038099380364343606, guid: dc7050cbdd002d241bc9ec112678926a, type: 3}
+  metaCardPrefab: {fileID: 2652261476960605982, guid: 2a5adbe089e65d84e944781eed0d459b, type: 3}
   emptyCardSpacePrefab: {fileID: 2875936279184479118, guid: 33eb8770bf2947b4292cafc4e659e608, type: 3}
   physCardSize: {x: 0.8, y: 0.8, z: 0.8}
   spawnParent: {fileID: 423783302}

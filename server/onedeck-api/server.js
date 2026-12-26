@@ -314,6 +314,7 @@ CREATE TABLE IF NOT EXISTS player_xp (
 	xp REAL NOT NULL DEFAULT 0,
 	picks_granted INTEGER NOT NULL DEFAULT 0,
 	legacy_migrated INTEGER NOT NULL DEFAULT 0,
+	concluded_runs INTEGER NOT NULL DEFAULT 0,
 	updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS pack_opens (
@@ -322,6 +323,15 @@ CREATE TABLE IF NOT EXISTS pack_opens (
 	payload TEXT NOT NULL DEFAULT '',
 	created_at TEXT NOT NULL,
 	PRIMARY KEY (player_id, open_id)
+);
+-- Fixed (G-ladder) unlock catalog keys, one row per obtained key (plan-meta-fixed-unlock-cards-
+-- 2026-12-21 §4.5.3). Keys are client-declared; the server only bounds length/count - the client
+-- Merge filters against its own catalog. A SEPARATE axis from player_unlocks (card typeIDs).
+CREATE TABLE IF NOT EXISTS player_fixed_unlocks (
+	player_id TEXT NOT NULL,
+	unlock_key TEXT NOT NULL,
+	obtained_at TEXT NOT NULL,
+	PRIMARY KEY (player_id, unlock_key)
 );
 `);
 
@@ -366,6 +376,9 @@ ensureColumn('decks', 'flag INTEGER NOT NULL DEFAULT 0');
 ensureColumn('decks', "flag_reason TEXT NOT NULL DEFAULT ''");
 ensureColumn('decks', 'flagged_at TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS idx_decks_fingerprint ON decks(fingerprint)');
+// Fixed unlock plan (2026-12-21): G high-water rides player_xp; CREATE TABLE above covers fresh
+// dbs, this covers the pre-plan live db.
+ensureColumn('player_xp', 'concluded_runs INTEGER NOT NULL DEFAULT 0');
 
 // Matching (plan-pvp-strength-matching-2026-12-13 S1). decks.uploader_mmr/uploader_games stay
 // nullable on purpose: NULL marks a pre-matching upload, which is exactly what the backfill
@@ -527,15 +540,18 @@ const stmts = {
 		DO UPDATE SET name = excluded.name, tags = excluded.tags,
 			rarity = excluded.rarity, cost = excluded.cost, updated_at = excluded.updated_at`),
 	metaXp: db.prepare('SELECT * FROM player_xp WHERE player_id = ?'),
-	upsertMetaXp: db.prepare(`INSERT INTO player_xp (player_id, xp, picks_granted, legacy_migrated, updated_at)
-		VALUES (?, ?, ?, ?, ?)
+	upsertMetaXp: db.prepare(`INSERT INTO player_xp (player_id, xp, picks_granted, legacy_migrated, concluded_runs, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (player_id) DO UPDATE SET
 			xp = MAX(player_xp.xp, excluded.xp),
 			picks_granted = MAX(player_xp.picks_granted, excluded.picks_granted),
 			legacy_migrated = MAX(player_xp.legacy_migrated, excluded.legacy_migrated),
+			concluded_runs = MAX(player_xp.concluded_runs, excluded.concluded_runs),
 			updated_at = excluded.updated_at`),
 	insertUnlock: db.prepare('INSERT OR IGNORE INTO player_unlocks (player_id, card_type_id, source, granted_at) VALUES (?, ?, ?, ?)'),
 	unlocksByPlayer: db.prepare('SELECT card_type_id FROM player_unlocks WHERE player_id = ? ORDER BY card_type_id'),
+	insertFixedUnlock: db.prepare('INSERT OR IGNORE INTO player_fixed_unlocks (player_id, unlock_key, obtained_at) VALUES (?, ?, ?)'),
+	fixedUnlocksByPlayer: db.prepare('SELECT unlock_key FROM player_fixed_unlocks WHERE player_id = ? ORDER BY unlock_key'),
 	upsertMetaTier: db.prepare(`INSERT INTO player_meta (player_id, key, tier, updated_at)
 		VALUES (?, ?, ?, ?)
 		ON CONFLICT (player_id, key) DO UPDATE SET tier = MAX(player_meta.tier, excluded.tier), updated_at = excluded.updated_at`),
@@ -1363,6 +1379,7 @@ function metaStateOf(playerId)
 {
 	const xp = stmts.metaXp.get(playerId);
 	const unlocks = stmts.unlocksByPlayer.all(playerId).map((r) => r.card_type_id);
+	const fixedUnlocks = stmts.fixedUnlocksByPlayer.all(playerId).map((r) => r.unlock_key);
 	const meta = {};
 	for (const row of stmts.metaTiersByPlayer.all(playerId)) meta[row.key] = row.tier;
 	return {
@@ -1370,8 +1387,10 @@ function metaStateOf(playerId)
 		xp: xp ? xp.xp : 0,
 		picksGranted: xp ? xp.picks_granted : 0,
 		legacyMigrated: !!(xp && xp.legacy_migrated),
+		concludedRuns: xp ? (xp.concluded_runs || 0) : 0,
 		meta,
 		unlocks,
+		fixedUnlocks,
 	};
 }
 
@@ -1396,11 +1415,11 @@ function ensureMetaMigrated(playerId, gameVersion)
 				for (const row of stmts.catalogIdsForVersion.all(version))
 					stmts.insertUnlock.run(playerId, row.card_type_id, META_LEGACY_SOURCE, nowIso());
 			}
-			stmts.upsertMetaXp.run(playerId, 0, 0, 1, nowIso());
+			stmts.upsertMetaXp.run(playerId, 0, 0, 1, 0, nowIso());
 		}
 		else
 		{
-			stmts.upsertMetaXp.run(playerId, 0, 0, 0, nowIso());
+			stmts.upsertMetaXp.run(playerId, 0, 0, 0, 0, nowIso());
 		}
 	});
 	tx();
@@ -1423,6 +1442,13 @@ app.post('/api/meta/commit', (req, res) =>
 	if (!Number.isFinite(xp) || xp < 0 || xp > 1e7) return badRequest(res, 'invalid_xp');
 	const picks = toInt(req.body.picksGranted, 0, 100000, -1);
 	if (picks < 0) return badRequest(res, 'invalid_picks');
+	// Fixed unlock plan (2026-12-21): G high-water and catalog keys. The server does not know the
+	// client's catalog - bounds only (count/length/format), never a 400 for unknown keys (the
+	// client outbox drops a whole batch on 4xx); the client Merge filters known ids.
+	const concludedRuns = toInt(req.body.concludedRuns, 0, 1000000, 0);
+	const fixed = strArray(req.body.fixedUnlocks || [], 64, 64);
+	if (fixed === null) return badRequest(res, 'invalid_fixed_unlocks');
+	const fixedKeys = fixed.filter((k) => /^[A-Za-z0-9_.-]{1,64}$/.test(k));
 	const unlocks = strArray(req.body.unlocks || [], 200, 64);
 	if (unlocks === null) return badRequest(res, 'invalid_unlocks');
 	const gameVersion = isStr(req.body.gameVersion, 1, 32) ? req.body.gameVersion : '';
@@ -1451,11 +1477,12 @@ app.post('/api/meta/commit', (req, res) =>
 
 	const tx = db.transaction(() =>
 	{
-		stmts.upsertMetaXp.run(player.player_id, xp, picks, 0, nowIso());
+		stmts.upsertMetaXp.run(player.player_id, xp, picks, 0, concludedRuns, nowIso());
 		for (const id of accepted) stmts.insertUnlock.run(player.player_id, id, source, nowIso());
+		for (const key of fixedKeys) stmts.insertFixedUnlock.run(player.player_id, key, nowIso());
 		for (const t of tiers) stmts.upsertMetaTier.run(player.player_id, t[0], t[1], nowIso());
 		stmts.insertPackOpen.run(player.player_id, req.body.openId,
-			JSON.stringify({ xp, picks, unlocks: accepted.length, meta: tiers.length }), nowIso());
+			JSON.stringify({ xp, picks, concludedRuns, unlocks: accepted.length, fixed: fixedKeys.length, meta: tiers.length }), nowIso());
 	});
 	tx();
 	return res.json(Object.assign({ ok: true, duplicate: false, ignored }, metaStateOf(player.player_id)));

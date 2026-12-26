@@ -220,7 +220,13 @@ public class MetaRollServiceTests
 		cfg.goldChance = 0f;
 		cfg.metaChancePerSlot = 0f;
 		var rng = new System.Random(3);
-		var row = MetaRollService.RollRow(p, pool, 0, rng, cfg);
+		// 12-21 fix: directed is itself a G1 unlock (directedFromGame) - every rung below it rolls
+		// no directed packs even at p = 1 (the old games = 0 expectation was the pre-gate world).
+		for (int g = 0; g < cfg.directedFromGame; g++)
+			foreach (var offer in MetaRollService.RollRow(p, pool, g, rng, cfg))
+				Assert.AreNotEqual(MetaOfferKind.Directed, offer.Kind, "G" + g + " is below the directed unlock");
+
+		var row = MetaRollService.RollRow(p, pool, 1, rng, cfg);
 		var kinds = new HashSet<int>();
 		foreach (var offer in row)
 		{
@@ -229,7 +235,7 @@ public class MetaRollServiceTests
 		}
 
 		OwnAll(p, pool);
-		foreach (var offer in MetaRollService.RollRow(p, pool, 0, rng, cfg))
+		foreach (var offer in MetaRollService.RollRow(p, pool, 1, rng, cfg))
 			Assert.AreEqual(MetaOfferKind.Mixed, offer.Kind, "an exhausted pool never rolls a directed pack");
 	}
 

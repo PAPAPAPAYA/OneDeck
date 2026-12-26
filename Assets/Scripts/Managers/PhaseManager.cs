@@ -191,10 +191,27 @@ public class PhaseManager : MonoBehaviour
 	/// <summary>The offered slate's deck ids; match-report telemetry.</summary>
 	private List<int> _lastCombatOfferedDeckIds = new List<int>();
 
+	/// <summary>
+	/// Fixed-unlock plan §4.2: raise G to the local mirror's high-water mark. MUST run
+	/// synchronously at the top of OnEnable - everything below reads the tier (OnRunStarted's
+	/// prefetch depth, EnteringShopPhase's slot/ceiling/run-shape ladders) - the async server
+	/// merge callback only takes a second Max and can never be the sole restore point.
+	/// </summary>
+	private void RestoreConcludedRunsHighWater()
+	{
+		if (concludedRuns == null) return;
+		// EditMode without an override must not read the developer's real mirror (the read-side
+		// twin of Save()'s guard): tests seed their own IntSO instances and would see real G leak in.
+		if (!Application.isPlaying && string.IsNullOrEmpty(MetaProgressStore.OverrideFilePathForTests)) return;
+		int mirrored = MetaProgressStore.Current.concludedRuns;
+		if (mirrored > concludedRuns.value) concludedRuns.value = mirrored;
+	}
+
 	private void OnEnable()
 	{
 		_isRunEnded = false;
 		_endMessage = "";
+		RestoreConcludedRunsHighWater();
 		InvokeOnGameStartEvent();
 		// Async-PvP: scene start counts as run start - per-run ghost dedup resets + prefetch (plan §2.4);
 		// the prefetch depth is the run tier's battle count (plan-pvp-strength-matching-2026-12-13 S0).
@@ -202,7 +219,11 @@ public class PhaseManager : MonoBehaviour
 		UploadOutbox.Flush();
 		// Plan E5: the local mirror loads on first access (offline keeps its unlocks); the server
 		// state merges over it asynchronously and tops up the run-start funds bonus when it lands.
-		MetaStateClient.FetchAndMerge(_ => ApplyRunStartFundsBonus());
+		MetaStateClient.FetchAndMerge(_ =>
+		{
+			RestoreConcludedRunsHighWater();
+			ApplyRunStartFundsBonus();
+		});
 		// Async-PvP: open the run journal (recovers any unfinished previous run, plan §2.6)
 		RunRecorder.StartRun();
 		// Upload gate: every run starts with the gate closed (per-run rule, plan §6)

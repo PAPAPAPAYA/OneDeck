@@ -16,6 +16,14 @@
 > Supersedes `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (kept verbatim for history).
 > **2026-12-20 amendment**: utility cards that name a rarity/tag target group are gated until that group
 > has enough unlocked stable targets (`MetaConfigSO.utilityStableTargetMin`, default 5). See §3, §4, §14.
+> **2026-12-22 amendments (approved, NOT implemented)**: fixed unlocks become claim-gated - due(G) is
+> presentation only and every numeric gate reads the obtained `fixedUnlocks` set (supersedes the
+> 2026-12-21 "numeric effects still activate by G" ruling; a settlement freezes its active snapshot
+> before any due tile is claimed). Directed pack chance is .30 / .40 / .50 by `dir` tier. FTUE account
+> runs 1-3 target 95% expected win rate; runs 4-6 ramp back to the authored curve with
+> w = (run-3)/4; run 7+ is unchanged. The first-run overflow XP multiplier drops 2 -> 1 (4-0 gives
+> 3 packs instead of 4; no per-run cap). Failure compensation is recorded only, not enabled. Where this
+> conflicts with the sections below, `plans/plan-ftue-unlock-pacing-2026-12-22.md` wins once implemented.
 
 ## 1. Goals
 
@@ -174,6 +182,13 @@ count whatever their results.
 | G20 | Deck-size ceiling 14 (upgrade slots at the same rung) - last rung |
 | ~G28 | **Graduation** (state, not an unlock; median of 15.1 - baseline open) |
 
+Every rung above (except graduation) is announced by a fixed unlock TILE: 13 cards in
+`MetaFixedUnlockCatalog` ride the run-end's first pack reveal (right end of the spread) or a
+no-pack unlock scene, flip to record "obtained" (local mirror + `player_fixed_unlocks`), and the
+numbers stay on their existing read points (implemented 2026-12-21,
+plan-meta-fixed-unlock-cards-2026-12-21). G10 also carries the free XP-gain grant as card #11
+(see 8 below) - G11 announces the upgrade pool at rung 11.
+
 - The post-run stats panel is a BASIC FEATURE, default-open - not a ladder rung (2026-12-05).
 - The former "G12 rare guarantee" beat is retired; the gold pack replaces it.
 - Numbers are knobs. Pool growth, this ladder and the XP curve are re-tuned together.
@@ -191,9 +206,9 @@ count whatever their results.
   (removed 2026-12-06). need(n)'s growth throttles by itself.
 - **Pack size by pick index**: picks 1-5 open 2 cards, later picks 3.
 - **Rows**: one fresh row per pick (K=3, K=4 from G8).
-- **Meta purchases consume picks** (8): XP gain is TWO purchases (+50% each, 1 -> 1.5 -> 2); #1 is
-  offered once at the run-10 settle as an extra 5th slot on the first row (K=4 from G8 plus the fixed
-  slot); #2 comes from the pool.
+- **Meta purchases consume picks** (8): XP gain is TWO tiers (+50% each, 1 -> 1.5 -> 2); #1 is
+  a FREE fixed grant at G10, delivered as the fixed unlock card `fixed_g10_xp_gain` (REVISED 2026-12-21:
+  no pick, no extra offer slot - the old run-10 5th-slot purchase is retired); #2 comes from the pool.
   The win multiplier reads the purchase COUNT, never a calendar cut.
 - **OPEN (15.1)**: the historical "31 grant slots = 29 packs + 2 purchases" does NOT count the
   directed upgrade's two purchases or the 13 other roster slots; the consistent count is higher.
@@ -243,15 +258,17 @@ count whatever their results.
   granted. Taking it consumes the pick and applies both effects immediately instead of adding cards
   to the deck - the ONLY behavioural difference, not a UX one. A lone remaining purchase degrades to
   a 1-card pack. Slot button reads 升级, hover-swaps to 选择 like every other pack.
-- **Supply**: the only way an upgrade enters a run is by taking a pick away from cards. Cadence
-  SETTLED 12-11 at **10%/slot** = 27.1% per K=3 row, 34.4% per K=4 row. The pool opens strictly after
-  the run-10 settle (run > 10).
+- **Supply**: the only way an upgrade enters a run FROM THE POOL is by taking a pick away from
+  cards. Cadence SETTLED 12-11 at **10%/slot** = 27.1% per K=3 row, 34.4% per K=4 row. The pool opens
+  strictly after the run-10 settle (run > 10, announced by the fixed unlock card at rung 11). The one
+  supply exception is the FREE G10 XP-gain grant (REVISED 2026-12-21, see the roster's XP row) - the
+  old pick-costing run-10 row injection is retired.
 - **Roster - IN-RUN ONLY** (the post-graduation sink was proposed and DELETED the same day, 2026-12-13);
   every cap ships as TUNABLE DATA (a config asset), never hardcoded:
 
 | Upgrade | Slots | Per slot | Hook |
 |---|---|---|---|
-| XP gain | 2 | +50% win XP (1 -> 1.5 -> 2) | #1 fixed at the run-10 settle (extra 5th slot: K=4 + fixed); multiplier reads purchase count |
+| XP gain | 2 | +50% win XP (1 -> 1.5 -> 2) | #1 is the FREE G10 grant (fixed unlock card `fixed_g10_xp_gain`, REVISED 2026-12-21 - the old `games == 10` extra-5th-slot purchase that cost a pick is retired; tier<1 guard keeps it idempotent); #2 comes from the pool; multiplier reads purchase count |
 | Directed upgrade | 2 | +0.125 directed probability (0.75 -> 1.0) | reads as the row's p |
 | Starting HP+ | 3 | +2 max HP | ADDITIVE INPUT to `UtilityShopBonus.ComputeHpMax` (the shop recomputes on enter/buy/sell, so a one-shot write is overwritten) |
 | Starting funds+ | 3 | +2 starting purse | applied AFTER `purseRef.ResetToDefault()` (the purse is a run-scoped IntSO and is NOT recomputed - a one-shot is correct here) |
@@ -426,11 +443,13 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 10. Run-ends with no pack (19% at 65%): the settle bar + no-pack state carry them (plan S1).
 11. Endless mode: SUPERSEDED 2026-12-08 - the escalation lives inside every run (6.3), which is now
     SHELVED itself (2026-12-13).
-12. SETTLED 2026-12-08, REVISED 2026-12-11: meta purchases cost a pick; XP-gain supply is MIXED (fixed
-    G10 offer + pool continuation); the run-16 milestone is retired.
+12. SETTLED 2026-12-08, REVISED 2026-12-11, REVISED 2026-12-21: meta purchases cost a pick; XP-gain
+    supply is MIXED (fixed G10 grant + pool continuation); the run-16 milestone is retired. The 12-21
+    revision turned the G10 fixed offer into a FREE fixed unlock card - pool purchases still cost a pick.
 13. Gold pack label: **✦✦✦ SETTLED 2026-12-13** (the mark IS the contract); no separate name.
 14. Milestone unlock display: an "unlock tile" rides the run-end's first PACK reveal; every rung
-    announces incl. G1 (details: plan S1).
+    announces incl. G1. IMPLEMENTED 2026-12-21 (13 cards + a no-pack unlock scene; same card back as
+    the upgrade tiles - the old "distinct back" and "ceiling-only rungs implicit" ideas are superseded).
 15. Matching x XP coupling: WEAKENED by graded XP (13).
 16. Small Rare-dense packs (遗言 4/7, 强化反应 1/4, BelieverExile 6/14) are a cheap Rare rush - watch.
 17. Tools: the simulator lived in the archived economy prototype; new models must be checked in.
@@ -468,6 +487,21 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 - Full tables: `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (verbatim history).
 
 ## Appendix C - Decision log (newest first)
+
+**2026-12-22 (FTUE win-rate band, claim-gated fixed unlocks, directed odds, first-run XP - approved, NOT implemented)**
+1. Fixed unlock activation: due(G) only decides what the settlement offers. Every numeric gate reads
+   `progress.fixedUnlocks`; settlement rows use a snapshot frozen before any due tile is claimed, so a
+   tile claimed this settlement takes effect from the next settlement. This supersedes the 2026-12-21
+   "numeric effects still auto-activate by G" ruling. Old saves get a one-time backfill from G.
+2. Directed pack probability: `directedChance` .75 -> .30, `directedPerTier` .125 -> .10,
+   `directedCap` 1.0 -> .50. Conditional-on-non-gold semantics and `goldChance` .13 stay.
+3. FTUE matching: "win rate" is per-battle Elo expected win rate. Account runs 1-3 use offset -512
+   (95.0%); runs 4-6 mix the target with the authored curve by w = (run-3)/4 (w .25/.50/.75); run 7+
+   is the authored -147 -> +35 curve. Only the target offset changes; run shapes are unchanged.
+   Actual win rate depends on candidate supply and must be validated by telemetry before rollout.
+4. First-run XP: `gradeOverflow` 2 -> 1. 4-0 = 4 XP, crossing cumulative thresholds 1/2/4 = 3 packs
+   (6 cards); 3-1 and 2-2 give 2 packs; thresholds and other multipliers unchanged. No per-run cap
+   or owed-pack ledger (rejected). Failure compensation is recorded as a future option only.
 
 **2026-12-20 (utility target gating; user ruling)**
 1. A utility card that references a rarity/tag group is open/offered only when every named group has at

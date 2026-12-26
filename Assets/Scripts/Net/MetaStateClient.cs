@@ -71,41 +71,51 @@ public static class MetaStateClient
 		if (string.IsNullOrEmpty(openId)) openId = "auto-" + progress.picksGranted;
 		string json = MetaStateJson.BuildCommitPayload(
 			PlayerIdentity.PlayerId, openId, progress.careerXp, progress.picksGranted,
-			progress.owned, progress.metaTiers, DeckNetworkClient.GameVersion, "pack");
+			progress.concludedRuns, progress.owned, progress.fixedUnlocks, progress.metaTiers,
+			DeckNetworkClient.GameVersion, "pack");
 		// EnqueueRaw: the payload is already JSON (Enqueue would re-serialize a string literal).
 		if (!UploadOutbox.IsUploadEnabled(NetUploadKind.MetaCommit)) return;
 		UploadOutbox.EnqueueRaw(NetUploadKind.MetaCommit.ToString(), CommitPath, json);
 		UploadOutbox.Flush();
 	}
 
-	/// <summary>
-	/// Server wins on every monotonic axis (xp / picks / tiers MAX), unlocks union. Returns whether
-	/// the local mirror changed. Never lowers a local value: a lost response cannot roll the player back.
-	/// </summary>
-	public static bool Merge(MetaStateJson.State server, MetaProgress local)
-	{
-		if (server == null || local == null) return false;
-		bool changed = false;
-		double xp = server.xp;
-		if (xp > local.careerXp + 0.0001) { local.careerXp = (float)xp; changed = true; }
-		if (server.picksGranted > local.picksGranted) { local.picksGranted = server.picksGranted; changed = true; }
-		foreach (string id in server.unlocks)
+		/// <summary>
+		/// Server wins on every monotonic axis (xp / picks / tiers / concludedRuns MAX), unlocks and
+		/// fixedUnlocks union. Returns whether the local mirror changed. Never lowers a local value:
+		/// a lost response cannot roll the player back. Fixed unlock ids are a SEPARATE axis from the
+		/// card `unlocks`: unknown catalog ids are dropped and they never fire the compendium notice
+		/// (plan §4.5.4).
+		/// </summary>
+		public static bool Merge(MetaStateJson.State server, MetaProgress local)
 		{
-			if (string.IsNullOrEmpty(id)) continue;
-			if (local.owned.Add(id))
+			if (server == null || local == null) return false;
+			bool changed = false;
+			double xp = server.xp;
+			if (xp > local.careerXp + 0.0001) { local.careerXp = (float)xp; changed = true; }
+			if (server.picksGranted > local.picksGranted) { local.picksGranted = server.picksGranted; changed = true; }
+			if (server.concludedRuns > local.concludedRuns) { local.concludedRuns = server.concludedRuns; changed = true; }
+			foreach (string id in server.unlocks)
 			{
-				changed = true;
-				CompendiumUnlockNotice.MarkUnlocked(id);
+				if (string.IsNullOrEmpty(id)) continue;
+				if (local.owned.Add(id))
+				{
+					changed = true;
+					CompendiumUnlockNotice.MarkUnlocked(id);
+				}
 			}
-		}
-		foreach (var pair in server.meta)
-		{
-			if (local.MetaTier(pair.Key) < pair.Value)
+			foreach (string id in server.fixedUnlocks)
 			{
-				local.metaTiers[pair.Key] = pair.Value;
-				changed = true;
+				if (string.IsNullOrEmpty(id) || !MetaFixedUnlockCatalog.IsKnown(id)) continue;
+				if (local.fixedUnlocks.Add(id)) changed = true;
 			}
+			foreach (var pair in server.meta)
+			{
+				if (local.MetaTier(pair.Key) < pair.Value)
+				{
+					local.metaTiers[pair.Key] = pair.Value;
+					changed = true;
+				}
+			}
+			return changed;
 		}
-		return changed;
-	}
 }

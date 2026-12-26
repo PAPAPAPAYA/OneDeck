@@ -66,6 +66,8 @@ public partial class ShopUXManager : MonoBehaviour
 	
 	[Header("Spawn Settings")]
 	public GameObject physicalCardPrefab;
+	[Tooltip("Meta settlement face variant of physicalCardPrefab; the scene swaps only its copy and square art.")]
+	public GameObject metaCardPrefab;
 	public GameObject emptyCardSpacePrefab;
 	public Vector3 physCardSize = Vector3.one;
 	public Transform spawnParent;

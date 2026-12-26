@@ -60,7 +60,11 @@ public class MetaSettleSessionTests
 		foreach (var pick in session.Picks)
 			Assert.AreEqual(4, pick.Row.Count, "G8+ rows are K=4");
 		Assert.AreEqual(0, p.owned.Count, "nothing is claimed until the player confirms");
-		Assert.AreEqual(0, p.metaTiers.Count);
+		// 12-21 (fixed_g10_xp_gain): settling at G10+ grants the xp tier for free before any pick
+		// exists, so the only tier present here is that grant - no pick has been claimed yet.
+		Assert.AreEqual(1, p.metaTiers.Count);
+		Assert.AreEqual(1, p.MetaTier("xp"));
+		Assert.AreEqual(0, session.CurrentPick, "no pick has been claimed yet");
 		Assert.AreSame(session, MetaProgressStore.PendingSettlement);
 	}
 
@@ -93,14 +97,25 @@ public class MetaSettleSessionTests
 	}
 
 	[Test]
-	public void Run10FirstRow_CarriesTheFixedXpOffer()
+	public void Run10FirstRow_HasNoFixedXpSlot_AndTheXpTierIsGrantedForFree()
 	{
+		// 12-21 (fixed_g10_xp_gain): the old games == 10 first-row xp purchase is gone. The row is
+		// the ordinary RollRow width and the xp tier lands at settle time, before any pick is claimed.
 		var session = Defer(10, 34).session;
 		var firstRow = session.Picks[0].Row;
-		Assert.AreEqual(5, firstRow.Count, "the fixed XP purchase is an extra K+1 slot");
-		var last = firstRow[firstRow.Count - 1];
-		Assert.AreEqual(MetaOfferKind.Meta, last.Kind);
-		CollectionAssert.AreEqual(new[] { "xp" }, last.MetaIds);
+		Assert.AreEqual(MetaRollService.RowWidth(10, cfg), firstRow.Count, "no extra K+1 xp slot is injected");
+		Assert.AreEqual(4, firstRow.Count, "G8+ rows stay at K=4");
+		foreach (var offer in firstRow)
+			if (offer.Kind == MetaOfferKind.Meta)
+				CollectionAssert.DoesNotContain(offer.MetaIds, "xp", "the xp tier is a free grant, not a row offer");
+		Assert.AreEqual(1, p.MetaTier("xp"), "G10 grants the xp tier for free");
+		Assert.AreEqual(0, p.owned.Count, "the free grant claims no card");
+
+		// One rung below there is no grant at all.
+		var fresh = new MetaProgress();
+		var below = MetaSettleService.ApplyRunEnd(fresh, pool, cfg, 6, 0, 2, 9, new System.Random(34), false);
+		Assert.AreEqual(MetaRollService.RowWidth(9, cfg), below.session.Picks[0].Row.Count);
+		Assert.AreEqual(0, fresh.MetaTier("xp"), "G9 stays below the G10 xp rung");
 	}
 
 	[Test]

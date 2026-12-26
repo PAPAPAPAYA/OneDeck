@@ -25,6 +25,7 @@ public class MetaSettleServiceTests
 	public void TearDown()
 	{
 		UnityEngine.Object.DestroyImmediate(cfg);
+		MetaProgressStore.PendingSettlement = null;
 	}
 
 	private static MetaCardRef Card(string id, EnumStorage.Rarity r, EnumStorage.Tag tag, bool combat = true, bool utility = false)
@@ -93,8 +94,51 @@ public class MetaSettleServiceTests
 		Assert.AreEqual(12, r.claimedMeta.Count, "six packs of two tiers");
 		int tiers = 0;
 		foreach (var kv in p.metaTiers) tiers += kv.Value;
-		Assert.AreEqual(12, tiers);
+		// 12-21 plan: the free G10 xp grant (fixed_g10_xp_gain) lands BEFORE the packs roll, so the
+		// sum is pack tiers + 1 and the xp kind carries one tier no pack took.
+		Assert.AreEqual(r.claimedMeta.Count + 1, tiers);
 		Assert.AreEqual(0, p.owned.Count);
+		Assert.AreEqual(12, p.fixedUnlocks.Count, "the bypass records every due fixed unlock at G11 (all rungs but G20)");
+	}
+
+	[Test]
+	public void ApplyRunEnd_TracksGHighWater_AndGrantsXpTierAtG10()
+	{
+		MetaSettleService.ApplyRunEnd(p, pool, cfg, 0, 0, 2, 5, new System.Random(1));
+		Assert.AreEqual(5, p.concludedRuns);
+		Assert.AreEqual(0, p.MetaTier("xp"), "below the G10 rung grants nothing");
+
+		MetaSettleService.ApplyRunEnd(p, pool, cfg, 0, 0, 2, 4, new System.Random(2));
+		Assert.AreEqual(5, p.concludedRuns, "a lower count (an abandoned re-settle) never rolls G back");
+		Assert.AreEqual(0, p.MetaTier("xp"));
+
+		MetaSettleService.ApplyRunEnd(p, pool, cfg, 0, 0, 2, 10, new System.Random(3));
+		Assert.AreEqual(10, p.concludedRuns);
+		Assert.AreEqual(1, p.MetaTier("xp"), "the G10 xp supply is a FREE grant now (fixed_g10_xp_gain)");
+
+		MetaSettleService.ApplyRunEnd(p, pool, cfg, 0, 0, 2, 11, new System.Random(4));
+		Assert.AreEqual(1, p.MetaTier("xp"), "the grant is idempotent - no second tier");
+	}
+
+	[Test]
+	public void BeginSession_SnapshotsDueFixedUnlocks_AndMarkIsIdempotent()
+	{
+		// games=1 -> exactly the G1 card is due; the snapshot never writes progress by itself.
+		var session = MetaSettleService.BeginSession(p, pool, cfg, 1, new System.Random(7), 1, 0, 0f);
+		CollectionAssert.AreEqual(new[] { "fixed_g1_directed_packs" }, new List<string>(session.FixedUnlockIds));
+		Assert.AreEqual(0, p.fixedUnlocks.Count, "the snapshot is presentation state only");
+		Assert.IsFalse(session.FixedUnlocksPresented);
+
+		Assert.IsTrue(MetaSettleService.MarkFixedUnlockObtained(session, p, "fixed_g1_directed_packs"));
+		CollectionAssert.Contains(p.fixedUnlocks, "fixed_g1_directed_packs");
+		Assert.IsFalse(MetaSettleService.MarkFixedUnlockObtained(session, p, "fixed_g1_directed_packs"), "idempotent");
+		Assert.IsFalse(MetaSettleService.MarkFixedUnlockObtained(session, p, "fixed_g2_gold_pack"), "not in THIS session's snapshot");
+		Assert.IsFalse(MetaSettleService.MarkFixedUnlockObtained(session, p, "made_up_key"), "unknown ids never record");
+		Assert.IsFalse(MetaSettleService.MarkFixedUnlockObtained(null, p, "fixed_g1_directed_packs"), "a dropped session cannot write");
+
+		// The next settlement after the flip no longer re-presents it.
+		var next = MetaSettleService.BeginSession(p, pool, cfg, 2, new System.Random(8), 2, 0, 0f);
+		CollectionAssert.AreEqual(new[] { "fixed_g2_gold_pack" }, new List<string>(next.FixedUnlockIds));
 	}
 
 	[Test]

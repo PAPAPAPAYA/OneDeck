@@ -23,8 +23,8 @@ Single-file server (`server.js`), same deployment model as pkidle.
 | POST | `/api/stats/snapshot` | lifetime cumulative shop/winrate stats (upsert, retry-safe) |
 | POST | `/api/runs` | one full run record with shop visits + combats, idempotent by `runId`; zero-combat runs are skipped (responds ok, stores nothing). Each combat carries optional `drawKind`/`forcedReason` (`rounds` / `totalReveals`), `ownerHp`/`enemyHp`, `reveals` and the full-int32 `combatSeed` (`Rng.StableHash` is signed) |
 | POST | `/api/cards/catalog` | card metadata per game version (upsert) |
-| GET | `/api/meta/state?playerId&gameVersion` | outer-loop state: `xp`, `picksGranted`, `legacyMigrated`, `meta` tiers and the unlocked card ids. The first read also runs the one-time legacy migration (an account with an uploaded run/deck gets its version catalog unlocked) |
-| POST | `/api/meta/commit` | one run-end settlement (`openId`, `xp`, `picksGranted`, `unlocks`, `meta`) - idempotent by `(playerId, openId)` and merged monotonically (xp / picks / tiers / unlocks never regress). Unknown card ids come back in `ignored`, never a 400 |
+| GET | `/api/meta/state?playerId&gameVersion` | outer-loop state: `xp`, `picksGranted`, `legacyMigrated`, `concludedRuns` (G high-water), `meta` tiers, the unlocked card ids (`unlocks`) and the fixed unlock catalog keys (`fixedUnlocks`, plan 2026-12-21). The first read also runs the one-time legacy migration (an account with an uploaded run/deck gets its version catalog unlocked) |
+| POST | `/api/meta/commit` | one run-end settlement (`openId`, `xp`, `picksGranted`, `concludedRuns`, `unlocks`, `fixedUnlocks`, `meta`) - idempotent by `(playerId, openId)` and merged monotonically (xp / picks / tiers / concludedRuns never regress; unlocks / fixedUnlocks union). Unknown card ids come back in `ignored`, never a 400; fixed unlock keys are only length/format-bounded (the client filters its own catalog) |
 | GET | `/api/health` | liveness |
 | GET | `/admin?token=...` | HTML dashboard (includes the infinity gate section) |
 | POST | `/admin/decks/unflag?token=...&deckId=..` | lift the flag on a single deck row |

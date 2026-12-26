@@ -33,6 +33,8 @@ namespace DefaultNamespace.Managers
 		public int wideRowFromGame = 8;
 		[Range(0f, 1f)] public float goldChance = 0.13f;
 		public int goldFromGame = 2;
+		[Tooltip("Directed packs unlock at this many concluded runs (fixed unlock fixed_g1_directed_packs; 12-21 plan).")]
+		public int directedFromGame = 1;
 		[Range(0f, 1f)] public float directedChance = 0.75f;
 		public float directedPerTier = 0.125f;
 		public float directedCap = 1f;

@@ -74,7 +74,7 @@ Card Bench 只覆盖「战斗内卡牌效果」；本 bench 补上同一类问�
 
 - **不覆盖**真实 `ShopManager` 流程（进入商店/购买/出售/刷新/离开/阶段推进/价格扣款/`ShopSettleMode` UI/tween）；本 bench 只调纯逻辑函数，用 `ShopBenchUtilityInputs` 里的数去驱动。
 - **不覆盖** `PhaseManager.SettleOuterLoopRunEnd` 的整条链路（它调用 `ApplyRunEnd` 的入参、`RunRecorder`、`MetaStateClient.CommitSettlement` 上传等）；bench 只验 `MetaSettleService` 的纯逻辑段。
-- **不覆盖** `MetaCardFace` / 弹窗 / 逐 pick UI、`MetaTestSandbox` 的 sandbox 重定向。
+- **不覆盖** `MetaCardFaceView`（当时为 `MetaCardFace`）/ 弹窗 / 逐 pick UI、`MetaTestSandbox` 的 sandbox 重定向。
 - **不写**网络：不调 `MetaStateClient`，不 commit 服务器；不做真实 `meta_progress.json` 的写盘（只写 `.agent_workspace/shopbench/` 下的 round-trip 文件）。
 - 牌池固定为 `ShopPoolRef.asset`（不走 `useUnlockedPool` 的解锁过滤），也不模拟「已购 utility 在商店 offer 里被排除」的完整生成路径（`ShopBoardPipeline` 里 `ownedUtilityTypeIds` 过滤存在但 bench 只把 `Bonus` 送进 `GenerateBoard`，`GenerateBoard` 的 `ownedUtilityTypeIds` 过滤已经生效——这是 bench 未单独断言的点，可后续补）。
 - `ShopRarityWeights` 只取 base `ShopRarityWeightRef_0`，不模拟各 session / meta 的 rarity 权重。

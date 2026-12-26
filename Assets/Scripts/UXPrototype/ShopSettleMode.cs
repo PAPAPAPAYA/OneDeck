@@ -46,7 +46,7 @@ public sealed class XpEntryAnimPlanResult
 	public float fromXp;
 }
 
-public class ShopSettleMode : MonoBehaviour
+public partial class ShopSettleMode : MonoBehaviour
 {
 	public static ShopSettleMode Me { get; private set; }
 
@@ -983,7 +983,7 @@ public class ShopSettleMode : MonoBehaviour
 		ClearPacks();
 		ClearSpread();
 
-		if (!_panelShown) { ShowNoPack(); return; }
+		if (!_panelShown) { ShowNoPackOrUnlockReveal(); return; }
 		if (_session.AllClaimed || IsExhausted()) { Exit(); return; }
 
 		_endState = false;
@@ -1171,22 +1171,35 @@ public class ShopSettleMode : MonoBehaviour
 		var ux = ShopUXManager.Instance;
 		float spreadScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
 		float cardWidth = CardFaceWidthFactor * spreadScale;
-		float pitch = SpreadPitchFor(n, cardWidth, layout.spreadGap, orthographicSize * 2f * aspect);
+		// Fixed unlock tiles ride the FIRST effective reveal (plan §4.4.1): pitch and slots are
+		// computed from the combined count up front; a claimed==0 / nothing-spawned retry leaves
+		// them pending so they land on the retry or the no-pack scene instead.
+		var fixedIds = PendingFixedUnlockIds();
+		int total = n + fixedIds.Count;
+		float pitch = SpreadPitchFor(total, cardWidth, layout.spreadGap, orthographicSize * 2f * aspect);
 		_spreadTotal = 0;
 		_flipped = 0;
 		for (int i = 0; i < n; i++)
 		{
-			Vector3 slot = new Vector3(SpreadSlotX(i, n, center.x, pitch), center.y,
+			Vector3 slot = new Vector3(SpreadSlotX(i, total, center.x, pitch), center.y,
 				_stage.position.z + SpreadZ);
 			bool spawned = offer != null && offer.Kind == MetaOfferKind.Meta
 				? SpawnTile(claimed[i], slot, spreadScale, i)
 				: SpawnCard(claimed[i], slot, spreadScale, from, i);
 			if (spawned) _spreadTotal++;
 		}
-		// Nothing could be spawned (headless / unwired prefab): never strand the walk.
+		for (int j = 0; j < fixedIds.Count; j++)
+		{
+			Vector3 slot = new Vector3(SpreadSlotX(n + j, total, center.x, pitch), center.y,
+				_stage.position.z + SpreadZ);
+			if (SpawnFixedUnlockTile(fixedIds[j], slot, spreadScale, n + j)) _spreadTotal++;
+		}
+		// Nothing could be spawned (headless / unwired prefab): never strand the walk - and keep the
+		// unlocks pending for the retry / the no-pack scene.
 		if (_spreadTotal == 0) { RenderPick(); return; }
+		if (fixedIds.Count > 0) _session.FixedUnlocksPresented = true;
 		// Let the last card finish its fly-in and spawn scale before the driver flips it.
-		_autoSettleRevealAt = Time.unscaledTime + 0.5f + Mathf.Max(0, n - 1) * 0.07f;
+		_autoSettleRevealAt = Time.unscaledTime + 0.5f + Mathf.Max(0, total - 1) * 0.07f;
 		ShowRevealDim(center, orthographicSize, aspect);
 	}
 
@@ -1303,49 +1316,59 @@ public class ShopSettleMode : MonoBehaviour
 	private bool SpawnTile(string metaId, Vector3 slot, float spreadScale, int index)
 	{
 		var ux = ShopUXManager.Instance;
-		Sprite sprite = SpriteOf();
-		TMP_FontAsset font = FontOf();
-		if (ux == null || sprite == null || font == null) return false;
-		// Build the tile at the normal spread geometry, then scale the whole root to the
-		// enlarged-card rest size so labels and margins grow with its background.
-		float baseScale = Mathf.Max(0.0001f, _sz.x);
-		float w = CardFaceWidthFactor * baseScale;
-		float h = CardFaceHeightFactor * baseScale;
-		var request = new MetaCardFace.Request
-		{
-			Width = w,
-			Height = h,
-			DisplayName = MetaName(metaId),
-			Effect = MetaEffect(metaId),
-			Icon = Resources.Load<Sprite>(MetaCardFace.IconResourceRoot + metaId),
-			FaceSprite = sprite,
-			ArtWindowSprite = Resources.Load<Sprite>(MetaCardFace.ArtWindowResourcePath),
-			RegularFont = font,
-			BoldFont = BoldFontOf(),
-			FaceColor = GameColorPalette.OwnerCardColor,
-			InkColor = GameColorPalette.OwnerTextColor,
-			ArtColor = GameColorPalette.MetaCardArtColor
-		};
-		if (!MetaCardFace.IsValid(request))
+		Sprite art = MetaCardFaceView.LoadArt(metaId);
+		if (ux == null || ux.metaCardPrefab == null || art == null)
 		{
 			Debug.LogWarning("[ShopSettleMode] Missing meta card-face asset for '" + metaId + "'; tile skipped.");
 			return false;
 		}
+		return SpawnMetaTile("SettleTile_" + metaId, MetaName(metaId), MetaCardFaceView.UpgradeCaption,
+			MetaEffect(metaId), art, slot, spreadScale, index, OnCardFlipped);
+	}
+
+	/// <summary>
+	/// Shared builder for upgrade and fixed-unlock faces. The prefab is the reveal face; a sliced
+	/// back sits behind it for the flip, and the wrapper root keeps the collider/scale contract.
+	/// </summary>
+	private bool SpawnMetaTile(string nodeName, string displayName, string caption, string effectText,
+		Sprite art, Vector3 slot, float spreadScale, int index, System.Action onFlipped)
+	{
+		var ux = ShopUXManager.Instance;
+		Sprite backSprite = SpriteOf();
+		if (ux == null || ux.metaCardPrefab == null || backSprite == null || art == null) return false;
+		// The variant carries the physical root's authored 0.8 scale; _sz.x is that same
+		// authoring unit, so restScale takes the face from authored to enlarged reveal size.
+		float baseScale = Mathf.Max(0.0001f, _sz.x);
 		float restScale = spreadScale / baseScale;
-		var root = new GameObject("SettleTile_" + metaId, typeof(BoxCollider2D));
+		var root = new GameObject(nodeName, typeof(BoxCollider2D));
 		root.transform.SetParent(_stage, false);
 		root.transform.position = slot;
-		_tiles.Add(root);
-		var back = ShopWorldWidgets.CreateSliced(root.transform, "Back", sprite,
-			GameColorPalette.OwnerCardColor, new Vector3(0f, 0f, 0.02f), new Vector2(w, h));
-		GameObject face = MetaCardFace.Create(root.transform, request);
+		GameObject face = Instantiate(ux.metaCardPrefab, root.transform, false);
+		face.name = "Face";
+		var view = face.GetComponent<MetaCardFaceView>();
+		if (view == null || !view.Apply(displayName, caption, effectText, art))
+		{
+			Debug.LogWarning("[ShopSettleMode] Meta card prefab is missing its face bindings; '" + nodeName + "' skipped.");
+			Destroy(root);
+			return false;
+		}
+		Vector2 size = view.MeasureFaceWorldSize();
+		if (size.x <= 0f || size.y <= 0f)
+		{
+			Debug.LogWarning("[ShopSettleMode] Meta card prefab has no measurable face; '" + nodeName + "' skipped.");
+			Destroy(root);
+			return false;
+		}
 		face.SetActive(false);
-		// Tiles have no CardPhysObjScript; raise the whole subtree here (inactive face included).
+		_tiles.Add(root);
+		var back = ShopWorldWidgets.CreateSliced(root.transform, "Back", backSprite,
+			GameColorPalette.OwnerCardColor, new Vector3(0f, 0f, 0.02f), size);
+		// The variant carries no CardPhysObjScript; raise the whole subtree here (inactive face included).
 		ShopWorldWidgets.AddSortingOrder(root, ux.enlargedSortingOrder);
 		var box = root.GetComponent<BoxCollider2D>();
-		box.size = new Vector2(w, h);
+		box.size = size;
 		var flip = root.AddComponent<ShopSettleFlipCard>();
-		flip.BindTile(back.gameObject, face, index * 0.07f, OnCardFlipped, restScale);
+		flip.BindTile(back.gameObject, face, index * 0.07f, onFlipped, restScale);
 		_spreadFlips.Add(flip);
 		return true;
 	}
