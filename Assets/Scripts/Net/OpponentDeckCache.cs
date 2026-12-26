@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using DefaultNamespace.Managers;
 using UnityEngine;
 
 /// <summary>
@@ -53,6 +54,9 @@ public static class OpponentDeckCache
 	/// <summary>Test seam: when set, overrides the persistentDataPath directory for cache files.</summary>
 	public static string OverrideDirectoryForTests;
 
+	/// <summary>Test seam: when non-null, overrides ResolveRunNumber() without a scene PhaseManager.</summary>
+	public static Func<int> RunNumberOverrideForTests;
+
 	/// <summary>
 	/// Test toggle (pushed by TestManager.fightOwnGhostsOnly): takes are restricted to the
 	/// player's own decks; a session without own decks returns null (cache-dry, DeckSaver
@@ -81,6 +85,7 @@ public static class OpponentDeckCache
 	private static int pendingBounty;
 	private static int pendingPickSlot = -1;
 	private static int pendingTargetRating;
+	private static int pendingRunNumber;
 	private static List<int> pendingOfferedDeckIds = new List<int>();
 
 	public static CurrentOpponent Current { get { return opponent; } }
@@ -119,6 +124,35 @@ public static class OpponentDeckCache
 		return value;
 	}
 
+	/// <summary>
+	/// Settlement read: returns the account run number recorded when the pick was consumed
+	/// (0 = legacy/no pick) and clears it. Recorded at pick time because ConcludedRuns advances
+	/// before the last battle's settlement report runs.
+	/// </summary>
+	public static int TakePendingRunNumber()
+	{
+		int value = pendingRunNumber;
+		pendingRunNumber = 0;
+		return value;
+	}
+
+	/// <summary>
+	/// Account run index r = ConcludedRuns + 1 for select-page slates; falls back to 1 with no scene PhaseManager.
+	/// </summary>
+	public static int ResolveRunNumber()
+	{
+		try
+		{
+			if (RunNumberOverrideForTests != null) return RunNumberOverrideForTests();
+			PhaseManager pm = UnityEngine.Object.FindFirstObjectByType<PhaseManager>();
+			return pm != null ? pm.ConcludedRuns + 1 : 1;
+		}
+		catch
+		{
+			return 1;
+		}
+	}
+
 	/// <summary>Settlement read: returns a copy of the offered slate's deck ids and clears them.</summary>
 	public static List<int> TakePendingOfferedDeckIds()
 	{
@@ -133,6 +167,7 @@ public static class OpponentDeckCache
 		pendingBounty = 0;
 		pendingPickSlot = -1;
 		pendingTargetRating = 0;
+		pendingRunNumber = 0;
 		pendingOfferedDeckIds = new List<int>();
 	}
 
@@ -368,10 +403,12 @@ public static class OpponentDeckCache
 	/// within bandRelaxation bands of the battle, ranked by OpponentStrengthPlanner. bounties is
 	/// parallel to the returned list. Without a player rating (old cache / offline) it degrades
 	/// to the exact band with the base bounty; an empty exact band returns null (page skipped).
+	/// runNumber &lt;= 0 keeps the legacy path (no FTUE curve, no telemetry); runNumber &gt; 0 applies the
+	/// account-run curve and FTUE weakest policy and records ftue_slate telemetry.
 	/// Pure read: nothing is marked used.
 	/// </summary>
 	public static List<OpponentDeckEntry> PeekSlate(int battleIndex, int battleCount, int count,
-		OpponentMatchingConfigSO cfg, out List<int> bounties)
+		OpponentMatchingConfigSO cfg, out List<int> bounties, int runNumber = 0)
 	{
 		bounties = new List<int>();
 		Load();
@@ -384,7 +421,8 @@ public static class OpponentDeckCache
 		}
 		if (pool.Count == 0) return null;
 
-		if (cfg == null || !cfg.enabled || cache.playerRating <= 0)
+		bool weakest = runNumber > 0 && OpponentStrengthPlanner.IsFtueWeakestActive(runNumber, cfg);
+		if (cfg == null || !cfg.enabled || (cache.playerRating <= 0 && runNumber <= 0))
 		{
 			List<OpponentDeckEntry> exact = pool.FindAll(d => d.sessionNum == battleIndex);
 			if (exact.Count == 0) return null;
@@ -396,6 +434,7 @@ public static class OpponentDeckCache
 		}
 
 		int radius = Mathf.Max(0, cfg.bandRelaxation);
+		if (weakest) radius = Mathf.Max(radius, Mathf.Max(0, cfg.ftueBandRelaxation));
 		List<OpponentDeckEntry> window = pool.FindAll(d => Mathf.Abs(d.sessionNum - battleIndex) <= radius);
 		if (window.Count == 0) return null;
 		// One row per content fingerprint: the same deck re-uploaded at several shops would
@@ -406,7 +445,24 @@ public static class OpponentDeckCache
 			window.RemoveAll(d => !string.IsNullOrEmpty(d.fingerprint) && !seenFingerprints.Add(d.fingerprint));
 		}
 		Rng.Shuffle(RngChannel.Setup, window);
-		return OpponentStrengthPlanner.SelectSlate(window, cache.playerRating, battleIndex, battleCount, count, cfg, bounties);
+		if (runNumber <= 0)
+		{
+			return OpponentStrengthPlanner.SelectSlate(window, cache.playerRating, battleIndex, battleCount, count, cfg, bounties);
+		}
+
+		// Entry rating keeps FTUE target offsets meaningful before the first prefetch supplies an MMR.
+		int effectivePlayerRating = cache.playerRating > 0 ? cache.playerRating : OpponentStrengthPlanner.EntryRating;
+		List<OpponentDeckEntry> slate = OpponentStrengthPlanner.SelectSlate(
+			window, effectivePlayerRating, battleIndex, battleCount, count, cfg, bounties, runNumber);
+		try
+		{
+			MetaPacingTelemetry.LogSlate(runNumber, battleIndex, battleCount, effectivePlayerRating,
+				OpponentStrengthPlanner.TargetOffsetForRun(runNumber, battleIndex, battleCount, cfg),
+				OpponentStrengthPlanner.TargetRatingForRun(effectivePlayerRating, runNumber, battleIndex, battleCount, cfg),
+				window, slate, bounties, weakest, cfg);
+		}
+		catch { }
+		return slate;
 	}
 
 	/// <summary>
@@ -417,11 +473,17 @@ public static class OpponentDeckCache
 	/// same deckId (double tap) is an idempotent no-op; an out-of-range deckId is ignored.
 	/// </summary>
 	public static void ConsumeCandidate(int battleIndex, int deckId, int bandRelaxation = 0,
-		int bounty = 0, int pickSlot = -1, int targetRating = 0, List<int> offeredDeckIds = null)
+		int bounty = 0, int pickSlot = -1, int targetRating = 0, List<int> offeredDeckIds = null,
+		int runNumber = 0)
 	{
 		Load();
 		if (reservedEntry != null && reservedEntry.deckId == deckId) return;
 		int radius = Mathf.Max(0, bandRelaxation);
+		OpponentMatchingConfigSO matchCfg = OpponentMatchingConfigSO.Me;
+		if (OpponentStrengthPlanner.IsFtueWeakestActive(runNumber, matchCfg))
+		{
+			radius = Mathf.Max(radius, Mathf.Max(0, matchCfg.ftueBandRelaxation));
+		}
 		OpponentDeckEntry entry = cache.decks.Find(d =>
 			d != null && d.deckId == deckId && Mathf.Abs(d.sessionNum - battleIndex) <= radius);
 		if (entry == null) return;
@@ -435,6 +497,7 @@ public static class OpponentDeckCache
 		pendingBounty = Mathf.Max(0, bounty);
 		pendingPickSlot = pickSlot;
 		pendingTargetRating = targetRating;
+		pendingRunNumber = runNumber;
 		pendingOfferedDeckIds = offeredDeckIds != null ? new List<int>(offeredDeckIds) : new List<int>();
 		SetCurrentOpponent(entry, battleIndex);
 	}
@@ -630,6 +693,7 @@ public static class OpponentDeckCache
 		reservedBattleIndex = -1;
 		ClearPendingPick();
 		OnlyOwnDecks = false;
+		RunNumberOverrideForTests = null;
 		prefetchMaxSession = DefaultPrefetchMaxSession;
 	}
 

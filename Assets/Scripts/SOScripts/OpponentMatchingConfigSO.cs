@@ -25,6 +25,18 @@ public class OpponentMatchingConfigSO : ScriptableObject
 	[Tooltip("How many bands either side of the battle index the candidate pool may reach.")]
 	[Range(0, 5)] public int bandRelaxation = 2;
 
+	[Header("FTUE (plan-ftue-unlock-pacing-2026-12-22 §4)")]
+	[Tooltip("Account runs (concludedRuns + 1) that use ftueStartOffset; 0 disables the FTUE target curve and weakest-candidate policy.")]
+	[Range(0, 10)] public int ftueRuns = 3;
+	[Tooltip("Account runs after ftueRuns over which the target offset blends from ftueStartOffset back to the authored curve.")]
+	[Range(1, 12)] public int ftueRampRuns = 4;
+	[Tooltip("Elo offset for FTUE runs: -512 ≈ 95.0% expected win rate via 1 / (1 + 10^(offset/400)).")]
+	public int ftueStartOffset = -512;
+	[Tooltip("During FTUE runs pick lowest EffectiveRating candidates (two weakest distinct decks across both panels) and relax the candidate band window so low-rating opponents are reachable.")]
+	public bool ftuePreferWeakest = true;
+	[Tooltip("Band radius used instead of bandRelaxation during FTUE runs when ftuePreferWeakest is on; tied to that toggle so turning it off restores supply policy.")]
+	[Range(0, 99)] public int ftueBandRelaxation = 99;
+
 	[Header("Bounty (in-run gold, victory only)")]
 	public int bountyBase = 2;
 	[Tooltip("Gold per rating point above the target.")]

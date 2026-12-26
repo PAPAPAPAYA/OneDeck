@@ -391,16 +391,17 @@ public class PhaseTransitionDriver : MonoBehaviour
 		// pick carries a different sessionNum, and the leg2 re-populate must still refill it.
 		int deckBand = page.Candidates[pickedIndex].sessionNum;
 		int battleIndex = pm.sessionNum != null ? pm.sessionNum.value : 0;
+		int runNumber = pm.ConcludedRuns + 1;
 		int bandRelaxation = OpponentMatchingConfigSO.Me != null ? OpponentMatchingConfigSO.Me.bandRelaxation : 0;
 		int bounty = page.Bounties != null && pickedIndex < page.Bounties.Count ? page.Bounties[pickedIndex] : 0;
 		int playerRating = OpponentDeckCache.PlayerRating;
-		int targetRating = playerRating > 0
-			? OpponentStrengthPlanner.TargetRating(playerRating, battleIndex, pm.BattlesForRun(), OpponentMatchingConfigSO.Me)
+		int targetRating = (playerRating > 0 || OpponentStrengthPlanner.IsFtueWeakestActive(runNumber, OpponentMatchingConfigSO.Me))
+			? OpponentStrengthPlanner.TargetRatingForRun(playerRating > 0 ? playerRating : OpponentStrengthPlanner.EntryRating, runNumber, battleIndex, pm.BattlesForRun(), OpponentMatchingConfigSO.Me)
 			: 0;
 		var offered = new List<int>();
 		for (int i = 0; i < page.Candidates.Count; i++) offered.Add(page.Candidates[i].deckId);
 		OpponentDeckCache.ConsumeCandidate(battleIndex, page.Candidates[pickedIndex].deckId, bandRelaxation,
-			bounty, pickedIndex, targetRating, offered);
+			bounty, pickedIndex, targetRating, offered, runNumber: runNumber);
 		if (DeckSaver.Me != null) DeckSaver.Me.PopulateEnemyDeckBySessionNumber();
 		// Leg2 probe (2026-11-26 hard-cut diagnosis): rigY at the pick vs the combat page —
 		// the camera must travel this gap, and the transition latch must still be on from leg1.

@@ -156,6 +156,7 @@ public partial class ShopSettleMode : MonoBehaviour
 	private readonly List<ShopSettleFlipCard> _spreadFlips = new List<ShopSettleFlipCard>();
 	private int _flipped;
 	private int _spreadTotal;
+	private int _renderRetryDepth;
 	private float _autoSettleRevealAt;
 
 	public enum AutoSettleStep
@@ -205,6 +206,7 @@ public partial class ShopSettleMode : MonoBehaviour
 	private void Activate(MetaSettleSession session)
 	{
 		_session = session;
+		_renderRetryDepth = 0;
 		var phase = UnityEngine.Object.FindFirstObjectByType<PhaseManager>(FindObjectsInactive.Include);
 		_cfg = phase != null ? phase.metaConfig : null;
 		_pool = _shop != null ? _shop.shopPoolRef : null;
@@ -239,8 +241,22 @@ public partial class ShopSettleMode : MonoBehaviour
 		// A stage that could not build (missing chrome sprite/font) must not strand the reset:
 		// Exit still runs ResetRunForNewRun and rebuilds the shelf.
 		if (!_stageOk) { Exit(); return; }
-		if (EntryAnimationEnabled()) BeginEntryAnimation();
+		SettleEntryRoute route = RouteForSession(_session, _panelShown, IsExhausted(), PendingFixedUnlockIds().Count);
+		if (route != SettleEntryRoute.PickWalk) { RenderPick(); return; }
+		// Entry animation replays the whole run's XP gain and assumes pick 0; a resumed visit that
+		// already claimed picks lands straight on the remaining walk instead of replaying stale XP.
+		if (EntryAnimationEnabled() && !HasResumedClaims(_session)) BeginEntryAnimation();
 		else RenderPick();
+	}
+
+	private static bool HasResumedClaims(MetaSettleSession session)
+	{
+		if (session == null) return false;
+		if (session.CurrentPick > 0) return true;
+		if (session.Picks == null) return false;
+		for (int i = 0; i < session.Picks.Count; i++)
+			if (session.Picks[i] != null && session.Picks[i].Claimed) return true;
+		return false;
 	}
 
 	// ------------------------------------------------------------------ entry animation
@@ -697,6 +713,26 @@ public partial class ShopSettleMode : MonoBehaviour
 		return -layout.lvRowHeight - layout.panelTopGap - topPadding - headerHeight;
 	}
 
+	public enum SettleEntryRoute
+	{
+		PickWalk = 0,
+		UnlockReveal = 1,
+		NoPackEnd = 2
+	}
+
+	/// <summary>
+	/// Settlement entry/render routing (5A resume contract): a pack walk runs only while an
+	/// unclaimed pick can still be claimed on a shown, non-exhausted panel. Otherwise un-obtained
+	/// fixed unlocks get their reveal, and only when neither remains does the visit reach the
+	/// no-pack end screen. Never routes directly to Exit - leaving settle is player-confirmed.
+	/// </summary>
+	public static SettleEntryRoute RouteForSession(MetaSettleSession session, bool panelShown, bool exhausted, int pendingUnlockCount)
+	{
+		if (session == null) return SettleEntryRoute.NoPackEnd;
+		if (!session.AllClaimed && panelShown && !exhausted) return SettleEntryRoute.PickWalk;
+		return pendingUnlockCount > 0 ? SettleEntryRoute.UnlockReveal : SettleEntryRoute.NoPackEnd;
+	}
+
 	/// <summary>The pack panel draws only when picks can actually claim something (R16).</summary>
 	public static bool PackPanelShown(int pickCount, bool somethingToUnlock)
 	{
@@ -1016,12 +1052,31 @@ public partial class ShopSettleMode : MonoBehaviour
 
 	private void RenderPick()
 	{
-		if (_session == null) { Exit(); return; }
+		// VISUAL-FIX(2026-12-26): a finished/exhausted pick walk (or a re-entered shop with a
+		//   restored session) exited the settle mode from inside RenderPick and stranded
+		//   un-obtained fixed unlock tiles.
+		//   Cause:    RenderPick treated _session == null / AllClaimed / IsExhausted as an Exit()
+		//             trigger, and !FixedUnlocksPresented suppressed re-presenting un-obtained
+		//             fixed tiles after a partial reveal or resume.
+		//   Affects:  ShopSettleMode.RenderPick / Activate resume routing; OnForward / Exit remain
+		//             the only user-driven settle exit paths (besides failed stage build)
+		//   Regress:  EditMode: ShopSettleModeTests RouteForSession / PendingFixedUnlocksForSession /
+		//             RenderPick routing tests; Play: OLM-4/5/10 and OLR-6a/6b stay exit-free until
+		//             开始新局 is clicked
+		//   Related:  user ruling 5A (PendingSettlement persists until Exit);
+		//             plan-meta-fixed-unlock-cards-2026-12-21.md §4.4/§9
 		ClearPacks();
 		ClearSpread();
 
-		if (!_panelShown) { ShowNoPackOrUnlockReveal(); return; }
-		if (_session.AllClaimed || IsExhausted()) { Exit(); return; }
+		if (_session == null)
+		{
+			ShowNoPack();
+			return;
+		}
+
+		SettleEntryRoute route = RouteForSession(_session, _panelShown, IsExhausted(), PendingFixedUnlockIds().Count);
+		if (route == SettleEntryRoute.UnlockReveal) { ShowFixedUnlockReveal(); return; }
+		if (route == SettleEntryRoute.NoPackEnd) { ShowNoPack(); return; }
 
 		_endState = false;
 		if (_packPanel != null) _packPanel.gameObject.SetActive(true);
@@ -1035,6 +1090,21 @@ public partial class ShopSettleMode : MonoBehaviour
 		List<MetaOffer> row = _session.Picks[_session.CurrentPick].Row;
 		ApplyPackRowLayout(row != null ? row.Count : 0);
 		BuildPacks(row);
+	}
+
+	// Synchronous zero-spawn retries (claimed materialized nothing or no tile could be built) can
+	// loop forever when RenderPick routes back into a zero-spawn reveal; cap retries and land on a
+	// non-recursive end/unlock screen instead. Exit is never a fallback here.
+	private void RetryRenderPick()
+	{
+		if (_renderRetryDepth >= 2)
+		{
+			ShowNoPackOrUnlockReveal();
+			return;
+		}
+		_renderRetryDepth++;
+		try { RenderPick(); }
+		finally { _renderRetryDepth--; }
 	}
 
 	private void RefreshBar(int lv)
@@ -1201,20 +1271,23 @@ public partial class ShopSettleMode : MonoBehaviour
 	private void RevealClaimed(List<string> claimed, MetaOffer offer, Vector3 from)
 	{
 		int n = claimed != null ? claimed.Count : 0;
-		if (n == 0) { RenderPick(); return; }
+		// Compute pending fixed unlocks BEFORE the empty-claim short-circuit: an offer that
+		// materialized zero cards must not swallow the fixed unlock tiles riding this reveal.
+		List<string> fixedIds = PendingFixedUnlockIds();
+		if (n == 0 && fixedIds.Count == 0) { RetryRenderPick(); return; }
 		Camera cam = Camera.main;
+		Vector3 stagePos = _stage != null ? _stage.position : Vector3.zero;
 		Vector3 center = cam != null
 			? cam.transform.position
-			: _stage.position + new Vector3(0f, layout.packRel, 0f);
+			: stagePos + new Vector3(0f, layout.packRel, 0f);
 		float orthographicSize = cam != null ? cam.orthographicSize : 1f;
 		float aspect = cam != null ? cam.aspect : 1f;
 		var ux = ShopUXManager.Instance;
 		float spreadScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
 		float cardWidth = CardFaceWidthFactor * spreadScale;
 		// Fixed unlock tiles ride the FIRST effective reveal (plan §4.4.1): pitch and slots are
-		// computed from the combined count up front; a claimed==0 / nothing-spawned retry leaves
-		// them pending so they land on the retry or the no-pack scene instead.
-		var fixedIds = PendingFixedUnlockIds();
+		// computed from the combined count up front (with n == 0 fixed tiles occupy slots 0..k-1);
+		// ids stay un-obtained until each tile is flipped, so a retry re-mounts only the remainder.
 		int total = n + fixedIds.Count;
 		float pitch = SpreadPitchFor(total, cardWidth, layout.spreadGap, orthographicSize * 2f * aspect);
 		_spreadTotal = 0;
@@ -1222,7 +1295,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		for (int i = 0; i < n; i++)
 		{
 			Vector3 slot = new Vector3(SpreadSlotX(i, total, center.x, pitch), center.y,
-				_stage.position.z + SpreadZ);
+				stagePos.z + SpreadZ);
 			bool spawned = offer != null && offer.Kind == MetaOfferKind.Meta
 				? SpawnTile(claimed[i], slot, spreadScale, i)
 				: SpawnCard(claimed[i], slot, spreadScale, from, i);
@@ -1231,13 +1304,16 @@ public partial class ShopSettleMode : MonoBehaviour
 		for (int j = 0; j < fixedIds.Count; j++)
 		{
 			Vector3 slot = new Vector3(SpreadSlotX(n + j, total, center.x, pitch), center.y,
-				_stage.position.z + SpreadZ);
+				stagePos.z + SpreadZ);
 			if (SpawnFixedUnlockTile(fixedIds[j], slot, spreadScale, n + j)) _spreadTotal++;
 		}
-		// Nothing could be spawned (headless / unwired prefab): never strand the walk - and keep the
-		// unlocks pending for the retry / the no-pack scene.
-		if (_spreadTotal == 0) { RenderPick(); return; }
-		if (fixedIds.Count > 0) _session.FixedUnlocksPresented = true;
+		// Nothing could be spawned (headless / unwired prefab): never strand the walk or auto-exit.
+		if (_spreadTotal == 0) { RetryRenderPick(); return; }
+		if (fixedIds.Count > 0 && _session != null)
+		{
+			_session.FixedUnlocksPresented = true;
+			MetaProgressStore.Save();
+		}
 		// Let the last card finish its fly-in and spawn scale before the driver flips it.
 		_autoSettleRevealAt = Time.unscaledTime + 0.5f + Mathf.Max(0, total - 1) * 0.07f;
 		ShowRevealDim(center, orthographicSize, aspect);
@@ -1450,7 +1526,7 @@ public partial class ShopSettleMode : MonoBehaviour
 	{
 		_flipped++;
 		if (_flipped >= _spreadTotal)
-			SetForward(true, ForwardLabel(HasNextPickToWalk(), !IsExhausted()));
+			SetForward(true, _endState ? StartNewRunText : ForwardLabel(HasNextPickToWalk(), !IsExhausted()));
 	}
 
 	/// <summary>
@@ -1524,9 +1600,14 @@ public partial class ShopSettleMode : MonoBehaviour
 
 	private void ShowNoPack()
 	{
+		ClearSpread();
 		_endState = true;
 		if (_packPanel != null) _packPanel.gameObject.SetActive(false);
-		if (_header != null) _header.gameObject.SetActive(false);
+		if (_header != null)
+		{
+			_header.text = string.Empty;
+			_header.gameObject.SetActive(false);
+		}
 		RefreshBar(CompletedPicks(_session));
 		SetForward(true, StartNewRunText);
 	}
@@ -1540,6 +1621,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		// session is dropped (the openId lives only on it).
 		if (_session != null)
 		{
+			_session.Committed = true;
 			MetaProgressStore.Save();
 			MetaStateClient.CommitSettlement(_session, MetaProgressStore.Current);
 		}
@@ -1559,6 +1641,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		_forwardReady = false;
 		_exitScheduled = false;
 		Active = false;
+		// The setter persists pendingSettlement: null to meta_progress.json.
 		MetaProgressStore.PendingSettlement = null;
 
 		// ResetRun then rebuild the shelf for the new run inside the SAME visit (plan S1 exit).

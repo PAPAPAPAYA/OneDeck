@@ -80,6 +80,8 @@ namespace OneDeckPlayTools
 		private static bool _sceneIntsCaptured;
 		private static IntSO _savedConcludedRuns;
 		private static int _savedConcludedRunsValue;
+		private static IntSO _savedSessionNum;
+		private static int _savedSessionNumValue;
 		private static IntSO _savedDeckSlotPurchases;
 		private static int _savedDeckSlotPurchasesValue;
 		private static IntSO _savedUpgradeSlotPurchases;
@@ -192,13 +194,42 @@ namespace OneDeckPlayTools
 				{
 					for (int i = 0; i < pool.Count; i++) progress.owned.Add(pool[i].TypeID);
 				}
+				// Slot grants, ceilings and row width read OBTAINED fixedUnlocks, never numeric G.
+				// Pre-obtaining the tiles already due at G gives the preset's intended baseline
+				// (and leaves FixedUnlockIds empty so pack-only cases don't gain extra fixed tiles).
+				List<MetaFixedUnlockDef> dueAtSeed = MetaFixedUnlockCatalog.Due(info.games, progress.fixedUnlocks);
+				for (int i = 0; i < dueAtSeed.Count; i++)
+				{
+					// Same application as MetaSettleService's obtain seam (which is internal to Assembly-CSharp).
+					progress.fixedUnlocks.Add(dueAtSeed[i].Id);
+					if (dueAtSeed[i].Id == MetaFixedUnlockCatalog.XpGainId && progress.MetaTier("xp") < 1)
+						progress.AddMetaTier("xp");
+				}
 				MetaProgressStore.Replace(progress);
 
 				int chosenSeed = ChooseSeed(info, progress, pool, cfg, seed);
 				MetaSettleSession session = MetaSettleService.BeginSession(progress, pool, cfg, info.games,
 					new System.Random(chosenSeed), progress.picksGranted + 1, info.granted, 0f);
 
+				if (preset == OuterLoopPreset.G10_FixedXp5 && session.Picks.Count > 0)
+				{
+					// Row width at G10 is rowWidthWide (4) once fixed_g8_row_width is obtained; the old
+					// 5th slot was the fixed xp pack, which is now a fixed tile (pre-obtained above).
+					// Seed one deterministic single-card 升级 pack in the 4-wide row for OLM-6b/OLR-2d.
+					session.Picks[0].Row.Clear();
+					session.Picks[0].Row.Add(new MetaOffer
+					{
+						Kind = MetaOfferKind.Meta,
+						MetaIds = new List<string> { "dir" }
+					});
+					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+					MetaProgressStore.Save();
+				}
+
 				if (phase.concludedRuns != null) phase.concludedRuns.value = info.games;
+				if (phase.sessionNum != null) phase.sessionNum.value = 0;
 				OuterLoopPlayReflection.SetField(phase, "_isRunEnded", true);
 				if (shop.deckSlotPurchasesRef != null) shop.deckSlotPurchasesRef.value = info.purchases;
 				if (shop.upgradeSlotPurchasesRef != null) shop.upgradeSlotPurchasesRef.value = info.purchases;
@@ -280,9 +311,11 @@ namespace OneDeckPlayTools
 			UploadOutbox.OverrideFilePathForTests = _previousOutboxOverride;
 			if (_sandboxServerConfig != null) UnityEngine.Object.DestroyImmediate(_sandboxServerConfig);
 			RestoreSceneInt(ref _savedConcludedRuns, _savedConcludedRunsValue);
+			RestoreSceneInt(ref _savedSessionNum, _savedSessionNumValue);
 			RestoreSceneInt(ref _savedDeckSlotPurchases, _savedDeckSlotPurchasesValue);
 			RestoreSceneInt(ref _savedUpgradeSlotPurchases, _savedUpgradeSlotPurchasesValue);
 			_savedConcludedRunsValue = 0;
+			_savedSessionNumValue = 0;
 			_savedDeckSlotPurchasesValue = 0;
 			_savedUpgradeSlotPurchasesValue = 0;
 			_sceneIntsCaptured = false;
@@ -298,6 +331,8 @@ namespace OneDeckPlayTools
 			_sceneIntsCaptured = true;
 			_savedConcludedRuns = phase != null ? phase.concludedRuns : null;
 			_savedConcludedRunsValue = _savedConcludedRuns != null ? _savedConcludedRuns.value : 0;
+			_savedSessionNum = phase != null ? phase.sessionNum : null;
+			_savedSessionNumValue = _savedSessionNum != null ? _savedSessionNum.value : 0;
 			_savedDeckSlotPurchases = shop != null ? shop.deckSlotPurchasesRef : null;
 			_savedDeckSlotPurchasesValue = _savedDeckSlotPurchases != null ? _savedDeckSlotPurchases.value : 0;
 			_savedUpgradeSlotPurchases = shop != null ? shop.upgradeSlotPurchasesRef : null;

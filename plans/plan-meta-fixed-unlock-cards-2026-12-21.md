@@ -7,11 +7,23 @@
 > **2026-12-22 卡面实现更新**：`MetaCardFace.Request/Create` 已替换为 `MetaCardParent.prefab`（`PhysicalCardParent` 变体）+ `MetaCardFaceView.Apply(displayName, caption, effectText, artSprite)`，详见 [plan-meta-card-physical-face-2026-12-22.md](plan-meta-card-physical-face-2026-12-22.md)。旧 `Assets/Scripts/UXPrototype/MetaCardFace.cs` 已删除；下文涉及该 builder 的行均为 2026-12-21 的历史记录，「解锁」Caption、13 张目录与翻牌语义不变。
 
 - 日期：2026-12-21
-- 状态：**已实施（2026-12-21，EditMode 全量 1351 = 1350 通过 / 0 失败 / 1 既有 skipped；服务端 53/53；Play 走查待验）；「数值按 G 自动生效」的口径已被 2026-12-22 新方案取代（见顶部声明），新方案尚未实施**
+- 状态：**已实施并验证**（2026-12-21 目录 / 卡面 / 本地与服务器存储；2026-12-26 领取后生效 + 结算快照 + 5A `PendingSettlement` 本地持久化与续翻，EditMode 全量 1403 通过 / 0 失败 / 1 既有 skipped，Play Mode 走查通过）；「数值按 G 自动生效」口径已由 2026-12-22 方案取代并于 2026-12-26 落地
 - 目标：让所有按已结束局数（G）获得的 meta 固定解锁都有可见的「投放 → 翻面 → 记录已获得」过程，并把获得记录保存到本机、同步到服务器
 - 直接来源：用户 2026-12-20 的「要补，所有的 meta 固定解锁都需要有投放 → 获得的过程」，以及 2026-12-21 的「整理为正式计划文档」「两项建议确认，更新计划文档」
 - 相关快照：`docs/demo/FixedUnlockIconOptions.png`（7 主题 × 3 候选）、`docs/demo/FixedUnlockGoldGlowOptions.png`（金色卡包次轮 6 候选）
 - 实施前阅读：`docs/Testing_Realism_Guide.md`；本计划不要求运行 Play Mode 测试，只有用户明确要求时才跑
+
+## 0.1 现行生效口径（2026-12-26 定稿，优先级高于下文历史描述）
+
+以下口径已落地并通过 EditMode 与 Play 走查（完整参数与测试见 `plans/plan-ftue-unlock-pacing-2026-12-22.md`、`docs/OuterLoop_Design_Of_Record.md`）：
+
+1. **领取后才生效（§2 口径已实施）**：G（`concludedRuns`）只决定本次结算**展示**哪些未领取固定解锁牌。卡包行（行宽 / 金卡 / 定向包门槛与概率 / 升级卡包池）读取 `ApplyRunEnd` 一进入就冻结的 `MetaActiveSnapshot`（存入 `MetaSettleSession.ActiveSnapshotIds`），本次结算内翻牌不追溯、不回改已生成行、也不影响本次刷新行；下一次结算才包含新领取的 id。运行时局型与商店槽位/上限（`PhaseManager.RunTier` / `BattlesForRun` / `WinTargetForRun` / `SlotGrantBonus` / `SlotCeilingBonus`）直接读实时已领取集合 `MetaProgressStore.Current.fixedUnlocks`（`BattlesForCurrentRun` 锁存已结束局的战斗数以保持结算页 HUD 不跳变）。`fixed_g10_xp_gain` 在领取时幂等授予 1 级 `xp` 经验增益（`MetaTier("xp") < 1`），从下一次结算的 `RunXp` 起乘 1.5。
+2. **旧存档回填已取消（2026-12-26 用户拍板 2，取消 FTUE 方案 §2.4 的回填设计）**：不做 `Games <= concludedRuns` 自动灌入 `fixedUnlocks`。旧档若 G 已到但牌未领取，未领取档位先回到初始形态，下次结算在 `Due(G)` 里一次性展示这些未领取牌供玩家翻牌领取。跨设备云端合并仍走 `fixedUnlocks` 并集（只并入目录已知 id），两台设备「已领取」判定一致；`concludedRuns` 取 MAX 只决定到期展示，不再决定数值。
+3. **首局超额经验 1.0（用户拍板 3b）**：`gradeOverflow = 1.0`（代码默认值与 `Assets/SORefs/OuterLoop/MetaConfig.asset` 同步）。首局 4-0 得 4 XP → 跨 1/2/4 三档 = **3 包**；3-1 与 2-2 得 2 包；1-3 及以下 0 包。不设单局卡包上限、不改累计门槛、不采用欠账台账（用户拍板 3c / §0 行 5）。
+4. **定向卡包概率（用户拍板 1A 确认新口径）**：`directedChance = .30`、`directedPerTier = .10`、`directedCap = .50`（dir 等级 0/1/2 对应 .30/.40/.50，条件概率语义不变；生效前提为已领取 `fixed_g1_directed_packs` 且在快照中）。
+5. **FTUE 匹配（用户拍板 3a：先做，先看数据）**：账号第 1~3 局目标偏移 `-512`（w=0），第 4~6 局按 `w = (r-3)/4` 混合回 `-147 → +35` 曲线，第 7 局起沿用原曲线（`OpponentStrengthPlanner.TargetOffsetForRun` / `TargetRatingForRun`）；r1~3 同时开启 `ftuePreferWeakest`（窗口内按 `EffectiveRating` 选最弱候选，第二槽尽量换上传者，放宽搜索带宽 `ftueBandRelaxation = 99`）。`MetaPacingTelemetry` 写入 `persistentDataPath/meta_pacing_log.jsonl`（`ftue_slate` 与 `ftue_battle_result`）。**供给现状（2026-12-26 线上只读实测）**：服务器 78 副未封禁幽灵牌组全部 `uploader_mmr` 在 1048~1106 之间、band 仅 0~7，因此纯 Elo 期望胜率目前只有约 43%~60%（选最弱幽灵实测 Elo 期望 0.899 的合成池可达标，真实池受最低分幽灵水平限制）；**95% 目标尚未达成、不得对外宣称达标**，先看埋点实测胜率，再由用户拍板供给强化（官方弱基线牌组池等）。失败补偿维持仅记录不实施。
+6. **5A 结算持久化与退出（用户拍板 5A）**：`PendingSettlement`（含所有预生成行、已领标记、`CurrentPick`、`FixedUnlockIds`、冻结快照 `ActiveSnapshotIds`）写入本地 `meta_progress.json` 的 `pendingSettlement` 字段。`ClaimPick` 不再清空 `PendingSettlement`，每次领取/翻固定牌/刷新行/挂载解锁牌都落盘。退出结算的唯一正常路径是玩家点 **开始新局**（`Exit()` 才统一 `CommitSettlement` 上云、`PendingSettlement = null` 并落盘、`ResetRunForNewRun`）；`RenderPick` 永远不会自动 `Exit()`。进程退出 / 重进商店后 `TryActivate` 从 `PendingSettlement` 恢复：未领完卡包则回到当前未领 pick 继续选包（跳过会重播经验的入场动画），卡包领完或没有卡包则进入剩余未领取固定解锁牌翻牌场景（已翻过的牌因已写入 `fixedUnlocks` 不会重发，只挂载尚未获得的牌）。
+7. **1A 补充语义（玩家不翻解锁牌时的体验）**：**卡包本身从不被解锁牌卡住**——第 1~N 个卡包行在结算开始时就已全部按快照生成并可自由翻开；固定解锁牌挂在首个卡包摊开右侧（或无卡包时的独立翻牌场景）。只有离开结算的「开始新局」按钮在还有未翻固定解锁牌时需要先翻完才点亮（沿用现有翻完当前摊开的门控），即玩家可以先翻完所有卡包，最后一次性补翻固定解锁牌再走。卡池清空 / 卡包已领完时不存在自动结算退出，玩家一定能手动翻到剩余解锁牌后点「开始新局」离开（兜底上限：零产出重试最多 2 次后落非递归结算页，绝不自动 `Exit()`）。
 
 ## 0. 一句话结论
 

@@ -27,11 +27,43 @@ namespace DefaultNamespace.Managers
 	}
 
 	/// <summary>One slot of an offer row. DirectedKind indexes MetaRollService kinds; MetaIds lists roster ids.</summary>
+	[Serializable]
 	public sealed class MetaOffer
 	{
 		public MetaOfferKind Kind;
 		public int DirectedKind = -1;
-		public readonly List<string> MetaIds = new List<string>();
+		public List<string> MetaIds = new List<string>();
+	}
+
+	/// <summary>
+	/// Frozen view of the obtained fixed unlocks active for a settlement's rolls. Flipping a tile
+	/// mid-settlement changes live progress.fixedUnlocks, not this snapshot, so remaining rows
+	/// never change width or pool mid-settlement (plan-ftue-unlock-pacing-2026-12-22 §2).
+	/// </summary>
+	public sealed class MetaActiveSnapshot
+	{
+		private readonly HashSet<string> _ids;
+
+		private MetaActiveSnapshot(HashSet<string> ids)
+		{
+			_ids = ids;
+		}
+
+		public static MetaActiveSnapshot Capture(IEnumerable<string> fixedUnlockIds)
+		{
+			var set = new HashSet<string>();
+			if (fixedUnlockIds != null)
+			{
+				foreach (string id in fixedUnlockIds)
+					if (MetaFixedUnlockCatalog.IsKnown(id)) set.Add(id);
+			}
+			return new MetaActiveSnapshot(set);
+		}
+
+		public bool Has(string id)
+		{
+			return id != null && _ids.Contains(id);
+		}
 	}
 
 	/// <summary>
@@ -88,9 +120,11 @@ namespace DefaultNamespace.Managers
 
 		// ---------------------------------------------------------------- row (4.6)
 
-		public static int RowWidth(int games, MetaConfigSO cfg)
+		public static int RowWidth(MetaActiveSnapshot active, MetaConfigSO cfg)
 		{
-			return games >= cfg.wideRowFromGame ? cfg.rowWidthWide : cfg.rowWidth;
+			if (active != null && active.Has(MetaFixedUnlockCatalog.RowWidthId))
+				return cfg != null ? cfg.rowWidthWide : 4;
+			return cfg != null ? cfg.rowWidth : 3;
 		}
 
 		public static float DirectedP(MetaProgress progress, MetaConfigSO cfg)
@@ -98,9 +132,9 @@ namespace DefaultNamespace.Managers
 			return Mathf.Min(cfg.directedCap, cfg.directedChance + cfg.directedPerTier * progress.MetaTier("dir"));
 		}
 
-		public static bool GoldLive(int games, MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg)
+		public static bool GoldLive(MetaActiveSnapshot active, MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg)
 		{
-			if (games < cfg.goldFromGame) return false;
+			if (active == null || !active.Has(MetaFixedUnlockCatalog.GoldPackId)) return false;
 			for (int i = 0; i < pool.Count; i++)
 			{
 				var c = pool[i];
@@ -109,10 +143,10 @@ namespace DefaultNamespace.Managers
 			return false;
 		}
 
-		/// <summary>Meta offers open strictly AFTER `metaPoolFromGame` concluded runs (run > 10).</summary>
-		public static bool MetaPoolOpen(int games, MetaConfigSO cfg)
+		/// <summary>Meta offers open once the fixed unlock card fixed_g11_meta_pool is obtained.</summary>
+		public static bool MetaPoolOpen(MetaActiveSnapshot active, MetaConfigSO cfg)
 		{
-			return games > cfg.metaPoolFromGame;
+			return active != null && active.Has(MetaFixedUnlockCatalog.MetaPoolId);
 		}
 
 		public static int PackSize(int pickIndex, MetaConfigSO cfg)
@@ -189,16 +223,18 @@ namespace DefaultNamespace.Managers
 		/// One fresh row: meta packs at 10%/slot, else gold (q, one per row), else directed with
 		/// conditional probability p among the non-gold remainder, else mixed. With gold live
 		/// P(directed) = (1 - q) * p; once the row's gold is used, P(directed) = p.
+		/// Pack gates come from the supplied snapshot, never from concluded-run count.
 		/// </summary>
-		public static List<MetaOffer> RollRow(MetaProgress progress, List<MetaCardRef> pool, int games, System.Random rng, MetaConfigSO cfg)
+		public static List<MetaOffer> RollRow(MetaProgress progress, List<MetaCardRef> pool, MetaActiveSnapshot active, System.Random rng, MetaConfigSO cfg)
 		{
+			if (active == null) active = MetaActiveSnapshot.Capture(null);
 			var row = new List<MetaOffer>();
 			var usedKinds = new HashSet<int>();
 			bool goldUsed = false;
-			int width = RowWidth(games, cfg);
+			int width = RowWidth(active, cfg);
 			for (int i = 0; i < width; i++)
 			{
-				if (MetaPoolOpen(games, cfg) && rng.NextDouble() < cfg.metaChancePerSlot)
+				if (MetaPoolOpen(active, cfg) && rng.NextDouble() < cfg.metaChancePerSlot)
 				{
 					var meta = RollMetaPack(progress, cfg);
 					if (meta.Count > 0)
@@ -210,7 +246,7 @@ namespace DefaultNamespace.Managers
 					}
 				}
 				double r = rng.NextDouble();
-				bool goldLive = !goldUsed && GoldLive(games, progress, pool, cfg);
+				bool goldLive = !goldUsed && GoldLive(active, progress, pool, cfg);
 				float gold = goldLive ? cfg.goldChance : 0f;
 				if (goldLive && r < gold)
 				{
@@ -219,10 +255,11 @@ namespace DefaultNamespace.Managers
 					continue;
 				}
 				// 4.6 reads conditionally: gold with q, ELSE directed with p of the non-gold remainder.
-				// The directed lane is itself a fixed G1 unlock (fixed_g1_directed_packs): the gate is a
-				// pure precondition, so RNG consumption (the u remap) stays byte-identical either way.
+				// Directed packs require the obtained fixed_g1_directed_packs unlock in the snapshot:
+				// the gate is a pure precondition, so RNG consumption (the u remap) is unchanged given
+				// the gate outcome.
 				double u = gold > 0f ? (r - gold) / (1.0 - gold) : r;
-				if (games >= cfg.directedFromGame && u < Mathf.Clamp01(DirectedP(progress, cfg)))
+				if (active != null && active.Has(MetaFixedUnlockCatalog.DirectedPackId) && u < Mathf.Clamp01(DirectedP(progress, cfg)))
 				{
 					var kinds = new List<int>();
 					foreach (int k in AvailableKinds(progress, pool, cfg)) if (!usedKinds.Contains(k)) kinds.Add(k);

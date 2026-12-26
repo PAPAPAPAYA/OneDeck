@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -7,18 +9,38 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// The slot-growth rule (user ruling 2026-12-15): deck slots and upgrade slots are isomorphic and
-/// BOTH read min(base 2 + milestone grants + per-battle growth + meter purchases, ceiling(G)).
-/// Milestone grants follow the run-shape ladder (runTierStartGames = {4, 8}); the ceiling follows
-/// PhaseManager.slotCeilingGames = {4, 6, 10, 20} on top of the assets' base 10. The settle-mode
-/// visit grades the CONCLUDED run (one run back, the BattlesForCurrentRun rule); the settle exit
-/// grades the new run. Pure-helper cases, shop-entry flow on the phase-flow rig, the no-phase
-/// negative path, and production asset + GameScene wiring pins.
+/// The slot-growth rule: deck slots and upgrade slots are isomorphic and BOTH read
+/// min(base + obtained slot-grant count + per-battle growth + meter purchases,
+/// base ceiling + obtained ceiling count). Slot grants and ceilings read obtained fixedUnlocks,
+/// never ConcludedRuns alone; the live shop reads them on each shop entry. Pure-helper cases,
+/// shop-entry flow on the phase-flow rig, the no-phase negative path, and production pins.
 /// </summary>
 public class SlotGrowthRuleTests : PhaseFlowTestFixture
 {
 	private static readonly int[] GrantLadder = { 4, 8 };
 	private static readonly int[] CeilingLadder = { 4, 6, 10, 20 };
+	private string _metaTempDir;
+
+	[SetUp]
+	public override void SetUp()
+	{
+		base.SetUp();
+		_metaTempDir = Path.Combine(Path.GetTempPath(), "onedeck_slot_growth_tests_" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(_metaTempDir);
+		MetaProgressStore.OverrideFilePathForTests = Path.Combine(_metaTempDir, "meta_progress.json");
+		MetaProgressStore.ResetForTests();
+		CompendiumUnlockNotice.ClearForTests();
+	}
+
+	[TearDown]
+	public override void TearDown()
+	{
+		MetaProgressStore.OverrideFilePathForTests = null;
+		MetaProgressStore.ResetForTests();
+		CompendiumUnlockNotice.ClearForTests();
+		base.TearDown();
+		if (!string.IsNullOrEmpty(_metaTempDir) && Directory.Exists(_metaTempDir)) Directory.Delete(_metaTempDir, true);
+	}
 
 	[Test]
 	public void MilestoneBonus_CountsReachedThresholds()
@@ -60,25 +82,46 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 	[Test]
 	public void ShopEntry_AppliesGrantsAndTieredCeilings()
 	{
-		foreach (int g in new[] { 3, 4, 6, 10, 20 })
+		string[] grants = { MetaFixedUnlockCatalog.SlotG4Id, MetaFixedUnlockCatalog.SlotG8Id };
+		string[] ceilings =
 		{
-			ConcludedRuns.value = g;
+			MetaFixedUnlockCatalog.CeilingG4Id,
+			MetaFixedUnlockCatalog.CeilingG6Id,
+			MetaFixedUnlockCatalog.CeilingG10Id,
+			MetaFixedUnlockCatalog.CeilingG20Id
+		};
+
+		// ConcludedRuns stays far above every old milestone: only obtained fixedUnlocks may grant.
+		ConcludedRuns.value = 30;
+		int[] caseGrants = { 0, 1, 2, 0, 2, 1 };
+		int[] caseCeilings = { 0, 0, 0, 4, 2, 1 };
+		for (int c = 0; c < caseGrants.Length; c++)
+		{
+			MetaProgressStore.Current.fixedUnlocks.Clear();
+			for (int i = 0; i < caseGrants[c]; i++) MetaProgressStore.Current.fixedUnlocks.Add(grants[i]);
+			for (int i = 0; i < caseCeilings[c]; i++) MetaProgressStore.Current.fixedUnlocks.Add(ceilings[i]);
+
+			int grant = caseGrants[c];
+			int ceiling = caseCeilings[c];
 			SessionNum.value = 0;
 			EnterShop0();
-			int grant = UtilityShopBonus.MilestoneBonus(g, GrantLadder);
-			int ceiling = UtilityShopBonus.MilestoneBonus(g, CeilingLadder);
-			Assert.AreEqual(DeckSize.valueOg + grant, DeckSize.value, "G" + g + ": deck slots carry the milestone grant");
-			Assert.AreEqual(Shop.upgradeCap.valueOg + grant, Shop.upgradeCap.value, "G" + g + ": upgrade slots carry the same grant");
-			Assert.AreEqual(Shop.maxDeckSize.valueOg + ceiling, Shop.maxDeckSize.value, "G" + g + ": the live deck ceiling rises with the ladder");
-			Assert.AreEqual(Shop.maxUpgradeSlots.valueOg + ceiling, Shop.maxUpgradeSlots.value, "G" + g + ": the live upgrade ceiling rises with the ladder");
+
+			string label = "case (" + grant + "," + ceiling + "): ";
+			Assert.AreEqual(grant, Phase.SlotGrantBonus(), label + "SlotGrantBonus");
+			Assert.AreEqual(ceiling, Phase.SlotCeilingBonus(), label + "SlotCeilingBonus");
+			Assert.AreEqual(DeckSize.valueOg + grant, DeckSize.value, label + "deck slots carry the obtained grant");
+			Assert.AreEqual(Shop.upgradeCap.valueOg + grant, Shop.upgradeCap.value, label + "upgrade slots carry the same grant");
+			Assert.AreEqual(Shop.maxDeckSize.valueOg + ceiling, Shop.maxDeckSize.value, label + "the live deck ceiling rises with obtained tiles");
+			Assert.AreEqual(Shop.maxUpgradeSlots.valueOg + ceiling, Shop.maxUpgradeSlots.value, label + "the live upgrade ceiling rises with obtained tiles");
 		}
 
-		// Per-battle growth stays in the engine: G3 grants nothing, so everything above the base
-		// is the one-session-per-step growth itself.
+		// Per-battle growth stays in the engine: with fixedUnlocks empty (grant 0), everything above
+		// the base is the one-session-per-step growth itself even at G3.
+		MetaProgressStore.Current.fixedUnlocks.Clear();
 		ConcludedRuns.value = 3;
 		SessionNum.value = 4;
 		EnterShop0();
-		Assert.AreEqual(DeckSize.valueOg + 4, DeckSize.value, "G3 grants nothing; four sessions add +4");
+		Assert.AreEqual(DeckSize.valueOg + 4, DeckSize.value, "no obtained grant tiles; four sessions add +4");
 		Assert.AreEqual(Shop.upgradeCap.valueOg + 4, Shop.upgradeCap.value, "the upgrade axis grows per battle the same way");
 	}
 
@@ -94,17 +137,20 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 			Assert.AreEqual(0, ConcludedRuns.value, "Fresh resets G before the first shop grades the run");
 			Assert.AreEqual(0, Phase.RunTier());
 			Assert.AreEqual(4, Phase.BattlesForRun());
+			Assert.AreEqual(0, MetaProgressStore.Current.fixedUnlocks.Count, "Fresh owns no fixed unlocks");
+			Assert.AreEqual(0, Phase.SlotGrantBonus());
+			Assert.AreEqual(0, Phase.SlotCeilingBonus());
 
 			EnterShop0();
 
 			Assert.AreEqual(DeckSize.valueOg, DeckSize.value,
-				"G0 adds no milestone grant on top of the base deck slots");
+				"empty fixedUnlocks adds no grant on top of the base deck slots");
 			Assert.AreEqual(Shop.upgradeCap.valueOg, Shop.upgradeCap.value,
-				"the upgrade cap starts at its base with no inherited milestone grant");
+				"the upgrade cap starts at its base with no inherited grant");
 			Assert.AreEqual(Shop.maxDeckSize.valueOg, Shop.maxDeckSize.value,
-				"the live deck ceiling ignores the inherited ceiling ladder");
+				"the live deck ceiling ignores G without obtained ceiling tiles");
 			Assert.AreEqual(Shop.maxUpgradeSlots.valueOg, Shop.maxUpgradeSlots.value,
-				"the live upgrade ceiling ignores the inherited ceiling ladder");
+				"the live upgrade ceiling ignores G without obtained ceiling tiles");
 		}
 		finally
 		{
@@ -115,7 +161,7 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 	}
 
 	[Test]
-	public void SettleVisit_GradesTheConcludedRun_TheExitGradesTheNewRun()
+	public void SettleVisit_SlotBonusesFollowObtainedTiles_NotConcludedRuns()
 	{
 		StartingCardManager.Me = null;
 		typeof(CombatBudgetGuard)
@@ -126,32 +172,41 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 		DeckTester.deckAHPs = new System.Collections.Generic.List<int>();
 		DeckTester.deckBHPs = new System.Collections.Generic.List<int>();
 
-		ConcludedRuns.value = 3;
+		ConcludedRuns.value = 5;
 		SessionNum.value = 3;
 		ConcludeTheRunWithAWin();
-		Assert.IsTrue(Phase.IsRunEnded, "the fourth battle at G3 ends the run");
-		Assert.AreEqual(4, ConcludedRuns.value, "the counter has already advanced when the settle visit opens");
+		Assert.IsTrue(Phase.IsRunEnded, "the run ends on its battle count");
+		Assert.AreEqual(6, ConcludedRuns.value, "ConcludedRuns has crossed every slot milestone without obtaining a tile");
+		Assert.AreEqual(0, Phase.SlotGrantBonus(), "ConcludedRuns >= 4 grants no slot bonus while fixed_g4_slots is unclaimed");
+		Assert.AreEqual(0, Phase.SlotCeilingBonus(), "ConcludedRuns >= 4 grants no ceiling bonus while ceiling tiles are unclaimed");
 
+		// Obtaining unrelated tiles during the settle visit still grants no slot bonus.
+		MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.GoldPackId);
+		MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.DirectedPackId);
+		Assert.AreEqual(0, Phase.SlotGrantBonus(), "unrelated obtained tiles do not grant slots");
+
+		SessionNum.value = 0;
 		EnterShop0();
-		Assert.AreEqual(DeckSize.valueOg + 3, DeckSize.value,
-			"settle visit: the ended run is graded at G3 - no grant, growth only");
-		Assert.AreEqual(Shop.upgradeCap.valueOg + 3, Shop.upgradeCap.value,
-			"settle visit: the upgrade cap is graded at G3 too");
-		Assert.AreEqual(Shop.maxDeckSize.valueOg, Shop.maxDeckSize.value,
-			"settle visit: the live deck ceiling keeps the asset base");
-		Assert.AreEqual(Shop.maxUpgradeSlots.valueOg, Shop.maxUpgradeSlots.value,
-			"settle visit: the live upgrade ceiling keeps the asset base");
+		Assert.AreEqual(DeckSize.valueOg, DeckSize.value, "settle visit shop entry applies no unclaimed slot grant");
+		Assert.AreEqual(Shop.upgradeCap.valueOg, Shop.upgradeCap.value, "upgrade cap likewise stays at base + 0");
+		Assert.AreEqual(Shop.maxDeckSize.valueOg, Shop.maxDeckSize.value, "deck ceiling stays at asset base");
+		Assert.AreEqual(Shop.maxUpgradeSlots.valueOg, Shop.maxUpgradeSlots.value, "upgrade ceiling stays at asset base");
 
 		Phase.ResetRunForNewRun();
+		MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.SlotG4Id);
+		Assert.AreEqual(1, Phase.SlotGrantBonus(), "obtaining fixed_g4_slots immediately raises SlotGrantBonus");
+		SessionNum.value = 0;
 		Shop.RebuildShelfAfterSettle();
-		Assert.AreEqual(DeckSize.valueOg + 1, DeckSize.value,
-			"after the settle exit the new run is graded at G4: +1 grant");
-		Assert.AreEqual(Shop.upgradeCap.valueOg + 1, Shop.upgradeCap.value,
-			"the upgrade cap mirrors the grant");
-		Assert.AreEqual(Shop.maxDeckSize.valueOg + 1, Shop.maxDeckSize.value,
-			"the live deck ceiling takes its first ladder step");
-		Assert.AreEqual(Shop.maxUpgradeSlots.valueOg + 1, Shop.maxUpgradeSlots.value,
-			"the live upgrade ceiling takes its first ladder step");
+		Assert.AreEqual(DeckSize.valueOg + 1, DeckSize.value, "next shop entry applies the obtained slot grant");
+		Assert.AreEqual(Shop.upgradeCap.valueOg + 1, Shop.upgradeCap.value, "upgrade cap mirrors the obtained grant");
+		Assert.AreEqual(Shop.maxDeckSize.valueOg, Shop.maxDeckSize.value, "ceiling is still base until a ceiling tile is obtained");
+
+		MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.CeilingG4Id);
+		Assert.AreEqual(1, Phase.SlotCeilingBonus(), "obtaining fixed_g4_ceiling raises SlotCeilingBonus");
+		SessionNum.value = 0;
+		Shop.RebuildShelfAfterSettle();
+		Assert.AreEqual(Shop.maxDeckSize.valueOg + 1, Shop.maxDeckSize.value, "obtained ceiling tile raises live deck ceiling");
+		Assert.AreEqual(Shop.maxUpgradeSlots.valueOg + 1, Shop.maxUpgradeSlots.value, "and live upgrade ceiling");
 	}
 
 	/// <summary>RunShapeTests' win helper, replicated: owner alive, enemy dead, then the real
@@ -171,7 +226,9 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 	public void ShopEntry_WithoutAPhaseManager_KeepsTheLegacyFormula()
 	{
 		Shop.phaseManager = null;
-		ConcludedRuns.value = 4; // would grant +1 if anything still read it
+		ConcludedRuns.value = 4;
+		MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.SlotG4Id);
+		MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.CeilingG4Id);
 		SessionNum.value = 2;
 		EnterShop0();
 

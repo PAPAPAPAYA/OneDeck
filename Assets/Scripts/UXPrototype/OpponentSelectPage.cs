@@ -111,8 +111,9 @@ public class OpponentSelectPage : MonoBehaviour
 		if (!PhaseTransitionDriver.Available) return false;  // batch / overrideCombatSeed / NullVisuals
 		if (DeckSaver.Me != null && DeckSaver.Me.useDebugEnemyDeck) return false;
 		List<int> slateBounties;
+		int runNumber = OpponentDeckCache.ResolveRunNumber();
 		candidates = OpponentDeckCache.PeekSlate(sessionNum, battleCount, cfg.selectionCandidateCount,
-			OpponentMatchingConfigSO.Me, out slateBounties);
+			OpponentMatchingConfigSO.Me, out slateBounties, runNumber: runNumber);
 		bounties = slateBounties;
 		return candidates != null && candidates.Count > 0;
 	}

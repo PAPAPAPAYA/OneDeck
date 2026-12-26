@@ -22,23 +22,25 @@ namespace DefaultNamespace.Managers
 		public int winXp = 1;
 		public float lossXp = 0.25f;
 		public float slope = 0.5f;
-		[Tooltip("Graded XP: overflow wins (>= target + 2) / on target / below target.")]
-		public float gradeOverflow = 2f;
+		[Tooltip("Graded XP multiplier: overflow wins (>= target + 2, 1 = no overflow bonus) / on target / below target.")]
+		public float gradeOverflow = 1f;
 		public float gradeOnTarget = 1f;
 		public float gradeBelow = 0.5f;
 
 		[Header("Offer row (economy doc 4.6)")]
 		public int rowWidth = 3;
 		public int rowWidthWide = 4;
+		[Tooltip("Reference metadata only (catalog alignment test); runtime row width reads obtained fixed_g8_row_width (plan-ftue-unlock-pacing-2026-12-22 §2.2).")]
 		public int wideRowFromGame = 8;
 		[Range(0f, 1f)] public float goldChance = 0.13f;
+		[Tooltip("Reference metadata only (catalog alignment test); runtime gold packs read obtained fixed_g2_gold_pack (plan-ftue-unlock-pacing-2026-12-22 §2.2).")]
 		public int goldFromGame = 2;
-		[Tooltip("Directed packs unlock at this many concluded runs (fixed unlock fixed_g1_directed_packs; 12-21 plan).")]
+		[Tooltip("Reference metadata only (catalog alignment test); runtime directed packs read obtained fixed_g1_directed_packs (plan-ftue-unlock-pacing-2026-12-22 §2.2).")]
 		public int directedFromGame = 1;
-		[Range(0f, 1f)] public float directedChance = 0.75f;
-		public float directedPerTier = 0.125f;
-		public float directedCap = 1f;
-		[Tooltip("The meta pool opens strictly AFTER this many concluded runs (run > 10).")]
+		[Range(0f, 1f)] public float directedChance = 0.3f;
+		public float directedPerTier = 0.1f;
+		public float directedCap = 0.5f;
+		[Tooltip("Reference metadata only (catalog alignment test); runtime meta packs read obtained fixed_g11_meta_pool (plan-ftue-unlock-pacing-2026-12-22 §2.2).")]
 		public int metaPoolFromGame = 10;
 
 		[Header("Meta supply (economy doc 8)")]

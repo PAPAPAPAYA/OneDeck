@@ -16,14 +16,24 @@
 > Supersedes `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (kept verbatim for history).
 > **2026-12-20 amendment**: utility cards that name a rarity/tag target group are gated until that group
 > has enough unlocked stable targets (`MetaConfigSO.utilityStableTargetMin`, default 5). See §3, §4, §14.
-> **2026-12-22 amendments (approved, NOT implemented)**: fixed unlocks become claim-gated - due(G) is
-> presentation only and every numeric gate reads the obtained `fixedUnlocks` set (supersedes the
-> 2026-12-21 "numeric effects still activate by G" ruling; a settlement freezes its active snapshot
-> before any due tile is claimed). Directed pack chance is .30 / .40 / .50 by `dir` tier. FTUE account
-> runs 1-3 target 95% expected win rate; runs 4-6 ramp back to the authored curve with
-> w = (run-3)/4; run 7+ is unchanged. The first-run overflow XP multiplier drops 2 -> 1 (4-0 gives
-> 3 packs instead of 4; no per-run cap). Failure compensation is recorded only, not enabled. Where this
-> conflicts with the sections below, `plans/plan-ftue-unlock-pacing-2026-12-22.md` wins once implemented.
+> **2026-12-22 amendments (IMPLEMENTED 2026-12-26 with the 2026-12-26 rulings below)**: fixed unlocks are
+> claim-gated - due(G) is presentation only and every numeric gate reads the obtained `fixedUnlocks`
+> set (supersedes the 2026-12-21 "numeric effects still activate by G" ruling; a settlement freezes its
+> active snapshot before any due tile is claimed). Directed pack chance is .30 / .40 / .50 by `dir`
+> tier. FTUE account runs 1-3 use offset -512 (target 95% expected win rate) PLUS the weakest-candidate
+> preference; runs 4-6 ramp back to the authored curve with w = (run-3)/4; run 7+ is unchanged. The
+> first-run overflow XP multiplier drops 2 -> 1 (4-0 gives 3 packs instead of 4; no per-run cap).
+> Failure compensation is recorded only, not enabled.
+> **2026-12-26 implementation rulings**: (a) NO legacy G backfill into `fixedUnlocks` (unclaimed rungs on
+> old saves are re-presented via due(G)); (b) PendingSettlement persists locally in meta_progress.json
+> until the player confirms 开始新局 (Exit) - ClaimPick never clears it, and a resumed visit only mounts
+> still-unclaimed packs and still-unobtained fixed tiles; (c) packs themselves are never blocked by
+> fixed tiles - fixed tiles ride the first pack spread (or a no-pack unlock scene) and only the lit
+> 开始新局 button waits for unflipped due tiles; (d) FTUE runs 1-3 prefer the weakest EffectiveRating
+> candidates in a widened band (`ftuePreferWeakest`, `ftueBandRelaxation` 99) and log `meta_pacing_log.jsonl`.
+> **OPEN supply gate**: live prod ghosts all have uploader_mmr 1048-1106, giving 43-60% Elo expected win
+> rate at -512 - the 95% target is NOT proven and must NOT be claimed until pool supply or telemetry
+> proves it. Plan: `plans/plan-ftue-unlock-pacing-2026-12-22.md`.
 
 ## 1. Goals
 
@@ -184,10 +194,15 @@ count whatever their results.
 
 Every rung above (except graduation) is announced by a fixed unlock TILE: 13 cards in
 `MetaFixedUnlockCatalog` ride the run-end's first pack reveal (right end of the spread) or a
-no-pack unlock scene, flip to record "obtained" (local mirror + `player_fixed_unlocks`), and the
-numbers stay on their existing read points (implemented 2026-12-21,
-plan-meta-fixed-unlock-cards-2026-12-21). G10 also carries the free XP-gain grant as card #11
-(see 8 below) - G11 announces the upgrade pool at rung 11.
+no-pack unlock scene, and flip to record "obtained" (local mirror `meta_progress.json` +
+`player_fixed_unlocks`; merged cross-device as a known-id union). **Numeric effects activate on
+OBTAINED, not on G** (revised 2026-12-22, implemented 2026-12-26): pack rows (row width, gold,
+directed gate/chance, meta pool) read the settlement-start snapshot frozen in `ApplyRunEnd` before
+any tile is claimed; runtime run shape, slot grants and ceilings read the live obtained set
+(`PhaseManager.RunTier` / `SlotGrantBonus` / `SlotCeilingBonus`); the free G10 XP-gain grant
+(card #11, `fixed_g10_xp_gain`) adds `xp` tier 1 on obtain and raises `RunXp` from the NEXT
+settlement. G11's meta pool tile opens the upgrade pack pool once obtained (see 8 below). G alone
+never backfills `fixedUnlocks` (2026-12-26 ruling).
 
 - The post-run stats panel is a BASIC FEATURE, default-open - not a ladder rung (2026-12-05).
 - The former "G12 rare guarantee" beat is retired; the gold pack replaces it.
@@ -199,7 +214,8 @@ plan-meta-fixed-unlock-cards-2026-12-21). G10 also carries the free XP-gain gran
   放弃本局 early end settles the same formula on its completed battles - 2026-12-18): 1 per win,
   `loss_xp` = 0.25 per
   loss. Battle XP is then GRADED by performance against the run's win target (6.3): overflow wins
-  (>= target+2) x2 / on-target x1 / below-target x0.5 - the anti-metronome lever.
+  (>= target+2) **x1** (`gradeOverflow` lowered 2 -> 1 on 2026-12-22/26) / on-target x1 / below-target x0.5.
+  At overflow = 1, a 4-0 run on a 4-battle / target-2 run gives 4 XP -> 3 packs (thresholds 1/2/4).
 - **Thresholds**: pick n needs `need(n) = 1 + floor(0.5 x (n-1))` more XP than pick n-1; thresholds at
   1, 2, 4, 6, 9, 12, 16, 20, 25, ...
 - **Grant rule**: a run-end grants one pick per threshold crossed, in full - no per-run cap, no carry
@@ -216,8 +232,10 @@ plan-meta-fixed-unlock-cards-2026-12-21). G10 also carries the free XP-gain gran
 
 ### 6.3 Run shape: fixed battle count
 
-- **A run is a FIXED battle count** - no hearts, no early stop. Ladder rides the G4/G8 milestones:
-  G1-3 = 4 battles / target 2 wins; G4-7 = 7 / 4; G8+ = 10 / 6. Targets scale with the battle count.
+- **A run is a FIXED battle count** - no hearts, no early stop. Shape rides the OBTAINED run-shape
+  tiles (2026-12-26 claim-gated revision): before claiming `fixed_g4_run_shape` = 4 battles / target 2
+  wins; after claiming it = 7 / 4; after also claiming `fixed_g8_run_shape` = 10 / 6. Targets scale with
+  the battle count (`runTierStartGames` remains catalog reference metadata only).
 - **Target semantics**: the win target is the grading boundary (6.2) and the settle-page grade line
   (below / on / overflow). It does not set run length and does not pass/fail the run.
 - **Escalation (post-target -10 points/battle) is SHELVED** (2026-12-13): the server has no MMR axis to
@@ -225,22 +243,25 @@ plan-meta-fixed-unlock-cards-2026-12-21). G10 also carries the free XP-gain gran
 
 ## 7. Deck-Size & Upgrade-Slot Curves (isomorphic)
 
-- **Rule (user ruling 2026-12-15, supersedes the 2026-12-13 split)** - deck slots and upgrade slots
-  are isomorphic and BOTH curves read `min( base 2 + milestone grants + per-battle growth + meter
-  purchases , ceiling(G) )`.
-  - Milestone grants: +1 at each reached value of the run-shape ladder `runTierStartGames` (G4, G8).
+- **Rule (user ruling 2026-12-15; claim-gated inputs revised 2026-12-26)** - deck slots and upgrade
+  slots are isomorphic and BOTH curves read `min( base 2 + milestone grants + per-battle growth +
+  meter purchases , tiered ceiling )`.
+  - Milestone grants: +1 per OBTAINED slot fixed tile (`fixed_g4_slots`, `fixed_g8_slots`), read by
+    `PhaseManager.SlotGrantBonus()` from live `fixedUnlocks` (not `runTierStartGames` vs G).
   - Per-battle growth stays in the engine: +1 per session (`deckSizeGrowthPerStep` /
     `upgradeCapGrowthPerStep` = 1, one step per session).
   - Meter purchases stay IN-RUN and purchasable (user ruling 2026-12-15, "计量卡可局内购买"):
     the deck-slot card and 添龛 keep rolling on the shelf and fill slots up to the tiered ceiling.
-  - Ceiling: the assets' base **10** + 1 per reached value of `PhaseManager.slotCeilingGames`
-    (G4 / G6 / G10 / G20 -> 11 / 12 / 13 / 14). The live ceiling IntSOs (`MaxDeckSizeRef`,
-    `MaxUpgradeSlotsRef`) are rewritten on every shop entry, so every consumer reads the tiered value.
-  - G of the run in play: during the settle-mode visit the run has just ended and `concludedRuns`
-    already advanced, so the concluded run is graded one run back (`PhaseManager.GamesForCurrentRun`,
-    the rule `BattlesForCurrentRun` already uses).
-  - Net effect at a run end versus the old rule (base 3, +1/session, ceiling 12): G1-3 = 6 (was 7);
-    G4-7 = 10 (was 10); G8+ = 14, capped at 12 / 13 / 14 for G8-9 / G10-19 / G20+ (was 13 capped at 12).
+  - Ceiling: the assets' base **10** + 1 per OBTAINED ceiling fixed tile (`fixed_g4_ceilings`,
+    `fixed_g6_ceilings`, `fixed_g10_ceilings`, `fixed_g20_ceilings` -> +0..+4), read by
+    `PhaseManager.SlotCeilingBonus()`. The live ceiling IntSOs (`MaxDeckSizeRef`,
+    `MaxUpgradeSlotsRef`) are rewritten on every shop entry, so every consumer reads the live value.
+  - Mid-settle timing: shop slot grants/ceilings read live `fixedUnlocks`, so obtaining one of these
+    tiles during the settle visit applies on the shop you return to. `BattlesForCurrentRun()` latches
+    `_lastRunBattleCount` at run end so claiming a run-shape tile mid-settle never changes the ended
+    run's HUD battle count.
+  - Net effect with all rung tiles through G8 obtained: slot grants +2 (G4 + G8), ceiling +2 (G4 + G6),
+    run shape 10 / 6 once `fixed_g8_run_shape` is obtained.
 - **Engine values (2026-12-15)**: `PlayerDeckSizeRef` / `PlayerUpgradeCapRef` `valueOg` **2**;
   `MaxDeckSizeRef` / `MaxUpgradeSlotsRef` `valueOg` **10**; growth 1/session kept.
   Tests: `SlotGrowthRuleTests` (pure helpers, shop-entry flow, settle visit vs exit, production
@@ -488,11 +509,29 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 
 ## Appendix C - Decision log (newest first)
 
-**2026-12-22 (FTUE win-rate band, claim-gated fixed unlocks, directed odds, first-run XP - approved, NOT implemented)**
+**2026-12-26 (implementation rulings on FTUE pacing & fixed-unlock claim gating - implemented)**
+1. Backfill cancelled: NO one-time `Games <= concludedRuns` merge into `fixedUnlocks` (reverses item 1 of
+   2026-12-22 below). Old saves with unclaimed rungs get them listed again via `Due(G)` and must claim them
+   once to activate. Cloud `fixedUnlocks` union merge already keeps devices consistent.
+2. 5A local persistence: `MetaSettleSession` (rows, claims, `CurrentPick`, `FixedUnlockIds`, frozen
+   `ActiveSnapshotIds`) is serialized into `meta_progress.json` as `pendingSettlement` and survives
+   process exit / shop re-entry. `ClaimPick` never clears it; only `Exit()` (player pressing 开始新局)
+   commits cloud settlement, nulls `PendingSettlement` on disk and calls `ResetRunForNewRun()`. Settle
+   screens never auto-`Exit()`. Resume re-mounts only unclaimed packs and still-unobtained fixed tiles.
+3. First-run XP: `gradeOverflow = 1.0` chosen over 1.25; no per-run pack cap, no threshold change, no
+   owed-pack ledger. Directed odds .30 / .10 / .50 confirmed.
+4. FTUE matching ("do it first, inspect the data"): `TargetOffsetForRun` (-512, w .25/.50/.75 ramp,
+   authored curve at r>=7) PLUS `ftuePreferWeakest` (two weakest `EffectiveRating` candidates, second
+   prefers another uploader, `ftueBandRelaxation` 99) during r1-3. Telemetry in
+   `persistentDataPath/meta_pacing_log.jsonl` (`ftue_slate`, `ftue_battle_result`). Live prod pool audit:
+   78 unflagged ghosts, all `uploader_mmr` 1048-1106 -> Elo expected win rate 43-60% at -512. Supply
+   reinforcement (official weak baseline decks / low-MMR pool) remains an open user decision.
+
+**2026-12-22 (FTUE win-rate band, claim-gated fixed unlocks, directed odds, first-run XP - implemented 2026-12-26 subject to the 2026-12-26 amendments above)**
 1. Fixed unlock activation: due(G) only decides what the settlement offers. Every numeric gate reads
    `progress.fixedUnlocks`; settlement rows use a snapshot frozen before any due tile is claimed, so a
    tile claimed this settlement takes effect from the next settlement. This supersedes the 2026-12-21
-   "numeric effects still auto-activate by G" ruling. Old saves get a one-time backfill from G.
+   "numeric effects still auto-activate by G" ruling. ~~Old saves get a one-time backfill from G~~ (CANCELLED 2026-12-26).
 2. Directed pack probability: `directedChance` .75 -> .30, `directedPerTier` .125 -> .10,
    `directedCap` 1.0 -> .50. Conditional-on-non-gold semantics and `goldChance` .13 stay.
 3. FTUE matching: "win rate" is per-battle Elo expected win rate. Account runs 1-3 use offset -512

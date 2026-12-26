@@ -19,15 +19,15 @@ public class PhaseManager : MonoBehaviour
 	public IntSO heartMax;
 
 	[Header("Run Shape (economy doc 6.3, 2026-12-13)")]
-	[Tooltip("Battles per run by milestone tier: G1-3 / G4-7 / G8+.")]
+	[Tooltip("Battles per run by run-shape tier: 0 / 1 / 2 obtained run_shape unlocks.")]
 	public int[] runBattles = { 4, 7, 10 };
 	[Tooltip("Win targets by the same tiers - the graded-XP boundary, never an end condition.")]
 	public int[] runWinTargets = { 2, 4, 6 };
-	[Tooltip("Game counts where tier 2 and tier 3 begin.")]
+	[Tooltip("Reference G rungs paired with run_shape fixed unlocks for the catalog alignment test; runtime tier reads obtained fixedUnlocks.")]
 	public int[] runTierStartGames = { 4, 8 };
-	[Tooltip("Deck-size / upgrade-cap ceilings rise by 1 at each of these G values, on top of the assets' base (user ruling 2026-12-15).")]
+	[Tooltip("Reference G rungs paired with ceiling fixed unlocks for the catalog alignment test; runtime ceilings read obtained fixedUnlocks.")]
 	public int[] slotCeilingGames = { 4, 6, 10, 20 };
-	[Tooltip("Concluded runs so far (the milestone counter G). resetOnStart must stay OFF.")]
+	[Tooltip("Concluded runs high-water (G). Gates which fixed-unlock tiles are due for presentation; numeric ladders read obtained fixedUnlocks. resetOnStart must stay OFF.")]
 	public IntSO concludedRuns;
 
 	[Tooltip("Outer-loop knobs (docs/OuterLoop_Design_Of_Record.md 4.6/5/6.2/8). Null disables settlement.")]
@@ -57,6 +57,7 @@ public class PhaseManager : MonoBehaviour
 	private int _fundsBonusApplied;
 
 	private bool _isRunEnded;
+	private int _lastRunBattleCount = -1;
 	/// <summary>Pause-menu abandon latched for the current run: rewards settle from completed
 	/// battles only, no ConcludedRuns increment, journal closes as abandoned
 	/// (plans/plan-abandon-run-2026-12-18.md). Deliberately separate from _isRunEnded - the
@@ -73,23 +74,19 @@ public class PhaseManager : MonoBehaviour
 
 	public int ConcludedRuns => concludedRuns != null ? concludedRuns.value : 0;
 
-	private int TierForConcludedRuns(int g)
-	{
-		int t2 = runTierStartGames != null && runTierStartGames.Length > 0 ? runTierStartGames[0] : int.MaxValue;
-		int t3 = runTierStartGames != null && runTierStartGames.Length > 1 ? runTierStartGames[1] : int.MaxValue;
-		return g >= t3 ? 2 : (g >= t2 ? 1 : 0);
-	}
 	private int BattlesForTier(int t)
 	{
-		return runBattles != null && t < runBattles.Length ? runBattles[t] : 4;
+		return runBattles != null && t >= 0 && t < runBattles.Length ? runBattles[t] : 4;
 	}
 	private int WinTargetForTier(int t)
 	{
-		return runWinTargets != null && t < runWinTargets.Length ? runWinTargets[t] : 2;
+		return runWinTargets != null && t >= 0 && t < runWinTargets.Length ? runWinTargets[t] : 2;
 	}
+	/// <summary>Run-shape tier from obtained run_shape cards, never from G: reaching G4 only offers
+	/// the tile, claiming it is what changes the next run's shape.</summary>
 	public int RunTier()
 	{
-		return TierForConcludedRuns(ConcludedRuns);
+		return MetaFixedUnlockCatalog.RunShapeTier(MetaProgressStore.Current.fixedUnlocks);
 	}
 	public int BattlesForRun()
 	{
@@ -99,33 +96,30 @@ public class PhaseManager : MonoBehaviour
 	{
 		return WinTargetForTier(RunTier());
 	}
-	/// <summary>Battle count of the run in play. During the settle-mode visit the run has
-	/// just ended and concludedRuns already advanced, so step back one run (the HUD must
-	/// keep showing the ended run's count, not the next tier's).</summary>
+	/// <summary>Battle count of the run in play. Latches once the run ends so obtaining a run_shape
+	/// card mid-settle never changes the ended run's HUD count.</summary>
 	public int BattlesForCurrentRun()
 	{
-		int g = ConcludedRuns;
-		if (_isRunEnded && g > 0) g--;
-		return BattlesForTier(TierForConcludedRuns(g));
+		if (!_isRunEnded || _lastRunBattleCount <= 0) _lastRunBattleCount = BattlesForRun();
+		return _lastRunBattleCount;
 	}
-	/// <summary>G of the run in play. During the settle-mode visit the run has just ended and
-	/// concludedRuns already advanced, so step back one run - the same rule BattlesForCurrentRun
-	/// uses - so the slot curves grade the concluded run, not the next one.</summary>
+	/// <summary>G of the run in play (steps back one during the settle visit). Slot ladders do not
+	/// read this; they read obtained fixedUnlocks via SlotGrantBonus / SlotCeilingBonus.</summary>
 	public int GamesForCurrentRun()
 	{
 		int g = ConcludedRuns;
 		if (_isRunEnded && g > 0) g--;
 		return g;
 	}
-	/// <summary>+1 per reached run-shape threshold ({4, 8}) - the slot-grant ladder.</summary>
+	/// <summary>+1 per obtained slot-grant fixed unlock (fixed_g4_slots, fixed_g8_slots).</summary>
 	public int SlotGrantBonus()
 	{
-		return UtilityShopBonus.MilestoneBonus(GamesForCurrentRun(), runTierStartGames);
+		return MetaFixedUnlockCatalog.SlotGrantCount(MetaProgressStore.Current.fixedUnlocks);
 	}
-	/// <summary>+1 per reached ceiling threshold ({4, 6, 10, 20}) on top of the assets' base.</summary>
+	/// <summary>+1 per obtained ceiling fixed unlock (fixed_g4/g6/g10/g20 ceiling cards).</summary>
 	public int SlotCeilingBonus()
 	{
-		return UtilityShopBonus.MilestoneBonus(GamesForCurrentRun(), slotCeilingGames);
+		return MetaFixedUnlockCatalog.SlotCeilingCount(MetaProgressStore.Current.fixedUnlocks);
 	}
 
 	#region Enter/Exit Events
@@ -210,6 +204,7 @@ public class PhaseManager : MonoBehaviour
 	private void OnEnable()
 	{
 		_isRunEnded = false;
+		_lastRunBattleCount = -1;
 		_endMessage = "";
 		RestoreConcludedRunsHighWater();
 		InvokeOnGameStartEvent();
@@ -377,6 +372,28 @@ public class PhaseManager : MonoBehaviour
 			// the result phase so hp/hearts are still the combat's values. Reading the
 			// post-exit holders (revealsLastCombat / lastCombatConclusion) is safe: ExitCombat
 			// copied the guard latch into them before resetting (draw plan Step 1b).
+			// FTUE pacing telemetry (plan-ftue-unlock-pacing-2026-12-22 §4.5): expected vs actual win rate by account run; record-only.
+			try
+			{
+				int pacingRunNumber = OpponentDeckCache.TakePendingRunNumber();
+				var pacingOpponent = OpponentDeckCache.Current;
+				OpponentDeckEntry pacingEntry = pacingOpponent != null ? OpponentDeckCache.FindEntry(pacingOpponent.deckId) : null;
+				int pacingBattleIndex = sessionNum != null ? sessionNum.value : 0;
+				if (pacingRunNumber > 0 && (pacingOpponent != null || _lastCombatTargetRating > 0))
+				{
+					string pacingOutcome = outcome == CombatOutcome.Win ? "win"
+						: (outcome == CombatOutcome.DrawNatural || outcome == CombatOutcome.DrawForced) ? "draw" : "loss";
+					MetaPacingTelemetry.LogBattleResult(
+						pacingRunNumber,
+						pacingBattleIndex,
+						pacingOutcome,
+						_lastCombatBounty,
+						_lastCombatTargetRating,
+						pacingEntry != null ? OpponentStrengthPlanner.EffectiveRating(pacingEntry, pacingBattleIndex, OpponentMatchingConfigSO.Me) : 0,
+						OpponentDeckCache.PlayerRating > 0 ? OpponentDeckCache.PlayerRating : OpponentStrengthPlanner.EntryRating);
+				}
+			}
+			catch { }
 			ReportMatchResult(outcome);
 			// Upload gate (plans/plan-combat-completion-upload-gate-2026-09-06.md): the one
 			// settlement point every real combat reaches (draws included; the tutorial branch
@@ -601,6 +618,7 @@ public class PhaseManager : MonoBehaviour
 
 		_runLosses = 0;
 		_isRunEnded = false;
+		_lastRunBattleCount = -1;
 		_earlyEnded = false;
 		_endMessage = "";
 		_lastCombatBounty = 0;
@@ -659,7 +677,10 @@ public class PhaseManager : MonoBehaviour
 		TestManager.Log("[MetaSettle] G" + ConcludedRuns + " xp=" + result.xp.ToString("0.##")
 			+ " picks=" + result.picksGranted + (deferToUi ? " deferred=S1" : " auto-claim")
 			+ " cards=" + result.claimedCards.Count
-			+ " meta=[" + string.Join(",", result.claimedMeta) + "]");
+			+ " meta=[" + string.Join(",", result.claimedMeta) + "]"
+			+ " active=" + MetaProgressStore.Current.fixedUnlocks.Count
+			+ " fixedOffered=[" + (result.session != null ? string.Join(",", result.session.FixedUnlockIds) : string.Join(",", result.claimedFixedUnlocks)) + "]"
+			+ " xpTier=" + MetaProgressStore.Current.MetaTier("xp"));
 			MetaProgressStore.Save();
 			if (!deferToUi)
 			{
@@ -775,7 +796,10 @@ public class PhaseManager : MonoBehaviour
 			TestManager.Log("[MetaSettle] abandon G" + ConcludedRuns + " xp=" + result.xp.ToString("0.##")
 				+ " picks=" + result.picksGranted + (deferToUi ? " deferred=S1" : " auto-claim")
 				+ " cards=" + result.claimedCards.Count
-				+ " meta=[" + string.Join(",", result.claimedMeta) + "]");
+				+ " meta=[" + string.Join(",", result.claimedMeta) + "]"
+				+ " active=" + MetaProgressStore.Current.fixedUnlocks.Count
+				+ " fixedOffered=[" + (result.session != null ? string.Join(",", result.session.FixedUnlockIds) : string.Join(",", result.claimedFixedUnlocks)) + "]"
+				+ " xpTier=" + MetaProgressStore.Current.MetaTier("xp"));
 			MetaProgressStore.Save();
 			if (!deferToUi)
 			{

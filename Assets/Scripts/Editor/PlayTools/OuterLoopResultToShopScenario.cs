@@ -126,6 +126,7 @@ namespace OneDeckPlayTools
 
 				OuterLoopPlayReflection.Call(phase, "SettleOuterLoopRunEnd");
 				MetaSettleSession pending = MetaProgressStore.PendingSettlement;
+				// PendingSettlement stays persisted through every ClaimPick and only clears on settle Exit().
 				if (pending == null) throw new InvalidOperationException("SettleOuterLoopRunEnd did not create a pending settlement");
 
 				if (ShopUXManager.Instance != null) ShopUXManager.Instance.RestoreAllEnlargedCards();

@@ -537,7 +537,7 @@ public static class ShopBenchReport
 		sb.AppendLine("games: " + session.Games + " | xp: " + session.Xp + " | picksGranted: " + session.PicksGranted
 			+ " | firstPickIndex: " + session.FirstPickIndex);
 		sb.AppendLine("currentPick: " + session.CurrentPick + " / " + session.Picks.Count
-			+ " | allClaimed: " + session.AllClaimed + " | rowWidth: " + (cfg != null ? MetaRollService.RowWidth(session.Games, cfg) : 0));
+			+ " | allClaimed: " + session.AllClaimed + " | rowWidth: " + (cfg != null ? MetaRollService.RowWidth(session.Snapshot, cfg) : 0));
 		for (int p = 0; p < session.Picks.Count; p++)
 		{
 			MetaSettlePick pick = session.Picks[p];
@@ -589,11 +589,14 @@ public static class ShopBenchReport
 	{
 		if (cfg == null || pool == null) return "(meta pool unavailable)";
 		var sb = new StringBuilder();
-		sb.AppendLine("pool: " + pool.Count + " cards | MetaPoolOpen(games=" + games + "): " + MetaRollService.MetaPoolOpen(games, cfg)
-			+ " | MetaPoolFromGame: " + cfg.metaPoolFromGame);
-		sb.AppendLine("RowWidth(games=" + games + "): " + MetaRollService.RowWidth(games, cfg)
+		MetaActiveSnapshot snap = MetaProgressStore.PendingSettlement != null
+			? MetaProgressStore.PendingSettlement.Snapshot
+			: MetaActiveSnapshot.Capture(progress != null ? progress.fixedUnlocks : null);
+		sb.AppendLine("pool: " + pool.Count + " cards | MetaPoolOpen(snapshot): " + MetaRollService.MetaPoolOpen(snap, cfg)
+			+ " | MetaPoolFromGame (ref): " + cfg.metaPoolFromGame);
+		sb.AppendLine("RowWidth(snapshot): " + MetaRollService.RowWidth(snap, cfg)
 			+ " | DirectedP: " + MetaRollService.DirectedP(progress, cfg)
-			+ " | GoldLive: " + MetaRollService.GoldLive(games, progress, pool, cfg));
+			+ " | GoldLive(snapshot): " + MetaRollService.GoldLive(snap, progress, pool, cfg));
 		sb.AppendLine("hasRemainingPackRewards: " + MetaRollService.HasRemainingPackRewards(progress, pool, cfg));
 		return sb.ToString().TrimEnd();
 	}

@@ -10,13 +10,33 @@ using UnityEngine;
 /// </summary>
 public partial class ShopSettleMode
 {
-	/// <summary>The ids this visit still has to mount (empty once presented or with no session).</summary>
-	private List<string> PendingFixedUnlockIds()
+	/// <summary>
+	/// Distinct catalog-known ids from session.FixedUnlockIds that are not yet in obtained, in
+	/// session order. FixedUnlocksPresented is deliberately ignored: it is a UI mount flag, whereas
+	/// fixedUnlocks membership is the obtained truth - after a crash, partial flip or partial spawn,
+	/// only the un-obtained remainder may be presented.
+	/// </summary>
+	public static List<string> PendingFixedUnlocksForSession(MetaSettleSession session, ICollection<string> obtained)
 	{
 		var ids = new List<string>();
-		if (_session == null || _session.FixedUnlocksPresented) return ids;
-		ids.AddRange(_session.FixedUnlockIds);
+		if (session == null || session.FixedUnlockIds == null) return ids;
+		var seen = new HashSet<string>();
+		for (int i = 0; i < session.FixedUnlockIds.Count; i++)
+		{
+			string id = session.FixedUnlockIds[i];
+			if (string.IsNullOrEmpty(id) || seen.Contains(id) || !MetaFixedUnlockCatalog.IsKnown(id)) continue;
+			if (obtained != null && obtained.Contains(id)) continue;
+			seen.Add(id);
+			ids.Add(id);
+		}
 		return ids;
+	}
+
+	/// <summary>The ids this visit still has to mount or obtain (empty with no session).</summary>
+	private List<string> PendingFixedUnlockIds()
+	{
+		return PendingFixedUnlocksForSession(_session,
+			MetaProgressStore.Current != null ? MetaProgressStore.Current.fixedUnlocks : null);
 	}
 
 	/// <summary>
@@ -67,13 +87,20 @@ public partial class ShopSettleMode
 	private void ShowFixedUnlockReveal()
 	{
 		_endState = true;
+		SetForward(false);
+		ClearSpread();
 		if (_packPanel != null) _packPanel.gameObject.SetActive(false);
-		if (_header != null) _header.gameObject.SetActive(false);
+		if (_header != null)
+		{
+			_header.text = string.Empty;
+			_header.gameObject.SetActive(false);
+		}
 		RefreshBar(CompletedPicks(_session));
 		Camera cam = Camera.main;
+		Vector3 stagePos = _stage != null ? _stage.position : Vector3.zero;
 		Vector3 center = cam != null
 			? cam.transform.position
-			: _stage.position + new Vector3(0f, layout.packRel, 0f);
+			: stagePos + new Vector3(0f, layout.packRel, 0f);
 		float orthographicSize = cam != null ? cam.orthographicSize : 1f;
 		float aspect = cam != null ? cam.aspect : 1f;
 		var ux = ShopUXManager.Instance;
@@ -87,17 +114,23 @@ public partial class ShopSettleMode
 		for (int j = 0; j < total; j++)
 		{
 			Vector3 slot = new Vector3(SpreadSlotX(j, total, center.x, pitch), center.y,
-				_stage.position.z + SpreadZ);
+				stagePos.z + SpreadZ);
 			if (SpawnFixedUnlockTile(fixedIds[j], slot, spreadScale, j)) _spreadTotal++;
+		}
+		// Persist that these tiles were mounted once; resume still filters by obtained so a quit
+		// between mount and flip brings back every tile the player had not flipped yet.
+		if (_session != null && fixedIds.Count > 0)
+		{
+			_session.FixedUnlocksPresented = true;
+			MetaProgressStore.Save();
 		}
 		if (_spreadTotal == 0)
 		{
-			// Nothing could be spawned (headless / missing assets): keep the legacy walk so the
-			// reset never strands - the unlocks stay un-obtained and re-present next settlement.
+			// Nothing could be spawned (headless / missing assets): never strand the reset.
+			// Un-obtained ids stay un-obtained and re-present on the next visit.
 			SetForward(true, StartNewRunText);
 			return;
 		}
-		_session.FixedUnlocksPresented = true;
 		_autoSettleRevealAt = Time.unscaledTime + 0.5f + Mathf.Max(0, total - 1) * 0.07f;
 		ShowRevealDim(center, orthographicSize, aspect);
 		SetForward(false);
@@ -106,7 +139,7 @@ public partial class ShopSettleMode
 	/// <summary>The no-pack gate (plan §4.4.2): due tiles go to their own reveal scene, never an exit.</summary>
 	private void ShowNoPackOrUnlockReveal()
 	{
-		if (_session != null && !_session.FixedUnlocksPresented && _session.FixedUnlockIds.Count > 0)
+		if (PendingFixedUnlockIds().Count > 0)
 		{
 			ShowFixedUnlockReveal();
 			return;

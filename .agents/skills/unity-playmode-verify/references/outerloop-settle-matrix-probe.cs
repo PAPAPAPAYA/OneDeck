@@ -39,5 +39,5 @@
 // Row 7 seam: ShopUXManager.ApplyScrollDeltaForProbe(float) routes through the same
 // ApplyScrollDelta(float) path as HandleCameraScroll. It is T2 only; the real wheel is
 // still a manual T1 check. Presets: G1_ThreePicks, G1_LastPick, G1_ZeroPacks, G4_Exit,
-// G8_WideRow (4 slots), G10_FixedXp5 (5 slots), Graduated_WithPicks, G21_MaxSlots
+// G8_WideRow (4 slots), G10_FixedXp5 (4 slots; name kept for compatibility, one seeded 升级 pack), Graduated_WithPicks, G21_MaxSlots
 // (14 upgrade frames for checklist row 184; row 183 is out of scope).

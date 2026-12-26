@@ -14,7 +14,8 @@ namespace DefaultNamespace.Managers
 		public float careerXp;
 		public int picksGranted;
 		/// <summary>High-water concluded-run count (G). Only raised, never lowered; restored from the
-		/// mirror at startup so the fixed-unlock rungs and slot ladders survive a restart (12-21 plan §4.2).</summary>
+		/// mirror at startup to drive Due presentation. Numeric slot/run-shape gates read fixedUnlocks
+		/// instead (plan-ftue-unlock-pacing-2026-12-22 §2).</summary>
 		public int concludedRuns;
 		public readonly Dictionary<string, int> metaTiers = new Dictionary<string, int>();
 		public readonly HashSet<string> owned = new HashSet<string>();
@@ -54,6 +55,7 @@ namespace DefaultNamespace.Managers
 			public string[] metaKeys;
 			public int[] metaTiers;
 			public string[] fixedUnlocks;
+			public MetaSettleSession pendingSettlement;
 		}
 
 		private const string FileName = "meta_progress.json";
@@ -61,6 +63,7 @@ namespace DefaultNamespace.Managers
 		private static MetaProgress _current;
 		private static bool _loaded;
 		private static string _overridePath;
+		private static MetaSettleSession _pendingSettlement;
 
 		/// <summary>Test seam: when set, the mirror lives here instead of persistentDataPath.</summary>
 		public static string OverrideFilePathForTests
@@ -71,6 +74,7 @@ namespace DefaultNamespace.Managers
 				_overridePath = value;
 				_loaded = false;
 				_current = null;
+				_pendingSettlement = null;
 			}
 		}
 
@@ -88,18 +92,36 @@ namespace DefaultNamespace.Managers
 			}
 		}
 
-		/// <summary>The run-end settlement waiting for S1's settle mode (null = nothing pending).</summary>
-		public static MetaSettleSession PendingSettlement { get; set; }
+		/// <summary>The run-end settlement waiting for settle mode exit (null = nothing pending).
+		/// Persisted in the mirror so a restart resumes the exact stored rows and frozen snapshot.</summary>
+		public static MetaSettleSession PendingSettlement
+		{
+			get
+			{
+				if (!_loaded) Load();
+				return _pendingSettlement;
+			}
+			set
+			{
+				// Load before assigning: Save() touches Current, which would otherwise re-enter Load
+				// and overwrite this new session with the stale on-disk one.
+				if (!_loaded) Load();
+				_pendingSettlement = value;
+				Save();
+			}
+		}
 
 		/// <summary>Reads the mirror once. A missing or corrupt file is an empty progress, never a throw.</summary>
 		public static void Load()
 		{
 			_loaded = true;
 			_current = new MetaProgress();
+			_pendingSettlement = null;
 			try
 			{
 				if (!File.Exists(FilePath)) return;
-				var dto = JsonUtility.FromJson<MirrorDto>(File.ReadAllText(FilePath));
+				string json = File.ReadAllText(FilePath);
+				var dto = JsonUtility.FromJson<MirrorDto>(json);
 				if (dto == null) return;
 				// Schema gate: a pre-fixed-unlock mirror (schema absent -> 0) is wiped whole - the old
 				// xp/picks/owned are NOT migrated (user ruling 2026-12-21). The server state may still
@@ -129,6 +151,10 @@ namespace DefaultNamespace.Managers
 							_current.fixedUnlocks.Add(dto.fixedUnlocks[i]);
 					}
 				}
+				// Assign the backing field directly: the property setter would Save() mid-load.
+				// ActiveSnapshotIds restores the frozen snapshot via session.Snapshot lazily.
+				// JsonUtility instantiates [Serializable] references even for {}, so require an object.
+				if (HasObjectProperty(json, "pendingSettlement")) _pendingSettlement = dto.pendingSettlement;
 			}
 			catch (Exception e)
 			{
@@ -160,13 +186,18 @@ namespace DefaultNamespace.Managers
 				owned = new List<string>(progress.owned).ToArray(),
 				metaKeys = keys.ToArray(),
 				metaTiers = tiers.ToArray(),
-				fixedUnlocks = new List<string>(progress.fixedUnlocks).ToArray()
+				fixedUnlocks = new List<string>(progress.fixedUnlocks).ToArray(),
+				pendingSettlement = _pendingSettlement
 			};
 			try
 			{
 				string dir = Path.GetDirectoryName(FilePath);
 				if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-				File.WriteAllText(FilePath, JsonUtility.ToJson(dto));
+				string json = JsonUtility.ToJson(dto);
+				// JsonUtility writes a null [Serializable] reference as {} which FromJson reinstantiates;
+				// emit an explicit JSON null so a cleared session round-trips back to null.
+				if (_pendingSettlement == null) json = ReplacePropertyWithNull(json, "pendingSettlement");
+				File.WriteAllText(FilePath, json);
 			}
 			catch (Exception e)
 			{
@@ -174,11 +205,63 @@ namespace DefaultNamespace.Managers
 			}
 		}
 
+		private static bool TryFindPropertyValue(string json, string name, out int valueStart)
+		{
+			valueStart = -1;
+			if (string.IsNullOrEmpty(json)) return false;
+			string token = "\"" + name + "\"";
+			int idx = json.IndexOf(token, StringComparison.Ordinal);
+			if (idx < 0) return false;
+			int colon = json.IndexOf(':', idx + token.Length);
+			if (colon < 0) return false;
+			int i = colon + 1;
+			while (i < json.Length && char.IsWhiteSpace(json[i])) i++;
+			if (i >= json.Length) return false;
+			valueStart = i;
+			return true;
+		}
+
+		private static bool HasObjectProperty(string json, string name)
+		{
+			int start;
+			return TryFindPropertyValue(json, name, out start) && json[start] == '{';
+		}
+
+		private static string ReplacePropertyWithNull(string json, string name)
+		{
+			int start;
+			if (!TryFindPropertyValue(json, name, out start)) return json;
+			if (json[start] != '{')
+			{
+				int end = start;
+				while (end < json.Length && json[end] != ',' && json[end] != '}') end++;
+				return json.Substring(0, start) + "null" + json.Substring(end);
+			}
+			int depth = 0;
+			bool inString = false;
+			for (int i = start; i < json.Length; i++)
+			{
+				char c = json[i];
+				if (inString)
+				{
+					if (c == '\\') i++;
+					else if (c == '"') inString = false;
+					continue;
+				}
+				if (c == '"') inString = true;
+				else if (c == '{') depth++;
+				else if (c == '}' && --depth == 0)
+					return json.Substring(0, start) + "null" + json.Substring(i + 1);
+			}
+			return json;
+		}
+
 		public static void ResetForTests()
 		{
 			_current = new MetaProgress();
 			_loaded = true;
-			PendingSettlement = null;
+			// Backing field only: ResetForTests must never write to disk.
+			_pendingSettlement = null;
 		}
 
 		public static void Replace(MetaProgress progress)

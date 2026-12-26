@@ -410,7 +410,7 @@ namespace OneDeckPlayTools
 			float exitAfterOffMoved = ux.CameraScrollOffsetY;
 			bool cleanExit = exitWait.ok && !ShopSettleMode.Active && !ShopSettleMode.RevealDimVisible && leftoverDim == null
 				&& CountRevealDims() == 0 && !ShopInputGate.Blocked && !afterExit.modeActive && afterExit.shopPanelActive
-				&& afterExit.leaveButtonLabel == LeaveShopText;
+				&& afterExit.leaveButtonLabel == LeaveShopText && MetaProgressStore.PendingSettlement == null;
 			bool wheelAfterExit = Mathf.Abs(exitAfterWheel) > 0.05f && Mathf.Abs(exitAfterOffMoved - exitAfterOff) > 0.05f;
 			Check(cleanExit && wheelAfterExit, "OLR-5b", "waitOk=" + exitWait.ok + " dimVisible=" + ShopSettleMode.RevealDimVisible
 				+ " dimNull=" + (leftoverDim == null) + " dimObjects=" + CountRevealDims() + " gate=" + ShopInputGate.Blocked
@@ -487,7 +487,7 @@ namespace OneDeckPlayTools
 			SpriteRenderer leftoverDim = OuterLoopPlayReflection.GetField<SpriteRenderer>(mode, "_dim");
 			object leftoverFade = OuterLoopPlayReflection.GetField<object>(mode, "_dimFade");
 			bool immediateClear = !ShopSettleMode.Active && !ShopSettleMode.RevealDimVisible && leftoverDim == null
-				&& leftoverFade == null && !ShopInputGate.Blocked;
+				&& leftoverFade == null && !ShopInputGate.Blocked && MetaProgressStore.PendingSettlement == null;
 			yield return OuterLoopProbeKit.Sleep(0.8f);
 			OuterLoopUiSnapshot after = OuterLoopUiSnapshotReader.Capture();
 			float afterOff = ux.CameraScrollOffsetY;
@@ -527,7 +527,7 @@ namespace OneDeckPlayTools
 				OuterLoopUiSnapshot s = OuterLoopUiSnapshotReader.Capture();
 				bool noDim = !everDim && maxDims == 0 && !ShopSettleMode.RevealDimVisible && DimRenderer() == null;
 				bool state = s.modeActive && s.packs.Count == 0 && s.endState && !s.leaveButtonDisabled
-					&& s.leaveButtonLabel == StartNewRunText;
+					&& s.leaveButtonLabel == StartNewRunText && s.pendingSettlement;
 				Check(noDim && state, endStates[c].Value, "everDim=" + everDim + " maxDims=" + maxDims
 					+ " dimVisible=" + ShopSettleMode.RevealDimVisible + " " + StateText(s));
 			}

@@ -4,9 +4,9 @@ namespace DefaultNamespace.Managers
 {
 	/// <summary>
 	/// One fixed (G-ladder) unlock: the display copy of a milestone card. Ids are persistence keys
-	/// (local mirror + player_fixed_unlocks) - never rename or reuse them. The numeric effects stay
-	/// on their existing read points (PhaseManager ladders / MetaConfigSO gates); this catalog only
-	/// declares what gets announced and flipped at each rung (plan-meta-fixed-unlock-cards-2026-12-21 §2).
+	/// (local mirror + player_fixed_unlocks) - never rename or reuse them. Reaching rung G only decides
+	/// whether a tile is due for presentation (Due); numeric and pool effects read obtained fixedUnlocks
+	/// (IsActive / MetaActiveSnapshot) (plan-ftue-unlock-pacing-2026-12-22 §2).
 	/// </summary>
 	public sealed class MetaFixedUnlockDef
 	{
@@ -22,38 +22,50 @@ namespace DefaultNamespace.Managers
 		/// <summary>Eyebrow caption of a fixed unlock face (upgrade tiles keep "升级").</summary>
 		public const string Caption = "解锁";
 
+		/// <summary>Persistence keys referenced by the snapshot/count helpers; values must match All.</summary>
+		public const string DirectedPackId = "fixed_g1_directed_packs";
+		public const string GoldPackId = "fixed_g2_gold_pack";
+		public const string SlotG4Id = "fixed_g4_slots";
+		public const string CeilingG4Id = "fixed_g4_ceilings";
+		public const string RunShapeG4Id = "fixed_g4_run_shape";
+		public const string CeilingG6Id = "fixed_g6_ceilings";
+		public const string SlotG8Id = "fixed_g8_slots";
+		public const string RowWidthId = "fixed_g8_row_width";
+		public const string RunShapeG8Id = "fixed_g8_run_shape";
+		public const string CeilingG10Id = "fixed_g10_ceilings";
 		/// <summary>
-		/// The xp multiplier's #1 supply became a FREE G10 grant (supersedes the old games == 10 row
-		/// injection, which cost a pick and had three silent-drop holes). The tier write lives in
-		/// MetaSettleService.ApplyRunEnd; the flip only records the card.
+		/// Flipping this card grants the xp tier once (idempotent tier guard in MetaSettleService);
+		/// settlement itself never writes the tier before the player obtains the card.
 		/// </summary>
 		public const string XpGainId = "fixed_g10_xp_gain";
+		public const string MetaPoolId = "fixed_g11_meta_pool";
+		public const string CeilingG20Id = "fixed_g20_ceilings";
 		public const int XpGainGrantGames = 10;
 
 		/// <summary>
 		/// Display order = append order inside one settlement's spread. Thresholds must stay in
 		/// lockstep with PhaseManager.runTierStartGames / slotCeilingGames and the MetaConfigSO
-		/// gates - MetaFixedUnlockCatalogTests guards the pairing.
+		/// reference metadata - MetaFixedUnlockCatalogTests guards the pairing.
 		/// </summary>
 		public static readonly List<MetaFixedUnlockDef> All = new List<MetaFixedUnlockDef>
 		{
-			new MetaFixedUnlockDef { Id = "fixed_g1_directed_packs", Games = 1, DisplayName = "定向卡包", Effect = "定向卡包上线", IconKey = "directed_pack" },
-			new MetaFixedUnlockDef { Id = "fixed_g2_gold_pack", Games = 2, DisplayName = "金色卡包", Effect = "金色卡包上线", IconKey = "gold_pack" },
-			new MetaFixedUnlockDef { Id = "fixed_g4_slots", Games = 4, DisplayName = "槽位 +1", Effect = "卡组与升级槽位 +1", IconKey = "slots" },
-			new MetaFixedUnlockDef { Id = "fixed_g4_ceilings", Games = 4, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
-			new MetaFixedUnlockDef { Id = "fixed_g4_run_shape", Games = 4, DisplayName = "新局形式", Effect = "7 场战斗 · 目标 4 胜", IconKey = "run_shape" },
-			new MetaFixedUnlockDef { Id = "fixed_g6_ceilings", Games = 6, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
-			new MetaFixedUnlockDef { Id = "fixed_g8_slots", Games = 8, DisplayName = "槽位 +1", Effect = "卡组与升级槽位 +1", IconKey = "slots" },
+			new MetaFixedUnlockDef { Id = DirectedPackId, Games = 1, DisplayName = "定向卡包", Effect = "定向卡包上线", IconKey = "directed_pack" },
+			new MetaFixedUnlockDef { Id = GoldPackId, Games = 2, DisplayName = "金色卡包", Effect = "金色卡包上线", IconKey = "gold_pack" },
+			new MetaFixedUnlockDef { Id = SlotG4Id, Games = 4, DisplayName = "槽位 +1", Effect = "卡组与升级槽位 +1", IconKey = "slots" },
+			new MetaFixedUnlockDef { Id = CeilingG4Id, Games = 4, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
+			new MetaFixedUnlockDef { Id = RunShapeG4Id, Games = 4, DisplayName = "新局形式", Effect = "7 场战斗 · 目标 4 胜", IconKey = "run_shape" },
+			new MetaFixedUnlockDef { Id = CeilingG6Id, Games = 6, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
+			new MetaFixedUnlockDef { Id = SlotG8Id, Games = 8, DisplayName = "槽位 +1", Effect = "卡组与升级槽位 +1", IconKey = "slots" },
 			// "3 -> 4" planned copy: U+2192 has no glyph in any card-face font, so the settled text
 			// reads 变 instead (same glyph-probe rule that retired the fullwidth brackets).
-			new MetaFixedUnlockDef { Id = "fixed_g8_row_width", Games = 8, DisplayName = "卡包行 +1", Effect = "商店卡包位 3 变 4", IconKey = "row_width" },
-			new MetaFixedUnlockDef { Id = "fixed_g8_run_shape", Games = 8, DisplayName = "新局形式", Effect = "10 场战斗 · 目标 6 胜", IconKey = "run_shape" },
-			new MetaFixedUnlockDef { Id = "fixed_g10_ceilings", Games = 10, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
+			new MetaFixedUnlockDef { Id = RowWidthId, Games = 8, DisplayName = "卡包行 +1", Effect = "商店卡包位 3 变 4", IconKey = "row_width" },
+			new MetaFixedUnlockDef { Id = RunShapeG8Id, Games = 8, DisplayName = "新局形式", Effect = "10 场战斗 · 目标 6 胜", IconKey = "run_shape" },
+			new MetaFixedUnlockDef { Id = CeilingG10Id, Games = 10, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
 			// Effect copy is formatted from MetaConfigSO.xpPerTierBonus at the face-build seam; this
 			// string is only the config-less fallback (the catalog stores no live number).
 			new MetaFixedUnlockDef { Id = XpGainId, Games = XpGainGrantGames, DisplayName = "经验增益", Effect = "胜场经验 +50%", IconKey = "xp_gain" },
-			new MetaFixedUnlockDef { Id = "fixed_g11_meta_pool", Games = 11, DisplayName = "升级卡包", Effect = "升级卡包加入卡池", IconKey = "meta_pool" },
-			new MetaFixedUnlockDef { Id = "fixed_g20_ceilings", Games = 20, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
+			new MetaFixedUnlockDef { Id = MetaPoolId, Games = 11, DisplayName = "升级卡包", Effect = "升级卡包加入卡池", IconKey = "meta_pool" },
+			new MetaFixedUnlockDef { Id = CeilingG20Id, Games = 20, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
 		};
 
 		public static MetaFixedUnlockDef Resolve(string id)
@@ -67,6 +79,42 @@ namespace DefaultNamespace.Managers
 		public static bool IsKnown(string id)
 		{
 			return Resolve(id) != null;
+		}
+
+		/// <summary>Obtained check for numeric/pool gates: unknown or un-obtained ids are never active.</summary>
+		public static bool IsActive(string id, ICollection<string> obtained)
+		{
+			return !string.IsNullOrEmpty(id) && obtained != null && obtained.Contains(id) && IsKnown(id);
+		}
+
+		/// <summary>Counts distinct ids among ids that are active in obtained.</summary>
+		public static int CountActive(ICollection<string> obtained, params string[] ids)
+		{
+			if (obtained == null || ids == null) return 0;
+			var seen = new HashSet<string>();
+			int count = 0;
+			for (int i = 0; i < ids.Length; i++)
+			{
+				string id = ids[i];
+				if (!IsActive(id, obtained) || !seen.Add(id)) continue;
+				count++;
+			}
+			return count;
+		}
+
+		public static int RunShapeTier(ICollection<string> obtained)
+		{
+			return CountActive(obtained, RunShapeG4Id, RunShapeG8Id);
+		}
+
+		public static int SlotGrantCount(ICollection<string> obtained)
+		{
+			return CountActive(obtained, SlotG4Id, SlotG8Id);
+		}
+
+		public static int SlotCeilingCount(ICollection<string> obtained)
+		{
+			return CountActive(obtained, CeilingG4Id, CeilingG6Id, CeilingG10Id, CeilingG20Id);
 		}
 
 		/// <summary>Every known unlock whose rung is reached and that is not obtained yet, in All order.</summary>

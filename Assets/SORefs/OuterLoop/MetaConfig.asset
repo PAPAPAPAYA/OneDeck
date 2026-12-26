@@ -15,7 +15,7 @@ MonoBehaviour:
   winXp: 1
   lossXp: 0.25
   slope: 0.5
-  gradeOverflow: 2
+  gradeOverflow: 1
   gradeOnTarget: 1
   gradeBelow: 0.5
   rowWidth: 3
@@ -23,9 +23,9 @@ MonoBehaviour:
   wideRowFromGame: 8
   goldChance: 0.13
   goldFromGame: 2
-  directedChance: 0.75
-  directedPerTier: 0.125
-  directedCap: 1
+  directedChance: 0.3
+  directedPerTier: 0.1
+  directedCap: 0.5
   metaPoolFromGame: 10
   metaChancePerSlot: 0.1
   metaCardsPerPack: 2

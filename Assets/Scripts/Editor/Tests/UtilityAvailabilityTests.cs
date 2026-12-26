@@ -389,14 +389,15 @@ public class UtilityAvailabilityTests
 	{
 		var util = Utility("SLOT_R", EnumStorage.Rarity.Rare, EnumStorage.UtilityKind.RaritySlotR);
 		var pool = new List<MetaCardRef> { util };
-		Assert.IsFalse(MetaRollService.GoldLive(99, p, pool, cfg));
+		var goldSnap = MetaActiveSnapshot.Capture(new List<string> { MetaFixedUnlockCatalog.GoldPackId });
+		Assert.IsFalse(MetaRollService.GoldLive(goldSnap, p, pool, cfg));
 		for (int i = 1; i <= 5; i++)
 		{
 			var target = Stable("R" + i, EnumStorage.Rarity.Rare);
 			pool.Add(target);
 			p.owned.Add(target.TypeID);
 		}
-		Assert.IsTrue(MetaRollService.GoldLive(99, p, pool, cfg));
+		Assert.IsTrue(MetaRollService.GoldLive(goldSnap, p, pool, cfg));
 		Assert.IsTrue(UtilityAvailability.IsPackRewardCandidate(util, p, pool, cfg));
 	}
 

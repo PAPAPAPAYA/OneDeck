@@ -1,7 +1,11 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 using DefaultNamespace.Managers;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 /// <summary>
 /// E2 (plan S1): the two predicates that guard the settle mode. They must stay identical in inputs -
@@ -648,6 +652,585 @@ public class ShopSettleModeTests
 		finally
 		{
 			UnityEngine.Object.DestroyImmediate(root);
+		}
+	}
+
+	[Test]
+	public void RouteForSession_MapsClaimStatePanelExhaustionAndPendingUnlocks()
+	{
+		MetaSettleSession unclaimed = NewSession(2, 0, MetaFixedUnlockCatalog.DirectedPackId);
+		Assert.IsFalse(unclaimed.AllClaimed);
+
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.PickWalk,
+			ShopSettleMode.RouteForSession(unclaimed, true, false, 0));
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.PickWalk,
+			ShopSettleMode.RouteForSession(unclaimed, true, false, 1),
+			"unclaimed packs are walked first; fixed tiles ride the first pack spread or reveal");
+
+		MetaSettleSession midWalk = NewSession(2, 1, MetaFixedUnlockCatalog.DirectedPackId);
+		midWalk.Picks[0].Claimed = true;
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.PickWalk,
+			ShopSettleMode.RouteForSession(midWalk, true, false, 1));
+
+		MetaSettleSession allClaimed = NewSession(2, 2, MetaFixedUnlockCatalog.DirectedPackId);
+		Assert.IsTrue(allClaimed.AllClaimed);
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.UnlockReveal,
+			ShopSettleMode.RouteForSession(allClaimed, true, false, 2));
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.NoPackEnd,
+			ShopSettleMode.RouteForSession(allClaimed, true, false, 0));
+
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.UnlockReveal,
+			ShopSettleMode.RouteForSession(unclaimed, false, false, 1));
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.NoPackEnd,
+			ShopSettleMode.RouteForSession(unclaimed, false, false, 0));
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.UnlockReveal,
+			ShopSettleMode.RouteForSession(unclaimed, false, true, 1));
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.NoPackEnd,
+			ShopSettleMode.RouteForSession(unclaimed, false, true, 0));
+
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.UnlockReveal,
+			ShopSettleMode.RouteForSession(unclaimed, true, true, 1));
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.NoPackEnd,
+			ShopSettleMode.RouteForSession(unclaimed, true, true, 0));
+
+		// A non-null session with 0 packs and no pending unlocks still lands on the end screen.
+		MetaSettleSession zeroPicks = NewSession(0, 0);
+		Assert.AreEqual(ShopSettleMode.SettleEntryRoute.NoPackEnd,
+			ShopSettleMode.RouteForSession(zeroPicks, false, false, 0));
+
+		for (int flags = 0; flags < 8; flags++)
+		{
+			Assert.AreEqual(ShopSettleMode.SettleEntryRoute.NoPackEnd,
+				ShopSettleMode.RouteForSession(null, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0 ? 3 : 0),
+				"null session must always resolve to NoPackEnd without throwing");
+		}
+	}
+
+	[Test]
+	public void PendingFixedUnlocksForSession_IgnoresPresentedFlag_FiltersObtainedAndUnknown_Dedupes()
+	{
+		var session = new MetaSettleSession
+		{
+			FixedUnlockIds = new List<string>
+			{
+				MetaFixedUnlockCatalog.DirectedPackId,
+				MetaFixedUnlockCatalog.DirectedPackId,
+				MetaFixedUnlockCatalog.GoldPackId,
+				"unknown_id"
+			},
+			FixedUnlocksPresented = true
+		};
+		var obtained = new HashSet<string> { MetaFixedUnlockCatalog.GoldPackId };
+
+		CollectionAssert.AreEqual(
+			new List<string> { MetaFixedUnlockCatalog.DirectedPackId },
+			ShopSettleMode.PendingFixedUnlocksForSession(session, obtained));
+
+		session.FixedUnlocksPresented = false;
+		CollectionAssert.AreEqual(
+			new List<string> { MetaFixedUnlockCatalog.DirectedPackId },
+			ShopSettleMode.PendingFixedUnlocksForSession(session, obtained),
+			"mount flag must never hide an un-obtained fixed unlock in either direction");
+
+		session.FixedUnlocksPresented = true;
+		obtained.Add(MetaFixedUnlockCatalog.DirectedPackId);
+		Assert.IsEmpty(ShopSettleMode.PendingFixedUnlocksForSession(session, obtained));
+
+		CollectionAssert.AreEqual(
+			new List<string> { MetaFixedUnlockCatalog.DirectedPackId, MetaFixedUnlockCatalog.GoldPackId },
+			ShopSettleMode.PendingFixedUnlocksForSession(session, null),
+			"null obtained set behaves as nothing obtained yet");
+
+		Assert.IsNotNull(ShopSettleMode.PendingFixedUnlocksForSession(null, obtained));
+		Assert.IsEmpty(ShopSettleMode.PendingFixedUnlocksForSession(null, obtained));
+		Assert.IsEmpty(ShopSettleMode.PendingFixedUnlocksForSession(null, null));
+
+		var noList = new MetaSettleSession { FixedUnlockIds = null };
+		Assert.IsNotNull(ShopSettleMode.PendingFixedUnlocksForSession(noList, null));
+		Assert.IsEmpty(ShopSettleMode.PendingFixedUnlocksForSession(noList, null));
+	}
+
+	[Test]
+	public void RenderPick_AllClaimedWithPendingUnlocks_RoutesToUnlockReveal_WithoutExitingOrClearingPending()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanel);
+			packPanel.SetActive(true);
+			var session = NewSession(2, 2, MetaFixedUnlockCatalog.DirectedPackId, MetaFixedUnlockCatalog.GoldPackId);
+			MetaProgressStore.PendingSettlement = session;
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "RenderPick");
+
+			Assert.IsTrue(ShopSettleMode.Active, "RenderPick must never auto-exit the settle mode");
+			Assert.AreSame(session, GetPrivateField<MetaSettleSession>(mode, "_session"),
+				"Exit clears _session; reaching here proves Exit did not run");
+			Assert.IsFalse(GetPrivateField<bool>(mode, "_exitScheduled"));
+			Assert.AreSame(session, MetaProgressStore.PendingSettlement);
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+			Assert.IsFalse(packPanel.activeSelf, "UnlockReveal hides the pack panel");
+			// Headless EditMode has no metaCardPrefab on ShopUXManager.Instance (null here), so mounting
+			// yields 0 spawned tiles and lands on the safe headless fallback (forward enabled).
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			Assert.IsTrue(session.FixedUnlocksPresented);
+			Assert.IsFalse(MetaProgressStore.Current.fixedUnlocks.Contains(MetaFixedUnlockCatalog.DirectedPackId),
+				"presenting a fixed tile never marks it obtained");
+			Assert.IsFalse(MetaProgressStore.Current.fixedUnlocks.Contains(MetaFixedUnlockCatalog.GoldPackId));
+
+			// Re-running RenderPick on the same session stays idempotent and never dismisses the visit.
+			Assert.DoesNotThrow(() => InvokePrivate(mode, "RenderPick"));
+			Assert.IsTrue(ShopSettleMode.Active);
+			Assert.AreSame(session, MetaProgressStore.PendingSettlement);
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+		}
+	}
+
+	[Test]
+	public void RenderPick_AllClaimedWithAllFixedObtained_RoutesToNoPackEnd_WithoutExiting()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanel);
+			packPanel.SetActive(true);
+			var session = NewSession(2, 2, MetaFixedUnlockCatalog.DirectedPackId);
+			MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.DirectedPackId);
+			MetaProgressStore.PendingSettlement = session;
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "RenderPick");
+
+			Assert.IsTrue(ShopSettleMode.Active);
+			Assert.AreSame(session, GetPrivateField<MetaSettleSession>(mode, "_session"));
+			Assert.AreSame(session, MetaProgressStore.PendingSettlement);
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			Assert.IsFalse(packPanel.activeSelf);
+			Assert.IsFalse(session.FixedUnlocksPresented, "NoPack path has no fixed tiles to mount");
+		}
+	}
+
+	[Test]
+	public void RenderPick_ResumedUnclaimedPickWithPendingUnlock_RoutesToPickWalk()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanel);
+			packPanel.SetActive(false);
+			var session = NewSession(2, 1, MetaFixedUnlockCatalog.DirectedPackId);
+			session.Picks[0].Claimed = true;
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "RenderPick");
+
+			Assert.IsFalse(GetPrivateField<bool>(mode, "_endState"),
+				"unclaimed pick must walk its packs first instead of jumping to unlock reveal or end");
+			Assert.IsTrue(packPanel.activeSelf, "PickWalk branch re-enables the pack panel");
+			Assert.IsTrue(ShopSettleMode.Active);
+			Assert.IsFalse(session.FixedUnlocksPresented, "PickWalk does not mount fixed tiles before the claim");
+		}
+	}
+
+	[Test]
+	public void RenderPick_NullSession_KeepsPendingSettlementAndRendersNoPackEnd()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanel);
+			packPanel.SetActive(true);
+			var persisted = NewSession(2, 1, MetaFixedUnlockCatalog.DirectedPackId);
+			MetaProgressStore.PendingSettlement = persisted;
+			MetaProgressStore.Current.owned.Add("module_b_null_session_sentinel");
+			SetPrivateField(mode, "_session", null);
+
+			InvokePrivate(mode, "RenderPick");
+
+			Assert.IsTrue(ShopSettleMode.Active);
+			Assert.AreSame(persisted, MetaProgressStore.PendingSettlement,
+				"a null view session must never wipe the persisted PendingSettlement");
+			Assert.IsTrue(MetaProgressStore.Current.owned.Contains("module_b_null_session_sentinel"),
+				"must never auto-reset progress");
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			Assert.IsFalse(packPanel.activeSelf);
+		}
+	}
+
+	[Test]
+	public void RenderPick_ExhaustedUnclaimedPicks_UsesPendingUnlocksNotPackState()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanel);
+			MetaProgressStore.Current.owned.Add(box.RewardCardId);
+			// Simulate a cached _panelShown=true that predates pool exhaustion.
+			SetPrivateField(mode, "_panelShown", true);
+			packPanel.SetActive(true);
+
+			var withUnlock = NewSession(2, 0, MetaFixedUnlockCatalog.DirectedPackId);
+			MetaProgressStore.PendingSettlement = withUnlock;
+			SetPrivateField(mode, "_session", withUnlock);
+			InvokePrivate(mode, "RenderPick");
+
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+			Assert.IsFalse(packPanel.activeSelf, "exhausted session routes to UnlockReveal, not PickWalk");
+			Assert.IsTrue(withUnlock.FixedUnlocksPresented);
+			Assert.IsTrue(ShopSettleMode.Active);
+
+			// Once obtained, the remaining unlock count is 0 even though FixedUnlockIds still lists it.
+			MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.DirectedPackId);
+			packPanel.SetActive(true);
+			InvokePrivate(mode, "RenderPick");
+
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			Assert.IsFalse(packPanel.activeSelf);
+			Assert.IsTrue(ShopSettleMode.Active);
+			Assert.AreSame(withUnlock, MetaProgressStore.PendingSettlement);
+		}
+	}
+
+	[Test]
+	public void RetryRenderPick_AtRetryCap_FallsBackToNonRecursiveScreen()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanel);
+			var session = NewSession(2, 2, MetaFixedUnlockCatalog.DirectedPackId);
+			MetaProgressStore.PendingSettlement = session;
+			SetPrivateField(mode, "_session", session);
+			SetPrivateField(mode, "_renderRetryDepth", 2);
+
+			InvokePrivate(mode, "RetryRenderPick");
+
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			Assert.IsTrue(ShopSettleMode.Active);
+			Assert.AreSame(session, MetaProgressStore.PendingSettlement);
+
+			SetPrivateField(mode, "_renderRetryDepth", 2);
+			session.FixedUnlockIds.Clear();
+			packPanel.SetActive(true);
+			InvokePrivate(mode, "RetryRenderPick");
+
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+			Assert.IsFalse(packPanel.activeSelf);
+			Assert.IsTrue(ShopSettleMode.Active);
+		}
+	}
+
+	[Test]
+	public void PendingSettlement_SurvivesReloadAndPartialFlip_ResumingOnlyRemainingTiles()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode firstMode = box.CreateMode(out GameObject firstPanel);
+			var session = NewSession(2, 2, MetaFixedUnlockCatalog.DirectedPackId, MetaFixedUnlockCatalog.GoldPackId);
+			session.Picks[0].Claimed = true;
+			session.Picks[1].Claimed = true;
+			MetaProgressStore.PendingSettlement = session;
+			SetPrivateField(firstMode, "_session", session);
+			InvokePrivate(firstMode, "RenderPick");
+			Assert.IsTrue(session.FixedUnlocksPresented);
+
+			// Player flips the first tile (obtains it), then quits before flipping the second.
+			Assert.IsTrue(MetaSettleService.MarkFixedUnlockObtained(session, MetaProgressStore.Current,
+				MetaFixedUnlockCatalog.DirectedPackId));
+			Assert.IsTrue(MetaProgressStore.PendingSettlement.AllClaimed);
+
+			// Simulate process restart: drop all in-memory store state while keeping the temp file path.
+			MetaProgressStore.OverrideFilePathForTests = box.TempPath;
+			MetaSettleSession restored = MetaProgressStore.PendingSettlement;
+			Assert.IsNotNull(restored, "PendingSettlement must round-trip from meta_progress.json");
+			Assert.AreEqual(2, restored.CurrentPick);
+			Assert.IsTrue(restored.AllClaimed);
+			Assert.IsTrue(restored.Picks[0].Claimed && restored.Picks[1].Claimed);
+			Assert.IsTrue(restored.FixedUnlocksPresented, "mount flag persists across restart");
+			Assert.AreEqual(session.FixedUnlockIds, restored.FixedUnlockIds);
+			Assert.IsTrue(MetaProgressStore.Current.fixedUnlocks.Contains(MetaFixedUnlockCatalog.DirectedPackId),
+				"the flipped unlock stays obtained after restart");
+
+			// Fresh ShopSettleMode instance (as TryActivate on re-entering the shop produces).
+			ShopSettleMode resumedMode = box.CreateMode(out GameObject resumedPanel);
+			SetPrivateField(resumedMode, "_session", restored);
+			InvokePrivate(resumedMode, "RenderPick");
+
+			List<string> remaining = InvokePrivate<List<string>>(resumedMode, "PendingFixedUnlockIds");
+			CollectionAssert.AreEqual(new List<string> { MetaFixedUnlockCatalog.GoldPackId }, remaining,
+				"resume ignores FixedUnlocksPresented and re-presents only the un-obtained tile");
+			Assert.IsTrue(ShopSettleMode.Active);
+			Assert.AreSame(restored, MetaProgressStore.PendingSettlement);
+			Assert.IsFalse(MetaProgressStore.Current.fixedUnlocks.Contains(MetaFixedUnlockCatalog.GoldPackId));
+
+			// Explicit clear (what Exit does) persists null to disk across a second reload.
+			MetaProgressStore.PendingSettlement = null;
+			MetaProgressStore.OverrideFilePathForTests = box.TempPath;
+			Assert.IsNull(MetaProgressStore.PendingSettlement,
+				"setting PendingSettlement = null persists explicit JSON null to disk");
+		}
+	}
+
+	[Test]
+	public void ShowNoPackOrUnlockReveal_PrefersRemainingUnlocksOverNoPack()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanel);
+			var session = NewSession(2, 2, MetaFixedUnlockCatalog.GoldPackId);
+			MetaProgressStore.PendingSettlement = session;
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "ShowNoPackOrUnlockReveal");
+			Assert.IsTrue(session.FixedUnlocksPresented, "remaining unlocks take the unlock reveal path");
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+
+			MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.GoldPackId);
+			packPanel.SetActive(true);
+			session.FixedUnlocksPresented = false;
+			InvokePrivate(mode, "ShowNoPackOrUnlockReveal");
+			Assert.IsFalse(packPanel.activeSelf);
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			Assert.IsFalse(session.FixedUnlocksPresented, "no pending unlocks leaves ShowNoPack path");
+			Assert.IsTrue(ShopSettleMode.Active);
+		}
+	}
+
+	[Test]
+	public void Exit_WhenInactive_IsNoOpAndLeavesPendingSettlementUntouched()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out _);
+			var session = NewSession(1, 0, MetaFixedUnlockCatalog.DirectedPackId);
+			MetaProgressStore.PendingSettlement = session;
+			SetShopStaticProperty("Active", false);
+			Assert.IsFalse(ShopSettleMode.Active);
+
+			mode.Exit();
+
+			Assert.AreSame(session, MetaProgressStore.PendingSettlement);
+			Assert.IsFalse(session.Committed);
+		}
+	}
+
+	private static MetaSettleSession NewSession(int pickCount, int currentPick, params string[] fixedIds)
+	{
+		var session = new MetaSettleSession
+		{
+			CurrentPick = currentPick,
+			PicksGranted = pickCount,
+			FirstPickIndex = 1
+		};
+		for (int i = 0; i < pickCount; i++)
+		{
+			var pick = new MetaSettlePick { Claimed = i < currentPick };
+			pick.Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+			session.Picks.Add(pick);
+		}
+		if (fixedIds != null) session.FixedUnlockIds.AddRange(fixedIds);
+		return session;
+	}
+
+	private static void SetPrivateField(object target, string name, object value)
+	{
+		FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.IsNotNull(field, "missing instance field " + name);
+		field.SetValue(target, value);
+	}
+
+	private static void SetShopStaticProperty(string name, object value)
+	{
+		PropertyInfo prop = typeof(ShopSettleMode).GetProperty(name, BindingFlags.Static | BindingFlags.Public);
+		Assert.IsNotNull(prop, "missing static property " + name);
+		prop.GetSetMethod(true).Invoke(null, new[] { value });
+	}
+
+	private static T GetPrivateField<T>(object target, string name)
+	{
+		FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.IsNotNull(field, "missing instance field " + name);
+		return (T)field.GetValue(target);
+	}
+
+	private static void InvokePrivate(object target, string name)
+	{
+		InvokePrivate<object>(target, name);
+	}
+
+	private static T InvokePrivate<T>(object target, string name)
+	{
+		MethodInfo method = target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.IsNotNull(method, "missing instance method " + name);
+		try
+		{
+			object result = method.Invoke(target, null);
+			return result is T ? (T)result : default(T);
+		}
+		catch (TargetInvocationException e)
+		{
+			throw e.InnerException ?? e;
+		}
+	}
+
+	/// <summary>
+	/// Isolates store persistence to a unique temp file, sets ShopUXManager.Instance = null so spawn
+	/// helpers short-circuit before instantiating prefabs, and restores every touched static/field.
+	/// </summary>
+	private sealed class SettleEditModeSandbox : IDisposable
+	{
+		private const BindingFlags StaticPrivate = BindingFlags.Static | BindingFlags.NonPublic;
+
+		private readonly string _tempDir;
+		private readonly List<UnityEngine.Object> _cleanup = new List<UnityEngine.Object>();
+		private readonly string _previousOverride;
+		private readonly MetaProgress _previousCurrent;
+		private readonly bool _previousLoaded;
+		private readonly MetaSettleSession _previousPending;
+		private readonly bool _previousMetaSandboxActive;
+		private readonly int _previousShopGateBlocks;
+		private readonly ShopUXManager _previousUx;
+		private readonly ShopSettleMode _previousMe;
+		private readonly bool _previousActive;
+		private readonly float? _previousDeckTop;
+		private readonly float? _previousUpgradesTop;
+		private readonly bool _previousIgnoreLogs;
+
+		public readonly MetaConfigSO Cfg;
+		public readonly DeckSO RewardPool;
+		public readonly string RewardCardId = "module_b_test_reward_card";
+		public string TempPath { get { return Path.Combine(_tempDir, "meta_progress.json"); } }
+
+		public SettleEditModeSandbox()
+		{
+			_previousOverride = GetStoreField<string>("_overridePath");
+			_previousCurrent = GetStoreField<MetaProgress>("_current");
+			_previousLoaded = GetStoreField<bool>("_loaded");
+			_previousPending = GetStoreField<MetaSettleSession>("_pendingSettlement");
+			_previousMetaSandboxActive = GetStaticField<bool>(typeof(MetaTestSandbox), "_active");
+			_previousShopGateBlocks = GetStaticField<int>(typeof(ShopInputGate), "_blockCount");
+			_previousUx = ShopUXManager.Instance;
+			_previousMe = ShopSettleMode.Me;
+			_previousActive = ShopSettleMode.Active;
+			_previousDeckTop = ShopUXManager.SettleDeckPanelTopY;
+			_previousUpgradesTop = ShopUXManager.SettleUpgradesPanelTopY;
+			_previousIgnoreLogs = LogAssert.ignoreFailingMessages;
+
+			_tempDir = Path.Combine(Path.GetTempPath(), "OneDeckShopSettleTests_" + Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(_tempDir);
+
+			// Point at the temp file FIRST so Current/Save/PendingSettlement can never touch real save data.
+			MetaProgressStore.OverrideFilePathForTests = TempPath;
+			var progress = new MetaProgress();
+			MetaProgressStore.Replace(progress);
+			SetStaticField(typeof(MetaTestSandbox), "_active", true);
+			SetStaticField(typeof(ShopInputGate), "_blockCount", 0);
+			ShopUXManager.Instance = null;
+			LogAssert.ignoreFailingMessages = true;
+			MetaPoolProvider.ResetForTests();
+
+			Cfg = Track(ScriptableObject.CreateInstance<MetaConfigSO>());
+			var cardGo = Track(new GameObject("ModuleBTestRewardCard"));
+			CardScript card = cardGo.AddComponent<CardScript>();
+			card.cardTypeID = RewardCardId;
+			card.rarity = EnumStorage.Rarity.Rare;
+			card.isStartCard = false;
+			card.utilityKind = EnumStorage.UtilityKind.None;
+			card.reservedTag = EnumStorage.Tag.None;
+			RewardPool = Track(ScriptableObject.CreateInstance<DeckSO>());
+			RewardPool.deck = new List<GameObject> { cardGo };
+			MetaPoolProvider.ResetForTests();
+		}
+
+		public ShopSettleMode CreateMode(out GameObject packPanelGo)
+		{
+			var root = Track(new GameObject("ShopSettleMode_EditModeTest"));
+			var mode = root.AddComponent<ShopSettleMode>();
+			Transform stage = new GameObject("Stage").transform;
+			stage.SetParent(root.transform, false);
+			packPanelGo = Track(new GameObject("SettleTestPackPanel", typeof(SpriteRenderer)));
+			packPanelGo.SetActive(false);
+
+			SetPrivateField(mode, "_stage", stage);
+			SetPrivateField(mode, "_packPanel", packPanelGo.GetComponent<SpriteRenderer>());
+			SetPrivateField(mode, "_sz", Vector3.one * 0.8f);
+			SetPrivateField(mode, "_cfg", Cfg);
+			SetPrivateField(mode, "_pool", RewardPool);
+			SetPrivateField(mode, "_stageOk", true);
+			SetPrivateField(mode, "_panelShown", true);
+			SetPrivateField(mode, "_endState", false);
+			SetPrivateField(mode, "_forwardReady", false);
+			SetPrivateField(mode, "_exitScheduled", false);
+			SetShopStaticProperty("Me", mode);
+			SetShopStaticProperty("Active", true);
+			return mode;
+		}
+
+		public void Dispose()
+		{
+			try { SetShopStaticProperty("Active", false); } catch { }
+			for (int i = _cleanup.Count - 1; i >= 0; i--)
+			{
+				UnityEngine.Object obj = _cleanup[i];
+				if (obj == null) continue;
+				if (obj is GameObject go && go.activeSelf) go.SetActive(false);
+				UnityEngine.Object.DestroyImmediate(obj);
+			}
+			_cleanup.Clear();
+
+			try
+			{
+				SetStoreField("_current", _previousCurrent);
+				SetStoreField("_loaded", _previousLoaded);
+				SetStoreField("_overridePath", _previousOverride);
+				SetStoreField("_pendingSettlement", _previousPending);
+				SetStaticField(typeof(MetaTestSandbox), "_active", _previousMetaSandboxActive);
+				SetStaticField(typeof(ShopInputGate), "_blockCount", _previousShopGateBlocks);
+				ShopUXManager.Instance = _previousUx;
+				SetShopStaticProperty("Me", _previousMe);
+				SetShopStaticProperty("Active", _previousActive);
+				ShopUXManager.SettleDeckPanelTopY = _previousDeckTop;
+				ShopUXManager.SettleUpgradesPanelTopY = _previousUpgradesTop;
+				LogAssert.ignoreFailingMessages = _previousIgnoreLogs;
+				MetaPoolProvider.ResetForTests();
+			}
+			finally
+			{
+				try
+				{
+					if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, true);
+				}
+				catch (Exception e)
+				{
+					Debug.LogWarning("[ShopSettleModeTests] temp cleanup skipped: " + e.Message);
+				}
+			}
+		}
+
+		private T Track<T>(T obj) where T : UnityEngine.Object
+		{
+			_cleanup.Add(obj);
+			return obj;
+		}
+
+		private static T GetStoreField<T>(string name)
+		{
+			return (T)typeof(MetaProgressStore).GetField(name, StaticPrivate).GetValue(null);
+		}
+
+		private static void SetStoreField(string name, object value)
+		{
+			typeof(MetaProgressStore).GetField(name, StaticPrivate).SetValue(null, value);
+		}
+
+		private static T GetStaticField<T>(Type type, string name)
+		{
+			return (T)type.GetField(name, StaticPrivate).GetValue(null);
+		}
+
+		private static void SetStaticField(Type type, string name, object value)
+		{
+			type.GetField(name, StaticPrivate).SetValue(null, value);
 		}
 	}
 }

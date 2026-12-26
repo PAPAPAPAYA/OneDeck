@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using DefaultNamespace.Managers;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 /// <summary>
@@ -12,10 +15,15 @@ public class MetaFixedUnlockCatalogTests
 {
 	private MetaConfigSO cfg;
 	private PhaseManager phase;
+	private string _tempDir;
 
 	[SetUp]
 	public void SetUp()
 	{
+		_tempDir = Path.Combine(Path.GetTempPath(), "onedeck_catalog_tests_" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(_tempDir);
+		MetaProgressStore.OverrideFilePathForTests = Path.Combine(_tempDir, "meta_progress.json");
+		MetaProgressStore.ResetForTests();
 		cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
 		phase = new GameObject("MetaFixedUnlockCatalogTestsPhase").AddComponent<PhaseManager>();
 	}
@@ -25,6 +33,9 @@ public class MetaFixedUnlockCatalogTests
 	{
 		if (phase != null) UnityEngine.Object.DestroyImmediate(phase.gameObject);
 		UnityEngine.Object.DestroyImmediate(cfg);
+		MetaProgressStore.OverrideFilePathForTests = null;
+		MetaProgressStore.ResetForTests();
+		if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir)) Directory.Delete(_tempDir, true);
 	}
 
 	[Test]
@@ -83,6 +94,55 @@ public class MetaFixedUnlockCatalogTests
 			"the upgrade pool opens strictly AFTER metaPoolFromGame - the card announces rung 11");
 		Assert.AreEqual(MetaFixedUnlockCatalog.Resolve(MetaFixedUnlockCatalog.XpGainId).Games, MetaFixedUnlockCatalog.XpGainGrantGames,
 			"the xp grant constant and the catalog rung must not drift apart");
+	}
+
+	[Test]
+	public void CatalogThresholds_MatchReferenceConfigMetadata()
+	{
+		CollectionAssert.AreEqual(new[] { 4, 8 }, phase.runTierStartGames);
+		CollectionAssert.AreEqual(new[] { 4, 6, 10, 20 }, phase.slotCeilingGames);
+		Assert.AreEqual(1, cfg.directedFromGame);
+		Assert.AreEqual(2, cfg.goldFromGame);
+		Assert.AreEqual(8, cfg.wideRowFromGame);
+		Assert.AreEqual(10, cfg.metaPoolFromGame);
+		Assert.AreEqual(11, MetaFixedUnlockCatalog.Resolve(MetaFixedUnlockCatalog.MetaPoolId).Games);
+		Assert.AreEqual(cfg.metaPoolFromGame + 1, MetaFixedUnlockCatalog.Resolve(MetaFixedUnlockCatalog.MetaPoolId).Games);
+		Assert.AreEqual(10, MetaFixedUnlockCatalog.XpGainGrantGames);
+
+		MetaConfigSO assetCfg = AssetDatabase.LoadAssetAtPath<MetaConfigSO>("Assets/SORefs/OuterLoop/MetaConfig.asset");
+		Assert.IsNotNull(assetCfg, "production MetaConfig asset loads");
+		Assert.AreEqual(1f, assetCfg.gradeOverflow);
+		Assert.AreEqual(0.3f, assetCfg.directedChance);
+		Assert.AreEqual(0.1f, assetCfg.directedPerTier);
+		Assert.AreEqual(0.5f, assetCfg.directedCap);
+	}
+
+	[Test]
+	public void ObtainedCounters_ReadFixedUnlocksOnly_DistinctAndBounded()
+	{
+		Assert.AreEqual(0, MetaFixedUnlockCatalog.RunShapeTier(null));
+		Assert.AreEqual(0, MetaFixedUnlockCatalog.SlotGrantCount(null));
+		Assert.AreEqual(0, MetaFixedUnlockCatalog.SlotCeilingCount(null));
+		Assert.IsFalse(MetaFixedUnlockCatalog.IsActive(MetaFixedUnlockCatalog.GoldPackId, null));
+
+		var obtained = new List<string>
+		{
+			MetaFixedUnlockCatalog.RunShapeG4Id,
+			MetaFixedUnlockCatalog.RunShapeG4Id,
+			MetaFixedUnlockCatalog.RunShapeG8Id,
+			MetaFixedUnlockCatalog.SlotG4Id,
+			MetaFixedUnlockCatalog.SlotG8Id,
+			MetaFixedUnlockCatalog.CeilingG4Id,
+			MetaFixedUnlockCatalog.CeilingG6Id,
+			MetaFixedUnlockCatalog.CeilingG10Id,
+			MetaFixedUnlockCatalog.CeilingG20Id,
+			"not_a_catalog_id"
+		};
+		Assert.AreEqual(2, MetaFixedUnlockCatalog.RunShapeTier(obtained));
+		Assert.AreEqual(2, MetaFixedUnlockCatalog.SlotGrantCount(obtained));
+		Assert.AreEqual(4, MetaFixedUnlockCatalog.SlotCeilingCount(obtained));
+		Assert.IsTrue(MetaFixedUnlockCatalog.IsActive(MetaFixedUnlockCatalog.RunShapeG4Id, obtained));
+		Assert.IsFalse(MetaFixedUnlockCatalog.IsActive("not_a_catalog_id", obtained), "unknown ids never count as active");
 	}
 
 	[Test]

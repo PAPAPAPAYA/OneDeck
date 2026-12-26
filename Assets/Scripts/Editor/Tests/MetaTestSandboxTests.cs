@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using DefaultNamespace.Managers;
@@ -7,11 +8,17 @@ using UnityEngine;
 public class MetaTestSandboxTests
 {
 	private MetaConfigSO _cfg;
+	private string _tempDir;
 
 	[SetUp]
 	public void SetUp()
 	{
 		MetaTestSandbox.Restore();
+		_tempDir = Path.Combine(Path.GetTempPath(), "onedeck_sandbox_tests_" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(_tempDir);
+		MetaProgressStore.OverrideFilePathForTests = Path.Combine(_tempDir, "meta_progress.json");
+		MetaProgressStore.ResetForTests();
+		CompendiumUnlockNotice.ClearForTests();
 		_cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
 	}
 
@@ -19,11 +26,11 @@ public class MetaTestSandboxTests
 	public void TearDown()
 	{
 		MetaTestSandbox.Restore();
-		MetaProgressStore.PendingSettlement = null;
 		MetaProgressStore.OverrideFilePathForTests = null;
 		MetaProgressStore.ResetForTests();
 		CompendiumUnlockNotice.ClearForTests();
-		if (_cfg != null) Object.DestroyImmediate(_cfg);
+		if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir)) Directory.Delete(_tempDir, true);
+		if (_cfg != null) UnityEngine.Object.DestroyImmediate(_cfg);
 	}
 
 	private static List<MetaCardRef> Pool()
@@ -44,6 +51,8 @@ public class MetaTestSandboxTests
 		Assert.AreEqual(0, p.metaTiers.Count);
 		Assert.AreEqual(0f, p.careerXp);
 		Assert.AreEqual(0, p.picksGranted);
+		Assert.AreEqual(0, p.fixedUnlocks.Count, "Fresh owns no fixed unlocks");
+		Assert.AreEqual(0, p.concludedRuns);
 	}
 
 	[Test]
@@ -167,6 +176,7 @@ public class MetaTestSandboxTests
 		string mirrorPath = MetaProgressStore.OverrideFilePathForTests;
 		MetaProgressStore.Current.careerXp = 99f;
 		MetaProgressStore.Current.picksGranted = 7;
+		MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.GoldPackId);
 		MetaProgressStore.PendingSettlement = new MetaSettleSession();
 		Assert.AreEqual(2, CompendiumUnlockNotice.PendingCount);
 
@@ -178,6 +188,7 @@ public class MetaTestSandboxTests
 		Assert.AreEqual(0, MetaProgressStore.Current.metaTiers.Count);
 		Assert.AreEqual(0f, MetaProgressStore.Current.careerXp);
 		Assert.AreEqual(0, MetaProgressStore.Current.picksGranted);
+		Assert.AreEqual(0, MetaProgressStore.Current.fixedUnlocks.Count, "Fresh clears fixedUnlocks");
 		Assert.IsNull(MetaProgressStore.PendingSettlement);
 		Assert.AreEqual(0, CompendiumUnlockNotice.PendingCount);
 
@@ -223,14 +234,15 @@ public class MetaTestSandboxTests
 
 			Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, null, null, null, concluded));
 
-			Assert.AreEqual(0, concluded.value, "Fresh starts at G0 so milestone slot grants cannot leak in");
+			Assert.AreEqual(0, concluded.value, "Fresh starts at G0 so rung presentation restarts cleanly");
+			Assert.AreEqual(0, MetaProgressStore.Current.fixedUnlocks.Count, "Fresh fixedUnlocks is empty so slot grants stay 0");
 			MetaTestSandbox.Restore();
 			Assert.AreEqual(8, concluded.value, "leaving the sandbox returns the editor's real counter");
 		}
 		finally
 		{
 			MetaTestSandbox.Restore();
-			Object.DestroyImmediate(concluded);
+			UnityEngine.Object.DestroyImmediate(concluded);
 		}
 	}
 
@@ -257,7 +269,7 @@ public class MetaTestSandboxTests
 		finally
 		{
 			MetaTestSandbox.Restore();
-			Object.DestroyImmediate(concluded);
+			UnityEngine.Object.DestroyImmediate(concluded);
 		}
 	}
 
@@ -287,7 +299,28 @@ public class MetaTestSandboxTests
 		finally
 		{
 			MetaTestSandbox.Restore();
-			Object.DestroyImmediate(concluded);
+			UnityEngine.Object.DestroyImmediate(concluded);
 		}
+	}
+
+	[Test]
+	public void Restore_PreservesPreSandboxPendingSettlementOnDisk()
+	{
+		string prePath = Path.Combine(_tempDir, "meta_progress.json");
+		MetaProgressStore.OverrideFilePathForTests = prePath;
+		var pending = new MetaSettleSession { OpenId = "end-1-0", BaseOpenId = "end-1-0", Games = 1, PicksGranted = 1, Xp = 1f };
+		pending.ActiveSnapshotIds.Add(MetaFixedUnlockCatalog.DirectedPackId);
+		MetaProgressStore.PendingSettlement = pending;
+		Assert.IsTrue(File.Exists(prePath));
+
+		Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, Pool(), _cfg));
+		Assert.IsNull(MetaProgressStore.PendingSettlement, "sandbox runs with its own clean pending state");
+		MetaTestSandbox.Restore();
+
+		// Reassigning the same path forces a fresh disk read without any setter Save in between.
+		MetaProgressStore.OverrideFilePathForTests = prePath;
+		Assert.IsNotNull(MetaProgressStore.PendingSettlement, "Restore never wrote a null pendingSettlement into the pre-sandbox file");
+		Assert.AreEqual("end-1-0", MetaProgressStore.PendingSettlement.OpenId);
+		Assert.Contains(MetaFixedUnlockCatalog.DirectedPackId, MetaProgressStore.PendingSettlement.ActiveSnapshotIds);
 	}
 }

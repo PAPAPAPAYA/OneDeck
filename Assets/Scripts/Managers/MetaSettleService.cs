@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,16 +11,17 @@ namespace DefaultNamespace.Managers
 		public int picksGranted;
 		public readonly List<string> claimedCards = new List<string>();
 		public readonly List<string> claimedMeta = new List<string>();
-		/// <summary>Fixed unlock ids recorded by the bypass path (no UI); the UI path records per flip instead.</summary>
+		/// <summary>Fixed unlock ids marked obtained by the bypass path (no UI); the UI path records per flip instead.</summary>
 		public readonly List<string> claimedFixedUnlocks = new List<string>();
 		/// <summary>Non-null when the picks were NOT auto-claimed - S1's settle mode presents them.</summary>
 		public MetaSettleSession session;
 	}
 
 	/// <summary>One pick of a stored settlement: the row the UI presents plus its claim state.</summary>
+	[Serializable]
 	public sealed class MetaSettlePick
 	{
-		public readonly List<MetaOffer> Row = new List<MetaOffer>();
+		public List<MetaOffer> Row = new List<MetaOffer>();
 		public bool Claimed;
 	}
 
@@ -28,6 +30,7 @@ namespace DefaultNamespace.Managers
 	/// settlement seam, so the mode presents exactly what the run earned; cards materialize at CLAIM
 	/// time against the then-current unowned set (spec 4.4). OpenId is the commit id (server C).
 	/// </summary>
+	[Serializable]
 	public sealed class MetaSettleSession
 	{
 		public string OpenId;
@@ -39,16 +42,21 @@ namespace DefaultNamespace.Managers
 		public int FirstPickIndex; // 1-based pick index of Picks[0]
 		/// <summary>Bumped when the 卡包刷新 tier re-rolls a stored row (the commit id must follow).</summary>
 		public int RowRevision;
-		public readonly List<MetaSettlePick> Picks = new List<MetaSettlePick>();
-		/// <summary>Fixed unlock ids due at this settlement - the PRESENTATION snapshot only. Whether
-		/// an id counts as obtained is still whatever progress.fixedUnlocks holds when the flip
-		/// callback fires (plan §4.3).</summary>
-		public readonly List<string> FixedUnlockIds = new List<string>();
+		public List<MetaSettlePick> Picks = new List<MetaSettlePick>();
+		/// <summary>Fixed unlock ids due for presentation at this settlement. Presentation alone
+		/// grants nothing: numeric/pool effects apply only when the tile is obtained (flip or bypass).</summary>
+		public List<string> FixedUnlockIds = new List<string>();
 		/// <summary>Set once the tiles are mounted (first spread append or the no-pack scene), so a
 		/// later pick or row refresh never re-attaches them.</summary>
 		public bool FixedUnlocksPresented;
 		public int CurrentPick;
 		public bool AllClaimed { get { return CurrentPick >= Picks.Count; } }
+		/// <summary>Catalog-known fixedUnlocks captured at BeginSession; never changed by flips or claims
+		/// so the settlement's remaining rows keep the pre-settlement pool and width.</summary>
+		public List<string> ActiveSnapshotIds = new List<string>();
+		public bool Committed;
+		[NonSerialized] private MetaActiveSnapshot _snapshot;
+		public MetaActiveSnapshot Snapshot { get { return _snapshot ?? (_snapshot = MetaActiveSnapshot.Capture(ActiveSnapshotIds)); } }
 	}
 
 	/// <summary>
@@ -76,14 +84,12 @@ namespace DefaultNamespace.Managers
 
 			result.xp = MetaRollService.RunXp(wins, losses, target, progress, cfg);
 			progress.careerXp += result.xp;
+			// Rows in this settlement read only pre-settlement unlocks; the xp tier is likewise read
+			// inside RunXp above so obtaining fixed_g10_xp_gain never boosts its own settlement.
+			MetaActiveSnapshot active = MetaActiveSnapshot.Capture(progress.fixedUnlocks);
 			// G high-water (plan §4.2): the settle-time count, monotonic. An abandoned run re-settles
 			// the SAME count, so the Max is a no-op there - only a concluded run advances it.
 			progress.concludedRuns = Mathf.Max(progress.concludedRuns, games);
-			// Fixed unlock #11 (fixed_g10_xp_gain): the xp multiplier's #1 supply is a FREE G10 grant
-			// now - the flip only records the card. Idempotent via the tier guard + the server's
-			// metaTiers MAX merge; supersedes the old games == 10 row injection (deleted below).
-			if (games >= MetaFixedUnlockCatalog.XpGainGrantGames && progress.MetaTier("xp") < 1)
-				progress.AddMetaTier("xp");
 
 			int granted = MetaRollService.PicksCrossed(progress.careerXp, progress.picksGranted, cfg);
 			result.picksGranted = granted;
@@ -103,7 +109,7 @@ namespace DefaultNamespace.Managers
 			// forever. Never touches claimedCards/owned - different axes (plan §4.5.4).
 			foreach (MetaFixedUnlockDef def in MetaFixedUnlockCatalog.Due(games, progress.fixedUnlocks))
 			{
-				progress.fixedUnlocks.Add(def.Id);
+				ApplyFixedUnlockObtained(progress, def.Id);
 				result.claimedFixedUnlocks.Add(def.Id);
 			}
 			if (granted <= 0) return result;
@@ -112,7 +118,7 @@ namespace DefaultNamespace.Managers
 			for (int i = 0; i < granted; i++)
 			{
 				int pickIndex = firstPickIndex + i;
-				var row = MetaRollService.RollRow(progress, pool, games, rng, cfg);
+				var row = MetaRollService.RollRow(progress, pool, active, rng, cfg);
 				var offer = ChooseBypassOffer(row);
 				if (offer == null) continue;
 				var picked = MetaRollService.Materialize(offer, progress, pool, pickIndex, rng, claimedThisRunEnd, cfg);
@@ -140,8 +146,7 @@ namespace DefaultNamespace.Managers
 		/// <summary>
 		/// Roll one row per pick and store the session for the settle mode, snapshotting the due
 		/// fixed unlock ids (the mode mounts them on the first reveal; obtaining happens per flip).
-		/// The old run-10 xp row injection is GONE - that supply is the fixed_g10_xp_gain card now,
-		/// granted for free in ApplyRunEnd (plan §2 #11).
+		/// Rows roll against the pre-flip ActiveSnapshotIds, never live fixedUnlocks.
 		/// </summary>
 		public static MetaSettleSession BeginSession(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg,
 			int games, System.Random rng, int firstPickIndex, int granted, float xp)
@@ -155,31 +160,49 @@ namespace DefaultNamespace.Managers
 				FirstPickIndex = firstPickIndex
 			};
 			session.BaseOpenId = session.OpenId;
+			if (progress != null)
+			{
+				foreach (string id in progress.fixedUnlocks)
+					if (MetaFixedUnlockCatalog.IsKnown(id)) session.ActiveSnapshotIds.Add(id);
+				session.ActiveSnapshotIds.Sort(StringComparer.Ordinal);
+			}
 			foreach (MetaFixedUnlockDef def in MetaFixedUnlockCatalog.Due(games, progress.fixedUnlocks))
 				session.FixedUnlockIds.Add(def.Id);
 			for (int i = 0; i < granted; i++)
 			{
 				var pick = new MetaSettlePick();
-				pick.Row.AddRange(MetaRollService.RollRow(progress, pool, games, rng, cfg));
+				pick.Row.AddRange(MetaRollService.RollRow(progress, pool, session.Snapshot, rng, cfg));
 				session.Picks.Add(pick);
 			}
 			MetaProgressStore.PendingSettlement = session;
 			return session;
 		}
 
+		/// <summary>Shared obtain write for bypass and tile flip: fixedUnlocks membership plus any
+		/// one-time meta tier the card carries (xp tier guard caps it at 1 even on repeated flips).</summary>
+		public static void ApplyFixedUnlockObtained(MetaProgress progress, string id)
+		{
+			if (progress == null || string.IsNullOrEmpty(id)) return;
+			progress.fixedUnlocks.Add(id);
+			if (id == MetaFixedUnlockCatalog.XpGainId && progress.MetaTier("xp") < 1)
+				progress.AddMetaTier("xp");
+		}
+
 		/// <summary>
-		/// Flip callback for a fixed unlock tile (plan §4.3): records the id and persists the mirror
-		/// immediately - a crash right after the flip must keep it. Idempotent; only ids in THIS
-		/// session's snapshot count, so a stale callback cannot write. Never touches owned/unlocks or
-		/// the compendium notice; the xp tier was already granted at ApplyRunEnd.
+		/// Flip callback for a fixed unlock tile (plan §4.3): records the id, applies its effect and
+		/// persists the mirror immediately - a crash right after the flip must keep it. Only ids in THIS
+		/// session's FixedUnlockIds count, so a stale callback cannot write. Never touches owned/unlocks,
+		/// the compendium notice, ActiveSnapshotIds or the cached snapshot. Returns true iff the id was
+		/// newly added to fixedUnlocks (repeat flips still re-run the idempotent tier guard and Save).
 		/// </summary>
 		public static bool MarkFixedUnlockObtained(MetaSettleSession session, MetaProgress progress, string id)
 		{
 			if (session == null || progress == null || string.IsNullOrEmpty(id)) return false;
 			if (!session.FixedUnlockIds.Contains(id)) return false;
-			if (!progress.fixedUnlocks.Add(id)) return false;
+			bool added = !progress.fixedUnlocks.Contains(id);
+			ApplyFixedUnlockObtained(progress, id);
 			MetaProgressStore.Save();
-			return true;
+			return added;
 		}
 
 		/// <summary>
@@ -219,7 +242,9 @@ namespace DefaultNamespace.Managers
 			// revised - rows rolled once at settlement must never replay a discarded row.
 			if (offer.Kind == MetaOfferKind.Meta && Contains(picked, "refresh"))
 				RefreshCurrentRow(session, progress, pool, cfg, rng);
-			if (session.AllClaimed) MetaProgressStore.PendingSettlement = null;
+			// Claiming every pick does NOT end the visit: PendingSettlement stays persisted until
+			// settle mode Exit() commits and clears it (user ruling 5A).
+			MetaProgressStore.Save();
 			return claimed;
 		}
 
@@ -240,7 +265,7 @@ namespace DefaultNamespace.Managers
 			if (session == null || session.AllClaimed) return;
 			var target = session.Picks[session.CurrentPick];
 			target.Row.Clear();
-			target.Row.AddRange(MetaRollService.RollRow(progress, pool, session.Games, rng, cfg));
+			target.Row.AddRange(MetaRollService.RollRow(progress, pool, session.Snapshot, rng, cfg));
 			session.RowRevision++;
 			session.OpenId = session.BaseOpenId + "-r" + session.RowRevision;
 		}

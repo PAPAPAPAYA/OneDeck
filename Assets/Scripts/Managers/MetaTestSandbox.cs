@@ -116,8 +116,9 @@ namespace DefaultNamespace.Managers
 						CompendiumUnlockNotice.MarkUnlocked(unlockedForReveal[i]);
 				}
 
-				// Fresh must behave like a new account; G drives run shape and both slot grants,
-				// so a leftover value from an earlier editor session must not leak into the profile.
+				// Fresh must behave like a new account: run shape and slot ladders read obtained
+				// fixedUnlocks (empty in every profile until obtained), and Fresh also zeroes G
+				// so leftover concluded runs from an earlier session do not drive Due presentation.
 				if (profile == MetaTestProfile.Fresh && concludedRuns != null) concludedRuns.value = 0;
 				_profile = profile;
 				Revision++;
@@ -239,7 +240,9 @@ namespace DefaultNamespace.Managers
 			RunRecorder.OverrideDirectoryForTests = _previousRunOverride;
 			OpponentDeckCache.OverrideDirectoryForTests = _previousOpponentOverride;
 			UploadOutbox.OverrideFilePathForTests = _previousOutboxOverride;
-			MetaProgressStore.PendingSettlement = null;
+			// No PendingSettlement setter call here: restoring OverrideFilePathForTests already
+			// cleared the cached pending session and forced a reload, whereas the setter would
+			// Save() and write pendingSettlement: null into the restored (possibly real) file.
 			CompendiumUnlockNotice.ClearForTests();
 			if (_sandboxServerConfig != null) UnityEngine.Object.DestroyImmediate(_sandboxServerConfig);
 			if (_originalConcludedRuns != null) _originalConcludedRuns.value = _originalConcludedRunsValue;

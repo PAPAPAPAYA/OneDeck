@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using DefaultNamespace.Managers;
 using NUnit.Framework;
 using UnityEngine;
@@ -12,6 +14,7 @@ public class MetaSettleSessionTests
 	private MetaConfigSO cfg;
 	private MetaProgress p;
 	private List<MetaCardRef> pool;
+	private string _tempDir;
 
 	[SetUp]
 	public void SetUp()
@@ -19,14 +22,21 @@ public class MetaSettleSessionTests
 		cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
 		p = new MetaProgress();
 		pool = BuildPool();
+		_tempDir = Path.Combine(Path.GetTempPath(), "onedeck_meta_settle_session_" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(_tempDir);
+		MetaProgressStore.OverrideFilePathForTests = Path.Combine(_tempDir, "meta_progress.json");
 		MetaProgressStore.ResetForTests();
+		CompendiumUnlockNotice.ClearForTests();
 	}
 
 	[TearDown]
 	public void TearDown()
 	{
+		MetaProgressStore.OverrideFilePathForTests = null;
 		MetaProgressStore.ResetForTests();
+		CompendiumUnlockNotice.ClearForTests();
 		UnityEngine.Object.DestroyImmediate(cfg);
+		if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir)) Directory.Delete(_tempDir, true);
 	}
 
 	private static MetaCardRef Card(string id, EnumStorage.Rarity r, EnumStorage.Tag tag, bool combat = true, bool utility = false)
@@ -45,7 +55,7 @@ public class MetaSettleSessionTests
 
 	private MetaRunEndResult Defer(int games, int seed)
 	{
-		// wins 6 / target 2 -> overflow x2 -> 12 XP -> six picks
+		// wins 6 / target 2 -> overflow x1 -> 6 XP -> four picks
 		return MetaSettleService.ApplyRunEnd(p, pool, cfg, 6, 0, 2, games, new System.Random(seed), false);
 	}
 
@@ -55,15 +65,16 @@ public class MetaSettleSessionTests
 		var result = Defer(11, 31);
 		var session = result.session;
 		Assert.IsNotNull(session);
-		Assert.AreEqual(6, result.picksGranted);
-		Assert.AreEqual(6, session.Picks.Count);
+		Assert.AreEqual(4, result.picksGranted);
+		Assert.AreEqual(4, session.Picks.Count);
 		foreach (var pick in session.Picks)
-			Assert.AreEqual(4, pick.Row.Count, "G8+ rows are K=4");
+			Assert.AreEqual(MetaRollService.RowWidth(session.Snapshot, cfg), pick.Row.Count);
+		Assert.AreEqual(3, session.Picks[0].Row.Count, "empty fixedUnlocks snapshot keeps rows at width 3 even at G11");
 		Assert.AreEqual(0, p.owned.Count, "nothing is claimed until the player confirms");
-		// 12-21 (fixed_g10_xp_gain): settling at G10+ grants the xp tier for free before any pick
-		// exists, so the only tier present here is that grant - no pick has been claimed yet.
-		Assert.AreEqual(1, p.metaTiers.Count);
-		Assert.AreEqual(1, p.MetaTier("xp"));
+		Assert.AreEqual(0, p.metaTiers.Count, "due fixed tiles only grant tiers once obtained, not on presentation");
+		Assert.AreEqual(0, p.MetaTier("xp"));
+		Assert.IsEmpty(session.ActiveSnapshotIds, "snapshot only holds pre-settlement obtained ids");
+		Assert.Contains(MetaFixedUnlockCatalog.MetaPoolId, session.FixedUnlockIds, "G11 still offers the meta pool tile");
 		Assert.AreEqual(0, session.CurrentPick, "no pick has been claimed yet");
 		Assert.AreSame(session, MetaProgressStore.PendingSettlement);
 	}
@@ -86,35 +97,47 @@ public class MetaSettleSessionTests
 	}
 
 	[Test]
-	public void ClaimingEveryPick_ClearsThePendingSession()
+	public void ClaimingEveryPick_KeepsPendingSessionUntilExitClearsIt()
 	{
 		var session = Defer(11, 33).session;
 		while (!session.AllClaimed)
 			MetaSettleService.ClaimPick(session, p, pool, cfg, 0, new System.Random(session.CurrentPick));
 		Assert.IsTrue(session.AllClaimed);
+		Assert.AreSame(session, MetaProgressStore.PendingSettlement, "claim-all leaves the session pending for settle exit (5A)");
+		MetaProgressStore.PendingSettlement = null;
 		Assert.IsNull(MetaProgressStore.PendingSettlement);
 		Assert.Greater(p.owned.Count, 0);
 	}
 
 	[Test]
-	public void Run10FirstRow_HasNoFixedXpSlot_AndTheXpTierIsGrantedForFree()
+	public void Run10FirstRow_UsesSnapshotWidth_AndXpTierGrantsOnlyOnObtain()
 	{
-		// 12-21 (fixed_g10_xp_gain): the old games == 10 first-row xp purchase is gone. The row is
-		// the ordinary RollRow width and the xp tier lands at settle time, before any pick is claimed.
 		var session = Defer(10, 34).session;
 		var firstRow = session.Picks[0].Row;
-		Assert.AreEqual(MetaRollService.RowWidth(10, cfg), firstRow.Count, "no extra K+1 xp slot is injected");
-		Assert.AreEqual(4, firstRow.Count, "G8+ rows stay at K=4");
+		Assert.AreEqual(MetaRollService.RowWidth(session.Snapshot, cfg), firstRow.Count, "no extra K+1 xp slot is injected");
+		Assert.AreEqual(3, firstRow.Count, "rows follow the frozen snapshot width, not G");
 		foreach (var offer in firstRow)
-			if (offer.Kind == MetaOfferKind.Meta)
-				CollectionAssert.DoesNotContain(offer.MetaIds, "xp", "the xp tier is a free grant, not a row offer");
-		Assert.AreEqual(1, p.MetaTier("xp"), "G10 grants the xp tier for free");
-		Assert.AreEqual(0, p.owned.Count, "the free grant claims no card");
+			Assert.AreNotEqual(MetaOfferKind.Meta, offer.Kind, "meta offers stay closed without obtained MetaPoolId");
+		Assert.AreEqual(0, p.MetaTier("xp"), "G10 offers XpGainId without granting the tier before obtain");
+		Assert.AreEqual(0, p.owned.Count, "nothing is claimed yet");
+		Assert.Contains(MetaFixedUnlockCatalog.XpGainId, session.FixedUnlockIds);
 
-		// One rung below there is no grant at all.
+		Assert.IsTrue(MetaSettleService.MarkFixedUnlockObtained(session, p, MetaFixedUnlockCatalog.XpGainId));
+		Assert.AreEqual(1, p.MetaTier("xp"), "flipping XpGainId grants the xp tier once");
+		Assert.IsEmpty(session.ActiveSnapshotIds, "obtaining mid-settlement never mutates ActiveSnapshotIds");
+		Assert.IsFalse(session.Snapshot.Has(MetaFixedUnlockCatalog.XpGainId), "session snapshot stays frozen");
+		Assert.AreSame(firstRow, session.Picks[0].Row);
+		Assert.AreEqual(3, firstRow.Count);
+
+		MetaProgress wideProgress = new MetaProgress();
+		wideProgress.fixedUnlocks.Add(MetaFixedUnlockCatalog.RowWidthId);
+		var wide = MetaSettleService.ApplyRunEnd(wideProgress, pool, cfg, 6, 0, 2, 10, new System.Random(35), false);
+		Assert.AreEqual(4, wide.session.Picks[0].Row.Count, "obtained RowWidthId gives width 4");
+		Assert.AreEqual(0, wideProgress.MetaTier("xp"));
+
 		var fresh = new MetaProgress();
 		var below = MetaSettleService.ApplyRunEnd(fresh, pool, cfg, 6, 0, 2, 9, new System.Random(34), false);
-		Assert.AreEqual(MetaRollService.RowWidth(9, cfg), below.session.Picks[0].Row.Count);
+		Assert.AreEqual(MetaRollService.RowWidth(below.session.Snapshot, cfg), below.session.Picks[0].Row.Count);
 		Assert.AreEqual(0, fresh.MetaTier("xp"), "G9 stays below the G10 xp rung");
 	}
 

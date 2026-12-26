@@ -240,8 +240,14 @@ namespace OneDeckPlayTools
 				yield return ClaimFirstPackAndFlipAll();
 				if (!_flowOk) { Skip(tag, "claim/flip driver did not light the forward button"); continue; }
 				PhysButton leave = OuterLoopProbeKit.LeaveButton();
-				Check(leave != null && !leave.IsDisabled && leave.label.text == "开始新局", tag + "a",
-					"leave=[" + (leave != null && leave.label != null ? leave.label.text : "null") + "]");
+				OuterLoopUiSnapshot mid = OuterLoopUiSnapshotReader.Capture();
+				// 5A contract: claiming the last pack leaves PendingSettlement persisted until Exit();
+				// the end screen must stay up (never auto-exit) with 开始新局 lit.
+				Check(leave != null && !leave.IsDisabled && leave.label.text == "开始新局"
+					&& ShopSettleMode.Active && mid.pendingSettlement && mid.pendingSettlementAllClaimed, tag + "a",
+					"leave=[" + (leave != null && leave.label != null ? leave.label.text : "null") + "]"
+					+ " active=" + ShopSettleMode.Active + " pending=" + mid.pendingSettlement
+					+ " allClaimed=" + mid.pendingSettlementAllClaimed);
 				if (leave == null) continue;
 				OuterLoopProbeKit.Click(leave);
 				var exitWait = new OuterLoopWait();
@@ -250,8 +256,9 @@ namespace OneDeckPlayTools
 				if (!exitWait.ok) continue;
 				yield return OuterLoopProbeKit.Sleep(0.4f);
 				OuterLoopUiSnapshot after = OuterLoopUiSnapshotReader.Capture();
-				Check(!after.modeActive && after.shopBoardCount > 0 && after.shopPhysCount == after.shopBoardCount && after.playerPhysCount > 0,
-					tag + "c", "board=" + after.shopBoardCount + " shopPhys=" + after.shopPhysCount + " playerPhys=" + after.playerPhysCount);
+				Check(!after.modeActive && !after.pendingSettlement && after.shopBoardCount > 0 && after.shopPhysCount == after.shopBoardCount && after.playerPhysCount > 0,
+					tag + "c", "board=" + after.shopBoardCount + " shopPhys=" + after.shopPhysCount + " playerPhys=" + after.playerPhysCount
+					+ " pending=" + after.pendingSettlement);
 				Check(after.deckSize == expected[c] && after.deckSlotFrameCount == expected[c] && after.upgradeCap == expected[c],
 					tag + "d", "expected=" + expected[c] + " deckSize=" + after.deckSize + " deckFrames=" + after.deckSlotFrameCount + " upgradeCap=" + after.upgradeCap);
 				Check(after.utilitySlotFrameCount == Mathf.Min(after.upgradeCap, after.utilityPanelMaxSlots), tag + "e",
@@ -281,6 +288,18 @@ namespace OneDeckPlayTools
 				"leave=[" + s.leaveButtonLabel + "] disabled=" + s.leaveButtonDisabled);
 			Check(!s.headerActive && string.IsNullOrEmpty(s.headerPlain) && s.packs.Count == 0, "OLM-5d",
 				"headerActive=" + s.headerActive + " header=[" + s.headerPlain + "]");
+			Check(s.modeActive && s.pendingSettlement && s.pendingSettlementAllClaimed, "OLM-5e",
+				"modeActive=" + s.modeActive + " pending=" + s.pendingSettlement + " allClaimed=" + s.pendingSettlementAllClaimed);
+			PhysButton endButton = OuterLoopProbeKit.LeaveButton();
+			if (endButton != null && !endButton.IsDisabled)
+			{
+				OuterLoopProbeKit.Click(endButton);
+				var endExitWait = new OuterLoopWait();
+				yield return endExitWait.Run(() => !ShopSettleMode.Active, 2f);
+				OuterLoopUiSnapshot afterEnd = OuterLoopUiSnapshotReader.Capture();
+				Check(endExitWait.ok && !afterEnd.pendingSettlement, "OLM-5f",
+					"exited=" + endExitWait.ok + " pending=" + afterEnd.pendingSettlement);
+			}
 		}
 
 		private void CheckWideRow(OuterLoopUiSnapshot s, int expectedCount, string id)
@@ -356,7 +375,7 @@ namespace OneDeckPlayTools
 			{
 				yield return OuterLoopProbeKit.Sleep(0.25f);
 				OuterLoopUiSnapshot s = OuterLoopUiSnapshotReader.Capture();
-				CheckWideRow(s, 5, "OLM-6b-");
+				CheckWideRow(s, 4, "OLM-6b-");
 			}
 			else Skip("OLM-6b", "G10_FixedXp5 seed failed");
 		}
@@ -497,7 +516,7 @@ namespace OneDeckPlayTools
 				OuterLoopSellSnapshot sell = after.sells[i];
 				if (sell.group == "deck" && sell.hasPriceButton && !sell.disabled) { anyEnabled = true; enabledIndex = sell.index; break; }
 			}
-			Check(!after.modeActive && anyEnabled, "OLM-9e", "modeActive=" + after.modeActive + " anyDeckSellEnabled=" + anyEnabled);
+			Check(!after.modeActive && !after.pendingSettlement && anyEnabled, "OLM-9e", "modeActive=" + after.modeActive + " pending=" + after.pendingSettlement + " anyDeckSellEnabled=" + anyEnabled);
 			if (anyEnabled && enabledIndex >= 0 && enabledIndex < ShopUXManager.Instance.SpawnedPlayerCards.Count)
 			{
 				ShopCardView view = ShopUXManager.Instance.SpawnedPlayerCards[enabledIndex].GetComponent<ShopCardView>();
@@ -528,8 +547,8 @@ namespace OneDeckPlayTools
 				"deck=" + deck + " lv=" + lv);
 			int expectedLv = s.firstPickIndex - 1;
 			Check(s.lvText == "LV" + Mathf.Min(expectedLv, 31), "OLM-10c", "lv=[" + s.lvText + "] expected=LV" + Mathf.Min(expectedLv, 31));
-			Check(!s.leaveButtonDisabled && s.leaveButtonLabel == "开始新局", "OLM-10d",
-				"leave=[" + s.leaveButtonLabel + "] disabled=" + s.leaveButtonDisabled);
+			Check(!s.leaveButtonDisabled && s.leaveButtonLabel == "开始新局" && s.modeActive && s.pendingSettlement, "OLM-10d",
+				"leave=[" + s.leaveButtonLabel + "] disabled=" + s.leaveButtonDisabled + " modeActive=" + s.modeActive + " pending=" + s.pendingSettlement);
 		}
 
 		private IEnumerator Case184()

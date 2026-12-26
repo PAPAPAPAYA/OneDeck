@@ -166,6 +166,8 @@ namespace OneDeckPlayTools
 		public int sessionNum;
 		public bool isRunEnded;
 		public bool pendingSettlement;
+		public bool pendingSettlementAllClaimed;
+		public int pendingFixedUnlockRemaining;
 		public string currentPhase = "";
 		public bool resultAdvancePresent;
 		public bool resultAdvanceArmed;
@@ -229,6 +231,21 @@ namespace OneDeckPlayTools
 	/// </summary>
 	public static class OuterLoopUiSnapshotReader
 	{
+		private static int PendingFixedUnlockCount(MetaSettleSession session, MetaProgress progress)
+		{
+			if (session == null || session.FixedUnlockIds == null) return 0;
+			int count = 0;
+			var seen = new HashSet<string>();
+			for (int i = 0; i < session.FixedUnlockIds.Count; i++)
+			{
+				string id = session.FixedUnlockIds[i];
+				if (string.IsNullOrEmpty(id) || !seen.Add(id) || !MetaFixedUnlockCatalog.IsKnown(id)) continue;
+				if (progress != null && progress.fixedUnlocks.Contains(id)) continue;
+				count++;
+			}
+			return count;
+		}
+
 		public static OuterLoopUiSnapshot Capture()
 		{
 			var s = new OuterLoopUiSnapshot
@@ -249,7 +266,10 @@ namespace OneDeckPlayTools
 				s.progressPicksGranted = progress.picksGranted;
 				s.careerXp = progress.careerXp;
 			}
-			s.pendingSettlement = MetaProgressStore.PendingSettlement != null;
+			MetaSettleSession pendingSession = MetaProgressStore.PendingSettlement;
+			s.pendingSettlement = pendingSession != null;
+			s.pendingSettlementAllClaimed = pendingSession != null && pendingSession.AllClaimed;
+			s.pendingFixedUnlockRemaining = PendingFixedUnlockCount(pendingSession, progress);
 
 			if (phase != null)
 			{
@@ -423,6 +443,8 @@ namespace OneDeckPlayTools
 					{
 						PhysButton button = packButtons[i];
 						TextMeshPro label = packLabels != null && i < packLabels.Count ? packLabels[i] : null;
+						GameObject pack = stage != null ? FindChild(stage, "Pack" + i) : null;
+						Transform face = pack != null ? pack.transform.Find("Visual/Face") : null;
 						var packs = new OuterLoopPackSnapshot
 						{
 							restLabel = packNames != null && i < packNames.Count ? packNames[i] : "",

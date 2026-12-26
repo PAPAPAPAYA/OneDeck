@@ -334,11 +334,10 @@ public class ShopBenchToolTests
 			Assert.IsNotNull(MetaProgressStore.PendingSettlement, "ApplyRunEnd should leave the session pending for the shop UI");
 
 			List<MetaOffer> row = state.CurrentRow();
-			// 12-21 (fixed_g10_xp_gain): the old forced xp meta pack (a K+1th slot) is gone; the
-			// tier is a free grant, so the row is the plain RollRow width at G10.
-			Assert.AreEqual(MetaRollService.RowWidth(10, state.Config), row.Count, "games 10 row is the ordinary 4 slots");
-			Assert.AreEqual(4, row.Count, "no extra xp meta slot is injected");
-			Assert.AreEqual(1, state.Progress.MetaTier("xp"), "the G10 xp tier is granted for free");
+			// Rows follow the settlement's frozen snapshot, and XpGainId grants its tier only on flip.
+			Assert.AreEqual(MetaRollService.RowWidth(state.Session.Snapshot, state.Config), row.Count);
+			Assert.AreEqual(3, row.Count, "empty snapshot keeps rows at width 3 with no extra xp meta slot");
+			Assert.AreEqual(0, state.Progress.MetaTier("xp"), "the G10 xp tier is not granted before obtaining XpGainId");
 		});
 	}
 
@@ -379,7 +378,7 @@ public class ShopBenchToolTests
 			// The second row of seed 1 is pick 2.
 			List<MetaOffer> row = state.CurrentRow();
 			Assert.IsNotNull(row);
-			Assert.AreEqual(MetaRollService.RowWidth(10, state.Config), row.Count);
+			Assert.AreEqual(MetaRollService.RowWidth(state.Session.Snapshot, state.Config), row.Count);
 			Assert.AreEqual(1, state.Session.CurrentPick);
 		});
 	}
@@ -389,19 +388,19 @@ public class ShopBenchToolTests
 	{
 		WithCleanSettlement(() =>
 		{
-			// 12-21: the forced G10 xp meta slot is gone. Once the meta pool opens (G11) meta packs
-			// roll normally; pick a seed whose first row carries one and claim that offer.
+			// Meta offers roll only when MetaPoolId is already obtained in the snapshot at settle start.
 			ShopBenchMetaState state = null;
 			int metaIndex = -1;
-			for (int seed = 1; seed <= 50 && metaIndex < 0; seed++)
+			for (int seed = 1; seed <= 200 && metaIndex < 0; seed++)
 			{
 				state = new ShopBenchMetaState(seed);
+				state.Progress.fixedUnlocks.Add(MetaFixedUnlockCatalog.MetaPoolId);
 				state.ApplyRunEnd(5, 0, 5, 11);
 				List<MetaOffer> candidate = state.CurrentRow();
 				for (int i = 0; i < candidate.Count; i++)
 					if (candidate[i].Kind == MetaOfferKind.Meta) metaIndex = i;
 			}
-			Assert.GreaterOrEqual(metaIndex, 0, "a seed should roll a meta pack once the meta pool is open at G11");
+			Assert.GreaterOrEqual(metaIndex, 0, "a seed should roll a meta pack once MetaPoolId is obtained");
 			MetaOffer offer = state.CurrentRow()[metaIndex];
 			var expected = new List<string>(offer.MetaIds);
 			int before = 0;
@@ -418,7 +417,7 @@ public class ShopBenchToolTests
 	}
 
 	[Test]
-	public void MetaVictory_ClaimAll_ConsumesPendingSettlement()
+	public void MetaVictory_ClaimAll_KeepsPendingSettlementUntilExitClears()
 	{
 		WithCleanSettlement(() =>
 		{
@@ -433,7 +432,9 @@ public class ShopBenchToolTests
 			Assert.IsTrue(state.Session.AllClaimed, "three picks should exhaust the session");
 			Assert.AreEqual(3, loops);
 			Assert.AreEqual(6, state.Progress.owned.Count, "3 packs x 2 cards each");
-			Assert.IsNull(MetaProgressStore.PendingSettlement, "the pending settlement clears once every pick is claimed");
+			Assert.IsNotNull(MetaProgressStore.PendingSettlement, "claim-all keeps the pending settlement until settle exit (5A)");
+			MetaProgressStore.PendingSettlement = null;
+			Assert.IsNull(MetaProgressStore.PendingSettlement);
 			Assert.IsNull(state.CurrentRow());
 		});
 	}
@@ -453,7 +454,7 @@ public class ShopBenchToolTests
 	}
 
 	[Test]
-	public void MetaVictory_GamesBeforeMetaPool_HasNoMetaOffers()
+	public void MetaVictory_WithoutMetaPoolCard_HasNoMetaOffers()
 	{
 		WithCleanSettlement(() =>
 		{
@@ -462,11 +463,11 @@ public class ShopBenchToolTests
 			Assert.AreEqual(5f, result.xp, 0.0001f);
 			Assert.AreEqual(3, result.picksGranted);
 			Assert.AreEqual(1, state.Session.FirstPickIndex);
-			Assert.IsFalse(MetaRollService.MetaPoolOpen(9, state.Config));
-			Assert.IsTrue(MetaRollService.MetaPoolOpen(11, state.Config));
+			Assert.IsFalse(MetaRollService.MetaPoolOpen(MetaActiveSnapshot.Capture(null), state.Config));
+			Assert.IsTrue(MetaRollService.MetaPoolOpen(MetaActiveSnapshot.Capture(new List<string> { MetaFixedUnlockCatalog.MetaPoolId }), state.Config));
 			foreach (MetaSettlePick pick in state.Session.Picks)
 				foreach (MetaOffer offer in pick.Row)
-					Assert.AreNotEqual(MetaOfferKind.Meta, offer.Kind, "no meta pack can be offered before metaPoolFromGame");
+					Assert.AreNotEqual(MetaOfferKind.Meta, offer.Kind, "no meta pack can be offered without obtained MetaPoolId");
 		});
 	}
 
@@ -492,8 +493,8 @@ public class ShopBenchToolTests
 		{
 			var state = new ShopBenchMetaState(1);
 			state.ApplyRunEnd(5, 0, 5, 10);
-			// 12-21 (fixed_g10_xp_gain): the xp tier is a free G10 grant, not a pack, so the saved
-			// progress carries the meta key without any claim. All three picks are card packs.
+			// Obtain XpGainId via the shared obtain write so the round-trip exercises a non-zero xp tier.
+			MetaSettleService.ApplyFixedUnlockObtained(state.Progress, MetaFixedUnlockCatalog.XpGainId);
 			Assert.AreEqual(1, state.Progress.MetaTier("xp"));
 			state.Claim(0);
 			state.Claim(0);
@@ -514,7 +515,7 @@ public class ShopBenchToolTests
 				StringAssert.Contains("\"metaKeys\":[\"xp\"]", result.Json);
 				StringAssert.Contains("\"picksGranted\":3", result.Json);
 				StringAssert.Contains("\"concludedRuns\":10", result.Json);
-				StringAssert.Contains("\"fixedUnlocks\":[]", result.Json);
+				StringAssert.Contains("\"fixedUnlocks\":[\"" + MetaFixedUnlockCatalog.XpGainId + "\"]", result.Json);
 				Assert.AreEqual(overrideBefore, MetaProgressStore.OverrideFilePathForTests, "the previous store override should be restored");
 				Assert.AreEqual(pendingBefore != null, MetaProgressStore.PendingSettlement != null, "the pending settlement should be restored");
 			}
@@ -537,14 +538,21 @@ public class ShopBenchToolTests
 
 	private static void WithCleanSettlement(Action body)
 	{
-		MetaSettleSession previous = MetaProgressStore.PendingSettlement;
+		string tempDir = Path.Combine(Path.GetTempPath(), "onedeck_shopbench_tests_" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(tempDir);
+		MetaProgressStore.OverrideFilePathForTests = Path.Combine(tempDir, "meta_progress.json");
+		MetaProgressStore.ResetForTests();
+		CompendiumUnlockNotice.ClearForTests();
 		try
 		{
 			body();
 		}
 		finally
 		{
-			MetaProgressStore.PendingSettlement = previous;
+			MetaProgressStore.OverrideFilePathForTests = null;
+			MetaProgressStore.ResetForTests();
+			CompendiumUnlockNotice.ClearForTests();
+			if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
 		}
 	}
 }
