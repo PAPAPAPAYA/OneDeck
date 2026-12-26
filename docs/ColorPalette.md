@@ -64,11 +64,11 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 
 The 31 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup, the 2026-12-17 empty-slot refresh (`Navy Faint` / `emptySlotWell`), the 2026-12-18 card-shadow split (`Midnight Alpha` / `cardShadow`) and the 2026-12-19 meta card art window (`Midnight` / `metaCardArt`).
 
-## 2026-12-19 meta upgrade card art window
+## 2026-12-19 meta upgrade card art window (historical; face moved to prefab 2026-12-22)
 
-- Added `Midnight` (#121824) -> `metaCardArt`, the opaque recessed art window on the six world-space meta upgrade card faces built by `MetaCardFace`. `ShopSettleMode.SpawnTile` passes `GameColorPalette.MetaCardArtColor` into the builder; the builder itself owns no palette lookup.
+- Added `Midnight` (#121824) -> `metaCardArt`, the opaque recessed art window that the old runtime-built `MetaCardFace` faces used. Since 2026-12-22 the faces are `MetaCardParent.prefab` variants of `PhysicalCardParent` and `MetaCardFaceView` only binds copy plus art; #121824 is baked into the 14 `Assets/Resources/Sprites/MetaCardArt/*.png` composites. No runtime code reads `MetaCardArtColor` now; the palette slot and the `Midnight` ColorSO stay palette-wired as the source token for that art background.
 - It matches the in-combat card art well (`--card-art` = #121824) but is deliberately not merged with `Midnight Alpha` (different RGB and alpha) or `DarkSlate` (`slotRecess`, #24353C).
-- Guards: `MetaCardFaceTests` (art-window colour binding on the built face) and `GameColorPaletteWiringTests`.
+- Guards: `MetaCardFaceTests` (prefab variant, art loading, ownership colour binding) and `GameColorPaletteWiringTests`.
 
 ## 2026-12-18 physical card shadow
 
