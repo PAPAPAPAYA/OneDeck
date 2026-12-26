@@ -15,6 +15,7 @@ Unity roguelike card game. Both decks are merged, shuffled, and cards are reveal
 
 ## Agent Behavior
 - **Code Changes**: Do not execute code modifications except adding logs, unless the user explicitly says "修改代码". Otherwise, provide plans and solutions only.
+- **Verify before invoking**: Never pass a path, symbol, Unity API, or tool argument from memory. Resolve paths with the glob tool, symbols with grep, Unity APIs via reflection/docs or existing usage, and tool arguments from the current schema or live tool list. After two failures of the same kind, stop guessing: enumerate or report blocked. Details: docs/EvidenceFirst.md.
 - **Play Mode Tests**: Do not run Play Mode tests unless the user explicitly requests them (Strategy B / `unity-card-playmode-test`).
 - **Test Realism**: read `docs/Testing_Realism_Guide.md` before writing or reviewing tests — production-path prefab tests, wiring assertions, false-green audit checklist.
 - **No same-model subagent**: if a subagent type's pinned `model` (`.zcode/agents/*.md`) equals the current session model, work inline instead of dispatching — same model buys no capability, only context-transfer overhead. Unpinned types (Explore/general-purpose) are unaffected.
