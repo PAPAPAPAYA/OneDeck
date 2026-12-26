@@ -1,3 +1,6 @@
+# Status: active
+# Evidence: docs/Sim4_Approximation_Ledger.md; plans/plan-sim4-engine-parity-backlog-2026-12-08.md
+
 """ResultStatsDemoV3 dataset capture (v5) — scan, score, pick, emit.
 
 History:

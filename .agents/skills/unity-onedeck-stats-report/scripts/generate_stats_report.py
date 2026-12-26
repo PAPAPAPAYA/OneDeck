@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Status: active
+# Evidence: .agents/skills/unity-onedeck-stats-report/SKILL.md
+
 """Generate an HTML report from OneDeck card winrate and shop stats JSON files."""
 
 import argparse
@@ -90,22 +93,22 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
 
 def load_json(path):
-    if not path.exists():
-        raise FileNotFoundError(f"Stats file not found: {path}")
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+	if not path.exists():
+		raise FileNotFoundError(f"Stats file not found: {path}")
+	with open(path, "r", encoding="utf-8") as f:
+		return json.load(f)
 
 
 def format_winrate_rows(stats):
-    for s in stats:
-        s["winRate"] = s["wins"] / s["totalCombats"] if s["totalCombats"] > 0 else 0
-    stats.sort(key=lambda x: (-x["winRate"], -x["totalCombats"]))
+	for s in stats:
+		s["winRate"] = s["wins"] / s["totalCombats"] if s["totalCombats"] > 0 else 0
+	stats.sort(key=lambda x: (-x["winRate"], -x["totalCombats"]))
 
-    rows = []
-    for s in stats:
-        wr = s["winRate"] * 100
-        color = "var(--win)" if wr >= 50 else "var(--loss)"
-        rows.append(
+	rows = []
+	for s in stats:
+		wr = s["winRate"] * 100
+		color = "var(--win)" if wr >= 50 else "var(--loss)"
+		rows.append(
             f"<tr><td><strong>{s['cardTypeID']}</strong></td>"
             f"<td>{s['totalCombats']}</td>"
             f'<td><span class="tag tag-win">{s["wins"]}</span></td>'
@@ -113,18 +116,18 @@ def format_winrate_rows(stats):
             f'<td>{wr:.1f}%<div class="rate-bar"><div style="width:{wr:.1f}%; background:{color};"></div></div></td>'
             f"</tr>"
         )
-    return "".join(rows)
+	return "".join(rows)
 
 
 def format_shop_rows(stats):
-    for s in stats:
-        s["purchaseRate"] = s["boughtCount"] / s["appearCount"] if s["appearCount"] > 0 else 0
-    stats.sort(key=lambda x: (-x["purchaseRate"], -x["appearCount"]))
+	for s in stats:
+		s["purchaseRate"] = s["boughtCount"] / s["appearCount"] if s["appearCount"] > 0 else 0
+	stats.sort(key=lambda x: (-x["purchaseRate"], -x["appearCount"]))
 
-    rows = []
-    for s in stats:
-        pr = s["purchaseRate"] * 100
-        rows.append(
+	rows = []
+	for s in stats:
+		pr = s["purchaseRate"] * 100
+		rows.append(
             f"<tr><td><strong>{s['cardTypeID']}</strong></td>"
             f"<td>{s['cardName']}</td>"
             f"<td>{s['appearCount']}</td>"
@@ -132,17 +135,17 @@ def format_shop_rows(stats):
             f'<td>{pr:.1f}%<div class="rate-bar"><div style="width:{pr:.1f}%; background:var(--buy);"></div></div></td>'
             f"</tr>"
         )
-    return "".join(rows)
+	return "".join(rows)
 
 
 def generate_report(data_dir, out_path):
-    winrate_data = load_json(data_dir / "card_winrate.json")
-    shop_data = load_json(data_dir / "shop_stats.json")
+	winrate_data = load_json(data_dir / "card_winrate.json")
+	shop_data = load_json(data_dir / "shop_stats.json")
 
-    winrate_rows = format_winrate_rows(winrate_data.get("allCardStats", []))
-    shop_rows = format_shop_rows(shop_data.get("cardStats", []))
+	winrate_rows = format_winrate_rows(winrate_data.get("allCardStats", []))
+	shop_rows = format_shop_rows(shop_data.get("cardStats", []))
 
-    html = HTML_TEMPLATE.format(
+	html = HTML_TEMPLATE.format(
         tracked_cards=len(winrate_data.get("allCardStats", [])),
         total_combats=sum(s.get("totalCombats", 0) for s in winrate_data.get("allCardStats", [])),
         winrate_updated=winrate_data.get("lastUpdated", "N/A"),
@@ -154,23 +157,23 @@ def generate_report(data_dir, out_path):
         generated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     )
 
-    out_path = Path(out_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(html, encoding="utf-8")
-    return out_path
+	out_path = Path(out_path)
+	out_path.parent.mkdir(parents=True, exist_ok=True)
+	out_path.write_text(html, encoding="utf-8")
+	return out_path
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate OneDeck stats HTML report.")
-    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
+	parser = argparse.ArgumentParser(description="Generate OneDeck stats HTML report.")
+	parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
                         help="Directory containing card_winrate.json and shop_stats.json.")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH,
+	parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH,
                         help="Output HTML file path.")
-    args = parser.parse_args()
+	args = parser.parse_args()
 
-    out_path = generate_report(args.data_dir, args.out)
-    print(f"HTML report saved to: {out_path.absolute()}")
+	out_path = generate_report(args.data_dir, args.out)
+	print(f"HTML report saved to: {out_path.absolute()}")
 
 
 if __name__ == "__main__":
-    main()
+	main()

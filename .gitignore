@@ -140,3 +140,7 @@ __pycache__/
 # Local agent scratch workspaces and SFX audition downloads (never commit)
 .agent_workspace/
 /SoundAudition/
+
+# Dated-twin snapshots are abolished (fixed-path outputs only; build_tool_index.py --check enforces)
+/tools/outputs/*_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].*
+/tools/outputs/notion_40db_rows_[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json

@@ -1,4 +1,7 @@
 'use strict';
+// Status: active
+// Evidence: tools/outputs/post_loop_reports.js; plans/plan-infinity-detection-2026-09-17.md
+// Note: Companion suite run via node --test tools/outputs/post_loop_reports.test.js.
 
 /**
  * Tests for tools/outputs/post_loop_reports.js (plan §23) — the one step that writes to

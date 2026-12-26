@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Status: active
+# Evidence: AGENTS.md; docs/PlanIndex.md
+
 """Generate docs/PlanIndex.md from plans/*.md Status headers and validate them.
 
 Single source of truth is the contiguous blockquote block in each plan's preamble:

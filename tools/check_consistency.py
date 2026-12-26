@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# Status: active
+# Evidence: AGENTS.md; docs/ConsistencyTool.md
+
 """Three-way card consistency checker: engine prefabs / Notion 4.0 DB / server card_catalog.
 
 Data flow (inputs are produced by the paired scripts, all kept under tools/outputs/):

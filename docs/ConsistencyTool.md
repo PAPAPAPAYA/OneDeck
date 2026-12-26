@@ -102,23 +102,22 @@ guard those 2 rows would have shown up as phantom "not uploaded to the server" d
 
 ## Files
 
-Tracked in git, so a report is archived by its date in the filename:
+Fixed-path snapshots are tracked in git and overwritten in place; the human report keeps its
+date-stamped filename (`<date>` = `YYYY-MM-DD`):
 
 - `tools/outputs/unity_cards_40_current.json` - engine snapshot
 - `tools/outputs/notion_40db_rows.json` - Notion snapshot
 - `tools/outputs/catalog_current.tsv` + `catalog_versions.tsv` - serving snapshot
-- `tools/outputs/consistency_report_<date>.html` - the report
+- `tools/outputs/consistency_report_<YYYY-MM-DD>.html` - the report
 
-Refresh them (and commit the result) after any card change, so the next comparison starts from a
-faithful baseline.
+Refresh the snapshots (and commit them) after any card change, so the next comparison starts from a
+faithful baseline. Git commit history archives past snapshot versions.
 
-## Dated-artifact convention (2026-09-20)
+## No dated twins (dated-twin rule abolished)
 
-Every recurring tools product is written twice: the fixed-path alias above (what consumers read)
-plus a dated twin `<stem>_<YYYYMMDD_HHMMSS>.<ext>` — the uploadable, browsable artifact
-(`unity_cards_40_20260920_204838.json`, `catalog_20260920_204932.tsv`, …). Generators implementing
-it: `extract_unity_cards_40.py`, `notion_query_40db.js`, `dump_catalog.py`, the notion-sync skill's
-`extract_unity_cards.py`, and `extract_card_prefabs.py --out`. The shared helper is
-`tools/scripts/dated_output.py` — new recurring generators import it (`alias_copy(path)`) instead of
-hand-rolling the twin logic. Commit dated twins when you want a snapshot archived (same cadence as
-the snapshots above); the aliases stay the pipeline inputs.
+Recurring tools write **fixed-path files only**. The former `dated_output.py` helper and the
+`<stem>_<YYYYMMDD_HHMMSS>.<ext>` copy (or `notion_40db_rows_<YYYY-MM-DD>.json`) next to each snapshot
+are abolished: do not reintroduce timestamp-suffixed copies of JSON/TSV snapshots, and do not write
+one-off extract variants with dated names. `python tools/scripts/build_tool_index.py --check` fails
+if `dated_output` call sites or `<YYYYMMDD_HHMMSS>` twins reappear in `tools/outputs/`. Only the human report
+`consistency_report_<YYYY-MM-DD>.html` keeps a date in its filename.

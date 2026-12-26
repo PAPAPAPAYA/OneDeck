@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# Status: active
+# Evidence: AGENTS.md; Assets/Scripts/Editor/Headless/InfinityBatchScan.cs
+
 """Dump every row of the live `decks` table for the P5 infinity scan (report-only step).
 
 Local mode reads server/onedeck-api/data/onedeck.db read-only; --prod runs the same SELECT on the

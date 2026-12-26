@@ -1,4 +1,6 @@
 'use strict';
+// Status: active
+// Evidence: AGENTS.md; tools/outputs/post_loop_reports.test.js
 
 /**
  * Post the verdicts from an InfinityBatchScan report to the server (plan §23).

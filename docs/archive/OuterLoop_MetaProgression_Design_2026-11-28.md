@@ -14,7 +14,7 @@
 > Sections 1-6, 8, 9, 12-17 were updated; 15.2 carries the first-pass numbers of this scheme.
 > Revision 2026-12-05/06 (economy review pass; decision log at the end of 17): gold is a standalone
 > pack kind offered from G2 (5), the directed unlock sits at G1, the per-run pick cap is removed (6.2).
-> `tools/outer_loop_sim.py` still models the retired grammar.
+> `tools/archive/outer_loop_sim.py` still models the retired grammar.
 > Revision 2026-12-08 (rhythm pass; decision log at the end of 17): the run shape becomes a FIXED battle
 > count (ladder 4/7/10 battles, win targets 2/4/6 - no hearts, no early stop) and the endless escalation
 > is pulled into every run (-10 points/battle after the win target, 6.3). Pack picks are graded by
@@ -37,7 +37,7 @@
 > stay fixed (G10/G20); K 3->4 is a fixed G8 unlock; upgrade slots mirror the deck curve (8). Whole
 > roster: +7 / +3 / +2 runs at 55 / 65 / 75%.
 > Sources: Miro "outer loop" frame reasoning chain; 2026-11-27/29 design iterations with Monte Carlo validation
-> (script now in-repo: `tools/outer_loop_sim.py`, pool spec `tools/outputs/outer_loop_pool_spec.json`).
+> (script now in-repo: `tools/archive/outer_loop_sim.py`, pool spec `tools/outputs/outer_loop_pool_spec.json`).
 > Adversarial review 2026-11-29 (glm-reviewer): 4x P1 / 10x P2 / 3x P3 findings - all addressed in this revision.
 > Related: `server/onedeck-api` (matching + unlock state), `ShopManager` (shop binding, pipeline untouched),
 > Notion 4.0 DB (lane taxonomy, snapshot in `tools/outputs/notion_40db_rows.json`).
@@ -441,7 +441,7 @@ snapshot: `tools/outputs/notion_40db_rows.json`; spec: `tools/outputs/outer_loop
 
 ## 15. Simulation & Validation
 
-Script: `python tools/outer_loop_sim.py [--trials 300 --g 0.3333 --p-gold 0.75 --ladder ... --policies ...]`.
+Script: `python tools/archive/outer_loop_sim.py [--trials 300 --g 0.3333 --p-gold 0.75 --ladder ... --policies ...]`.
 Pool spec auto-loads from `tools/outputs/outer_loop_pool_spec.json`. Deterministic seeds; pure stdlib.
 15.1 and 15.2 come from scratch models that are not in the repo (16.17).
 
@@ -493,7 +493,7 @@ then take the same lane twice.
 - Rare flow does not suffer - slightly more rares by G20 than the focus baseline, because the hunter
   takes fewer lane-locked packs. Gold packs still cannot appear before the unlock.
 - Not modeled here: the extra meta purchases (unlock + upgrades), each worth ~+1 game.
-- `tools/outer_loop_sim.py` still implements the retired grammar; add the p-grammar and the meta
+- `tools/archive/outer_loop_sim.py` still implements the retired grammar; add the p-grammar and the meta
   displacement before quoting numbers for calibration (16).
 
 ### 15.2 First pass 2026-12-05 (current scheme): fixed unlock, global upgrades, XP bar
@@ -570,7 +570,7 @@ player hunts the ReviveAwaken pack.
     1-2 runs (was ~3 at the first pass); `target_winrate` can be tuned mostly on its own merits (13).
 16. Small Rare-dense packs (遗言 4/7, 强化反应 1/4, BelieverExile 6/14 Rares) are a cheap Rare rush for
     players who hunt them; watch in Play.
-17. Tools: `tools/outer_loop_sim.py` still models the retired grammar. The 15.2 scratch model is not in
+17. Tools: `tools/archive/outer_loop_sim.py` still models the retired grammar. The 15.2 scratch model is not in
     the repo, but `docs/demo/OuterLoopEconomyDemo.html` now embeds an equivalent simulator (1200 trials
     per scenario, fixed seed, adjustable XP parameters) - it reproduces the 15.2 headline numbers
     (graduation 28 / 25-31, opening pacing, no-pack share ~25%) and is the calibration tool going

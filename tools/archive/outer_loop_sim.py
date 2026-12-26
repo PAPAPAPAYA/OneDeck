@@ -1,5 +1,8 @@
+# Status: archived
+# Note: Models the retired 2026-11-28 pack g x p_gold economy for historical reproducibility; current outer-loop pack economics are documented in docs/OuterLoop_Design_Of_Record.md.
+
 """
-Outer-loop meta progression simulator (design doc: docs/OuterLoop_MetaProgression_Design_2026-11-28.md).
+Outer-loop meta progression simulator (design doc: docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md).
 
 Models the out-of-run pack economy over a card pool derived from the Notion 4.0 DB
 (pool spec snapshot: tools/outputs/outer_loop_pool_spec.json):
@@ -9,7 +12,7 @@ Models the out-of-run pack economy over a card pool derived from the Notion 4.0 
 	- milestone ladder (games-driven), double-pick from game N.
 
 Usage:
-	python tools/outer_loop_sim.py [--trials 300] [--g 0.3333] [--p-gold 0.75]
+	python tools/archive/outer_loop_sim.py [--trials 300] [--g 0.3333] [--p-gold 0.75]
 		[--ladder '{"2":"tag","6":"size3","20":"pick2"}'] [--policies chase,focus,smart]
 		[--spec tools/outputs/outer_loop_pool_spec.json] [--seed 90000]
 

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Status: active
+# Evidence: docs/CommentPolicy.md
+
 """Comment statistics for the comment-necessity audit tracked in docs/CommentAudit.html.
 
 A small C# lexer skips string / char literals (regular, verbatim, interpolated

@@ -1,3 +1,7 @@
+# Status: reference
+# Evidence: docs/CardBalanceAudit_ZombieBaseline.html
+# Note: Regenerates the 2026-09 zombie-baseline balance HTML from tools/outputs/audit_rows_40.json plus inline PATCHES; Notion audit DB is deprecated.
+
 # Regenerate docs/CardBalanceAudit_ZombieBaseline.html from tools/outputs/audit_rows_40.json.
 # Scoring is self-contained (2026-09-06: Notion 4.0 审计 DB deprecated; conventions live in
 # this file + the report's 估值约定 section). Conventions ratified 2026-09-06:

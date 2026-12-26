@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Status: active
+# Evidence: docs/SfxIterationGuide.md
+
 """Summarize SFX attempts from one OneDeck PlayModeTrace session.
 
 SfxTrace writes sfx.jsonl beside the PlayModeTrace log in

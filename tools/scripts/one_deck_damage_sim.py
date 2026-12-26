@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Status: active
+# Evidence: tools/scripts/test_sim40.py; docs/Sim4_Approximation_Ledger.md
+
 """
 OneDeck damage-per-round Monte Carlo simulator.
 Assumptions (per user request):

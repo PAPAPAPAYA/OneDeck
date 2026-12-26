@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Status: active
+# Evidence: docs/Sim4_Handoff_2026-09-16.md; plans/plan-sim4-engine-parity-backlog-2026-12-08.md
+
 """Reconcile a sim4 prefab card table against a Notion DB export.
 
 Usage:

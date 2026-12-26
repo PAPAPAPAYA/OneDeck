@@ -1,4 +1,7 @@
 @echo off
+rem Status: active
+rem Evidence: AGENTS.md; docs/ConsistencyTool.md
+
 setlocal
 rem ============================================================
 rem check_consistency.bat - one-command three-way card report:

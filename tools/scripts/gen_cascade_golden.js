@@ -1,3 +1,6 @@
+// Status: active
+// Evidence: Assets/Scripts/Editor/Tests/DeckCascadeLayoutTests.cs
+
 // Generates golden reference values for DeckCascadeLayoutTests by replicating
 // docs/demo/CardArrangementDemo.html computeSmoothPositions()/getCascadeParams() VERBATIM
 // (including the coverage normalization "Plan B" step-factor pass).
