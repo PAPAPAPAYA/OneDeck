@@ -47,8 +47,8 @@ MonoBehaviour:
   cardID: 0
   cardTypeID: UTILITY_SLOT_U_2
   displayName: "\u5347\u7EA7"
-  cardDesc: "\u88AB\u52A8: \u4E0D\u5360\u7528\u5361\u4F4D, \u6BCF\u6B21\u751F\u6210\u8D27\u67B6\u5FC5\u51FA
-    <b>1</b> \u5F20\u2726\u2726\u5361 "
+  cardDesc: "\u88AB\u52A8(\u5347\u7EA7): \u6BCF\u6B21\u751F\u6210\u8D27\u67B6\u5FC5\u51FA
+    <b>1</b> \u5F20\u2726\u2726\u5361"
   rarity: 1
   shopRollWeightMultiplier: 1
   ownerCardFaceSprite: {fileID: 21300000, guid: 202fd8ba9f4b412f96c7fd91122acf15, type: 3}
@@ -71,6 +71,7 @@ MonoBehaviour:
   attackTimesModThisRound: 0
   cardType: 0
   isPassive: 1
+  wildcardTypeFilter: 0
   utilityKind: 5
   utilityValue: 0
   utilityValue2: 100

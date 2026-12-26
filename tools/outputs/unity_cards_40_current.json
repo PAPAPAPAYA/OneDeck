@@ -127,7 +127,7 @@
   "displayName": "自行移动的箱子",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "强化 <b>1</b> 敌方诅咒;每回合一次,复活<b>1</b> 友方",
+  "cardDesc": "强化 <b>1</b> 敌方诅咒;每回合一次,复活 <b>1</b> 友方",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -243,7 +243,7 @@
   "displayName": "信仰增殖",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "生成 <b>1</b> 信徒;苏醒:生成 <b>1</b>信徒",
+  "cardDesc": "生成 <b>1</b> 信徒;苏醒:生成 <b>1</b> 信徒",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -383,7 +383,7 @@
   "displayName": "碎片整理",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:<b>1</b> 件随机商品半价",
+  "cardDesc": "被动(升级): <b>25%</b> 概率: <b>1</b> 件随机商品半价",
   "printedAttack": "0",
   "utilityKind": "8",
   "myTags": [
@@ -400,7 +400,7 @@
   "displayName": "增值",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "被动: 收入 <b>+4</b>, 不占用卡位",
+  "cardDesc": "被动(升级): 收入 <b>+4</b>",
   "printedAttack": "0",
   "utilityKind": "2",
   "myTags": [
@@ -417,7 +417,7 @@
   "displayName": "探索",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "被动: 首个货架必含 <b>1</b> 件商店被动卡, 不占用卡位",
+  "cardDesc": "被动(升级): 首个货架必含 <b>1</b> 件商店被动卡",
   "printedAttack": "0",
   "utilityKind": "9",
   "myTags": [
@@ -434,7 +434,7 @@
   "displayName": "过载",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:货架<b>+1</b>",
+  "cardDesc": "被动(升级): <b>25%</b> 概率:货架 <b>+1</b>",
   "printedAttack": "0",
   "utilityKind": "13",
   "myTags": [
@@ -451,7 +451,7 @@
   "displayName": "重播",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "被动: 免费重掷次数 <b>+1</b>, 不占用卡位",
+  "cardDesc": "被动(升级): 免费重掷次数 <b>+1</b>",
   "printedAttack": "0",
   "utilityKind": "4",
   "myTags": [
@@ -468,7 +468,7 @@
   "displayName": "裂变",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:多出<b>1</b> 张✦✦卡 ",
+  "cardDesc": "被动(升级): <b>25%</b> 概率:多出 <b>1</b> 张✦✦卡",
   "printedAttack": "0",
   "utilityKind": "5",
   "myTags": [
@@ -485,7 +485,7 @@
   "displayName": "深入",
   "rarity": "0",
   "rarityName": "common",
-  "cardDesc": "被动: 不占用卡位, ✦✦卡的出货权重<b>×2</b> ",
+  "cardDesc": "被动(升级): ✦✦卡的出货权重 <b>×2</b>",
   "printedAttack": "0",
   "utilityKind": "7",
   "myTags": [
@@ -573,7 +573,7 @@
   "displayName": "多面头",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "攻击;本回合 <b>1</b> 友方实体攻击次数<b>+1</b>",
+  "cardDesc": "攻击;本回合 <b>1</b> 友方实体攻击次数 <b>+1</b>",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [],
@@ -622,7 +622,7 @@
   "displayName": "强行开启的门",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "强化 <b>1</b> 敌方诅咒;复活 <b>1</b>敌方诅咒",
+  "cardDesc": "强化 <b>1</b> 敌方诅咒;复活 <b>1</b> 敌方诅咒",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -640,7 +640,7 @@
   "displayName": "窒息",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "复活 <b>1</b> 敌方诅咒;每回合一次,复活<b>1</b> 友方",
+  "cardDesc": "复活 <b>1</b> 敌方诅咒;每回合一次,复活 <b>1</b> 友方",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -676,7 +676,7 @@
   "displayName": "落寞小丑",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "敌方诅咒每有 <b>1</b> 攻击力:强化<b>1</b> 友方实体",
+  "cardDesc": "敌方诅咒每有 <b>1</b> 攻击力:强化 <b>1</b> 友方实体",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -729,7 +729,7 @@
   "displayName": "诅咒加深",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "强化 <b>2</b> 敌方诅咒;敌方诅咒每有<b>3</b> 攻击力:再强化 <b>1</b>",
+  "cardDesc": "强化 <b>2</b> 敌方诅咒;敌方诅咒每有 <b>3</b> 攻击力:再强化 <b>1</b>",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -746,7 +746,7 @@
   "displayName": "内心的黑暗",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "攻击;复活 <b>1</b> 攻击力最高敌方;强化<b>3</b> 敌方诅咒",
+  "cardDesc": "攻击;复活 <b>1</b> 攻击力最高敌方;强化 <b>3</b> 敌方诅咒",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -781,7 +781,7 @@
   "displayName": "火人",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "攻击;本回合每放逐过 <b>3</b> 友方,本回合攻击次数<b>+1</b>",
+  "cardDesc": "攻击;本回合每放逐过 <b>3</b> 友方,本回合攻击次数 <b>+1</b>",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -798,7 +798,7 @@
   "displayName": "蘑菇人",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "攻击;遗言:回合结束前:复活<b>1</b> 墓地最高攻击力友方实体",
+  "cardDesc": "攻击;遗言:回合结束前:复活 <b>1</b> 墓地最高攻击力友方实体",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -833,7 +833,7 @@
   "displayName": "散发香气的电梯",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "埋葬卡组顶 <b>2</b> 卡;遗言:复活<b>1</b> 友方到末尾",
+  "cardDesc": "埋葬卡组顶 <b>2</b> 卡;遗言:复活 <b>1</b> 友方到末尾",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -866,7 +866,7 @@
   "displayName": "无法安眠的夜晚",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "墓地 <b>1</b> 友方实体攻击;墓地无则埋葬<b>1</b> [<tag:DeathRattle>]友方卡",
+  "cardDesc": "墓地 <b>1</b> 友方实体攻击;墓地无则埋葬 <b>1</b> [<tag:DeathRattle>]友方卡",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -900,7 +900,7 @@
   "displayName": "阁楼怪物",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "攻击;埋葬 <b>1</b> 友方;埋葬 <b>2</b>敌方",
+  "cardDesc": "攻击;埋葬 <b>1</b> 友方;埋葬 <b>2</b> 敌方",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -917,7 +917,7 @@
   "displayName": "香烟",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "攻击;每有 <b>1</b> 攻击力,强化 <b>1</b>敌方诅咒",
+  "cardDesc": "攻击;每有 <b>1</b> 攻击力,强化 <b>1</b> 敌方诅咒",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -934,7 +934,7 @@
   "displayName": "地下室怪物",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活<b>1</b> 友方",
+  "cardDesc": "埋葬 <b>1</b> 攻击力最高敌方;每回合一次,复活 <b>1</b> 友方",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -986,7 +986,7 @@
   "displayName": "额外的关心",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动:友方每次攻击时,埋葬卡组顶<b>1</b> 卡",
+  "cardDesc": "被动:友方每次攻击时,埋葬卡组顶 <b>1</b> 卡",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1004,7 +1004,7 @@
   "displayName": "死亡通知",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动:每次友方被埋葬时,埋葬卡组顶<b>1</b> 卡",
+  "cardDesc": "被动:每次友方被埋葬时,埋葬卡组顶 <b>1</b> 卡",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1022,7 +1022,7 @@
   "displayName": "沉没",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动:敌方诅咒揭晓时,埋葬<b>1</b> 敌方",
+  "cardDesc": "被动:敌方诅咒揭晓时,埋葬 <b>1</b> 敌方",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1041,7 +1041,7 @@
   "displayName": "响应复活",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动:敌方诅咒揭晓时,每回合三次,复活<b>1</b> 友方",
+  "cardDesc": "被动:敌方诅咒揭晓时,每回合三次,复活 <b>1</b> 友方",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1078,7 +1078,7 @@
   "displayName": "水下的异动",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动:回合结束前:本回合每埋葬<b>1</b> 友方,强化 <b>1</b> 敌方诅咒",
+  "cardDesc": "被动:回合结束前:本回合每埋葬 <b>1</b> 友方,强化 <b>1</b> 敌方诅咒",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1132,7 +1132,7 @@
   "displayName": "见证人",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "生成 <b>1</b> 信徒;每回合一次,复活<b>1</b> 友方",
+  "cardDesc": "生成 <b>1</b> 信徒;每回合一次,复活 <b>1</b> 友方",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -1150,7 +1150,7 @@
   "displayName": "手术",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "放逐 <b>1</b> 友方信徒: 埋葬 <b>2</b>敌方现象",
+  "cardDesc": "放逐 <b>1</b> 友方信徒: 埋葬 <b>2</b> 敌方现象",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1186,7 +1186,7 @@
   "displayName": "信徒的变形",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "生成 <b>2</b> 信徒;苏醒:复活 <b>1</b>友方",
+  "cardDesc": "生成 <b>2</b> 信徒;苏醒:复活 <b>1</b> 友方",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1223,7 +1223,7 @@
   "displayName": "监视进行中",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "放逐 <b>1</b> 友方信徒: 每回合两次,复活<b>2</b> 友方现象",
+  "cardDesc": "放逐 <b>1</b> 友方信徒: 每回合两次,复活 <b>2</b> 友方现象",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1260,7 +1260,7 @@
   "displayName": "蜕皮",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "埋葬 <b>1</b> 攻击力最低友方实体;强化<b>1</b> 该卡",
+  "cardDesc": "埋葬 <b>1</b> 攻击力最低友方实体;强化 <b>1</b> 该卡",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1297,7 +1297,7 @@
   "displayName": "小型复活",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "埋葬 <b>1</b> 友方;每回合一次,复活<b>2</b> 友方",
+  "cardDesc": "埋葬 <b>1</b> 友方;每回合一次,复活 <b>2</b> 友方",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1333,7 +1333,7 @@
   "displayName": "实体化",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率只掷出实体卡 ",
+  "cardDesc": "被动(升级): <b>25%</b> 概率只掷出实体卡",
   "printedAttack": "0",
   "utilityKind": "11",
   "myTags": [
@@ -1350,7 +1350,7 @@
   "displayName": "精明",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, 必出 <b>1</b>件半价商品 ",
+  "cardDesc": "被动(升级): 必出 <b>1</b> 件半价商品",
   "printedAttack": "0",
   "utilityKind": "8",
   "myTags": [
@@ -1367,7 +1367,7 @@
   "displayName": "自审",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率多出<b>1</b> 商店被动卡 ",
+  "cardDesc": "被动(升级): <b>25%</b> 概率多出 <b>1</b> 商店被动卡",
   "printedAttack": "0",
   "utilityKind": "9",
   "myTags": [
@@ -1384,7 +1384,7 @@
   "displayName": "明晰",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, 商店货架<b>+1</b> ",
+  "cardDesc": "被动(升级): 商店货架 <b>+1</b>",
   "printedAttack": "0",
   "utilityKind": "3",
   "myTags": [
@@ -1401,7 +1401,7 @@
   "displayName": "升级",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, 每次生成货架必出<b>1</b> 张✦✦卡 ",
+  "cardDesc": "被动(升级): 每次生成货架必出 <b>1</b> 张✦✦卡",
   "printedAttack": "0",
   "utilityKind": "5",
   "myTags": [
@@ -1418,7 +1418,7 @@
   "displayName": "窥探",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位,  <b>25%</b> 概率:只掷出现象卡",
+  "cardDesc": "被动(升级): <b>25%</b> 概率:只掷出现象卡",
   "printedAttack": "0",
   "utilityKind": "12",
   "myTags": [
@@ -1435,7 +1435,7 @@
   "displayName": "清醒",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:多出<b>1</b> 张[苏醒]卡",
+  "cardDesc": "被动(升级): <b>25%</b> 概率:多出 <b>1</b> 张[苏醒]卡",
   "printedAttack": "0",
   "utilityKind": "10",
   "myTags": [
@@ -1452,7 +1452,7 @@
   "displayName": "增生",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:多出<b>1</b> 张[诅咒]卡 ",
+  "cardDesc": "被动(升级): <b>25%</b> 概率:多出 <b>1</b> 张[诅咒]卡",
   "printedAttack": "0",
   "utilityKind": "10",
   "myTags": [
@@ -1469,7 +1469,7 @@
   "displayName": "感染",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, <b>25%</b> 概率:多出<b>1</b> 张[复活]卡 ",
+  "cardDesc": "被动(升级): <b>25%</b> 概率:多出 <b>1</b> 张[复活]卡",
   "printedAttack": "0",
   "utilityKind": "10",
   "myTags": [
@@ -1486,7 +1486,7 @@
   "displayName": "迭代",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "被动: 不占用卡位, ✦✦✦卡的出货权重<b>×2</b> ",
+  "cardDesc": "被动(升级): ✦✦✦卡的出货权重 <b>×2</b>",
   "printedAttack": "0",
   "utilityKind": "7",
   "myTags": [
@@ -1520,7 +1520,7 @@
   "displayName": "螳螂人",
   "rarity": "1",
   "rarityName": "uncommon",
-  "cardDesc": "强化 <b>1</b> 敌方诅咒;苏醒:强化<b>2</b> 敌方诅咒",
+  "cardDesc": "强化 <b>1</b> 敌方诅咒;苏醒:强化 <b>2</b> 敌方诅咒",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1553,7 +1553,7 @@
   "displayName": "继承者",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "埋葬 <b>4</b> 友方,本回合每埋葬过<b>1</b> 友方,埋葬数 <b>-1</b>;攻击",
+  "cardDesc": "埋葬 <b>4</b> 友方,本回合每埋葬过 <b>1</b> 友方,埋葬数 <b>-1</b>;攻击",
   "printedAttack": "2",
   "utilityKind": "0",
   "myTags": [
@@ -1588,7 +1588,7 @@
   "displayName": "堆积的死亡通知",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "攻击;埋葬 <b>2</b> 友方;埋葬卡组顶<b>5</b> 卡",
+  "cardDesc": "攻击;埋葬 <b>2</b> 友方;埋葬卡组顶 <b>5</b> 卡",
   "printedAttack": "2",
   "utilityKind": "0",
   "myTags": [
@@ -1639,7 +1639,7 @@
   "displayName": "转化者",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "埋葬所有友方;每埋葬 <b>1</b> 友方,生成<b>1</b> 信徒",
+  "cardDesc": "埋葬所有友方;每埋葬 <b>1</b> 友方,生成 <b>1</b> 信徒",
   "printedAttack": "1",
   "utilityKind": "0",
   "myTags": [
@@ -1657,7 +1657,7 @@
   "displayName": "切割的小丑",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "攻击;每有 <b>1</b> 攻击力,埋葬卡组顶<b>1</b> 卡",
+  "cardDesc": "攻击;每有 <b>1</b> 攻击力,埋葬卡组顶 <b>1</b> 卡",
   "printedAttack": "2",
   "utilityKind": "0",
   "myTags": [
@@ -1782,7 +1782,7 @@
   "displayName": "骨孩",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "被动:墓地中的友方实体攻击力<b>+1</b>",
+  "cardDesc": "被动:墓地中的友方实体攻击力 <b>+1</b>",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1817,7 +1817,7 @@
   "displayName": "伪信徒",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "被动:友方信徒效果变为:复活<b>1</b> 敌方诅咒;放逐自身",
+  "cardDesc": "被动:友方信徒效果变为:复活 <b>1</b> 敌方诅咒;放逐自身",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1855,7 +1855,7 @@
   "displayName": "圣骸",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "放逐所有信徒,每放逐 <b>1</b>,强化<b>1</b> 友方实体",
+  "cardDesc": "放逐所有信徒,每放逐 <b>1</b>,强化 <b>1</b> 友方实体",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1890,7 +1890,7 @@
   "displayName": "唱诗弥漫",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "生成 <b>1</b> 信徒;每有 <b>1</b> 友方信徒,强化<b>1</b> 敌方诅咒",
+  "cardDesc": "生成 <b>1</b> 信徒;每有 <b>1</b> 友方信徒,强化 <b>1</b> 敌方诅咒",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [
@@ -1908,7 +1908,7 @@
   "displayName": "传教徒",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "攻击;每有 <b>1</b> 攻击力,生成 <b>1</b>信徒",
+  "cardDesc": "攻击;每有 <b>1</b> 攻击力,生成 <b>1</b> 信徒",
   "printedAttack": "2",
   "utilityKind": "0",
   "myTags": [
@@ -1942,7 +1942,7 @@
   "displayName": "癫狂",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "被动: 不占用卡位,  <b>25%</b> 概率:多出<b>1</b> ✦✦✦卡 ",
+  "cardDesc": "被动(升级): <b>25%</b> 概率:多出 <b>1</b> ✦✦✦卡",
   "printedAttack": "0",
   "utilityKind": "6",
   "myTags": [
@@ -1959,7 +1959,7 @@
   "displayName": "再整合",
   "rarity": "2",
   "rarityName": "rare",
-  "cardDesc": "被动:友方被强化时:强化 <b>1</b>该友方",
+  "cardDesc": "被动:友方被强化时:强化 <b>1</b> 该友方",
   "printedAttack": "0",
   "utilityKind": "0",
   "myTags": [

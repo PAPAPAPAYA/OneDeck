@@ -47,8 +47,7 @@ MonoBehaviour:
   cardID: 0
   cardTypeID: UTILITY_OPTION_1
   displayName: "\u660E\u6670"
-  cardDesc: "\u88AB\u52A8: \u4E0D\u5360\u7528\u5361\u4F4D, \u5546\u5E97\u8D27\u67B6
-    <b>+1</b> "
+  cardDesc: "\u88AB\u52A8(\u5347\u7EA7): \u5546\u5E97\u8D27\u67B6 <b>+1</b>"
   rarity: 1
   shopRollWeightMultiplier: 1
   ownerCardFaceSprite: {fileID: 21300000, guid: 1eb539d9871e4963ba675c4997593bc9, type: 3}
@@ -71,6 +70,7 @@ MonoBehaviour:
   attackTimesModThisRound: 0
   cardType: 0
   isPassive: 1
+  wildcardTypeFilter: 0
   utilityKind: 3
   utilityValue: 1
   utilityValue2: 0

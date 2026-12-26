@@ -47,12 +47,12 @@ MonoBehaviour:
   cardID: 0
   cardTypeID: UTILITY_INCOME_1
   displayName: "\u589E\u503C"
-  cardDesc: "\u88AB\u52A8: \u6536\u5165 <b>+4</b>, \u4E0D\u5360\u7528\u5361\u4F4D"
+  cardDesc: "\u88AB\u52A8(\u5347\u7EA7): \u6536\u5165 <b>+4</b>"
   rarity: 0
   shopRollWeightMultiplier: 0.6
   ownerCardFaceSprite: {fileID: 21300000, guid: 3117add4b6a4434db1cb947316d8fd36, type: 3}
   opponentCardFaceSprite: {fileID: 21300000, guid: ab04afbb3f2443a99025b40f463bed06, type: 3}
-  takeUpSpace: 1
+  physicalDeckCard: 1
   occupiesDeckSlot: 0
   isStartCard: 0
   isMinion: 0
@@ -70,9 +70,11 @@ MonoBehaviour:
   attackTimesModThisRound: 0
   cardType: 0
   isPassive: 1
+  wildcardTypeFilter: 0
   utilityKind: 2
   utilityValue: 4
   utilityValue2: 0
   utilityRarityWeightMults: []
   reservedTag: 0
   attackSnapshotValue: -1
+  alwaysShowAttack: 0

@@ -47,12 +47,12 @@ MonoBehaviour:
   cardID: 0
   cardTypeID: UTILITY_REROLL_1
   displayName: "\u91CD\u64AD"
-  cardDesc: "\u88AB\u52A8: \u514D\u8D39\u91CD\u63B7\u6B21\u6570 <b>+1</b>, \u4E0D\u5360\u7528\u5361\u4F4D"
+  cardDesc: "\u88AB\u52A8(\u5347\u7EA7): \u514D\u8D39\u91CD\u63B7\u6B21\u6570 <b>+1</b>"
   rarity: 0
   shopRollWeightMultiplier: 0.6
   ownerCardFaceSprite: {fileID: 21300000, guid: 41d7c65a31ec43919d9997be9c696d7a, type: 3}
   opponentCardFaceSprite: {fileID: 21300000, guid: f4a987fd108a46c4866bdd754f1ae281, type: 3}
-  takeUpSpace: 1
+  physicalDeckCard: 1
   occupiesDeckSlot: 0
   isStartCard: 0
   isMinion: 0
@@ -70,9 +70,11 @@ MonoBehaviour:
   attackTimesModThisRound: 0
   cardType: 0
   isPassive: 1
+  wildcardTypeFilter: 0
   utilityKind: 4
   utilityValue: 1
   utilityValue2: 0
   utilityRarityWeightMults: []
   reservedTag: 0
   attackSnapshotValue: -1
+  alwaysShowAttack: 0

@@ -14,7 +14,9 @@ Distinguishes **card-type references** (a specific card, keyed by `cardTypeID`) 
   placeholder, not literal). The `[ ]` brackets are reserved exclusively for tag phrases — never
   for card names, emphasis, or states.
 - **Clause-head trigger keywords stay bare** (self-referential grammar, not target refs):
-  `遗言：` `苏醒：` `回响：` `被动：` `强化反应：`.
+  `遗言：` `苏醒：` `回响：` `被动：` `被动(升级):` `强化反应：`. `被动(升级):` (2026-12-22,
+  plan-utility-passive-desc-upgrade-label) is the shop-utility-passive variant — halfwidth
+  colon + space, NOT an "already upgraded" marker; the 17 non-utility passives keep `被动:`.
 - **State/numeric conditions stay bare, no brackets**: 被强化 (= `attackGrowth > 0`),
   攻击力最高, 现象.
 

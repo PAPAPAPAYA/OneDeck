@@ -47,8 +47,7 @@ MonoBehaviour:
   cardID: 0
   cardTypeID: UTILITY_DISCOUNT_1
   displayName: "\u788E\u7247\u6574\u7406"
-  cardDesc: "\u88AB\u52A8: \u4E0D\u5360\u7528\u5361\u4F4D, <b>25%</b> \u6982\u7387:
-    <b>1</b> \u4EF6\u968F\u673A\u5546\u54C1\u534A\u4EF7"
+  cardDesc: "\u88AB\u52A8(\u5347\u7EA7): <b>25%</b> \u6982\u7387: <b>1</b> \u4EF6\u968F\u673A\u5546\u54C1\u534A\u4EF7"
   rarity: 0
   shopRollWeightMultiplier: 0.6
   ownerCardFaceSprite: {fileID: 21300000, guid: 455587b1d4664389a240ce37751ac7a7, type: 3}
@@ -71,6 +70,7 @@ MonoBehaviour:
   attackTimesModThisRound: 0
   cardType: 0
   isPassive: 1
+  wildcardTypeFilter: 0
   utilityKind: 8
   utilityValue: 50
   utilityValue2: 25

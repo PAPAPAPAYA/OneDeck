@@ -51,9 +51,10 @@ def grab(text, field):
 
 
 def dec(s):
-	# Unity YAML folds long quoted strings across lines with indentation, and
-	# escapes U+00FF and below as \xNN (not \uNNNN) — rejoin and decode both.
-	s = re.sub(r"\n\s*", "", s)
+	# Unity YAML folds quoted strings per YAML rules (one line break + indent ->
+	# a single space; N line breaks -> N-1 newlines) and escapes U+00FF and below
+	# as \xNN (not \uNNNN) — unfold before stripping quotes, then decode escapes.
+	s = re.sub(r"\n[ \t]*(?:\n[ \t]*)*", lambda m: " " if m.group(0).count("\n") == 1 else "\n" * (m.group(0).count("\n") - 1), s)
 	if s.startswith('"') and s.endswith('"'):
 		s = s[1:-1]
 	s = re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m.group(1), 16)), s)
