@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off tag pull via per-card page fetch for the 2026-09-01 tag strictness pass; output notion_db_tags.json untracked and unconsumed.
+
 // Pull fresh per-card tags from the 4.0 card database into
 // tools/outputs/notion_db_tags.json.
 //

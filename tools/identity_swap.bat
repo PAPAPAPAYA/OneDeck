@@ -1,4 +1,8 @@
 @echo off
+rem Status: active
+rem Evidence: plans/plan-username-registration-panel-2026-09-04.md
+rem Note: Operator utility to swap async-PvP player_identity.json between named slots (save/use/list/show); supports IDENTITY_SWAP_DATADIR override.
+
 setlocal
 rem ============================================================
 rem identity_swap.bat - swap the async-PvP identity file between

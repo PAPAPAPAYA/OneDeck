@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Status: archived
+# Note: June 2026 one-off Obsidian frontmatter related-to normalization and rift-note rename pass with hardcoded RENAME_MAP.
+
 """Unify related-to frontmatter for condition/payoff docs and rename rift notes."""
 
 import re

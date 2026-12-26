@@ -110,7 +110,7 @@ RELIC_ATTACK_HEX, RELIC_CURSE_GRAVE, RELIC_CURSE_REVIVAL, CURSE_THIRST_BEAST_4.0
 
 Notion 4.0 DB updated in the same pass (desc column + side-note audit lines):
 RELIC_RIFT_OVERRIDE, RIFT_SHEPHERD, EULOGIST, GRAVE_PUPPETEER
-(`tools/outputs/notion_update_40db_tagref_descs.js`).
+(`tools/archive/notion_update_40db_tagref_descs.js`).
 
 Hygiene: cleared dead `tagsToCheck: [None]` on GRAVE_DREDGER, GRAVE_PUNCH_4.0,
 GRAVE_FIST, GRAVE_TOGETHER_4.0, GRAVE_MILLER, SACRIFICIAL_SPIRIT (behavior-neutral:

@@ -1,3 +1,7 @@
+// Status: deprecated
+// Superseded-By: tools/outputs/notion_push_40db.js
+// Note: One-off 2026-09-08 number-format cardDesc push variant superseded by generic job-driven notion_push_40db.js.
+
 // Sync prefab cardDesc (number-format pass 2026-09-08) into Notion "4.0 card database".
 // Coverage: WHERE CARD_TYPE_ID IN (all prefab typeIDs) to bypass the 100-row SQL cap.
 // Writes: rows where DB desc differs but matches after normalization (bold tags stripped,

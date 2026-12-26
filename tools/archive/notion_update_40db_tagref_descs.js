@@ -1,3 +1,6 @@
+// Status: archived
+// Note: Executed 2026-09-02 tag-reference v2 desc migration cited in docs/CardDesc_TagReference_Convention_v2.md; retained for reference only.
+
 // Update 4.0 card database descs per tag-reference convention v2 (2026-09-02):
 // card-type references stay bare (信徒/诅咒 = the RIFT/JU_ON tokens); true tag
 // selections rewritten as "N张tag为【X】的…卡"; RELIC_RIFT_OVERRIDE strips its tag

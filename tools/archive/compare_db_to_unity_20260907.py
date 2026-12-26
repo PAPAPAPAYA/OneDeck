@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# Status: deprecated
+# Superseded-By: tools/check_consistency.py
+# Note: Ad-hoc 2026-09-07 DB-to-Unity comparison superseded by tools/check_consistency.py.
+
 """Compare Notion 4.0 DB (source of truth) against Unity prefabs (DB -> Unity direction)."""
 import json
 import re
@@ -133,84 +137,84 @@ FOLDER_MAP = {"normal": "0_Common", "uncommon": "1_Uncommon", "rare": "2_Rare"}
 
 
 def strip_markup(s):
-    s = re.sub(r'<b>|</b>', '', s)
-    s = re.sub(r'<tag:(\w+)>', r'[\1]', s)
-    s = s.replace('\\n', ' ')
-    return s
+	s = re.sub(r'<b>|</b>', '', s)
+	s = re.sub(r'<tag:(\w+)>', r'[\1]', s)
+	s = s.replace('\\n', ' ')
+	return s
 
 
 def norm(s):
-    if s is None:
-        return ''
-    s = strip_markup(s)
-    s = s.replace('揭晓时:', '').replace('揭晓时：', '')
-    s = s.replace('：', ';').replace('，', ';').replace(',', ';').replace('、', ';')
-    s = s.replace('。', ';').replace(' ', '').replace('\\n', '')
-    s = s.replace('x', 'x').replace('×', 'x')
-    return s.lower()
+	if s is None:
+		return ''
+	s = strip_markup(s)
+	s = s.replace('揭晓时:', '').replace('揭晓时：', '')
+	s = s.replace('：', ';').replace('，', ';').replace(',', ';').replace('、', ';')
+	s = s.replace('。', ';').replace(' ', '').replace('\\n', '')
+	s = s.replace('x', 'x').replace('×', 'x')
+	return s.lower()
 
 
 def main():
-    with open(UNITY_JSON, encoding='utf-8') as f:
-        unity = json.load(f)
-    by_id = {}
-    for c in unity:
-        by_id.setdefault(c['cardTypeID'], []).append(c)
+	with open(UNITY_JSON, encoding='utf-8') as f:
+		unity = json.load(f)
+	by_id = {}
+	for c in unity:
+		by_id.setdefault(c['cardTypeID'], []).append(c)
 
-    diffs = []
-    db_ids = set(DB.keys())
-    unity_ids = set(by_id.keys())
+	diffs = []
+	db_ids = set(DB.keys())
+	unity_ids = set(by_id.keys())
 
-    for tid in sorted(db_ids | unity_ids):
-        dbrow = DB.get(tid)
-        ucards = by_id.get(tid)
-        if dbrow is None:
-            diffs.append((tid, 'NO_DB_ROW', 'Unity prefab has no DB row'))
-            continue
-        if dbrow.get('status') == '备用':
-            diffs.append((tid, 'SKIP_备用', 'DB row is 备用 (no prefab expected) — Unity: %s' % ('YES' if ucards else 'no')))
-            continue
-        if dbrow.get('token'):
+	for tid in sorted(db_ids | unity_ids):
+		dbrow = DB.get(tid)
+		ucards = by_id.get(tid)
+		if dbrow is None:
+			diffs.append((tid, 'NO_DB_ROW', 'Unity prefab has no DB row'))
+			continue
+		if dbrow.get('status') == '备用':
+			diffs.append((tid, 'SKIP_备用', 'DB row is 备用 (no prefab expected) — Unity: %s' % ('YES' if ucards else 'no')))
+			continue
+		if dbrow.get('token'):
             # RIFT/JU_ON tokens: no prefab under 4.0; skip field diffs but note.
-            if not ucards:
-                continue
-            diffs.append((tid, 'TOKEN_HAS_PREFAB', 'token row has prefab(s) under 4.0'))
-            continue
-        if ucards is None:
-            diffs.append((tid, 'NO_PREFAB', 'DB row enabled but no prefab under 4.0'))
-            continue
-        u = ucards[-1]
+			if not ucards:
+				continue
+			diffs.append((tid, 'TOKEN_HAS_PREFAB', 'token row has prefab(s) under 4.0'))
+			continue
+		if ucards is None:
+			diffs.append((tid, 'NO_PREFAB', 'DB row enabled but no prefab under 4.0'))
+			continue
+		u = ucards[-1]
         # 中文名
-        db_cn = dbrow['cn']
-        if u['displayName'] != db_cn:
-            diffs.append((tid, '中文名', 'DB=%r UNITY=%r' % (db_cn, u['displayName'])))
+		db_cn = dbrow['cn']
+		if u['displayName'] != db_cn:
+			diffs.append((tid, '中文名', 'DB=%r UNITY=%r' % (db_cn, u['displayName'])))
         # rarity
-        db_r = RARITY_MAP[dbrow['rarity']]
-        if u['rarity'] != db_r:
-            diffs.append((tid, 'rarity', 'DB=%s UNITY=%s' % (db_r, u['rarity'])))
-        if u['folder'] != FOLDER_MAP[dbrow['rarity']]:
-            diffs.append((tid, 'folder', 'DB=%s UNITY=%s' % (FOLDER_MAP[dbrow['rarity']], u['folder'])))
+		db_r = RARITY_MAP[dbrow['rarity']]
+		if u['rarity'] != db_r:
+			diffs.append((tid, 'rarity', 'DB=%s UNITY=%s' % (db_r, u['rarity'])))
+		if u['folder'] != FOLDER_MAP[dbrow['rarity']]:
+			diffs.append((tid, 'folder', 'DB=%s UNITY=%s' % (FOLDER_MAP[dbrow['rarity']], u['folder'])))
         # ATK
-        db_atk = dbrow['atk']
-        u_atk = int(u['printedAttack'])
-        if dbrow['ctype'] == 'c':
-            if db_atk is not None and u_atk != db_atk:
-                diffs.append((tid, 'ATK', 'DB=%s UNITY=%s' % (db_atk, u_atk)))
-        else:
-            if db_atk not in (None,) and u_atk != 0:
-                diffs.append((tid, 'ATK(non-creature)', 'DB=%s UNITY=%s' % (db_atk, u_atk)))
+		db_atk = dbrow['atk']
+		u_atk = int(u['printedAttack'])
+		if dbrow['ctype'] == 'c':
+			if db_atk is not None and u_atk != db_atk:
+				diffs.append((tid, 'ATK', 'DB=%s UNITY=%s' % (db_atk, u_atk)))
+		else:
+			if db_atk not in (None,) and u_atk != 0:
+				diffs.append((tid, 'ATK(non-creature)', 'DB=%s UNITY=%s' % (db_atk, u_atk)))
         # 生物
-        db_ct = '1' if dbrow['ctype'] == 'c' else '0'
-        if u['cardType'] != db_ct:
-            diffs.append((tid, '生物/cardType', 'DB=%s UNITY=%s' % (db_ct, u['cardType'])))
+		db_ct = '1' if dbrow['ctype'] == 'c' else '0'
+		if u['cardType'] != db_ct:
+			diffs.append((tid, '生物/cardType', 'DB=%s UNITY=%s' % (db_ct, u['cardType'])))
         # desc
-        if norm(u['cardDesc']) != norm(dbrow['desc']):
-            diffs.append((tid, 'desc', 'DB=%r UNITY=%r' % (dbrow['desc'], strip_markup(u['cardDesc']))))
+		if norm(u['cardDesc']) != norm(dbrow['desc']):
+			diffs.append((tid, 'desc', 'DB=%r UNITY=%r' % (dbrow['desc'], strip_markup(u['cardDesc']))))
 
-    print('=== DIFFS (%d) ===' % len(diffs))
-    for tid, kind, detail in diffs:
-        print('%-28s %-18s %s' % (tid, kind, detail))
+	print('=== DIFFS (%d) ===' % len(diffs))
+	for tid, kind, detail in diffs:
+		print('%-28s %-18s %s' % (tid, kind, detail))
 
 
 if __name__ == '__main__':
-    main()
+	main()

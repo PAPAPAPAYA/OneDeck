@@ -1,3 +1,6 @@
+# Status: archived
+# Note: URL reachability probe helper for the 2026-11-05 water-walk pose reference study.
+
 import json
 import urllib.parse
 import urllib.request
@@ -9,21 +12,21 @@ UA = (
 
 
 def head(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
-    try:
-        with urllib.request.urlopen(req, timeout=25) as r:
-            body = r.read(4000)
-            return r.status, r.headers.get("content-type"), len(body), body[:200]
-    except Exception as e:
-        return "ERR", type(e).__name__, str(e)[:160], b""
+	req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+	try:
+		with urllib.request.urlopen(req, timeout=25) as r:
+			body = r.read(4000)
+			return r.status, r.headers.get("content-type"), len(body), body[:200]
+	except Exception as e:
+		return "ERR", type(e).__name__, str(e)[:160], b""
 
 
 def get_json(url):
-    req = urllib.request.Request(
+	req = urllib.request.Request(
         url, headers={"User-Agent": UA, "Accept": "application/json"}
     )
-    with urllib.request.urlopen(req, timeout=25) as r:
-        return json.loads(r.read())
+	with urllib.request.urlopen(req, timeout=25) as r:
+		return json.loads(r.read())
 
 
 targets = {
@@ -49,8 +52,8 @@ targets = {
 }
 
 for name, url in targets.items():
-    status, ctype, size, head_bytes = head(url)
-    print(f"{name:14s} status={status} type={ctype} bytes={size}")
-    if status == 200 and name in ("pexels_html", "unsplash_html", "pixabay_html"):
-        text = head_bytes.decode("utf-8", "ignore")
-        print("   head:", text[:160].replace("\n", " "))
+	status, ctype, size, head_bytes = head(url)
+	print(f"{name:14s} status={status} type={ctype} bytes={size}")
+	if status == 200 and name in ("pexels_html", "unsplash_html", "pixabay_html"):
+		text = head_bytes.decode("utf-8", "ignore")
+		print("   head:", text[:160].replace("\n", " "))

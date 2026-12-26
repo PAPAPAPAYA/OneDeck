@@ -1,3 +1,6 @@
+# Status: archived
+# Note: EXECUTED 2026-09-21 synthetic loop-specimen generator (plan-infinity-specimen-synthetic); DO NOT RERUN - overwrites hand-edited specimens.
+
 # EXECUTED 2026-09-21 — DO NOT RERUN: regenerating would overwrite any later hand-edit
 # to the specimen assets. Kept as the generation record.
 #
@@ -37,51 +40,51 @@ CARD_DESC = "测试用无闸复活枢纽"
 
 
 def esc(s):
-    return "".join(c if 32 <= ord(c) < 127 else "\\u%04X" % ord(c) for c in s)
+	return "".join(c if 32 <= ord(c) < 127 else "\\u%04X" % ord(c) for c in s)
 
 
 def fail(msg):
-    print("ABORT: " + msg)
-    sys.exit(1)
+	print("ABORT: " + msg)
+	sys.exit(1)
 
 
 for out in (PREFAB_OUT, PREFAB_OUT + ".meta", DECK_OUT, DECK_OUT + ".meta"):
-    if os.path.exists(out):
-        fail(out + " already exists — DO NOT RERUN (see header)")
+	if os.path.exists(out):
+		fail(out + " already exists — DO NOT RERUN (see header)")
 
 text = open(TEMPLATE, encoding="utf-8", newline="").read()
 if "\r\n" in text:
-    fail(TEMPLATE + " has CRLF (expected LF Unity YAML)")
+	fail(TEMPLATE + " has CRLF (expected LF Unity YAML)")
 
 # 1. Root GameObject name.
 if text.count("m_Name: SPIRIT_CALLER\n") != 1:
-    fail("m_Name: SPIRIT_CALLER anchor count " + str(text.count("m_Name: SPIRIT_CALLER\n")))
+	fail("m_Name: SPIRIT_CALLER anchor count " + str(text.count("m_Name: SPIRIT_CALLER\n")))
 text = text.replace("m_Name: SPIRIT_CALLER\n", "m_Name: TEST_LOOP_HUB\n", 1)
 
 # 2. CardScript identity + wording (raw strings: the file holds literal \uNNNN escapes).
 if text.count("cardTypeID: SPIRIT_CALLER\n") != 1:
-    fail("cardTypeID anchor count " + str(text.count("cardTypeID: SPIRIT_CALLER\n")))
+	fail("cardTypeID anchor count " + str(text.count("cardTypeID: SPIRIT_CALLER\n")))
 text = text.replace("cardTypeID: SPIRIT_CALLER\n", "cardTypeID: TEST_LOOP_HUB\n", 1)
 
 old_display = '  displayName: "\\u964D\\u7075\\u4F1A"\n'
 if text.count(old_display) != 1:
-    fail("displayName anchor count " + str(text.count(old_display)))
+	fail("displayName anchor count " + str(text.count(old_display)))
 text = text.replace(old_display, '  displayName: "' + esc(DISPLAY_NAME) + '"\n', 1)
 
 m = re.search(r'(?m)^  cardDesc: ".*?"\n', text)
 if m is None:
-    fail("cardDesc line not found")
+	fail("cardDesc line not found")
 text = text.replace(m.group(0), '  cardDesc: "' + esc(CARD_DESC) + '"\n', 1)
 
 # 3. ReviveEffect: any-creature revive, no per-round gate.
 if text.count("  creatureFilter: 2\n") != 1:
-    fail("creatureFilter anchor count " + str(text.count("  creatureFilter: 2\n")))
+	fail("creatureFilter anchor count " + str(text.count("  creatureFilter: 2\n")))
 text = text.replace("  creatureFilter: 2\n", "  creatureFilter: 0\n", 1)
 if text.count("  oncePerRound: 2\n") != 1:
-    fail("oncePerRound anchor count " + str(text.count("  oncePerRound: 2\n")))
+	fail("oncePerRound anchor count " + str(text.count("  oncePerRound: 2\n")))
 text = text.replace("  oncePerRound: 2\n", "", 1)
 if "excludeSelf: 1" not in text:
-    fail("excludeSelf anchor missing")
+	fail("excludeSelf anchor missing")
 
 prefab_guid = uuid.uuid4().hex
 deck_guid = uuid.uuid4().hex

@@ -1,3 +1,7 @@
+// Status: reference
+// Evidence: docs/ClaimBroker.md
+// Note: Plugin guard integration test suite: node --test tools/dsh-claim-broker/tests/plugin.test.js
+
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

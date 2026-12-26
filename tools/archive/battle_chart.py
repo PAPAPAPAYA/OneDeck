@@ -1,3 +1,6 @@
+# Status: archived
+# Note: March 2026 hardcoded two-round HP/shield matplotlib chart (14+8 fixed steps); historical chart script.
+
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np

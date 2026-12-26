@@ -7,13 +7,13 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 
 | Status | Count |
 | --- | --- |
-| `active` | 22 |
-| `reference` | 1 |
-| `deprecated` | 0 |
-| `archived` | 1 |
-| `unindexed` (pending triage) | 91 |
-| **Indexed total** | **24** |
-| **All tracked scripts** | **115** |
+| `active` | 27 |
+| `reference` | 24 |
+| `deprecated` | 17 |
+| `archived` | 46 |
+| `unindexed` (pending triage) | 0 |
+| **Indexed total** | **114** |
+| **All tracked scripts** | **114** |
 
 ## Maintenance Rules
 
@@ -32,10 +32,14 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 | [.agents/skills/unity-onedeck-stats-report/scripts/generate_stats_report.py](../.agents/skills/unity-onedeck-stats-report/scripts/generate_stats_report.py) | .agents/skills/unity-onedeck-stats-report/SKILL.md |  |
 | [tools/check_consistency.bat](../tools/check_consistency.bat) | AGENTS.md; docs/ConsistencyTool.md |  |
 | [tools/check_consistency.py](../tools/check_consistency.py) | AGENTS.md; docs/ConsistencyTool.md |  |
+| [tools/dsh-claim-broker/index.js](../tools/dsh-claim-broker/index.js) | AGENTS.md; docs/ClaimBroker.md | Host-only claim broker plugin entry point (onedeck-dsh-claim-broker bundle). |
+| [tools/dsh-claim-broker/lib/broker.js](../tools/dsh-claim-broker/lib/broker.js) | docs/ClaimBroker.md; tools/dsh-claim-broker/package.json | Core claim state machine, path overlap normalization, FIFO queueing and park/offer logic. |
+| [tools/identity_swap.bat](../tools/identity_swap.bat) | plans/plan-username-registration-panel-2026-09-04.md | Operator utility to swap async-PvP player_identity.json between named slots (save/use/list/show); supports IDENTITY_SWAP_DATADIR override. |
 | [tools/outputs/_result_stats_replay.py](../tools/outputs/_result_stats_replay.py) | docs/Sim4_Approximation_Ledger.md; plans/plan-sim4-engine-parity-backlog-2026-12-08.md |  |
 | [tools/outputs/dump_catalog.py](../tools/outputs/dump_catalog.py) | docs/ConsistencyTool.md; tools/check_consistency.py |  |
 | [tools/outputs/dump_decks.py](../tools/outputs/dump_decks.py) | AGENTS.md; Assets/Scripts/Editor/Headless/InfinityBatchScan.cs |  |
 | [tools/outputs/extract_unity_cards_40.py](../tools/outputs/extract_unity_cards_40.py) | docs/ConsistencyTool.md; tools/check_consistency.py | Consistency-tool engine extractor (CardScript GUID scoping, tag/cardType decode); the skill-local extract_unity_cards.py is a narrower sibling. |
+| [tools/outputs/notion_push_40db.js](../tools/outputs/notion_push_40db.js) | docs/ConsistencyTool.md; tools/outputs/notion_query_40db.js | Generic job.json updater (updates/creates by CARD_TYPE_ID via DB query) for Notion 4.0 card DB; proactive OAuth refresh; companion to notion_query_40db.js. |
 | [tools/outputs/notion_query_40db.js](../tools/outputs/notion_query_40db.js) | docs/ConsistencyTool.md; tools/check_consistency.py |  |
 | [tools/outputs/post_loop_reports.js](../tools/outputs/post_loop_reports.js) | AGENTS.md; tools/outputs/post_loop_reports.test.js |  |
 | [tools/outputs/post_loop_reports.test.js](../tools/outputs/post_loop_reports.test.js) | tools/outputs/post_loop_reports.js; plans/plan-infinity-detection-2026-09-17.md | Companion suite run via node --test tools/outputs/post_loop_reports.test.js. |
@@ -44,6 +48,7 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 | [tools/scripts/build_plan_index.py](../tools/scripts/build_plan_index.py) | AGENTS.md; docs/PlanIndex.md |  |
 | [tools/scripts/build_tool_index.py](../tools/scripts/build_tool_index.py) | AGENTS.md; docs/ToolIndex.md |  |
 | [tools/scripts/comment_audit_stats.py](../tools/scripts/comment_audit_stats.py) | docs/CommentPolicy.md |  |
+| [tools/scripts/extract_card_data.py](../tools/scripts/extract_card_data.py) | plans/plan-utility-non-slot-physical-2026-09-14.md | Read-only prefab field/effect summary extractor writing JSON to stdout (Cards/3.0 no cost (current)); dual-key takeUpSpace/physicalDeckCard aware. |
 | [tools/scripts/extract_card_prefabs.py](../tools/scripts/extract_card_prefabs.py) | docs/CardBalanceAudit_ZombieBaseline.html; plans/plan-utility-non-slot-physical-2026-09-14.md | Offline prefab-to-binding dump on stdout or fixed --out PATH. |
 | [tools/scripts/extract_chinese_chars.py](../tools/scripts/extract_chinese_chars.py) | docs/ChineseFontSetup.md |  |
 | [tools/scripts/gen_cascade_golden.js](../tools/scripts/gen_cascade_golden.js) | Assets/Scripts/Editor/Tests/DeckCascadeLayoutTests.cs |  |
@@ -55,17 +60,103 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 
 | Tool | Evidence | Note |
 | --- | --- | --- |
+| [tools/bazaar_bridge.py](../tools/bazaar_bridge.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Shared bridge (axis-to-axis link) analysis helper imported by gen_bazaar_*.py against frozen 2026-08-31 Mobalytics snapshot; keep in tools/ for relative paths. |
+| [tools/dsh-claim-broker/tests/broker.test.js](../tools/dsh-claim-broker/tests/broker.test.js) | docs/ClaimBroker.md | Broker unit test suite: node --test tools/dsh-claim-broker/tests/broker.test.js |
+| [tools/dsh-claim-broker/tests/plugin.test.js](../tools/dsh-claim-broker/tests/plugin.test.js) | docs/ClaimBroker.md | Plugin guard integration test suite: node --test tools/dsh-claim-broker/tests/plugin.test.js |
+| [tools/gen_bazaar_dooley.py](../tools/gen_bazaar_dooley.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for docs/Bazaar_Dooley_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline. |
+| [tools/gen_bazaar_dragons.py](../tools/gen_bazaar_dragons.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for docs/Bazaar_TheDragons_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline. |
+| [tools/gen_bazaar_jules.py](../tools/gen_bazaar_jules.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for docs/Bazaar_Jules_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline. |
+| [tools/gen_bazaar_karnok.py](../tools/gen_bazaar_karnok.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for docs/Bazaar_Karnok_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline. |
+| [tools/gen_bazaar_mak.py](../tools/gen_bazaar_mak.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for docs/Bazaar_Mak_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline. |
+| [tools/gen_bazaar_pygmalien.py](../tools/gen_bazaar_pygmalien.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for docs/Bazaar_Pygmalien_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline. |
+| [tools/gen_bazaar_remaining.py](../tools/gen_bazaar_remaining.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for Common pool, Skills pool, and Design Synthesis Bazaar HTML reports from tracked 2026-08-31 Mobalytics snapshot; reproducible offline. |
+| [tools/gen_bazaar_stelle.py](../tools/gen_bazaar_stelle.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for docs/Bazaar_Stelle_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline. |
+| [tools/gen_bazaar_vanessa.py](../tools/gen_bazaar_vanessa.py) | docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json | Frozen-baseline generator for docs/Bazaar_Vanessa_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline. |
+| [tools/outputs/_verify_cst8_run_smoke.js](../tools/outputs/_verify_cst8_run_smoke.js) | plans/plan-infinity-detection-2026-09-17.md | Deploy smoke-test template (registers self-cleaning test_ player to verify UTC+8 uploaded_at); cited post-deploy smoke pattern; run only with explicit authorization. |
+| [tools/outputs/empty-slot-proposal-2026-12-17/mockup.py](../tools/outputs/empty-slot-proposal-2026-12-17/mockup.py) | plans/plan-empty-card-slot-refresh-2026-12-17.md | Mockup PNG generator for the 2026-12-17 empty-card-slot proposal; writes PNG previews in its own proposal folder. |
+| [tools/outputs/empty-slot-proposal-2026-12-17/mockup_b_plain.py](../tools/outputs/empty-slot-proposal-2026-12-17/mockup_b_plain.py) | plans/plan-empty-card-slot-refresh-2026-12-17.md | Plain-variant mockup PNG generator for the 2026-12-17 empty-card-slot proposal; writes PNG preview in its own proposal folder. |
+| [tools/outputs/scan_cost_then_effect_prefabs.py](../tools/outputs/scan_cost_then_effect_prefabs.py) |  | Read-only card prefab cost/effect container scanner writing tools/outputs/prefab_container_scan.json for gating reviews (2026-09-13); hardcoded repo ROOT. |
+| [tools/outputs/scan_same_card_diff_obj.py](../tools/outputs/scan_same_card_diff_obj.py) |  | Editor.log forensics scanner for EffectChainManager same-card/different-effect chain splits (2026-09-17 loop-guard investigation). |
+| [tools/scripts/extract_audit_rows.py](../tools/scripts/extract_audit_rows.py) | docs/CardBalanceAudit_ZombieBaseline.html | Builds tools/outputs/audit_rows_40.json consumed by gen_balance_audit_report.py; Notion audit DB target retired, use existing frozen inputs. |
+| [tools/scripts/extract_card_data2.py](../tools/scripts/extract_card_data2.py) |  | Deep prefab JSON extractor to stdout resolving GameEventListener event names and cost/effect calls (2026-07-31 deep variant alongside extract_card_data.py). |
+| [tools/scripts/find_multi_status_effect_cards.py](../tools/scripts/find_multi_status_effect_cards.py) |  | Read-only scanner listing card prefabs granting >1 layer of a status effect in Cards/3.0 no cost (current) (anti-loop/balance audit; enum map matches live StatusEffect). |
 | [tools/scripts/gen_balance_audit_report.py](../tools/scripts/gen_balance_audit_report.py) | docs/CardBalanceAudit_ZombieBaseline.html | Regenerates the 2026-09 zombie-baseline balance HTML from tools/outputs/audit_rows_40.json plus inline PATCHES; Notion audit DB is deprecated. |
+| [tools/scripts/mechanic_stability_math.py](../tools/scripts/mechanic_stability_math.py) |  | Pure-Python mechanic/reveal stability model v1 (2026-08-02 design analysis; assumptions refined in mechanic_stability_math_v2.py). |
+| [tools/scripts/mechanic_stability_math_v2.py](../tools/scripts/mechanic_stability_math_v2.py) |  | Mechanic stability model v2 with Start Card Gaussian position (center=N/2, sd=0.15N) checked against StartCardShuffleEffect.cs (2026-08-02). |
+| [tools/scripts/rift_stock_sim.py](../tools/scripts/rift_stock_sim.py) |  | Event-accurate per-round Rift stock simulation model (2026-08-02 design analysis, pure stdlib). |
 
 ## Deprecated Tools
 
-(none)
+| Tool | Superseded by | Note |
+| --- | --- | --- |
+| [tools/archive/_sync_descs_db_v3.js](../tools/archive/_sync_descs_db_v3.js) | tools/outputs/notion_push_40db.js | One-off 2026-09-08 v3 cardDesc sync variant superseded by generic job-driven notion_push_40db.js. |
+| [tools/archive/_sync_descs_to_db.js](../tools/archive/_sync_descs_to_db.js) | tools/outputs/notion_push_40db.js | One-off 2026-09-08 number-format cardDesc push variant superseded by generic job-driven notion_push_40db.js. |
+| [tools/archive/analyze_prefabs.py](../tools/archive/analyze_prefabs.py) | tools/scripts/extract_card_prefabs.py | April 2026 CWD-dependent prefab GameObject dumper for 3.0 folder superseded by extract_card_prefabs.py. |
+| [tools/archive/check_prefabs.py](../tools/archive/check_prefabs.py) | tools/scripts/extract_card_prefabs.py | April 2026 prefab checker referencing removed buryCost/minionCost fields; superseded by extract_card_prefabs.py. |
+| [tools/archive/compare_40.py](../tools/archive/compare_40.py) | tools/check_consistency.py | Ad-hoc 2026-09-05 prefab vs Notion TSV diff superseded by the three-way consistency checker. |
+| [tools/archive/compare_cards.py](../tools/archive/compare_cards.py) | tools/check_consistency.py | July 2026 manual-alias Notion vs prefab comparator superseded by tools/check_consistency.py. |
+| [tools/archive/compare_db_to_unity_20260907.py](../tools/archive/compare_db_to_unity_20260907.py) | tools/check_consistency.py | Ad-hoc 2026-09-07 DB-to-Unity comparison superseded by tools/check_consistency.py. |
+| [tools/archive/compare_notion_sync.py](../tools/archive/compare_notion_sync.py) | tools/check_consistency.py | Ad-hoc unity_cards_current vs notion_cards_current comparator superseded by tools/check_consistency.py. |
+| [tools/archive/compare_unity_notion_20260915.py](../tools/archive/compare_unity_notion_20260915.py) | tools/check_consistency.py | Ad-hoc 2026-09-15 Unity vs Notion comparator superseded by tools/check_consistency.py. |
+| [tools/archive/detailed_inventory.py](../tools/archive/detailed_inventory.py) | tools/scripts/extract_card_prefabs.py | 2026-08-19 phase-2 migration inventory dump superseded by extract_card_prefabs.py. |
+| [tools/archive/extract_cards_4_0.py](../tools/archive/extract_cards_4_0.py) | tools/scripts/extract_card_prefabs.py | Minimal root-CardScript regex extractor superseded by binding-level extract_card_prefabs.py. |
+| [tools/archive/find_power_cards.py](../tools/archive/find_power_cards.py) | tools/scripts/extract_card_prefabs.py | Ad-hoc 2026-08-19 Power-card keyword search superseded by full prefab dump in extract_card_prefabs.py. |
+| [tools/archive/gen_migration_table.py](../tools/archive/gen_migration_table.py) | tools/scripts/extract_card_prefabs.py | 2026-08-19 phase-2 migration table generator superseded by extract_card_prefabs.py. |
+| [tools/archive/inventory_cards.py](../tools/archive/inventory_cards.py) | tools/scripts/extract_card_prefabs.py | 2026-08-19 3.0 attack-card inventory script superseded by extract_card_prefabs.py. |
+| [tools/archive/mcp_call.py](../tools/archive/mcp_call.py) | AGENTS.md | Hand-rolled HTTP MCP client (127.0.0.1:8080, writes .mcp_session_id state file); AGENTS.md mandates native in-session MCP tools over hand-rolled HTTP helpers. |
+| [tools/archive/notion_set_unity_status_40db.js](../tools/archive/notion_set_unity_status_40db.js) | tools/outputs/notion_push_40db.js | Self-documented broken 2026-08-30 writer: notion-update-page calls printed OK but did not persist; generic notion_push_40db.js replaces it. |
+| [tools/archive/side_by_side.py](../tools/archive/side_by_side.py) | tools/check_consistency.py | July 2026 manual-alias side-by-side report superseded by tools/check_consistency.py. |
 
 ## Archived Tools
 
 | Tool | Note |
 | --- | --- |
+| [tools/archive/_refresh_notion_token_once.js](../tools/archive/_refresh_notion_token_once.js) | One-off OAuth refresh helper written 2026-09-02 solely for notion_curse_summoner_finish.js. |
+| [tools/archive/apply_revive_gate_prefabs.py](../tools/archive/apply_revive_gate_prefabs.py) | EXECUTED 2026-09-20 (commit 027fdd0a, plan-revive-loop-mitigation); DO NOT RERUN - self-aborts because oncePerRound is already serialized. |
+| [tools/archive/apply_revive_gate_prefabs_2.py](../tools/archive/apply_revive_gate_prefabs_2.py) | EXECUTED 2026-09-20 wave-2 gate migration (plan-revive-loop-mitigation); DO NOT RERUN - self-aborts on rerun. |
+| [tools/archive/apply_rr_gate_mirror.py](../tools/archive/apply_rr_gate_mirror.py) | EXECUTED 2026-09-21 RIFT_REVIVER gate mirror wiring (plan-revive-gate-mirror-cost); migration record only. |
+| [tools/archive/battle_chart.py](../tools/archive/battle_chart.py) | March 2026 hardcoded two-round HP/shield matplotlib chart (14+8 fixed steps); historical chart script. |
+| [tools/archive/create_index_notes.py](../tools/archive/create_index_notes.py) | June 2026 one-off Obsidian condition/payoff index-note generator with hardcoded split_rules and vault paths. |
+| [tools/archive/generate_test_plans.py](../tools/archive/generate_test_plans.py) | April 2026 batch static test-plan generator using legacy prefab_scan.json and archived prefab_list.txt; superseded by skill-driven verification. |
+| [tools/archive/make_test_loop_hub.py](../tools/archive/make_test_loop_hub.py) | EXECUTED 2026-09-21 synthetic loop-specimen generator (plan-infinity-specimen-synthetic); DO NOT RERUN - overwrites hand-edited specimens. |
+| [tools/archive/notion_create_desc_spec_v2.js](../tools/archive/notion_create_desc_spec_v2.js) | One-off page creation for 4.0 card desc convention v2 under OD page (2026-09-02). |
+| [tools/archive/notion_create_worldview_doc.py](../tools/archive/notion_create_worldview_doc.py) | One-off Notion page creation of docs/OneDeck_Worldview_Naming_v1_NewWeirdCult.md (2026-08-19). |
+| [tools/archive/notion_curse_summoner_finish.js](../tools/archive/notion_curse_summoner_finish.js) | Executed 2026-09-02 CURSE_SUMMONER Notion Chinese-name/status writer (plan-curse-summoner-prefab); kept for history only. |
+| [tools/archive/notion_db_names_push.js](../tools/archive/notion_db_names_push.js) | One-off 2026-09-01 push of hardcoded-input worldview_v2_names.json Chinese names to Notion 4.0 DB. |
+| [tools/archive/notion_db_tags_pull.js](../tools/archive/notion_db_tags_pull.js) | One-off tag pull via per-card page fetch for the 2026-09-01 tag strictness pass; output notion_db_tags.json untracked and unconsumed. |
+| [tools/archive/notion_mcp_push.js](../tools/archive/notion_mcp_push.js) | One-off Notion doc push script with hardcoded DOC/TITLE constants (ThreeGames_Finisher_Research.md; edit-below style). |
+| [tools/archive/notion_push_attack_plan.py](../tools/archive/notion_push_attack_plan.py) | One-off 2026-08-19 Notion page creation for the attack attribute implementation plan. |
+| [tools/archive/notion_push_finisher_doc.py](../tools/archive/notion_push_finisher_doc.py) | One-off Notion page creation of docs/ThreeGames_Finisher_Research.md (2026-08). |
+| [tools/archive/notion_rename8_push.js](../tools/archive/notion_rename8_push.js) | One-off 2026-10-12 rename batch of 8 creature cards in Notion 4.0 DB. |
+| [tools/archive/notion_rename8_push2.js](../tools/archive/notion_rename8_push2.js) | Round-2 follow-up 2026-10-12 of notion_rename8_push.js completing 3 remaining renames. |
+| [tools/archive/notion_rename_20261205.js](../tools/archive/notion_rename_20261205.js) | One-off 2026-12-05 two-card rename in Notion 4.0 DB (RELIC_ATTACK_BURIAL, SYSTEM_INCREASE_UPGRADE_CAP). |
+| [tools/archive/notion_update_40db_giver_descs.js](../tools/archive/notion_update_40db_giver_descs.js) | One-off 2026-08-25 Notion desc replacement pass (creature-only giver wording). |
+| [tools/archive/notion_update_40db_status.js](../tools/archive/notion_update_40db_status.js) | One-off 2026-08-29 marking of Notion 4.0 DB rows as backup/deleted from that audit. |
+| [tools/archive/notion_update_40db_tagref_descs.js](../tools/archive/notion_update_40db_tagref_descs.js) | Executed 2026-09-02 tag-reference v2 desc migration cited in docs/CardDesc_TagReference_Convention_v2.md; retained for reference only. |
+| [tools/archive/notion_weak_field_and_search.js](../tools/archive/notion_weak_field_and_search.js) | One-off 2026-09-02 WEAKENING_FIELD desc update plus ad-hoc Notion tool/page search. |
+| [tools/archive/obsidian_related_to.py](../tools/archive/obsidian_related_to.py) | June 2026 one-off Obsidian frontmatter related-to normalization and rift-note rename pass with hardcoded RENAME_MAP. |
 | [tools/archive/outer_loop_sim.py](../tools/archive/outer_loop_sim.py) | Models the retired 2026-11-28 pack g x p_gold economy for historical reproducibility; current outer-loop pack economics are documented in docs/OuterLoop_Design_Of_Record.md. |
+| [tools/archive/peek_weapon_spirit.py](../tools/archive/peek_weapon_spirit.py) | Ad-hoc 13-line script printing decoded cardDesc of WEAPON_SPIRIT.prefab (2026-09-05). |
+| [tools/archive/pose-refs-water-walk/assemble.py](../tools/archive/pose-refs-water-walk/assemble.py) | One-off step (assemble.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/assemble2.py](../tools/archive/pose-refs-water-walk/assemble2.py) | One-off step (assemble2.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/assemble_pool.py](../tools/archive/pose-refs-water-walk/assemble_pool.py) | One-off step (assemble_pool.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/collect.py](../tools/archive/pose-refs-water-walk/collect.py) | One-off step (collect.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/collect2.py](../tools/archive/pose-refs-water-walk/collect2.py) | One-off step (collect2.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/collect3.py](../tools/archive/pose-refs-water-walk/collect3.py) | One-off step (collect3.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/collect4.py](../tools/archive/pose-refs-water-walk/collect4.py) | One-off step (collect4.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/collect_generic.py](../tools/archive/pose-refs-water-walk/collect_generic.py) | One-off step (collect_generic.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/collect_openverse.py](../tools/archive/pose-refs-water-walk/collect_openverse.py) | One-off step (collect_openverse.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/collect_pool.py](../tools/archive/pose-refs-water-walk/collect_pool.py) | One-off step (collect_pool.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/figures.py](../tools/archive/pose-refs-water-walk/figures.py) | One-off step (figures.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/figures_pool.py](../tools/archive/pose-refs-water-walk/figures_pool.py) | One-off step (figures_pool.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/montage.py](../tools/archive/pose-refs-water-walk/montage.py) | One-off step (montage.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/montage2.py](../tools/archive/pose-refs-water-walk/montage2.py) | One-off step (montage2.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/print_ids.py](../tools/archive/pose-refs-water-walk/print_ids.py) | One-off step (print_ids.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/probe.py](../tools/archive/pose-refs-water-walk/probe.py) | URL reachability probe helper for the 2026-11-05 water-walk pose reference study. |
+| [tools/archive/pose-refs-water-walk/scrape.py](../tools/archive/pose-refs-water-walk/scrape.py) | Search-page photo-id scraper for the 2026-11-05 water-walk pose reference study. |
+| [tools/archive/pose-refs-water-walk/shortlist.py](../tools/archive/pose-refs-water-walk/shortlist.py) | One-off step (shortlist.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/pose-refs-water-walk/shortlist2.py](../tools/archive/pose-refs-water-walk/shortlist2.py) | One-off step (shortlist2.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling. |
+| [tools/archive/update_obsidian_card_tags.py](../tools/archive/update_obsidian_card_tags.py) | June 2026 one-off Obsidian card tag writer with hardcoded cardID lists from that pool snapshot. |
 
 ## Unindexed Scripts (pending triage)
 
@@ -73,94 +164,3 @@ These scripts have no top `Status:` header yet. Absence from Active/Deprecated a
 
 | Tool | Lines |
 | --- | --- |
-| [tools/bazaar_bridge.py](../tools/bazaar_bridge.py) | 274 |
-| [tools/dsh-claim-broker/index.js](../tools/dsh-claim-broker/index.js) | 331 |
-| [tools/dsh-claim-broker/lib/broker.js](../tools/dsh-claim-broker/lib/broker.js) | 1172 |
-| [tools/dsh-claim-broker/tests/broker.test.js](../tools/dsh-claim-broker/tests/broker.test.js) | 689 |
-| [tools/dsh-claim-broker/tests/plugin.test.js](../tools/dsh-claim-broker/tests/plugin.test.js) | 273 |
-| [tools/extract_cards_4_0.py](../tools/extract_cards_4_0.py) | 49 |
-| [tools/gen_bazaar_dooley.py](../tools/gen_bazaar_dooley.py) | 415 |
-| [tools/gen_bazaar_dragons.py](../tools/gen_bazaar_dragons.py) | 421 |
-| [tools/gen_bazaar_jules.py](../tools/gen_bazaar_jules.py) | 436 |
-| [tools/gen_bazaar_karnok.py](../tools/gen_bazaar_karnok.py) | 419 |
-| [tools/gen_bazaar_mak.py](../tools/gen_bazaar_mak.py) | 410 |
-| [tools/gen_bazaar_pygmalien.py](../tools/gen_bazaar_pygmalien.py) | 420 |
-| [tools/gen_bazaar_remaining.py](../tools/gen_bazaar_remaining.py) | 329 |
-| [tools/gen_bazaar_stelle.py](../tools/gen_bazaar_stelle.py) | 436 |
-| [tools/gen_bazaar_vanessa.py](../tools/gen_bazaar_vanessa.py) | 455 |
-| [tools/identity_swap.bat](../tools/identity_swap.bat) | 93 |
-| [tools/outputs/_refresh_notion_token_once.js](../tools/outputs/_refresh_notion_token_once.js) | 39 |
-| [tools/outputs/_sync_descs_db_v3.js](../tools/outputs/_sync_descs_db_v3.js) | 154 |
-| [tools/outputs/_sync_descs_to_db.js](../tools/outputs/_sync_descs_to_db.js) | 176 |
-| [tools/outputs/_verify_cst8_run_smoke.js](../tools/outputs/_verify_cst8_run_smoke.js) | 90 |
-| [tools/outputs/compare_40.py](../tools/outputs/compare_40.py) | 129 |
-| [tools/outputs/compare_db_to_unity_20260907.py](../tools/outputs/compare_db_to_unity_20260907.py) | 216 |
-| [tools/outputs/compare_notion_sync.py](../tools/outputs/compare_notion_sync.py) | 74 |
-| [tools/outputs/compare_unity_notion_20260915.py](../tools/outputs/compare_unity_notion_20260915.py) | 88 |
-| [tools/outputs/detailed_inventory.py](../tools/outputs/detailed_inventory.py) | 72 |
-| [tools/outputs/empty-slot-proposal-2026-12-17/mockup.py](../tools/outputs/empty-slot-proposal-2026-12-17/mockup.py) | 147 |
-| [tools/outputs/empty-slot-proposal-2026-12-17/mockup_b_plain.py](../tools/outputs/empty-slot-proposal-2026-12-17/mockup_b_plain.py) | 89 |
-| [tools/outputs/find_power_cards.py](../tools/outputs/find_power_cards.py) | 45 |
-| [tools/outputs/gen_migration_table.py](../tools/outputs/gen_migration_table.py) | 51 |
-| [tools/outputs/inventory_cards.py](../tools/outputs/inventory_cards.py) | 51 |
-| [tools/outputs/notion_create_desc_spec_v2.js](../tools/outputs/notion_create_desc_spec_v2.js) | 96 |
-| [tools/outputs/notion_create_worldview_doc.py](../tools/outputs/notion_create_worldview_doc.py) | 169 |
-| [tools/outputs/notion_curse_summoner_finish.js](../tools/outputs/notion_curse_summoner_finish.js) | 135 |
-| [tools/outputs/notion_db_names_push.js](../tools/outputs/notion_db_names_push.js) | 155 |
-| [tools/outputs/notion_db_tags_pull.js](../tools/outputs/notion_db_tags_pull.js) | 183 |
-| [tools/outputs/notion_mcp_push.js](../tools/outputs/notion_mcp_push.js) | 113 |
-| [tools/outputs/notion_push_40db.js](../tools/outputs/notion_push_40db.js) | 179 |
-| [tools/outputs/notion_push_attack_plan.py](../tools/outputs/notion_push_attack_plan.py) | 171 |
-| [tools/outputs/notion_push_finisher_doc.py](../tools/outputs/notion_push_finisher_doc.py) | 169 |
-| [tools/outputs/notion_rename8_push.js](../tools/outputs/notion_rename8_push.js) | 153 |
-| [tools/outputs/notion_rename8_push2.js](../tools/outputs/notion_rename8_push2.js) | 159 |
-| [tools/outputs/notion_rename_20261205.js](../tools/outputs/notion_rename_20261205.js) | 173 |
-| [tools/outputs/notion_set_unity_status_40db.js](../tools/outputs/notion_set_unity_status_40db.js) | 148 |
-| [tools/outputs/notion_update_40db_giver_descs.js](../tools/outputs/notion_update_40db_giver_descs.js) | 120 |
-| [tools/outputs/notion_update_40db_status.js](../tools/outputs/notion_update_40db_status.js) | 98 |
-| [tools/outputs/notion_update_40db_tagref_descs.js](../tools/outputs/notion_update_40db_tagref_descs.js) | 144 |
-| [tools/outputs/notion_weak_field_and_search.js](../tools/outputs/notion_weak_field_and_search.js) | 94 |
-| [tools/outputs/peek_weapon_spirit.py](../tools/outputs/peek_weapon_spirit.py) | 13 |
-| [tools/outputs/pose-refs-water-walk/assemble.py](../tools/outputs/pose-refs-water-walk/assemble.py) | 112 |
-| [tools/outputs/pose-refs-water-walk/assemble2.py](../tools/outputs/pose-refs-water-walk/assemble2.py) | 55 |
-| [tools/outputs/pose-refs-water-walk/assemble_pool.py](../tools/outputs/pose-refs-water-walk/assemble_pool.py) | 149 |
-| [tools/outputs/pose-refs-water-walk/collect.py](../tools/outputs/pose-refs-water-walk/collect.py) | 107 |
-| [tools/outputs/pose-refs-water-walk/collect2.py](../tools/outputs/pose-refs-water-walk/collect2.py) | 105 |
-| [tools/outputs/pose-refs-water-walk/collect3.py](../tools/outputs/pose-refs-water-walk/collect3.py) | 94 |
-| [tools/outputs/pose-refs-water-walk/collect4.py](../tools/outputs/pose-refs-water-walk/collect4.py) | 94 |
-| [tools/outputs/pose-refs-water-walk/collect_generic.py](../tools/outputs/pose-refs-water-walk/collect_generic.py) | 90 |
-| [tools/outputs/pose-refs-water-walk/collect_openverse.py](../tools/outputs/pose-refs-water-walk/collect_openverse.py) | 136 |
-| [tools/outputs/pose-refs-water-walk/collect_pool.py](../tools/outputs/pose-refs-water-walk/collect_pool.py) | 107 |
-| [tools/outputs/pose-refs-water-walk/figures.py](../tools/outputs/pose-refs-water-walk/figures.py) | 268 |
-| [tools/outputs/pose-refs-water-walk/figures_pool.py](../tools/outputs/pose-refs-water-walk/figures_pool.py) | 277 |
-| [tools/outputs/pose-refs-water-walk/montage.py](../tools/outputs/pose-refs-water-walk/montage.py) | 53 |
-| [tools/outputs/pose-refs-water-walk/montage2.py](../tools/outputs/pose-refs-water-walk/montage2.py) | 55 |
-| [tools/outputs/pose-refs-water-walk/print_ids.py](../tools/outputs/pose-refs-water-walk/print_ids.py) | 46 |
-| [tools/outputs/pose-refs-water-walk/probe.py](../tools/outputs/pose-refs-water-walk/probe.py) | 56 |
-| [tools/outputs/pose-refs-water-walk/scrape.py](../tools/outputs/pose-refs-water-walk/scrape.py) | 57 |
-| [tools/outputs/pose-refs-water-walk/shortlist.py](../tools/outputs/pose-refs-water-walk/shortlist.py) | 74 |
-| [tools/outputs/pose-refs-water-walk/shortlist2.py](../tools/outputs/pose-refs-water-walk/shortlist2.py) | 61 |
-| [tools/outputs/scan_cost_then_effect_prefabs.py](../tools/outputs/scan_cost_then_effect_prefabs.py) | 195 |
-| [tools/outputs/scan_same_card_diff_obj.py](../tools/outputs/scan_same_card_diff_obj.py) | 48 |
-| [tools/scripts/analyze_mechanics.py](../tools/scripts/analyze_mechanics.py) | 175 |
-| [tools/scripts/analyze_prefabs.py](../tools/scripts/analyze_prefabs.py) | 189 |
-| [tools/scripts/apply_revive_gate_prefabs.py](../tools/scripts/apply_revive_gate_prefabs.py) | 98 |
-| [tools/scripts/apply_revive_gate_prefabs_2.py](../tools/scripts/apply_revive_gate_prefabs_2.py) | 93 |
-| [tools/scripts/apply_rr_gate_mirror.py](../tools/scripts/apply_rr_gate_mirror.py) | 91 |
-| [tools/scripts/battle_chart.py](../tools/scripts/battle_chart.py) | 139 |
-| [tools/scripts/check_prefabs.py](../tools/scripts/check_prefabs.py) | 295 |
-| [tools/scripts/compare_cards.py](../tools/scripts/compare_cards.py) | 76 |
-| [tools/scripts/create_index_notes.py](../tools/scripts/create_index_notes.py) | 239 |
-| [tools/scripts/extract_audit_rows.py](../tools/scripts/extract_audit_rows.py) | 217 |
-| [tools/scripts/extract_card_data.py](../tools/scripts/extract_card_data.py) | 134 |
-| [tools/scripts/extract_card_data2.py](../tools/scripts/extract_card_data2.py) | 278 |
-| [tools/scripts/find_multi_status_effect_cards.py](../tools/scripts/find_multi_status_effect_cards.py) | 301 |
-| [tools/scripts/generate_test_plans.py](../tools/scripts/generate_test_plans.py) | 482 |
-| [tools/scripts/make_test_loop_hub.py](../tools/scripts/make_test_loop_hub.py) | 135 |
-| [tools/scripts/mcp_call.py](../tools/scripts/mcp_call.py) | 44 |
-| [tools/scripts/mechanic_stability_math.py](../tools/scripts/mechanic_stability_math.py) | 164 |
-| [tools/scripts/mechanic_stability_math_v2.py](../tools/scripts/mechanic_stability_math_v2.py) | 135 |
-| [tools/scripts/obsidian_related_to.py](../tools/scripts/obsidian_related_to.py) | 406 |
-| [tools/scripts/rift_stock_sim.py](../tools/scripts/rift_stock_sim.py) | 94 |
-| [tools/scripts/side_by_side.py](../tools/scripts/side_by_side.py) | 131 |
-| [tools/scripts/update_obsidian_card_tags.py](../tools/scripts/update_obsidian_card_tags.py) | 134 |

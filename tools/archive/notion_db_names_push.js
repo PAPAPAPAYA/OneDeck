@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off 2026-09-01 push of hardcoded-input worldview_v2_names.json Chinese names to Notion 4.0 DB.
+
 // Batch-write 中文名 into the 4.0 card database via the official Notion MCP
 // (same OAuth path as notion_mcp_push.js). Reads:
 //   tools/outputs/worldview_v2_names.json  { CARD_TYPE_ID: 中文名 }

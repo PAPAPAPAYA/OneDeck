@@ -1,3 +1,7 @@
+// Status: active
+// Evidence: docs/ConsistencyTool.md; tools/outputs/notion_query_40db.js
+// Note: Generic job.json updater (updates/creates by CARD_TYPE_ID via DB query) for Notion 4.0 card DB; proactive OAuth refresh; companion to notion_query_40db.js.
+
 // Push engine-ruled field updates to the Notion 4.0 card database via the
 // official Notion MCP (same OAuth/session channel as notion_query_40db.js).
 // Usage: node notion_push_40db.js <job.json>

@@ -1,3 +1,7 @@
+// Status: deprecated
+// Superseded-By: tools/outputs/notion_push_40db.js
+// Note: One-off 2026-09-08 v3 cardDesc sync variant superseded by generic job-driven notion_push_40db.js.
+
 // Sync prefab cardDesc into Notion "4.0 card database" — v3 FINAL.
 // Page ids are resolved via notion-search (title === cardTypeID, path contains "4.0 card database")
 // because query-data-sources SQL proved to hand out stale ids / silently failing writes.

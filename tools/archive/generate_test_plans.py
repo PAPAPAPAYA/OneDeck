@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Status: archived
+# Note: April 2026 batch static test-plan generator using legacy prefab_scan.json and archived prefab_list.txt; superseded by skill-driven verification.
+
 """Batch generate test plans for all card prefabs in OneDeck."""
 
 import json
@@ -16,33 +19,33 @@ OUTPUT_DIR = "../../docs/TestPlans"
 # ---------------------------------------------------------------------------
 
 def load_scan():
-    with open(SCAN_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+	with open(SCAN_PATH, "r", encoding="utf-8") as f:
+		return json.load(f)
 
 
 def load_name_map():
-    """Map cardTypeID -> (chinese_name, relative_path)"""
-    mapping = {}
-    with open(LIST_PATH, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            rel = line.replace("\\", "/")
-            chinese_name = os.path.splitext(os.path.basename(rel))[0]
-            mapping[rel] = chinese_name
-    return mapping
+	"""Map cardTypeID -> (chinese_name, relative_path)"""
+	mapping = {}
+	with open(LIST_PATH, "r", encoding="utf-8") as f:
+		for line in f:
+			line = line.strip()
+			if not line:
+				continue
+			rel = line.replace("\\", "/")
+			chinese_name = os.path.splitext(os.path.basename(rel))[0]
+			mapping[rel] = chinese_name
+	return mapping
 
 
 def find_chinese_name(card, name_map):
-    """Try to match path or name from scan data."""
-    path = card["path"]
+	"""Try to match path or name from scan data."""
+	path = card["path"]
     # Direct match on path suffix
-    for rel, cn in name_map.items():
-        if path.endswith(rel):
-            return cn, rel
+	for rel, cn in name_map.items():
+		if path.endswith(rel):
+			return cn, rel
     # Fallback: use directory + cardTypeID heuristic
-    return card["name"], ""
+	return card["name"], ""
 
 
 # ---------------------------------------------------------------------------
@@ -50,10 +53,10 @@ def find_chinese_name(card, name_map):
 # ---------------------------------------------------------------------------
 
 def analyse_hp_alter(hp):
-    total = hp["baseDmg"] + hp["extraDmg"]
-    kind = "damage" if total >= 0 else "heal"
-    note = "status-effect based" if hp["isStatusEffectDamage"] else "direct"
-    return {
+	total = hp["baseDmg"] + hp["extraDmg"]
+	kind = "damage" if total >= 0 else "heal"
+	note = "status-effect based" if hp["isStatusEffectDamage"] else "direct"
+	return {
         "total": total,
         "kind": kind,
         "note": note,
@@ -64,73 +67,73 @@ def analyse_hp_alter(hp):
 
 
 def describe_container_methods(methods):
-    """Human-readable description of effect methods."""
-    descs = []
-    for m in methods:
-        if m in ("", "none", None):
-            continue
-        if "Decrease" in m and "Hp" in m:
-            descs.append("deal damage")
-        elif "Increase" in m and "Hp" in m:
-            descs.append("heal")
-        elif "Bury" in m:
-            descs.append("bury cards")
-        elif "Stage" in m:
-            descs.append("stage cards")
-        elif "Exile" in m:
-            descs.append("exile cards")
-        elif "Shield" in m or "UpMyShield" in m or "UpTheirShield" in m:
-            descs.append("grant shield")
-        elif "StatusEffect" in m or "Give" in m:
-            descs.append("apply status effect")
-        elif "Add" in m and "ToMe" in m:
-            descs.append("add temporary card")
-        elif "Curse" in m:
-            descs.append("apply curse")
-        else:
-            descs.append(m)
-    return ", ".join(descs) if descs else "trigger effect"
+	"""Human-readable description of effect methods."""
+	descs = []
+	for m in methods:
+		if m in ("", "none", None):
+			continue
+		if "Decrease" in m and "Hp" in m:
+			descs.append("deal damage")
+		elif "Increase" in m and "Hp" in m:
+			descs.append("heal")
+		elif "Bury" in m:
+			descs.append("bury cards")
+		elif "Stage" in m:
+			descs.append("stage cards")
+		elif "Exile" in m:
+			descs.append("exile cards")
+		elif "Shield" in m or "UpMyShield" in m or "UpTheirShield" in m:
+			descs.append("grant shield")
+		elif "StatusEffect" in m or "Give" in m:
+			descs.append("apply status effect")
+		elif "Add" in m and "ToMe" in m:
+			descs.append("add temporary card")
+		elif "Curse" in m:
+			descs.append("apply curse")
+		else:
+			descs.append(m)
+	return ", ".join(descs) if descs else "trigger effect"
 
 
 def infer_trigger_event(card):
-    """Infer the primary trigger event from listeners."""
-    events = [l["eventName"] for l in card.get("listeners", [])]
-    if not events:
-        return "OnMeRevealed (inferred)"
+	"""Infer the primary trigger event from listeners."""
+	events = [l["eventName"] for l in card.get("listeners", [])]
+	if not events:
+		return "OnMeRevealed (inferred)"
     # Prefer OnMeRevealed if present
-    for e in events:
-        if "Revealed" in e:
-            return e
-    return events[0]
+	for e in events:
+		if "Revealed" in e:
+			return e
+	return events[0]
 
 
 def has_cost_checks(card):
-    for c in card.get("containers", []):
-        if c.get("checkCostMethods"):
-            return True
-    return False
+	for c in card.get("containers", []):
+		if c.get("checkCostMethods"):
+			return True
+	return False
 
 
 def get_cost_type(card):
-    """Detect cost type from checkCostMethods."""
-    types = set()
-    for c in card.get("containers", []):
-        for m in c.get("checkCostMethods", []):
-            if "Bury" in m:
-                types.add("bury cost")
-            elif "Delay" in m:
-                types.add("delay cost")
-            elif "Expose" in m:
-                types.add("expose cost")
-            elif "Minion" in m:
-                types.add("minion cost")
-            elif "Mana" in m:
-                types.add("mana cost")
-            elif "Rest" in m:
-                types.add("rest cost")
-            elif "Revive" in m:
-                types.add("revive cost")
-    return ", ".join(types) if types else "none"
+	"""Detect cost type from checkCostMethods."""
+	types = set()
+	for c in card.get("containers", []):
+		for m in c.get("checkCostMethods", []):
+			if "Bury" in m:
+				types.add("bury cost")
+			elif "Delay" in m:
+				types.add("delay cost")
+			elif "Expose" in m:
+				types.add("expose cost")
+			elif "Minion" in m:
+				types.add("minion cost")
+			elif "Mana" in m:
+				types.add("mana cost")
+			elif "Rest" in m:
+				types.add("rest cost")
+			elif "Revive" in m:
+				types.add("revive cost")
+	return ", ".join(types) if types else "none"
 
 
 # ---------------------------------------------------------------------------
@@ -138,14 +141,14 @@ def get_cost_type(card):
 # ---------------------------------------------------------------------------
 
 def generate_test_cases(card, hp_infos, shield_infos):
-    """Generate Strategy-A test cases based on card data."""
-    cases = []
-    cid = 0
+	"""Generate Strategy-A test cases based on card data."""
+	cases = []
+	cid = 0
 
-    def add(scenario, setup, expected, validation):
-        nonlocal cid
-        cid += 1
-        cases.append({
+	def add(scenario, setup, expected, validation):
+		nonlocal cid
+		cid += 1
+		cases.append({
             "id": f"A-{cid}",
             "scenario": scenario,
             "setup": setup,
@@ -154,7 +157,7 @@ def generate_test_cases(card, hp_infos, shield_infos):
         })
 
     # Base case: normal trigger
-    add(
+	add(
         "Normal trigger in standard deck",
         "combinedDeckZone contains 10 mixed cards including target card at revealZone",
         "Effect executes according to card description",
@@ -162,9 +165,9 @@ def generate_test_cases(card, hp_infos, shield_infos):
     )
 
     # Cost failure case
-    if has_cost_checks(card):
-        cost_type = get_cost_type(card)
-        add(
+	if has_cost_checks(card):
+		cost_type = get_cost_type(card)
+		add(
             f"Cost not met ({cost_type})",
             f"Insufficient resources to pay {cost_type}",
             "Effect is skipped; no state change occurs",
@@ -172,24 +175,24 @@ def generate_test_cases(card, hp_infos, shield_infos):
         )
 
     # HP-related cases
-    for hp in hp_infos:
-        total = hp["total"]
-        kind = hp["kind"]
-        if kind == "damage":
-            add(
+	for hp in hp_infos:
+		total = hp["total"]
+		kind = hp["kind"]
+		if kind == "damage":
+			add(
                 f"Deal {total} damage",
                 "Enemy player has 20 HP, no shield",
                 f"Enemy HP reduced by {total}",
                 "Verify HPAlterEffect arithmetic: baseDmg + extraDmg = total",
             )
-            add(
+			add(
                 "Damage with Power status effect",
                 "Enemy player has 20 HP; card gains Power (+1 damage)",
                 f"Enemy HP reduced by {total + 1}",
                 "Verify Power modifier is applied",
             )
-        else:
-            add(
+		else:
+			add(
                 f"Heal {abs(total)} HP",
                 "Friendly player has 10 HP (max 20)",
                 f"Friendly HP increased by {abs(total)}",
@@ -197,9 +200,9 @@ def generate_test_cases(card, hp_infos, shield_infos):
             )
 
     # Shield-related cases
-    for sh in shield_infos:
-        amount = sh["shieldUpAmountAlter"]
-        add(
+	for sh in shield_infos:
+		amount = sh["shieldUpAmountAlter"]
+		add(
             f"Grant {amount} shield",
             "Friendly player has 0 shield",
             f"Friendly shield becomes {amount}",
@@ -207,43 +210,43 @@ def generate_test_cases(card, hp_infos, shield_infos):
         )
 
     # Component-specific cases
-    comps = card.get("components", [])
-    if "BuryEffect" in comps:
-        add(
+	comps = card.get("components", [])
+	if "BuryEffect" in comps:
+		add(
             "Bury effect with empty valid targets",
             "All valid target cards are already at bottom or are minions",
             "No cards are buried; deck order unchanged",
             "Verify BuryEffect handles empty target list gracefully",
         )
-        add(
+		add(
             "Bury effect on friendly cards",
             "combinedDeckZone has 5 friendly non-minion cards",
             "Up to N friendly cards moved to bottom",
             "Verify only non-minion, non-bottom cards are chosen",
         )
-    if "StageEffect" in comps:
-        add(
+	if "StageEffect" in comps:
+		add(
             "Stage effect with empty valid targets",
             "All valid target cards are already at top or are minions",
             "No cards are staged; deck order unchanged",
             "Verify StageEffect handles empty target list gracefully",
         )
-    if "ExileEffect" in comps:
-        add(
+	if "ExileEffect" in comps:
+		add(
             "Exile effect with no valid targets",
             "No matching cards in combinedDeckZone",
             "No cards are exiled",
             "Verify ExileEffect handles empty target list gracefully",
         )
-    if "StatusEffectGiverEffect" in comps:
-        add(
+	if "StatusEffectGiverEffect" in comps:
+		add(
             "Apply status effect",
             "Target card does not have the status effect",
             "Target card receives status effect stack",
             "Verify StatusEffectGiverEffect adds the correct effect",
         )
-    if "AddTempCard" in comps:
-        add(
+	if "AddTempCard" in comps:
+		add(
             "Add temporary card",
             "Deck has space",
             "New temporary card appears in combinedDeckZone",
@@ -251,8 +254,8 @@ def generate_test_cases(card, hp_infos, shield_infos):
         )
 
     # Minion-related
-    if card.get("isMinion"):
-        add(
+	if card.get("isMinion"):
+		add(
             "Minion card is skipped by effect processing",
             "Card is revealed as a minion",
             "Effect processing skipped by CombatManager.ShouldSkipEffectProcessing",
@@ -260,14 +263,14 @@ def generate_test_cases(card, hp_infos, shield_infos):
         )
 
     # Mirror/Enemy perspective
-    add(
+	add(
         "Enemy perspective (mirrored logic)",
         "Card is owned by enemy player",
         "Effect targets friendly player instead of enemy",
         "Verify faction perspective flip in HPAlterEffect / ShieldAlterEffect",
     )
 
-    return cases
+	return cases
 
 
 # ---------------------------------------------------------------------------
@@ -275,63 +278,63 @@ def generate_test_cases(card, hp_infos, shield_infos):
 # ---------------------------------------------------------------------------
 
 def render_plan(card, chinese_name, rel_path, cases, hp_infos, shield_infos):
-    name = chinese_name or card["name"]
-    prefab_path = card["path"]
-    card_type_id = card["cardTypeID"]
-    is_minion = "Yes" if card["isMinion"] else "No"
-    trigger = infer_trigger_event(card)
-    cost_type = get_cost_type(card)
-    has_cost = has_cost_checks(card)
+	name = chinese_name or card["name"]
+	prefab_path = card["path"]
+	card_type_id = card["cardTypeID"]
+	is_minion = "Yes" if card["isMinion"] else "No"
+	trigger = infer_trigger_event(card)
+	cost_type = get_cost_type(card)
+	has_cost = has_cost_checks(card)
 
     # Implementation chain description
-    comp_set = set(card.get("components", []))
-    chain_steps = []
-    listeners = card.get("listeners", [])
-    if listeners:
-        chain_steps.append(f"GameEventListener(s) registered to: {', '.join(l['eventName'] for l in listeners)}")
-    containers = card.get("containers", [])
-    if containers:
-        for i, c in enumerate(containers, 1):
-            checks = ", ".join(c["checkCostMethods"]) if c["checkCostMethods"] else "none"
-            effects = describe_container_methods(c["effectMethods"])
-            chain_steps.append(f"CostNEffectContainer #{i} (`{c['name']}`): cost checks=[{checks}], effects=[{effects}]")
+	comp_set = set(card.get("components", []))
+	chain_steps = []
+	listeners = card.get("listeners", [])
+	if listeners:
+		chain_steps.append(f"GameEventListener(s) registered to: {', '.join(l['eventName'] for l in listeners)}")
+	containers = card.get("containers", [])
+	if containers:
+		for i, c in enumerate(containers, 1):
+			checks = ", ".join(c["checkCostMethods"]) if c["checkCostMethods"] else "none"
+			effects = describe_container_methods(c["effectMethods"])
+			chain_steps.append(f"CostNEffectContainer #{i} (`{c['name']}`): cost checks=[{checks}], effects=[{effects}]")
 
     # Formula
-    formulas = []
-    for hp in hp_infos:
-        sign = "+" if hp["extraDmg"] >= 0 else ""
-        formulas.append(f"Damage = baseDmg({hp['baseDmg']}) {sign} extraDmg({hp['extraDmg']}) = {hp['total']}")
-    for sh in shield_infos:
-        formulas.append(f"Shield = shieldUpAmountAlter({sh['shieldUpAmountAlter']})")
-    if not formulas:
-        formulas.append("Effect does not directly modify HP or shield.")
+	formulas = []
+	for hp in hp_infos:
+		sign = "+" if hp["extraDmg"] >= 0 else ""
+		formulas.append(f"Damage = baseDmg({hp['baseDmg']}) {sign} extraDmg({hp['extraDmg']}) = {hp['total']}")
+	for sh in shield_infos:
+		formulas.append(f"Shield = shieldUpAmountAlter({sh['shieldUpAmountAlter']})")
+	if not formulas:
+		formulas.append("Effect does not directly modify HP or shield.")
 
-    formula_block = "\n".join(formulas)
+	formula_block = "\n".join(formulas)
 
     # Important details
-    details = []
-    if "HPAlterEffect" in comp_set:
-        details.append("HPAlterEffect automatically adds `baseDmg.value`; ensure prefab `extraDmg` is configured for the intended final number.")
-    if "BuryEffect" in comp_set:
-        details.append("BuryEffect skips minions, neutral/Start Cards, and cards already at the bottom of `combinedDeckZone`.")
-    if "StageEffect" in comp_set:
-        details.append("StageEffect skips minions, neutral/Start Cards, and cards already at the top of `combinedDeckZone`.")
-    if "ExileEffect" in comp_set:
-        details.append("ExileEffect removes cards from `combinedDeckZone` and triggers `onFriendlyCardExiled` event if applicable.")
-    if has_cost:
-        details.append(f"Cost checks present: {cost_type}. Effect is skipped if cost is not met.")
-    if card.get("isMinion"):
-        details.append("This card is a Minion; `CombatManager.ShouldSkipEffectProcessing()` may skip its direct effect triggers.")
-    if not details:
-        details.append("No special implementation details detected from prefab scan.")
+	details = []
+	if "HPAlterEffect" in comp_set:
+		details.append("HPAlterEffect automatically adds `baseDmg.value`; ensure prefab `extraDmg` is configured for the intended final number.")
+	if "BuryEffect" in comp_set:
+		details.append("BuryEffect skips minions, neutral/Start Cards, and cards already at the bottom of `combinedDeckZone`.")
+	if "StageEffect" in comp_set:
+		details.append("StageEffect skips minions, neutral/Start Cards, and cards already at the top of `combinedDeckZone`.")
+	if "ExileEffect" in comp_set:
+		details.append("ExileEffect removes cards from `combinedDeckZone` and triggers `onFriendlyCardExiled` event if applicable.")
+	if has_cost:
+		details.append(f"Cost checks present: {cost_type}. Effect is skipped if cost is not met.")
+	if card.get("isMinion"):
+		details.append("This card is a Minion; `CombatManager.ShouldSkipEffectProcessing()` may skip its direct effect triggers.")
+	if not details:
+		details.append("No special implementation details detected from prefab scan.")
 
     # Build test case table
-    case_rows = "\n".join(
+	case_rows = "\n".join(
         f"| {c['id']} | {c['scenario']} | {c['setup']} | {c['expected']} | {c['validation']} |"
         for c in cases
     )
 
-    md = f"""# {name} Test Plan
+	md = f"""# {name} Test Plan
 
 ## Card Overview
 
@@ -428,7 +431,7 @@ Run the actual combat scene and verify the full player-interaction flow.
 | `CombatManager` | `Assets/Scripts/Managers/CombatManager.cs` | Manages `combinedDeckZone` and `revealZone` |
 | `GameEventStorage` | `Assets/Scripts/Managers/GameEventStorage.cs` | Centralized GameEvent references |
 """
-    return md
+	return md
 
 
 # ---------------------------------------------------------------------------
@@ -436,47 +439,47 @@ Run the actual combat scene and verify the full player-interaction flow.
 # ---------------------------------------------------------------------------
 
 def main():
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    scan = load_scan()
-    name_map = load_name_map()
+	os.makedirs(OUTPUT_DIR, exist_ok=True)
+	scan = load_scan()
+	name_map = load_name_map()
 
     # Build reverse lookup: basename -> chinese_name
-    basename_map = {}
-    for rel, cn in name_map.items():
-        basename_map[os.path.basename(rel)] = cn
+	basename_map = {}
+	for rel, cn in name_map.items():
+		basename_map[os.path.basename(rel)] = cn
 
-    generated = 0
-    for card in scan:
+	generated = 0
+	for card in scan:
         # Find Chinese name
-        path = card["path"]
-        chinese_name = None
-        for rel, cn in name_map.items():
-            if path.endswith(rel):
-                chinese_name = cn
-                break
-        if not chinese_name:
-            chinese_name = card["name"]
+		path = card["path"]
+		chinese_name = None
+		for rel, cn in name_map.items():
+			if path.endswith(rel):
+				chinese_name = cn
+				break
+		if not chinese_name:
+			chinese_name = card["name"]
 
         # Gather effect info
-        hp_infos = [analyse_hp_alter(h) for h in card.get("hpAlters", [])]
-        shield_infos = card.get("shieldAlters", [])
+		hp_infos = [analyse_hp_alter(h) for h in card.get("hpAlters", [])]
+		shield_infos = card.get("shieldAlters", [])
 
         # Generate cases
-        cases = generate_test_cases(card, hp_infos, shield_infos)
+		cases = generate_test_cases(card, hp_infos, shield_infos)
 
         # Render markdown
-        md = render_plan(card, chinese_name, "", cases, hp_infos, shield_infos)
+		md = render_plan(card, chinese_name, "", cases, hp_infos, shield_infos)
 
         # Sanitize filename
-        safe_name = re.sub(r'[\\\\/:*?"<>|]', "_", chinese_name)
-        out_path = os.path.join(OUTPUT_DIR, f"{safe_name}_TestPlan.md")
-        with open(out_path, "w", encoding="utf-8") as f:
-            f.write(md)
-        generated += 1
-        print(f"Generated: {out_path}")
+		safe_name = re.sub(r'[\\\\/:*?"<>|]', "_", chinese_name)
+		out_path = os.path.join(OUTPUT_DIR, f"{safe_name}_TestPlan.md")
+		with open(out_path, "w", encoding="utf-8") as f:
+			f.write(md)
+		generated += 1
+		print(f"Generated: {out_path}")
 
-    print(f"\nDone. {generated} test plans generated in {OUTPUT_DIR}/")
+	print(f"\nDone. {generated} test plans generated in {OUTPUT_DIR}/")
 
 
 if __name__ == "__main__":
-    main()
+	main()

@@ -1,3 +1,6 @@
+# Status: archived
+# Note: One-off 2026-08-19 Notion page creation for the attack attribute implementation plan.
+
 # Creates the "attack attribute implementation plan" page under the OD page via Notion API.
 # Token comes from env var NOTION_TOKEN. Script contains no secret.
 import json
@@ -16,43 +19,43 @@ HEADERS = {
 
 
 def t(content, bold=False):
-    return {"type": "text", "text": {"content": content}, "annotations": {"bold": bold}}
+	return {"type": "text", "text": {"content": content}, "annotations": {"bold": bold}}
 
 
 def p(content):
-    return {"object": "block", "type": "paragraph", "paragraph": {"rich_text": [t(content)]}}
+	return {"object": "block", "type": "paragraph", "paragraph": {"rich_text": [t(content)]}}
 
 
 def h2(content):
-    return {"object": "block", "type": "heading_2", "heading_2": {"rich_text": [t(content)]}}
+	return {"object": "block", "type": "heading_2", "heading_2": {"rich_text": [t(content)]}}
 
 
 def h3(content):
-    return {"object": "block", "type": "heading_3", "heading_3": {"rich_text": [t(content)]}}
+	return {"object": "block", "type": "heading_3", "heading_3": {"rich_text": [t(content)]}}
 
 
 def bullet(content):
-    return {"object": "block", "type": "bulleted_list_item", "bulleted_list_item": {"rich_text": [t(content)]}}
+	return {"object": "block", "type": "bulleted_list_item", "bulleted_list_item": {"rich_text": [t(content)]}}
 
 
 def numbered(content):
-    return {"object": "block", "type": "numbered_list_item", "numbered_list_item": {"rich_text": [t(content)]}}
+	return {"object": "block", "type": "numbered_list_item", "numbered_list_item": {"rich_text": [t(content)]}}
 
 
 def code(content):
-    return {"object": "block", "type": "code", "code": {"rich_text": [t(content)], "language": "c" if "using" in content else "plain text"}}
+	return {"object": "block", "type": "code", "code": {"rich_text": [t(content)], "language": "c" if "using" in content else "plain text"}}
 
 
 def table(headers, rows):
-    cells = [headers] + rows
-    children = []
-    for row in cells:
-        children.append({
+	cells = [headers] + rows
+	children = []
+	for row in cells:
+		children.append({
             "object": "block",
             "type": "table_row",
             "table_row": {"cells": [[t(cell)] for cell in row]},
         })
-    return {
+	return {
         "object": "block",
         "type": "table",
         "table": {
@@ -165,7 +168,7 @@ req = urllib.request.Request(
     method="POST",
 )
 with urllib.request.urlopen(req) as r:
-    d = json.load(r)
-    print("PAGE_ID:", d["id"])
-    print("URL:", d["url"])
-    print("BLOCKS:", len(blocks))
+	d = json.load(r)
+	print("PAGE_ID:", d["id"])
+	print("URL:", d["url"])
+	print("BLOCKS:", len(blocks))

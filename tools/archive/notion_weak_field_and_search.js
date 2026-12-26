@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off 2026-09-02 WEAKENING_FIELD desc update plus ad-hoc Notion tool/page search.
+
 // WEAKENING_FIELD desc update (JU_ON re-typed Status; creature filter subsumes the
 // curse exclusion) + tool discovery + search for the desc-convention spec page.
 // Usage: node notion_weak_field_and_search.js

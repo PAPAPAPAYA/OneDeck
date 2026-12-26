@@ -1,3 +1,6 @@
+// Status: archived
+// Note: Executed 2026-09-02 CURSE_SUMMONER Notion Chinese-name/status writer (plan-curse-summoner-prefab); kept for history only.
+
 // One-off Notion writer for the new 4.0 card CURSE_SUMMONER.
 // Writes the Chinese name and/or flips "Unity 配置状态" on the card's page
 // via the official Notion MCP (same OAuth path as notion_db_names_push.js).

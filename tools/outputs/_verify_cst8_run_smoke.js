@@ -1,3 +1,7 @@
+// Status: reference
+// Evidence: plans/plan-infinity-detection-2026-09-17.md
+// Note: Deploy smoke-test template (registers self-cleaning test_ player to verify UTC+8 uploaded_at); cited post-deploy smoke pattern; run only with explicit authorization.
+
 // One-off deploy smoke for UTC+8 uploaded_at (2026-09-13). Registers a throwaway
 // test_ player, uploads a minimal 1-combat run, asserts runs.uploaded_at carries
 // the +08:00 suffix, then deletes every row it created. Never touches real data.

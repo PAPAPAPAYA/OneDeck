@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off Notion doc push script with hardcoded DOC/TITLE constants (ThreeGames_Finisher_Research.md; edit-below style).
+
 // Push a markdown doc to Notion under the OD page via the official Notion MCP
 // (streamable HTTP at mcp.notion.com). No token needed: reads the OAuth token
 // from the kimi-code fastmcp cache (~/.kimi-code/credentials/mcp) and refreshes

@@ -1,3 +1,7 @@
+# Status: reference
+# Evidence: docs/CardBalanceAudit_ZombieBaseline.html
+# Note: Builds tools/outputs/audit_rows_40.json consumed by gen_balance_audit_report.py; Notion audit DB target retired, use existing frozen inputs.
+
 # Generate structured audit rows for the Notion "4.0 审计" database.
 # Input : tools/outputs/card_prefab_extract.txt (extract_card_prefabs.py output)
 #         tools/outputs/notion_40_db.tsv (rarity/中文名 join)

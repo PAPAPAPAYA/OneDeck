@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off page creation for 4.0 card desc convention v2 under OD page (2026-09-02).
+
 // Create "4.0 card desc 书写规范 v2" page under OD (sibling of the v1 spec page).
 // Usage: node notion_create_desc_spec_v2.js
 const fs = require("fs");

@@ -1,3 +1,6 @@
+# Status: archived
+# Note: One-off step (collect3.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling.
+
 """Round 3: deeper-water queries, where the knees have to bend and the torso leans."""
 
 import json
@@ -27,9 +30,9 @@ ALT_RE = re.compile(r'alt="([^"]{5,160})"')
 
 
 def fetch_text(url, tries=3):
-    for attempt in range(tries):
-        try:
-            req = urllib.request.Request(
+	for attempt in range(tries):
+		try:
+			req = urllib.request.Request(
                 url,
                 headers={
                     "User-Agent": UA,
@@ -38,57 +41,57 @@ def fetch_text(url, tries=3):
                     "Referer": "https://www.pexels.com/",
                 },
             )
-            with urllib.request.urlopen(req, timeout=45) as r:
-                return r.read().decode("utf-8", "ignore")
-        except Exception as e:
-            print(f"    retry {attempt + 1} ({type(e).__name__}: {str(e)[:70]})")
-            time.sleep(6 + attempt * 6)
-    return ""
+			with urllib.request.urlopen(req, timeout=45) as r:
+				return r.read().decode("utf-8", "ignore")
+		except Exception as e:
+			print(f"    retry {attempt + 1} ({type(e).__name__}: {str(e)[:70]})")
+			time.sleep(6 + attempt * 6)
+	return ""
 
 
 candidates = {}
 for q in QUERIES:
-    print(f"[query] {q}")
-    html = fetch_text("https://www.pexels.com/search/" + urllib.parse.quote(q) + "/")
-    if not html:
-        print("    -> no html")
-        continue
-    alts = [(m.start(), m.group(1)) for m in ALT_RE.finditer(html)]
-    ids = [(m.start(), m.group(1)) for m in ID_RE.finditer(html)]
-    added = 0
-    for pos, pid in ids:
-        if pid in candidates:
-            continue
-        near = sorted(alts, key=lambda a: abs(a[0] - pos))[:1]
-        candidates[pid] = {"id": pid, "alt": near[0][1] if near else "", "query": q}
-        added += 1
-    print(f"    ids={len(ids)} new={added} total={len(candidates)}")
-    time.sleep(6)
+	print(f"[query] {q}")
+	html = fetch_text("https://www.pexels.com/search/" + urllib.parse.quote(q) + "/")
+	if not html:
+		print("    -> no html")
+		continue
+	alts = [(m.start(), m.group(1)) for m in ALT_RE.finditer(html)]
+	ids = [(m.start(), m.group(1)) for m in ID_RE.finditer(html)]
+	added = 0
+	for pos, pid in ids:
+		if pid in candidates:
+			continue
+		near = sorted(alts, key=lambda a: abs(a[0] - pos))[:1]
+		candidates[pid] = {"id": pid, "alt": near[0][1] if near else "", "query": q}
+		added += 1
+	print(f"    ids={len(ids)} new={added} total={len(candidates)}")
+	time.sleep(6)
 
 items = list(candidates.values())
 for item in items:
-    dest = os.path.join(THUMBS, f"{item['id']}.jpg")
-    if os.path.exists(dest) and os.path.getsize(dest) > 2000:
-        item["thumb_bytes"] = os.path.getsize(dest)
-        continue
-    try:
-        req = urllib.request.Request(
+	dest = os.path.join(THUMBS, f"{item['id']}.jpg")
+	if os.path.exists(dest) and os.path.getsize(dest) > 2000:
+		item["thumb_bytes"] = os.path.getsize(dest)
+		continue
+	try:
+		req = urllib.request.Request(
             f"https://images.pexels.com/photos/{item['id']}/pexels-photo-{item['id']}.jpeg"
             "?auto=compress&cs=tinysrgb&w=420",
             headers={"User-Agent": UA},
         )
-        with urllib.request.urlopen(req, timeout=40) as r:
-            data = r.read()
-        with open(dest, "wb") as f:
-            f.write(data)
-        item["thumb_bytes"] = len(data)
-    except Exception:
-        item["thumb_bytes"] = 0
+		with urllib.request.urlopen(req, timeout=40) as r:
+			data = r.read()
+		with open(dest, "wb") as f:
+			f.write(data)
+		item["thumb_bytes"] = len(data)
+	except Exception:
+		item["thumb_bytes"] = 0
 
 with open(os.path.join(SCRATCH, "candidates3.json"), "w", encoding="utf-8") as f:
-    json.dump(items, f, ensure_ascii=False, indent=1)
+	json.dump(items, f, ensure_ascii=False, indent=1)
 
 ok = [i for i in items if i.get("thumb_bytes")]
 print(f"\ncollected={len(items)} thumbs_ok={len(ok)}")
 for i in ok:
-    print(f"{i['id']} | {i['alt'][:80]}")
+	print(f"{i['id']} | {i['alt'][:80]}")

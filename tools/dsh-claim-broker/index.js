@@ -1,3 +1,7 @@
+// Status: active
+// Evidence: AGENTS.md; docs/ClaimBroker.md
+// Note: Host-only claim broker plugin entry point (onedeck-dsh-claim-broker bundle).
+
 import { randomUUID } from 'node:crypto'
 import {
 	ClaimBroker,

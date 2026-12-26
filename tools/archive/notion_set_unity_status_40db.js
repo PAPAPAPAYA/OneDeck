@@ -1,3 +1,7 @@
+// Status: deprecated
+// Superseded-By: tools/outputs/notion_push_40db.js
+// Note: Self-documented broken 2026-08-30 writer: notion-update-page calls printed OK but did not persist; generic notion_push_40db.js replaces it.
+
 // !! NOTICE (2026-08-30): this script's notion-update-page calls print OK but do NOT
 // persist (verified via per-page fetch: GRAVE_GIANT stayed 需小改 after 3 runs). DB
 // writes must go through the MCP tool directly; keep this file as read-side reference.

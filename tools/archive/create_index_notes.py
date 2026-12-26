@@ -1,3 +1,6 @@
+# Status: archived
+# Note: June 2026 one-off Obsidian condition/payoff index-note generator with hardcoded split_rules and vault paths.
+
 import os, re
 
 folder = 'C:/Users/damen/Documents/Obsidian Vault/OneDeck/卡片库'

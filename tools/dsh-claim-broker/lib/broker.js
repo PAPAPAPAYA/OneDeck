@@ -1,3 +1,7 @@
+// Status: active
+// Evidence: docs/ClaimBroker.md; tools/dsh-claim-broker/package.json
+// Note: Core claim state machine, path overlap normalization, FIFO queueing and park/offer logic.
+
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'

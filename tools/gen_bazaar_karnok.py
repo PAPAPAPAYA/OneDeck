@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# Status: reference
+# Evidence: docs/Bazaar_DesignSynthesis_ForOneDeck_2026-08-31.html; tools/outputs/bazaar/mobalytics_static_2026-08-31.json
+# Note: Frozen-baseline generator for docs/Bazaar_Karnok_PoolAnalysis_2026-08-31.html from tracked mobalytics_static_2026-08-31.json; reproducible offline.
+
 """Generate The Bazaar Karnok pool analysis HTML (StS2-series style) — Mobalytics source."""
 import json, re, os
 from bazaar_bridge import bridge_report, has_tag, has_word, tag_or_word, render_builds
@@ -7,76 +11,76 @@ SNAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', '
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'Bazaar_Karnok_PoolAnalysis_2026-08-31.html')
 
 def splitlist(v):
-    if not v:
-        return []
-    return [x.strip() for x in v.split(',') if x.strip()]
+	if not v:
+		return []
+	return [x.strip() for x in v.split(',') if x.strip()]
 
 def is_template_item(i):
-    dsc = []
-    dsc += i.get('descriptions') or []
-    for t in i.get('tierStats') or []:
-        dsc += t.get('descriptions') or []
-    return any(('Template' in s) for s in dsc)
+	dsc = []
+	dsc += i.get('descriptions') or []
+	for t in i.get('tierStats') or []:
+		dsc += t.get('descriptions') or []
+	return any(('Template' in s) for s in dsc)
 
 def desc_of(i, tier_idx=0):
-    """Get cleaned descriptions at given tier index (default base)."""
-    dsc = []
-    ts = i.get('tierStats') or []
-    if ts and tier_idx < len(ts):
-        dsc += ts[tier_idx].get('descriptions') or []
-    dsc += i.get('descriptions') or []
+	"""Get cleaned descriptions at given tier index (default base)."""
+	dsc = []
+	ts = i.get('tierStats') or []
+	if ts and tier_idx < len(ts):
+		dsc += ts[tier_idx].get('descriptions') or []
+	dsc += i.get('descriptions') or []
     # strip color/markup templates: {{::X:color.(...)}} and stray > separators
-    out = []
-    for s in dsc:
-        s = re.sub(r'\{\{::([^:}]+)(:[^}]*)?\}\}', r'\1', s)
-        s = re.sub(r'\{\{[^}]*\}\}', '', s)
-        s = re.sub(r'\s*>\s*', '', s)
-        s = re.sub(r'\s+', ' ', s).strip()
-        if s:
-            out.append(s)
-    return out
+	out = []
+	for s in dsc:
+		s = re.sub(r'\{\{::([^:}]+)(:[^}]*)?\}\}', r'\1', s)
+		s = re.sub(r'\{\{[^}]*\}\}', '', s)
+		s = re.sub(r'\s*>\s*', '', s)
+		s = re.sub(r'\s+', ' ', s).strip()
+		if s:
+			out.append(s)
+	return out
 
 def desc_flat(i):
-    """All descriptions across tiers, joined (for keyword search)."""
-    return ' '.join(desc_of(i))
+	"""All descriptions across tiers, joined (for keyword search)."""
+	return ' '.join(desc_of(i))
 
 def tier_of(i):
-    return i.get('baseTier') or 'Unknown'
+	return i.get('baseTier') or 'Unknown'
 
 def clean_num(v):
-    """Clean numeric-ish field values like '{{::8:d,color.(#f5503d)}}' or '1/2/3'."""
-    if v is None:
-        return None
-    s = str(v)
+	"""Clean numeric-ish field values like '{{::8:d,color.(#f5503d)}}' or '1/2/3'."""
+	if v is None:
+		return None
+	s = str(v)
     # extract digit tokens while preserving / separators; e.g. "{{::2:d,color.(#e4b60e)}} > 4" -> "2 > 4"
-    s = re.sub(r'\{\{::([^:}]+)(:[^}]*)?\}\}', r'\1', s)
-    s = re.sub(r'[^0-9./\s>]', '', s)
-    s = re.sub(r'\s+', ' ', s).strip()
-    s = s.strip('/')
-    if not s:
-        return None
+	s = re.sub(r'\{\{::([^:}]+)(:[^}]*)?\}\}', r'\1', s)
+	s = re.sub(r'[^0-9./\s>]', '', s)
+	s = re.sub(r'\s+', ' ', s).strip()
+	s = s.strip('/')
+	if not s:
+		return None
     # normalize "2 > 4" -> "2/4" style? keep as-is but trim spaces around >
-    s = re.sub(r'\s*>\s*', '>', s)
-    s = s.replace('>', '/')
-    return s
+	s = re.sub(r'\s*>\s*', '>', s)
+	s = s.replace('>', '/')
+	return s
 
 def cd_of(i, tier_idx=0):
-    ts = i.get('tierStats') or []
-    if ts and tier_idx < len(ts) and ts[tier_idx].get('cooldown'):
-        return clean_num(ts[tier_idx]['cooldown'])
-    return clean_num(i.get('cooldown')) or ''
+	ts = i.get('tierStats') or []
+	if ts and tier_idx < len(ts) and ts[tier_idx].get('cooldown'):
+		return clean_num(ts[tier_idx]['cooldown'])
+	return clean_num(i.get('cooldown')) or ''
 
 def ammo_of(i):
     # tierStats[i] holds clean per-tier numeric values; top-level ammo may be dirty template string
-    ts = i.get('tierStats') or []
-    if ts:
-        for t in ts:
-            if t.get('ammo') is not None:
-                return clean_num(t['ammo'])
-    return clean_num(i.get('ammo'))
+	ts = i.get('tierStats') or []
+	if ts:
+		for t in ts:
+			if t.get('ammo') is not None:
+				return clean_num(t['ammo'])
+	return clean_num(i.get('ammo'))
 
 def esc(s):
-    return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+	return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
 CSS = '''
 :root {
@@ -132,128 +136,128 @@ li { margin: 3px 0; }
 '''
 
 def main():
-    data = json.load(open(SNAP, encoding='utf-8'))
-    all_items = data['items']
-    pool = [i for i in all_items if 'Karnok' in i['heroes'] and not is_template_item(i)]
-    N = len(pool)
+	data = json.load(open(SNAP, encoding='utf-8'))
+	all_items = data['items']
+	pool = [i for i in all_items if 'Karnok' in i['heroes'] and not is_template_item(i)]
+	N = len(pool)
 
-    def lookup(name):
-        return next(x for x in pool if x['name'] == name)
+	def lookup(name):
+		return next(x for x in pool if x['name'] == name)
 
-    def fx_short(x):
-        return ' '.join(desc_of(x))[:130]
+	def fx_short(x):
+		return ' '.join(desc_of(x))[:130]
 
-    def cd_ammo(x):
-        cd = str(cd_of(x)) or '—'
-        am = ammo_of(x)
-        return cd + (f' / {am}发' if am else '')
+	def cd_ammo(x):
+		cd = str(cd_of(x)) or '—'
+		am = ammo_of(x)
+		return cd + (f' / {am}发' if am else '')
 
-    from collections import Counter
-    tier_counts = Counter(tier_of(x) for x in pool)
+	from collections import Counter
+	tier_counts = Counter(tier_of(x) for x in pool)
 
-    def mem(x, kw):
-        return kw in (x.get('tags') or []) or kw.lower() in desc_flat(x).lower()
+	def mem(x, kw):
+		return kw in (x.get('tags') or []) or kw.lower() in desc_flat(x).lower()
 
-    mech = {}
-    for kw in ['Weapon', 'Tool', 'Property', 'Toy', 'Relic', 'Apparel', 'Vehicle', 'Friend', 'Core', 'Food', 'Tech', 'Trap', 'Instrument', 'Aquatic', 'Potion', 'Food']:
-        mech[kw] = sum(1 for x in pool if kw in (x.get('tags') or []))
-    for kw in ['Rage', 'Enrage', 'Charge', 'Haste', 'Slow', 'Burn', 'Freeze', 'Poison', 'Shield', 'Heal', 'Crit', 'Multicast', 'Max Health', 'Flying']:
-        mech[kw] = sum(1 for x in pool if mem(x, kw))
+	mech = {}
+	for kw in ['Weapon', 'Tool', 'Property', 'Toy', 'Relic', 'Apparel', 'Vehicle', 'Friend', 'Core', 'Food', 'Tech', 'Trap', 'Instrument', 'Aquatic', 'Potion', 'Food']:
+		mech[kw] = sum(1 for x in pool if kw in (x.get('tags') or []))
+	for kw in ['Rage', 'Enrage', 'Charge', 'Haste', 'Slow', 'Burn', 'Freeze', 'Poison', 'Shield', 'Heal', 'Crit', 'Multicast', 'Max Health', 'Flying']:
+		mech[kw] = sum(1 for x in pool if mem(x, kw))
 
-    def cd_band(v):
-        if v is None or v == '':
-            return 'passive'
-        v = float(str(v).split('/')[0])
-        if v <= 3: return '≤3s'
-        if v <= 6: return '4-6s'
-        if v <= 9: return '7-9s'
-        return '10s+'
-    band_counts = Counter(cd_band(cd_of(x)) for x in pool)
-    multi = [x for x in pool if len({str(t.get('cooldown')) for t in x.get('tierStats') or [] if t.get('cooldown')}) > 1]
+	def cd_band(v):
+		if v is None or v == '':
+			return 'passive'
+		v = float(str(v).split('/')[0])
+		if v <= 3: return '≤3s'
+		if v <= 6: return '4-6s'
+		if v <= 9: return '7-9s'
+		return '10s+'
+	band_counts = Counter(cd_band(cd_of(x)) for x in pool)
+	multi = [x for x in pool if len({str(t.get('cooldown')) for t in x.get('tierStats') or [] if t.get('cooldown')}) > 1]
 
-    rows = []
-    rows.append('<html><head><meta charset="utf-8"><title>The Bazaar · Karnok 物品池结构拆解</title><style>' + CSS + '</style></head><body>')
-    rows.append('<h1>The Bazaar · Karnok 物品池结构拆解</h1>\n<div class="sub">2026-08-31 · 数据源:<a href="https://mobalytics.gg/the-bazaar/karnok-items">mobalytics.gg</a> TheBazaarStaticDataQuery(persistedQuery, cloudflareCacheVersion v1.0.59,快照 2026-08-31)· 全池 1207 物品中 Karnok 专属 118 件(已过滤 1 件模板占位)· 物品英文为准 · 同系列:Vanessa / Pygmalien / Dooley / Mak / Jules / Stelle / The Dragons / 公共池 / 技能池 / 综合</div>')
+	rows = []
+	rows.append('<html><head><meta charset="utf-8"><title>The Bazaar · Karnok 物品池结构拆解</title><style>' + CSS + '</style></head><body>')
+	rows.append('<h1>The Bazaar · Karnok 物品池结构拆解</h1>\n<div class="sub">2026-08-31 · 数据源:<a href="https://mobalytics.gg/the-bazaar/karnok-items">mobalytics.gg</a> TheBazaarStaticDataQuery(persistedQuery, cloudflareCacheVersion v1.0.59,快照 2026-08-31)· 全池 1207 物品中 Karnok 专属 118 件(已过滤 1 件模板占位)· 物品英文为准 · 同系列:Vanessa / Pygmalien / Dooley / Mak / Jules / Stelle / The Dragons / 公共池 / 技能池 / 综合</div>')
 
-    rows.append('<div class="kpis">')
-    rows.append(f'<div class="kpi"><div class="num">{N}</div><div class="lbl">物品池总数(118 件)</div></div>')
-    rows.append(f'<div class="kpi"><div class="num">{tier_counts.get("Bronze",0)}/{tier_counts.get("Silver",0)}/{tier_counts.get("Gold",0)}/{tier_counts.get("Diamond",0)}</div><div class="lbl">tier 分布 B/S/G/D(+{tier_counts.get("Legendary",0)} Legendary)</div></div>')
-    rows.append(f'<div class="kpi"><div class="num">{mech.get("Rage",0)}</div><div class="lbl">Rage 相关({round(mech.get("Rage",0)/N*100)}%)—— 身份关键词</div></div>')
-    rows.append(f'<div class="kpi"><div class="num">{mech.get("Enrage",0)}</div><div class="lbl">Enrage 相关({round(mech.get("Enrage",0)/N*100)}%)—— 狂暴兑现语汇</div></div>')
-    rows.append('<div class="kpi"><div class="num">2+3</div><div class="lbl">主轴:Rage→Enrage 双态引擎 / 皮甲 / 野兽随从 + 捕猎控制 / 陷阱 / 最大生命</div></div>')
-    rows.append(f'<div class="kpi"><div class="num">{band_counts.get("passive",0)}</div><div class="lbl">无冷却被动件({round(band_counts.get("passive",0)/N*100)}%)</div></div>')
-    rows.append('</div>')
+	rows.append('<div class="kpis">')
+	rows.append(f'<div class="kpi"><div class="num">{N}</div><div class="lbl">物品池总数(118 件)</div></div>')
+	rows.append(f'<div class="kpi"><div class="num">{tier_counts.get("Bronze",0)}/{tier_counts.get("Silver",0)}/{tier_counts.get("Gold",0)}/{tier_counts.get("Diamond",0)}</div><div class="lbl">tier 分布 B/S/G/D(+{tier_counts.get("Legendary",0)} Legendary)</div></div>')
+	rows.append(f'<div class="kpi"><div class="num">{mech.get("Rage",0)}</div><div class="lbl">Rage 相关({round(mech.get("Rage",0)/N*100)}%)—— 身份关键词</div></div>')
+	rows.append(f'<div class="kpi"><div class="num">{mech.get("Enrage",0)}</div><div class="lbl">Enrage 相关({round(mech.get("Enrage",0)/N*100)}%)—— 狂暴兑现语汇</div></div>')
+	rows.append('<div class="kpi"><div class="num">2+3</div><div class="lbl">主轴:Rage→Enrage 双态引擎 / 皮甲 / 野兽随从 + 捕猎控制 / 陷阱 / 最大生命</div></div>')
+	rows.append(f'<div class="kpi"><div class="num">{band_counts.get("passive",0)}</div><div class="lbl">无冷却被动件({round(band_counts.get("passive",0)/N*100)}%)</div></div>')
+	rows.append('</div>')
 
-    rows.append('''<h2>0. 英雄骨架</h2>
+	rows.append('''<h2>0. 英雄骨架</h2>
 <div class="card">
 <div class="lead"><strong>定位</strong>:全游「猎人/狂暴战士」英雄——核心机制为「Rage→Enrage 双态引擎」:物品使用累积 Rage(68 件涉及),达到阈值触发 Enrage(54 件兑现),狂暴期间有强化/冷却缩减,狂暴结束触发「停怒」效果。身份轴:Rage 68 + Enrage 54 + Apparel 26 + Friend 22 + Slow 25。</div>
 <div class="lead"><strong>身份关键词(Top)</strong>:''' + ' '.join(f'<span class="badge b-weap">Rage {mech["Rage"]}</span><span class="badge">Enrage {mech["Enrage"]}</span><span class="badge b-tool">Apparel {mech["Apparel"]}</span><span class="badge b-friend">Friend {mech["Friend"]}</span><span class="badge">Slow {mech["Slow"]}</span><span class="badge b-weap">Weapon {mech["Weapon"]}</span>') + '</div>')
-    rows.append('<div class="lead"><strong>资源轴速览</strong>:Rage = 狂暴能量(使用物品/暴击/治疗/慢/烧累积);Enrage = 狂暴状态(达成阈值触发,持续期间强化 + 冷却缩减);停怒 = 狂暴结束触发第二波效果(Firefly Lantern / Frog Hollow / Tent);Apparel = 皮甲(26 件,野兽/猎人主题);Friend = 野兽随从(22 件);Slow = 捕猎控制。Karnok 的语法 =「愤怒循环」——越打越狂,狂完再爆一波。</div>')
-    rows.append('</div>')
+	rows.append('<div class="lead"><strong>资源轴速览</strong>:Rage = 狂暴能量(使用物品/暴击/治疗/慢/烧累积);Enrage = 狂暴状态(达成阈值触发,持续期间强化 + 冷却缩减);停怒 = 狂暴结束触发第二波效果(Firefly Lantern / Frog Hollow / Tent);Apparel = 皮甲(26 件,野兽/猎人主题);Friend = 野兽随从(22 件);Slow = 捕猎控制。Karnok 的语法 =「愤怒循环」——越打越狂,狂完再爆一波。</div>')
+	rows.append('</div>')
 
-    rows.append('''<h2>1. 池组成总览</h2>
+	rows.append('''<h2>1. 池组成总览</h2>
 <div class="card">
 <h3>1.1 tier × size</h3>
 <table>
 <tr><th>Tier</th><th>数量</th><th>占比</th><th>Small</th><th>Medium</th><th>Large</th><th>定位</th></tr>''')
-    size_by_tier = {}
-    for x in pool:
-        size_by_tier.setdefault(tier_of(x), Counter())[x.get('size')] += 1
-    desc = {'Bronze': '入门密度层——武器/皮甲/随从为主,教学层', 'Silver': '主力层——Rage/Enrage 引擎件密集', 'Gold': '强度层——狂暴兑现与野兽', 'Diamond': '封顶件层'}
-    for t in ['Bronze', 'Silver', 'Gold', 'Diamond']:
-        n = tier_counts.get(t, 0)
-        if n == 0:
-            continue
-        sd = size_by_tier.get(t, {})
-        rows.append(f'<tr><td><span class="badge t-{t.lower()}">{t}</span></td><td class="mono">{n}</td><td class="mono">{round(n/N*100)}%</td><td class="mono">{sd.get("Small",0)}</td><td class="mono">{sd.get("Medium",0)}</td><td class="mono">{sd.get("Large",0)}</td><td>{desc.get(t,"")}</td></tr>')
-    rows.append('</table></div>')
+	size_by_tier = {}
+	for x in pool:
+		size_by_tier.setdefault(tier_of(x), Counter())[x.get('size')] += 1
+	desc = {'Bronze': '入门密度层——武器/皮甲/随从为主,教学层', 'Silver': '主力层——Rage/Enrage 引擎件密集', 'Gold': '强度层——狂暴兑现与野兽', 'Diamond': '封顶件层'}
+	for t in ['Bronze', 'Silver', 'Gold', 'Diamond']:
+		n = tier_counts.get(t, 0)
+		if n == 0:
+			continue
+		sd = size_by_tier.get(t, {})
+		rows.append(f'<tr><td><span class="badge t-{t.lower()}">{t}</span></td><td class="mono">{n}</td><td class="mono">{round(n/N*100)}%</td><td class="mono">{sd.get("Small",0)}</td><td class="mono">{sd.get("Medium",0)}</td><td class="mono">{sd.get("Large",0)}</td><td>{desc.get(t,"")}</td></tr>')
+	rows.append('</table></div>')
 
-    rows.append('''<div class="card">
+	rows.append('''<div class="card">
 <h3>1.2 类型标签分布(多标签重复计入,基数 %s)</h3>
 <table>
 <tr><th>类型</th><th>数量</th><th>占比</th><th>代表件</th></tr>''' % N)
-    typerep = {'Weapon': 'Battle Axe / Hunting Rifle / Tree Club', 'Apparel': 'Bear Mask / Boar Mask / Leather Jacket', 'Tool': 'Bandoleer / Campfire / Lifting Stones', 'Friend': 'Wolf / Wild Bear / Honey Badger', 'Relic': 'Runed Amulet / Ancient Locket / Beast Tooth', 'Property': 'Fairy Circle / Fogshroom', 'Food': 'Healing Draught / Yarrow Paste', 'Potion': '—', 'Trap': 'Bear Trap / Log Trap / Trapping Pit', 'Vehicle': '—', 'Aquatic': '—', 'Instrument': '—'}
-    badge = {'Weapon': 'b-weap', 'Tool': 'b-tool', 'Property': 'b-props', 'Friend': 'b-friend', 'Vehicle': 'b-veh'}
-    for t in ['Weapon', 'Apparel', 'Tool', 'Friend', 'Relic', 'Property', 'Food', 'Potion', 'Trap', 'Vehicle', 'Aquatic', 'Instrument']:
-        c = mech.get(t, 0)
-        rows.append(f'<tr><td><span class="badge {badge.get(t, "t-silver")}">{t}</span></td><td class="mono">{c}</td><td class="mono">{round(c/N*100)}%</td><td>{typerep.get(t,"")}</td></tr>')
-    rows.append('''</table>
+	typerep = {'Weapon': 'Battle Axe / Hunting Rifle / Tree Club', 'Apparel': 'Bear Mask / Boar Mask / Leather Jacket', 'Tool': 'Bandoleer / Campfire / Lifting Stones', 'Friend': 'Wolf / Wild Bear / Honey Badger', 'Relic': 'Runed Amulet / Ancient Locket / Beast Tooth', 'Property': 'Fairy Circle / Fogshroom', 'Food': 'Healing Draught / Yarrow Paste', 'Potion': '—', 'Trap': 'Bear Trap / Log Trap / Trapping Pit', 'Vehicle': '—', 'Aquatic': '—', 'Instrument': '—'}
+	badge = {'Weapon': 'b-weap', 'Tool': 'b-tool', 'Property': 'b-props', 'Friend': 'b-friend', 'Vehicle': 'b-veh'}
+	for t in ['Weapon', 'Apparel', 'Tool', 'Friend', 'Relic', 'Property', 'Food', 'Potion', 'Trap', 'Vehicle', 'Aquatic', 'Instrument']:
+		c = mech.get(t, 0)
+		rows.append(f'<tr><td><span class="badge {badge.get(t, "t-silver")}">{t}</span></td><td class="mono">{c}</td><td class="mono">{round(c/N*100)}%</td><td>{typerep.get(t,"")}</td></tr>')
+	rows.append('''</table>
 <div class="note">本表取 tags 严格标签。Weapon 42(36%)+ Apparel 26(22%) 是两大构成块;Friend 22 是「野兽随从」底盘;Trap 4 是捕猎主题小标签。多标签物品重复计入各标签。</div>
 </div>''')
 
-    rows.append('''<div class="card">
+	rows.append('''<div class="card">
 <h3>1.3 节奏结构(冷却分布,base tier 口径)</h3>
 <table>
 <tr><th>冷却带</th><th>数量</th><th>占比</th><th>说明</th></tr>''')
-    bd = {'passive': 'Passive(无冷却/触发式)', '≤3s': '≤3s', '4-6s': '4-6s', '7-9s': '7-9s', '10s+': '10s+'}
-    for b in ['passive', '≤3s', '4-6s', '7-9s', '10s+']:
-        n = band_counts.get(b, 0)
-        rows.append(f'<tr><td>{bd[b]}</td><td class="mono">{n}</td><td class="mono">{round(n/N*100)}%</td><td>—</td></tr>')
-    rows.append(f'<tr><td>多值(升级线,不同 tier 冷却不同)</td><td class="mono">{len(multi)}</td><td class="mono">{round(len(multi)/N*100)}%</td><td>随等级渐快——升级即加速</td></tr>')
-    rows.append('''</table>
+	bd = {'passive': 'Passive(无冷却/触发式)', '≤3s': '≤3s', '4-6s': '4-6s', '7-9s': '7-9s', '10s+': '10s+'}
+	for b in ['passive', '≤3s', '4-6s', '7-9s', '10s+']:
+		n = band_counts.get(b, 0)
+		rows.append(f'<tr><td>{bd[b]}</td><td class="mono">{n}</td><td class="mono">{round(n/N*100)}%</td><td>—</td></tr>')
+	rows.append(f'<tr><td>多值(升级线,不同 tier 冷却不同)</td><td class="mono">{len(multi)}</td><td class="mono">{round(len(multi)/N*100)}%</td><td>随等级渐快——升级即加速</td></tr>')
+	rows.append('''</table>
 <div class="note">Karnok 节奏主力 4-9s(50+19=69 件)+ 被动 36 件(31%)。Rage/Enrage 引擎的冷却缩减(Enrage 期间减冷却)是节奏加速器——狂暴期间整条链提速,停怒后回弹。31 件多值冷却(升级即加速)比例高。</div>
 </div>''')
 
-    rows.append('''<h2>2. 术语与分级结构</h2>
+	rows.append('''<h2>2. 术语与分级结构</h2>
 <div class="card">
 <h3>2.1 机制词分布</h3>
 <table><tr><th>机制词</th><th>件数</th><th>性质</th></tr>''')
-    for k in ['Rage', 'Enrage', 'Apparel', 'Friend', 'Weapon', 'Tool', 'Slow', 'Heal', 'Crit', 'Haste', 'Charge', 'Shield', 'Max Health', 'Burn', 'Multicast', 'Poison', 'Freeze', 'Flying', 'Trap', 'Ammo']:
-        rows.append(f'<tr><td class="mono">{k}</td><td class="mono">{mech.get(k,0)}</td><td>—</td></tr>')
-    rows.append('''</table>
+	for k in ['Rage', 'Enrage', 'Apparel', 'Friend', 'Weapon', 'Tool', 'Slow', 'Heal', 'Crit', 'Haste', 'Charge', 'Shield', 'Max Health', 'Burn', 'Multicast', 'Poison', 'Freeze', 'Flying', 'Trap', 'Ammo']:
+		rows.append(f'<tr><td class="mono">{k}</td><td class="mono">{mech.get(k,0)}</td><td>—</td></tr>')
+	rows.append('''</table>
 <div class="note">词表为 tags + descriptions 关键词匹配(多标签重复计入)。Rage(68)+ Enrage(54)是 Karnok 的引擎语汇——「愤怒双态」贯穿全池,是全系列最高单机制密度(58%)。</div>
 </div>''')
 
-    rows.append('''<div class="card">
+	rows.append('''<div class="card">
 <h3>2.2 触发句式</h3>
 <table><tr><th>句式</th><th>件数</th><th>代表</th><th>设计含义</th></tr>''')
-    def memc(kw):
-        return sum(1 for x in pool if kw.lower() in desc_flat(x).lower())
-    for kw in ['gain Rage', 'When you Enrage', 'While you are Enraged', 'When you stop being Enraged', 'When you use a Friend', 'When you Slow']:
-        rows.append(f'<tr><td>{kw}</td><td class="mono">{memc(kw)}</td><td>—</td><td>—</td></tr>')
-    rows.append('</table></div>')
+	def memc(kw):
+		return sum(1 for x in pool if kw.lower() in desc_flat(x).lower())
+	for kw in ['gain Rage', 'When you Enrage', 'While you are Enraged', 'When you stop being Enraged', 'When you use a Friend', 'When you Slow']:
+		rows.append(f'<tr><td>{kw}</td><td class="mono">{memc(kw)}</td><td>—</td><td>—</td></tr>')
+	rows.append('</table></div>')
 
-    rows.append('''<h2>3. 构筑轴识别</h2>
+	rows.append('''<h2>3. 构筑轴识别</h2>
 <div class="card">
 <h3>3.1 Rage→Enrage 双态引擎轴(身份轴)</h3>
 <div class="flow">Rage 获取(用武器/暴击/治疗/慢/烧/敌用件 → +Rage) → 触发 Enrage(阈值) → 狂暴兑现(伤害/冷却缩减/最大生命/Multicast) → 停怒第二波(Firefly Lantern / Frog Hollow / Tent)</div>
@@ -278,7 +282,7 @@ def main():
 <h3>3.5 轴矩阵总结</h3>
 <table>
 <tr><th>轴</th><th>件数</th><th>tier 分布</th><th>入口/兑现/封顶</th><th>密度评价</th></tr>''')
-    karnok_axes = {
+	karnok_axes = {
         '狂暴': lambda i: has_word(i, r'Rage|Enrage'),
         '皮甲': lambda i: has_tag(i, 'Apparel'),
         '野兽': lambda i: has_tag(i, 'Friend'),
@@ -287,33 +291,33 @@ def main():
         '耐久': lambda i: has_word(i, r'Max Health|Shield'),
         '陷阱': lambda i: has_tag(i, 'Trap'),
     }
-    eco = [x for x in pool if karnok_axes['狂暴'](x)]
-    swing = [x for x in pool if karnok_axes['皮甲'](x)]
-    toyprop = [x for x in pool if karnok_axes['野兽'](x)]
-    relic = [x for x in pool if karnok_axes['慢控'](x)]
-    combat = [x for x in pool if karnok_axes['输出'](x)]
-    regen = [x for x in pool if karnok_axes['耐久'](x)]
-    trap = [x for x in pool if karnok_axes['陷阱'](x)]
-    def tierdist(lst):
-        c = Counter(tier_of(x) for x in lst)
-        return f'B{c.get("Bronze",0)}/S{c.get("Silver",0)}/G{c.get("Gold",0)}/D{c.get("Diamond",0)}+{c.get("Legendary",0)}L'
-    rows.append('<tr><td>狂暴双态</td><td class="mono">%d</td><td>%s</td><td>Rage 获取 → Enrage 兑现 → 停怒二波</td><td class="good">厚,身份轴(58%%)</td></tr>' % (len(eco), tierdist(eco)))
-    rows.append('<tr><td>皮甲</td><td class="mono">%d</td><td>%s</td><td>耐久 + 狂暴联动</td><td class="good">厚,身份标签</td></tr>' % (len(swing), tierdist(swing)))
-    rows.append('<tr><td>野兽</td><td class="mono">%d</td><td>%s</td><td>随从 + Rage 来源/兑现</td><td class="warn">中</td></tr>' % (len(toyprop), tierdist(toyprop)))
-    rows.append('<tr><td>慢控</td><td class="mono">%d</td><td>%s</td><td>减速 + Rage 获取</td><td class="warn">中</td></tr>' % (len(relic), tierdist(relic)))
-    rows.append('<tr><td>输出</td><td class="mono">%d</td><td>%s</td><td>武器 + 狂暴放大</td><td class="warn">中</td></tr>' % (len(combat), tierdist(combat)))
-    rows.append('<tr><td>耐久</td><td class="mono">%d</td><td>%s</td><td>最大生命/盾乘区</td><td class="warn">中</td></tr>' % (len(regen), tierdist(regen)))
-    rows.append('<tr><td>陷阱</td><td class="mono">%d</td><td>%s</td><td>布陷阱 + 慢</td><td class="bad">小轴</td></tr>' % (len(trap), tierdist(trap)))
-    rows.append('</table></div>')
+	eco = [x for x in pool if karnok_axes['狂暴'](x)]
+	swing = [x for x in pool if karnok_axes['皮甲'](x)]
+	toyprop = [x for x in pool if karnok_axes['野兽'](x)]
+	relic = [x for x in pool if karnok_axes['慢控'](x)]
+	combat = [x for x in pool if karnok_axes['输出'](x)]
+	regen = [x for x in pool if karnok_axes['耐久'](x)]
+	trap = [x for x in pool if karnok_axes['陷阱'](x)]
+	def tierdist(lst):
+		c = Counter(tier_of(x) for x in lst)
+		return f'B{c.get("Bronze",0)}/S{c.get("Silver",0)}/G{c.get("Gold",0)}/D{c.get("Diamond",0)}+{c.get("Legendary",0)}L'
+	rows.append('<tr><td>狂暴双态</td><td class="mono">%d</td><td>%s</td><td>Rage 获取 → Enrage 兑现 → 停怒二波</td><td class="good">厚,身份轴(58%%)</td></tr>' % (len(eco), tierdist(eco)))
+	rows.append('<tr><td>皮甲</td><td class="mono">%d</td><td>%s</td><td>耐久 + 狂暴联动</td><td class="good">厚,身份标签</td></tr>' % (len(swing), tierdist(swing)))
+	rows.append('<tr><td>野兽</td><td class="mono">%d</td><td>%s</td><td>随从 + Rage 来源/兑现</td><td class="warn">中</td></tr>' % (len(toyprop), tierdist(toyprop)))
+	rows.append('<tr><td>慢控</td><td class="mono">%d</td><td>%s</td><td>减速 + Rage 获取</td><td class="warn">中</td></tr>' % (len(relic), tierdist(relic)))
+	rows.append('<tr><td>输出</td><td class="mono">%d</td><td>%s</td><td>武器 + 狂暴放大</td><td class="warn">中</td></tr>' % (len(combat), tierdist(combat)))
+	rows.append('<tr><td>耐久</td><td class="mono">%d</td><td>%s</td><td>最大生命/盾乘区</td><td class="warn">中</td></tr>' % (len(regen), tierdist(regen)))
+	rows.append('<tr><td>陷阱</td><td class="mono">%d</td><td>%s</td><td>布陷阱 + 慢</td><td class="bad">小轴</td></tr>' % (len(trap), tierdist(trap)))
+	rows.append('</table></div>')
 
     # ===== 3.6 bridge matrix (2026-08-31 framework) =====
-    bridge_html, bridge_stats = bridge_report(
+	bridge_html, bridge_stats = bridge_report(
         pool, karnok_axes,
         closed_loop_desc='Rage 入口(Bear Mask 首次使用+30 Rage) → 狂暴×输出(Assault Sigil 狂暴→10% 最大生命伤害) → 狂暴×皮甲(Bear Mask 狂暴+10% 最大生命) → 狂暴×野兽(Karst 用友军→Rage+盾) → 停怒二波(Firefly Lantern 停怒→再使用):狂暴是绝对中心,皮甲/野兽/慢控/输出全部从狂暴发散——全池最高单轴密度(58%)。'
     )
-    rows.append(bridge_html)
+	rows.append(bridge_html)
 
-    rows.append('''<h2>4. 两段式审计(条件制造 → 兑现)</h2>
+	rows.append('''<h2>4. 两段式审计(条件制造 → 兑现)</h2>
 <div class="card">
 <table>
 <tr><th>层</th><th>设计职责</th><th>代表件</th><th>tier 观察</th></tr>
@@ -324,20 +328,20 @@ def main():
 <div class="verdict"><strong>结论</strong>:Karnok 的两段式是「循环式」:入口件累积 Rage(条件),兑现件触发 Enrage(消费条件),停怒件再触发第二波——「愤怒循环」是双段式的自持变体。Rage/Enrage 接口词汇是 Karnok 的最小语法单位,其「条件→双态兑现→第二波」结构对 OneDeck 的「条件→兑现→事件链」有直接对照价值(见 §6)。</div>
 </div>''')
 
-    rows.append('''<h2>5. 强度阶梯(高 tier = 高强度?)</h2>
+	rows.append('''<h2>5. 强度阶梯(高 tier = 高强度?)</h2>
 <div class="card">
 <h3>5.1 Gold(21)与 Diamond(0)</h3>
 <table>
 <tr><th>件</th><th>tier</th><th>size</th><th>强度认定</th></tr>''')
-    for x in sorted((x for x in pool if tier_of(x) in ('Gold', 'Diamond')), key=lambda z: tier_of(z)):
-        rows.append(f'<tr><td>{x["name"]}</td><td><span class="badge t-{tier_of(x).lower()}">{tier_of(x)}</span></td><td>{x.get("size")}</td><td>{esc(" ".join(desc_of(x))[:110])}</td></tr>')
-    rows.append('''</table>
+	for x in sorted((x for x in pool if tier_of(x) in ('Gold', 'Diamond')), key=lambda z: tier_of(z)):
+		rows.append(f'<tr><td>{x["name"]}</td><td><span class="badge t-{tier_of(x).lower()}">{tier_of(x)}</span></td><td>{x.get("size")}</td><td>{esc(" ".join(desc_of(x))[:110])}</td></tr>')
+	rows.append('''</table>
 <div class="verdict"><strong>结论</strong>:高 tier ≠ 必然强——Karnok 无 Diamond(0 件),Gold 21 件承载狂暴兑现件(Tree Club / Outlands Terror / Wild Bear / Great Eagle)与陷阱(Log Trap)。tier 表达「获取难度 + 狂暴放大潜力」,Gold 是「愤怒兑现」层。</div>
 </div>''')
 
     # ===== 5.5 typical builds (2026-09-01 framework, v2 detailed) =====
-    skills = data['skills']
-    karnok_builds = [
+	skills = data['skills']
+	karnok_builds = [
         dict(name='Karst Enrage 狂暴循环流', source='<a href="https://mobalytics.gg/the-bazaar/builds/karst-enrage-karnok-kripp">Mobalytics / Kripp</a>', date='2026-03-16', grade='<span class="badge t-gold">狂暴刷取型</span>',
              logic='不追求「待在狂暴里」,而是反复进出狂暴——Karst 把狂暴时长减半,从而高频触发全板的「When you Enrage」效果;Firefly Lantern + Warpaint 构成无限循环,Stretch Pants/Honey Badger/Tinderbox 是常见开局线。构筑非常灵活,早期成型一致性高。',
              items=['Karst', 'Firefly Lantern', 'Warpaint', 'Frog Hollow', 'Stretch Pants', 'Unibou', 'Dryad', 'Tinderbox', 'Torch', 'Snow Wisp'],
@@ -349,10 +353,10 @@ def main():
              skills=[],
              note='社区提交的 10 胜实战板(带胜场截图验证);与 §3.3 野兽轴的「友军既是 Rage 来源又是狂暴兑现」判读一致。'),
     ]
-    rows.append(render_builds('Karnok', pool, data['items'], skills, karnok_axes, karnok_builds,
+	rows.append(render_builds('Karnok', pool, data['items'], skills, karnok_axes, karnok_builds,
         source_note='来源:Mobalytics Builds(Kripparrian)与 bazaar-builds.net(社区 10 胜实证);物品效果取自 Mobalytics 快照(2026-08-31,cloudflareCacheVersion v1.0.59),攻略日期即 meta 快照,跨补丁数值仅作结构参考;轴映射按 §3.6 谓词自动计算。thebazaarzone 暂无 Karnok 攻略页(DLC 新英雄)。'))
 
-    rows.append('''<h2>6. 与 StS2 / OneDeck 的映射</h2>
+	rows.append('''<h2>6. 与 StS2 / OneDeck 的映射</h2>
 <div class="card">
 <h3>6.1 与 StS2 的结构异同</h3>
 <table><tr><th>维度</th><th>StS2(五角色)</th><th>Bazaar(Karnok)</th><th>差异判定</th></tr>
@@ -371,10 +375,10 @@ def main():
 </table>
 </div>''')
 
-    rows.append('''<h2>7. 关键卡清单</h2>
+	rows.append('''<h2>7. 关键卡清单</h2>
 <div class="card"><table>
 <tr><th>轴</th><th>物品</th><th>tier</th><th>size</th><th>cd/弹药</th><th>effects 摘要</th></tr>''')
-    keycards = [
+	keycards = [
         ('狂暴', 'Bear Mask', 't-silver'), ('狂暴', 'Eagle Sigil', 't-silver'), ('狂暴', 'Tranquil Sigil', 't-silver'),
         ('狂暴', 'Enervating Sigil', 't-silver'), ('狂暴', 'Vengeful Sigil', 't-silver'), ('狂暴', 'Karst', 't-silver'),
         ('兑现', 'Assault Sigil', 't-gold'), ('兑现', 'Battle Axe', 't-bronze'), ('兑现', 'Great Eagle', 't-gold'),
@@ -384,18 +388,18 @@ def main():
         ('野兽', 'Wolf', 't-silver'), ('野兽', 'Honey Badger', 't-bronze'),
         ('陷阱', 'Log Trap', 't-gold'), ('陷阱', 'Bear Trap', 't-bronze'),
     ]
-    for axis, name, tk in keycards:
-        try:
-            x = lookup(name)
-        except StopIteration:
-            rows.append(f'<tr><td>{axis}</td><td>{name}</td><td colspan="4">(Mobalytics 无此条目)</td></tr>')
-            continue
-        rows.append(f'<tr><td>{axis}</td><td>{name}</td><td><span class="badge {tk}">{tier_of(x)}</span></td><td class="mono">{x.get("size")}</td><td class="mono">{cd_ammo(x)}</td><td>{esc(fx_short(x))}</td></tr>')
-    rows.append('</table></div>')
+	for axis, name, tk in keycards:
+		try:
+			x = lookup(name)
+		except StopIteration:
+			rows.append(f'<tr><td>{axis}</td><td>{name}</td><td colspan="4">(Mobalytics 无此条目)</td></tr>')
+			continue
+		rows.append(f'<tr><td>{axis}</td><td>{name}</td><td><span class="badge {tk}">{tier_of(x)}</span></td><td class="mono">{x.get("size")}</td><td class="mono">{cd_ammo(x)}</td><td>{esc(fx_short(x))}</td></tr>')
+	rows.append('</table></div>')
 
-    rows.append('</table></div>')
+	rows.append('</table></div>')
 
-    rows.append('''<h2>8. 文档元信息</h2>
+	rows.append('''<h2>8. 文档元信息</h2>
 <div class="card">
 <table>
 <tr><th>项</th><th>值</th></tr>
@@ -407,13 +411,13 @@ def main():
 </table>
 <div class="note">计数口径:机制词按 tags + descriptions 关键词匹配,多标签重复计入;tier/size 按 Mobalytics 字段原值。</div>
 </div>''')
-    rows.append('</body></html>')
+	rows.append('</body></html>')
 
-    html = '\n'.join(rows)
-    with open(OUT, 'w', encoding='utf-8', newline='\r\n') as f:
-        f.write(html)
-    print('written', len(html), 'chars ->', OUT)
+	html = '\n'.join(rows)
+	with open(OUT, 'w', encoding='utf-8', newline='\r\n') as f:
+		f.write(html)
+	print('written', len(html), 'chars ->', OUT)
 
 if __name__ == '__main__':
-    main()
+	main()
 

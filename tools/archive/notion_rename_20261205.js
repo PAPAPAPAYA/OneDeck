@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off 2026-12-05 two-card rename in Notion 4.0 DB (RELIC_ATTACK_BURIAL, SYSTEM_INCREASE_UPGRADE_CAP).
+
 // Two-card rename round 2026-12-05 (name only, desc unchanged):
 //   RELIC_ATTACK_BURIAL: 连带伤害 -> 额外的关心
 //   SYSTEM_INCREASE_UPGRADE_CAP: 添龛 -> 开悟

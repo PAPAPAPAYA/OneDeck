@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off OAuth refresh helper written 2026-09-02 solely for notion_curse_summoner_finish.js.
+
 // One-off OAuth token refresh for the Notion MCP credential used by notion_curse_summoner_finish.js
 const fs = require("fs");
 const path = require("path");

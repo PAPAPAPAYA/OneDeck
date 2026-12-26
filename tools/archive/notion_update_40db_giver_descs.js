@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off 2026-08-25 Notion desc replacement pass (creature-only giver wording).
+
 // Update 4.0 card database: 强化N友方 -> 强化N友方生物 (creature-only giver targets).
 // Usage: node notion_update_40db_giver_descs.js
 const fs = require("fs");

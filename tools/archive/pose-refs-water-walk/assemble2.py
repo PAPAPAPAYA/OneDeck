@@ -1,3 +1,6 @@
+# Status: archived
+# Note: One-off step (assemble2.py) of the 2026-11-05 water-walk / pool-exit pose reference study; historical art-research tooling.
+
 """Add the bigger-knee-bend (pool-exit / run-out) series to the reference folder."""
 
 import os
@@ -21,13 +24,13 @@ PICKS = [
 
 rows = []
 for pid, name, note in PICKS:
-    src = os.path.join(FINALS, f"{pid}.jpg")
-    if not os.path.exists(src):
-        print("missing", pid)
-        continue
-    shutil.copyfile(src, os.path.join(TARGET, name))
-    rows.append((name, note))
-    print("copied", name)
+	src = os.path.join(FINALS, f"{pid}.jpg")
+	if not os.path.exists(src):
+		print("missing", pid)
+		continue
+	shutil.copyfile(src, os.path.join(TARGET, name))
+	rows.append((name, note))
+	print("copied", name)
 
 CELL = 500
 COLS = 4
@@ -39,16 +42,16 @@ f_cap = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 18)
 d.text((22, 16), "bigger knee bend - running / pool-style exit", font=f_title,
        fill=(238, 240, 246))
 for i, (name, note) in enumerate(rows):
-    r, c = divmod(i, COLS)
-    x, y = c * CELL, 64 + r * (CELL + 46)
-    with Image.open(os.path.join(TARGET, name)) as im:
-        im = im.convert("RGB")
-        w, h = im.size
-        s = min((CELL - 10) / w, (CELL - 10) / h)
-        im = im.resize((int(w * s), int(h * s)), Image.LANCZOS)
-    canvas.paste(im, (x + (CELL - im.width) // 2, y))
-    d.text((x + 8, y + CELL + 4), name, fill=(255, 220, 120), font=f_cap)
-    d.text((x + 8, y + CELL + 24), note[:62], fill=(180, 190, 205), font=f_cap)
+	r, c = divmod(i, COLS)
+	x, y = c * CELL, 64 + r * (CELL + 46)
+	with Image.open(os.path.join(TARGET, name)) as im:
+		im = im.convert("RGB")
+		w, h = im.size
+		s = min((CELL - 10) / w, (CELL - 10) / h)
+		im = im.resize((int(w * s), int(h * s)), Image.LANCZOS)
+	canvas.paste(im, (x + (CELL - im.width) // 2, y))
+	d.text((x + 8, y + CELL + 4), name, fill=(255, 220, 120), font=f_cap)
+	d.text((x + 8, y + CELL + 24), note[:62], fill=(180, 190, 205), font=f_cap)
 
 out = os.path.join(TARGET, "20_overview_run_exit.jpg")
 canvas.save(out, quality=90)

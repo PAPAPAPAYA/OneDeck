@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Status: archived
+# Note: June 2026 one-off Obsidian card tag writer with hardcoded cardID lists from that pool snapshot.
+
 """Update Obsidian card tags based on effect rules."""
 
 import re
@@ -45,90 +48,90 @@ TAG_RULES = {
 
 
 def build_card_tags():
-    """Build a mapping from card filename stem to sorted list of tags."""
-    card_tags = {}
-    for tag, cards in TAG_RULES.items():
-        for card in cards:
-            card_tags.setdefault(card, set()).add(tag)
-    return {card: sorted(tags) for card, tags in card_tags.items()}
+	"""Build a mapping from card filename stem to sorted list of tags."""
+	card_tags = {}
+	for tag, cards in TAG_RULES.items():
+		for card in cards:
+			card_tags.setdefault(card, set()).add(tag)
+	return {card: sorted(tags) for card, tags in card_tags.items()}
 
 
 def update_frontmatter_tags(content: str, new_tags: list[str]) -> str:
-    """Replace tags in markdown frontmatter while preserving everything else."""
-    if not content.startswith("---"):
-        return content
+	"""Replace tags in markdown frontmatter while preserving everything else."""
+	if not content.startswith("---"):
+		return content
 
     # Split frontmatter and body
-    match = re.match(r"---\r?\n(.*?)\r?\n---\r?\n(.*)", content, re.DOTALL)
-    if not match:
-        return content
+	match = re.match(r"---\r?\n(.*?)\r?\n---\r?\n(.*)", content, re.DOTALL)
+	if not match:
+		return content
 
-    frontmatter = match.group(1)
-    body = match.group(2)
+	frontmatter = match.group(1)
+	body = match.group(2)
 
-    lines = frontmatter.splitlines()
-    new_lines = []
-    skip = False
+	lines = frontmatter.splitlines()
+	new_lines = []
+	skip = False
 
-    for line in lines:
-        if skip:
+	for line in lines:
+		if skip:
             # Continue skipping tag list lines (start with whitespace + dash)
-            if re.match(r"^\s+-\s", line):
-                continue
+			if re.match(r"^\s+-\s", line):
+				continue
             # Also skip continuation of inline tags if somehow multi-line
-            skip = False
+			skip = False
 
-        stripped = line.strip()
-        if stripped.startswith("tags:"):
-            skip = True
-            continue
+		stripped = line.strip()
+		if stripped.startswith("tags:"):
+			skip = True
+			continue
 
-        new_lines.append(line)
+		new_lines.append(line)
 
     # Remove trailing blank lines from frontmatter
-    while new_lines and new_lines[-1].strip() == "":
-        new_lines.pop()
+	while new_lines and new_lines[-1].strip() == "":
+		new_lines.pop()
 
     # Add new tags block
-    if new_tags:
-        new_lines.append("tags:")
-        for tag in new_tags:
-            new_lines.append(f"  - {tag}")
-    else:
-        new_lines.append("tags: []")
+	if new_tags:
+		new_lines.append("tags:")
+		for tag in new_tags:
+			new_lines.append(f"  - {tag}")
+	else:
+		new_lines.append("tags: []")
 
-    new_frontmatter = "\r\n".join(new_lines)
-    return f"---\r\n{new_frontmatter}\r\n---\r\n{body}"
+	new_frontmatter = "\r\n".join(new_lines)
+	return f"---\r\n{new_frontmatter}\r\n---\r\n{body}"
 
 
 def main():
-    card_tags = build_card_tags()
-    unmatched = []
+	card_tags = build_card_tags()
+	unmatched = []
 
-    for md_file in sorted(CARDS_DIR.glob("*.md")):
-        if md_file.name == "README.md":
-            continue
+	for md_file in sorted(CARDS_DIR.glob("*.md")):
+		if md_file.name == "README.md":
+			continue
 
-        stem = md_file.stem
-        tags = card_tags.get(stem, [])
+		stem = md_file.stem
+		tags = card_tags.get(stem, [])
 
-        content = md_file.read_text(encoding="utf-8", newline="")
+		content = md_file.read_text(encoding="utf-8", newline="")
 
-        if not tags:
-            unmatched.append(stem)
-            new_content = update_frontmatter_tags(content, [])
-            md_file.write_text(new_content, encoding="utf-8", newline="")
-            print(f"Cleared tags for {stem}")
-            continue
+		if not tags:
+			unmatched.append(stem)
+			new_content = update_frontmatter_tags(content, [])
+			md_file.write_text(new_content, encoding="utf-8", newline="")
+			print(f"Cleared tags for {stem}")
+			continue
 
-        new_content = update_frontmatter_tags(content, tags)
-        md_file.write_text(new_content, encoding="utf-8", newline="")
-        print(f"Updated {stem}: {tags}")
+		new_content = update_frontmatter_tags(content, tags)
+		md_file.write_text(new_content, encoding="utf-8", newline="")
+		print(f"Updated {stem}: {tags}")
 
-    print("\nUnmatched cards:")
-    for card in unmatched:
-        print(f"  - {card}")
+	print("\nUnmatched cards:")
+	for card in unmatched:
+		print(f"  - {card}")
 
 
 if __name__ == "__main__":
-    main()
+	main()

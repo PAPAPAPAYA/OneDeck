@@ -1,3 +1,7 @@
+// Status: reference
+// Evidence: docs/ClaimBroker.md
+// Note: Broker unit test suite: node --test tools/dsh-claim-broker/tests/broker.test.js
+
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

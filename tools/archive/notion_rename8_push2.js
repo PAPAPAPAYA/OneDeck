@@ -1,3 +1,6 @@
+// Status: archived
+// Note: Round-2 follow-up 2026-10-12 of notion_rename8_push.js completing 3 remaining renames.
+
 // Round 2: finish the 3 renames blocked by the query-data-sources usage limit.
 // Uses notion-search (by CARD_TYPE_ID title) for page ids and notion-fetch for
 // verification — no SQL anywhere.

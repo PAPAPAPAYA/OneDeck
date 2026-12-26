@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off 2026-10-12 rename batch of 8 creature cards in Notion 4.0 DB.
+
 // One-off: rename 8 creature cards' 中文名 in the 4.0 card database (2026-10-11 §1-priority ruling).
 // Same OAuth/MCP path as notion_db_names_push.js. Verifies by re-query after update.
 const fs = require("fs");

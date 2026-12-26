@@ -1,3 +1,6 @@
+// Status: archived
+// Note: One-off 2026-08-29 marking of Notion 4.0 DB rows as backup/deleted from that audit.
+
 // Mark 4.0 card database rows 备用/已删 (2026-08-28 audit) + append reason to side note.
 // Usage: node notion_update_40db_status.js
 const fs = require("fs");
