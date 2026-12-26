@@ -1,7 +1,7 @@
 # Plan: 商店后对手选择页（选敌页）
 
 日期：2026-10-06
-状态：**方向已拍板（2026-10-06 四决策 D1-D4）+ 实施细节已拍齐（2026-10-10 第二轮：关键卡规则 / camera 入场编排 / O1-O4 全落定，见 §4.3/§4.4/§9），实施待「修改代码」**。按 step-gate 协议推进：每步完成后停下汇报，确认后继续下一步。
+状态：**已实施上线**（2026-12-26 回填状态行，原尾句「实施待『修改代码』」作废）。选敌页已在主循环运行（D1-D4 与 2026-10-10 第二轮拍板已落地，camera 入场编排与敌名牌平移衔接方案 A 于 2026-11-26 实施并关闭 O-L1，见 §4.4）；现行面板 prefab 为 `Assets/Prefabs/ShopHud/OpponentSelectPanel v2.prefab`。旧 v1 `OpponentSelectPanel.prefab` 已于 2026-12-26 按用户裁定删除（全库 GUID 引用为 0、场景无 v1 实例）。
 关联：`plans/plan-async-pvp-client-2026-09-03.md`（§2.4 对手缓存 / §2.5 注入）、`plans/plan-ghost-pool-self-deck-bias-2026-09-13.md`（TakeCandidate 随机化 + 过滤）、`plans/plan-phase-transition-world-camera-2026-09-21.md`（转场系统）、`docs/PhaseTransition.md`
 
 ## 0. 拍板记录（2026-10-06 对话）
@@ -66,7 +66,7 @@
 - 无返回商店按钮（D4）。缓存 0 候选不进本页（时序见 §4.5 尾注）；1 候选 → 单面板 x=0 居中（布局计划 O-L2）。
 - 位置/尺寸基准 = 布局计划实测值（不再零散挂 config；面板级调参直接在 v2 prefab 上做）。
 - UI demo（2026-10-06；2026-10-08 v4 迭代）：`docs/demo/OpponentSelectDemo.html` — 视觉规格参考（ShopPanelBg @0.5 平铺面板、硬阴影、名牌阴影带 0.5）留存；**2026-10-10 裁定：入场实施 camera 模式（§4.4），demo 推荐的 morph 编排（镜头不动/背景 clip/名牌原位变身）不实施**；demo 的「面板名牌 34px 与战斗同字号纯平移」口径同步作废（v2 面板名牌 em 1.0，衔接见 §4.4/O-L1）。
-- v1 面板 prefab（`OpponentSelectPanel.prefab`，2026-10-09 实施）弃用留档；清理时机 = 布局计划 SL2（删场景实例前经用户确认）。
+- v1 面板 prefab（`OpponentSelectPanel.prefab`，2026-10-09 实施）已退役：**文件（+.meta）已于 2026-12-26 按用户确认删除**（删除前复核 GUID `a0a621ad131fd8342aab35682af495e4` 在 Assets 内引用为 0、场景无实例）。
 
 ### 4.4 转场接线（PhaseTransitionDriver；2026-10-10 camera 裁定细化）
 

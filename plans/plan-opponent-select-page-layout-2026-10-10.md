@@ -1,14 +1,14 @@
 # Plan: 选敌页布局（OpponentSelectPanel v2 · 双候选并排）
 
 日期：2026-10-10
-状态：**布局数值已实测（用户手摆 mockup），实施挂主计划 S2，动代码前待「修改代码」**。
+状态：**已实施上线**（2026-12-26 回填状态行，原「动代码前待『修改代码』」作废；布局数值来自用户手摆 mockup 固化，v2 面板 `OpponentSelectPanel v2.prefab` 已在选敌页产线使用）。
 关联：`plans/plan-opponent-select-page-2026-10-06.md`（主计划：页面流 / S2 页面泵 / §4.4 转场）、`plans/plan-opponent-select-panel-prefab-2026-10-08.md`（v1 面板 prefab，§11 实施记录；**2026-10-10 起由 v2 取代**）、`Assets/Prefabs/ShopHud/OpponentSelectPanel v2.prefab`（用户手摆并固化的面板 prefab，本计划的面板基准）
 
 ## 0. 拍板与事实（2026-10-10 对话）
 
 | # | 内容 |
 |---|---|
-| L1 | **面板 prefab = `OpponentSelectPanel v2`**（用户手摆 mockup 固化；view refs 已接）。v1 `OpponentSelectPanel.prefab` 弃用，文件与场景实例清理时机见 O-L3 |
+| L1 | **面板 prefab = `OpponentSelectPanel v2`**（用户手摆 mockup 固化；view refs 已接）。v1 `OpponentSelectPanel.prefab` 已于 2026-12-26 删除（O-L3 已关闭） |
 | L2 | **候选数 N = 2**（主计划 O1 落定：`selectionCandidateCount` 默认 2，保持可配） |
 | L3 | 布局数值 = **场景 mockup 实测**（本次编辑器量测，非估算）；mockup 实例（场景根 `OpponentSelectPanel v2` / `OpponentSelectPanel v2 (1)`）实施 S2 前保留不动 |
 | L4 | 面板内部布局由 demo v4（卡左 / 名牌按钮右列）改为 v2（**名牌+按钮上排、3 卡下排**）——用户 mockup 裁定 |
@@ -58,7 +58,7 @@
 
 - O-L1 morph 飞行名牌字号/缩放衔接（§4）。
 - O-L2 N=1/N>2 布局策略（先按 N=1 居中、上限 2）。
-- O-L3 v1 prefab 文件与场景 v1 实例清理时机（SL2 一并问）。
+- ~~O-L3 v1 prefab 文件与场景 v1 实例清理时机（SL2 一并问）~~ RESOLVED 2026-12-26：用户确认删除，v1 `OpponentSelectPanel.prefab`（+.meta）已删除；删除前核实场景本就无 v1 实例、全库 GUID 引用为 0。
 - O-L4 入场动画具体参数（fade/slide 距离/时长——承 v4 的 18px slide、60ms stagger 折算 wu 后实调）。
 
 ## 7. 补充裁定（2026-10-10 第二轮对话，细节落主计划 §4.3/§4.4）
