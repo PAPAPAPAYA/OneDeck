@@ -583,20 +583,27 @@ public class MetaClaimGatingTests
 		p.AddMetaTier("dir");
 		Assert.AreEqual(0.5f, MetaRollService.DirectedP(p, assetCfg), 0.0001f);
 
-		// Section 3.2 row-level Directed probability with Gold live (q=0.13), no Meta pool in snapshot, width 3:
-		// 1 - F(3) with F(k) = q*(1-p)^(k-1) + (1-q)*(1-p)*F(k-1) -> 60.68% / 73.48% / 83.23%.
+		// Row-level P(>=1 Directed) with Gold live and no Meta pool in the snapshot:
+		// G(k) = q*H(k-1) + (1-q)*(1-p)*G(k-1), H(k) = (1-p)^k -> P = 1 - G(width).
 		var snap = MetaActiveSnapshot.Capture(new List<string> { MetaFixedUnlockCatalog.GoldPackId, MetaFixedUnlockCatalog.DirectedPackId });
 		Assert.AreEqual(3, MetaRollService.RowWidth(snap, assetCfg));
 		Assert.IsFalse(MetaRollService.MetaPoolOpen(snap, assetCfg));
 
-		double[] minShare = { 0.55, 0.68, 0.77 };
-		double[] maxShare = { 0.67, 0.79, 0.89 };
-		double[] expectedShare = { 0.6068, 0.7348, 0.8323 };
 		for (int tier = 0; tier < 3; tier++)
 		{
 			var distProgress = new MetaProgress();
 			for (int k = 0; k < tier; k++) distProgress.AddMetaTier("dir");
 			Assert.IsTrue(MetaRollService.GoldLive(snap, distProgress, _pool, assetCfg), "tier " + tier + " pool must have live Gold to match §3.2 math");
+
+			double pDir = MetaRollService.DirectedP(distProgress, assetCfg);
+			double q = assetCfg.goldChance;
+			double goldLiveNoDir = 1.0, goldUsedNoDir = 1.0;
+			for (int k = 0; k < MetaRollService.RowWidth(snap, assetCfg); k++)
+			{
+				goldLiveNoDir = q * goldUsedNoDir + (1.0 - q) * (1.0 - pDir) * goldLiveNoDir;
+				goldUsedNoDir *= 1.0 - pDir;
+			}
+			double expected = 1.0 - goldLiveNoDir;
 
 			var rng = new System.Random(1000 + tier);
 			int rowsWithDirected = 0;
@@ -613,9 +620,30 @@ public class MetaClaimGatingTests
 				}
 			}
 			double share = rowsWithDirected / 4000.0;
-			Assert.GreaterOrEqual(share, minShare[tier], "dir tier " + tier + " share=" + share.ToString("0.000") + " expected near " + expectedShare[tier]);
-			Assert.LessOrEqual(share, maxShare[tier], "dir tier " + tier + " share=" + share.ToString("0.000") + " expected near " + expectedShare[tier]);
+			Assert.AreEqual(expected, share, 0.03, "dir tier " + tier + " share=" + share.ToString("0.000") + " expected near " + expected);
 		}
+	}
+
+	[Test]
+	public void RareThrottleConfig_AssetAndDefaults_Are09_02_02()
+	{
+		var defaults = ScriptableObject.CreateInstance<MetaConfigSO>();
+		try
+		{
+			Assert.AreEqual(0.09f, defaults.goldChance);
+			Assert.AreEqual(0.2f, defaults.directedRareWeight);
+			Assert.AreEqual(0.2f, defaults.rareFillWeight);
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(defaults);
+		}
+
+		MetaConfigSO assetCfg = AssetDatabase.LoadAssetAtPath<MetaConfigSO>(ConfigAssetPath);
+		Assert.IsNotNull(assetCfg, "MetaConfig.asset must exist at " + ConfigAssetPath);
+		Assert.AreEqual(0.09f, assetCfg.goldChance);
+		Assert.AreEqual(0.2f, assetCfg.directedRareWeight);
+		Assert.AreEqual(0.2f, assetCfg.rareFillWeight);
 	}
 
 	[Test]

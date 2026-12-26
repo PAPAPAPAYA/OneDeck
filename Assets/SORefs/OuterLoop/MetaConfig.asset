@@ -21,7 +21,7 @@ MonoBehaviour:
   rowWidth: 3
   rowWidthWide: 4
   wideRowFromGame: 8
-  goldChance: 0.13
+  goldChance: 0.09
   goldFromGame: 2
   directedChance: 0.3
   directedPerTier: 0.1
@@ -29,6 +29,8 @@ MonoBehaviour:
   metaPoolFromGame: 10
   metaChancePerSlot: 0.1
   metaCardsPerPack: 2
+  directedRareWeight: 0.2
+  rareFillWeight: 0.2
   packSizeEarly: 2
   packSizeLate: 3
   earlyPickCount: 5

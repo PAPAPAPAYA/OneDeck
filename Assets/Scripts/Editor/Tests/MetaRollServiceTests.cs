@@ -132,15 +132,19 @@ public class MetaRollServiceTests
 			MetaFixedUnlockCatalog.DirectedPackId,
 			MetaFixedUnlockCatalog.GoldPackId
 		});
-		double[] expectedDirected = { 0.266, 0.354, 0.443 };
-		double[] expectedMixed = { 0.620, 0.532, 0.443 };
+		double r = 1.0 - cfg.goldChance;
+		double r3 = r * r * r;
+		double expectedGold = (1.0 - r3) / 3.0;
 		double previous = 0.0;
 		for (int tier = 0; tier < 3; tier++)
 		{
+			double pDir = MetaRollService.DirectedP(p, cfg);
+			double expectedDirectedShare = pDir * (2.0 + r3) / 3.0;
+			double expectedMixedShare = 1.0 - expectedGold - expectedDirectedShare;
 			var shares = RowKindShares(p, pool, active, cfg, 4000);
-			Assert.AreEqual(expectedDirected[tier], shares[0], 0.03, "tier " + tier + " directed share");
-			Assert.AreEqual(0.114, shares[1], 0.03, "gold keeps its one-per-row share");
-			Assert.AreEqual(expectedMixed[tier], shares[2], 0.03, "mixed is the remainder");
+			Assert.AreEqual(expectedDirectedShare, shares[0], 0.03, "tier " + tier + " directed share");
+			Assert.AreEqual(expectedGold, shares[1], 0.03, "gold keeps its one-per-row share");
+			Assert.AreEqual(expectedMixedShare, shares[2], 0.03, "mixed is the remainder");
 			Assert.Greater(shares[0], previous + 0.05, "every directed upgrade must raise the real directed share");
 			previous = shares[0];
 			p.AddMetaTier("dir");
@@ -322,6 +326,117 @@ public class MetaRollServiceTests
 			new MetaOffer { Kind = MetaOfferKind.Directed, DirectedKind = MetaRollService.KindGrave },
 			p, pool, 1, rng, null, cfg);
 		Assert.AreEqual("GR_U", picked[0], "the directed slot comes from the kind's own pool");
+	}
+
+	[Test]
+	public void DirectedRareWeight_WeightsOnlyTheKindSlot_AndZeroKeepsUncommons()
+	{
+		cfg.directedRareWeight = 0f;
+		cfg.rareFillWeight = 0f;
+		var offer = new MetaOffer { Kind = MetaOfferKind.Directed, DirectedKind = MetaRollService.KindReviveAwaken };
+		for (int seed = 1; seed <= 100; seed++)
+		{
+			var picked = MetaRollService.Materialize(offer, p, pool, 6, new System.Random(seed), null, cfg);
+			Assert.AreEqual(3, picked.Count);
+			Assert.AreEqual("RA_U", picked[0], "w_dir=0 must take the kind's U over its R");
+			foreach (string id in picked)
+				Assert.AreEqual(EnumStorage.Rarity.Uncommon, pool.Find(c => c.TypeID == id).Rarity,
+					"w_fill=0 with plenty of U left must keep fill slots on U");
+		}
+
+		cfg.directedRareWeight = 1f;
+		int rareFirst = 0;
+		for (int seed = 1; seed <= 200; seed++)
+		{
+			var picked = MetaRollService.Materialize(offer, p, pool, 1, new System.Random(seed), null, cfg);
+			if (picked[0] == "RA_R") rareFirst++;
+		}
+		Assert.Greater(rareFirst, 60, "w_dir=1 control must still draw the kind's Rare");
+		Assert.Less(rareFirst, 140, "w_dir=1 control must stay near a fair 1-in-2 draw");
+	}
+
+	[Test]
+	public void DirectedRareWeight_Zero_FallsBackToKindRare_WhenKindHasNoUncommonLeft()
+	{
+		cfg.directedRareWeight = 0f;
+		cfg.rareFillWeight = 0f;
+		p.owned.Add("RA_U");
+		var offer = new MetaOffer { Kind = MetaOfferKind.Directed, DirectedKind = MetaRollService.KindReviveAwaken };
+		for (int seed = 1; seed <= 100; seed++)
+		{
+			var picked = MetaRollService.Materialize(offer, p, pool, 6, new System.Random(seed), null, cfg);
+			Assert.AreEqual(3, picked.Count, "an all-Rare kind still fills the pack");
+			Assert.AreEqual("RA_R", picked[0], "0U kind slot falls back to its Rare rather than going out-of-kind");
+			Assert.AreEqual(EnumStorage.Rarity.Uncommon, pool.Find(c => c.TypeID == picked[1]).Rarity);
+			Assert.AreEqual(EnumStorage.Rarity.Uncommon, pool.Find(c => c.TypeID == picked[2]).Rarity);
+		}
+	}
+
+	[Test]
+	public void RareFillWeight_AppliesToGlobalFill_AndFallsBackWhenOnlyRaresRemain()
+	{
+		cfg.rareFillWeight = 0f;
+		var mixed = new MetaOffer { Kind = MetaOfferKind.Mixed };
+		for (int seed = 1; seed <= 100; seed++)
+		{
+			var picked = MetaRollService.Materialize(mixed, p, pool, 1, new System.Random(seed), null, cfg);
+			Assert.AreEqual(2, picked.Count);
+			foreach (string id in picked)
+				Assert.AreEqual(EnumStorage.Rarity.Uncommon, pool.Find(c => c.TypeID == id).Rarity);
+		}
+
+		foreach (var c in pool)
+			if (c.Rarity == EnumStorage.Rarity.Uncommon) p.owned.Add(c.TypeID);
+		for (int seed = 1; seed <= 50; seed++)
+		{
+			var picked = MetaRollService.Materialize(mixed, p, pool, 1, new System.Random(seed), null, cfg);
+			Assert.AreEqual(2, picked.Count);
+			foreach (string id in picked)
+				Assert.AreEqual(EnumStorage.Rarity.Rare, pool.Find(c => c.TypeID == id).Rarity,
+					"when only Rares remain, packs still fill their size");
+		}
+	}
+
+	[Test]
+	public void GoldPack_RareFillWeight_DoesNotBreakTheGuaranteedRareSlot()
+	{
+		cfg.rareFillWeight = 0f;
+		var gold = new MetaOffer { Kind = MetaOfferKind.Gold };
+		for (int seed = 1; seed <= 100; seed++)
+		{
+			var picked = MetaRollService.Materialize(gold, p, pool, 6, new System.Random(seed), null, cfg);
+			Assert.AreEqual(3, picked.Count);
+			Assert.AreEqual(EnumStorage.Rarity.Rare, pool.Find(c => c.TypeID == picked[0]).Rarity, "✦✦✦ Rare contract");
+			Assert.AreEqual(EnumStorage.Rarity.Uncommon, pool.Find(c => c.TypeID == picked[1]).Rarity);
+			Assert.AreEqual(EnumStorage.Rarity.Uncommon, pool.Find(c => c.TypeID == picked[2]).Rarity);
+		}
+	}
+
+	[Test]
+	public void RareWeights_HitExpectedStatisticalShares_OnUniformSyntheticPool()
+	{
+		var bigPool = new List<MetaCardRef>();
+		for (int i = 0; i < 20; i++) bigPool.Add(Card("SU" + i, EnumStorage.Rarity.Uncommon, EnumStorage.Tag.Curse));
+		for (int i = 0; i < 10; i++) bigPool.Add(Card("SR" + i, EnumStorage.Rarity.Rare, EnumStorage.Tag.Curse));
+		var prog = new MetaProgress();
+		cfg.directedRareWeight = 0.2f;
+		cfg.rareFillWeight = 0.2f;
+
+		var dir = new MetaOffer { Kind = MetaOfferKind.Directed, DirectedKind = MetaRollService.KindCurse };
+		var mixed = new MetaOffer { Kind = MetaOfferKind.Mixed };
+		var rng = new System.Random(4242);
+		int dirFirstRare = 0, fillRare = 0, trials = 5000;
+		for (int t = 0; t < trials; t++)
+		{
+			var dp = MetaRollService.Materialize(dir, prog, bigPool, 6, rng, null, cfg);
+			if (bigPool.Find(c => c.TypeID == dp[0]).Rarity == EnumStorage.Rarity.Rare) dirFirstRare++;
+			var mp = MetaRollService.Materialize(mixed, prog, bigPool, 6, rng, null, cfg);
+			if (bigPool.Find(c => c.TypeID == mp[0]).Rarity == EnumStorage.Rarity.Rare) fillRare++;
+		}
+		// 20 U at weight 1 (=20) vs 10 R at weight 0.2 (=2): Rare mass = 2 / 22.
+		double expected = 2.0 / 22.0;
+		Assert.AreEqual(expected, dirFirstRare / (double)trials, 0.02, "kind slot Rare share under w_dir=0.2");
+		Assert.AreEqual(expected, fillRare / (double)trials, 0.02, "fill slot Rare share under w_fill=0.2");
 	}
 
 	[Test]

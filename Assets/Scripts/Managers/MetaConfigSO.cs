@@ -32,7 +32,7 @@ namespace DefaultNamespace.Managers
 		public int rowWidthWide = 4;
 		[Tooltip("Reference metadata only (catalog alignment test); runtime row width reads obtained fixed_g8_row_width (plan-ftue-unlock-pacing-2026-12-22 §2.2).")]
 		public int wideRowFromGame = 8;
-		[Range(0f, 1f)] public float goldChance = 0.13f;
+		[Range(0f, 1f)] public float goldChance = 0.09f;
 		[Tooltip("Reference metadata only (catalog alignment test); runtime gold packs read obtained fixed_g2_gold_pack (plan-ftue-unlock-pacing-2026-12-22 §2.2).")]
 		public int goldFromGame = 2;
 		[Tooltip("Reference metadata only (catalog alignment test); runtime directed packs read obtained fixed_g1_directed_packs (plan-ftue-unlock-pacing-2026-12-22 §2.2).")]
@@ -46,6 +46,12 @@ namespace DefaultNamespace.Managers
 		[Header("Meta supply (economy doc 8)")]
 		[Range(0f, 1f)] public float metaChancePerSlot = 0.10f;
 		public int metaCardsPerPack = 2;
+
+		[Header("Pack rarity weights (U = 1)")]
+		[Tooltip("Rare weight vs U=1 on a Directed pack's kind slot only. Gold's guaranteed Rare slot is unaffected.")]
+		[Range(0f, 1f)] public float directedRareWeight = 0.2f;
+		[Tooltip("Rare weight vs U=1 on global fill slots of every card pack. Zero falls back to remaining cards when no U is drawable.")]
+		[Range(0f, 1f)] public float rareFillWeight = 0.2f;
 
 		[Header("Roster per-tier amounts (read by MetaBonuses + the 升级 pack face copy)")]
 		public int hpPerTier = 2;

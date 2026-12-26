@@ -34,6 +34,14 @@
 > (e) each settlement PRESENTS at most 3 due fixed tiles (`MetaConfigSO.fixedUnlockOfferCap`, default 3,
 > <= 0 = unlimited); unpresented rungs stay un-obtained so they lead the next settlement's due batch with
 > no deferral ledger (the headless autoClaim bypass stays uncapped).
+> **2026-12-26 Rare-throttle amendment (Route 1, IMPLEMENTED 2026-12-26)**: `goldChance` q .13 -> **.09**,
+> plus two live global rarity weights in `MetaConfigSO` / `MetaConfig.asset`: `directedRareWeight`
+> (**w_dir = .2**) on a Directed pack's kind slot ONLY and `rareFillWeight` (**w_fill = .2**) on global
+> fill slots of every card pack (U weight = 1). Gold's guaranteed Rare slot stays uniform over unowned
+> Rares (✦✦✦ contract intact); `AvailableKinds` is NOT U-gated. Supersedes q=.13 and "uniform mixed /
+> natural rarity" lines below (§4 rule 1, §4 rule 6, §5, §6.1). Route 2/3 (`AvailableKinds` U-gate) were
+> NOT adopted. Simulator: `python tools/meta_pack_sim.py` reads the live `MetaConfig.asset` values by
+> default (`--w-fill 1.0` / `--w-dir` or kwargs reproduce the old uniform baseline).
 > **OPEN supply gate**: live prod ghosts all have uploader_mmr 1048-1106, giving 43-60% Elo expected win
 > rate at -512 - the 95% target is NOT proven and must NOT be claimed until pool supply or telemetry
 > proves it. Plan: `plans/plan-ftue-unlock-pacing-2026-12-22.md`.
@@ -128,8 +136,12 @@ a `待激活` hint while the target count is below the threshold.
 
 Rules and corollaries:
 
-1. **Mixed slots draw uniformly, unweighted** (no-repeat makes this "every unowned card equally
-   likely"). Rarity enters the outer loop ONLY through the gold pack (5).
+1. **Mixed fill slots are global across all kinds and weighted by `rareFillWeight`** (w_fill = .2,
+   U = 1; amended 2026-12-26 Route 1 from uniform) — no-repeat, no lane lock. Rarity enters through
+   the gold pack (5) plus the two global Rare weights (`rareFillWeight` on fill, `directedRareWeight`
+   on a Directed pack's kind slot). If no U is drawable in a slot's candidate set (e.g. an all-Rare
+   kind pool, or only Rares left globally), the draw falls back to the remaining cards so packs never
+   starve or shrink.
 2. **Pure-mixed packs never leave the row.** Any offer that is not directed/gold/meta is pure-mixed.
    **The row is never empty while the pool holds cards.**
 3. **Exhausted kind -> never rolled.** A directed slot that cannot be filled becomes pure-mixed.
@@ -141,18 +153,26 @@ Rules and corollaries:
 6. **Grammar**: every pick rolls a fresh row of **K=3 offers, K=4 from G8** (2026-12-13). Each offer is
    a gold pack with probability q, else a directed pack with probability p, else a pure-mixed pack; a
    directed offer rolls its kind uniformly among the 10 kinds that still hold unowned cards, at most
-   one pack of a kind per row (gold included). **p = 0.75 from G1** (no pure-mixed-only lead-in);
-   **q = 0.13 from G2** (SETTLED 2026-12-13; knob). There is no standing pack. The pack shows its
+   one pack of a kind per row (gold included). **p = 0.30 from G1** (dir tier 0/1/2 = .30/.40/.50, cap
+   .50 — 2026-12-22 ruling; no pure-mixed-only lead-in); **q = 0.09 from G2** (2026-12-26 Route 1
+   amendment; was .13). There is no standing pack. The pack shows its
    kind; the player picks a lane by picking the pack - no lane switching.
    **Conditional p (2026-12-20)**: gold is rolled first (at most once per row while live); a non-gold
    offer is directed with probability p of the remaining mass, else pure-mixed. So P(directed) = p
    when gold is not live (before G2, or all Rares owned) and (1 - q) * p while gold is live
-   (tier 0/1/2: .6525 / .76125 / .87); once the row's gold is used, the remaining slots roll
+   (per-offer marginal (1 - q) * p at tier 0/1/2 = .273 / .364 / .455; row-level P(>=1 Directed) over
+   K=3 slots follows G(k) = q*(1-p)^(k-1) + (1-q)*(1-p)*G(k-1) -> 62.1% / 74.9% / 84.4% at q=.09); once
+   the row's gold is used, the remaining slots roll
    directed with probability p again. `MetaRollService.RollRow` implements this conditional reading
    (the earlier `min(p, 1 - q)` band collapsed the last two tiers and let gold's band leak into
    directed after gold was used).
-7. **p is GLOBAL**: the directed upgrade (8) raises it by +0.125 per purchase, capped at 1.0. Per-pack
+7. **p is GLOBAL**: the directed upgrade (8) raises it by +0.10 per purchase, capped at 0.50. Per-pack
    and random-target upgrades were considered and dropped. **q is a global rate knob**, not purchasable.
+   **`w_dir` / `w_fill` (2026-12-26 Route 1)**: also global knobs (`directedRareWeight` = .2 on the
+   Directed kind slot only; `rareFillWeight` = .2 on global fill slots; Gold Rare slot ignores both).
+   Because only the single kind slot reads `w_dir`, `w_dir` does NOT lock a pack's kind-card count, and
+   once a kind has 0 unowned U left its kind slot is Rare for ANY `w_dir` (weights cancel over an
+   all-Rare pool — the 0U-kind late-game Rare acceleration is intrinsic, not a weight failure).
 8. Measured consequence: with 10 kinds a big lane's own pack supplies only ~31% of its cards (mixed
    slots ~55%, other directed packs ~14%). The directed slot accelerates; the mixed slots feed.
    (Measured before the 2026-12-20 conditional-p change; not re-measured since.)
@@ -163,15 +183,16 @@ The 2026-11-29 pack-tier system (gold/blue roll on every directed pack, knobs g 
 gold is a standalone pack KIND.
 
 - **Contents**: normal capacity (2 cards for picks 1-5, then 3); its DIRECTED SLOT is guaranteed one
-  Rare, drawn uniformly from all unowned Rares (wildcard, not lane-bound); the rest draw mixed.
+  Rare, drawn uniformly from all unowned Rares (wildcard, not lane-bound, ignores both Rare weights);
+  the rest draw global fill weighted by `rareFillWeight` (w_fill = .2, U = 1).
   The ✦✦✦ mark is the contract: the pack must contain a Rare.
 - **Lifecycle**: live from **G2** (6.1); retires permanently once all 25 Rares are owned. At most one
   gold pack per offer row.
 - **Semantics split**: gold = rarity accelerator (fast, wildcard); directed = lane progress (targeted,
-  natural rarity); pure-mixed = filler.
-- **Single knob**: the per-offer appearance probability **q = 0.13** (SETTLED 2026-12-13; was proposed
-  0.10-0.15). q ~= 0.13 reproduces the old g x p_gold front-load (~11 career Rares ahead of the natural
-  stream). q is global and NOT purchasable - the meta upgrade raises p, not q (4.7).
+  kind-slot Rare weight `w_dir` = .2); pure-mixed = filler (`w_fill` = .2).
+- **Rate knob**: the per-offer appearance probability **q = 0.09** (2026-12-26 Route 1 amendment;
+  SETTLED .13 on 2026-12-13 superseded). q is global and NOT purchasable - the meta upgrade raises p,
+  not q (4.7). Rarity inside packs is throttled by `w_dir` / `w_fill` (both .2), not by gating kinds.
 - **Presentation**: the slot button reads **✦✦✦** (SETTLED 2026-12-13; the mark IS the contract); plain
   directed packs carry their kind name, pure-mixed packs are unmarked, the meta pack reads 升级.
   Colors from `GameColorPalette` (ColorSO single source); the star glyph only from
@@ -187,13 +208,13 @@ count whatever their results.
 | Games | Unlock |
 |---|---|
 | G1 | **Directed packs go live**: 10 kinds at p = 0.75 - the first settle already offers them |
-| G2 | **Gold pack goes live** at q = 0.13 (SETTLED 2026-12-13; knob) |
+| G2 | **Gold pack goes live** at q = 0.09 (2026-12-26 Route 1 amendment; was .13) |
 | G4 | 3rd deck slot + deck-size ceiling 11 + upgrade slot 3 + run shape **7 battles / target 4** |
 | G6 | Deck-size ceiling 12 (upgrade slots at the same rung) |
 | G8 | 4th deck slot + upgrade slot 4 + **offer row K 3 -> 4** + run shape **10 battles / target 6** |
 | G10 | Deck-size ceiling 13 (upgrade slots at the same rung) |
 | G20 | Deck-size ceiling 14 (upgrade slots at the same rung) - last rung |
-| ~G28 | **Graduation** (state, not an unlock; median of 15.1 - baseline open) |
+| ~G33 (all U ~G29) | **Graduation** (state, not an unlock; Route 1 sim median at q=.09 / w=.2, N=3000, policy `gold_dir_mixed`, win_mode `curve` - the ~G28 target is superseded) |
 
 Every rung above (except graduation) is announced by a fixed unlock TILE: 13 cards in
 `MetaFixedUnlockCatalog` ride the run-end's first pack reveal (right end of the spread) or a
@@ -515,6 +536,28 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 - Full tables: `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (verbatim history).
 
 ## Appendix C - Decision log (newest first)
+
+**2026-12-26 (Rare throttling Route 1 - user ruling, implemented)**
+- Problem confirmed by measurement: under pure card-pool randomness Rare arrival is driven by 25 R vs
+  56 U share plus `p`/`q` acceleration, so Rares outpace U and finish before U (all-R graduations land
+  ~5-6 games earlier than all-U at q=.13 / uniform fill). User accepted that players may still have
+  uncollected Rares left after finishing all U cards ("u卡收集齐后还剩金卡").
+- Ruling: Route 1 only — `goldChance` .13 -> **.09**, new `MetaConfigSO.directedRareWeight` (**w_dir**
+  = **.2**) on the Directed kind slot only, and `MetaConfigSO.rareFillWeight` (**w_fill**) = **.2** on
+  global fill slots (U = 1). Rejected Route 2/3 (U-gating `AvailableKinds`, which made graduation
+  contingent on a U-gate trigger and did not beat the 0U-kind dynamics cleanly).
+- Kept contracts: Gold guaranteed Rare slot stays uniform Rare (✦✦✦); global fill stays un-laned;
+  `AvailableKinds` NOT U-gated; fallback when a slot's candidates are all Rare (0U kind) is uniform
+  Rare (never out-of-kind, never smaller pack).
+- Design doc updated: top amendment block, §4 rules 1/6/7, §5 contents/rate knob, §6.1 G2 row.
+  `tools/meta_pack_sim.py` updated with `directed_rare_weight` and live `rareFillWeight` defaults.
+- Measured after Route 1 (`tools/meta_pack_sim.py`, policy `gold_dir_mixed`, win_mode `curve`, N=3000):
+  U56 median **29** (p10-p90 26-32), R25 median **33** (p10-p90 30-36, <=G20 0.0%), All-81 median **33**
+  (p10-p90 30-36); at U completion **95.2%** of careers still have uncollected Rares (mean **4.96** R left,
+  matching "U 集齐后还剩金卡") and P(R finished strictly before U) = **0.2%**. Initial Mixed pack E[#R]
+  drops from 0.627 -> 0.164 (size 2) and 0.931 -> 0.258 (size 3) vs uniform `w=1` fill. Verified in Unity
+  EditMode: 74/74 tests across MetaRollService / MetaClaimGating / MetaSettle* / UtilityAvailability /
+  MetaFixedUnlockCatalog pass.
 
 **2026-12-26 (fixed-unlock per-settlement presentation cap - user ruling, implemented)**
 - A settlement offers at most `MetaConfigSO.fixedUnlockOfferCap` due fixed-unlock tiles (`BeginSession`

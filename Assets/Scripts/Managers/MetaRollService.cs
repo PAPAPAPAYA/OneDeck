@@ -294,6 +294,7 @@ namespace DefaultNamespace.Managers
 		/// Pack contents, materialized at CLAIM time against the then-current unowned set (4.4).
 		/// claimedThisRunEnd excludes cards already taken by earlier picks of the same run-end.
 		/// Meta offers return their roster ids and claim nothing from the pool.
+		/// The kind slot weights Rares by cfg.directedRareWeight and fill slots by cfg.rareFillWeight (U = 1).
 		/// </summary>
 		public static List<string> Materialize(MetaOffer offer, MetaProgress progress, List<MetaCardRef> pool,
 			int pickIndex, System.Random rng, HashSet<string> claimedThisRunEnd, MetaConfigSO cfg)
@@ -347,16 +348,16 @@ namespace DefaultNamespace.Managers
 						if (KindMatches(offer.DirectedKind, available[i])) kindPool.Add(available[i]);
 					if (kindPool.Count > 0)
 					{
-						var pick = kindPool[rng.Next(kindPool.Count)];
+						var pick = PickWeighted(kindPool, cfg.directedRareWeight, rng);
 						picked.Add(pick.TypeID);
 						available.Remove(pick);
 					}
 				}
 
-				// Fill the remaining slots from ALL reward candidates (uniform), never repeating inside the pack.
+				// Fill stays global across ALL reward candidates (rarity-weighted), never repeating inside the pack.
 				while (picked.Count < size && available.Count > 0)
 				{
-					var pick = available[rng.Next(available.Count)];
+					var pick = PickWeighted(available, cfg.rareFillWeight, rng);
 					picked.Add(pick.TypeID);
 					available.Remove(pick);
 				}
@@ -374,6 +375,29 @@ namespace DefaultNamespace.Managers
 				if (rejected.Count == 0) return picked;
 				for (int i = 0; i < rejected.Count; i++) candidatePool.Remove(rejected[i]);
 			}
+		}
+
+		// Weighted draw over non-negative rarity weights (U = 1). A zero total falls back to uniform
+		// so all-Rare kind/pool leftovers still fill every pack slot instead of starving the offer.
+		private static MetaCardRef PickWeighted(List<MetaCardRef> candidates, float rareWeight, System.Random rng)
+		{
+			float wRare = Mathf.Max(0f, rareWeight);
+			float total = 0f;
+			for (int i = 0; i < candidates.Count; i++)
+				total += candidates[i].Rarity == EnumStorage.Rarity.Rare ? wRare : 1f;
+
+			if (total <= 0f)
+				return candidates[rng.Next(candidates.Count)];
+
+			double r = rng.NextDouble() * total;
+			for (int i = 0; i < candidates.Count; i++)
+			{
+				float w = candidates[i].Rarity == EnumStorage.Rarity.Rare ? wRare : 1f;
+				if (w <= 0f) continue;
+				r -= w;
+				if (r <= 0.0) return candidates[i];
+			}
+			return candidates[candidates.Count - 1];
 		}
 
 		private static MetaCardRef Find(List<MetaCardRef> pool, string typeID)
