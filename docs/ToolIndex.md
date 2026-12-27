@@ -7,13 +7,13 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 
 | Status | Count |
 | --- | --- |
-| `active` | 28 |
+| `active` | 33 |
 | `reference` | 24 |
 | `deprecated` | 17 |
 | `archived` | 46 |
 | `unindexed` (pending triage) | 0 |
-| **Indexed total** | **115** |
-| **All tracked scripts** | **115** |
+| **Indexed total** | **120** |
+| **All tracked scripts** | **120** |
 
 ## Maintenance Rules
 
@@ -34,6 +34,11 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 | [tools/check_consistency.py](../tools/check_consistency.py) | AGENTS.md; docs/ConsistencyTool.md |  |
 | [tools/dsh-claim-broker/index.js](../tools/dsh-claim-broker/index.js) | AGENTS.md; docs/ClaimBroker.md | Host-only claim broker plugin entry point (onedeck-dsh-claim-broker bundle). |
 | [tools/dsh-claim-broker/lib/broker.js](../tools/dsh-claim-broker/lib/broker.js) | docs/ClaimBroker.md; tools/dsh-claim-broker/package.json | Core claim state machine, path overlap normalization, FIFO queueing and park/offer logic. |
+| [tools/dsh-preflight-guard/index.js](../tools/dsh-preflight-guard/index.js) | tools/dsh-preflight-guard/tests/preflight.test.js; docs/EvidenceFirst.md | Host-only preflight guard plugin entry point (onedeck-dsh-preflight-guard bundle). |
+| [tools/dsh-preflight-guard/lib/paths.js](../tools/dsh-preflight-guard/lib/paths.js) | tools/dsh-preflight-guard/tests/preflight.test.js | Workspace root resolution and bounded fuzzy path suggestions for preflight guard. |
+| [tools/dsh-preflight-guard/lib/powershell.js](../tools/dsh-preflight-guard/lib/powershell.js) | tools/dsh-preflight-guard/tests/preflight.test.js | PowerShell-aware lexical masker shared by preflight guard rules. |
+| [tools/dsh-preflight-guard/lib/rules.js](../tools/dsh-preflight-guard/lib/rules.js) | tools/dsh-preflight-guard/tests/preflight.test.js | Preflight rule engine for compress, pwsh, Unity, MCP hygiene, path hints and Unity API preflight. |
+| [tools/dsh-preflight-guard/tests/preflight.test.js](../tools/dsh-preflight-guard/tests/preflight.test.js) | tools/dsh-preflight-guard/lib/rules.js; docs/EvidenceFirst.md | Preflight guard unit tests: node --test tools/dsh-preflight-guard/tests/preflight.test.js |
 | [tools/identity_swap.bat](../tools/identity_swap.bat) | plans/plan-username-registration-panel-2026-09-04.md | Operator utility to swap async-PvP player_identity.json between named slots (save/use/list/show); supports IDENTITY_SWAP_DATADIR override. |
 | [tools/meta_pack_sim.py](../tools/meta_pack_sim.py) | docs/OuterLoop_Design_Of_Record.md | Live-pool outer-loop pack and career simulator for current MetaRollService/MetaSettleService economy; successor to archived outer_loop_sim.py. |
 | [tools/outputs/_result_stats_replay.py](../tools/outputs/_result_stats_replay.py) | docs/Sim4_Approximation_Ledger.md; plans/plan-sim4-engine-parity-backlog-2026-12-08.md |  |

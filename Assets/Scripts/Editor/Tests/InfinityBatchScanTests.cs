@@ -169,6 +169,127 @@ public class InfinityBatchScanTests
 	}
 
 	[Test]
+	public void BoundedDetectionOptions_ClampDisabledOrHugeCaps_WithoutMutatingCallerOptions()
+	{
+		var source = new RunBudgetSim.Options
+		{
+			GuardTotal = 0, // 0 disables the L0 total reveal cap — must never pass through to a batch scan
+			GuardPerRound = 0,
+			GuardRounds = 5000,
+			MaxIterations = 0,
+			EnableOvertimeFatigue = true,
+		};
+		var warnings = new List<string>();
+		RunBudgetSim.Options bounded = InfinityBatchScan.BuildBoundedDetectionOptions(source, warnings);
+
+		Assert.AreEqual(InfinityBatchScan.ScanGuardTotal, bounded.GuardTotal, "GuardTotal=0 (L0 off) must be clamped, not bypassed");
+		Assert.AreEqual(InfinityBatchScan.ScanGuardTotal, bounded.GuardPerRound);
+		Assert.AreEqual(InfinityBatchScan.ScanGuardRounds, bounded.GuardRounds);
+		Assert.AreEqual(InfinityBatchScan.ScanMaxIterations, bounded.MaxIterations);
+		Assert.IsFalse(bounded.EnableOvertimeFatigue, "scan loop detection always judges without the fatigue clock");
+		Assert.IsTrue(warnings.Exists(w => w.Contains("EnableOvertimeFatigue")));
+
+		Assert.AreEqual(0, source.GuardTotal, "caller Options must never be mutated in place");
+		Assert.IsTrue(source.EnableOvertimeFatigue);
+
+		var huge = new RunBudgetSim.Options { GuardTotal = 50000, GuardPerRound = 9999 };
+		RunBudgetSim.Options clampedHuge = InfinityBatchScan.BuildBoundedDetectionOptions(huge);
+		Assert.AreEqual(InfinityBatchScan.ScanGuardTotal, clampedHuge.GuardTotal);
+		Assert.AreEqual(InfinityBatchScan.ScanGuardTotal, clampedHuge.GuardPerRound);
+		Assert.AreEqual(50000, huge.GuardTotal);
+	}
+
+	[Test]
+	public void Run_WithUnboundedCallerOptions_ClampsAndLeavesCallerOptionsUntouched()
+	{
+		InfinityBatchScan.Candidate candidate = CandidateFromSampleDeck("test infinite loop", deckId: 401, limit: 1);
+		var source = RunBudgetSim.Options.LoopDetection();
+		source.GuardTotal = 0;
+		source.MaxIterations = 20000;
+
+		InfinityBatchScan.ScanReport report = InfinityBatchScan.Run(
+			new List<InfinityBatchScan.Candidate> { candidate }, Seeds,
+			InfinityAttribution.DefaultDummySize, InfinityAttribution.DefaultDummyHp, source, false);
+
+		Assert.IsNotNull(report);
+		Assert.AreEqual(InfinityBatchScan.StatusClean, report.decks[0].status,
+			"clamped GuardTotal must still classify the lone hub copy as clean, not run forever");
+		Assert.AreEqual(0, source.GuardTotal, "caller options object must be untouched after Run");
+		Assert.AreEqual(20000, source.MaxIterations);
+	}
+
+	[Test]
+	public void Scan_SliceLimits_KeepUnsimulatedRowsPendingAndUnpostable()
+	{
+		InfinityBatchScan.Candidate first = CandidateFromSampleDeck("test infinite loop", deckId: 501, limit: 1, label: "first");
+		// Second candidate has different multiset so content dedup keeps both in the sim queue.
+		InfinityBatchScan.Candidate second = CandidateFromSampleDeck("test infinite loop", deckId: 502, label: "second");
+
+		var slice1Limits = new InfinityBatchScan.ScanLimits
+		{
+			StartIndex = 0,
+			MaxCandidates = 1,
+			WritePartialReport = false,
+			WriteReportOnComplete = false,
+		};
+		InfinityBatchScan.ScanReport slice1 = InfinityBatchScan.Run(
+			new List<InfinityBatchScan.Candidate> { first, second }, Seeds,
+			InfinityAttribution.DefaultDummySize, InfinityAttribution.DefaultDummyHp, null, false, false, slice1Limits);
+
+		Assert.AreEqual(1, slice1.scanned, "only the first sim candidate should run in slice 1");
+		Assert.IsTrue(slice1.partial);
+		Assert.IsFalse(slice1.cancelled, "a normal count slice finishes cleanly with pending tail, not user-cancelled");
+		Assert.AreEqual(InfinityBatchScan.StatusClean, slice1.decks[0].status);
+		Assert.AreEqual(InfinityBatchScan.StatusPending, slice1.decks[1].status, "unrun rows must stay explicitly pending, never clean");
+		Assert.IsFalse(InfinityBatchScan.IsProven(slice1.decks[1]), "a pending row can never be proven/posted");
+		StringAssert.Contains("pending", InfinityBatchScan.ToMarkdown(slice1) == null ? "" : JsonUtility.ToJson(slice1),
+			"pending status must round-trip through JsonUtility for partial reports");
+
+		var slice2Limits = new InfinityBatchScan.ScanLimits
+		{
+			StartIndex = 1,
+			MaxCandidates = 1,
+			WritePartialReport = false,
+			WriteReportOnComplete = false,
+		};
+		InfinityBatchScan.ScanReport slice2 = InfinityBatchScan.Run(
+			new List<InfinityBatchScan.Candidate> { first, second }, Seeds,
+			InfinityAttribution.DefaultDummySize, InfinityAttribution.DefaultDummyHp, null, false, false, slice2Limits);
+
+		Assert.AreEqual(1, slice2.scanned, "slice 2 simulates the second queue item by deduplicated queue index");
+		Assert.AreEqual(InfinityBatchScan.StatusPending, slice2.decks[0].status);
+		Assert.AreEqual(InfinityBatchScan.StatusInfinite, slice2.decks[1].status);
+		Assert.IsTrue(slice2.partial, "slice 2's standalone report still has an unsimulated pending row at decks[0]");
+	}
+
+	[Test]
+	public void InteractiveScan_NothingToSimulateOrCancelled_CompletesWithoutOrphanPump()
+	{
+		// All candidates already flagged -> sim work queue is empty -> StartInteractiveScan finishes
+		// synchronously and never registers an EditorApplication.update callback that outlives the test.
+		InfinityBatchScan.Candidate flagged = CandidateFromSampleDeck("test infinite loop", deckId: 601);
+		flagged.AlreadyFlagged = true;
+		var limits = new InfinityBatchScan.ScanLimits
+		{
+			WritePartialReport = false,
+			WriteReportOnComplete = false,
+		};
+		InfinityBatchScan.InteractiveScanSession session = InfinityBatchScan.StartInteractiveScan(
+			new List<InfinityBatchScan.Candidate> { flagged }, Seeds, null, false, limits);
+
+		Assert.IsNotNull(session);
+		Assert.IsFalse(session.Active);
+		Assert.AreEqual(0, session.CompletedSimCandidates);
+		Assert.AreEqual(1, session.Report.skippedFlagged);
+		Assert.IsFalse(session.Report.partial);
+		Assert.IsNull(InfinityBatchScan.ActiveSession, "completed synchronous session must not become ActiveSession");
+
+		// Play-mode refusal guard holds even when called through the pump API (outside Play mode it does not throw).
+		Assert.IsFalse(UnityEditor.EditorApplication.isPlaying);
+	}
+
+
+	[Test]
 	public void ContentKey_IsOrderIndependentButMultisetSensitive()
 	{
 		var a = new List<string> { "X", "Y", "X" };

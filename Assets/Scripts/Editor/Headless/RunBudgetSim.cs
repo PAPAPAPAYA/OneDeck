@@ -71,6 +71,30 @@ public static class RunBudgetSim
 			options.OvertimeRoundThreshold = 999;
 			return options;
 		}
+
+		/// <summary>
+		/// Copies every knob into a fresh Options so a scan can apply tighter cost bounds without
+		/// mutating an Options instance the caller may reuse for other runs (attribution reuses one
+		/// Options across multiple RunVsDummy calls).
+		/// </summary>
+		public Options Clone()
+		{
+			return new Options
+			{
+				MaxIterations = MaxIterations,
+				GuardPerRound = GuardPerRound,
+				GuardTotal = GuardTotal,
+				GuardRounds = GuardRounds,
+				OwnerHp = OwnerHp,
+				EnemyHp = EnemyHp,
+				EnableOvertimeFatigue = EnableOvertimeFatigue,
+				OvertimeRoundThreshold = OvertimeRoundThreshold,
+				FatigueRevealThreshold = FatigueRevealThreshold,
+				FatigueAmount = FatigueAmount,
+				RecordRevealTrace = RecordRevealTrace,
+				RevealTraceCap = RevealTraceCap,
+			};
+		}
 	}
 
 	/// <summary>Replays deckA versus deckB. deckA is the owner (player) side.</summary>

@@ -1,0 +1,7 @@
+{
+	"meta": {
+		"title": "OneDeck 工具调用预检守卫",
+		"description": "在工具执行前拦截必定失败的调用并给出正确写法（PowerShell 语法、compress 格式与长度上限、Unity 重启与批处理安全、禁止手写 MCP HTTP、临时文件位置、路径纠错提示、已核实的 Unity API 名称）。",
+		"detail": "docs/DETAIL.md"
+	}
+}

@@ -206,6 +206,51 @@ public class InfinityPipelineTests
 	}
 
 	[Test]
+	public void Minimize_MaxRuns_IsHardCapOnIndividualSimExecutions()
+	{
+		// Two seeds per predicate used to overshoot maxRuns mid-predicate (runs checked only between
+		// predicates). With maxRuns = 3 and 2 seeds, at most 3 individual RunVsDummy runs may execute.
+		var specimen = LoadSampleDeck("test infinite loop");
+		var result = ComboMinimizer.Minimize(specimen, Seeds, dummySize: 3, dummyHp: 100000000,
+			options: FastOptions(), maxRuns: 3);
+
+		Assert.LessOrEqual(result.RunsPerformed, 3, "maxRuns must bound individual sim runs, not multi-seed predicate calls");
+		Assert.Greater(result.RunsPerformed, 0, "a budget of 3 with 2 seeds should still run sims");
+		Assert.IsTrue(result.Truncated, "stopping on budget before finishing ddmin is a Truncated candidate");
+		Assert.AreEqual("maxRuns", result.TruncationReason);
+		Assert.IsFalse(result.IsOneMinimal, "an unproven minimum must never claim 1-minimality");
+
+		var zeroBudget = ComboMinimizer.Minimize(specimen, Seeds, dummySize: 3, dummyHp: 100000000,
+			options: FastOptions(), maxRuns: 0);
+		Assert.AreEqual(0, zeroBudget.RunsPerformed, "maxRuns = 0 must execute zero sims");
+		Assert.IsTrue(zeroBudget.Truncated);
+		Assert.AreEqual("maxRuns", zeroBudget.TruncationReason);
+	}
+
+	[Test]
+	public void Minimize_CancellationAndTimeBudget_StopBeforeSimAndNeverClaimMinimum()
+	{
+		var specimen = LoadSampleDeck("test infinite loop");
+
+		var cancelled = ComboMinimizer.Minimize(specimen, Seeds, dummySize: 3, dummyHp: 100000000,
+			options: FastOptions(), maxRuns: 120, shouldStop: () => true);
+		Assert.AreEqual(0, cancelled.RunsPerformed, "an already-cancelled minimizer must run zero sims");
+		Assert.IsTrue(cancelled.Truncated);
+		Assert.AreEqual("cancelled", cancelled.TruncationReason);
+		Assert.IsFalse(cancelled.IsOneMinimal);
+		Assert.IsFalse(cancelled.MultiSeedStable, "untested seeds must not be reported multi-seed stable");
+
+		// One microsecond expires before the first sim's budget check can pass.
+		var timeBounded = ComboMinimizer.Minimize(specimen, Seeds, dummySize: 3, dummyHp: 100000000,
+			options: FastOptions(), maxRuns: 120, maxSeconds: 0.000001);
+		Assert.IsTrue(timeBounded.Truncated);
+		Assert.AreEqual("timeBudget", timeBounded.TruncationReason);
+		Assert.IsFalse(timeBounded.IsOneMinimal);
+		Assert.LessOrEqual(timeBounded.RunsPerformed, Seeds.Length);
+	}
+
+
+	[Test]
 	public void Minimize_SingleCardLoop_IsOneMinimal()
 	{
 		// A one-card deck whose card carries R2 life: it bounces above the Start Card every lap,

@@ -15,6 +15,13 @@ public class MinimizeResult
 	public bool MultiSeedStable;
 
 	/// <summary>
+	/// Why the run budget stopped (maxRuns / timeBudget / cancelled); empty when Minimize finished
+	/// without hitting a budget. A Truncated result is a partial candidate and must never be
+	/// ingested as a proven minimum.
+	/// </summary>
+	public string TruncationReason = "";
+
+	/// <summary>
 	/// Utility passives (and the HP-max meter card) that ddmin could not remove. They do nothing in
 	/// combat — but they DO occupy slots in the arrangement hash, so a "1-minimal" set can keep one
 	/// for structural reasons. Such a card must never reach a combo key: the key is a containment
@@ -68,8 +75,19 @@ public static class ComboMinimizer
 {
 	public const int DefaultMaxRuns = 400;
 
+	/// <param name="maxRuns">
+	/// Hard cap on individual RunVsDummy executions (not predicate calls — a multi-seed predicate
+	/// cannot start a seed that would push the count past maxRuns, so RunsPerformed &lt;= maxRuns).
+	/// </param>
+	/// <param name="maxSeconds">
+	/// Optional wall-clock budget in seconds for the whole ddmin pass (0 = unlimited). Checked
+	/// between individual sim runs; when exceeded, Truncated is set and partial reductions are
+	/// returned without 1-minimality or strip verification.
+	/// </param>
+	/// <param name="shouldStop">Optional cooperative cancellation predicate checked before every sim run.</param>
 	public static MinimizeResult Minimize(DeckSO deck, IList<int> seeds, int dummySize, int dummyHp,
-		RunBudgetSim.Options options = null, int maxRuns = DefaultMaxRuns)
+		RunBudgetSim.Options options = null, int maxRuns = DefaultMaxRuns,
+		double maxSeconds = 0, System.Func<bool> shouldStop = null)
 	{
 		var result = new MinimizeResult();
 		if (deck == null || deck.deck == null) return result;
@@ -82,7 +100,29 @@ public static class ComboMinimizer
 				+ "stability predicate would be nondeterministic", nameof(seeds));
 
 		int runs = 0;
-		result.MultiSeedStable = LoopsOnAllSeeds(all, seeds, dummySize, dummyHp, options, ref runs);
+		bool halted = false;
+		string haltReason = null;
+		long startTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+
+		var tracker = new BudgetTracker
+		{
+			MaxRuns = maxRuns,
+			MaxSeconds = maxSeconds,
+			ShouldStop = shouldStop,
+			StartTimestamp = startTimestamp,
+		};
+
+		bool initialLoops = LoopsOnAllSeeds(all, seeds, dummySize, dummyHp, options, ref runs, tracker, ref halted, ref haltReason);
+		if (halted)
+		{
+			result.Cards = all;
+			result.Truncated = true;
+			result.TruncationReason = haltReason;
+			result.RunsPerformed = runs;
+			return result;
+		}
+
+		result.MultiSeedStable = initialLoops;
 		if (!result.MultiSeedStable)
 		{
 			// The full deck is not robustly infinite, so there is no minimal core to extract.
@@ -95,7 +135,7 @@ public static class ComboMinimizer
 		int granularity = 2;
 		bool truncated = false;
 
-		while (current.Count >= 2)
+		while (current.Count >= 2 && !halted)
 		{
 			bool reduced = false;
 			var chunks = Chunk(current, granularity);
@@ -103,8 +143,10 @@ public static class ComboMinimizer
 			foreach (var complement in Complements(chunks))
 			{
 				if (complement.Count == 0) continue;
-				if (runs >= maxRuns) { truncated = true; break; }
-				if (LoopsOnAllSeeds(complement, seeds, dummySize, dummyHp, options, ref runs))
+				bool complementLoops = LoopsOnAllSeeds(complement, seeds, dummySize, dummyHp, options,
+					ref runs, tracker, ref halted, ref haltReason);
+				if (halted) { truncated = true; break; }
+				if (complementLoops)
 				{
 					current = complement;
 					granularity = Mathf.Max(granularity - 1, 2);
@@ -113,22 +155,23 @@ public static class ComboMinimizer
 				}
 			}
 
-			if (truncated) break;
+			if (truncated || halted) break;
 			if (reduced) continue;
 			if (granularity >= current.Count) break;
 			granularity = Mathf.Min(granularity * 2, current.Count);
 		}
 
 		result.Cards = current;
-		result.Truncated = truncated;
+		result.Truncated = truncated || halted;
 		result.RunsPerformed = runs;
+		if (result.Truncated) result.TruncationReason = haltReason ?? "maxRuns";
 
 		// Drop utility passives before claiming a minimum (2026-09-19 ruling). ddmin measures the
 		// ARRANGEMENT, and a passive changes the arrangement without doing anything — so it can
 		// survive on structure alone. Verify the remainder first: if the loop dies without them they
 		// were load-bearing (or the measurement is structure-sensitive) and the original set stands,
 		// recorded as evidence rather than silently trimmed.
-		if (!truncated)
+		if (!result.Truncated)
 		{
 			var stripped = new List<GameObject>();
 			var remainder = new List<GameObject>();
@@ -141,7 +184,16 @@ public static class ComboMinimizer
 			if (stripped.Count > 0 && remainder.Count > 0)
 			{
 				result.StrippedCards = stripped;
-				if (runs < maxRuns && LoopsOnAllSeeds(remainder, seeds, dummySize, dummyHp, options, ref runs))
+				bool remainderLoops = LoopsOnAllSeeds(remainder, seeds, dummySize, dummyHp, options,
+					ref runs, tracker, ref halted, ref haltReason);
+				if (halted)
+				{
+					// Budget ran out mid-verification: keep the fuller set and never adopt an
+					// unverified remainder into a Truncated minimum.
+					result.Truncated = true;
+					result.TruncationReason = haltReason;
+				}
+				else if (remainderLoops)
 				{
 					result.StripVerified = true;
 					current = remainder;
@@ -158,23 +210,37 @@ public static class ComboMinimizer
 
 		// 1-minimality check: with the set this small it is cheap, and it is the property the
 		// combo library actually relies on ("these cards, no fewer").
-		if (!truncated)
+		if (!result.Truncated)
 		{
 			result.IsOneMinimal = true;
 			foreach (var card in current)
 			{
-				if (runs >= maxRuns) { result.Truncated = true; result.IsOneMinimal = false; break; }
 				var probe = new List<GameObject>(current);
 				probe.Remove(card);
 				// An empty probe cannot loop (LoopsOnAllSeeds false for empty), so removing the
 				// only card of a 1-card set breaks the loop: that set IS 1-minimal. Skipping the
-				// predicate also saves a full sim per seed.
+				// predicate also saves a full sim per seed. Still check the budget so an
+				// all-empty-probe pass cannot bypass a cancelled or expired budget.
+				string probeReason = tracker.CheckBudget(runs);
+				if (probeReason != null)
+				{
+					halted = true;
+					haltReason = probeReason;
+					break;
+				}
 				if (probe.Count == 0) continue;
-				if (LoopsOnAllSeeds(probe, seeds, dummySize, dummyHp, options, ref runs))
+				if (LoopsOnAllSeeds(probe, seeds, dummySize, dummyHp, options, ref runs, tracker, ref halted, ref haltReason))
 				{
 					result.IsOneMinimal = false;
 					break;
 				}
+				if (halted) break;
+			}
+			if (halted)
+			{
+				result.IsOneMinimal = false;
+				result.Truncated = true;
+				result.TruncationReason = haltReason;
 			}
 		}
 
@@ -182,18 +248,53 @@ public static class ComboMinimizer
 		return result;
 	}
 
+	private sealed class BudgetTracker
+	{
+		public int MaxRuns;
+		public double MaxSeconds;
+		public System.Func<bool> ShouldStop;
+		public long StartTimestamp;
+
+		public string CheckBudget(int runsSoFar)
+		{
+			if (ShouldStop != null && ShouldStop()) return "cancelled";
+			if (MaxRuns >= 0 && runsSoFar >= MaxRuns) return "maxRuns";
+			if (MaxSeconds > 0)
+			{
+				double elapsed = (System.Diagnostics.Stopwatch.GetTimestamp() - StartTimestamp)
+					/ (double)System.Diagnostics.Stopwatch.Frequency;
+				if (elapsed >= MaxSeconds) return "timeBudget";
+			}
+			return null;
+		}
+	}
+
 	private static bool LoopsOnAllSeeds(List<GameObject> cards, IList<int> seeds,
-		int dummySize, int dummyHp, RunBudgetSim.Options options, ref int runs)
+		int dummySize, int dummyHp, RunBudgetSim.Options options,
+		ref int runs, BudgetTracker tracker, ref bool halted, ref string haltReason)
 	{
 		if (cards == null || cards.Count == 0) return false;
 
-		var temp = ScriptableObject.CreateInstance<DeckSO>();
-		temp.name = "minimizer-candidate";
-		temp.deck = new List<GameObject>(cards);
+		// Lazy DeckSO allocation: budget checks happen before the first sim so an already-exhausted
+		// budget never even creates a ScriptableObject.
+		DeckSO temp = null;
 		try
 		{
 			foreach (var seed in seeds)
 			{
+				string reason = tracker.CheckBudget(runs);
+				if (reason != null)
+				{
+					halted = true;
+					haltReason = reason;
+					return false;
+				}
+				if (temp == null)
+				{
+					temp = ScriptableObject.CreateInstance<DeckSO>();
+					temp.name = "minimizer-candidate";
+					temp.deck = new List<GameObject>(cards);
+				}
 				runs++;
 				if (!RunBudgetSim.RunVsDummy(temp, dummySize, dummyHp, seed, options).SuspectedInfinite)
 				{
@@ -204,7 +305,7 @@ public static class ComboMinimizer
 		}
 		finally
 		{
-			Object.DestroyImmediate(temp);
+			if (temp != null) Object.DestroyImmediate(temp);
 		}
 	}
 

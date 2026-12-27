@@ -1,0 +1,7 @@
+{
+	"meta": {
+		"title": "OneDeck Preflight Guard",
+		"description": "Blocks provably broken tool calls before execution and returns the exact working form (PowerShell syntax, compress limits/placeholders, safe Unity restart/batch rules, native MCP-only policy, scratch hygiene, path hints, verified Unity API names).",
+		"detail": "docs/DETAIL.md"
+	}
+}

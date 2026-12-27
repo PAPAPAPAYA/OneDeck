@@ -1,0 +1,614 @@
+// Status: active
+// Evidence: tools/dsh-preflight-guard/tests/preflight.test.js
+// Note: Preflight rule engine for compress, pwsh, Unity, MCP hygiene, path hints and Unity API preflight.
+
+import fs from 'node:fs'
+import path from 'node:path'
+import {
+	maskPowerShell,
+	findStatementForeachPipe,
+	findBackslashQuoteInNativeDoubleQuoted,
+	findCommaFilterArg,
+} from './powershell.js'
+import { PathHintIndex, findBrokerStatePath, findWorkspaceRoot, livePathStatus } from './paths.js'
+
+export const DEFAULT_CONFIG = Object.freeze({
+	enabled: true,
+	rules: Object.freeze({
+		compress: true,
+		pwshSyntax: true,
+		unityKill: true,
+		unityBatch: true,
+		handRolledMcp: true,
+		scratchHygiene: true,
+		pathHints: true,
+		unityApiPreflight: true,
+		claimArgs: true,
+	}),
+	compressMaxSummaryChars: 20000,
+	pwshMaxCommandChars: 30000,
+	pathHintMaxResults: 5,
+	pathHintBudgetMs: 80,
+	pathHintCacheTtlMs: 15000,
+	workspaceRoot: null,
+})
+
+export function resolveConfig(raw = {}) {
+	const src = raw && typeof raw === 'object' ? raw : {}
+	const out = { ...DEFAULT_CONFIG, ...src, rules: { ...DEFAULT_CONFIG.rules } }
+	if (src.rules && typeof src.rules === 'object') {
+		for (const key of Object.keys(DEFAULT_CONFIG.rules)) {
+			if (typeof src.rules[key] === 'boolean') out.rules[key] = src.rules[key]
+		}
+	}
+	if (typeof out.compressMaxSummaryChars !== 'number' || !(out.compressMaxSummaryChars > 0)) {
+		out.compressMaxSummaryChars = DEFAULT_CONFIG.compressMaxSummaryChars
+	}
+	if (typeof out.pwshMaxCommandChars !== 'number' || !(out.pwshMaxCommandChars > 0)) {
+		out.pwshMaxCommandChars = DEFAULT_CONFIG.pwshMaxCommandChars
+	}
+	return out
+}
+
+const COMPRESS_REF_PAIR_RE = /^([mb]\d{1,7})\s*(?:[-\u2013\u2014\u2026~\u2212\uFF0D]|\.{2,3}|to)\s*([mb]\d{1,7})\b/i
+const COMPRESS_SINGLE_REF_RE = /^([mb]\d{1,7})\b/i
+const LINE_FORM_STUB_RE = /^\[stale compress — summary archived(?: in block\(s\) b\d+(?:, b\d+)* ?)?(?:; restore with decompress\(\{ blockId: "b\d+" \}\))?\]$/
+
+function stripFence(text) {
+	const t = text.trim()
+	const m = /^```[^\r\n]*\r?\n([\s\S]*?)\r?\n?```$/.exec(t)
+	return m ? m[1].trim() : t
+}
+
+function stripLeadingQuoteResidue(line) {
+	return line.trim().replace(/^(?:["']\s*,?\s*)+/, '')
+}
+
+function tryParseJsonArray(text) {
+	const t = text.trim()
+	if (!t.startsWith('[') && !t.startsWith('{')) return undefined
+	try {
+		return JSON.parse(t)
+	} catch {
+		return undefined
+	}
+}
+
+function normalizeCompressEntries(content, args) {
+	// Returns { entries: [{ label, summary (string|null), hasBounds (bool) }], hasAnyHeader }.
+	const parsed = tryParseJsonArray(content)
+	const rawEntries = []
+	if (Array.isArray(parsed)) {
+		for (const item of parsed) rawEntries.push(item)
+	} else if (parsed && typeof parsed === 'object') {
+		if (Array.isArray(parsed.content)) rawEntries.push(...parsed.content)
+		else rawEntries.push(parsed)
+	} else {
+		const lines = content.split('\n')
+		const lineEntries = []
+		for (const line of lines) {
+			const cleaned = stripLeadingQuoteResidue(line).replace(/["']\s*,?\s*$/, '')
+			const nl = cleaned.indexOf('\n')
+			const head = (nl === -1 ? cleaned : cleaned.slice(0, nl)).trim()
+			if (COMPRESS_SINGLE_REF_RE.test(head)) {
+				const pair = COMPRESS_REF_PAIR_RE.exec(head)
+				const label = pair ? `${pair[1]}–${pair[2]}` : head.slice(0, 14)
+				lineEntries.push({ header: cleaned, body: [], label })
+			} else if (lineEntries.length > 0) {
+				lineEntries[lineEntries.length - 1].body.push(line)
+			}
+		}
+		return {
+			entries: lineEntries.map(e => ({
+				label: e.label,
+				summary: e.body.join('\n').trim(),
+				hasBounds: true,
+			})),
+			hasAnyHeader: lineEntries.length > 0,
+		}
+	}
+
+	const entries = []
+	for (const item of rawEntries) {
+		if (!item || typeof item !== 'object') {
+			entries.push({ label: 'entry', summary: null, hasBounds: false })
+			continue
+		}
+		const start = typeof item.startRef === 'string' ? item.startRef : typeof item.startId === 'string' ? item.startId : item.messageId
+		const end = typeof item.endRef === 'string' ? item.endRef : typeof item.endId === 'string' ? item.endId : item.messageId
+		entries.push({
+			label: start && end ? `${start}–${end}` : String(start || 'entry'),
+			summary: typeof item.summary === 'string' ? item.summary : null,
+			hasBounds: typeof start === 'string' && typeof end === 'string',
+		})
+	}
+	return { entries, hasAnyHeader: entries.some(e => e.hasBounds) }
+}
+
+function checkCompress(args, config) {
+	const maxLen = typeof args.summaryMaxChars === 'number' && Number.isFinite(args.summaryMaxChars) && args.summaryMaxChars > 0
+		? args.summaryMaxChars
+		: config.compressMaxSummaryChars
+	const content = args.content
+	const hasTopBounds = typeof (args.startId ?? args.startRef ?? args.endId ?? args.endRef) === 'string'
+
+	if (content === undefined || content === null) {
+		if (hasTopBounds && typeof args.summary === 'string' && args.summary.length > 0) return null
+		return {
+			ruleId: 'compress.empty-content',
+			reason: "compress needs ONE non-empty 'content' plain string: each block headed by 'mNNNNN–mNNNNN optional topic' followed by its summary markdown on the next lines. Call acp_status to get current compressible refs.",
+		}
+	}
+	if (Array.isArray(content)) {
+		if (content.length === 0 && !hasTopBounds) {
+			return { ruleId: 'compress.empty-content', reason: "compress received an empty content array — nothing to fold. Continue the task or call acp_status." }
+		}
+		for (const item of content) {
+			if (item && typeof item === 'object' && typeof item.summary === 'string' && item.summary.length > maxLen) {
+				return summaryTooLongBlock(item.startId ?? item.startRef ?? 'range', item.summary.length, maxLen, args)
+			}
+		}
+		return null
+	}
+	if (typeof content !== 'string') {
+		return {
+			ruleId: 'compress.content-type',
+			reason: "compress 'content' must be ONE plain line-form string (mNNNNN–mNNNNN topic on a header line, summary markdown below it) — not a number/object. Call acp_status for live refs.",
+		}
+	}
+
+	const trimmed = stripFence(content)
+	if (trimmed.length === 0) {
+		if (hasTopBounds && typeof args.summary === 'string' && args.summary.length > 0) return null
+		return { ruleId: 'compress.empty-content', reason: 'compress content is empty/whitespace. Do not send empty compress calls.' }
+	}
+	if (LINE_FORM_STUB_RE.test(trimmed) || trimmed.startsWith('[stale compress')) {
+		return {
+			ruleId: 'compress.stale-placeholder',
+			reason: "content is a '[stale compress ...]' placeholder copied from folded transcript history — bili rejects it with kind=content-not-array and increments its repeat/loop failure circuit breaker. NEVER copy [stale compress ...] strings back into compress. Call acp_status to get CURRENT compressible refs, then send real summaries in one content string:\nm00150–m00220 short topic\n<summary bullets>\nm00300–m00350 next topic\n<summary bullets>",
+		}
+	}
+	// Literal backslash-n single-line payloads are salvaged once by bili's decodeDoubleEscapedContent; leave them alone.
+	if (!trimmed.includes('\n') && trimmed.includes('\\n')) return null
+
+	const lines = trimmed.split('\n')
+	for (let i = 0; i < lines.length; i++) {
+		const candidate = lines[i].trim().replace(/^["']+|["']$/g, '')
+		if (LINE_FORM_STUB_RE.test(candidate)) {
+			return {
+				ruleId: 'compress.stale-line-in-batch',
+				reason: `Line ${i + 1} of content is a '[stale compress ...]' placeholder for an ALREADY-folded block, not a summary of a live range. Drop that block from content and keep only CURRENT compressible ranges reported by acp_status (or distill active bN blocks using bN–bM headers).`,
+			}
+		}
+	}
+
+	const { entries, hasAnyHeader } = normalizeCompressEntries(trimmed, args)
+	if (!hasAnyHeader && !hasTopBounds) {
+		return {
+			ruleId: 'compress.no-range-headers',
+			reason: "No block header starting with mNNNNN (or bN) refs was found in content — bili rejects this as content-not-array / no-valid-ranges. Format content as ONE plain string with NO JSON wrapping:\nm00150–m00220 short topic\n<summary markdown bullets>\nUse refs from the latest acp_status / nudge receipt (never stale or folded refs).",
+		}
+	}
+	for (const entry of entries) {
+		if (entry.summary !== null && entry.summary.length > maxLen) {
+			return summaryTooLongBlock(entry.label, entry.summary.length, maxLen, args)
+		}
+	}
+	if (entries.length > 0 && entries.every(e => !e.hasBounds || e.summary === null || e.summary.trim().length === 0) && !hasTopBounds) {
+		return {
+			ruleId: 'compress.no-valid-entries',
+			reason: "Every block in content is missing a ref header or a non-empty summary below the header line — bili drops all entries and records a failure toward its loop guard. Write 'mNNNNN–mNNNNN topic' on line 1 and the summary bullets on following lines.",
+		}
+	}
+	return null
+}
+
+function summaryTooLongBlock(label, length, maxLen, args) {
+	return {
+		ruleId: 'compress.summary-too-long',
+		reason: `Block ${label} summary is ${length} chars, exceeding maxSummaryLength=${maxLen} — bili throws BEFORE committing and refuses the WHOLE call while incrementing its repeat/loop circuit breaker. Fix in ONE new call (NEVER resend this identical content): either (a) shorten each block summary to ~800-3000 dense chars and split oversized spans into several smaller ranges inside the same content string, or (b) pass top-level numeric "summaryMaxChars": ${Math.max(maxLen, length + 2000)} in args alongside content${typeof args.summaryMaxChars === 'number' ? ' (adjust it above current value)' : ''}. Call acp_status to confirm refs are still current.`,
+	}
+}
+
+function isUnityInvocation(text) {
+	return /Unity\.exe/i.test(text) || /-batchmode/i.test(text) || /\b\$unity(?:Exe)?\b/i.test(text)
+}
+
+function isUnityKillCommand(text) {
+	if (/\btaskkill\b[^\r\n]*\/IM\s+["']?Unity/i.test(text)) return true
+	if (/\b(?:Stop-Process|kill)\b[^\r\n;|]*?-Name\s+["']?\*?Unity\b/i.test(text)) return true
+	if (/\bGet-Process\b[^\r\n|]*\bUnity(?:\.exe)?\b[^\r\n|]*(?:\|\s*(?:\r?\n\s*)?|`\r?\n\s*)\s*(?:Stop-Process|kill)\b/i.test(text)) return true
+	if (/\btaskkill\b[^\r\n]*\/PID\b/i.test(text) && /\bGet-Process\b[^\r\n]*\bUnity\b/i.test(text)) return true
+	return false
+}
+
+function touchesWorkspaceCode(file) {
+	if (typeof file !== 'string') return false
+	const norm = file.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/\/+$/, '')
+	if (norm === '' || norm === '.') return true
+	const top = norm.split('/')[0].toLowerCase()
+	return top === 'assets' || top === 'packages' || top === 'projectsettings'
+}
+
+function checkUnityKill(command, sessionId, workspaceRoot, deps) {
+	const noComments = maskPowerShell(command, { blankCommentsOnly: true })
+	if (!isUnityKillCommand(noComments)) return null
+
+	const state = deps.readBrokerState(workspaceRoot)
+	if (!state || !Array.isArray(state.claims)) return null
+	const activeClaims = state.claims.filter(c => c && typeof c === 'object')
+	const own = activeClaims.filter(c => sessionId && c.ownerSessionId === sessionId)
+	const foreign = activeClaims.filter(c => !sessionId || c.ownerSessionId !== sessionId)
+
+	const foreignEditor = foreign.filter(c => Array.isArray(c.editor) && c.editor.length > 0)
+	const foreignCode = foreign.filter(c => Array.isArray(c.files) && c.files.some(touchesWorkspaceCode))
+	if (foreignEditor.length > 0 || foreignCode.length > 0) {
+		const list = [...foreignEditor, ...foreignCode.filter(c => !foreignEditor.includes(c))]
+			.slice(0, 5)
+			.map(c => `  - ${c.claimId} owner=${String(c.ownerSessionId).slice(0, 22)}… task="${String(c.task || '').slice(0, 70)}"${Array.isArray(c.editor) && c.editor.length ? ` editor=${JSON.stringify(c.editor)}` : ''}`)
+			.join('\n')
+		return {
+			ruleId: 'unity.kill-foreign-claims',
+			reason: `Refusing to kill Unity: another live session holds an editor claim or a workspace code claim (Assets/Packages/ProjectSettings/root) that a force-kill would endanger:\n${list}\nNever bypass the claim broker with Stop-Process/taskkill. Use claim_acquire with wait.mode="block" (or "park" for root sessions) to wait for the Unity/code claim, or message the owner via send_message. If Unity is genuinely hung, report it to the user with PID and Responding status.`,
+		}
+	}
+
+	const ownHasEditor = own.some(c => Array.isArray(c.editor) && c.editor.length > 0)
+	if (!ownHasEditor) {
+		return {
+			ruleId: 'unity.kill-without-editor-claim',
+			reason: 'Refusing to kill Unity from pwsh without an active editor claim owned by THIS session (power-killing bypasses the claim broker and previously caused Safe Mode cascades). First: claim_acquire({ task: "...", editor: ["unity-restart"], wait: { mode: "block", timeoutSeconds: 120 } }); before any planned restart save open scenes via EditorSceneManager.SaveOpenScenes() and check compile state; prefer fixing the in-editor hang (cancel job / stop Play mode via mcp__unity__manage_editor) over force-killing.',
+		}
+	}
+	return null
+}
+
+function checkUnityBatch(command) {
+	const keep = maskPowerShell(command, { keepStrings: true })
+	if (!isUnityInvocation(keep)) return null
+
+	const logRe = /-logFile\s+(?:"([^"]*)"|'([^']*)'|([^;\r\n|]+?)(?=\s+-[A-Za-z]|$))/gi
+	let lm
+	while ((lm = logRe.exec(keep)) !== null) {
+		const value = (lm[1] !== undefined ? lm[1] : lm[2] !== undefined ? lm[2] : lm[3] || '').trim()
+		if (/\$env:TEMP|%TEMP%|[\\/]Temp[\\/]|[\\/]Temp$/i.test(value)) {
+			return {
+				ruleId: 'unity.logfile-in-temp',
+				reason: `Unity batch -logFile "${value}" is inside Temp/ (%TEMP%). Unity recreates Temp/ on startup and DELETES the log file while keeping a deleted handle open, so no readable log ever appears. Write -logFile to "<project>\\Logs\\unity-batch.log" (create Logs dir first) or omit -logFile so Unity writes Editor.log.`,
+			}
+		}
+	}
+
+	if (/\bStart-Process\b/i.test(keep)) {
+		const argRe = /-ArgumentList\s+@\(([^)]*)\)/g
+		let am
+		while ((am = argRe.exec(keep)) !== null) {
+			const inner = am[1]
+			const literalRe = /'([^']*)'|"([^"]*)"/g
+			let lit
+			while ((lit = literalRe.exec(inner)) !== null) {
+				const val = lit[1] !== undefined ? lit[1] : lit[2]
+				if (/\s/.test(val)) {
+					return {
+						ruleId: 'unity.arglist-array-loses-quotes',
+						reason: `Start-Process -ArgumentList @(...) contains an element with spaces ("${val.slice(0, 80)}"). PowerShell joins string[] elements with plain spaces and STRIPS the quotes, so "D:\\Unity Projects\\OneDeck" breaks into separate tokens (Unity exits in ~0.3s or opens Hub). Build ONE pre-quoted string instead:\n$argStr = '-batchmode -nographics -quit -projectPath "D:\\Unity Projects\\OneDeck" -executeMethod ... -logFile "D:\\Unity Projects\\OneDeck\\Logs\\batch.log"'\n$p = Start-Process -FilePath $unity -ArgumentList $argStr -Wait -PassThru; $p.ExitCode`,
+					}
+				}
+			}
+			const bareSpacePath = /[A-Za-z]:[\\/][^\s,'")]*\s+\S/.test(inner.replace(/'[^']*'|"[^"]*"/g, ''))
+			if (bareSpacePath) {
+				return {
+					ruleId: 'unity.arglist-array-loses-quotes',
+					reason: 'Start-Process -ArgumentList @(...) has an unquoted path with spaces — PowerShell strips quotes and joins array items with spaces. Pass ONE pre-quoted $argStr string to -ArgumentList with every path wrapped in literal double quotes.',
+				}
+			}
+		}
+	} else if (/-batchmode/i.test(keep) && /&\s*["']?[^\r\n|;&]*Unity/i.test(keep)) {
+		return {
+			ruleId: 'unity.batch-direct-ampersand',
+			reason: 'Direct call-operator (& Unity.exe ... -batchmode) invocation in pwsh risks non-wait/detach behavior and PowerShell argument-quote mangling. Use Start-Process with -Wait -PassThru and one pre-quoted $argStr string:\n$argStr = \'-batchmode -nographics -quit -projectPath "D:\\Unity Projects\\OneDeck" -executeMethod ... -logFile "D:\\Unity Projects\\OneDeck\\Logs\\batch.log"\'\n$p = Start-Process -FilePath $unity -ArgumentList $argStr -Wait -PassThru; $p.ExitCode',
+		}
+	}
+	return null
+}
+
+function isHandRolledMcpText(text) {
+	if (/(?:127\.0\.0\.1|localhost):8080\/mcp/i.test(text)) return true
+	if (/mcp-session-id/i.test(text) && /\/mcp\b/i.test(text) && /https?:\/\//i.test(text)) return true
+	return false
+}
+
+function checkHandRolledMcpForPwsh(command) {
+	const noComments = maskPowerShell(command, { blankCommentsOnly: true })
+	if (isHandRolledMcpText(noComments) && /requests\.|Invoke-WebRequest|Invoke-RestMethod|HttpClient|urllib|fetch\s*\(|curl/i.test(noComments)) {
+		return {
+			ruleId: 'mcp.hand-rolled-http',
+			reason: 'Do NOT call the Unity MCP HTTP endpoint (127.0.0.1:8080/mcp) from pwsh scripts: session-id collisions and client timeouts leave C# still running synchronously on Unity\'s main thread (this caused the 21:05 editor freeze and forced kill). Use native mcp__unity__* tools only: mcp__unity__execute_code (wrap in try/catch and return ex.ToString()), mcp__unity__run_tests + mcp__unity__get_test_job for tests, mcp__unity__read_console for logs. For long infinity scans use the non-blocking InfinityBatchScan.StartJob + GetJobStatusJson polling API via mcp__unity__execute_code.',
+		}
+	}
+	if (/\b(?:import|from)\s+(?:unity_mcp|dsh_unity_mcp|unity_ops)\b/.test(noComments)
+		|| /\bpython(?:3(?:\.\d+)?)?\s+[^\r\n|;&]*(?:unity_mcp|dsh_unity_mcp|unity_ops|mcp_call)\.py\b/i.test(noComments)) {
+		return {
+			ruleId: 'mcp.helper-script-exec',
+			reason: 'Executing/importing legacy hand-rolled MCP HTTP helper scripts (unity_mcp.py, dsh_unity_mcp.py, unity_ops.py, mcp_call.py) is forbidden — they share session-id files, hang, and timeout client-side while Unity keeps executing. Call native mcp__unity__* tools directly instead.',
+		}
+	}
+	return null
+}
+
+function checkHandRolledMcpForWrite(toolName, args, cwd) {
+	let text = ''
+	if (toolName === 'write') text = typeof args.content === 'string' ? args.content : ''
+	else if (toolName === 'edit') text = typeof args.new_string === 'string' ? args.new_string : ''
+	else if (toolName === 'apply_patch') text = typeof args.input === 'string' ? args.input : ''
+	else if (toolName === 'create_script') text = typeof args.contents === 'string' ? args.contents : ''
+	const p = typeof args.file_path === 'string' ? args.file_path : typeof args.path === 'string' ? args.path : ''
+	const isPyOrPs1 = /\.(py|ps1)$/i.test(p)
+	if (isPyOrPs1 && text && (isHandRolledMcpText(text) || /\b(?:import|from)\s+(?:unity_mcp|dsh_unity_mcp|unity_ops)\b/.test(text))) {
+		return {
+			ruleId: 'mcp.hand-rolled-script-file',
+			reason: 'Refusing to write a Python/PowerShell script that implements a hand-rolled client to the Unity MCP HTTP bridge (8080/mcp) or imports legacy unity_mcp/unity_ops helpers. Use native mcp__unity__* tool calls instead — MCP clients inside scripts bypass session coordination and caused yesterday\'s editor freeze.',
+		}
+	}
+	const normP = p.replace(/\\/g, '/')
+	if (/(?:^|\/)Assets\/.*Temp(?:McpBootstrap|OneDeckMcpHttpStart)\.cs$/i.test(normP)
+		|| /(?:^|\/)TempMcpBootstrap\.cs$/i.test(normP)
+		|| /(?:^|\/)TempOneDeckMcpHttpStart\.cs$/i.test(normP)) {
+		return {
+			ruleId: 'mcp.temp-bootstrap-file',
+			reason: 'Do NOT drop temporary MCP bootstrap scripts (TempMcpBootstrap.cs / TempOneDeckMcpHttpStart.cs) into Assets/: scripts under Assets/Scripts/Editor compile into Assembly-CSharp-Editor.dll which is NOT loaded during Safe Mode (-executeMethod cannot find them — yesterday\'s Safe Mode cascade root cause). MCPForUnity AutoStartOnLoad is enabled and healthy; call native mcp__unity__* tools directly. To inspect editor state without MCP, check Logs/ or Editor.log.',
+		}
+	}
+	void cwd
+	return null
+}
+
+const SCRATCH_EXTENSIONS = new Set(['.py', '.ps1', '.sh', '.bat', '.cmd', '.mjs', '.cjs'])
+
+function checkScratchHygiene(args, cwd, workspaceRoot) {
+	const p = typeof args.file_path === 'string' ? args.file_path : ''
+	if (!p) return null
+	const abs = path.isAbsolute(p) ? path.resolve(p) : path.resolve(cwd, p)
+	const ext = path.extname(abs).toLowerCase()
+	const rel = path.relative(workspaceRoot, abs).replace(/\\/g, '/')
+	if (rel.startsWith('..') || path.isAbsolute(rel)) return null
+	if (SCRATCH_EXTENSIONS.has(ext) && (rel === 'Library' || rel.startsWith('Library/'))) {
+		return {
+			ruleId: 'fs.scratch-in-library',
+			reason: `Never write scratch/probe scripts into Library/ (${rel}): yesterday's leftover .py helpers in Library/ survived across sessions and drove uncoordinated MCP loops. Write scratch scripts to .agent_workspace/scratch/<task>/ (or %TEMP%) and delete them at task closeout.`,
+		}
+	}
+	if (ext === '.py' && !rel.includes('/')) {
+		return {
+			ruleId: 'fs.scratch-at-repo-root',
+			reason: `Refusing to write scratch .py file "${rel}" at the repository root. Use .agent_workspace/scratch/<name>.py and clean it up when done (AGENTS.md: one-off scratch goes in .agent_workspace/ or %TEMP%, not repo root or tools/).`,
+		}
+	}
+	return null
+}
+
+function checkPathHints(toolName, args, cwd, workspaceRoot, deps, config) {
+	let p
+	if (toolName === 'read' || toolName === 'edit') p = args.file_path
+	else if (toolName === 'grep') p = args.path
+	if (typeof p !== 'string' || p.trim().length === 0) return null
+	if (/^[a-z][a-z0-9+.-]*:\/\//i.test(p)) return null
+
+	const abs = path.isAbsolute(p) ? path.resolve(p) : path.resolve(cwd, p)
+	if (livePathStatus(abs) !== 'missing') return null
+
+	const hints = deps.pathIndex.suggest(workspaceRoot, abs, config.pathHintMaxResults)
+	const hintBlock = hints.length > 0
+		? `Existing files with matching names/stems:\n${hints.map(h => `  - ${h}`).join('\n')}\n`
+		: 'No similarly named files found in Assets/, docs/, plans/, tools/, Packages/, server/, .agents/.\n'
+	return {
+		ruleId: 'path.not-found',
+		reason: `Path does not exist (verified live on disk): ${abs}\n${hintBlock}Do NOT guess another path from memory — run glob first (e.g. glob({ pattern: "Assets/**/<Keyword>*.cs" }) or glob({ pattern: "**/<Name>.md" })) and retry with a path from its actual results.`,
+	}
+}
+
+function isUnityExecuteCode(toolName) {
+	return toolName === 'execute_code' || toolName === 'mcp__unity__execute_code' || /(?:^|__)execute_code$/.test(toolName)
+}
+
+function checkUnityExecuteCode(args) {
+	const code = typeof args.code === 'string' ? args.code : ''
+	if (!code) return null
+
+	if (/(?:\b|\.)EditorApplication\.Exit\s*\(/.test(code)) {
+		return {
+			ruleId: 'unity.execute-code-exit',
+			reason: 'Refusing execute_code that calls EditorApplication.Exit(...): it terminates the user\'s interactive Unity Editor and destroys MCP sessions and unsaved work. Only batchmode processes started via Start-Process in pwsh may call -quit / batch exits.',
+		}
+	}
+
+	const badApis = [
+		{
+			re: /\bUnityEditor\.InternalEditorUtility\b/,
+			label: 'UnityEditor.InternalEditorUtility',
+			fix: 'The namespace is UnityEditorInternal, not UnityEditor: use UnityEditorInternal.InternalEditorUtility (verified via unity_reflect; has static bool isApplicationActive).',
+		},
+		{
+			re: /\bAssetDatabase\.isAssetImportWorkerProcess\b/,
+			label: 'AssetDatabase.isAssetImportWorkerProcess',
+			fix: 'The member is the static METHOD AssetDatabase.IsAssetImportWorkerProcess() (verified via unity_reflect), not a lowercase property.',
+		},
+		{
+			re: /\bAssetDatabase\.isUpdating\b/,
+			label: 'AssetDatabase.isUpdating',
+			fix: 'AssetDatabase has no isUpdating property — use EditorApplication.isUpdating (verified static bool property).',
+		},
+		{
+			re: /\bAssetDatabase\.isCompilingAssetImport\b/,
+			label: 'AssetDatabase.isCompilingAssetImport',
+			fix: 'AssetDatabase has no isCompilingAssetImport — use EditorApplication.isCompiling (script compile) and/or EditorApplication.isUpdating (asset import update), both verified via unity_reflect.',
+		},
+		{
+			re: /\bEditorSceneManager\.GetSceneManager\s*\(/,
+			label: 'EditorSceneManager.GetSceneManager',
+			fix: 'EditorSceneManager has no GetSceneManager method. Verify scene APIs first with unity_reflect get_type on UnityEditor.SceneManagement.EditorSceneManager or UnityEngine.SceneManagement.SceneManager before calling them.',
+		},
+		{
+			re: /\bSystem\.Reflection\.Static\b/,
+			label: 'System.Reflection.Static',
+			fix: 'System.Reflection.Static is not a type — use System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static with Type.GetMethods(flags).',
+		},
+	]
+	for (const item of badApis) {
+		if (item.re.test(code)) {
+			return {
+				ruleId: 'unity.api-preflight',
+				reason: `execute_code uses nonexistent member ${item.label} — it will fail compilation after a full domain roundtrip. ${item.fix} Verify any other unfamiliar Unity APIs with unity_reflect before calling execute_code.`,
+			}
+		}
+	}
+
+	if (/\bGameEventListener\b/.test(code) && !/DefaultNamespace/.test(code)) {
+		return {
+			ruleId: 'unity.game-event-listener-namespace',
+			reason: "GameEventListener is namespaced: use DefaultNamespace.GameEventListener (e.g. typeof(DefaultNamespace.GameEventListener) or add `using DefaultNamespace;`). Bare GameEventListener fails CS0246 (AGENTS.md).",
+		}
+	}
+
+	if (args.safety_checks !== false && /(\bAssetDatabase\.DeleteAsset\s*\(|\bFile\.Delete\s*\(|\bProcess\.Start\s*\()/.test(code)) {
+		return {
+			ruleId: 'unity.safety-checks-block',
+			reason: "execute_code runs with safety_checks=true by default, which rejects AssetDatabase.DeleteAsset / File.Delete / Process.Start BEFORE compiling. Use non-destructive APIs instead: AssetDatabase.MoveAssetToTrash(path) (verified) for project assets, Object.DestroyImmediate(obj) for scene objects. Only pass safety_checks:false if the user explicitly authorized file/process operations.",
+		}
+	}
+	return null
+}
+
+function checkClaimArgs(args) {
+	if (args.task !== undefined) {
+		if (typeof args.task !== 'string') {
+			return { ruleId: 'claim.invalid-task', reason: 'claim_acquire task must be a string of 1..120 characters on one line.' }
+		}
+		const norm = args.task.trim().replace(/\s+/g, ' ')
+		if (norm.length < 1 || norm.length > 120) {
+			return {
+				ruleId: 'claim.invalid-task',
+				reason: `claim_acquire task must be 1..120 characters on one line after whitespace normalization (got ${norm.length} chars). Shorten the summary title and put detail in file scope or tool arguments.`,
+			}
+		}
+	}
+	if (Array.isArray(args.files) && args.files.length > 64) {
+		return {
+			ruleId: 'claim.too-many-files',
+			reason: `claim_acquire files has ${args.files.length} entries (max 64). Claim a parent directory (e.g. "Assets/Scripts/Effects") instead.`,
+		}
+	}
+	if (Array.isArray(args.editor) && args.editor.some(e => typeof e !== 'string' || e.trim().length === 0)) {
+		return { ruleId: 'claim.invalid-editor-label', reason: 'claim_acquire editor entries must be non-empty strings.' }
+	}
+	return null
+}
+
+function defaultReadBrokerState() {
+	let cached = null
+	return function readBrokerState(workspaceRoot) {
+		const p = findBrokerStatePath(workspaceRoot)
+		try {
+			const st = fs.statSync(p)
+			if (cached && cached.path === p && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.value
+			const parsed = JSON.parse(fs.readFileSync(p, 'utf8'))
+			cached = { path: p, mtimeMs: st.mtimeMs, size: st.size, value: parsed }
+			return parsed
+		} catch {
+			return null
+		}
+	}
+}
+
+export function createEvaluator(options = {}) {
+	const config = resolveConfig(options.config)
+	const readBrokerState = options.readBrokerState ?? defaultReadBrokerState()
+	const pathIndex = options.pathIndex ?? new PathHintIndex({
+		ttlMs: config.pathHintCacheTtlMs,
+		budgetMs: config.pathHintBudgetMs,
+	})
+	const deps = { readBrokerState, pathIndex }
+
+	return function evaluateCall(input) {
+		if (!config.enabled || !input || typeof input !== 'object') return null
+		const toolName = typeof input.toolName === 'string' ? input.toolName : ''
+		const args = input.args && typeof input.args === 'object' ? input.args : {}
+		const cwd = typeof input.cwd === 'string' && input.cwd.length > 0 ? input.cwd : (config.workspaceRoot || process.cwd())
+		const workspaceRoot = findWorkspaceRoot(cwd, config.workspaceRoot)
+		const sessionId = typeof input.sessionId === 'string' ? input.sessionId : undefined
+		const rules = config.rules
+
+		if (rules.handRolledMcp && (toolName === 'write' || toolName === 'edit' || toolName === 'apply_patch' || toolName === 'create_script')) {
+			const hit = checkHandRolledMcpForWrite(toolName, args, cwd)
+			if (hit) return hit
+		}
+		if (rules.scratchHygiene && (toolName === 'write' || toolName === 'edit')) {
+			const hit = checkScratchHygiene(args, cwd, workspaceRoot)
+			if (hit) return hit
+		}
+		if (rules.compress && toolName === 'compress') return checkCompress(args, config)
+		if (toolName === 'pwsh') {
+			const command = typeof args.command === 'string' ? args.command : ''
+			if (!command) return null
+			if (rules.handRolledMcp) {
+				const hit = checkHandRolledMcpForPwsh(command)
+				if (hit) return hit
+			}
+			if (rules.pwshSyntax) {
+				if (command.length > config.pwshMaxCommandChars) {
+					return {
+						ruleId: 'pwsh.command-too-long',
+						reason: `PowerShell command is ${command.length} chars (limit ${config.pwshMaxCommandChars}) — near Windows CreateProcess 32,767-char command line limit, which throws spawn ENAMETOOLONG or gets truncated. Use the write tool to save the script to .agent_workspace/scratch/<task>.py (or .ps1) and run it with: python -X utf8 .agent_workspace/scratch/<task>.py`,
+					}
+				}
+				const masked = maskPowerShell(command, { keepStrings: false })
+				if (masked.includes('<<')) {
+					return {
+						ruleId: 'pwsh.bash-heredoc',
+						reason: `PowerShell does not support bash heredocs (<< ...): '<<' is a syntax error in pwsh (ParserError). Never run python - <<'PY'. Use a single-quoted here-string piped to python instead:\n@'\nimport sys\nprint("ok")\n'@ | python -X utf8 -\nor write the script with the write tool to .agent_workspace/scratch/<name>.py and run python -X utf8 <path>.`,
+					}
+				}
+				const foreachHit = findStatementForeachPipe(command)
+				if (foreachHit) {
+					return {
+						ruleId: 'pwsh.foreach-pipe',
+						reason: `Statement-level foreach (...) { ... } piped directly into '|' is a PowerShell ParserError ("Expressions are only allowed as the first element of a pipeline" / "An empty pipe element is not allowed"): ${foreachHit.snippet.slice(0, 80)}. Either assign first: $out = foreach ($x in $items) { ... }; $out | Format-Table — or wrap in a subexpression $(foreach (...) { ... }) | ... — or use $items | ForEach-Object { ... } | ....`,
+					}
+				}
+				const bqHit = findBackslashQuoteInNativeDoubleQuoted(command)
+				if (bqHit) {
+					return {
+						ruleId: 'pwsh.backslash-quote-in-double-quotes',
+						reason: `Unescaped \\" inside a PowerShell double-quoted string for native command (verified live: PowerShell passes argv ['-c', 'print(\\', 'hello\\)'] and python fails SyntaxError: '(' was never closed, exit 1, even though PowerShell parser reports PARSE_OK). Escape with a BACKTICK (\`") or single quotes ('...'), never \\". Safest fix: single-quoted here-string piped to python -X utf8 - (@' ... '@), or write a script file, or \`" inside "...". Snippet: ${bqHit.snippet.slice(0, 100)}`,
+					}
+				}
+				const filterHit = findCommaFilterArg(command)
+				if (filterHit) {
+					return {
+						ruleId: 'pwsh.filter-comma-array',
+						reason: `Get-ChildItem -Filter takes ONE pattern string, not an array ("${filterHit.value}" with ',' binds as multiple values or matches nothing literally with commas). Use -Include with -Recurse or wildcard path: Get-ChildItem -Path . -Include *.ps1,*.py -Recurse -File, or pipe Where-Object: Get-ChildItem -Path . -File | Where-Object { $_.Extension -in '.ps1','.py' }.`,
+					}
+				}
+			}
+			if (rules.unityKill) {
+				const hit = checkUnityKill(command, sessionId, workspaceRoot, deps)
+				if (hit) return hit
+			}
+			if (rules.unityBatch) {
+				const hit = checkUnityBatch(command)
+				if (hit) return hit
+			}
+			return null
+		}
+		if (rules.pathHints && (toolName === 'read' || toolName === 'edit' || toolName === 'grep')) {
+			return checkPathHints(toolName, args, cwd, workspaceRoot, deps, config)
+		}
+		if (rules.unityApiPreflight && isUnityExecuteCode(toolName)) {
+			return checkUnityExecuteCode(args)
+		}
+		if (rules.claimArgs && toolName === 'claim_acquire') {
+			return checkClaimArgs(args)
+		}
+		return null
+	}
+}

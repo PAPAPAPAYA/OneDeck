@@ -56,6 +56,61 @@ Verify every other identifier in your own session. If a required tool or fact is
 - Inspect WAV headers (bit depth, channels, sample rate) before interpreting samples. Do not assume 16-bit PCM; the project audio assets include 24-bit WAVs.
 - Before a batch transform, verify the shape and types on one sample. Keep numeric arrays and WAV headers typed correctly instead of guessing a dtype.
 
+## Tool-call preflight cheat sheet (mechanical error prevention)
+
+Since 2026-12-27 the DSH profile loads `onedeck-dsh-preflight-guard` (`tools/dsh-preflight-guard/`), a fail-open `ctx.tools.guard` plugin that blocks deterministic tool-call mistakes before execution and returns the exact fix in the error message. Rule table and config overrides (`enabled`, `rules.<family>`): `tools/dsh-preflight-guard/docs/DETAIL.md`. Do not fight the guard with obfuscation — fix the call pattern.
+
+### `pwsh` (PowerShell, never bash)
+
+- **No bash heredocs** (`python - <<'PY'` is a `ParserError` in PowerShell). Use either:
+	- a single-quoted here-string piped to Python:
+	```powershell
+	@'
+	import sys
+	print("ok")
+	'@ | python -X utf8 -
+	```
+	- or write the script to `.agent_workspace/scratch/<name>.py` with the `write` tool and run `python -X utf8 .agent_workspace/scratch/<name>.py`.
+- **Long or quote-heavy code goes in a file**, never inline. Commands over 30,000 chars risk Windows `CreateProcess` 32,767-char limit (`spawn ENAMETOOLONG`) and are blocked by the guard.
+- **Never escape double quotes with backslash (`\"`) inside `"..."`**: PowerShell does not use `\"`; backticks (`` `" ``) are PowerShell's escape, and here-strings `@'...'@` need no escaping at all.
+- **Statement `foreach (...) { ... }` cannot pipe directly to `|`**: wrap in `$()` or assign to a variable first (`$rows = $(foreach (...) { ... }); $rows | Where-Object ...`).
+- **`Get-ChildItem -Filter` takes one string**, not comma-separated patterns (`-Filter *.a,*.b` fails): use `-Include *.a,*.b` with `-Path`, or filter in a pipeline.
+- **Unity batch launch**: always use `Start-Process -FilePath $unity -ArgumentList $argString -Wait -PassThru` (pre-quote paths with spaces inside `$argString` as in `docs/InfinityBatchScan.md`), never bare `& Unity.exe -batchmode` without waiting and never `Start-Process -ArgumentList @("...path with space...")` array items unquoted.
+
+### Unity safety and MCP hygiene
+
+- **Never hand-roll HTTP to `127.0.0.1:8080/mcp`** or create/run `unity_mcp.py`, `dsh_unity_mcp.py`, `unity_ops.py`, `mcp_call.py`, `TempMcpBootstrap.cs`. Client-side HTTP timeouts do not cancel C# execution, and shared session-id files corrupt other sessions. Use the native `mcp__unity__*` tools (`execute_code`, `manage_editor`, `run_tests`, `get_test_job`, `read_console`, `refresh_unity`).
+- **Never write scratch scripts into `Library/` or the repo root**: `Library/` is Unity's asset database cache (agents write helpers there, then another session cleans them mid-run; `.py` files there get imported/compiled). Scratch scripts live in `.agent_workspace/scratch/` (gitignored) or `%TEMP%`, and you clean your own scratch when done.
+- **Never kill Unity from `pwsh`** (`Stop-Process`, `taskkill`) to get around a slow compile or another session's work. Check `claim_list` and `mcpforunity://editor/state` first. A hung/slow editor usually means an unbounded synchronous loop on the main thread or a compile modal — diagnose `Logs/` / `Editor.log` and coordinate claims instead of killing the process (killing loses unsaved scenes and other agents' work, and `Temp/` caches).
+- **Never put `-logFile` in `Temp\` or `%TEMP%`** (Unity recreates `Temp/` on launch) and never run `-batchmode` against a project path whose GUI editor is open (`UnityLockfile` contention).
+- **Never call `EditorApplication.Exit(...)` inside `execute_code`**: it closes the interactive editor out from under other sessions.
+
+### `mcp__unity__execute_code` API traps (verified against this project)
+
+- Project listener class is namespaced: use `typeof(DefaultNamespace.GameEventListener)`, **not** `Type.GetType("GameEventListener, Assembly-CSharp")` (returns `null`).
+- `InternalEditorUtility` lives in `UnityEditorInternal` (`UnityEditorInternal.InternalEditorUtility`), **not** `UnityEditor.InternalEditorUtility`. `AssetDatabase.isUpdating` / `EditorApplication.isCompilingAssetImport` do not exist — use `EditorApplication.isUpdating` / `AssetDatabase.IsAssetImportWorkerProcess()`.
+- Wrap bodies in `try { ... } catch (System.Exception ex) { return ex.ToString(); }` so stack traces come back as `result` instead of truncated bridge errors. Prefer `+` string concatenation or verify `{0}` placeholder count against argument count (`string.Format` throws `FormatException` after your side effects already ran).
+
+### `compress` rules (billion-context hard limits)
+
+`compress` validates against the bili backend and its failure circuit breaker. A single rejected call can rewrite the prefix cache; three identical failing calls trip a hard repeat guard.
+
+- **One `content` plain string, never a JSON array**:
+	```text
+	m00150–m00220 Topic name
+	<self-contained summary bullets for m00150–m00220>
+
+	m00300–m00350 Next topic
+	<summary bullets>
+	```
+- **Never copy `[stale compress — summary archived in block(s) ...]` strings from history** into `compress` arguments. Those strings appear in the transcript where bili redacted old tool-call arguments; they are placeholders, not valid payloads (`kind=content-not-array` error).
+- **Caps and floors** (bili defaults): `minCompressRange = 5000` source characters per range, `minSummaryLength = 50`, `maxSummaryLength = 20000` characters **per summary block**. When folding dense output, split into multiple ranges at logical boundaries inside the ONE `compress` call so each block's summary is well under 20,000 chars (aim for 1,500–4,000 chars each). Never exceed `20000` even if passing `summaryMaxChars`.
+- **Never re-send the same failed call unchanged**: on `ref` mismatch, call `acp_status` and use refs from its latest output or the `Context snapshot` in the most recent compress receipt. Never compress ranges containing your live working step or current user discussion.
+
+### `claim_acquire` limits
+
+`task` after whitespace normalization must be 1..120 chars on a single line; `files` must have at most 64 entries (use parent directories to cover subtrees); `editor` labels must be non-empty. Always `claim_release` when finished so queued sessions (and the shared Unity Editor) unblock promptly.
+
 ## Closeout
 
 After any failed call, ask which value was unverified, which lookup should have preceded it, and whether that verification class has recurred. Record only recurring or actionable lessons in this page or project memory. The success measure is no third guess in a class, not zero exploratory failures.

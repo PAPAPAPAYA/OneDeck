@@ -24,9 +24,14 @@ using UnityEngine;
 /// report to disk; posting a report is tools/outputs/post_loop_reports.js's job, on purpose, so
 /// the data-affecting step can be dry-run and counted separately.
 ///
-/// Runs synchronously and stalls the editor for the duration (one sim per deduplicated deck, plus
-/// ddmin on the loops). Editor-only by necessity: RunBudgetSim needs SerializedObject +
-/// AssetDatabase.
+/// Two ways to run:
+/// - Interactive menu items drive StartInteractiveScan on EditorApplication.update: a bounded
+///   slice of candidates per tick, then control returns to Unity's main loop so window messages,
+///   repaint and the MCP bridge stay responsive between slices. Progress checkpoints overwrite
+///   tools/outputs/infinity_scan_partial.json so an abort never discards finished verdicts.
+/// - Run (and ScanFromBatch) run synchronously with the same hard per-run and per-candidate bounds,
+///   for -batchmode and EditMode tests. Editor-only by necessity: RunBudgetSim needs
+///   SerializedObject + AssetDatabase.
 /// </summary>
 public static class InfinityBatchScan
 {
@@ -40,6 +45,11 @@ public static class InfinityBatchScan
 	public const string StatusUnresolved = "unresolved";
 	public const string StatusAlreadyFlagged = "alreadyFlagged";
 	public const string StatusDuplicate = "duplicate";
+	/// <summary>Scannable row that has not been simulated yet (slice cutoff, still queued in the pump, or cancelled).</summary>
+	public const string StatusPending = "pending";
+
+	/// <summary>Fixed checkpoint filename (no dated twins): present on disk only while a scan is partial.</summary>
+	public const string PartialScanFileName = "infinity_scan_partial.json";
 
 	/// <summary>Seeds every candidate is checked against. §4 requires a minimal set to be robust across seeds.</summary>
 	public static readonly int[] DefaultSeeds = { 4242, 7 };
@@ -54,6 +64,21 @@ public static class InfinityBatchScan
 	/// </summary>
 	public const int ScanGuardTotal = 400;
 	public const int ScanMinimizerMaxRuns = 120;
+
+	/// <summary>Upper bounds for the non-reveal loop knobs so GuardTotal &lt;= 0 (L0 off) cannot run a sim to 20000 iterations.</summary>
+	public const int ScanGuardRounds = 60;
+	public const int ScanMaxIterations = 4000;
+
+	/// <summary>
+	/// Default wall-clock cap on ddmin per candidate (0 in ScanLimits selects this; pass a negative
+	/// value explicitly to disable). 120 sims on bounded 400-reveal options take a few seconds
+	/// normally; a candidate whose sims are pathologically slow gets cut off as Truncated rather
+	/// than stalling the editor (and getting the editor force-killed, losing the whole run).
+	/// </summary>
+	public const double DefaultMinimizerSecondsPerCandidate = 30.0;
+
+	/// <summary>Time slice per EditorApplication.update callback before yielding back to Unity's main loop.</summary>
+	public const double PumpTickBudgetSeconds = 0.04;
 
 
 	[Serializable]
@@ -96,7 +121,7 @@ public static class InfinityBatchScan
 		public string label;
 		public string source;
 		public string gameVersion;
-		/// <summary>infinite / clean / unresolved / alreadyFlagged / duplicate.</summary>
+		/// <summary>infinite / clean / unresolved / alreadyFlagged / duplicate / pending.</summary>
 		public string status;
 		public string[] cards;
 		/// <summary>Card type ids that resolved to no prefab (status = unresolved).</summary>
@@ -122,6 +147,12 @@ public static class InfinityBatchScan
 		public bool productionTripped;
 		public int productionRepeats;
 		public int productionReveals;
+		/// <summary>Individual RunVsDummy executions performed by ddmin for this deck.</summary>
+		public int minimizerRuns;
+		/// <summary>Non-empty ("maxRuns" / "timeBudget" / "cancelled") when ddmin stopped on a budget.</summary>
+		public string truncationReason = "";
+		/// <summary>Exception summary when the candidate threw during simulation (status = unresolved, reportJson empty).</summary>
+		public string error = "";
 		/// <summary>The LoopReport JSON, verbatim — what post_loop_reports.js sends. Empty unless status = infinite.</summary>
 		public string reportJson;
 	}
@@ -141,99 +172,155 @@ public static class InfinityBatchScan
 		public int unresolved;
 		public int skippedFlagged;
 		public int deduped;
+		/// <summary>True when cancelled before finishing every sim candidate; pending rows stay status = "pending".</summary>
+		public bool cancelled;
+		/// <summary>True while some scannable candidates were not simulated (sliced run or partial scan).</summary>
+		public bool partial;
+		public double elapsedSeconds;
+		/// <summary>Path of the canonical infinity_scan_*.json written at completion (empty when writeReport was false).</summary>
+		public string finalReportPath = "";
 		public List<string> warnings = new List<string>();
 		public List<DeckResult> decks = new List<DeckResult>();
 	}
 
 
 	/// <summary>
-	/// Interactive entry point. Report only — it never posts anything; run
-	/// tools/outputs/post_loop_reports.js afterwards if the report looks right.
+	/// Limits for a scan slice and per-candidate ddmin budgets. All cost bounds have safe defaults;
+	/// callers can narrow them (slicing by StartIndex / MaxCandidates / MaxSeconds) but a 0 value on
+	/// MaxCandidates / MaxSeconds means "no slice-level cap", never an unbounded per-run sim.
 	/// </summary>
-	[MenuItem("Tools/Infinity/Batch Scan (report only)")]
-	public static void ScanFromMenu()
+	[Serializable]
+	public class ScanLimits
 	{
-		ScanReport report = Run(null, DefaultSeeds, InfinityAttribution.DefaultDummySize,
-			InfinityAttribution.DefaultDummyHp, null, true);
-		Debug.Log("[InfinityBatchScan] " + (report != null
-			? "done: " + report.scanned + " scanned, " + report.infinite + " infinite, "
-				+ report.unresolved + " unresolved, " + report.skippedFlagged + " already flagged, "
-				+ report.deduped + " duplicate(s)"
-			: "nothing to scan (no dump file and no recorded decks)"));
+		/// <summary>Index into the deduplicated sim work queue (NOT raw candidates, so slice indices are stable under duplicates).</summary>
+		public int StartIndex = 0;
+		/// <summary>Max sim candidates this call processes (0 = all remaining in the slice).</summary>
+		public int MaxCandidates = 0;
+		/// <summary>Wall-clock budget for the whole call (0 = unlimited at slice level; checked between candidates and inside ddmin).</summary>
+		public double MaxSeconds = 0;
+		/// <summary>Hard cap on RunVsDummy executions per candidate's ddmin (&lt;= 0 falls back to ScanMinimizerMaxRuns).</summary>
+		public int MinimizerMaxRuns = ScanMinimizerMaxRuns;
+		/// <summary>Wall-clock cap per candidate's ddmin (0 = DefaultMinimizerSecondsPerCandidate; negative = unlimited).</summary>
+		public double MinimizerMaxSecondsPerCandidate = 0;
+		/// <summary>Write/refresh tools/outputs/infinity_scan_partial.json after each finished candidate during a partial run.</summary>
+		public bool WritePartialReport = true;
+		/// <summary>Write the canonical infinity_scan_*.json/.md report on completion (also for a partial/cancelled report).</summary>
+		public bool WriteReportOnComplete = true;
+	}
+
+	public static ScanLimits DefaultLimits()
+	{
+		return new ScanLimits();
+	}
+
+	private static ScanLimits NormalizeLimits(ScanLimits limits)
+	{
+		if (limits == null) return DefaultLimits();
+		// Copy so normalization never mutates the caller's ScanLimits instance.
+		return new ScanLimits
+		{
+			StartIndex = limits.StartIndex,
+			MaxCandidates = limits.MaxCandidates,
+			MaxSeconds = limits.MaxSeconds,
+			MinimizerMaxRuns = limits.MinimizerMaxRuns > 0 ? limits.MinimizerMaxRuns : ScanMinimizerMaxRuns,
+			MinimizerMaxSecondsPerCandidate = limits.MinimizerMaxSecondsPerCandidate,
+			WritePartialReport = limits.WritePartialReport,
+			WriteReportOnComplete = limits.WriteReportOnComplete,
+		};
 	}
 
 	/// <summary>
-	/// Re-verification entry point (§26): scans the already-flagged decks too, so a card change
-	/// that fixed a loop shows up as a deck the gate no longer has evidence against.
+	/// Builds a fresh, hard-bounded Options for loop detection. Never mutates the caller's instance:
+	/// attribution and callers reuse Options across several RunVsDummy calls, and an in-place edit
+	/// used to silently tighten the caller's later runs. GuardTotal &lt;= 0 disables the L0 reveal cap
+	/// in CombatBudgetGuard, so non-positive values must be raised to ScanGuardTotal, not kept.
 	/// </summary>
-	[MenuItem("Tools/Infinity/Batch Scan incl. flagged (report only)")]
-	public static void ScanIncludingFlaggedFromMenu()
+	public static RunBudgetSim.Options BuildBoundedDetectionOptions(RunBudgetSim.Options source, List<string> warnings = null)
 	{
-		ScanReport report = Run(null, DefaultSeeds, InfinityAttribution.DefaultDummySize,
-			InfinityAttribution.DefaultDummyHp, null, true, true);
-		Debug.Log("[InfinityBatchScan] include-flag scan done: " + (report != null
-			? report.scanned + " scanned, " + report.infinite + " infinite, "
-				+ report.skippedFlagged + " already flagged (skipped), " + report.deduped + " duplicate(s)"
-			: "nothing to scan"));
+		RunBudgetSim.Options bounded = (source ?? RunBudgetSim.Options.LoopDetection()).Clone();
+		if (bounded.EnableOvertimeFatigue)
+		{
+			bounded.EnableOvertimeFatigue = false;
+			bounded.OvertimeRoundThreshold = 999;
+			warnings?.Add("scan options had EnableOvertimeFatigue = true; forced OFF for loop-detection runs "
+				+ "(fatigue injects cards that mask loops — pass Production separately for harm telemetry)");
+		}
+		if (bounded.GuardTotal <= 0 || bounded.GuardTotal > ScanGuardTotal) bounded.GuardTotal = ScanGuardTotal;
+		if (bounded.GuardPerRound <= 0 || bounded.GuardPerRound > ScanGuardTotal) bounded.GuardPerRound = ScanGuardTotal;
+		if (bounded.GuardRounds <= 0 || bounded.GuardRounds > ScanGuardRounds) bounded.GuardRounds = ScanGuardRounds;
+		if (bounded.MaxIterations <= 0 || bounded.MaxIterations > ScanMaxIterations) bounded.MaxIterations = ScanMaxIterations;
+		if (bounded.RevealTraceCap <= 0 || bounded.RevealTraceCap > ScanGuardTotal) bounded.RevealTraceCap = ScanGuardTotal;
+		return bounded;
 	}
 
-	/// <summary>
-	/// Batch-mode entry point for a card-change / release step:
-	///   Unity.exe -batchmode -quit -executeMethod InfinityBatchScan.ScanFromBatch
-	/// Exits non-zero when the scan itself failed, so a pipeline can stop on it.
-	/// </summary>
-	public static void ScanFromBatch()
+	internal sealed class WorkItem
 	{
-		try
-		{
-			ScanReport report = Run(null, DefaultSeeds, InfinityAttribution.DefaultDummySize,
-				InfinityAttribution.DefaultDummyHp, null, true);
-			Debug.Log("[InfinityBatchScan] batch scan finished: "
-				+ (report != null ? report.scanned + " scanned" : "nothing to scan"));
-		}
-		catch (Exception error)
-		{
-			Debug.LogError("[InfinityBatchScan] batch scan failed: " + error);
-			EditorApplication.Exit(1);
-		}
+		public Candidate Source;
+		public DeckResult Result;
+		public List<GameObject> Prefabs;
 	}
 
-
-	/// <summary>
-	/// Scans the candidates (null = both default sources). Pure computation plus a report file;
-	/// nothing is uploaded. Returns null when there is no input at all, so a caller can tell
-	/// "nothing to do" from "scanned zero".
-	/// </summary>
-	/// <param name="includeFlagged">
-	/// Re-verify decks the server already flagged (§26, 2026-09-20). Off by default — a scan of
-	/// new content has nothing to say about rows that are already withheld — but the stale-flag
-	/// path needs it: a card change can fix a loop, and without this the affected decks could
-	/// never be re-measured (they were skipped outright).
-	/// </param>
-	public static ScanReport Run(List<Candidate> candidates, int[] seeds, int dummySize, int dummyHp,
-		RunBudgetSim.Options options, bool writeReport, bool includeFlagged = false)
+	private static bool HasPendingWork(ScanReport report)
 	{
-		// The rig clears the live singletons when it is built, so a scan during Play mode would
-		// tear down the running game (plan §19.6.2 has the same root).
-		if (EditorApplication.isPlaying)
+		foreach (DeckResult deck in report.decks)
 		{
-			throw new InvalidOperationException(
-				"[InfinityBatchScan] refusing to scan while the editor is in Play mode: the headless rig cleans up the live singletons.");
+			if (deck.status == StatusPending) return true;
 		}
+		return false;
+	}
 
-		if (options == null) options = RunBudgetSim.Options.LoopDetection();
-		// Bound the work: see the cost note on ScanGuardTotal. A caller that wants the long caps can
-		// pass its own options, but the scan's default must not be able to exhaust the machine.
-		if (options.GuardTotal > ScanGuardTotal) options.GuardTotal = ScanGuardTotal;
-		if (seeds == null || seeds.Length == 0) seeds = DefaultSeeds;
+	private static void Recount(ScanReport report)
+	{
+		report.scanned = 0;
+		report.infinite = 0;
+		report.clean = 0;
+		report.unresolved = 0;
+		report.skippedFlagged = 0;
+		report.deduped = 0;
+		foreach (DeckResult deck in report.decks)
+		{
+			switch (deck.status)
+			{
+				case StatusInfinite: report.infinite++; report.scanned++; break;
+				case StatusClean: report.clean++; report.scanned++; break;
+				case StatusUnresolved: report.unresolved++; break;
+				case StatusAlreadyFlagged: report.skippedFlagged++; break;
+				case StatusDuplicate: report.deduped++; break;
+			}
+		}
+		report.partial = HasPendingWork(report);
+	}
 
-		var warnings = new List<string>();
-		if (candidates == null) candidates = LoadDefaultCandidates(warnings);
-		if (candidates.Count == 0) return null;
+	private static string PartialReportPath()
+	{
+		return Path.Combine(Path.Combine(ProjectRoot(), OutputDir), PartialScanFileName);
+	}
 
-		Dictionary<string, GameObject> prefabs = BuildCardPrefabMap(warnings);
+	private static void WritePartialReport(ScanReport report)
+	{
+		string dir = Path.Combine(ProjectRoot(), OutputDir);
+		Directory.CreateDirectory(dir);
+		string path = PartialReportPath();
+		File.WriteAllText(path, JsonUtility.ToJson(report, true), new UTF8Encoding(false));
+	}
 
-		var report = new ScanReport
+	private static void ClearPartialReportIfComplete(ScanReport report)
+	{
+		if (report.partial || report.cancelled) return;
+		string path = PartialReportPath();
+		if (File.Exists(path)) File.Delete(path);
+	}
+
+	private static List<WorkItem> Prepare(List<Candidate> candidates, List<string> warnings,
+		int[] seeds, int dummySize, int dummyHp, RunBudgetSim.Options options, bool includeFlagged,
+		bool writePartial, out ScanReport report)
+	{
+		warnings = warnings ?? new List<string>();
+		candidates = candidates ?? new List<Candidate>();
+		options = BuildBoundedDetectionOptions(options, warnings);
+		Dictionary<string, GameObject> prefabs = candidates.Count > 0 ? BuildCardPrefabMap(warnings) : new Dictionary<string, GameObject>();
+
+		report = new ScanReport
 		{
 			generatedUtc = DateTime.UtcNow.ToString("o"),
 			unityVersion = Application.unityVersion,
@@ -241,7 +328,11 @@ public static class InfinityBatchScan
 			dummyHp = dummyHp,
 			seeds = seeds,
 			candidates = candidates.Count,
+			warnings = warnings,
 		};
+
+		var simWork = new List<WorkItem>();
+		if (candidates.Count == 0) return simWork;
 
 		var seen = new HashSet<string>();
 		foreach (Candidate candidate in candidates)
@@ -264,14 +355,12 @@ public static class InfinityBatchScan
 			if (!seen.Add(contentKey))
 			{
 				result.status = StatusDuplicate;
-				report.deduped++;
 				continue;
 			}
 
 			if (candidate.AlreadyFlagged && !includeFlagged)
 			{
 				result.status = StatusAlreadyFlagged;
-				report.skippedFlagged++;
 				continue;
 			}
 
@@ -288,36 +377,222 @@ public static class InfinityBatchScan
 				// and a wrong verdict here flags a real deck.
 				result.status = StatusUnresolved;
 				result.missingCards = missing.ToArray();
-				report.unresolved++;
 				Debug.LogWarning("[InfinityBatchScan] " + candidate.Label + ": " + missing.Count
 					+ " card type id(s) resolve to no prefab — skipped: " + string.Join(",", missing.ToArray()));
 				continue;
 			}
 
-			ScanCandidate(candidate, cardPrefabs, result, seeds, dummySize, dummyHp, options);
-			report.scanned++;
-			if (result.status == StatusInfinite) report.infinite++;
-			else report.clean++;
-
-			Debug.Log("[InfinityBatchScan] " + candidate.Label + ": " + result.status
-				+ " (reveals=" + result.reveals + " rounds=" + result.rounds + " repeats=" + result.repeats + ")");
+			result.status = StatusPending;
+			simWork.Add(new WorkItem { Source = candidate, Result = result, Prefabs = cardPrefabs });
 		}
 
-		report.warnings = warnings;
-		if (writeReport) WriteReport(report);
+		Recount(report);
+		if (writePartial && simWork.Count > 0) WritePartialReport(report);
+		return simWork;
+	}
+
+	/// <summary>
+	/// Interactive entry point (non-blocking): returns as soon as the queue is prepared and pumps
+	/// bounded slices on EditorApplication.update so the editor stays responsive and cancellable.
+	/// Report only — never posts anything; run tools/outputs/post_loop_reports.js afterwards if the
+	/// completed report looks right.
+	/// </summary>
+	[MenuItem("Tools/Infinity/Batch Scan (report only)")]
+	public static void ScanFromMenu()
+	{
+		InteractiveScanSession session = StartInteractiveScan(null, DefaultSeeds, null, false, null);
+		if (session == null) Debug.Log("[InfinityBatchScan] nothing to scan (no dump file and no recorded decks)");
+	}
+
+	/// <summary>
+	/// Re-verification entry point (§26): scans the already-flagged decks too, so a card change
+	/// that fixed a loop shows up as a deck the gate no longer has evidence against.
+	/// </summary>
+	[MenuItem("Tools/Infinity/Batch Scan incl. flagged (report only)")]
+	public static void ScanIncludingFlaggedFromMenu()
+	{
+		InteractiveScanSession session = StartInteractiveScan(null, DefaultSeeds, null, true, null);
+		if (session == null) Debug.Log("[InfinityBatchScan] include-flag scan: nothing to scan");
+	}
+
+	[MenuItem("Tools/Infinity/Cancel Active Scan", true)]
+	public static bool ValidateCancelActiveScan()
+	{
+		return ActiveSession != null && ActiveSession.Active;
+	}
+
+	[MenuItem("Tools/Infinity/Cancel Active Scan")]
+	public static void CancelActiveScan()
+	{
+		if (ActiveSession == null || !ActiveSession.Active) return;
+		ActiveSession.CancelRequested = true;
+		Debug.Log("[InfinityBatchScan] cancel requested — stopping after the current sim run / candidate");
+	}
+
+	/// <summary>
+	/// Batch-mode entry point for a card-change / release step:
+	///   Unity.exe -batchmode -quit -executeMethod InfinityBatchScan.ScanFromBatch
+	/// Exits non-zero when the scan itself failed, so a pipeline can stop on it.
+	/// </summary>
+	public static void ScanFromBatch()
+	{
+		try
+		{
+			ScanReport report = Run(null, DefaultSeeds, InfinityAttribution.DefaultDummySize,
+				InfinityAttribution.DefaultDummyHp, null, true);
+			Debug.Log("[InfinityBatchScan] batch scan finished: "
+				+ (report != null ? report.scanned + " scanned (partial=" + report.partial + ")" : "nothing to scan"));
+		}
+		catch (Exception error)
+		{
+			Debug.LogError("[InfinityBatchScan] batch scan failed: " + error);
+			EditorApplication.Exit(1);
+		}
+	}
+
+
+	/// <summary>
+	/// Synchronous scan with hard cost bounds. Pure computation plus a report file; nothing is
+	/// uploaded. Returns null when there is no input at all, so a caller can tell "nothing to do"
+	/// from "scanned zero". Never mutates caller-supplied options.
+	/// For long scans in the interactive editor prefer StartInteractiveScan (keeps the editor loop
+	/// alive between slices); for sliced batch scripts pass limits.StartIndex / MaxCandidates.
+	/// </summary>
+	/// <param name="includeFlagged">
+	/// Re-verify decks the server already flagged (§26, 2026-09-20). Off by default — a scan of
+	/// new content has nothing to say about rows that are already withheld — but the stale-flag
+	/// path needs it: a card change can fix a loop, and without this the affected decks could
+	/// never be re-measured (they were skipped outright).
+	/// </param>
+	public static ScanReport Run(List<Candidate> candidates, int[] seeds, int dummySize, int dummyHp,
+		RunBudgetSim.Options options, bool writeReport, bool includeFlagged = false, ScanLimits limits = null)
+	{
+		// The rig clears the live singletons when it is built, so a scan during Play mode would
+		// tear down the running game (plan §19.6.2 has the same root).
+		if (EditorApplication.isPlaying)
+		{
+			throw new InvalidOperationException(
+				"[InfinityBatchScan] refusing to scan while the editor is in Play mode: the headless rig cleans up the live singletons.");
+		}
+
+		limits = NormalizeLimits(limits);
+		seeds = (seeds == null || seeds.Length == 0) ? DefaultSeeds : seeds;
+		long startTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+
+		var warnings = new List<string>();
+		List<Candidate> resolvedCandidates = candidates ?? LoadDefaultCandidates(warnings);
+		if (resolvedCandidates.Count == 0) return null;
+
+		ScanReport report;
+		List<WorkItem> simWork = Prepare(resolvedCandidates, warnings, seeds, dummySize, dummyHp, options,
+			includeFlagged, limits.WritePartialReport && writeReport, out report);
+
+		RunWorkQueue(simWork, seeds, dummySize, dummyHp, options, limits, startTimestamp, report,
+			null, writeReport);
 		return report;
 	}
 
-	/// <summary>Runs one candidate: loop detection (fatigue off), then ddmin, then a harm telemetry pass.</summary>
-	private static void ScanCandidate(Candidate candidate, List<GameObject> cardPrefabs, DeckResult result,
-		int[] seeds, int dummySize, int dummyHp, RunBudgetSim.Options options)
+	private static void RunWorkQueue(List<WorkItem> simWork, int[] seeds, int dummySize, int dummyHp,
+		RunBudgetSim.Options options, ScanLimits limits, long sliceStartTimestamp, ScanReport report,
+		Func<bool> externalCancel, bool writeReport)
 	{
+		int startIndex = Mathf.Max(0, limits.StartIndex);
+		long nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+		long deadlineTicks = limits.MaxSeconds > 0
+			? nowTicks + (long)(limits.MaxSeconds * System.Diagnostics.Stopwatch.Frequency)
+			: long.MaxValue;
+
+		Func<bool> sliceTimeExceeded = () =>
+			System.Diagnostics.Stopwatch.GetTimestamp() >= deadlineTicks;
+
+		Func<bool> combinedStop = () => (externalCancel != null && externalCancel()) || sliceTimeExceeded();
+
+		int endIndex = simWork.Count;
+		if (limits.MaxCandidates > 0) endIndex = Mathf.Min(endIndex, startIndex + limits.MaxCandidates);
+
+		for (int i = startIndex; i < endIndex; i++)
+		{
+			if (externalCancel != null && externalCancel())
+			{
+				report.cancelled = true;
+				break;
+			}
+			if (sliceTimeExceeded())
+			{
+				break;
+			}
+
+			RunSingleCandidate(simWork[i], i, simWork.Count, seeds, dummySize, dummyHp, options, limits,
+				combinedStop, report, limits.WritePartialReport && writeReport);
+		}
+
+		Recount(report);
+		report.elapsedSeconds = ElapsedSeconds(sliceStartTimestamp);
+		if (writeReport)
+		{
+			report.finalReportPath = WriteReport(report);
+			if (report.partial || report.cancelled) WritePartialReport(report);
+			else ClearPartialReportIfComplete(report);
+		}
+	}
+
+	private static double ElapsedSeconds(long startTimestamp)
+	{
+		return (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp)
+			/ (double)System.Diagnostics.Stopwatch.Frequency;
+	}
+
+	private static void RunSingleCandidate(WorkItem work, int workIndex, int totalWork, int[] seeds,
+		int dummySize, int dummyHp, RunBudgetSim.Options options, ScanLimits limits,
+		Func<bool> shouldStop, ScanReport report, bool writePartialCheckpoint)
+	{
+		long itemStart = System.Diagnostics.Stopwatch.GetTimestamp();
+		Debug.Log("[InfinityBatchScan] START " + (workIndex + 1) + "/" + totalWork + " "
+			+ work.Source.Label + " (cards=" + work.Source.CardTypeIDs.Count + ")");
+
+		try
+		{
+			ScanCandidate(work.Source, work.Prefabs, work.Result, seeds, dummySize, dummyHp,
+				options, limits, shouldStop);
+		}
+		catch (Exception error)
+		{
+			// Keep one pathological deck from killing the whole batch: record it as unresolved for
+			// review and keep the remaining candidates moving (with stack trace for diagnosis).
+			Debug.LogError("[InfinityBatchScan] candidate threw (" + work.Source.Label + "): " + error);
+			work.Result.status = StatusUnresolved;
+			work.Result.error = error.GetType().Name + ": " + error.Message;
+		}
+
+		Recount(report);
+		if (writePartialCheckpoint) WritePartialReport(report);
+
+		Debug.Log("[InfinityBatchScan] DONE " + (workIndex + 1) + "/" + totalWork + " "
+			+ work.Source.Label + ": " + work.Result.status
+			+ " (reveals=" + work.Result.reveals + " rounds=" + work.Result.rounds
+			+ " repeats=" + work.Result.repeats + " minRuns=" + work.Result.minimizerRuns
+			+ (string.IsNullOrEmpty(work.Result.truncationReason) ? "" : " ddminStop=" + work.Result.truncationReason)
+			+ " elapsed=" + ElapsedSeconds(itemStart).ToString("0.00") + "s"
+			+ " | overall scanned=" + report.scanned + " infinite=" + report.infinite + ")");
+	}
+
+	/// <summary>Runs one candidate: loop detection (fatigue off), then bounded ddmin, then a harm telemetry pass.</summary>
+	private static void ScanCandidate(Candidate candidate, List<GameObject> cardPrefabs, DeckResult result,
+		int[] seeds, int dummySize, int dummyHp, RunBudgetSim.Options sourceOptions, ScanLimits limits,
+		Func<bool> shouldStop)
+	{
+		limits = NormalizeLimits(limits);
+		RunBudgetSim.Options boundedOptions = BuildBoundedDetectionOptions(sourceOptions);
+		double minimizerSeconds = limits.MinimizerMaxSecondsPerCandidate == 0
+			? DefaultMinimizerSecondsPerCandidate
+			: limits.MinimizerMaxSecondsPerCandidate;
+
 		var deck = ScriptableObject.CreateInstance<DeckSO>();
 		deck.name = "scan-" + (candidate.DeckId > 0 ? candidate.DeckId.ToString() : candidate.Label);
 		deck.deck = new List<GameObject>(cardPrefabs);
 		try
 		{
-			BudgetTripReport trip = RunBudgetSim.RunVsDummy(deck, dummySize, dummyHp, seeds[0], options);
+			BudgetTripReport trip = RunBudgetSim.RunVsDummy(deck, dummySize, dummyHp, seeds[0], boundedOptions);
 			result.reveals = trip.TotalReveals;
 			result.rounds = trip.Rounds;
 			result.repeats = trip.MaxSightingsOfOneArrangement;
@@ -332,11 +607,17 @@ public static class InfinityBatchScan
 				return;
 			}
 
-			MinimizeResult minimized = ComboMinimizer.Minimize(deck, seeds, dummySize, dummyHp, options,
-				ScanMinimizerMaxRuns);
+			Debug.Log("[InfinityBatchScan] " + candidate.Label
+				+ ": loop tripped — starting ddmin (seeds=" + seeds.Length
+				+ ", maxRuns=" + limits.MinimizerMaxRuns
+				+ ", maxSec=" + (minimizerSeconds > 0 ? minimizerSeconds.ToString("0.#") : "unbounded") + ")");
+			MinimizeResult minimized = ComboMinimizer.Minimize(deck, seeds, dummySize, dummyHp, boundedOptions,
+				limits.MinimizerMaxRuns, minimizerSeconds, shouldStop);
 			result.oneMinimal = minimized.IsOneMinimal;
 			result.truncated = minimized.Truncated;
 			result.multiSeedStable = minimized.MultiSeedStable;
+			result.minimizerRuns = minimized.RunsPerformed;
+			result.truncationReason = minimized.TruncationReason ?? "";
 			if (minimized.StrippedCards != null && minimized.StrippedCards.Count > 0)
 			{
 				result.strippedCards = minimized.StrippedIds();
@@ -344,10 +625,14 @@ public static class InfinityBatchScan
 			}
 			result.status = StatusInfinite;
 
+			// Skip extra telemetry once cancelled/time-sliced so the pump can yield promptly.
+			if (shouldStop != null && shouldStop()) return;
+
 			// Telemetry: the same deck under PRODUCTION parameters. Fatigue injects inert cards that
 			// break the arrangement, so this is the "how visible is the harm" reading, not a verdict
 			// (§16.3) — a deck that only trips here is not a thing: fatigue interrupts loops, it
 			// cannot manufacture one, which is why the detection pass is the one that gates.
+			// Production() is itself hard-bounded by the real L0 guard caps (1500 total reveals).
 			BudgetTripReport production = RunBudgetSim.RunVsDummy(deck, dummySize, dummyHp, seeds[0],
 				RunBudgetSim.Options.Production());
 			result.productionTripped = production.SuspectedInfinite;
@@ -372,6 +657,209 @@ public static class InfinityBatchScan
 		{
 			UnityEngine.Object.DestroyImmediate(deck);
 		}
+	}
+
+	/// <summary>Live non-blocking scan handle returned by StartInteractiveScan.</summary>
+	public sealed class InteractiveScanSession
+	{
+		public ScanReport Report;
+		public bool Active;
+		public bool CancelRequested;
+		public string FinalReportPath;
+		public string PartialReportPath;
+		public int TotalSimCandidates;
+		public int CompletedSimCandidates;
+
+		internal List<WorkItem> Work;
+		internal int NextWorkIndex;
+		internal long StartTimestamp;
+		internal int DummySize;
+		internal int DummyHp;
+		internal int[] Seeds;
+		internal RunBudgetSim.Options Options;
+		internal ScanLimits Limits;
+
+		public void Cancel()
+		{
+			CancelRequested = true;
+		}
+	}
+
+	private static InteractiveScanSession _activeSession;
+	public static InteractiveScanSession ActiveSession => _activeSession;
+
+	/// <summary>
+	/// Non-blocking scan driver: runs on EditorApplication.update with at most PumpTickBudgetSeconds
+	/// of simulation per editor callback, then yields to Unity's main loop so window messages,
+	/// repaint and MCP bridge pings are serviced while the scan progresses. One sim is indivisible
+	/// (bounded by ScanGuardTotal reveals / ScanMaxIterations); ddmin stops on cancel or
+	/// MinimizerMaxSecondsPerCandidate between individual sim runs. Checkpoints overwrite
+	/// PartialScanFileName after every candidate. Returns null when there is no candidate input,
+	/// or the already-running session if one exists.
+	/// </summary>
+	public static InteractiveScanSession StartInteractiveScan(List<Candidate> candidates = null,
+		int[] seeds = null, RunBudgetSim.Options options = null, bool includeFlagged = false, ScanLimits limits = null)
+	{
+		if (EditorApplication.isPlaying)
+		{
+			throw new InvalidOperationException(
+				"[InfinityBatchScan] refusing to scan while the editor is in Play mode: the headless rig cleans up the live singletons.");
+		}
+		if (Application.isBatchMode)
+		{
+			throw new InvalidOperationException(
+				"[InfinityBatchScan] StartInteractiveScan relies on EditorApplication.update ticks, which -batchmode -quit can exit before completing; use Run or ScanFromBatch synchronously in batch mode.");
+		}
+		if (_activeSession != null && _activeSession.Active)
+		{
+			Debug.LogWarning("[InfinityBatchScan] a non-blocking scan is already active ("
+				+ _activeSession.CompletedSimCandidates + "/" + _activeSession.TotalSimCandidates
+				+ ") — returning the existing session instead of running two rigs over shared singletons");
+			return _activeSession;
+		}
+
+		limits = NormalizeLimits(limits);
+		seeds = (seeds == null || seeds.Length == 0) ? DefaultSeeds : seeds;
+		long startTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+
+		var warnings = new List<string>();
+		List<Candidate> resolvedCandidates = candidates ?? LoadDefaultCandidates(warnings);
+		if (resolvedCandidates.Count == 0) return null;
+
+		ScanReport report;
+		List<WorkItem> allSimWork = Prepare(resolvedCandidates, warnings, seeds,
+			InfinityAttribution.DefaultDummySize, InfinityAttribution.DefaultDummyHp,
+			options, includeFlagged, limits.WritePartialReport, out report);
+
+		// Slice over the deduplicated sim queue so indices are stable and never simulate beyond the slice.
+		int startIndex = Mathf.Clamp(limits.StartIndex, 0, allSimWork.Count);
+		int count = allSimWork.Count - startIndex;
+		if (limits.MaxCandidates > 0) count = Mathf.Min(count, limits.MaxCandidates);
+		var sliceWork = new List<WorkItem>();
+		for (int i = 0; i < count; i++) sliceWork.Add(allSimWork[startIndex + i]);
+
+		var session = new InteractiveScanSession
+		{
+			Report = report,
+			Active = sliceWork.Count > 0,
+			Work = sliceWork,
+			NextWorkIndex = 0,
+			StartTimestamp = startTimestamp,
+			DummySize = report.dummySize,
+			DummyHp = report.dummyHp,
+			Seeds = seeds,
+			Options = options,
+			Limits = limits,
+			TotalSimCandidates = sliceWork.Count,
+			CompletedSimCandidates = 0,
+		};
+
+		if (!session.Active)
+		{
+			Recount(report);
+			report.elapsedSeconds = ElapsedSeconds(startTimestamp);
+			if (limits.WriteReportOnComplete)
+			{
+				report.finalReportPath = WriteReport(report);
+				session.FinalReportPath = report.finalReportPath;
+			}
+			session.PartialReportPath = PartialReportPath();
+			ClearPartialReportIfComplete(report);
+			Debug.Log("[InfinityBatchScan] nothing to simulate (all candidates skipped/deduped/unresolved): "
+				+ report.skippedFlagged + " flagged, " + report.deduped + " duplicate, " + report.unresolved + " unresolved");
+			return session;
+		}
+
+		_activeSession = session;
+		EditorApplication.update += PumpInteractiveScan;
+		Debug.Log("[InfinityBatchScan] non-blocking scan started: " + sliceWork.Count
+			+ " sim candidates in slice (of " + allSimWork.Count + " sim candidates total); yielding between slices (menu Tools/Infinity/Cancel Active Scan to stop early). "
+			+ "Checkpoint: " + PartialReportPath());
+		return session;
+	}
+
+	private static void PumpInteractiveScan()
+	{
+		InteractiveScanSession session = _activeSession;
+		if (session == null || !session.Active)
+		{
+			EditorApplication.update -= PumpInteractiveScan;
+			return;
+		}
+
+		try
+		{
+			if (EditorApplication.isPlaying)
+			{
+				FinishInteractiveScan(session, true, "editor entered Play mode");
+				return;
+			}
+
+			long tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
+			Func<bool> stopRequested = () => session.CancelRequested || (session.Limits.MaxSeconds > 0
+				&& ElapsedSeconds(session.StartTimestamp) >= session.Limits.MaxSeconds);
+
+			while (session.NextWorkIndex < session.Work.Count && !stopRequested())
+			{
+				int idx = session.NextWorkIndex;
+				session.NextWorkIndex++;
+				// Log queue-relative index (StartIndex + idx) so logs line up with the full sim queue.
+				RunSingleCandidate(session.Work[idx], session.Limits.StartIndex + idx,
+					Mathf.Max(session.TotalSimCandidates + session.Limits.StartIndex, session.Limits.StartIndex + idx + 1),
+					session.Seeds, session.DummySize, session.DummyHp, session.Options, session.Limits,
+					stopRequested, session.Report, session.Limits.WritePartialReport);
+				session.CompletedSimCandidates++;
+
+				if (ElapsedSeconds(tickStart) >= PumpTickBudgetSeconds) break;
+			}
+
+			if (session.NextWorkIndex >= session.Work.Count || stopRequested())
+			{
+				bool userCancelled = session.CancelRequested;
+				string reason = userCancelled ? "cancelled by user"
+					: (stopRequested() ? "slice time budget reached" : "complete");
+				FinishInteractiveScan(session, userCancelled, reason);
+			}
+		}
+		catch (Exception error)
+		{
+			Debug.LogException(error);
+			FinishInteractiveScan(session, true, "exception: " + error.Message);
+		}
+	}
+
+	private static void FinishInteractiveScan(InteractiveScanSession session, bool userCancelled, string reason)
+	{
+		EditorApplication.update -= PumpInteractiveScan;
+		if (ReferenceEquals(_activeSession, session)) _activeSession = null;
+
+		session.Active = false;
+		session.Report.cancelled = userCancelled;
+		Recount(session.Report);
+		session.Report.elapsedSeconds = ElapsedSeconds(session.StartTimestamp);
+
+		if (session.Limits.WriteReportOnComplete)
+		{
+			// Always write the canonical report (holding every finished verdict plus explicit pending
+			// rows), and keep the fixed partial checkpoint around ONLY for incomplete runs.
+			session.FinalReportPath = WriteReport(session.Report);
+			session.Report.finalReportPath = session.FinalReportPath;
+			session.PartialReportPath = PartialReportPath();
+			if (session.Report.partial || session.Report.cancelled) WritePartialReport(session.Report);
+			else ClearPartialReportIfComplete(session.Report);
+		}
+
+		string reportNote = string.IsNullOrEmpty(session.FinalReportPath)
+			? "report file writing disabled (WriteReportOnComplete=false)"
+			: ((session.Report.partial || session.Report.cancelled)
+				? "INCOMPLETE (unrun rows status=pending; report at " + session.FinalReportPath + ")"
+				: "complete report written: " + session.FinalReportPath);
+
+		Debug.Log("[InfinityBatchScan] non-blocking scan finished (" + reason + "): "
+			+ session.Report.scanned + " scanned, " + session.Report.infinite + " infinite, "
+			+ session.Report.clean + " clean, " + session.Report.unresolved + " unresolved, "
+			+ session.Report.skippedFlagged + " already flagged, " + session.Report.deduped + " duplicate(s), "
+			+ reportNote + " in " + session.Report.elapsedSeconds.ToString("0.0") + "s");
 	}
 
 
@@ -682,7 +1170,7 @@ public static class InfinityBatchScan
 			return null;
 		}
 
-		if (options == null) options = RunBudgetSim.Options.LoopDetection();
+		options = (options ?? RunBudgetSim.Options.LoopDetection()).Clone();
 		// The trace wants the LOOP, not the engine's fatigue clock — with the reveal-count clock
 		// running, the engine injects SYSTEM_FATIGUE cards every few reveals and a period search
 		// latches onto that cadence instead (measured 2026-09-19: period 1 "O:SYSTEM_FATIGUE" for a
