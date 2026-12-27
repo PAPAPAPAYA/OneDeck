@@ -43,6 +43,12 @@ A deck that loops forever by itself must never be served, at two granularities:
   workExplosion, 1-minimal, multi-seed stable, untruncated) also registers that card set, and from then on any deck CONTAINING
   the set is withheld — an offender cannot dodge the gate by padding their deck. Admin can retire a
   combo after the cards are patched, or reactivate it.
+  combo after the cards are patched, or reactivate it.
+- **Per-fingerprint exemption (`COMBO_EXEMPT_FINGERPRINTS`).** Containment is upward-monotone and
+  cannot distinguish a sparse looping deck from a padded superset with diluting spawns. Fingerprints
+  listed in `COMBO_EXEMPT_FINGERPRINTS` bypass `comboWithholdsDeck` (match-time containment only —
+  they still obey `flag` and `flagged_fingerprints`). Currently holds decks 41-43 (`2026-12-27`
+  ruling: unban all non-looping decks; verified 0/60 loops and 0/60 explosions on seeds 1..60).
 - **"Unbounded" is criterion v2 (§26, 2026-09-20).** The verdict must come from a PERIODIC
   arrangement run the round boundary did not reset: the once-per-round revive gate bounds a loop
   like `GRAVE_HEXER`×2 to ~4 cycles per round while rounds keep advancing, and flagging that was a
