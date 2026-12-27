@@ -530,6 +530,322 @@ public class ShopSettleModeTests
 	}
 
 	[Test]
+	public void EntryAnimationRoutine_CameraLanded_StartsXpFillWhileTr07TailStillPlaying()
+	{
+		// Landing at t~100.3 while TR-07's tail runs until t=103.5 must not hold the XP bar to 103.5.
+		float now = 100f;
+		const float dt = 0.02f;
+		var sfxCalls = new List<EntrySfxCall>();
+		using (var sandbox = new SettleEditModeSandbox())
+		using (var transition = new TransitionFlagScope())
+		{
+			try
+			{
+				ShopSettleMode.EntryAnimTimeOverrideForTests = () => now;
+				ShopSettleMode.EntryAnimDeltaTimeOverrideForTests = () => dt;
+				ShopSettleMode.IsCuePlayingOverrideForTests = cue => cue == SfxCue.TR07 && now < 103.5f;
+				ShopSettleMode.PlaySfxOverrideForTests = (cue, volume) =>
+					sfxCalls.Add(new EntrySfxCall { Cue = cue, Volume = volume, Time = now });
+
+				GameObject packPanelGo;
+				ShopSettleMode mode = sandbox.CreateMode(out packPanelGo);
+				SetPrivateField(mode, "_entryPlan", ShopSettleMode.XpEntryAnimPlan(0.2f, 2.5f, 0, sandbox.Cfg, 3.5f, 0.35f, 0.12f, 0f));
+				SetPrivateField(mode, "_entryPrePicks", 0);
+				SetPrivateField(mode, "_entryCrossed", 0);
+				SetPrivateField(mode, "_entryAnimatedXp", 0.2f);
+				SetPrivateField(mode, "_entryAnimRunning", true);
+				transition.IsTransitioning = true;
+
+				System.Collections.IEnumerator routine = InvokePrivate<System.Collections.IEnumerator>(mode, "EntryAnimationRoutine");
+				int guard = 0;
+				while (now < 100.3f && guard++ < 200)
+				{
+					routine.MoveNext();
+					now += dt;
+				}
+				Assert.AreEqual(0.2f, GetPrivateField<float>(mode, "_entryAnimatedXp"), 0.0001f,
+					"bar holds its pre-settlement XP during the camera flight");
+
+				transition.IsTransitioning = false;
+				float landedAt = now;
+				while (now < landedAt + 0.45f && guard++ < 400)
+				{
+					routine.MoveNext();
+					now += dt;
+				}
+
+				Assert.Less(now, 103.5f, "sample point must still be inside TR-07's tail");
+				Assert.Greater(GetPrivateField<float>(mode, "_entryAnimatedXp"), 0.9f,
+					"first 0.35s waypoint to threshold 1 must have finished even though TR-07 is still playing");
+				Assert.AreEqual(1, GetPrivateField<int>(mode, "_entryCrossed"), "first threshold crossed right after landing");
+
+				while (routine.MoveNext() && guard++ < 5000)
+				{
+					now += dt;
+				}
+				int inlineMs01 = 0;
+				foreach (EntrySfxCall call in sfxCalls) if (call.Cue == SfxCue.MS01) inlineMs01++;
+				Assert.AreEqual(0, inlineMs01, "MS-01 belongs to the deferred TR-07 fill-bed coroutine, not the visual timeline");
+				Assert.IsFalse(GetPrivateField<bool>(mode, "_entryAnimRunning"));
+			}
+			finally
+			{
+				ResetEntryAnimTestOverrides();
+			}
+		}
+	}
+
+	[Test]
+	public void EntryAndFillBedTogether_BarFinishesDuringTr07Tail_BedPlaysOnceAfterTail()
+	{
+		float now = 100f;
+		const float dt = 0.02f;
+		var sfxCalls = new List<EntrySfxCall>();
+		float barFinishedAt = -1f;
+		bool tr07PlayingAtBarFinish = false;
+		using (var sandbox = new SettleEditModeSandbox())
+		using (var transition = new TransitionFlagScope())
+		{
+			try
+			{
+				ShopSettleMode.EntryAnimTimeOverrideForTests = () => now;
+				ShopSettleMode.EntryAnimDeltaTimeOverrideForTests = () => dt;
+				ShopSettleMode.IsCuePlayingOverrideForTests = cue => cue == SfxCue.TR07 && now < 103.5f;
+				ShopSettleMode.PlaySfxOverrideForTests = (cue, volume) =>
+					sfxCalls.Add(new EntrySfxCall { Cue = cue, Volume = volume, Time = now });
+
+				GameObject packPanelGo;
+				ShopSettleMode mode = sandbox.CreateMode(out packPanelGo);
+				SetPrivateField(mode, "_entryPlan", ShopSettleMode.XpEntryAnimPlan(0.2f, 2.5f, 0, sandbox.Cfg, 3.5f, 0.35f, 0.12f, 0f));
+				SetPrivateField(mode, "_entryPrePicks", 0);
+				SetPrivateField(mode, "_entryCrossed", 0);
+				SetPrivateField(mode, "_entryAnimatedXp", 0.2f);
+				SetPrivateField(mode, "_entryAnimRunning", true);
+				transition.IsTransitioning = true;
+
+				System.Collections.IEnumerator anim = InvokePrivate<System.Collections.IEnumerator>(mode, "EntryAnimationRoutine");
+				int generation = GetPrivateField<int>(mode, "_entryAnimGeneration");
+				System.Collections.IEnumerator bed = InvokePrivate<System.Collections.IEnumerator>(
+					mode, "FillBedAfterTr07Routine", generation);
+
+				bool bedAlive = true;
+				bool animAlive = true;
+				for (int frame = 0; frame < 500 && (bedAlive || animAlive); frame++)
+				{
+					now += dt;
+					if (now >= 100.85f) transition.IsTransitioning = false;
+					if (animAlive)
+					{
+						animAlive = anim.MoveNext();
+						if (!animAlive && barFinishedAt < 0f)
+						{
+							barFinishedAt = now;
+							tr07PlayingAtBarFinish = now < 103.5f;
+						}
+					}
+					if (bedAlive) bedAlive = bed.MoveNext();
+				}
+
+				Assert.Greater(barFinishedAt, 0f, "visual entry animation completed");
+				Assert.IsTrue(tr07PlayingAtBarFinish, "scenario must finish the bar while TR-07's tail is still playing");
+
+				int ms01 = 0, ms02 = 0, ms03 = 0;
+				EntrySfxCall bedCall = default(EntrySfxCall);
+				foreach (EntrySfxCall call in sfxCalls)
+				{
+					if (call.Cue == SfxCue.MS01) { ms01++; bedCall = call; }
+					if (call.Cue == SfxCue.MS02) ms02++;
+					if (call.Cue == SfxCue.MS03) ms03++;
+				}
+				Assert.AreEqual(1, ms01, "exactly one MS-01 fill bed per entry");
+				Assert.AreEqual(0.5f, bedCall.Volume, 0.0001f, "MS-01 keeps its 0.5 low volume");
+				Assert.GreaterOrEqual(bedCall.Time, 103.5f - 0.0001f, "MS-01 must start only after TR-07's tail ended (t=103.5)");
+				Assert.AreEqual(1, ms02, "MS-02 chime still fires once at the highest threshold");
+				Assert.AreEqual(1, ms03, "MS-03 completion beat still fires once when the bar finishes");
+			}
+			finally
+			{
+				ResetEntryAnimTestOverrides();
+			}
+		}
+	}
+
+	[Test]
+	public void FillBedAfterTr07Routine_StopEntryAnimationBeforeTailEnds_NeverPlaysBed()
+	{
+		float now = 100f;
+		const float dt = 0.02f;
+		bool tr07Playing = true;
+		var sfxCalls = new List<EntrySfxCall>();
+		using (var sandbox = new SettleEditModeSandbox())
+		using (var transition = new TransitionFlagScope())
+		{
+			try
+			{
+				transition.IsTransitioning = false;
+				ShopSettleMode.EntryAnimTimeOverrideForTests = () => now;
+				ShopSettleMode.EntryAnimDeltaTimeOverrideForTests = () => dt;
+				ShopSettleMode.IsCuePlayingOverrideForTests = cue => cue == SfxCue.TR07 && tr07Playing;
+				ShopSettleMode.PlaySfxOverrideForTests = (cue, volume) =>
+					sfxCalls.Add(new EntrySfxCall { Cue = cue, Volume = volume, Time = now });
+
+				GameObject packPanelGo;
+				ShopSettleMode mode = sandbox.CreateMode(out packPanelGo);
+				SetPrivateField(mode, "_entryAnimRunning", true);
+
+				int generation = GetPrivateField<int>(mode, "_entryAnimGeneration");
+				System.Collections.IEnumerator bed = InvokePrivate<System.Collections.IEnumerator>(
+					mode, "FillBedAfterTr07Routine", generation);
+				for (int i = 0; i < 20; i++) { bed.MoveNext(); now += dt; }
+
+				InvokePrivate(mode, "StopEntryAnimation");
+				tr07Playing = false;
+				for (int i = 0; i < 50; i++)
+				{
+					if (!bed.MoveNext()) break;
+					now += dt;
+				}
+
+				foreach (EntrySfxCall call in sfxCalls)
+					Assert.AreNotEqual(SfxCue.MS01, call.Cue, "MS-01 must never play after Exit/OnDisable stopped entry animation");
+			}
+			finally
+			{
+				ResetEntryAnimTestOverrides();
+			}
+		}
+	}
+
+	[Test]
+	public void FillBedAfterTr07Routine_NewerEntryGeneration_SuppressesStaleBed()
+	{
+		float now = 100f;
+		const float dt = 0.02f;
+		bool tr07Playing = true;
+		var sfxCalls = new List<EntrySfxCall>();
+		using (var sandbox = new SettleEditModeSandbox())
+		using (var transition = new TransitionFlagScope())
+		{
+			try
+			{
+				transition.IsTransitioning = false;
+				ShopSettleMode.EntryAnimTimeOverrideForTests = () => now;
+				ShopSettleMode.EntryAnimDeltaTimeOverrideForTests = () => dt;
+				ShopSettleMode.IsCuePlayingOverrideForTests = cue => cue == SfxCue.TR07 && tr07Playing;
+				ShopSettleMode.PlaySfxOverrideForTests = (cue, volume) =>
+					sfxCalls.Add(new EntrySfxCall { Cue = cue, Volume = volume, Time = now });
+
+				GameObject packPanelGo;
+				ShopSettleMode mode = sandbox.CreateMode(out packPanelGo);
+				SetPrivateField(mode, "_entryAnimRunning", true);
+
+				int generation = GetPrivateField<int>(mode, "_entryAnimGeneration");
+				System.Collections.IEnumerator bed = InvokePrivate<System.Collections.IEnumerator>(
+					mode, "FillBedAfterTr07Routine", generation);
+				for (int i = 0; i < 10; i++) { bed.MoveNext(); now += dt; }
+
+				// A newer BeginEntryAnimation bumps the generation even while _entryAnimRunning stays true.
+				SetPrivateField(mode, "_entryAnimGeneration", generation + 1);
+				tr07Playing = false;
+				for (int i = 0; i < 50; i++)
+				{
+					if (!bed.MoveNext()) break;
+					now += dt;
+				}
+
+				foreach (EntrySfxCall call in sfxCalls)
+					Assert.AreNotEqual(SfxCue.MS01, call.Cue, "a stale generation's deferred bed must never fire into the next entry");
+			}
+			finally
+			{
+				ResetEntryAnimTestOverrides();
+			}
+		}
+	}
+
+	[Test]
+	public void HasMovingSegment_OnlyTrueWhenBarActuallyChangesXp()
+	{
+		MethodInfo method = typeof(ShopSettleMode).GetMethod("HasMovingSegment",
+			BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+		Assert.IsNotNull(method, "missing ShopSettleMode.HasMovingSegment static predicate");
+		var cfg = ScriptableObject.CreateInstance<MetaConfigSO>();
+		try
+		{
+			Assert.IsTrue((bool)method.Invoke(null, new object[] { ShopSettleMode.XpEntryAnimPlan(0.2f, 2.5f, 0, cfg, 3.5f, 0.35f, 0.12f, 0f) }));
+			Assert.IsTrue((bool)method.Invoke(null, new object[] { ShopSettleMode.XpEntryAnimPlan(1.2f, 1.6f, 1, cfg, 3.5f, 0.35f, 0.12f, 0f) }));
+			Assert.IsFalse((bool)method.Invoke(null, new object[] { ShopSettleMode.XpEntryAnimPlan(0.2f, 2.5f, 0, cfg, 0.1f, 0.35f, 0.12f, 5f) }),
+				"when popIn exceeds budget moveDur compresses to 0 and the bar never animates");
+			Assert.IsFalse((bool)method.Invoke(null, new object[] { ShopSettleMode.XpEntryAnimPlan(0.2f, 2.5f, 0, cfg, 3.5f, 0f, 0.12f, 0f) }),
+				"zero segment duration means no movement segment");
+			Assert.IsFalse((bool)method.Invoke(null, new object[] { ShopSettleMode.XpEntryAnimPlan(0f, 0f, 0, cfg, 3.5f, 0.35f, 0.12f, 0f) }),
+				"no XP gain produces no waypoints and no fill segment");
+			Assert.IsFalse((bool)method.Invoke(null, new object[] { null }));
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(cfg);
+		}
+	}
+
+	private struct EntrySfxCall
+	{
+		public SfxCue Cue;
+		public float Volume;
+		public float Time;
+	}
+
+	private static void ResetEntryAnimTestOverrides()
+	{
+		ShopSettleMode.IsCuePlayingOverrideForTests = null;
+		ShopSettleMode.PlaySfxOverrideForTests = null;
+		ShopSettleMode.EntryAnimTimeOverrideForTests = null;
+		ShopSettleMode.EntryAnimDeltaTimeOverrideForTests = null;
+	}
+
+	private sealed class TransitionFlagScope : IDisposable
+	{
+		private readonly GameObject _go;
+		private readonly PhaseTransitionDriver _previousMe;
+		private readonly bool _previousTransitioning;
+
+		public TransitionFlagScope()
+		{
+			FieldInfo transitioningField = typeof(PhaseTransitionDriver).GetField("_transitioning",
+				BindingFlags.Instance | BindingFlags.NonPublic);
+			Assert.IsNotNull(transitioningField, "missing PhaseTransitionDriver._transitioning");
+			_previousMe = PhaseTransitionDriver.Me;
+			_previousTransitioning = _previousMe != null && (bool)transitioningField.GetValue(_previousMe);
+			_go = new GameObject("ShopSettleModeTests_TransitionDriver");
+			_go.SetActive(false);
+			var driver = _go.AddComponent<PhaseTransitionDriver>();
+			typeof(PhaseTransitionDriver).GetProperty("Me", BindingFlags.Static | BindingFlags.Public)
+				.GetSetMethod(true).Invoke(null, new object[] { driver });
+		}
+
+		public bool IsTransitioning
+		{
+			set
+			{
+				typeof(PhaseTransitionDriver).GetField("_transitioning", BindingFlags.Instance | BindingFlags.NonPublic)
+					.SetValue(PhaseTransitionDriver.Me, value);
+			}
+		}
+
+		public void Dispose()
+		{
+			typeof(PhaseTransitionDriver).GetProperty("Me", BindingFlags.Static | BindingFlags.Public)
+				.GetSetMethod(true).Invoke(null, new object[] { _previousMe });
+			if (_previousMe != null)
+			{
+				typeof(PhaseTransitionDriver).GetField("_transitioning", BindingFlags.Instance | BindingFlags.NonPublic)
+					.SetValue(_previousMe, _previousTransitioning);
+			}
+			if (_go != null) UnityEngine.Object.DestroyImmediate(_go);
+		}
+	}
+
+	[Test]
 	public void SpreadSlotX_CentersTheRowOnTheCapturedCamera()
 	{
 		const float centerX = 3.4f;
@@ -1058,13 +1374,13 @@ public class ShopSettleModeTests
 		InvokePrivate<object>(target, name);
 	}
 
-	private static T InvokePrivate<T>(object target, string name)
+	private static T InvokePrivate<T>(object target, string name, params object[] args)
 	{
 		MethodInfo method = target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic);
 		Assert.IsNotNull(method, "missing instance method " + name);
 		try
 		{
-			object result = method.Invoke(target, null);
+			object result = method.Invoke(target, args != null && args.Length > 0 ? args : null);
 			return result is T ? (T)result : default(T);
 		}
 		catch (TargetInvocationException e)

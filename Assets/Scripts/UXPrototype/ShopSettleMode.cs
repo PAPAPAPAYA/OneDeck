@@ -140,12 +140,40 @@ public partial class ShopSettleMode : MonoBehaviour
 	private bool _stageOk;
 	private bool _entryAnimRunning;
 	private Coroutine _entryAnimRoutine;
+	private Coroutine _entryFillBedRoutine;
+	private int _entryAnimGeneration;
 	private XpEntryAnimPlanResult _entryPlan;
 	private int _entryPrePicks;
 	private int _entryCrossed;
 	private float _entryAnimatedXp;
 	private float _entryPopScale = 1f;
+	// EditMode test seams for stepping entry coroutines without AudioSource voices or realtime; null in production.
+	public static Func<SfxCue, bool> IsCuePlayingOverrideForTests;
+	public static Action<SfxCue, float> PlaySfxOverrideForTests;
+	public static Func<float> EntryAnimTimeOverrideForTests;
+	public static Func<float> EntryAnimDeltaTimeOverrideForTests;
 	private static Sprite _unitSprite;
+
+	private static bool IsCuePlayingForEntry(SfxCue cue)
+	{
+		return IsCuePlayingOverrideForTests != null ? IsCuePlayingOverrideForTests(cue) : Sfx.IsCuePlaying(cue);
+	}
+
+	private static void PlaySfxForEntry(SfxCue cue, float volume = 1f)
+	{
+		if (PlaySfxOverrideForTests != null) PlaySfxOverrideForTests(cue, volume);
+		else Sfx.Play(cue, volume);
+	}
+
+	private static float EntryAnimTime()
+	{
+		return EntryAnimTimeOverrideForTests != null ? EntryAnimTimeOverrideForTests() : Time.unscaledTime;
+	}
+
+	private static float EntryAnimDeltaTime()
+	{
+		return EntryAnimDeltaTimeOverrideForTests != null ? EntryAnimDeltaTimeOverrideForTests() : Time.unscaledDeltaTime;
+	}
 
 	private readonly List<PhysButton> _packButtons = new List<PhysButton>();
 	private readonly List<Transform> _packFaceRoots = new List<Transform>();
@@ -281,6 +309,9 @@ public partial class ShopSettleMode : MonoBehaviour
 	private void BeginEntryAnimation()
 	{
 		if (_entryAnimRunning) return;
+		_entryAnimGeneration++;
+		if (_entryFillBedRoutine != null) StopCoroutine(_entryFillBedRoutine);
+		_entryFillBedRoutine = null;
 		MetaProgress progress = MetaProgressStore.Current;
 		int packCount = EntryPackCount();
 		float popDur = Mathf.Max(0f, layout.packPopDur);
@@ -304,6 +335,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		ApplyEntryFrame();
 		HoldGate();
 		_entryAnimRoutine = StartCoroutine(EntryAnimationRoutine());
+		if (HasMovingSegment(_entryPlan))
+			_entryFillBedRoutine = StartCoroutine(FillBedAfterTr07Routine(_entryAnimGeneration));
 	}
 
 	private void ApplyEntryFrame()
@@ -320,19 +353,33 @@ public partial class ShopSettleMode : MonoBehaviour
 	//   cues and one MS-02 per threshold, and MS-01 started while TR-07's tail was still playing.
 	//   Cause:    EntryAnimationRoutine replayed MS-01 on every moving waypoint and MS-02 on
 	//             every threshold; the transition's visual state ended before its 3.5s audio cue.
-	//   Affects:  ShopSettleMode.EntryAnimationRoutine / XpEntryAnimPlan; settlement entry audio
+	//   Affects:  ShopSettleMode.EntryAnimationRoutine / FillBedAfterTr07Routine / XpEntryAnimPlan
 	//   Regress:  Play: settle a run that crosses multiple XP thresholds -> one MS-01 (0.5
-	//             volume), one MS-02 at the highest threshold, then MS-03/MS-04; MS-01 starts
-	//             only after TR-07 is no longer playing. No same-cue stacking in sfx.jsonl.
-	//   Related:  docs/SfxIterationGuide.md; docs/RegressionChecklist.md
+	//             volume), one MS-02 at the highest threshold, plus MS-03/MS-04; MS-01 still starts
+	//             only after TR-07 is no longer playing (now via FillBedAfterTr07Routine; MS-01 may
+	//             land after MS-02/MS-03 when the bar finishes during TR-07's tail — see 2026-12-26).
+	//             No same-cue stacking in sfx.jsonl.
+	//   Related:  docs/SfxIterationGuide.md; docs/RegressionChecklist.md rows 209 (audio part) and 214
+	//
+	// VISUAL-FIX(2026-12-26): the settle XP bar did not start rising until a few seconds after
+	//   settlement (after TR-07's ~3.5s audio tail faded) even though the camera had landed.
+	//   Cause:    EntryAnimationRoutine gated both the XP bar and MS-01 on IsCuePlaying(TR07), so
+	//             the visual fill was held hostage to the audio tail after IsTransitioning ended.
+	//   Affects:  ShopSettleMode.BeginEntryAnimation / EntryAnimationRoutine / FillBedAfterTr07Routine /
+	//             StopEntryAnimation / HasMovingSegment
+	//   Regress:  EditMode: ShopSettleModeTests.EntryAnimationRoutine_CameraLanded_StartsXpFillWhileTr07TailStillPlaying,
+	//             EntryAndFillBedTogether_BarFinishesDuringTr07Tail_BedPlaysOnceAfterTail,
+	//             FillBedAfterTr07Routine_StopEntryAnimationBeforeTailEnds_NeverPlaysBed,
+	//             FillBedAfterTr07Routine_NewerEntryGeneration_SuppressesStaleBed,
+	//             HasMovingSegment_OnlyTrueWhenBarActuallyChangesXp.
+	//             Play: XP bar starts rising as soon as the camera lands while TR-07 is still fading;
+	//             MS-01 plays once (0.5 volume) after TR-07 stops and never after exit.
+	//   Related:  user ruling Option 1 (2026-12-26); docs/SfxIterationGuide.md; row 214
 	private IEnumerator EntryAnimationRoutine()
 	{
 		yield return null;
-		float timeoutAt = Time.unscaledTime + 3f;
-		while (PhaseTransitionDriver.IsTransitioning && Time.unscaledTime < timeoutAt)
-			yield return null;
-		float tailTimeoutAt = Time.unscaledTime + 8f;
-		while (Sfx.IsCuePlaying(SfxCue.TR07) && Time.unscaledTime < tailTimeoutAt)
+		float timeoutAt = EntryAnimTime() + 3f;
+		while (PhaseTransitionDriver.IsTransitioning && EntryAnimTime() < timeoutAt)
 			yield return null;
 		if (!_entryAnimRunning) yield break;
 
@@ -345,12 +392,10 @@ public partial class ShopSettleMode : MonoBehaviour
 				float fromXp = _entryAnimatedXp;
 				if (wp.moveDur > 0f && fromXp != wp.toXp)
 				{
-					// MS-01: one low-volume fill bed per entry, not one per movement segment.
-					if (wp.playFillBed) Sfx.Play(SfxCue.MS01, 0.5f);
 					float elapsed = 0f;
 					while (elapsed < wp.moveDur)
 					{
-						elapsed += Time.unscaledDeltaTime;
+						elapsed += EntryAnimDeltaTime();
 						float k = Mathf.Clamp01(elapsed / wp.moveDur);
 						_entryAnimatedXp = Mathf.LerpUnclamped(fromXp, wp.toXp, EaseOutQuad(k));
 						ApplyEntryFrame();
@@ -360,13 +405,13 @@ public partial class ShopSettleMode : MonoBehaviour
 				_entryAnimatedXp = wp.toXp;
 				if (wp.crossesThreshold) _entryCrossed++;
 				ApplyEntryFrame();
-				if (wp.playLevelChime) Sfx.Play(SfxCue.MS02);
+				if (wp.playLevelChime) PlaySfxForEntry(SfxCue.MS02);
 				if (wp.crossesThreshold)
 				{
 					float held = 0f;
 					while (held < wp.holdSec)
 					{
-						held += Time.unscaledDeltaTime;
+						held += EntryAnimDeltaTime();
 						yield return null;
 					}
 				}
@@ -375,7 +420,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		if (!_entryAnimRunning) yield break;
 
 		// MS-03: the fill reached its final value and holds for the pack row.
-		Sfx.Play(SfxCue.MS03);
+		PlaySfxForEntry(SfxCue.MS03);
 		RenderPick();
 		if (!_entryAnimRunning || !Active) yield break;
 		for (int i = 0; i < _packButtons.Count; i++) SetPackPopScale(i, 0f);
@@ -388,12 +433,55 @@ public partial class ShopSettleMode : MonoBehaviour
 		ReleaseGate();
 	}
 
+	private IEnumerator FillBedAfterTr07Routine(int generation)
+	{
+		yield return null;
+		float timeoutAt = EntryAnimTime() + 3f;
+		while (PhaseTransitionDriver.IsTransitioning && EntryAnimTime() < timeoutAt)
+		{
+			if (!EntryFillBedStillValid(generation)) yield break;
+			yield return null;
+		}
+		if (!EntryFillBedStillValid(generation)) yield break;
+
+		// MS-01 fill bed only waits for TR-07; it deliberately does not check _entryAnimRunning
+		// because the visual bar normally finishes before the 3.5s tail ends.
+		float tailTimeoutAt = EntryAnimTime() + 8f;
+		while (IsCuePlayingForEntry(SfxCue.TR07) && EntryAnimTime() < tailTimeoutAt)
+		{
+			if (!EntryFillBedStillValid(generation)) yield break;
+			yield return null;
+		}
+		if (!EntryFillBedStillValid(generation)) yield break;
+
+		PlaySfxForEntry(SfxCue.MS01, 0.5f);
+		if (generation == _entryAnimGeneration) _entryFillBedRoutine = null;
+	}
+
+	private bool EntryFillBedStillValid(int generation)
+	{
+		return generation == _entryAnimGeneration && Active && isActiveAndEnabled;
+	}
+
+	private static bool HasMovingSegment(XpEntryAnimPlanResult plan)
+	{
+		if (plan == null || plan.waypoints == null) return false;
+		float fromXp = plan.fromXp;
+		for (int i = 0; i < plan.waypoints.Count; i++)
+		{
+			XpEntryAnimWaypoint wp = plan.waypoints[i];
+			if (wp.moveDur > 0f && fromXp != wp.toXp) return true;
+			fromXp = wp.toXp;
+		}
+		return false;
+	}
+
 	private IEnumerator EntryPackPopRoutine()
 	{
 		int count = Mathf.Min(_packFaceRoots.Count, _packButtons.Count);
 		if (count <= 0) yield break;
 		// MS-04: one envelope for the staggered pack pop-in group.
-		Sfx.Play(SfxCue.MS04);
+		PlaySfxForEntry(SfxCue.MS04);
 		float duration = Mathf.Max(0f, layout.packPopDur) * _entryPopScale;
 		float stagger = Mathf.Max(0f, layout.packPopStagger) * _entryPopScale;
 		float total = duration + (count - 1) * stagger;
@@ -407,7 +495,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		float elapsed = 0f;
 		while (elapsed < total)
 		{
-			elapsed += Time.unscaledDeltaTime;
+			elapsed += EntryAnimDeltaTime();
 			for (int i = 0; i < count; i++)
 			{
 				float local = elapsed - i * stagger;
@@ -445,8 +533,11 @@ public partial class ShopSettleMode : MonoBehaviour
 
 	private void StopEntryAnimation()
 	{
+		_entryAnimGeneration++;
 		if (_entryAnimRoutine != null) StopCoroutine(_entryAnimRoutine);
 		_entryAnimRoutine = null;
+		if (_entryFillBedRoutine != null) StopCoroutine(_entryFillBedRoutine);
+		_entryFillBedRoutine = null;
 		_entryAnimRunning = false;
 		_entryPlan = null;
 		for (int i = 0; i < _packFaceRoots.Count && i < _packButtons.Count; i++) SetPackPopScale(i, 1f);
