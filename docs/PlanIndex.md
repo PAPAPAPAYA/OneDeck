@@ -8,9 +8,9 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 | Status | Count |
 | --- | --- |
 | `proposed` | 2 |
-| `in_progress` | 8 |
+| `in_progress` | 6 |
 | `implemented` | 139 |
-| `archived` | 17 |
+| `archived` | 19 |
 | **Total** | **166** |
 
 ## Open Plans (proposed and in_progress)
@@ -24,9 +24,7 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 | 2026-09-03 | [plan-async-pvp-client-2026-09-03.md](../plans/plan-async-pvp-client-2026-09-03.md) | `in_progress` | Batch F manual joint verification incomplete (cross-client visibility in Play, local full loop, test-account cleanup). Two low-risk server follow-ups open: report transaction atomicity and trust-proxy/ops doc. |
 | 2026-08-31 | [plan-python-sim-4.0-upgrade-2026-08-31.md](../plans/plan-python-sim-4.0-upgrade-2026-08-31.md) | `in_progress` | Section 4 Step 7 (Layer B deck-population co-evolution) not started — deferred by user ruling ("先扩 U 层再议"). |
 | 2026-08-16 | [plan-float-stack-shadow-follow-2026-08-16.md](../plans/plan-float-stack-shadow-follow-2026-08-16.md) | `in_progress` | Iterations 2-3 not implemented: pop-up follow gate, rotation default revisit, ComputeFollowPose goldens, checklist row and AGENTS.md sync all pending; tunables still placeholder pending Play tuning. |
-| 2026-08-07 | [prd-card-life-system-2026-08-07.md](../plans/prd-card-life-system-2026-08-07.md) | `in_progress` | Section 8.5 card-face life pips and shop lifeMax display NOT implemented (0 life refs in CardPhysObjScript.cs); section 8.7 no prefab has lifeMax > 0 (first 5-8 card assignment and section 6 playtest not done); section 8.8 dedicated life-0 diff regression test not present (lifeMax appears only in rig parity/infinity tests). |
 | 2026-07-28 | [plan-tutorial-combat-2026-07-28.md](../plans/plan-tutorial-combat-2026-07-28.md) | `in_progress` | Feature dormant: tutorialPlayerDeck and tutorialEnemyDeck in GameScene are both {fileID: 0}; tutorial DeckSO assets never created or wired; scene setup and Play verification not done. |
-| 2026-05-05 | [plan-deck-peel-focus-system-2026-05-05.md](../plans/plan-deck-peel-focus-system-2026-05-05.md) | `in_progress` | Secondary lift animation LiftCardInDeckCoroutine never implemented (zero code references); _deckFocusOffset approach superseded by cascade front-slot peel. Residual lift never explicitly ruled out. |
 
 ## All Plans
 
@@ -156,7 +154,7 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 | 2026-08-13 | [plan-float-stack-reveal-layout-2026-08-13.md](../plans/plan-float-stack-reveal-layout-2026-08-13.md) | `implemented` | bac16efb (FloatStack reveal layout) | Layout semantics later refined by plan-float-stack-center-scale and plan-peel-deck-via-cascade. |
 | 2026-08-12 | [plan-arc-loop-deck-layout-2026-08-12.md](../plans/plan-arc-loop-deck-layout-2026-08-12.md) | `implemented` | bac16efb; DeckArcLoopLayout.cs and DeckArcLoopLayoutTests live, deckLayoutMode includes ArcLoop | - |
 | 2026-08-08 | [plan-hp-numeric-display-horizontal-2026-08-08.md](../plans/plan-hp-numeric-display-horizontal-2026-08-08.md) | `implemented` | 44a6d363 (HPNumericDisplayHorizontal) | Old vertical PlayerHPDisplay/EnemyHPDisplay GameObjects still exist in GameScene deactivated (cleanup not done). |
-| 2026-08-07 | [prd-card-life-system-2026-08-07.md](../plans/prd-card-life-system-2026-08-07.md) | `in_progress` | 78ef4772: engine R1-R13 in CardScript/CombatManager (placement seam, round-start reset) and docs/GameRules.md R1-R13 updated | Section 8.5 card-face life pips and shop lifeMax display NOT implemented (0 life refs in CardPhysObjScript.cs); section 8.7 no prefab has lifeMax > 0 (first 5-8 card assignment and section 6 playtest not done); section 8.8 dedicated life-0 diff regression test not present (lifeMax appears only in rig parity/infinity tests). |
+| 2026-08-07 | [prd-card-life-system-2026-08-07.md](../plans/prd-card-life-system-2026-08-07.md) | `archived` | 78ef4772: engine R1-R13 in CardScript/CombatManager (placement seam, round-start reset) and docs/GameRules.md R1-R13 updated | 2026-12-27 — User ruling 2026-12-27: archived because no current plan requires enabling or continuing this work; remaining unimplemented items are shelved. |
 | 2026-08-05 | [plan-pixelation-shader-2026-08-05.md](../plans/plan-pixelation-shader-2026-08-05.md) | `implemented` | 78adfc87 (PixelationEffectController.me toggle live; canvases SSC) | - |
 | 2026-08-04 | [plan-damage-floater-delta-commit-2026-08-04.md](../plans/plan-damage-floater-delta-commit-2026-08-04.md) | `implemented` | 66aaf291 (delta-commit per floater; Play repro verified 2/2/1) | - |
 | 2026-08-03 | [plan-peel-deck-via-cascade-2026-08-03.md](../plans/plan-peel-deck-via-cascade-2026-08-03.md) | `implemented` | 7e3d890e and _focusSegmentCount / GetLayoutDeckCount() live (AGENTS.md) | - |
@@ -195,6 +193,6 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 | 2026-05-10 | [prototype-effect-recorder-driven-animation-2026-05-10.md](../plans/prototype-effect-recorder-driven-animation-2026-05-10.md) | `implemented` | Prototype built and absorbed into production EffectRecorder pipeline (plan-effect-recorder-driven-animation-2026-05-10.md) | - |
 | 2026-05-08 | [research-effect-recorder-driven-animation-2026-05-08.md](../plans/research-effect-recorder-driven-animation-2026-05-08.md) | `implemented` | Research completed and adopted by plan-effect-recorder-driven-animation-2026-05-10.md (live EffectRecorder pipeline) | - |
 | 2026-05-05 | [plan-card-animation-serialization-2026-05-05.md](../plans/plan-card-animation-serialization-2026-05-05.md) | `implemented` | AnimationStateTracker.cs live and wired into two-phase combat animation flow | - |
-| 2026-05-05 | [plan-deck-peel-focus-system-2026-05-05.md](../plans/plan-deck-peel-focus-system-2026-05-05.md) | `in_progress` | Peel focus shipped via _focusSegmentCount / GetLayoutDeckCount() and plan-peel-deck-via-cascade (7e3d890e) | Secondary lift animation LiftCardInDeckCoroutine never implemented (zero code references); _deckFocusOffset approach superseded by cascade front-slot peel. Residual lift never explicitly ruled out. |
+| 2026-05-05 | [plan-deck-peel-focus-system-2026-05-05.md](../plans/plan-deck-peel-focus-system-2026-05-05.md) | `archived` | Peel focus shipped via _focusSegmentCount / GetLayoutDeckCount() and plan-peel-deck-via-cascade (7e3d890e) | 2026-12-27 — User ruling 2026-12-27: archived because no current plan requires enabling or continuing this work; residual secondary lift is not scheduled. |
 | 2026-05-05 | [plan-testing-headless-unit-test-2026-05-05.md](../plans/plan-testing-headless-unit-test-2026-05-05.md) | `implemented` | NullCombatVisuals, NullCombatVisualsBehaviour, HeadlessCombatTestFixture and PhaseFlowTestFixture live and underpin ~50 EditMode test files | Legacy named test migrations absorbed into broader test suites rather than original filenames; section 7 checkboxes unticked; optional RunHeadlessTestsMenu (Step 6) not created. |
 | 2026-03-19 | [plan-bury-cost-mechanism-2026-03-19.md](../plans/plan-bury-cost-mechanism-2026-03-19.md) | `archived` | - | 2026-12-26 — Premise obsolete: buryCost and card cost fields were removed in the 3.0 no-cost redesign. |

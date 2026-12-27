@@ -1,8 +1,9 @@
 # PRD: Card Life System (Reveals per Round)
 
-> Status: in_progress
+> Status: archived
 > Evidence: 78ef4772: engine R1-R13 in CardScript/CombatManager (placement seam, round-start reset) and docs/GameRules.md R1-R13 updated
 > Note: Section 8.5 card-face life pips and shop lifeMax display NOT implemented (0 life refs in CardPhysObjScript.cs); section 8.7 no prefab has lifeMax > 0 (first 5-8 card assignment and section 6 playtest not done); section 8.8 dedicated life-0 diff regression test not present (lifeMax appears only in rig parity/infinity tests).
+> Archived: 2026-12-27 — User ruling 2026-12-27: archived because no current plan requires enabling or continuing this work; remaining unimplemented items are shelved.
 
 ## 1. Overview
 

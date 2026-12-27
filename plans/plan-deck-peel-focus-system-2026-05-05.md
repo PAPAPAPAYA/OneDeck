@@ -1,8 +1,9 @@
 # Deck Peel Focus System
 
-> Status: in_progress
+> Status: archived
 > Evidence: Peel focus shipped via _focusSegmentCount / GetLayoutDeckCount() and plan-peel-deck-via-cascade (7e3d890e)
 > Note: Secondary lift animation LiftCardInDeckCoroutine never implemented (zero code references); _deckFocusOffset approach superseded by cascade front-slot peel. Residual lift never explicitly ruled out.
+> Archived: 2026-12-27 — User ruling 2026-12-27: archived because no current plan requires enabling or continuing this work; residual secondary lift is not scheduled.
 
 ## Goal
 Implement a unified deck focus system where:
