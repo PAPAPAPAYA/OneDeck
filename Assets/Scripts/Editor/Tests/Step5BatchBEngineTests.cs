@@ -231,7 +231,7 @@ public class Step5BatchBEngineTests : HeadlessCombatTestFixture
 		EffectChainManager.MakeANewEffectRecorder(hexblade, curse.gameObject);
 		curse.EnhanceCurseTimes_BasedOnAttack();
 		EffectChainManager.Me.CloseOpenedChain();
-		Assert.AreEqual(3, juOn.GetComponent<CardScript>().attackGrowth, "3 attack -> 3 separate +1 enhancements");
+		Assert.AreEqual(3, juOn.GetComponent<CardScript>().attackGrowth, "3 attack -> one +3 enhancement (same total attack)");
 	}
 
 	[Test]

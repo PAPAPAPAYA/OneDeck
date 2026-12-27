@@ -19,7 +19,7 @@ Single-file server (`server.js`), same deployment model as pkidle.
 | POST | `/api/decks` | upload ghost deck snapshot; a deck whose content fingerprint is already flagged lands flagged |
 | GET | `/api/decks/opponents?playerId&gameVersion&maxSession&perSession[&includeSelf=1]` | batch opponent decks; flagged decks are never returned, decks CONTAINING an active combo are withheld too (multiset containment), `flaggedDeckIds` lists the flagged ids inside the requested range and `blockedCombos` carries the active combo card sets, both so the client can drop cached copies; `includeSelf=1` (client test toggle) drops the self-exclusion so the requester's own decks can come back |
 | POST | `/api/matches/report` | battle result, idempotent by `reportId`; optional `drawKind` (`natural` = both HP <= 0, `forced` = an L0 budget-cap conclusion) + `ownerHp`/`enemyHp`. `drawKind` outranks `won`; a draw increments the ghost's `defense_draws_natural`/`defense_draws_forced` instead of `defense_wins`/`defense_losses` (D2 ruling 2026-11-26); unknown kinds coerce to `''` (never a 400 — the client outbox drops the whole run on 4xx); `gameVersion` must equal the opponent deck's `game_version` (mismatch -> `400 game_version_mismatch` so stale cached ghosts cannot pollute this version's MMR or the ghost's defense stats; omitted `gameVersion` falls back to `deck.game_version`) |
-| POST | `/api/loop-reports` | infinity-loop evidence against a ghost deck: `{playerId, gameVersion, opponentDeckId, verdict, seed, signals, payload}`. Verdict `EnemyDeck` (= a headless re-run proved the ghost loops by itself) flags the deck's CONTENT fingerprint and — when the payload carries a proven minimum (`oneMinimal`, not `truncated`/`multiSeedStable: false`, AND either `unbounded` or `workExplosion` true) — registers the minimized card set in the combo library (response: `comboKey`, `comboStatus`). `unbounded` is criterion v2 (plan §26, 2026-09-20): a periodic arrangement run the round boundary did not reset; `workExplosion` is a proven single-reveal cascade-work explosion (plan `plan-cascade-work-budget-cap-2026-12-27.md`, minimized with `WorkExplosionTripped` as predicate and verified on every `reproSeed`). Payloads with neither `unbounded` nor `workExplosion` (older clients) are refused so a gate-bounded repetition can never register. Every other verdict is stored as evidence and changes no state. Idempotent per `(deck, fingerprint, seed, verdict, reporter)` |
+| POST | `/api/loop-reports` | infinity-loop evidence against a ghost deck: `{playerId, gameVersion, opponentDeckId, verdict, seed, signals, payload}`. Verdict `EnemyDeck` (= a headless re-run proved the ghost loops by itself) flags the deck's CONTENT fingerprint and — when the payload carries a proven minimum (`oneMinimal`, not `truncated`/`multiSeedStable: false`, AND either `unbounded` true or both `workExplosion` and `productionWorkExplosion` true) — registers the minimized card set in the combo library (response: `comboKey`, `comboStatus`). `unbounded` is criterion v2 (plan §26, 2026-09-20): a periodic arrangement run the round boundary did not reset; `workExplosion` is a proven single-reveal cascade-work explosion (plan `plan-cascade-work-budget-cap-2026-12-27.md`, minimized with `WorkExplosionTripped` as predicate and verified on every `reproSeed`), and `productionWorkExplosion: true` proves the same minimized set also trips the work budget under `Production()` parameters (fatigue on, normal HP). Payloads with neither track (or `workExplosion` without `productionWorkExplosion`) are refused so neither a gate-bounded repetition nor an isolation-only explosion can register. Every other verdict is stored as evidence and changes no state. Idempotent per `(deck, fingerprint, seed, verdict, reporter)` |
 | POST | `/api/stats/snapshot` | lifetime cumulative shop/winrate stats (upsert, retry-safe) |
 | POST | `/api/runs` | one full run record with shop visits + combats, idempotent by `runId`; zero-combat runs are skipped (responds ok, stores nothing). Each combat carries optional `drawKind`/`forcedReason` (`rounds` / `totalReveals` / `cascadeWork`), `ownerHp`/`enemyHp`, `reveals` and the full-int32 `combatSeed` (`Rng.StableHash` is signed) |
 | POST | `/api/cards/catalog` | card metadata per game version (upsert) |
@@ -39,16 +39,10 @@ A deck that loops forever by itself must never be served, at two granularities:
   because every snapshot upload inserts a new row and a row-level flag would be evaded by the next
   upload. One confirmed report flags; `loop_reports` keeps the reporter and the payload for the
   audit trail.
-- **Combo library (P4).** A report whose evidence carries a PROVEN minimum (unbounded or
-  workExplosion, 1-minimal, multi-seed stable, untruncated) also registers that card set, and from then on any deck CONTAINING
+- **Combo library (P4).** A report whose evidence carries a PROVEN minimum (`unbounded`, or
+  `workExplosion` together with `productionWorkExplosion`, plus 1-minimal, multi-seed stable, untruncated) also registers that card set, and from then on any deck CONTAINING
   the set is withheld — an offender cannot dodge the gate by padding their deck. Admin can retire a
   combo after the cards are patched, or reactivate it.
-  combo after the cards are patched, or reactivate it.
-- **Per-fingerprint exemption (`COMBO_EXEMPT_FINGERPRINTS`).** Containment is upward-monotone and
-  cannot distinguish a sparse looping deck from a padded superset with diluting spawns. Fingerprints
-  listed in `COMBO_EXEMPT_FINGERPRINTS` bypass `comboWithholdsDeck` (match-time containment only —
-  they still obey `flag` and `flagged_fingerprints`). Currently holds decks 41-43 (`2026-12-27`
-  ruling: unban all non-looping decks; verified 0/60 loops and 0/60 explosions on seeds 1..60).
 - **"Unbounded" is criterion v2 (§26, 2026-09-20).** The verdict must come from a PERIODIC
   arrangement run the round boundary did not reset: the once-per-round revive gate bounds a loop
   like `GRAVE_HEXER`×2 to ~4 cycles per round while rounds keep advancing, and flagging that was a
@@ -67,8 +61,12 @@ Draws are recorded per kind and shown as draws (never as losses):
   does not form an in-round periodic cycle can still explode inside ONE reveal (for example a
   HEXBLADE + curse-enhancement feedback loop). The client fuse trips `CombatBudgetGuard` CascadeWork,
   ddmin minimizes under `WorkExplosionTripped`, and only 1-minimal, untruncated, multi-seed stable sets
-  are reported with `workExplosion: true` (`unbounded` stays false). Requires `server.js` deployed with
-  this gate before `/api/loop-reports` ingests `workExplosion`-only payloads.
+  whose minimum also trips the budget under `Production()` (fatigue and HP clocks on) on every
+  `reproSeed` are reported with `workExplosion: true` and `productionWorkExplosion: true` (`unbounded`
+  stays false). Isolation-only explosions (fatigue off, 100M-HP dummy) stay `unresolved` with empty
+  `reportJson` and are never posted or ingested — they do not hang real clients (user ruling 2026-12-27).
+  Explosions that do reproduce under `Production()` are also bounded by the client `CascadeWork` fuse
+  (forced draw, `forced_reason = cascadeWork`, no heart loss) rather than crashing the player.
 
 - `run_combats.draw_kind` (`natural` / `forced`) is the draw marker everywhere — the predicate is
   `draw_kind <> ''` and `drawKind` outranks `won` (a payload with both stores `won = 0`).

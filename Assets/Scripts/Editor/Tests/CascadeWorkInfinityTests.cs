@@ -1,8 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using DefaultNamespace;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.Events;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Route A ingest-gate tests for cascade work-explosion evidence (plan-cascade-work-budget-cap-2026-12-27).
@@ -102,24 +108,26 @@ public class CascadeWorkInfinityTests
 	}
 
 	[Test]
-	public void BatchScan_Deck40WorkExplosion_PromotesToProvenInfiniteWithRouteAFields()
+	public void BatchScan_Deck40IsolationOnlyWorkExplosion_StaysUnresolvedUnderProductionGate()
 	{
 		var candidate = new InfinityBatchScan.Candidate
 		{
 			DeckId = 0,
-			Label = "deck40-work-explosion-proof",
+			Label = "deck40-isolation-only-work-explosion",
 			GameVersion = Application.version,
 			Source = "test",
 			CardTypeIDs = Deck40Ids(),
 		};
+		// Real production work threshold (10,000) so this exercises the actual production gate, not an
+		// artificial small budget: deck 40 explodes with fatigue off (~200 reveals) but fatigues itself
+		// to death around reveal 149 with max single-cascade work ~749 under Production().
 		var options = RunBudgetSim.Options.LoopDetection();
-		options.CascadeWorkPerCascade = 150;
 		var limits = new InfinityBatchScan.ScanLimits
 		{
 			MaxCandidates = 1,
-			MaxSeconds = 90,
+			MaxSeconds = 120,
 			MinimizerMaxRuns = 120,
-			MinimizerMaxSecondsPerCandidate = 30,
+			MinimizerMaxSecondsPerCandidate = 60,
 			WritePartialReport = false,
 			WriteReportOnComplete = false,
 		};
@@ -131,24 +139,113 @@ public class CascadeWorkInfinityTests
 		Assert.IsNotNull(report);
 		Assert.AreEqual(1, report.decks.Count);
 		var row = report.decks[0];
-		Assert.AreEqual(InfinityBatchScan.StatusInfinite, row.status,
-			"expected proven minimum, got truncationReason=" + row.truncationReason + " runs=" + row.minimizerRuns + " err=" + row.error);
-		Assert.IsTrue(row.workExplosionProven);
-		Assert.IsFalse(row.unbounded, "unbounded must stay false on route A workExplosion proof");
-		Assert.IsTrue(row.oneMinimal && !row.truncated && row.multiSeedStable);
-		Assert.IsTrue(InfinityBatchScan.IsProven(row));
+		Assert.AreEqual(InfinityBatchScan.StatusUnresolved, row.status,
+			"an isolation-only explosion must not promote to StatusInfinite (truncationReason=" + row.truncationReason + ")");
+		Assert.IsTrue(row.workExplosionCandidate, "LoopDetection did trip cascade work explosion");
+		Assert.IsFalse(row.workExplosionProven);
+		Assert.IsFalse(row.productionWorkExplosion);
+		Assert.IsFalse(row.unbounded);
+		Assert.IsFalse(InfinityBatchScan.IsProven(row));
+		StringAssert.Contains("Production()", row.truncationReason);
+		Assert.IsTrue(string.IsNullOrEmpty(row.reportJson), "unproven isolation-only explosions must not emit a LoopReport payload");
+	}
 
-		var payload = JsonUtility.FromJson<LoopReport>(row.reportJson);
-		Assert.IsNotNull(payload);
-		Assert.IsTrue(payload.workExplosion);
-		Assert.IsFalse(payload.unbounded);
-		StringAssert.Contains("cascade-work-budget", payload.tripSignal);
-		Assert.GreaterOrEqual(payload.reproSeeds.Length, 2, "multi-seed minimum carries its verification seeds");
-		Assert.GreaterOrEqual(payload.mySide.Length, 2);
-		Assert.Less(payload.mySide.Length, 8, "ddmin shrinks the 8-card specimen");
-		Assert.Contains("HEXBLADE", payload.mySide, "curse-amplification source must remain in the minimum");
-		Assert.IsFalse(Array.Exists(payload.mySide, id => id == "UTILITY_ODDS_1" || id == "UTILITY_REROLL_1"),
-			"inert shop utility passives must not survive into the explosion minimum");
+	[Test]
+	public void BatchScan_ProductionReproducibleWorkExplosion_PromotesToProvenInfiniteWithRouteAFields()
+	{
+		// Synthetic prefab whose first reveal requests 500 attack segments (500 > budget 100) at 0 attack:
+		// trips on the first reveal in both LoopDetection and Production() before any fatigue clock runs.
+		Scene preview = EditorSceneManager.NewPreviewScene();
+		GameObject bomb = null;
+		try
+		{
+			GameEvent onMeRevealedAsset = null;
+			foreach (string guid in AssetDatabase.FindAssets("t:GameEvent OnMeRevealed"))
+			{
+				string p = AssetDatabase.GUIDToAssetPath(guid);
+				if (System.IO.Path.GetFileNameWithoutExtension(p) == "OnMeRevealed")
+				{
+					onMeRevealedAsset = AssetDatabase.LoadAssetAtPath<GameEvent>(p);
+					break;
+				}
+			}
+			Assert.IsNotNull(onMeRevealedAsset, "production OnMeRevealed GameEvent asset found");
+
+			bomb = new GameObject("TEST_CASCADE_WORK_BOMB");
+			SceneManager.MoveGameObjectToScene(bomb, preview);
+			var cs = bomb.AddComponent<CardScript>();
+			cs.cardTypeID = "TEST_CASCADE_WORK_BOMB";
+			cs.cardType = EnumStorage.CardType.Creature;
+			cs.printedAttack = 0;
+			cs.extraAttackTimes = 499;
+
+			var atk = bomb.AddComponent<AttackEffect>();
+			var cnc = bomb.AddComponent<CostNEffectContainer>();
+			cnc.effectEvent = new UnityEvent();
+			UnityEventTools.AddVoidPersistentListener(cnc.effectEvent, new UnityAction(atk.Attack));
+
+			var listener = bomb.AddComponent<GameEventListener>();
+			listener.@event = onMeRevealedAsset;
+			listener.response = new UnityEvent();
+			UnityEventTools.AddVoidPersistentListener(listener.response, new UnityAction(cnc.InvokeEffectEventVoid));
+
+			var cardPrefabs = new List<GameObject>();
+			for (int i = 0; i < 6; i++) cardPrefabs.Add(bomb);
+
+			var candidate = new InfinityBatchScan.Candidate
+			{
+				DeckId = 0,
+				Label = "synthetic-first-reveal-work-bomb",
+				GameVersion = Application.version,
+				Source = "test",
+				CardTypeIDs = new List<string> { cs.cardTypeID },
+			};
+			var result = new InfinityBatchScan.DeckResult
+			{
+				deckId = 0,
+				label = candidate.Label,
+				gameVersion = Application.version,
+				status = InfinityBatchScan.StatusPending,
+			};
+			var options = RunBudgetSim.Options.LoopDetection();
+			options.CascadeWorkPerCascade = 100;
+			var limits = new InfinityBatchScan.ScanLimits
+			{
+				MaxCandidates = 1,
+				MaxSeconds = 60,
+				MinimizerMaxRuns = 40,
+				MinimizerMaxSecondsPerCandidate = 20,
+				WritePartialReport = false,
+				WriteReportOnComplete = false,
+			};
+
+			var m = typeof(InfinityBatchScan).GetMethod("ScanCandidate", BindingFlags.NonPublic | BindingFlags.Static);
+			Assert.IsNotNull(m, "InfinityBatchScan.ScanCandidate method exists");
+			m.Invoke(null, new object[] { candidate, cardPrefabs, result, new[] { 4242, 7 },
+				InfinityAttribution.DefaultDummySize, InfinityAttribution.DefaultDummyHp, options, limits, (Func<bool>)null });
+
+			Assert.AreEqual(InfinityBatchScan.StatusInfinite, result.status,
+				"production-reproducible minimum must promote to StatusInfinite (err=" + result.error + ")");
+			Assert.IsTrue(result.workExplosionProven);
+			Assert.IsTrue(result.productionWorkExplosion);
+			Assert.IsFalse(result.unbounded, "unbounded must stay false on route A workExplosion proof");
+			Assert.IsTrue(result.oneMinimal && !result.truncated && result.multiSeedStable);
+			Assert.IsTrue(InfinityBatchScan.IsProven(result));
+
+			var payload = JsonUtility.FromJson<LoopReport>(result.reportJson);
+			Assert.IsNotNull(payload);
+			Assert.IsTrue(payload.workExplosion);
+			Assert.IsTrue(payload.productionWorkExplosion);
+			Assert.IsFalse(payload.unbounded);
+			StringAssert.Contains("cascade-work-budget", payload.tripSignal);
+			Assert.GreaterOrEqual(payload.reproSeeds.Length, 2);
+			Assert.AreEqual(new[] { "TEST_CASCADE_WORK_BOMB" }, payload.mySide);
+		}
+		finally
+		{
+			if (bomb != null) UnityEngine.Object.DestroyImmediate(bomb);
+			if (preview.IsValid()) EditorSceneManager.ClosePreviewScene(preview);
+		}
 	}
 
 	[Test]

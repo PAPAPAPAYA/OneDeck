@@ -1,7 +1,7 @@
 # 单容器防爆预算（单次揭示级联工作量预算）修复方案
 
 > Status: implemented
-> Evidence: 2026-12-27 用户 4 项拍板（m05064：① 授权「修改代码」完成 Steps 4–8 + 全量回归 + dry-run（绝不 `--post`）后 commit & push 到 main；② 阈值先遥测标定再定值；③ 路线 A 独立 `workExplosion` 双轨字段；④ 线上额外手工 flag `deck_id` 40–43）。安全红测 16 项中 5 项按预期失败（含 `deck 40` 真 prefab 在 120 翻开安全护栏下未提前熔断），实现后全绿；最终程序集 26 个 EditMode 测试类 **297/297 passed（0 failed，6.42s）**；Node `combos.test.js` **10/10**、`draws.test.js` **11/11** 全绿。阈值遥测 427 份牌组 / 1,708 局完成，919 局自然结束样本 `PeakCascadeWork` P50=2、P95=9、P99=22、P99.9=88、Max=88（全体未熔断行最大 896），按公式默认阈值维持 `10000`。非阻塞 `StartInteractiveScan` 对 `DeckId 40–43` 实跑 7.1s 完成：40 判 `infinite`（`workExplosionProven=true`、`unbounded=false`，最小核心 3 张 `BLACKSMITH_4.0 + CURSE_THIRST_SHAMAN_4.0 + HEXBLADE`），41–43 判 `clean`（默认两种子下 `peakWork` 仅 229/24/151）；`post_loop_reports.js` dry-run `postable=1`（仅 40），未发送任何 POST。线上 ECS（`i-uf66n1ofpudgn9b6rg7o`）已在先跑 `backup-db.js` 在线备份后对 `deck_id` 40–43 事务更新 `flag=1`（`changedRows=4`，配牌 SQL 复查 `stillServableAmong40to43=[]`，未重启服务，健康检查 `ok:true`）。
+> Evidence: 2026-12-27 用户 4 项拍板（m05064：① 授权「修改代码」完成 Steps 4–8 + 全量回归 + dry-run（绝不 `--post`）后 commit & push 到 main；② 阈值先遥测标定再定值；③ 路线 A 独立 `workExplosion` 双轨字段；④ 线上额外手工 flag `deck_id` 40–43）。安全红测 16 项中 5 项按预期失败（含 `deck 40` 真 prefab 在 120 翻开安全护栏下未提前熔断），实现后全绿；最终程序集 26 个 EditMode 测试类 **297/297 passed（0 failed，6.42s）**；Node `combos.test.js` **10/10**、`draws.test.js` **11/11** 全绿。阈值遥测 427 份牌组 / 1,708 局完成，919 局自然结束样本 `PeakCascadeWork` P50=2、P95=9、P99=22、P99.9=88、Max=88（全体未熔断行最大 896），按公式默认阈值维持 `10000`。非阻塞 `StartInteractiveScan` 对 `DeckId 40–43` 实跑 7.1s 完成：40 判 `infinite`（`workExplosionProven=true`、`unbounded=false`，最小核心 3 张 `BLACKSMITH_4.0 + CURSE_THIRST_SHAMAN_4.0 + HEXBLADE`），41–43 判 `clean`（默认两种子下 `peakWork` 仅 229/24/151）；`post_loop_reports.js` dry-run `postable=1`（仅 40），未发送任何 POST。线上 ECS（`i-uf66n1ofpudgn9b6rg7o`）已在先跑 `backup-db.js` 在线备份后对 `deck_id` 40–43 事务更新 `flag=1`（`changedRows=4`，配牌 SQL 复查 `stillServableAmong40to43=[]`，未重启服务，健康检查 `ok:true`）。追加拍板①②（CurseEffect 三种 Times 统一 1×N、`workExplosion` 追加 `Production()` 参数复现门禁并移除临时 `COMBO_EXEMPT_FINGERPRINTS`）：Node **21/21 passed**、EditMode 两批 **136/136 passed**（见 §9，与上文早期线上状态冲突时以 §9 为准）。
 > Note: 四层客户端/编辑器防御、路线 A 双轨字段、`forced_reason = "cascadeWork"` 白名单与手工 flag 40–43 均已落地。剩余线上生效动作按用户拍板边界未执行：① ECS 部署新版 `server.js` 并 `pm2 restart`（需用户另行明确确认；未部署前线上不会入库 `workExplosion` 组合，也不会存 `forced_reason='cascadeWork'`，但不影响平局本身与 `decks.flag` 手工拦截）；② 用 `--post` 实发上传 40 的最小爆炸证明以注册进 `combos`（依赖 ① 先完成）；③ 合入后全量 109 份卡组的完整 dry-run 批扫（本次已对核心受害候选 40–43 实测通过，完整批扫可在干净单会话工作区用非阻塞小切片跑）。
 
 ## Scope
@@ -656,3 +656,41 @@ for (int i = 0; i < allowed; i++)
 	- 用非阻塞扫描对 `deck 40` 生成完整报告文件（含 `generatedUtc` 等顶层字段），运行 `node tools/outputs/post_loop_reports.js <report.json> --post --player-id <tools/outputs/_scan_reporter.txt 中的操作员 id>`；上传后最小核心 `{BLACKSMITH_4.0, CURSE_THIRST_SHAMAN_4.0, HEXBLADE}` 进入 `combos` containment，线上任何包含这三张卡的 ghost 组合都会被拦截（不再依赖单局种子是否触发爆炸）。
 	- 同时完整客户端防爆预算的线上保护（`CombatBudgetGuard` 熔断 + 容器/循环刹停）随下一次 Unity 客户端版本打包发布后，对局内实时组出该组合的真人玩家也能自动平局不卡死。
 3. **合入后全量 109 份批扫 dry-run（可选复核）**：在干净 `main` 单会话环境下用非阻塞 `StartInteractiveScan` 小切片（`MaxCandidates` 10–20/片）跑完整 `LoadDefaultCandidates` 队列，复核除 40 外其它历史牌组没有新增的已证明 `workExplosion` 最小组合；仍只 dry-run，实发上传需另行确认。
+
+## 9. 2026-12-27 后续拍板与修订（CurseEffect `1×N` 统一 + `workExplosion` 生产参数复现门禁）
+
+本节记录 §8 之后发生的线上动作与用户新拍板；与上文早期口径冲突时以本节为准。
+
+### 9.1 线上封禁状态演进（40–43 与 65–67 全部解封，`combos` 现为空）
+
+- 全量 109 份候选非阻塞 `StartInteractiveScan` dry-run 结果：criterion v2 `SuspectedInfinite` = **0** 例；`workExplosion` 在 `LoopDetection`（疲劳关闭、1 亿血木桩、预算 10,000）下触发的只有 `DeckId 40`（60 种子 `60/60` 触发，`41` 为 `0/60`（maxPeakW 6,219）、`42` 为 `0/60`（maxPeakW 7,775）、`43` 为 `0/60`（maxPeakW 4,827））；`65–67` 在 Sept 20 `bdbc7d87` 每回合复活门控与 `3919a102` once-per-round 门控后也不再循环（三卡核心 `CURSE_GARDENER + RELIC_CURSE_REVIVAL` 在 60 种子下 0 爆炸、0 criterion v2）。
+- 按用户「不循环的全部解封」（`m05735`）与「真实环境下不会导致卡死的卡组应该放出来」的拍板：
+	- 先在 ECS 解封 `65–67`（`decks.flag=0`、清 `flagged_fingerprints`、退休仅剩的 active combo `d6b03a5bf736e819` `CURSE_GARDENER+RELIC_CURSE_REVIVAL`），并临时在 `server.js` 加了针对 `41–43` 指纹的 `COMBO_EXEMPT_FINGERPRINTS`（已部署 ECS）。
+	- 随后证实 `deck 40` 在真实 `Production()` 参数下同样不会卡死客户端：`Production()` 对 1 亿血木桩 seeds `1..60` 为 `0/60` 爆炸、全部在第 9 圈左右（翻开 `138–158` 次）被疲劳时钟杀死，`peakCascadeWork` 最大仅 **749**（阈值 10,000）；作为 ghost 与真实卡组（41/65/66/40）互搏 20 局（5 种子 × 4 对手），战斗全部在第 2–3 回合（24–86 次翻开）正常分胜负，`peakCascadeWork` 最大仅 **6**。
+	- 据此进一步在 ECS 解封 `deck 40`（清 `flag` 与 `flagged_fingerprints`）并退休三卡核心 combo `2be6ba7fb23c5d61`（HTTP 302，`combos` active 归零，`flagged_fingerprints` 0 行，81 份 `flag=0` 牌组全部可正常匹配；60 次线上 `/api/decks/opponents` 探针覆盖全部 81 个不同 `deckId`，其中 `40` 出现 18 次）。
+
+### 9.2 ① `CurseEffect` 三种 `EnhanceCurseTimes_*` 统一为单次 `EnhanceCurse(times)`（`1×N`）
+
+- 用户拍板（`m06159`）：「①②都改，EnhanceCurseTimes_BasedOnIntSO和EnhanceCurseTimes_BasedOnTypeIDCount也统一我理解是最好的」。
+- 改动（`Assets/Scripts/Effects/CurseEffect.cs`）：`EnhanceCurseTimes_BasedOnIntSO`、`EnhanceCurseTimes_BasedOnAttack`、`EnhanceCurseTimes_BasedOnTypeIDCount` 三个方法不再按次数 `for` 循环 `EnhanceCurse(1)`（也不再消耗 `ConsumeCascadeWorkUpTo` 循环配额），统一为 `if (times <= 0) return; EnhanceCurse(times);`（保留 `TypeIDCount` 原有的友方 `countTypeID` 计数逻辑）。
+- 效果：`HEXBLADE`（香烟）等卡的 `cardDesc`「每有 1 攻击力,强化 1 敌方诅咒」得到的**最终诅咒攻击力不变**（总加攻都是 `times`），但由「N 次独立的 +1（N 组事件 + N 组 PopUp/AttackChange 动画请求）」变成「1 次 +N（与 `RELIC_BLOOD_PACT` 的单次强化同构）」，根除诅咒强化本身的 N 次请求/事件放大与 N 步动画播放卡顿。已核实全卡池没有任何 prefab 监听 `onEnemyCurseCardGainedAttack` / `onAnyCardGainedAttack` / `onEnemyCardGainedAttack`，`onFriendlyCardGainedAttack` 监听器只关心己方卡，改动不改变任何卡牌联动。本方法是 O(1) 单次调用，因此熔断配额只保留在真正做逐次迭代的循环（如 `AttackGiverEffect` / `AttackEffect.AttackTimes`）中。
+- 测试断言同步：`Step5BatchBEngineTests`（`3 attack`）、`RoundEndAndBurialCountersTests`（`count = 3`）保留 `attackGrowth == 3` 断言并更新消息为单次强化语义。
+
+### 9.3 ② `workExplosion` 入库追加「生产参数复现」门禁，并清理临时指纹豁免代码
+
+- 判据分工（用户 2026-12-27 拍板）：
+	- `unbounded`（criterion v2 牌序循环）：维持原判据不变，`unbounded: true` 单独即可入库。
+	- `workExplosion`：只有在 `LoopDetection`（疲劳关闭）下爆炸**且** ddmin 最小化后的核心在 **`Production()` 参数**（疲劳开启、正常 HP、同一 `CascadeWorkPerCascade` 阈值）下于**每个 `reproSeed`** 都触发 `WorkExplosionTripped` 时，才允许进入 `StatusInfinite` / `workExplosionProven = true` / `combos` 库；否则一律落 `StatusUnresolved`（`workExplosionCandidate = true`、`workExplosionProven = false`、`reportJson` 为空、`truncationReason` 写明未通过的 `Production()` seed）。这类只在「疲劳关闭 + 1 亿血木桩」下才爆炸的牌组不会在真实对局中卡死玩家，不应靠封禁处理（其真实兜底由客户端 `CascadeWork` 熔断的强制平局承担）。
+- 代码与字段落地：
+	- `Assets/Scripts/Editor/Headless/InfinityBatchScan.cs`：`ScanWorkExplosionBranch` 在 `minimalDeck` 上做原 `boundedOptions` 复核的同时用 `RunBudgetSim.Options.Production()`（继承同一 `CascadeWorkPerCascade`）对每个 `proofSeed` 验证，全部通过才设 `result.productionWorkExplosion = true` 与 `workExplosionProven = true`，并把 `productionWorkExplosionProof: true` 传给 `LoopReportBuilder.Build`；`IsProven` 复用 `workExplosionProven` 自动与新门槛保持一致。
+	- `Assets/Scripts/Editor/Headless/LoopReport.cs`：`LoopReport` 新增 `productionWorkExplosion` 字段，`LoopReportBuilder.Build` 新增可选参数 `productionWorkExplosionProof = false`（旧 5 参调用兼容、默认 false）。
+	- `server/onedeck-api/server.js`：`extractProvenCombo` 入库条件改为 `hasCriterionV2 (report.unbounded === true) || hasProductionWorkExplosion (report.workExplosion === true && report.productionWorkExplosion === true)`；未满足时照旧返回 `null`（HTTP 201 存证据但 `comboKey: ''`，不会 4xx 触发客户端重试毒丸）。同时移除临时 `COMBO_EXEMPT_FINGERPRINTS` 与 `comboWithholdsDeck`，恢复标准 `findContainedCombo(...) !== ''` 过滤（`41–43` 和 `40` 的线上解封由数据库 `flag=0` + `combos` 无 active 记录自然保证，不再依赖代码豁免表）。
+	- 同步更新 `tools/outputs/post_loop_reports.js` 注释与 `server/onedeck-api/README.md` 说明。
+
+### 9.4 ①② 测试验证结果
+
+- Node 服务端测试（本地 `node --test`）：`combos.test.js`（新增 `productionWorkExplosion` 缺失 / `false` / 字符串 `'true'` 均拒入 `combos` 用例，并删除 `COMBO_EXEMPT_FINGERPRINTS` 测试）+ `draws.test.js` 合计 **21/21 passed**。
+- Unity EditMode（同步 `AssetDatabase.Refresh(ForceSynchronousImport)` 后确认 DLL mtime 晚于 `.cs` mtime、`isCompiling=false`、0 编译错误、`SaveOpenScenes` 后运行）：
+	- 批次 1（`CascadeWorkBudgetTests`、`CascadeWorkInfinityTests`（含新测试 `BatchScan_Deck40IsolationOnlyWorkExplosion_StaysUnresolvedUnderProductionGate` 与正向测试 `BatchScan_ProductionReproducibleWorkExplosion_PromotesToProvenInfiniteWithRouteAFields`）、`Step5BatchBEngineTests`、`RoundEndAndBurialCountersTests`、`CombatBudgetHardStopTests`、`RunBudgetSimTests`）：**71/71 passed（0 failed）**。
+	- 批次 2（`AttackEffectTests`、`AttackBuffConsistencyTests`、`AttackAttributeConsistencyTests`、`ForcedConclusionSettleTests`、`CombatOutcomeTests`、`InfiniteDeckTerminationTests`）：**65/65 passed（0 failed）**。两批合计 **136/136 passed**。
+- 待用户另行确认的线上动作：本次①②的**新版 `server.js`（含 `productionWorkExplosion` 入库闸与移除 `COMBO_EXEMPT_FINGERPRINTS`）尚未部署到 ECS 重启**——当前线上 ECS `combos` 无 active 组合、`decks.flag` 全 0，因此旧进程当前放行行为与新规则一致，无存量误封；如需让线上入库闸也立即换成新规则（阻止旧客户端仅带 `workExplosion` 的报告入 `combos`），需按 README 流程部署 `server.js` 并 `pm2 restart onedeck-api`（另行确认后执行）。① 的 `CurseEffect 1×N` 随下一次客户端打包生效。

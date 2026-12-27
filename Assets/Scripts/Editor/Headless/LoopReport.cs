@@ -64,12 +64,15 @@ public class LoopReport
 	/// </summary>
 	public bool unbounded;
 	/// <summary>
-	/// Single-reveal cascade work-explosion ingest gate: the minimized responsible set tripped
-	/// CombatBudgetGuard's per-cascade work budget on every reproSeed. Kept separate from unbounded
-	/// so criterion v2 (periodic arrangement cycle) semantics stay pure; the server accepts a combo
-	/// when EITHER unbounded or workExplosion is true alongside the minimum gates.
+	/// Single-reveal cascade work-explosion isolation proof: the minimized responsible set tripped
+	/// CombatBudgetGuard's per-cascade work budget on every reproSeed under LoopDetection. Kept
+	/// separate from unbounded so criterion v2 (periodic arrangement cycle) semantics stay pure;
+	/// the server only ingests workExplosion when productionWorkExplosion is ALSO true (the same
+	/// minimum tripped with production fatigue/HP parameters — isolation-only explosions do not
+	/// hang real clients, user ruling 2026-12-27).
 	/// </summary>
 	public bool workExplosion;
+	public bool productionWorkExplosion;
 	/// <summary>Criterion v2 evidence: cycle repetitions of the tripping run (bounded forms top out at 4; true loops start at 18).</summary>
 	public int cycles;
 	/// <summary>Criterion v2 evidence: period of the tripping run.</summary>
@@ -112,7 +115,8 @@ public class LoopReport
 public static class LoopReportBuilder
 {
 	public static LoopReport Build(InfinityAttributionResult attribution,
-		MinimizeResult minimized, IList<int> seeds, BudgetTripReport tripEvidence, bool workExplosionProof = false)
+		MinimizeResult minimized, IList<int> seeds, BudgetTripReport tripEvidence,
+		bool workExplosionProof = false, bool productionWorkExplosionProof = false)
 	{
 		var report = new LoopReport();
 		report.responsibility = attribution != null ? attribution.Responsibility.ToString() : "None";
@@ -149,6 +153,7 @@ public static class LoopReportBuilder
 		{
 			report.unbounded = tripEvidence.SuspectedInfinite;
 			report.workExplosion = workExplosionProof;
+			report.productionWorkExplosion = productionWorkExplosionProof;
 			report.cycles = tripEvidence.TripCycles;
 			report.period = tripEvidence.TripPeriod;
 			report.roundStarved = tripEvidence.TripRoundStarved;

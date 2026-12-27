@@ -54,25 +54,15 @@ namespace DefaultNamespace.Effects
 			IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
 			if (intSO == null) return;
 			int times = intSO.value;
-			var guard = CombatBudgetGuard.Me;
-			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(times) : times;
-			for (int i = 0; i < allowed; i++)
-			{
-				if (guard != null && guard.CascadeWorkTripped) break;
-				EnhanceCurse(1);
-			}
+			if (times <= 0) return;
+			EnhanceCurse(times);
 		}
 
 		public virtual void EnhanceCurseTimes_BasedOnAttack()
 		{
 			int times = myCardScript != null ? myCardScript.GetAttack() : 0;
-			var guard = CombatBudgetGuard.Me;
-			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(times) : times;
-			for (int i = 0; i < allowed; i++)
-			{
-				if (guard != null && guard.CascadeWorkTripped) break;
-				EnhanceCurse(1);
-			}
+			if (times <= 0) return;
+			EnhanceCurse(times);
 		}
 
 		public virtual void EnhanceCurseTimes_BasedOnTypeIDCount()
@@ -103,13 +93,8 @@ namespace DefaultNamespace.Effects
 					times++;
 				}
 			}
-			var guard = CombatBudgetGuard.Me;
-			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(times) : times;
-			for (int i = 0; i < allowed; i++)
-			{
-				if (guard != null && guard.CascadeWorkTripped) break;
-				EnhanceCurse(1);
-			}
+			if (times <= 0) return;
+			EnhanceCurse(times);
 		}
 
 		public virtual void EnhanceCurseWithCoefficient_BasedOnIntSO()

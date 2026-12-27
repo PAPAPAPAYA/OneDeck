@@ -764,34 +764,17 @@ function findContainedCombo(cardTypeIds, combos)
 	return '';
 }
 
-// Content fingerprints exempt from combo containment (user ruling 2026-12-27: unban every deck
-// that does not loop). Containment is upward-monotone, so it cannot ban the sparse looping deck 40
-// while allowing supersets padded with diluting spawns (SWARM_QUEEN etc.): measured on seeds 1..60
-// in LoopDetection, decks 41-43 looped 0/60 and exploded 0/60 (max cascade work 4,827-7,775 < 10,000),
-// whereas deck 40 exploded 60/60. Exempting by fingerprint covers re-uploads of the exact same card
-// list too, and keeps the underlying combo active against new decks.
-const COMBO_EXEMPT_FINGERPRINTS = new Set([
-	'bda99eca722d3c34', // deck 41
-	'b0b465ea48ca0735', // deck 42
-	'613adaa8b6cd67c0', // deck 43
-]);
-
-function comboWithholdsDeck(cardTypeIds, fingerprint, combos)
-{
-	const fp = fingerprint || deckFingerprint(cardTypeIds);
-	if (fp && COMBO_EXEMPT_FINGERPRINTS.has(fp)) return false;
-	return findContainedCombo(cardTypeIds, combos) !== '';
-}
-
 // A LoopReport payload carries the minimized set plus its proof flags. Only a 1-minimal,
 // multi-seed-stable, untruncated set may enter the combo library: §4 forbids ingesting a
 // truncated candidate ("not a proven minimum"), and a set that is not 1-minimal is not
 // "these cards, no fewer" — the exact property the library's containment check relies on.
 // Two proof tracks satisfy the hazard-source bar: `unbounded` (criterion v2, 2026-09-20, plan §26:
 // a periodic run the round boundary did not reset — a gate-bounded repetition reaches 4 cycles and
-// must never register) OR `workExplosion: true` (single-reveal cascade work budget tripped on every
-// reproSeed; plan-cascade-work-budget-cap-2026-12-27, route A). Payloads with neither flag are refused
-// — older clients cannot register combos.
+// must never register) OR (`workExplosion: true` AND `productionWorkExplosion: true` — single-reveal
+// cascade work budget tripped on every reproSeed both with fatigue off AND with production fatigue/HP
+// parameters; plan-cascade-work-budget-cap-2026-12-27 route A + 2026-12-27 ruling: explosions that only
+// happen with fatigue off and a 100M-HP dummy do not hang real clients and must not register).
+// Payloads with neither track are refused — older clients cannot register combos.
 // Returns { key, cards } or null; unknown/missing flags are treated as "not proven".
 function extractProvenCombo(payloadJson)
 {
@@ -802,7 +785,9 @@ function extractProvenCombo(payloadJson)
 	if (report.oneMinimal !== true) return null;
 	if (report.truncated === true) return null;
 	if (report.multiSeedStable === false) return null;
-	if (report.unbounded !== true && report.workExplosion !== true) return null;
+	const hasCriterionV2 = report.unbounded === true;
+	const hasProductionWorkExplosion = report.workExplosion === true && report.productionWorkExplosion === true;
+	if (!hasCriterionV2 && !hasProductionWorkExplosion) return null;
 
 	const cards = report.mySide.filter((id) => typeof id === 'string' && id.length >= 1 && id.length <= 64);
 	if (cards.length !== report.mySide.length) return null;
@@ -965,7 +950,7 @@ app.get('/api/decks/opponents', (req, res) =>
 		{
 			let cardTypeIDs = [];
 			try { cardTypeIDs = JSON.parse(r.card_type_ids); } catch { continue; }
-			if (comboWithholdsDeck(cardTypeIDs, r.fingerprint, combos)) continue;
+			if (findContainedCombo(cardTypeIDs, combos) !== '') continue;
 			eligible.push({
 				deckId: r.deck_id,
 				sessionNum: r.session_num,
@@ -2180,4 +2165,4 @@ if (require.main === module)
 	process.on('SIGINT', shutdown);
 }
 
-module.exports = { app, db, comboWithholdsDeck, deckFingerprint };
+module.exports = { app, db };

@@ -139,6 +139,7 @@ public static class InfinityBatchScan
 		public bool unbounded;
 		public bool workExplosionProven;
 		public bool workExplosionCandidate;
+		public bool productionWorkExplosion;
 		public int peakCascadeWork;
 		public bool oneMinimal;
 		public bool truncated;
@@ -676,8 +677,11 @@ public static class InfinityBatchScan
 	/// criterion v2 (plan-cascade-work-budget-cap-2026-12-27, route A): extract the minimal explosion
 	/// core with ddmin using WorkExplosionTripped as the predicate, and promote to StatusInfinite only
 	/// when it passes the full proof bar (1-minimal, untruncated, multi-seed stable on proofSeeds, and
-	/// a final re-verification of the minimized set itself). Unproven candidates land in
-	/// StatusUnresolved with workExplosionProven=false and no reportJson, never StatusClean.
+	/// a final re-verification of the minimized set itself) AND also trips WorkExplosionTripped under
+	/// Production() parameters on every proofSeed. Isolation-only explosions (fatigue off, 100M-HP
+	/// dummy) do not hang real clients, so they must not enter combos (user ruling 2026-12-27).
+	/// Unproven candidates land in StatusUnresolved with workExplosionProven=false and no reportJson,
+	/// never StatusClean.
 	/// </summary>
 	private static void ScanWorkExplosionBranch(DeckSO deck, List<GameObject> cardPrefabs,
 		Candidate candidate, DeckResult result, int[] seeds, int dummySize, int dummyHp,
@@ -685,6 +689,7 @@ public static class InfinityBatchScan
 	{
 		result.workExplosionCandidate = true;
 		result.workExplosionProven = false;
+		result.productionWorkExplosion = false;
 
 		int[] proofSeeds = null;
 		if (RunsWorkExplosionOnAllSeeds(cardPrefabs, seeds, dummySize, dummyHp, boundedOptions))
@@ -738,6 +743,8 @@ public static class InfinityBatchScan
 			var minimalDeck = ScriptableObject.CreateInstance<DeckSO>();
 			minimalDeck.name = "scan-work-explosion-minimal";
 			minimalDeck.deck = new List<GameObject>(minimized.Cards);
+			var prodOptions = RunBudgetSim.Options.Production();
+			prodOptions.CascadeWorkPerCascade = boundedOptions.CascadeWorkPerCascade;
 			try
 			{
 				for (int i = 0; i < proofSeeds.Length; i++)
@@ -746,12 +753,21 @@ public static class InfinityBatchScan
 					var mr = RunBudgetSim.RunVsDummy(minimalDeck, dummySize, dummyHp, proofSeeds[i], boundedOptions);
 					if (!mr.WorkExplosionTripped) { proven = false; break; }
 					if (i == 0) minimalTrip = mr;
+
+					var pmr = RunBudgetSim.RunVsDummy(minimalDeck, dummySize, dummyHp, proofSeeds[i], prodOptions);
+					if (!pmr.WorkExplosionTripped)
+					{
+						proven = false;
+						result.truncationReason = "work-explosion minimum did not reproduce under Production() parameters on seed " + proofSeeds[i];
+						break;
+					}
 				}
 			}
 			finally
 			{
 				UnityEngine.Object.DestroyImmediate(minimalDeck);
 			}
+			result.productionWorkExplosion = proven;
 		}
 
 		if (!proven || minimalTrip == null)
@@ -782,7 +798,7 @@ public static class InfinityBatchScan
 			Responsibility = InfinityResponsibility.EnemyDeck,
 			EnemyVsDummy = minimalTrip,
 		};
-		LoopReport report = LoopReportBuilder.Build(attribution, minimized, proofSeeds, minimalTrip, true);
+		LoopReport report = LoopReportBuilder.Build(attribution, minimized, proofSeeds, minimalTrip, true, true);
 		report.tripSignal = report.tripSignal + " seeds=" + string.Join(",", proofSeeds);
 		result.reportJson = report.ToJson();
 	}
@@ -1194,8 +1210,8 @@ public static class InfinityBatchScan
 	/// <summary>
 	/// The ingest gate, mirrored by post_loop_reports.js: a proven hazard source — either unbounded
 	/// (criterion v2: a periodic run the round boundary did not reset) or workExplosionProven
-	/// (single-reveal cascade work budget tripped on every reproSeed) — that is also 1-minimal,
-	/// multi-seed stable and untruncated.
+	/// (single-reveal cascade work budget tripped on every reproSeed both without and with
+	/// production fatigue/HP parameters) — that is also 1-minimal, multi-seed stable and untruncated.
 	/// </summary>
 	public static bool IsProven(DeckResult deck)
 	{

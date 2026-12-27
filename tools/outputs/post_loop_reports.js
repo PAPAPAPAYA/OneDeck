@@ -64,8 +64,9 @@ function loadReport(file)
  * on weak evidence. A postable deck must come from a proven hazard source: either `unbounded`
  * (criterion v2, 2026-09-20: a periodic run the round boundary did not reset — a gate-bounded
  * repetition of 4 cycles must never be posted) or `workExplosionProven` (single-reveal cascade
- * work budget exploded, with a proven 1-minimal multi-seed stable minimum; see
- * plan-cascade-work-budget-cap-2026-12-27 route A).
+ * work budget exploded in LoopDetection AND reproduced under Production() fatigue/HP
+ * parameters on every verification seed, with a proven 1-minimal multi-seed stable minimum;
+ * see plan-cascade-work-budget-cap-2026-12-27 route A and the 2026-12-27 production gate).
  * --include-unproven lifts that bar deliberately, for a case an operator has judged by hand.
  */
 function postable(report, includeUnproven)

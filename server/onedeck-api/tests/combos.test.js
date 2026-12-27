@@ -22,7 +22,7 @@ const path = require('node:path');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onedeck-combos-test-'));
 process.env.DATA_DIR = TMP;
 
-const { app, db, comboWithholdsDeck, deckFingerprint } = require('../server.js');
+const { app, db } = require('../server.js');
 
 const GAME_VERSION = '4.0';
 const MAX_SESSION = 6;
@@ -250,6 +250,7 @@ test('a proven cascade work-explosion minimum is ingested via workExplosion and 
 	const payload = provenPayload(combo, {
 		unbounded: false,
 		workExplosion: true,
+		productionWorkExplosion: true,
 		cycles: 0,
 		period: 0,
 		roundStarved: false,
@@ -274,11 +275,14 @@ test('workExplosion payloads must still pass every minimum proof gate', async ()
 	const looping = await uploadDeck(players.owner1, cards('workgate', ['A', 'B', 'C']));
 	const padded = await uploadDeck(players.owner2, cards('workgate', ['A', 'B', 'X', 'Y']));
 
-	const base = { unbounded: false, workExplosion: true };
+	const base = { unbounded: false, workExplosion: true, productionWorkExplosion: true };
 	const cases = [
 		{ name: 'workExplosion + not 1-minimal', payload: provenPayload(combo, Object.assign({}, base, { oneMinimal: false })) },
 		{ name: 'workExplosion + truncated', payload: provenPayload(combo, Object.assign({}, base, { truncated: true })) },
 		{ name: 'workExplosion + not multi-seed stable', payload: provenPayload(combo, Object.assign({}, base, { multiSeedStable: false })) },
+		{ name: 'workExplosion without productionWorkExplosion', payload: provenPayload(combo, { unbounded: false, workExplosion: true }) },
+		{ name: 'workExplosion with productionWorkExplosion false', payload: provenPayload(combo, Object.assign({}, base, { productionWorkExplosion: false })) },
+		{ name: 'workExplosion with productionWorkExplosion string', payload: provenPayload(combo, Object.assign({}, base, { productionWorkExplosion: 'true' })) },
 		{ name: 'workExplosion false and unbounded false', payload: provenPayload(combo, { unbounded: false, workExplosion: false }) },
 		{ name: 'workExplosion string truthy is refused', payload: provenPayload(combo, { unbounded: false, workExplosion: 'true' }) },
 	];
@@ -408,49 +412,4 @@ test('the admin dashboard renders the combo library', async () =>
 	const html = await response.text();
 	assert.ok(html.includes('Combo library'), 'dashboard shows the combo library section');
 	assert.ok(html.includes('/admin/combos/status?token='), 'dashboard offers retire/reactivate forms');
-});
-test('combo containment exempts only the exact non-looping deck fingerprints', () =>
-{
-	const deck41 = [
-		'BLACKSMITH_4.0', 'BLACKSMITH_4.0', 'ELITE_REVIVER', 'UTILITY_ODDS_1',
-		'CURSE_THIRST_SHAMAN_4.0', 'RELIC_WHITE_BANNER', 'HEXBLADE', 'UTILITY_SLOT_R', 'SWARM_QUEEN',
-	];
-	const deck42 = [
-		'BLACKSMITH_4.0', 'BLACKSMITH_4.0', 'ELITE_REVIVER', 'UTILITY_ODDS_1',
-		'CURSE_THIRST_SHAMAN_4.0', 'RELIC_WHITE_BANNER', 'HEXBLADE', 'UTILITY_SLOT_R', 'SWARM_QUEEN',
-		'UTILITY_OPTION_1', 'WAR_TRAINER',
-	];
-	const deck43 = [
-		'BLACKSMITH_4.0', 'BLACKSMITH_4.0', 'ELITE_REVIVER',
-		'CURSE_THIRST_SHAMAN_4.0', 'RELIC_WHITE_BANNER', 'HEXBLADE', 'UTILITY_SLOT_R', 'SWARM_QUEEN',
-		'UTILITY_OPTION_1', 'WAR_TRAINER', 'RIFT_PRIEST', 'KINGSLAYER',
-	];
-
-	assert.strictEqual(deckFingerprint(deck41), 'bda99eca722d3c34');
-	assert.strictEqual(deckFingerprint(deck42), 'b0b465ea48ca0735');
-	assert.strictEqual(deckFingerprint(deck43), '613adaa8b6cd67c0');
-
-	const core = ['BLACKSMITH_4.0', 'CURSE_THIRST_SHAMAN_4.0', 'HEXBLADE'];
-	const combos = [{
-		key: 'test-deck40-core',
-		counts: new Map(core.map((id) => [id, 1])),
-	}];
-
-	// Exempt decks bypass containment even with null row fingerprint (recomputed from card ids).
-	for (const d of [deck41, deck42, deck43])
-	{
-		assert.strictEqual(comboWithholdsDeck(d, deckFingerprint(d), combos), false, 'exempt fingerprint not withheld');
-		assert.strictEqual(comboWithholdsDeck(d, null, combos), false, 'fallback recompute still exempt');
-	}
-
-	// Deck 40's exact card list is NOT exempt: it contains the same 3-card core and must still be withheld.
-	const deck40 = [
-		'BLACKSMITH_4.0', 'BLACKSMITH_4.0', 'ELITE_REVIVER', 'UTILITY_ODDS_1',
-		'CURSE_THIRST_SHAMAN_4.0', 'RELIC_WHITE_BANNER', 'UTILITY_REROLL_1', 'HEXBLADE',
-	];
-	assert.strictEqual(comboWithholdsDeck(deck40, deckFingerprint(deck40), combos), true, 'deck 40 still withheld by core');
-
-	// An arbitrary new deck built around the core (or a further padded variant) is still withheld.
-	const paddedExempt = deck41.concat(['BLACKSMITH_4.0']);
-	assert.strictEqual(comboWithholdsDeck(paddedExempt, deckFingerprint(paddedExempt), combos), true, 'different fingerprint not exempt');
 });

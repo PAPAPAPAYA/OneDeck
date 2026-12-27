@@ -221,6 +221,6 @@ public class RoundEndAndBurialCountersTests : HeadlessCombatTestFixture
 		EffectChainManager.Me.CloseOpenedChain();
 
 		Assert.AreEqual(3, juOn.GetComponent<CardScript>().attackGrowth,
-			"count of 3 burials means 3 separate +1 enhancements on the enemy curse");
+			"count of 3 burials means one +3 enhancement on the enemy curse");
 	}
 }
