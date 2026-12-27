@@ -1,8 +1,8 @@
 # Float Stack — Follow-Mode Big Shadow (Attack / Flip Sync) — Iteration Plan
 
-> Status: in_progress
-> Evidence: Iteration 1 BigShadowFollower live (design doc 0ba38cab); follow-driven big shadow in production
-> Note: Iterations 2-3 not implemented: pop-up follow gate, rotation default revisit, ComputeFollowPose goldens, checklist row and AGENTS.md sync all pending; tunables still placeholder pending Play tuning.
+> Status: implemented
+> Evidence: commit 89dc49a7 (Iteration 1 live); BigShadowFollower.ComputeFollowPose + BigShadowFollowerTests EditMode goldens (6/6 passed); docs/RegressionChecklist.md rows 78-80 verified by user Play 2026-12-27
+> Note: Closed 2026-12-27 after user Play pass (no issues). Rotation follow stays ON (floatStackShadowFollowRotation = true); hover pop-up follow kept as-is (Iteration 2 freeze gate not needed); lift tunables kept at floatStackShadowFollowLiftDir (1, -1) and floatStackShadowFollowLiftDistance 0.3. AGENTS.md and docs/DeckLayouts.md already stated follow-driven (AGENTS.md untouched to keep the 1 KB size headroom).
 
 Date: 2026-08-16
 原状态: Iteration 1 implemented 2026-08-16 (`BigShadowFollower` + drive/restore rewiring +
@@ -158,14 +158,21 @@ Per-frame follow rule (LateUpdate, applied while driven):
 	follower while `isPoppedUp` (one-flag guard).
 - Revisit the rotation-follow default after play feel.
 
+Closed 2026-12-27 (user Play pass): hover pop-up tracking is satisfactory as-is, so no
+`isPoppedUp` freeze gate was added; rotation follow confirmed ON
+(`floatStackShadowFollowRotation` = `true` in code and `GameScene.unity`).
+
 ## 5. Iteration 3 — tests & docs
 
 - Factor the follow-pose math into a pure static (`ComputeFollowPose`) and add EditMode
 	goldens (style of `DeckFloatStackLayoutTests`): rest == home identity, squash pivot
-	collapse, scale proportionality, z pin.
+	collapse, scale proportionality, z pin. (Done 2026-12-27: `BigShadowFollower.ComputeFollowPose`
+	plus `Assets/Scripts/Editor/Tests/BigShadowFollowerTests.cs` G1-G6.)
 - Append rows to `docs/RegressionChecklist.md` (flip sync, attack sync, orphan cleanup).
+	(Rows 78-80 were added in Iteration 1; flipped to verified 2026-12-27 on user Play pass.)
 - Update the `AGENTS.md` Float Stack section: the big shadow is follow-driven, not static;
-	keep the 32 KB cap (`wc -c AGENTS.md`).
+	keep the 32 KB cap (`wc -c AGENTS.md`). (Already present in `AGENTS.md`; left untouched at
+	31,736 B so the file keeps its >= 1 KB headroom under the 32,768 B limit.)
 
 ## 6. Play-mode verification (manual; per AGENTS.md only when the user requests it)
 
@@ -182,6 +189,9 @@ Per-frame follow rule (LateUpdate, applied while driven):
 - Play-mode Inspector retune of `floatStack*` — no shadow growth (VISUAL-FIX 2026-08-16
 	invariant).
 - Cascade / Linear / ArcLoop — unchanged (shadow still card-local under `_flipRoot`).
+
+User Play pass recorded 2026-12-27 (user report: played, no issues); current lift and
+rotation-follow tunables accepted as shipped.
 
 ## 7. Out of scope
 

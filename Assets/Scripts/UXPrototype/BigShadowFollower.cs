@@ -91,6 +91,45 @@ public class BigShadowFollower : MonoBehaviour
 			.SetUpdate(UpdateType.Normal, true).SetTarget(this);
 	}
 
+	/// <summary>
+	/// Anchor-local pose produced by <see cref="ComputeFollowPose"/> (before the drive glide-in blend).
+	/// </summary>
+	public struct FollowPose
+	{
+		public Vector3 localPosition;
+		public Vector3 localScale;
+		public Quaternion localRotation;
+	}
+
+	/// <summary>
+	/// Pure follow-pose math (plan-float-stack-shadow-follow-2026-08-16 §2, §5). squashX is
+	/// _flipRoot.localScale.x (1 when the card has no flip root); anchorWorldToLocal is the
+	/// driven parent's worldToLocalMatrix. EditMode goldens: BigShadowFollowerTests.
+	/// </summary>
+	public static FollowPose ComputeFollowPose(
+		Vector3 cardWorldPos, Vector3 cardLossyScale, float cardEulerZ, float squashX,
+		Matrix4x4 anchorWorldToLocal, float pinnedLocalZ,
+		Vector3 offsetWorld, Vector3 restScale, Vector3 bakedLocalScale,
+		bool followRotation, Vector3 liftOffsetWorld, float liftK)
+	{
+		// scaleK: the whole offset is proportional to the card's live size (2026-08-16
+		// decision) — the charge shrink pulls the shadow in, the wind-up grow pushes it out;
+		// k == 1 at rest, so the rest pose reproduces the old static home exactly.
+		float k = restScale.x != 0f ? cardLossyScale.x / restScale.x : 1f;
+		float liftX = liftOffsetWorld.x * liftK * k; // world-space: never squashed
+		float liftY = liftOffsetWorld.y * liftK * k;
+		Vector3 pos = cardWorldPos;
+		// Flip pivot correction: the squash collapses the offset around the card center.
+		pos.x += offsetWorld.x * k * squashX + liftX;
+		pos.y += offsetWorld.y * k + liftY;
+		Vector3 local = anchorWorldToLocal.MultiplyPoint3x4(pos);
+		local.z = pinnedLocalZ; // reveal-z re-clamp / arc-return z drift never leak into the shadow
+		Vector3 scale = Vector3.Scale(cardLossyScale, bakedLocalScale);
+		scale.x *= squashX;
+		Quaternion rot = followRotation ? Quaternion.Euler(0f, 0f, cardEulerZ) : Quaternion.identity;
+		return new FollowPose { localPosition = local, localScale = scale, localRotation = rot };
+	}
+
 	void LateUpdate()
 	{
 		if (_source == null)
@@ -102,24 +141,14 @@ public class BigShadowFollower : MonoBehaviour
 			return;
 		}
 		float squashX = _squashSource != null ? _squashSource.localScale.x : 1f;
-		// scaleK: the whole offset is proportional to the card's live size (2026-08-16
-		// decision) — the charge shrink pulls the shadow in, the wind-up grow pushes it out;
-		// k == 1 at rest, so the rest pose reproduces the old static home exactly.
-		float k = _restScale.x != 0f ? _source.lossyScale.x / _restScale.x : 1f;
-		float liftX = _liftOffsetWorld.x * _liftK * k; // world-space: never squashed
-		float liftY = _liftOffsetWorld.y * _liftK * k;
-		Vector3 pos = _source.position;
-		// Flip pivot correction: the squash collapses the offset around the card center.
-		pos.x += _offsetWorld.x * k * squashX + liftX;
-		pos.y += _offsetWorld.y * k + liftY;
-		Vector3 local = _anchor.InverseTransformPoint(pos);
-		local.z = _pinnedLocalZ; // reveal-z re-clamp / arc-return z drift never leak into the shadow
-		Vector3 scale = Vector3.Scale(_source.lossyScale, _bakedLocalScale);
-		scale.x *= squashX;
-		Quaternion rot = _followRotation ? Quaternion.Euler(0f, 0f, _source.eulerAngles.z) : Quaternion.identity;
-		transform.localPosition = Vector3.Lerp(_blendStartLocalPos, local, _blend);
-		transform.localScale = Vector3.Lerp(_blendStartLocalScale, scale, _blend);
-		transform.localRotation = Quaternion.Slerp(_blendStartLocalRot, rot, _blend);
+		FollowPose pose = ComputeFollowPose(
+			_source.position, _source.lossyScale, _source.eulerAngles.z, squashX,
+			_anchor.worldToLocalMatrix, _pinnedLocalZ,
+			_offsetWorld, _restScale, _bakedLocalScale,
+			_followRotation, _liftOffsetWorld, _liftK);
+		transform.localPosition = Vector3.Lerp(_blendStartLocalPos, pose.localPosition, _blend);
+		transform.localScale = Vector3.Lerp(_blendStartLocalScale, pose.localScale, _blend);
+		transform.localRotation = Quaternion.Slerp(_blendStartLocalRot, pose.localRotation, _blend);
 	}
 
 	void OnDestroy()

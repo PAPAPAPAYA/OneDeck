@@ -8,8 +8,8 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 | Status | Count |
 | --- | --- |
 | `proposed` | 2 |
-| `in_progress` | 6 |
-| `implemented` | 139 |
+| `in_progress` | 5 |
+| `implemented` | 140 |
 | `archived` | 19 |
 | **Total** | **166** |
 
@@ -23,7 +23,6 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 | 2026-09-16 | [plan-manager-split-combatmanager-rap-cux-2026-09-16.md](../plans/plan-manager-split-combatmanager-rap-cux-2026-09-16.md) | `in_progress` | CM-1..4, CUX-0..4, RAP-1/2 not started (no CombatManager.* / CombatUXManager.* / RecorderAnimationPlayer.* partial class files exist); CUX-6 tripwire (optional) and section 9 next-gen candidates pending. |
 | 2026-09-03 | [plan-async-pvp-client-2026-09-03.md](../plans/plan-async-pvp-client-2026-09-03.md) | `in_progress` | Batch F manual joint verification incomplete (cross-client visibility in Play, local full loop, test-account cleanup). Two low-risk server follow-ups open: report transaction atomicity and trust-proxy/ops doc. |
 | 2026-08-31 | [plan-python-sim-4.0-upgrade-2026-08-31.md](../plans/plan-python-sim-4.0-upgrade-2026-08-31.md) | `in_progress` | Section 4 Step 7 (Layer B deck-population co-evolution) not started — deferred by user ruling ("先扩 U 层再议"). |
-| 2026-08-16 | [plan-float-stack-shadow-follow-2026-08-16.md](../plans/plan-float-stack-shadow-follow-2026-08-16.md) | `in_progress` | Iterations 2-3 not implemented: pop-up follow gate, rotation default revisit, ComputeFollowPose goldens, checklist row and AGENTS.md sync all pending; tunables still placeholder pending Play tuning. |
 | 2026-07-28 | [plan-tutorial-combat-2026-07-28.md](../plans/plan-tutorial-combat-2026-07-28.md) | `in_progress` | Feature dormant: tutorialPlayerDeck and tutorialEnemyDeck in GameScene are both {fileID: 0}; tutorial DeckSO assets never created or wired; scene setup and Play verification not done. |
 
 ## All Plans
@@ -148,7 +147,7 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 | 2026-08-27 | [plan-4.0-core-cards-2026-08-27.md](../plans/plan-4.0-core-cards-2026-08-27.md) | `implemented` | 6259c66d (2026-08-27, 24 core 4.0 prefabs in Assets/Prefabs/Cards/4.0) | Static listener-check across all 24 cards and 4x Strategy B Play samples (GRAVE_PUNCH, RIFT_MONSTER, DETERIORATION, SNOWBALL) not recorded. |
 | 2026-08-25 | [plan-attack-resolver-recursion-fix-2026-08-25.md](../plans/plan-attack-resolver-recursion-fix-2026-08-25.md) | `implemented` | AttackResolverSource.cs and AttackResolverSourceTests.cs live in production and tests | - |
 | 2026-08-17 | [plan-card-colors-palette-single-source-2026-08-17.md](../plans/plan-card-colors-palette-single-source-2026-08-17.md) | `implemented` | d4bc30e (palette single source; all 18 ColorSO assets wired into GameColorPalette) | FloaterPlayer/FloaterEnemy ColorSOs deleted; Red.asset (1,0,0) and Red 2.asset (dark red) both retained because their RGBA values differ. |
-| 2026-08-16 | [plan-float-stack-shadow-follow-2026-08-16.md](../plans/plan-float-stack-shadow-follow-2026-08-16.md) | `in_progress` | Iteration 1 BigShadowFollower live (design doc 0ba38cab); follow-driven big shadow in production | Iterations 2-3 not implemented: pop-up follow gate, rotation default revisit, ComputeFollowPose goldens, checklist row and AGENTS.md sync all pending; tunables still placeholder pending Play tuning. |
+| 2026-08-16 | [plan-float-stack-shadow-follow-2026-08-16.md](../plans/plan-float-stack-shadow-follow-2026-08-16.md) | `implemented` | commit 89dc49a7 (Iteration 1 live); BigShadowFollower.ComputeFollowPose + BigShadowFollowerTests EditMode goldens (6/6 passed); docs/RegressionChecklist.md rows 78-80 verified by user Play 2026-12-27 | Closed 2026-12-27 after user Play pass (no issues). Rotation follow stays ON (floatStackShadowFollowRotation = true); hover pop-up follow kept as-is (Iteration 2 freeze gate not needed); lift tunables kept at floatStackShadowFollowLiftDir (1, -1) and floatStackShadowFollowLiftDistance 0.3. AGENTS.md and docs/DeckLayouts.md already stated follow-driven (AGENTS.md untouched to keep the 1 KB size headroom). |
 | 2026-08-15 | [plan-float-stack-center-scale-2026-08-15.md](../plans/plan-float-stack-center-scale-2026-08-15.md) | `implemented` | DeckFloatStackLayout.cs and DeckFloatStackLayoutTests live | - |
 | 2026-08-15 | [plan-roboto-condensed-font-2026-08-15.md](../plans/plan-roboto-condensed-font-2026-08-15.md) | `implemented` | d4333ee5 (RobotoCondensed font setup; later retained in card face v1.1) | - |
 | 2026-08-13 | [plan-float-stack-reveal-layout-2026-08-13.md](../plans/plan-float-stack-reveal-layout-2026-08-13.md) | `implemented` | bac16efb (FloatStack reveal layout) | Layout semantics later refined by plan-float-stack-center-scale and plan-peel-deck-via-cascade. |
