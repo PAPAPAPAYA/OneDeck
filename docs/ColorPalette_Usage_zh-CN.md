@@ -70,8 +70,8 @@ B 类清理（2026-12-15）已删除：`CombatLog.cs`、42 处 `AppendLog` 调�
 
 | 候选 | 数值 / 距离 | 现在分别用在哪 | 判断 |
 |---|---|---|---|
-| **Cream ↔ GreyWhite** | #D9D5CA ↔ #D1CDC8；ΔE 4.1 | Cream 只有 `opponentTextColor`（敌方卡面文字，`CardPhysObjScript.cs:1672`）；GreyWhite 是 9 个槽（玩家卡面/按钮面/提示/HP 名牌/图表卡面…） | **低风险候选**：只改 `opponentTextColor` 一个槽。敌方卡面文字反差 4.99→4.63（仍 >4.5 AA），手机上也基本看不出。 |
-| **Navy ↔ Navy Alpha** | 同 RGB #1A3037；α 1.0 ↔ 0.698 | Navy：文字墨色、玩家 HP 数字、Result 页底、图表墨等 7 槽；Navy Alpha：tooltip 底、商店面板底、chip 底、HP 名牌影、结算揭晓全屏遮罩 5 槽 | **不是近似色，是同一 RGB 的透明度两档，不建议合**。合到实心 → 面板盖死背景；合到半透明 → 文字和深色底发灰。硬阴影自 2026-12-18 起走 `cardShadow` → `Midnight Alpha`。 |
+| **Cream ↔ GreyWhite** | #D9D5CA ↔ #D1CDC8；ΔE 4.1 | Cream 只有 `opponentTextColor`（敌方卡面文字，`CardPhysObjScript.cs:1672`）；GreyWhite 是 8 个槽（玩家卡面/按钮面/提示/HP 名牌/图表卡面…） | **低风险候选**：只改 `opponentTextColor` 一个槽。敌方卡面文字反差 4.99→4.63（仍 >4.5 AA），手机上也基本看不出。 |
+| **Navy ↔ Navy Alpha** | 同 RGB #1A3037；α 1.0 ↔ 0.698 | Navy：文字墨色、玩家 HP 数字、Result 页底、图表墨等 8 槽；Navy Alpha：tooltip 底、商店面板底、chip 底、HP 名牌影、结算揭晓全屏遮罩 5 槽 | **不是近似色，是同一 RGB 的透明度两档，不建议合**。合到实心 → 面板盖死背景；合到半透明 → 文字和深色底发灰。硬阴影自 2026-12-18 起走 `cardShadow` → `Midnight Alpha`。 |
 | **Black ↔ BlackAlpha** | 同 RGB #0A0E19；α 1.0 ↔ 0.6 | 两者原本**都没有运行时消费者**：`cardArtBg`（Black）、`hpBarShadow`（BlackAlpha）只在 `GameColorPaletteWiringTests` 里被断言 | **已处理（2026-12-15）**：这是死槽问题，已删掉这两个 palette 字段 + `Black`/`BlackAlpha` 两个资产。 |
 | **Black ↔ Navy** | #0A0E19 ↔ #1A3037；ΔE 16.3 | Black 及其唯一槽已删；Navy 见上 | 仅留档：Black 已随死槽于 2026-12-15 删除，无需再为它改 Navy。 |
 | **Navy ↔ DarkSlate** | #1A3037 ↔ #24353C；ΔE 3.1 | Navy 见上；DarkSlate 只剩 `slotRecess`：用户名弹窗输入框底（空卡位自 2026-12-17 起改用 `Navy Faint` @0.42，已不在此组） | **不再与空卡位相关**：只剩输入框一处；若合并只影响这一处。 |
@@ -86,7 +86,7 @@ B 类清理（2026-12-15）已删除：`CombatLog.cs`、42 处 `AppendLog` 调�
 | CoolGrey ↔ Grey | 5.3 | CoolGrey = HP 归零数字/分隔线（`HPNumericDisplay`）；Grey = `shield` → 用户名弹窗按钮底色（`UsernameRegistrationPanel.cs:227`） | **低风险候选**；连同 SageGrey 可考虑三灰合一，但 Grey 实际只染一处按钮底。 |
 | Grey ↔ SageGrey | 8.9 | Grey = 用户名弹窗按钮底色；SageGrey = Result 平局「平局」字形 | 低风险候选。 |
 | CoolGrey ↔ SageGrey | 9.1 | 同上 | 低风险候选。 |
-| GreyWhite ↔ GreyWhite 2 | 6.4 | GreyWhite 9 槽（卡面/文字/按钮…）；GreyWhite 2 = 全页世界背景、敌方 HP 数字、禁用面、敌方名牌 | **不建议（用户 2026-12-15：这类灰白近似对不合并）**：GreyWhite 2 是整页背景 + 敌方 HP 数字/名牌 + 禁用面，提亮它等于提亮全局。 |
+| GreyWhite ↔ GreyWhite 2 | 6.4 | GreyWhite 8 槽（卡面/文字/按钮…）；GreyWhite 2 = 全页世界背景、敌方 HP 数字、禁用面、敌方名牌 | **不建议（用户 2026-12-15：这类灰白近似对不合并）**：GreyWhite 2 是整页背景 + 敌方 HP 数字/名牌 + 禁用面，提亮它等于提亮全局。 |
 | GreyWhite 2 ↔ Cream | 9.2 | Cream 仅敌方卡面文字；GreyWhite 2 见上 | **不建议**：会把敌方文字反差从 4.99 拉到 3.86（低于 4.5 AA）。 |
 | SlateGrey ↔ Grey | 12.4 | SlateGrey = 卡面弱文字 / Result 图表脚注与刻度（浅底上的次要文字）；Grey = 用户名弹窗按钮底色 | **不建议**：SlateGrey 是给浅底用的深灰文字，提亮成 Grey 会掉对比度。 |
 
@@ -104,7 +104,7 @@ B 类清理（2026-12-15）已删除：`CombatLog.cs`、42 处 `AppendLog` 调�
 - ~~**战斗日志富文本**~~（`AddTempCard` / `CurseEffect` / `EffectScript` / `HPAlterEffect` / `ShieldAlterEffect` / `TransferStatusEffectEffect` / `CombatInfoDisplayer` / `CombatManager`；**2026-12-15 B 类清理已删**）：原 `friendly` SkyBlue 我方、`enemy` Orange 敌方、`heal` LightGreen 治疗数字、`highlight` Yellow 数值强调；`damage` Red 与 `shield` Grey 现在只剩用户名弹窗的可见消费者（`UsernameRegistrationPanel`）。
 - **物理卡牌**（`CardPhysObjScript`）：我方卡面/卡背 GreyWhite；敌方卡面/卡背 Red 1；起始卡 Gold；我方/起始卡文字 Navy；敌方文字 Cream；被压制/禁用面 GreyWhite 2、文字 SlateGrey；Infected 染色 LimeGreen；Power 染色 AmberOrange。
 - **血条 / HP HUD**（`HPNumericDisplay`、`HPNumericDisplayHorizontal`、`WorldTopoBackground`、`HPNumericDisplayHorizontal` shadow）：玩家数字 Navy、敌方数字 GreyWhite 2；玩家名牌面 GreyWhite、敌方名牌面 Red 1；玩家名字 GreyWhite、敌方名字 GreyWhite 2；玩家数字低血脉冲 Red 2、归零 CoolGrey（只有 `HPNumericDisplay` 读，`HPNumericDisplayHorizontal` 没有读）；全页世界背景「玩家区」GreyWhite 2、「敌方区」Red 2；HP 名牌影 Navy Alpha。
-- **伤害飘字**（`DamageFloaterPresenter`）：玩家侧数字 Navy（`floaterPlayer`）、敌方侧数字 GreyWhite（`floaterEnemy`）、阴影 Navy（`floaterShadow`）。
+- **伤害飘字**（`DamageFloaterPresenter`）：玩家侧数字 Navy（`floaterPlayer`）、敌方侧数字 Navy（`floaterEnemy`，2026-12-27 起与 `floaterPlayer` 共享同一 `Navy.asset`）、阴影 Navy（`floaterShadow`）。
 - **商店 chrome / 面板**（`ShopChrome` prefab 链、`ShopSectionPanels`、`ShopWorldWidgets`、`ShopSettleMode`）：面板/chip 底 Navy Alpha；标题、label、按钮字 GreyWhite；按钮面 ButtonFace→GreyWhite；硬阴影 `cardShadow`→`Midnight Alpha` @0.50；空卡位底板 `emptySlotWell`→`Navy Faint` @0.42（平面圆角暗格，无字、无描边、无阴影）；禁用面 GreyWhite 2 / 禁用文字 SlateGrey；结算 XP 条填充 GreyWhite、轨道 Navy Alpha；结算揭晓期间的全屏世界层遮罩读 `settleDim`（同为 Navy Alpha，位于 chrome 与摊开的卡牌之后）；结算卡包面/叠层 GreyWhite（OwnerCardColor）；升级 tile 字 Navy、面 GreyWhite、效果字 SlateGrey。
 - **图鉴**（`CompendiumPage`、`CompendiumCardView`、`CompendiumWorldButton`）：世界相机底色与面板 ResultPanelBg→Navy；真实实体卡 prefab；按钮面选中 `startCardColor`→Gold、未选中 `buttonFace`→GreyWhite，按钮字 `ownerTextColor`→Navy；按钮与卡片硬阴影 `cardShadow`→`Midnight Alpha`。
 - **Result 页**（`ResultStatsPanel`、`ResultHeroBand`、`ResultChartCard`、`ResultChartTabs`）：整页底 Navy @0.85（`resultPanelBg` 读到的 Navy，代码覆盖 alpha）、hero band 面 Navy @0.78；图表卡面 GreyWhite；图表墨 Navy；脚注/刻度 SlateGrey；未选中 tab 面 GreyWhite、字 Navy；选中 tab 面 Gold（`StartCardColor`）、字 Navy（`StartCardTextColor`）；胜利字形/玩家 HP 折线 GreyWhite；失败字形/敌方 HP 折线 Red 1；平局字形 SageGrey；12 条折线见文末。
@@ -114,10 +114,10 @@ B 类清理（2026-12-15）已删除：`CombatLog.cs`、42 处 `AppendLog` 调�
 
 | ColorSO | 色值 | 调色板槽位 | 实际用在哪里 |
 |---|---|---|---|
-| `GreyWhite` | #D1CDC8 | `ownerCardColor`, `floaterEnemy`, `tooltipText`, `resultPanelText`, `chipText`, `buttonFace`, `hpPlateFacePlayer`, `hpPlateNamePlayer`, `resultChartFace` | 我方卡面/卡背（`CardPhysObjScript`；结算卡包面与叠层 `ShopSettleMode`）；敌方侧伤害飘字数字；tooltip 文字、chip 字、商店面板标题/计数；Result 页胜利字形/玩家 HP 折线/图表卡面；按钮面（`Tpl_WorldButton` 的 ButtonFace、Result tab 未选中态、`ShopWorldWidgets`、结算升级 tile）；玩家 HP 名牌面与名字；结算 XP 条填充；Result 无数据空行。 |
+| `GreyWhite` | #D1CDC8 | `ownerCardColor`, `tooltipText`, `resultPanelText`, `chipText`, `buttonFace`, `hpPlateFacePlayer`, `hpPlateNamePlayer`, `resultChartFace` | 我方卡面/卡背（`CardPhysObjScript`；结算卡包面与叠层 `ShopSettleMode`）；tooltip 文字、chip 字、商店面板标题/计数；Result 页胜利字形/玩家 HP 折线/图表卡面；按钮面（`Tpl_WorldButton` 的 ButtonFace、Result tab 未选中态、`ShopWorldWidgets`、结算升级 tile）；玩家 HP 名牌面与名字；结算 XP 条填充；Result 无数据空行。 |
 | `GreyWhite 2` | #BFBCB5 | `hpBarPlayer`, `hpNormalEnemy`, `cardFaceDim`, `hpPlateInkEnemy`, `hpPlateNameEnemy` | 全页世界背景的玩家区（`WorldTopoBackground.cs:196` 的 `_BgColor`）；敌方 HP 数字（两个 `HPNumericDisplay*`）；禁用面（`CardPhysObjScript.cs:1661`、`PhysButton.cs:351`、PaletteTint `CardFaceDim`）；敌方 HP 名牌数字墨/名字（`HPNumericDisplayHorizontal` 的 `NameColorValue`、PaletteTint slot 17/18，`OpponentSelectPanel`/`SelectButton`）。 |
 | `Cream` | #D9D5CA | `opponentTextColor` | 敌方卡面文字（`CardPhysObjScript.cs:1672`）。只有这一处。 |
-| `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterShadow`, `resultPanelBg`, `resultChartInk` | 我方卡文字、起始卡文字；玩家 HP 数字；玩家侧伤害飘字数字与飘字阴影；商店标题/按钮 label/结算升级 tile 文字；Result 整页底（Navy，代码改 alpha 0.85）与 hero band 面（alpha 0.78）；Result 图表墨与 tab 选中/未选中 label。 |
+| `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterEnemy`, `floaterShadow`, `resultPanelBg`, `resultChartInk` | 我方卡文字、起始卡文字；玩家 HP 数字；双方伤害飘字数字与飘字阴影；商店标题/按钮 label/结算升级 tile 文字；Result 整页底（Navy，代码改 alpha 0.85）与 hero band 面（alpha 0.78）；Result 图表墨与 tab 选中/未选中 label。 |
 | `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `chipBg`, `hpPlateShadow`, `settleDim` | tooltip 底、注册弹窗底；商店面板/结算面板/XP 轨道底、chip 底（`Tpl_Chip`/`OpponentSelectPanel` PaletteTint）；HP 名牌影/名字带（`HPNumericDisplayHorizontal.cs:344,1540`）；结算揭晓期间的全屏世界层遮罩（`ShopSettleMode.ShowRevealDim`）。实际叠加色随底层背景变化。 |
 | `Navy Faint` | #1A3037 @ 0.42 | `emptySlotWell` | 空卡位底板（`EmptyCardSpace.prefab` 的 `PhysicalCardFace` 及 `EmptyCardSpaceParent.prefab` 内嵌实例）；PaletteTint `EmptySlotWell`（枚举 19）。Navy 42% 叠在 Navy Alpha 面板上，形成无字、无描边、无阴影的平面圆角暗格。 |
 | `Midnight Alpha` | #0A0E19 @ 0.50 | `cardShadow` | 所有硬阴影：实体卡（`PhysicalCardParent`/`StartCardParent` 的激活双层影，`PhysicalCard` 的嵌套小怪影经 `PaletteTint.tintMaterialColor` + MaterialPropertyBlock）；世界按钮（`Tpl_WorldButton`、`RerollButton`、图鉴按钮）；`ShopWorldWidgets`、`ResultChartCard`、`ResultChartTabs`、`ResultHeroBand`、`PauseMenu` 等 `CardShadowColor` 读取者；结算叠层 Lerp 的暗端。2026-12-18 从 Navy Alpha 拆出。 |

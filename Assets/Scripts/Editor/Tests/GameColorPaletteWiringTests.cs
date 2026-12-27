@@ -92,13 +92,14 @@ public class GameColorPaletteWiringTests
 
 	// Value-based on purpose: two distinct assets with an identical value are as
 	// unreadable as one shared asset, so reference checks are not enough here.
+	// Damage floaters are excluded: both floaterPlayer and floaterEnemy share Navy
+	// by user decision (pinned in MergedSlots_ShareCanonicalAssets).
 	[Test]
 	public void PlayerEnemyPairs_Differ()
 	{
 		GameColorPalette palette = LoadPalette();
 		Assert.AreNotEqual(palette.hpNormalPlayer.value, palette.hpNormalEnemy.value, "Player and enemy HP numeric colors must differ");
 		Assert.AreNotEqual(palette.hpBarPlayer.value, palette.hpBarEnemy.value, "Player and enemy HP bar colors must differ");
-		Assert.AreNotEqual(palette.floaterPlayer.value, palette.floaterEnemy.value, "Player and enemy damage floater colors must differ");
 		Assert.AreNotEqual(palette.ownerCardColor.value, palette.opponentCardColor.value, "Owner and opponent card colors must differ");
 		Assert.AreNotEqual(palette.ownerTextColor.value, palette.opponentTextColor.value, "Owner and opponent card text colors must differ");
 	}
@@ -218,5 +219,6 @@ public class GameColorPaletteWiringTests
 		Assert.AreSame(palette.cardTextSoft, palette.resultChartMuted, "chart muted text = canonical soft ink (SlateGrey)");
 		Assert.AreSame(palette.hpBarEnemy, palette.hpLow, "low-HP pulse = hpBarEnemy red (Red 2)");
 		Assert.AreSame(palette.hpNormalEnemy, palette.cardFaceDim, "disabled face = darker warm grey (GreyWhite 2)");
+		Assert.AreSame(palette.floaterPlayer, palette.floaterEnemy, "damage floaters share one colour on both sides (Navy, user decision 2026-12-27)");
 	}
 }

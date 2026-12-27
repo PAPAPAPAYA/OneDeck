@@ -28,10 +28,10 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 
 | ColorSO asset | RGBA hex | Palette fields |
 |---|---|---|
-| `GreyWhite` | #D1CDC8 | `ownerCardColor`, `floaterEnemy`, `tooltipText`, `resultPanelText`, `chipText`, `buttonFace`, `hpPlateFacePlayer`, `hpPlateNamePlayer`, `resultChartFace` |
+| `GreyWhite` | #D1CDC8 | `ownerCardColor`, `tooltipText`, `resultPanelText`, `chipText`, `buttonFace`, `hpPlateFacePlayer`, `hpPlateNamePlayer`, `resultChartFace` |
 | `GreyWhite 2` | #BFBCB5 | `hpBarPlayer`, `hpNormalEnemy`, `cardFaceDim`, `hpPlateInkEnemy`, `hpPlateNameEnemy` |
 | `Cream` | #D9D5CA | `opponentTextColor` |
-| `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterShadow`, `resultPanelBg`, `resultChartInk` |
+| `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterEnemy`, `floaterShadow`, `resultPanelBg`, `resultChartInk` |
 | `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `chipBg`, `hpPlateShadow`, `settleDim` |
 | `Navy Faint` | #1A3037 @ 0.42 | `emptySlotWell` |
 | `Midnight Alpha` | #0A0E19 @ 0.502 | `cardShadow` |

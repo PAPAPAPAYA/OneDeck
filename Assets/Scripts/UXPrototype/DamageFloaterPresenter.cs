@@ -503,6 +503,13 @@ public class DamageFloaterPresenter : MonoBehaviour
 	// Per-side floater color: palette-authoritative (GameColorPalette "Damage
 	// Floater" group, both sides share one asset); white fallback when unwired
 	// (guarded by GameColorPaletteWiringTests).
+	// VISUAL-FIX(2026-12-27): Damage-to-enemy floaters were near-invisible on the grey HP bar
+	//   Cause:    floaterEnemy had been rewired to GreyWhite (#D1CDC8) on 2026-08-17;
+	//             on the player region of the world HP sheet (GreyWhite 2) that is
+	//             only 1.20:1 contrast, so enemy-damage numbers rendered as faint ghosts.
+	//   Affects:  GameColorPalette.asset floaterEnemy (back on Navy, shared with floaterPlayer)
+	//   Regress:  RC-20260815-row70-l90 — deal damage to both sides: every floater renders
+	//             in the shared Navy palette colour (pure Navy, no light outline).
 	private Color DamageColor(bool playerSide)
 	{
 		return playerSide ? GameColorPalette.FloaterPlayerColor : GameColorPalette.FloaterEnemyColor;
