@@ -141,6 +141,7 @@ MonoBehaviour:
   cardImRepresenting: {fileID: 0}
   currentGamePhaseRef: {fileID: 11400000, guid: f86e9b513a858df44b0bf6df49578410, type: 2}
   shopItemIndex: -1
+  shopSlotIndex: -1
   holdTimeRequired: 0.5
   cardShaker: {fileID: 0}
   cardShakePreset: {fileID: 0}

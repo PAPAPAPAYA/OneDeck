@@ -720,6 +720,7 @@ MonoBehaviour:
   cardImRepresenting: {fileID: 0}
   currentGamePhaseRef: {fileID: 11400000, guid: f86e9b513a858df44b0bf6df49578410, type: 2}
   shopItemIndex: -1
+  shopSlotIndex: -1
   holdTimeRequired: 0.5
   cardShaker: {fileID: 4481255418094641530}
   cardShakePreset: {fileID: 11400000, guid: 4abb7b4c9373db54a8490c9fcd77cb9a, type: 2}
