@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: c717f0cb (Stage 1 Play-verified), 0d1938ff (Stage 3 cleanup), 80855a74 (boundary overshoot)
-> Regression: 0/2 closed; editmode-pending: RC-20261003-row143, RC-20261213-row177
+> Regression: 2/2 closed
 
 > **原状态**: Implemented across Stages 1–3 (Stage 1 `c717f0cb`, Play-verified 2026-12-13; Stage 2 and Stage 3 cleanup landed; Task 7 parent checkbox reconciled 2026-12-26). The legacy `CombatHPBarPresenter` and `HPBarRoot` canvas bar are deleted.
 

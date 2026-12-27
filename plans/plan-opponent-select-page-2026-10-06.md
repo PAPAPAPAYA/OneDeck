@@ -3,7 +3,7 @@
 > Status: implemented
 > Evidence: OpponentSelect page live in main loop: D1-D4 rulings, 6bd0a32f (two-leg S3), 10f35e39 (Option A plate handoff), 3c4b527e (leg2 camera + hover parity)
 > Note: Uses OpponentSelectPanel v2.prefab (v1 asset deleted in 0c3cb8cc).
-> Regression: 0/3 closed; editmode-pending: RC-20261126-row160, RC-20261126-row161, RC-20261126-row162
+> Regression: 1/3 closed; editmode-pending: RC-20261126-row161, RC-20261126-row162
 
 日期：2026-10-06
 原状态：**已实施上线**（2026-12-26 回填状态行，原尾句「实施待『修改代码』」作废）。选敌页已在主循环运行（D1-D4 与 2026-10-10 第二轮拍板已落地，camera 入场编排与敌名牌平移衔接方案 A 于 2026-11-26 实施并关闭 O-L1，见 §4.4）；现行面板 prefab 为 `Assets/Prefabs/ShopHud/OpponentSelectPanel v2.prefab`。旧 v1 `OpponentSelectPanel.prefab` 已于 2026-12-26 按用户裁定删除（全库 GUID 引用为 0、场景无 v1 实例）。

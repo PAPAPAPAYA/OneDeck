@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: 647bb39f, f627a614 (FTUE unlock pacing; Play walkthrough 43/43 checks)
-> Regression: 0/3 closed; editmode-pending: RC-20261226-row210, RC-20261226-row212, RC-20261226-row213
+> Regression: 3/3 closed
 
 - 日期：2026-12-22
 - 原状态：**已实施（2026-12-26）**：客户端代码、配置资产、本地持久化与埋点均已落地；2026-12-26 补加**每次结算投放上限 `fixedUnlockOfferCap = 3`**（见 §2.1 第 2 条）。验证：EditMode 全量 **1407 总 = 1406 通过 / 0 失败 / 1 既有 skipped**（含 3 个投放上限新测试全过）；Play Mode 行为走查 43/43 通过，`OuterLoopMatrixProbe` **80/80 通过**、`OuterLoopRevealProbe` **22/22 通过**（`OLR-2d` 期望宽度已对齐 `MetaCardParent` 预制体实测面宽 × 缩放比），Result→Shop T1 按钮回调落店与进结算验证通过，G20 投放上限沙盒 Play 11/11 通过（真实 `meta_progress.json` 与 `GameScene.unity` SHA 全程不变）。仅保留人类真实鼠标点击/滚轮/肉眼观察 T1。**例外与保留项**：§2.4 旧存档回填经用户 2026-12-26 拍板**取消不实现**；§4 的 95% 胜率目标受线上幽灵池供给限制（见 §4.5 实测），先看 `meta_pacing_log.jsonl` 实测胜率再校准供给。失败补偿维持仅记录

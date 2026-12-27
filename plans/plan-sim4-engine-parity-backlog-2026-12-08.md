@@ -2,7 +2,7 @@
 
 > Status: in_progress
 > Evidence: Steps 1-5 committed on main (Step 5 B1-B4/C3/C6 in 902e5c8b on 2026-12-17)
-> Note: Step 6 (C5 + C1 + B6) NOT started: tools/outputs/sim4/archive does not exist; latest Notion snapshot is still notion_full_snapshot_2026-10-06.json (stale card names/descs/handler comments); 10-06 output files not git-mv archived; matches/pairs/regression/reports not re-exported; result_stats_demo_match.json and demo HTML not regenerated.
+> Note: Step 6 (C5 + C1 + B6) NOT started: tools/outputs/sim4/archive does not exist; Notion snapshot refreshed 2026-12-27 to notion_full_snapshot_2026-12-27.json (120 rows incl. SYSTEM_INCREASE_UPGRADE_CAP; reconcile vs live prefab pool matched ATK/生物/desc on all remaining 110 pool cards, 2 FAILs = WOKEN_HEX blank Notion ATK vs prefab 0 and SYSTEM_INCREASE_UPGRADE_CAP intentionally excluded from sim pool but missing from sim4_reconcile_pool.py DEFAULT_CARD_CIDS); C5 sim handler comment card-name refresh still open; 10-06 output files not git-mv archived; matches/pairs/regression/reports not re-exported; result_stats_demo_match.json and demo HTML not regenerated.
 
 原状态:rev.11(2026-12-17,**Step 5 的 B1 + B2 + B3 + B4 + C3 + C6 已落地并通过本地验证;改动在工作树,尚未提交;第 6 步未开始**)(§8.17)。
 - **改动范围(仅 Step 5)**:`tools/scripts/one_deck_damage_sim.py`、`tools/outputs/_result_stats_replay.py`、新增 `tools/scripts/test_sim40.py`、`docs/Sim4_Approximation_Ledger.md`、本清单。没有改引擎、prefab 或 Unity 测试,没有跑 Unity / Play Mode;工作区其他会话的改动不在本步内,也未触碰。
