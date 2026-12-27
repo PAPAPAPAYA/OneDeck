@@ -1,3 +1,4 @@
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -239,6 +240,231 @@ public class HpStripMathTests
 		Assert.AreEqual(0f, HpStripMath.OvershootOverrunWorld(0f, 3f, PageH, 14f, screenHeight), Tol, "no travel, no overshoot");
 		Assert.AreEqual(7f / 1080f * PageH, HpStripMath.ScreenPxToWorld(7f, PageH, 1080f), Tol, "fewer screen px = less world");
 		Assert.AreEqual(0f, HpStripMath.ScreenPxToWorld(14f, PageH, 0f), Tol, "no viewport height reads as 0");
+	}
+
+	[Test]
+	public void DamageGhostBand_StaysFlushWithSplit_ThroughOvershootAndShake()
+	{
+		const float ghostHoldDelay = 0.35f;
+		const float ghostCollapseDuration = 0.43f;
+		const float screenHeight = 1080f;
+		// Player takes 1 damage on a 21/46 pool (small step, floor-governed overshoot) and 4
+		// damage (proportional overshoot); also cover the mirror enemy-damage case.
+		foreach (bool playerSide in new[] { true, false })
+		{
+			foreach (float mag in new[] { 1f / 46f, 4f / 46f })
+			{
+				float oldShare = 0.5f;
+				float newShare = playerSide ? oldShare - mag : oldShare + mag;
+				HpStripMath.BandForShareRange(CombatY, PageH, oldShare, newShare, out float bandY0, out float bandY1);
+				float collapseY = playerSide ? bandY0 : bandY1;
+				float startY = HpStripMath.BoundaryY(CombatY, PageH, oldShare);
+				float targetY = HpStripMath.BoundaryY(CombatY, PageH, newShare);
+				float shareDelta = mag;
+
+				float initFarY = playerSide ? bandY1 : bandY0;
+				for (float t = 0f; t <= ghostHoldDelay + ghostCollapseDuration; t += 1f / 240f)
+				{
+					float baseY = SettleBoundaryAt(t, startY, targetY, screenHeight);
+					float shake = ShakeOffsetAt(t, shareDelta, screenHeight);
+					float splitY = baseY + shake;
+					float farY = initFarY;
+					if (t >= ghostHoldDelay)
+					{
+						float u = Mathf.Clamp01((t - ghostHoldDelay) / ghostCollapseDuration);
+						farY = Mathf.LerpUnclamped(initFarY, collapseY, u * u); // InQuad, matching PlayDamage
+					}
+					HpStripMath.DamageGhostBandBounds(collapseY, farY, splitY, out float y0, out float y1);
+
+					Assert.LessOrEqual(y0, splitY + Tol,
+						$"side={(playerSide ? "player" : "enemy")} t={t:0.000}: gap below band (y0={y0}, split={splitY})");
+					Assert.GreaterOrEqual(y1, splitY - Tol,
+						$"side={(playerSide ? "player" : "enemy")} t={t:0.000}: gap above band (y1={y1}, split={splitY})");
+					Assert.LessOrEqual(y0, y1 + Tol, "band never inverts");
+					if (splitY >= Mathf.Min(collapseY, farY) - Tol && splitY <= Mathf.Max(collapseY, farY) + Tol)
+					{
+						Assert.AreEqual(Mathf.Min(collapseY, farY), y0, Tol, "split inside nominal band leaves lower edge on the tween");
+						Assert.AreEqual(Mathf.Max(collapseY, farY), y1, Tol, "split inside nominal band leaves upper edge on the tween");
+					}
+				}
+			}
+		}
+	}
+
+	[Test]
+	public void DamageGhostBandBounds_HullBounds_Goldens()
+	{
+		HpStripMath.DamageGhostBandBounds(10f, 14f, 12f, out float y0, out float y1);
+		Assert.AreEqual(10f, y0, Tol);
+		Assert.AreEqual(14f, y1, Tol, "nominal band unchanged while split is inside");
+
+		HpStripMath.DamageGhostBandBounds(10f, 14f, 8f, out y0, out y1);
+		Assert.AreEqual(8f, y0, Tol, "player-side overshoot below anchor pulls lower edge with split");
+		Assert.AreEqual(14f, y1, Tol, "far edge stays on its tween");
+
+		HpStripMath.DamageGhostBandBounds(10f, 14f, 17f, out y0, out y1);
+		Assert.AreEqual(10f, y0, Tol);
+		Assert.AreEqual(17f, y1, Tol, "split never sits above the band in a colored sliver");
+
+		HpStripMath.DamageGhostBandBounds(14f, 10f, 16f, out y0, out y1);
+		Assert.AreEqual(10f, y0, Tol);
+		Assert.AreEqual(16f, y1, Tol, "enemy-side band extends up to an overshooting split regardless of argument order");
+
+		HpStripMath.DamageGhostBandBounds(5f, 5f, 9f, out y0, out y1);
+		Assert.AreEqual(5f, y0, Tol);
+		Assert.AreEqual(9f, y1, Tol, "collapsed band still straddles the split and never inverts");
+	}
+
+	[Test]
+	public void DamageGhost_DefaultAlpha_IsOpaqueAndSeparateFromHeal()
+	{
+		GameObject go = new GameObject("HpStripAlphaTest");
+		go.SetActive(false);
+		try
+		{
+			HpStripPresenter presenter = go.AddComponent<HpStripPresenter>();
+			Assert.AreEqual(1f, presenter.ghostBaseAlpha, Tol, "damage ghost holds solid white, not 0.8 pink");
+			Assert.AreEqual(0.75f, presenter.healFlashAlpha, Tol, "heal overlay keeps its own alpha");
+			Assert.GreaterOrEqual(presenter.ghostHoldDelay, presenter.shakeDuration,
+				"with default timings the shake ends before the damage ghost collapse starts");
+		}
+		finally
+		{
+			Object.DestroyImmediate(go);
+		}
+	}
+
+	[Test]
+	public void ShakeSplit_StrengthWorld_MatchesRealScreenPixels()
+	{
+		GameObject stripGo = new GameObject("ShakeStripTest");
+		stripGo.SetActive(false);
+		GameObject presenterGo = new GameObject("ShakePresenterTest");
+		presenterGo.SetActive(false);
+		BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+		try
+		{
+			WorldTopoBackground strip = stripGo.AddComponent<WorldTopoBackground>();
+			Assert.IsFalse(strip.Ready, "inactive test strip must not run Awake or build a quad");
+			typeof(WorldTopoBackground).GetField("_pageHeight", flags).SetValue(strip, PageH);
+
+			HpStripPresenter presenter = presenterGo.AddComponent<HpStripPresenter>();
+			typeof(HpStripPresenter).GetField("_strip", flags).SetValue(presenter, strip);
+			MethodInfo shakeSplit = typeof(HpStripPresenter).GetMethod("ShakeSplit", flags);
+			Assert.IsNotNull(shakeSplit);
+
+			foreach (float shareDelta in new[] { 0.002f, 0.03f, 0.5f })
+			{
+				shakeSplit.Invoke(presenter, new object[] { shareDelta });
+				float strengthPx = HpStripMath.ShakeStrengthPx(shareDelta, Screen.width, presenter.shakeAmplitudeFactor, presenter.shakeMinPx, presenter.shakeMaxPx);
+				float strengthWorld = (float)typeof(HpStripPresenter).GetField("_shakeStrengthWorld", flags).GetValue(presenter);
+				Assert.Greater(Screen.height, 0);
+				float expectedWorld = HpStripMath.ScreenPxToWorld(strengthPx, PageH, Screen.height);
+				Assert.AreEqual(expectedWorld, strengthWorld, 1e-5f, "shake amplitude uses ScreenPxToWorld with Screen.height, not demo 740 px");
+				float recoveredPx = strengthWorld * Screen.height / PageH;
+				Assert.AreEqual(strengthPx, recoveredPx, 1e-2f,
+					$"strengthPx={strengthPx} must span the same real screen px at Screen.height={Screen.height} (got {recoveredPx})");
+			}
+		}
+		finally
+		{
+			Object.DestroyImmediate(presenterGo);
+			Object.DestroyImmediate(stripGo);
+		}
+	}
+
+	[Test]
+	public void DamageGhostBand_PresenterAnchor_TracksSplitAndClearsWithGhostEdge()
+	{
+		GameObject go = new GameObject("HpStripAnchorTest");
+		go.SetActive(false);
+		BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+		try
+		{
+			HpStripPresenter presenter = go.AddComponent<HpStripPresenter>();
+			FieldInfo anchorField = typeof(HpStripPresenter).GetField("_damageGhostAnchorPlayerY", flags);
+			Assert.IsNotNull(anchorField, "presenter must track the damage ghost collapse anchor");
+			MethodInfo compute = typeof(HpStripPresenter).GetMethod("ComputeDamageGhostBand", flags);
+			Assert.IsNotNull(compute, "presenter must expose its damage band computation");
+			MethodInfo clearEdge = typeof(HpStripPresenter).GetMethod("ClearGhostEdge", flags);
+			Assert.IsNotNull(clearEdge);
+
+			object[] args = new object[] { true, 24f, 0f, 0f };
+			Assert.IsFalse((bool)compute.Invoke(presenter, args), "no anchor -> no active damage ghost");
+
+			anchorField.SetValue(presenter, 22f);
+			typeof(HpStripPresenter).GetField("_ghostPlayerY1", flags).SetValue(presenter, 26f);
+
+			args = new object[] { true, 24f, 0f, 0f };
+			Assert.IsTrue((bool)compute.Invoke(presenter, args));
+			Assert.AreEqual(22f, (float)args[2], Tol, "split inside nominal band leaves pivot untouched");
+			Assert.AreEqual(26f, (float)args[3], Tol, "far edge stays on the collapse tween");
+
+			args = new object[] { true, 19f, 0f, 0f };
+			Assert.IsTrue((bool)compute.Invoke(presenter, args));
+			Assert.AreEqual(19f, (float)args[2], Tol, "overshoot below the pivot pulls the near edge down with the split");
+			Assert.AreEqual(26f, (float)args[3], Tol, "far edge does not jump while split is outside the band");
+
+			args = new object[] { true, 29f, 0f, 0f };
+			Assert.IsTrue((bool)compute.Invoke(presenter, args));
+			Assert.AreEqual(22f, (float)args[2], Tol);
+			Assert.AreEqual(29f, (float)args[3], Tol, "band never leaves a colored gap above itself either");
+
+			FieldInfo enemyAnchor = typeof(HpStripPresenter).GetField("_damageGhostAnchorEnemyY", flags);
+			Assert.IsNotNull(enemyAnchor);
+			enemyAnchor.SetValue(presenter, 28f);
+			typeof(HpStripPresenter).GetField("_ghostEnemyY0", flags).SetValue(presenter, 24f);
+			object[] eArgs = new object[] { false, 31f, 0f, 0f };
+			Assert.IsTrue((bool)compute.Invoke(presenter, eArgs));
+			Assert.AreEqual(24f, (float)eArgs[2], Tol);
+			Assert.AreEqual(31f, (float)eArgs[3], Tol, "enemy damage band reaches up to an overshooting split");
+
+			typeof(HpStripPresenter).GetField("_ghostEdgePlayer", flags).SetValue(presenter, 0.5f);
+			clearEdge.Invoke(presenter, new object[] { true });
+			Assert.IsNull(anchorField.GetValue(presenter), "ClearGhostEdge drops the damage anchor too");
+			Assert.IsNull(typeof(HpStripPresenter).GetField("_ghostEdgePlayer", flags).GetValue(presenter));
+		}
+		finally
+		{
+			Object.DestroyImmediate(go);
+		}
+	}
+
+	private static float SettleBoundaryAt(float t, float startY, float targetY, float screenHeight)
+	{
+		const float duration = 0.35f;
+		const float hold = 0.05f;
+		float travel = targetY - startY;
+		float overrun = HpStripMath.OvershootOverrunWorld(travel, 3f, PageH, 14f, screenHeight);
+		float peakY = targetY + Mathf.Sign(travel) * overrun;
+		float motion = duration - hold;
+		float rise = motion * 0.5f;
+		float settle = motion - rise;
+		if (t <= rise)
+		{
+			float u = rise > 0f ? t / rise : 1f;
+			return Mathf.LerpUnclamped(startY, peakY, 1f - (1f - u) * (1f - u));
+		}
+		if (t <= rise + hold)
+		{
+			return peakY;
+		}
+		float v = Mathf.Clamp01((t - rise - hold) / settle);
+		float ease = -(Mathf.Cos(Mathf.PI * v) - 1f) * 0.5f;
+		return Mathf.LerpUnclamped(peakY, targetY, ease);
+	}
+
+	private static float ShakeOffsetAt(float t, float shareDelta, float screenHeight)
+	{
+		const float shakeDuration = 0.32f;
+		if (t >= shakeDuration)
+		{
+			return 0f;
+		}
+		float u = t / shakeDuration;
+		float strengthPx = HpStripMath.ShakeStrengthPx(shareDelta, 1920f, 0.12f, 2f, 14f);
+		float strengthWorld = HpStripMath.ScreenPxToWorld(strengthPx, PageH, screenHeight);
+		return strengthWorld * (1f - u) * Mathf.Sin(u * Mathf.PI * 2f * 10f);
 	}
 
 	private static float BoundaryOnScreen(float splitY, float rigY)

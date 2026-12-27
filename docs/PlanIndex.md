@@ -13,7 +13,7 @@ Source of truth: `> Status:` in `plans/*.md` (code status) and `> Plan:` in `doc
 | `archived` | 19 |
 | **Total** | **166** |
 
-Regression closure across linked entries: **24 closed / 29 open** (16 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
+Regression closure across linked entries: **23 closed / 30 open** (17 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
 
 ## Needs Regression Closure
 
@@ -34,6 +34,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | [plan-shop-reroll-button-prefab-2026-09-29.md](../plans/plan-shop-reroll-button-prefab-2026-09-29.md) | `implemented` | 0/1 | 0 | 0 | 1 | 1 | 2026-09-29 |
 | [plan-attack-buff-consistency-2026-11-26.md](../plans/plan-attack-buff-consistency-2026-11-26.md) | `implemented` | 0/1 | 0 | 0 | 1 | 1 | 2026-11-26 |
 | [plan-opponent-select-page-2026-10-06.md](../plans/plan-opponent-select-page-2026-10-06.md) | `implemented` | 1/3 | 0 | 0 | 2 | 2 | 2026-11-26 |
+| [plan-hp-strip-2026-12-13.md](../plans/plan-hp-strip-2026-12-13.md) | `implemented` | 1/2 | 0 | 1 | 0 | 1 | 2026-12-13 |
 | [plan-shop-chip-wins-total-2026-12-14.md](../plans/plan-shop-chip-wins-total-2026-12-14.md) | `implemented` | 0/1 | 0 | 0 | 1 | 1 | 2026-12-14 |
 | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `implemented` | 0/3 | 0 | 0 | 3 | 3 | 2026-12-15 |
 | [plan-settle-centered-reveal-dim-2026-12-16.md](../plans/plan-settle-centered-reveal-dim-2026-12-16.md) | `implemented` | 0/1 | 0 | 0 | 1 | 1 | 2026-12-17 |
@@ -83,7 +84,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | 2026-12-15 | [plan-outer-loop-play-matrix-tooling-2026-12-15.md](../plans/plan-outer-loop-play-matrix-tooling-2026-12-15.md) | `implemented` | - | Implemented 2026-12-15; Result->Shop scenario in 6fd10331; OLM-1..10 and OLM-184 in OuterLoopMatrixProbe.cs | Play matrix runbook execution pending; related layout matrix scenario tracked on entry RC-20261215-row185. |
 | 2026-12-14 | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `implemented` | 🟠 0/3 (EditMode 3) | 1cb062b7 (settle mode left column Stages 1-2 landed 2026-12-15) | Layout later adjusted by plan-settle-centered-reveal-dim. |
 | 2026-12-14 | [plan-shop-chip-wins-total-2026-12-14.md](../plans/plan-shop-chip-wins-total-2026-12-14.md) | `implemented` | 🟠 0/1 (EditMode 1) | a60695a0 (shop chip wins count-only + TOTAL run-battles chip) | - |
-| 2026-12-13 | [plan-hp-strip-2026-12-13.md](../plans/plan-hp-strip-2026-12-13.md) | `implemented` | ✅ 2/2 | c717f0cb (Stage 1 Play-verified), 0d1938ff (Stage 3 cleanup), 80855a74 (boundary overshoot) | - |
+| 2026-12-13 | [plan-hp-strip-2026-12-13.md](../plans/plan-hp-strip-2026-12-13.md) | `implemented` | 🟡 1/2 (Play 1) | c717f0cb (Stage 1 Play-verified), 0d1938ff (Stage 3 cleanup), 80855a74 (boundary overshoot) | - |
 | 2026-12-13 | [plan-pvp-strength-matching-2026-12-13.md](../plans/plan-pvp-strength-matching-2026-12-13.md) | `implemented` | ✅ 1/1 | 136409e6 (S0-S3 implemented, Play-verified 3/3, backend deployed 2026-12-13) | Client build release and post-ship production strength calibration pending. |
 | 2026-12-08 | [plan-result-stats-port-2026-12-08.md](../plans/plan-result-stats-port-2026-12-08.md) | `implemented` | - | c447ef00 (result stats v3.10 chart engine port), 37cede59 (explicit advance button) | - |
 | 2026-12-08 | [plan-sim4-engine-parity-backlog-2026-12-08.md](../plans/plan-sim4-engine-parity-backlog-2026-12-08.md) | `in_progress` | - | Steps 1-5 committed on main (Step 5 B1-B4/C3/C6 in 902e5c8b on 2026-12-17) | Step 6 (C5 + C1 + B6) NOT started: tools/outputs/sim4/archive does not exist; Notion snapshot refreshed 2026-12-27 via view-mode notion_query_40db.js to notion_full_snapshot_2026-12-27.json (120 rows; WOKEN_HEX Notion ATK filled to 0 on Notion); SYSTEM_INCREASE_UPGRADE_CAP added to sim4_reconcile_pool.py DEFAULT_CARD_CIDS matching one_deck_damage_sim.py pool exclusion, and prefab_card_table_trial.json re-dumped (112 sim cards) -> sim4_reconcile_pool.py reports 0 FAILs (pool consistent; test_sim40.py 15/15 pass); C5 sim handler comment card-name refresh still open; 10-06 output files not git-mv archived; matches/pairs/regression/reports not re-exported; result_stats_demo_match.json and demo HTML not regenerated. |

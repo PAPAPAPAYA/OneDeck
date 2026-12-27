@@ -55,7 +55,8 @@ public static class HpStripMath
 
 	/// <summary>
 	/// Hit-shake strength in screen pixels: the canvas bar's formula (share delta x width x
-	/// factor), clamped. The presenter converts it to world units for the split offset.
+	/// factor), clamped. The presenter converts it to world units with ScreenPxToWorld and
+	/// Screen.height (real viewport pixels, never demo pixels).
 	/// </summary>
 	public static float ShakeStrengthPx(float shareDelta, float screenWidthPx, float amplitudeFactor, float minPx, float maxPx)
 	{
@@ -90,8 +91,9 @@ public static class HpStripMath
 
 	/// <summary>
 	/// World Y a boundary settle overshoots its target by: the OutBack-equivalent share of the
-	/// travel, floored at minOvershootScreenPx so small HP steps still clear the ghost band and
-	/// the shake. 0 = no overshoot. The floor is in real viewport pixels, not demo pixels.
+	/// travel, floored at minOvershootScreenPx so small HP steps still produce a readable
+	/// overshoot past the target. 0 = no overshoot. The floor is in real viewport pixels, not
+	/// demo pixels.
 	/// </summary>
 	public static float OvershootOverrunWorld(float travelWorld, float overshoot, float pageHeightWorld, float minOvershootScreenPx, float screenHeightPx)
 	{
@@ -102,6 +104,19 @@ public static class HpStripMath
 		float proportional = Mathf.Abs(travelWorld) * OutBackPeakFraction(overshoot);
 		float floor = ScreenPxToWorld(Mathf.Max(0f, minOvershootScreenPx), pageHeightWorld, screenHeightPx);
 		return Mathf.Max(proportional, floor);
+	}
+
+	/// <summary>
+	/// Bounds of an active damage ghost band with the live split inside the band so settle
+	/// overshoot or shake never exposes a region-colored gap between the split and the band.
+	/// The bounds are the interval hull of the collapse anchor, the tween-driven far edge and
+	/// the split: while the split stays inside the nominal band the tween curve is unchanged,
+	/// and whichever edge the split leaves through extends to follow it.
+	/// </summary>
+	public static void DamageGhostBandBounds(float pivotY, float farEdgeY, float splitY, out float y0, out float y1)
+	{
+		y0 = Mathf.Min(Mathf.Min(pivotY, farEdgeY), splitY);
+		y1 = Mathf.Max(Mathf.Max(pivotY, farEdgeY), splitY);
 	}
 
 	/// <summary>

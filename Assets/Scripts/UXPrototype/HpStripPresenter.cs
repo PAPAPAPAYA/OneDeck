@@ -33,7 +33,8 @@ public class HpStripPresenter : MonoBehaviour
 	[Tooltip("Seconds the removed chunk holds before collapsing into the new boundary.")]
 	public float ghostHoldDelay = 0.35f;
 	public float ghostCollapseDuration = 0.43f;
-	public float ghostBaseAlpha = 0.8f;
+	[Tooltip("Damage ghost opacity at spawn and through the hold (1 = solid white). Heals use healFlashAlpha.")]
+	public float ghostBaseAlpha = 1f;
 	[Tooltip("Smallest displayed-share change that counts as a hit; filters float noise.")]
 	public float ghostMinDelta = 0.004f;
 
@@ -47,7 +48,9 @@ public class HpStripPresenter : MonoBehaviour
 	[Header("Shake (R10: the split shakes vertically, not the contour field)")]
 	public float shakeDuration = 0.32f;
 	public float shakeAmplitudeFactor = 0.12f;
+	[Tooltip("Minimum shake amplitude in real viewport pixels (converted with Screen.height).")]
 	public float shakeMinPx = 2f;
+	[Tooltip("Maximum shake amplitude in real viewport pixels (converted with Screen.height).")]
 	public float shakeMaxPx = 14f;
 	[Tooltip("Oscillations over the shake duration (the canvas bar's vibrato).")]
 	public int shakeVibrato = 10;
@@ -87,6 +90,11 @@ public class HpStripPresenter : MonoBehaviour
 	private bool _combatWasActive;
 	private float? _ghostEdgePlayer;
 	private float? _ghostEdgeEnemy;
+	// Damage-only collapse anchors (non-null only while a damage sequence for that side is
+	// running). The ghost band hull includes the live split relative to this anchor so overshoot
+	// and shake never open a region-colored seam next to the band. Heals never set an anchor.
+	private float? _damageGhostAnchorPlayerY;
+	private float? _damageGhostAnchorEnemyY;
 	private float _ghostPlayerY0;
 	private float _ghostPlayerY1;
 	private float _ghostPlayerAlpha;
@@ -296,6 +304,20 @@ public class HpStripPresenter : MonoBehaviour
 		TickShake();
 	}
 
+	// VISUAL-FIX(2026-12-27): enemy hits (player damage) exposed a seam between the HP split
+	// and the white damage ghost band while the boundary overshot. Fix = A1 (damage band hull
+	// follows the live split relative to its collapse anchor) + A2 (ghostBaseAlpha 1, heals
+	// keep healFlashAlpha) + A3 (shake converts pixels with ScreenPxToWorld / Screen.height).
+	//   Cause:   Damage ghost inner edge stayed at its fixed collapse anchor while the settle
+	//            overshot past it and shake offset the split further, exposing region-colored
+	//            pixels between split and band (made muddy by 0.8 alpha and demo-740 shake).
+	//   Affects: HpStripPresenter.PlayDamage / WriteBoundary / ShakeSplit and the damage ghost
+	//            band uniforms only; heal overlay (PlayHeal), flash, settle curve and shader untouched.
+	//   Regress: Combat: let the enemy deal 1 and 4+ damage (also rapid multi-hits): the white
+	//            damage band stays flush with the split through overshoot peak, hold and
+	//            collapse, with no colored seam; heals never drag a ghost band. EditMode:
+	//            HpStripMathTests DamageGhost* and ShakeSplit_StrengthWorld_MatchesRealScreenPixels.
+	//   Related: docs/regression/RC-20261222-row208.md (prior overshoot-visibility change).
 	private void PlayDamage(bool playerSide, float oldShare, float newShare, float shareDelta)
 	{
 		// Keep the farthest old boundary while a trail is active, so rapid successive hits
@@ -326,17 +348,19 @@ public class HpStripPresenter : MonoBehaviour
 		KillGhostTween(playerSide);
 		if (playerSide)
 		{
+			_damageGhostAnchorPlayerY = collapseY;
 			_ghostPlayerY0 = y0;
 			_ghostPlayerY1 = y1;
 			_ghostPlayerAlpha = ghostBaseAlpha;
 		}
 		else
 		{
+			_damageGhostAnchorEnemyY = collapseY;
 			_ghostEnemyY0 = y0;
 			_ghostEnemyY1 = y1;
 			_ghostEnemyAlpha = ghostBaseAlpha;
 		}
-		_strip.SetGhostBand(playerSide, y0, y1, ghostBaseAlpha);
+		WriteDamageGhostBand(playerSide, _strip.SplitWorldY);
 
 		Sequence seq = DOTween.Sequence();
 		seq.AppendInterval(ghostHoldDelay);
@@ -345,12 +369,12 @@ public class HpStripPresenter : MonoBehaviour
 			seq.Append(DOTween.To(() => _ghostPlayerY1, v =>
 				{
 					_ghostPlayerY1 = v;
-					_strip.SetGhostBand(true, _ghostPlayerY0, _ghostPlayerY1, _ghostPlayerAlpha);
+					WriteDamageGhostBand(true, _strip.SplitWorldY);
 				}, collapseY, ghostCollapseDuration).SetEase(Ease.InQuad));
 			seq.Join(DOTween.To(() => _ghostPlayerAlpha, v =>
 				{
 					_ghostPlayerAlpha = v;
-					_strip.SetGhostBand(true, _ghostPlayerY0, _ghostPlayerY1, _ghostPlayerAlpha);
+					WriteDamageGhostBand(true, _strip.SplitWorldY);
 				}, 0f, ghostCollapseDuration).SetEase(Ease.InQuad));
 			_ghostPlayerTween = seq;
 		}
@@ -359,12 +383,12 @@ public class HpStripPresenter : MonoBehaviour
 			seq.Append(DOTween.To(() => _ghostEnemyY0, v =>
 				{
 					_ghostEnemyY0 = v;
-					_strip.SetGhostBand(false, _ghostEnemyY0, _ghostEnemyY1, _ghostEnemyAlpha);
+					WriteDamageGhostBand(false, _strip.SplitWorldY);
 				}, collapseY, ghostCollapseDuration).SetEase(Ease.InQuad));
 			seq.Join(DOTween.To(() => _ghostEnemyAlpha, v =>
 				{
 					_ghostEnemyAlpha = v;
-					_strip.SetGhostBand(false, _ghostEnemyY0, _ghostEnemyY1, _ghostEnemyAlpha);
+					WriteDamageGhostBand(false, _strip.SplitWorldY);
 				}, 0f, ghostCollapseDuration).SetEase(Ease.InQuad));
 			_ghostEnemyTween = seq;
 		}
@@ -471,7 +495,8 @@ public class HpStripPresenter : MonoBehaviour
 	private void ShakeSplit(float shareDelta)
 	{
 		float strengthPx = HpStripMath.ShakeStrengthPx(shareDelta, Screen.width, shakeAmplitudeFactor, shakeMinPx, shakeMaxPx);
-		_shakeStrengthWorld = PhaseFlightPlanner.PxToWorld(strengthPx, _strip.PageHeight);
+		// Real viewport pixels (same conversion as the settle floor), not demo 740 px.
+		_shakeStrengthWorld = HpStripMath.ScreenPxToWorld(strengthPx, _strip.PageHeight, Screen.height);
 		_shakeElapsed = 0f;
 		_shakeOffsetY = 0f;
 		_shakeActive = true;
@@ -637,7 +662,40 @@ public class HpStripPresenter : MonoBehaviour
 		{
 			return;
 		}
-		_strip.SetSplitWorldY(_baseBoundaryY + _shakeOffsetY);
+		float splitY = _baseBoundaryY + _shakeOffsetY;
+		_strip.SetSplitWorldY(splitY);
+		// Reuse the exact split just written to the sheet so band and split never tear mid-frame.
+		WriteDamageGhostBand(true, splitY);
+		WriteDamageGhostBand(false, splitY);
+	}
+
+	private void WriteDamageGhostBand(bool playerSide, float splitY)
+	{
+		if (_strip == null)
+		{
+			return;
+		}
+		if (!ComputeDamageGhostBand(playerSide, splitY, out float y0, out float y1))
+		{
+			return;
+		}
+		float alpha = playerSide ? _ghostPlayerAlpha : _ghostEnemyAlpha;
+		_strip.SetGhostBand(playerSide, y0, y1, alpha);
+	}
+
+	private bool ComputeDamageGhostBand(bool playerSide, float splitY, out float y0, out float y1)
+	{
+		float? anchor = playerSide ? _damageGhostAnchorPlayerY : _damageGhostAnchorEnemyY;
+		if (!anchor.HasValue)
+		{
+			y0 = 0f;
+			y1 = 0f;
+			return false;
+		}
+		// Far edge = the edge the collapse tween moves (top for player damage, bottom for enemy).
+		float farEdgeY = playerSide ? _ghostPlayerY1 : _ghostEnemyY0;
+		HpStripMath.DamageGhostBandBounds(anchor.Value, farEdgeY, splitY, out y0, out y1);
+		return true;
 	}
 
 	private void CleanupEffects()
@@ -670,21 +728,27 @@ public class HpStripPresenter : MonoBehaviour
 		if (playerSide)
 		{
 			_ghostEdgePlayer = null;
+			_damageGhostAnchorPlayerY = null;
 		}
 		else
 		{
 			_ghostEdgeEnemy = null;
+			_damageGhostAnchorEnemyY = null;
 		}
 	}
 
 	private void KillGhostTween(bool playerSide)
 	{
+		// No live damage sequence -> no anchor; prevents WriteBoundary from re-drawing ghosts
+		// that heal or CleanupEffects just replaced or zeroed.
 		if (playerSide)
 		{
+			_damageGhostAnchorPlayerY = null;
 			KillTween(ref _ghostPlayerTween);
 		}
 		else
 		{
+			_damageGhostAnchorEnemyY = null;
 			KillTween(ref _ghostEnemyTween);
 		}
 	}

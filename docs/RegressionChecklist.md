@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 228 |
-| Status `active` | 215 |
+| Entries total | 229 |
+| Status `active` | 216 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 155 |
-| Active Play `pass` | 60 |
+| Active Play `pending` | 158 |
+| Active Play `pass` | 58 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
-| Open (pending/fail) VerifyMode `manual` | 155 |
+| Open (pending/fail) VerifyMode `manual` | 158 |
 | Active entries linked to a plan (`> Plan:`) | 53 |
-| Active entries unlinked (`Plan: none`) | 162 |
+| Active entries unlinked (`Plan: none`) | 163 |
 
 ## Open Play Items (pending or fail)
 
@@ -29,6 +29,7 @@ Only items below are watched by the Play probe hub by default. Legacy `row N` re
 | --- | --- | --- | --- | --- | --- | --- |
 | [RC-20261126-row159](regression/RC-20261126-row159.md) | Consistency fix (2026-11-26, plan-attack-buff-consistency-2026-11-26): masked-attack cards (IgnoresAttackBuffs: dynamic resolver / GRAVE_ROBBER snapshot / RELIC_GRAVE_CURSE over... | [plan-attack-buff-consistency-2026-11-26.md](../plans/plan-attack-buff-consistency-2026-11-26.md) | `manual` | `T1` | 2026-11-26 | 159 |
 | [RC-20260914-row99](regression/RC-20260914-row99.md) | After either side's HP reached zero the whole remaining animation batch still played out; the end only fired at the next reveal advance (the hp<=0 check lives in RevealCards Pha... | [plan-death-abort-animation-playback-2026-09-14.md](../plans/plan-death-abort-animation-playback-2026-09-14.md) | `manual` | `T1` | 2026-09-14 | 99 |
+| [RC-20261213-row177](regression/RC-20261213-row177.md) | Visual fix + rework (2026-12-13, plan-hp-strip-2026-12-13 Stage 1): the combat HP compare bar never moved - every hit left it at 50/50 while [HpDisplayDiag][Bar] logged the fill... | [plan-hp-strip-2026-12-13.md](../plans/plan-hp-strip-2026-12-13.md) | `manual` | `T1` | 2026-12-13 | 177 |
 | [RC-20261126-row161](regression/RC-20261126-row161.md) | Visual fix (2026-11-26, plan-opponent-select-page-2026-10-06 §4.4): hover never worked on the selection page — tooltip, lift and enlarge were ALL unreachable because OpponentSel... | [plan-opponent-select-page-2026-10-06.md](../plans/plan-opponent-select-page-2026-10-06.md) | `manual` | `T1` | 2026-11-26 | 161 |
 | [RC-20261126-row162](regression/RC-20261126-row162.md) | New feature (2026-11-26, plan-opponent-select-page-2026-10-06 §4.3 ruling, shop-parity): selection key-card faces get the shelf EXACT hover-lift + click-enlarge interactions by... | [plan-opponent-select-page-2026-10-06.md](../plans/plan-opponent-select-page-2026-10-06.md) | `manual` | `T1` | 2026-11-26 | 162 |
 | [RC-20261217-row196](regression/RC-20261217-row196.md) | Visual/UX fix (2026-12-17, user playtest of pack claiming): multi-pack settle rows squeezed 4/5 offers into one shrunken row, the Upgrades panel stayed aligned with LV/XP, owned... | [plan-settle-centered-reveal-dim-2026-12-16.md](../plans/plan-settle-centered-reveal-dim-2026-12-16.md) | `manual` | `T1` | 2026-12-17 | 196 |
@@ -56,9 +57,11 @@ Only items below are watched by the Play probe hub by default. Legacy `row N` re
 | [RC-20260702-row42](regression/RC-20260702-row42.md) | Batch status effect animation helpers share targetCards list, causing projectile/target list to be cleared when ShouldSkipRequestForSourceCard mutates an earlier request | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-07-02 | 42 |
 | [RC-20260612-row17](regression/RC-20260612-row17.md) | Status effect projectiles do not reflect stack count | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-06-12 | 17 |
 | [RC-20260610-row15](regression/RC-20260610-row15.md) | GiveSelfStatusEffect missing projectile animation | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-06-10 | 15 |
+| [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `manual` | `T1` | 2026-12-27 | none |
 | [RC-20261226-row211](regression/RC-20261226-row211.md) | Tooling/probe alignment (2026-12-26, claim-gated fixed unlocks + 5A PendingSettlement lifecycle): aligned OuterLoop settle probes, snapshot and fixtures with obtained-only fixed... | none | `manual` | `T1` | 2026-12-26 | 211 |
 | [RC-20261226-row214](regression/RC-20261226-row214.md) | UX/audio-timing fix (2026-12-26, user report: 结算之后要等一小会经验条才会涨; user ruling: 选1 解耦): settle entry XP bar did not start rising until TR-07's ~3.5s transition tail stopped playing... | none | `manual` | `T1` | 2026-12-26 | 214 |
 | [RC-20261222-row207](regression/RC-20261222-row207.md) | Visual fix (2026-12-22, user screenshot): utility-discount price labels showed both TMP's horizontal strikethrough and PriceStrikeLine's diagonal line. Cause: the old price stil... | none | `manual` | `T1` | 2026-12-22 | 207 |
+| [RC-20261222-row208](regression/RC-20261222-row208.md) | Visual fix (2026-12-22, user report: the HP boundary overshoot was hard to see): the settle was one DOTween OutBack at 0.25 s / amplitude 1. Its peak was only 3.7% of the travel... | none | `manual` | `T1` | 2026-12-22 | 208 |
 | [RC-20261222-row209](regression/RC-20261222-row209.md) | SFX fix (2026-12-22, user report: all cues need pitch variation, C-Hover too high, pause click / multi-pick settlement played stacked cues): all catalog cues get a nonzero per-p... | none | `manual` | `T1` | 2026-12-22 | 209 |
 | [RC-20261219-row201](regression/RC-20261219-row201.md) | Layout fix (2026-12-19, user approved executing the last-row plan from row 200; supersedes the partial-row centering in rows 198/200): the compendium's six-column world grid re-... | none | `manual` | `T1` | 2026-12-19 | 201 |
 | [RC-20261219-row202](regression/RC-20261219-row202.md) | Visual change (2026-12-19 user ruling): the Result stat tabs' selected state now uses the StartCard gold: selected face GameColorPalette.StartCardColor + selected label GameColo... | none | `manual` | `T1` | 2026-12-19 | 202 |
@@ -189,7 +192,9 @@ Probe triggers prove the scenario context occurred in a real Play session; they 
 
 | ID | Scenario | Session(s) | Last Triggered | Detail |
 | --- | --- | --- | --- | --- |
-| - | None | - | - | - |
+| [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | trigger-hp-ghost-seam-20261227 | 2026-12-27 | systems touched since HEAD: HpStripMath.cs, HpStripMathTests.cs, HpStripPresenter.cs |
+| [RC-20261222-row208](regression/RC-20261222-row208.md) | Visual fix (2026-12-22, user report: the HP boundary overshoot was hard to see): the settle was one DOTween OutBack at 0.25 s / amplitude 1. Its peak was only 3.7% of the travel... | trigger-hp-ghost-seam-20261227 | 2026-12-27 | systems touched since HEAD: HpStripMath.cs, HpStripMathTests.cs, HpStripPresenter.cs |
+| [RC-20261213-row177](regression/RC-20261213-row177.md) | Visual fix + rework (2026-12-13, plan-hp-strip-2026-12-13 Stage 1): the combat HP compare bar never moved - every hit left it at 50/50 while [HpDisplayDiag][Bar] logged the fill... | trigger-hp-ghost-seam-20261227 | 2026-12-27 | systems touched since HEAD: HpStripMath.cs, HpStripMathTests.cs, HpStripPresenter.cs |
 
 ## Data Quality Notes
 
@@ -209,11 +214,12 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (183)
+### visual (184)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [RC-20261222-row208](regression/RC-20261222-row208.md) | 208 | Visual fix (2026-12-22, user report: the HP boundary overshoot was hard to see): the settle was one DOTween OutBack at 0.25 s / amplitude 1. Its peak was only 3.7% of the travel... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-12-22 |
+| [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | none | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
+| [RC-20261222-row208](regression/RC-20261222-row208.md) | 208 | Visual fix (2026-12-22, user report: the HP boundary overshoot was hard to see): the settle was one DOTween OutBack at 0.25 s / amplitude 1. Its peak was only 3.7% of the travel... | none | `pass` | `pending` | `manual` | `T1` | 2026-12-27 | 2026-12-22 |
 | [RC-20261221-row206](regression/RC-20261221-row206.md) | 206 | Feature (2026-12-21, plan-shop-shelf-empty-slot-frames-2026-12-21; supersedes the 2026-09-22 "empty shelf hides the trio" ruling and the rows 91/92 purchase-reflow assertions):... | [plan-shop-shelf-empty-slot-frames-2026-12-21.md](../plans/plan-shop-shelf-empty-slot-frames-2026-12-21.md) | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-12-21 |
 | [RC-20261220-row204](regression/RC-20261220-row204.md) | 204 | Visual fix (2026-12-20, user report): the pause-menu 放弃本局 button had no hover lighten or lift. Cause: PauseMenu.Update re-ran SyncAbandonAvailability every frame; while a run wa... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-20 | 2026-12-20 |
 | [RC-20261220-row205](regression/RC-20261220-row205.md) | 205 | Visual fix (2026-12-20, user report): the cards/tiles shown in the centre while opening a settle pack rendered UNDER the shop chrome band. Cause: the authored ShopHudPage has 27... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-20 | 2026-12-20 |
@@ -233,7 +239,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20261215-row189](regression/RC-20261215-row189.md) | 189 | Palette cleanup (2026-12-15, follow-up to row 188): removed the four dead GameColorPalette slots that had no runtime consumer — hpBarShadow (BlackAlpha), cardArtBg (Black), hpPl... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-15 |
 | [RC-20261214-row182](regression/RC-20261214-row182.md) | 182 | Feature (2026-12-14, plan-shop-chip-wins-total-2026-12-14): shop top-bar chips follow the fixed-battle run shape (2026-12-13): the old hearts chip is gone and the wins chip drop... | [plan-shop-chip-wins-total-2026-12-14.md](../plans/plan-shop-chip-wins-total-2026-12-14.md) | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-14 |
 | [RC-20261213-row176](regression/RC-20261213-row176.md) | 176 | Visual fix (2026-12-13): damage floaters never appeared in combat, at any position or speed. GameScene's Combat Canvas/FloaterLayer GameObject was switched off in commit 8791187... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-12-13 |
-| [RC-20261213-row177](regression/RC-20261213-row177.md) | 177 | Visual fix + rework (2026-12-13, plan-hp-strip-2026-12-13 Stage 1): the combat HP compare bar never moved - every hit left it at 50/50 while [HpDisplayDiag][Bar] logged the fill... | [plan-hp-strip-2026-12-13.md](../plans/plan-hp-strip-2026-12-13.md) | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-12-13 |
+| [RC-20261213-row177](regression/RC-20261213-row177.md) | 177 | Visual fix + rework (2026-12-13, plan-hp-strip-2026-12-13 Stage 1): the combat HP compare bar never moved - every hit left it at 50/50 while [HpDisplayDiag][Bar] logged the fill... | [plan-hp-strip-2026-12-13.md](../plans/plan-hp-strip-2026-12-13.md) | `pass` | `pending` | `manual` | `T1` | 2026-12-27 | 2026-12-13 |
 | [RC-20261213-row178](regression/RC-20261213-row178.md) | 178 | Visual fix (2026-12-13): no-attack card faces showed the baked sample attack "4". PhysicalCardParent's AttackPrint TMP carries the sample text "4" (m_text, active in the prefab)... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-12-13 |
 | [RC-20261213-row180](regression/RC-20261213-row180.md) | 180 | Visual fix (2026-12-13, E2b Play probe): the settle spread showed NO cards - every claimed card failed to spawn, _spreadTotal stayed 0 and the mode's self-heal jumped straight t... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-13 | 2026-12-13 |
 | [RC-20261213-row181](regression/RC-20261213-row181.md) | 181 | Visual fix (2026-12-13, E2b Play probe): a click on a 升级 tile during its 0.42 s spawn tween was DROPPED - the spawn tween owns localScale so the flip refused to start until it f... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-13 | 2026-12-13 |
