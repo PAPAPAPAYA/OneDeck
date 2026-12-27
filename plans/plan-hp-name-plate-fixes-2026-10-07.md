@@ -2,6 +2,7 @@
 
 > Status: implemented
 > Evidence: 2a89d7c9, aee90fdb, 086d3208 (HP name-plate fixes)
+> Regression: 3/3 closed
 
 - **Date**: 2026-10-07
 - **原状态**: Implemented + verified 2026-10-07 (EditMode 743: 742/0/1-skip zero drift; Play probes: face corners on-canvas w/ 42.5 px inner margin, slab edges == demo spec on both sides incl. growth-glide resize, mirror "HP 27/27" at the Result→Shop swap, fallback Y 874.8 vs live 875.05; rows 153/154 ✅). Shipped in commit 2a89d7c9. Fix 5 (slash full-size ruling) implemented + verified the same day: EditMode 743 zero drift again; Play — slash fontSize == `_em` on both sides, centerline y 0, combat inner margin 33.5 px on-canvas, mirror big slash, swap face-width match 3.4529 vs 3.4524 wu; row 155 ✅. Shipped in commit aee90fdb. Fix 6 (row-group pivots, found in Fix 5 verification) implemented + verified: ink gaps 1.36/1.64 px, Play combat/Result screenshots clean; EditMode 743 run had ONE unrelated environment-state failure (`OpponentDeckCacheTests.CacheFile_PersistsAcrossReload` — the non-hermetic test reads the machine's real ghost-deck cache, polluted by today's play probes; not a code regression).

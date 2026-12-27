@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: StatusEffectGiverEffect.CaptureBatchStatusEffectAnimation captures StatusEffectProjectile into EffectRecorder
-> Note: Re-verify RegressionChecklist rows 15, 17 and 42 in Play (still pending).
+> Regression: 0/3 closed; editmode-pending: RC-20260610-row15, RC-20260612-row17, RC-20260702-row42
 
 ## 1. Overview
 

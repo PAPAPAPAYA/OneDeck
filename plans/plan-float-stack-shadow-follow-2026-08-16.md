@@ -3,6 +3,7 @@
 > Status: implemented
 > Evidence: commit 89dc49a7 (Iteration 1 live); BigShadowFollower.ComputeFollowPose + BigShadowFollowerTests EditMode goldens (6/6 passed); docs/RegressionChecklist.md rows 78-80 verified by user Play 2026-12-27
 > Note: Closed 2026-12-27 after user Play pass (no issues). Rotation follow stays ON (floatStackShadowFollowRotation = true); hover pop-up follow kept as-is (Iteration 2 freeze gate not needed); lift tunables kept at floatStackShadowFollowLiftDir (1, -1) and floatStackShadowFollowLiftDistance 0.3. AGENTS.md and docs/DeckLayouts.md already stated follow-driven (AGENTS.md untouched to keep the 1 KB size headroom).
+> Regression: 2/2 closed
 
 Date: 2026-08-16
 原状态: Iteration 1 implemented 2026-08-16 (`BigShadowFollower` + drive/restore rewiring +

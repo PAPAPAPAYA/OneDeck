@@ -2,6 +2,7 @@
 
 > Status: implemented
 > Evidence: 29d8ff94 (settle centered reveal dim overlay)
+> Regression: 0/1 closed; editmode-pending: RC-20261217-row196
 
 > **For agentic workers:** code changes wait for the user's explicit 「修改代码」. One code stage (Stage 1) + one Play gate (Stage 2). Since 2026-12-17 the gate has a repeatable Outer Loop Playground suite (OLR-1..7). Use checkbox (`- [ ]`) syntax for tracking.
 

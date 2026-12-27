@@ -2,6 +2,7 @@
 
 > Status: implemented
 > Evidence: d6d68c69 (settle fly to Options button; Play verified 2026-12-17)
+> Regression: 1/1 closed
 
 > **Implementation status (2026-12-16; Play verified 2026-12-17):** code, tests and checklist row landed after the user's explicit 「修改代码」; the agent Play verification ran after the follow-up 「用playmode测试skill测试一下」. Compile verified (assembly DLL newer than sources); EditMode `SettleFlyTargetTests` 5/5 + `ShopSettleModeTests` 24/24; full suite 1140 = 1139 passed / 0 failed / 1 pre-existing skip. Play probes passed 39/39 checks (two forward paths, details below); the temporary `[SettleFly]` log was removed afterwards and the filtered EditMode run stayed green 29/29.
 

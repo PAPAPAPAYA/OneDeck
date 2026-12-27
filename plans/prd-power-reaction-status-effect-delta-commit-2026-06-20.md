@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: a4ea2613 (per-projectile statusEffectDelta, ApplyDisplayDelta and pendingDeltas baseline in RecorderAnimationPlayer.cs)
-> Note: RegressionChecklist rows 29/30 still pending Play re-test (SACRIFICIAL_SWORD + POWER_CRAVER + WEAPON_SPIRIT).
+> Regression: 0/2 closed; editmode-pending: RC-20260723-row29-l195, RC-20260726-row30-l196
 
 ## 1. Problem Statement
 

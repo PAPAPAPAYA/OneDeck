@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: 38c6b18b (hover retention X band)
-> Note: Play verification tracked on RegressionChecklist row 98 (pending Play check).
+> Regression: 0/1 closed; editmode-pending: RC-20260914-row98
 
 Date: 2026-09-14
 原状态: Implemented 2026-09-14. Default is a bounded band; 0 restores the legacy full-row behaviour.

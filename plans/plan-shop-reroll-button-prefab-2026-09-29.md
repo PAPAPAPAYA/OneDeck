@@ -3,6 +3,7 @@
 > Status: implemented
 > Evidence: 4b69ac76 (shop reroll button prefab)
 > Note: Section 4.3 Play matrix pending user; optional section 6 binding centralization not done.
+> Regression: 0/1 closed; editmode-pending: RC-20260929-row121
 
 - **Date**: 2026-09-29
 - **原状态**: IMPLEMENTED 2026-09-29（Unity MCP 路线，本会话实施；烘焙基准 = 场景 panels 现值 1.75/0.52/4 + fontBold=True；EditMode 664/663/1 = 基线零漂移；§4.3 Play 目测矩阵待用户）

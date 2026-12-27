@@ -2,6 +2,7 @@
 
 > Status: implemented
 > Evidence: 0bb45934 (shop shelf empty-slot frames)
+> Regression: 0/2 closed; editmode-pending: RC-20260910-row91, RC-20261221-row206
 
 - 日期：2026-12-21
 - 原状态：**已实施并提交**（commit `0bb45934`，2026-12-21 `feat(shop): persistent shelf empty-slot frames`；2026-12-26 回填状态行，原误写为「已确认，待实施」且称未改运行时代码/资源）

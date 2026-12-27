@@ -1,6 +1,6 @@
 ---
 name: unity-playmode-verify
-description: General Play Mode verification harness for OneDeck. Turns acceptance items and regression-checklist "Play" rows into executable probes for shop UI feedback, tween/motion signatures, entry and phase paths, HUD state, tunable flags, and silence/negative cases. Use when the user asks to prove Play behavior that is NOT a combat card effect (card effects use unity-card-playmode-test).
+description: General Play Mode verification harness for OneDeck. Turns acceptance items and regression-checklist entries (docs/regression/RC-*.md) into executable probes for shop UI feedback, tween/motion signatures, entry and phase paths, HUD state, tunable flags, and silence/negative cases. Use when the user asks to prove Play behavior that is NOT a combat card effect (card effects use unity-card-playmode-test).
 last_reviewed: 2026-12-20
 ---
 
@@ -383,9 +383,33 @@ Answer these five questions; the answers are the adapter section:
 4. **What is the production envelope?** Durations, stagger, delays, gates — copy them from source, not from the plan.
 5. **What must not move?** The negative control that turns "it happened somewhere" into "it happened to the right thing".
 
-## 12. Related
+## 12. Recording results into Regression Entries
 
+Only when the user explicitly asked for Play verification (AGENTS.md gate). Full specification: `docs/RegressionTracking.md`. Legacy `row N` references resolve via the `Legacy` column in `docs/RegressionChecklist.md` (or `> Legacy:` in the entry); open work is listed in `docs/RegressionChecklist.md` → `Open Play Items (pending or fail)`.
+
+### Choose the evidence channel that matches `VerifyMode` and `PlayTier`
+
+1. **Entry header fields** (in `docs/regression/RC-*.md`):
+   - `VerifyMode: auto` — a probe record of `kind=auto`, `result=pass|fail`, at a tier at or above `PlayTier` (`T1 > T2 > T3`) flips `Play` automatically. `PlayTier: T1` requires T1 real-player-path stimulus; T3 injection never closes a `T1`/`T2` entry (it is recorded in `## Play Evidence` for audit only).
+   - `VerifyMode: manual` — probes never flip `Play`. A `kind=trigger` record (written by `--trigger-since` when a file listed in `## Systems` changes) on an open item puts it in `Awaiting Eye Confirmation` in `docs/RegressionChecklist.md`; only a human `--manual` verdict closes or fails it.
+2. **Preferred: `RegressionEvidenceRun`** (`Assets/Scripts/Editor/PlayTools/RegressionProbeBridge.cs`, namespace `OneDeckPlayTools`). Wrap the session in `using (var run = new OneDeckPlayTools.RegressionEvidenceRun("rc-probe-YYYYMMDD-01"))` and call `run.Pass(rcId, tier, detail)` / `run.Fail(rcId, tier, detail)` for each verified `RC-...` id. For skipped checks call `run.Skip(rcId, reason)` — it logs `[PROBE SKIP]` and writes **no** record (never report a skip as pass).
+3. **Existing `[PROBE ...]` console lines**: call `OneDeckPlayTools.RegressionProbeBridge.StartConsoleBridge(session)` before Play (auto-stops on `ExitingPlayMode`). Only `[PROBE PASS]` / `[PROBE FAIL]` lines that contain an explicit `RC-\d{8}-...` id are captured (`kind=auto`, tier from `tier=T...` in the line, default `T2` if omitted — always write `tier=T1` explicitly when you actually drove the T1 player path). `RegressionEvidenceRun.Finish()` also logs the exact ingest command.
+
+### Ingest and verify (always `--check` first)
+
+```powershell
+python -X utf8 tools/scripts/collect_play_evidence.py --log RegressionLogs/rc-probe-YYYYMMDD-01.jsonl --check
+python -X utf8 tools/scripts/collect_play_evidence.py --log RegressionLogs/rc-probe-YYYYMMDD-01.jsonl
+```
+
+- Human eye verdict (or overriding an auto pass): `python -X utf8 tools/scripts/collect_play_evidence.py --manual <RC-ID>=pass --session eye-YYYYMMDD-a --note "<what you watched>"` (`=fail` rejects, `=pending` reopens).
+- Undo a bad session: `python -X utf8 tools/scripts/collect_play_evidence.py --revert-session <session>`.
+- Flag manual entries whose `## Systems` files changed since a commit (awaiting eye check, never auto-pass): `python -X utf8 tools/scripts/collect_play_evidence.py --trigger-since <commit>`.
+- `collect_play_evidence.py` rebuilds `docs/RegressionChecklist.md`, plan `> Regression:` lines, and `docs/PlanIndex.md` atomically (validated on a temp mirror first). Check `docs/PlanIndex.md` → `Needs Regression Closure` to confirm the linked plan's `Only Play left` bucket actually decreased.
+
+## 13. Related
+
+- **Regression tracking rules & schema:** `docs/RegressionTracking.md`; entries `docs/regression/RC-*.md` (`docs/RegressionChecklist.md` is the generated view, never edit it directly).
 - **Combat card effects:** `unity-card-playmode-test` — Strategy B templates, chain guards, animation capture.
 - **Animation semantics:** `docs/AnimationSystem.md`; **phase transitions:** `docs/PhaseTransition.md`; **RNG:** `docs/RngDeterminism.md`.
 - **Registry:** this skill is listed in `docs/SkillReview_Registry.md`; its live hook is the shop-feedback reference script plus one real phase-entry run.
-- **Regression rows:** every verified item should land as a row in `docs/RegressionChecklist.md` with its tier and the Play evidence.

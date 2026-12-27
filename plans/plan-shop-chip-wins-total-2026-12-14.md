@@ -2,6 +2,7 @@
 
 > Status: implemented
 > Evidence: a60695a0 (shop chip wins count-only + TOTAL run-battles chip)
+> Regression: 0/1 closed; editmode-pending: RC-20261214-row182
 
 **原状态:** plan only — nothing implemented. Code and prefab changes wait for the user's explicit `修改代码`.
 

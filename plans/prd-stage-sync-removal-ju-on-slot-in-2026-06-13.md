@@ -2,7 +2,8 @@
 
 > Status: implemented
 > Evidence: StageEffect.cs logic-phase sync removed (remaining reference is VISUAL-FIX comment at L315); Option A landed
-> Note: RegressionChecklist rows 20 and 10 still pending Play re-test (PREMATURE+JU_ON slot-in and afterShuffle Stage).
+> Note: Related afterShuffle Stage re-test tracked on entry RC-20260608-row10.
+> Regression: 0/1 closed; editmode-pending: RC-20260613-row20
 
 ## 1. 问题概述
 

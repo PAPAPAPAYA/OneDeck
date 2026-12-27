@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: Implemented 2026-12-15; Result->Shop scenario in 6fd10331; OLM-1..10 and OLM-184 in OuterLoopMatrixProbe.cs
-> Note: Play matrix execution still pending; RegressionChecklist row 185 still carries pre-dim-overlay 4-pack wording.
+> Note: Play matrix runbook execution pending; related layout matrix scenario tracked on entry RC-20261215-row185.
 
 > 原状态: IMPLEMENTED IN CODE (2026-12-15) - offline Roslyn and Unity Editor compile-clean;
 > **NOT Play-verified**. No Play run was made for this plan.

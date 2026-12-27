@@ -16,7 +16,7 @@ All visual bug fixes must use a standardized comment block so the intent is **se
 // VISUAL-FIX(YYYY-MM-DD): One-line description of the symptom
 //   Cause:     Why the bug happened
 //   Affects:   Which effects / systems are involved
-//   Regress:   How to manually test / reproduce
+//   Regress:   How to manually test / reproduce (include RC-YYYYMMDD-<slug> once an entry exists)
 //   Related:   Card combos or prefabs that trigger this path (optional)
 ```
 
@@ -39,23 +39,20 @@ All visual bug fixes must use a standardized comment block so the intent is **se
 
 ## 2. Regression Checklist (Version-Controlled)
 
-Do **not** keep the test matrix in a separate spreadsheet or note app. It lives in `docs/RegressionChecklist.md` and is committed together with the bug-fix code.
+Do **not** keep the test matrix in a separate spreadsheet or note app. Scenarios live one file per entry in `docs/regression/RC-YYYYMMDD-<slug>.md` and are committed together with the bug-fix code. Full field reference, evidence rules, and plan linkage: `docs/RegressionTracking.md`.
 
-### File: `docs/RegressionChecklist.md`
+### Source of truth vs generated view
 
-Structure:
-
-```markdown
-| # | Scenario | System / Effect | Fixed Date | Verification Method |
-|---|----------|-----------------|------------|---------------------|
-| 1 | Bury → Stage position flicker | BuryEffect, StageEffect | 2026-05-20 | Play Mode: StoneShell + RisingFlame combo |
-| 2 | Multi-target StatusEffectProjectile mis-alignment | StatusEffectGiverEffect | 2026-05-22 | Play Mode: Give Power to 3+ friendly cards at once |
-| 3 | Chain closes but input stays blocked | EffectChainManager | 2026-05-23 | Play Mode: Rapid-click to force a deep chain |
-```
+- `docs/regression/RC-*.md` — **source of truth**. Each entry holds `> Status:` (`active` / `superseded` / `obsolete`), `> Plan:` (link to a `plans/*.md` file or `none`), `> EditMode:`, `> Play:`, `> PlayTier:` (`T1`/`T2`), `> VerifyMode:` (`auto`/`manual`), `> Fixed:`, `## Scenario`, `## Verify`, and (for `auto`) `## Probe`.
+- `docs/RegressionChecklist.md` — **generated read-only** by `tools/scripts/build_regression_index.py`. Never edit it by hand. Old numeric `row N` references resolve through the `Legacy` column.
 
 ### Rule
-- Every bug-fix PR / commit must **append or update at least one row** in this table.
-- If a row becomes obsolete (code refactored away), mark it `~~strikethrough~~` and add `(Obsolete YYYY-MM-DD)` rather than deleting it.
+
+- Every visual bug-fix commit must **create or update an entry** in `docs/regression/` (prefer updating an existing scenario covering the same symptom; search by system or `Legacy` row first). Scaffold with:
+	`python -X utf8 tools/scripts/build_regression_index.py --new <slug> --title "<symptom>" --plan <plan-file>.md --verify-mode auto`
+- Never delete an entry file. Retire obsolete or superseded scenarios by setting `> Status: obsolete` + `> Obsolete: YYYY-MM-DD <reason>`, or `> Status: superseded` + `> Superseded-By: RC-...`.
+- `Play` and `LastVerified` are derived from `## Play Evidence` by `tools/scripts/collect_play_evidence.py` (probes via `RegressionProbeBridge` or JSONL logs, eye verdicts via `--manual RC-ID=pass`). `Status: implemented` on a plan means code landed, not Play-verified: `docs/PlanIndex.md` tracks remaining Play closure separately. Never run Play Mode tests unless the user explicitly requests it.
+- After editing entries or `> Plan:` links, run `python tools/scripts/build_regression_index.py` and `python tools/scripts/build_plan_index.py` and commit `docs/RegressionChecklist.md`, `docs/PlanIndex.md`, and touched `plans/*.md` `> Regression:` lines together.
 
 ---
 
@@ -115,7 +112,7 @@ Before committing any change inside `Assets/Scripts/Effects/`, `Assets/Scripts/U
 [ ] Did I grep for VISUAL-FIX in the files I modified?
 [ ] Did I read every VISUAL-FIX comment near my changes and confirm I did not break its Regress scenario?
 [ ] If I fixed a new visual bug, did I add a VISUAL-FIX comment?
-[ ] Did I update docs/RegressionChecklist.md?
+[ ] Did I create/update the entry in docs/regression/RC-*.md and rebuild RegressionChecklist.md + PlanIndex.md?
 [ ] If this is the second fix for the same symptom, did I encapsulate it into a named method?
 ```
 
@@ -137,5 +134,5 @@ Before committing any change inside `Assets/Scripts/Effects/`, `Assets/Scripts/U
 
 1. ~~**Today**: Rename / re-format all existing visual bug comments in `Effects/` and `UXPrototype/` to the `VISUAL-FIX(YYYY-MM-DD):` block format.~~ ✅ Done 2026-05-24 (12 blocks across 5 files)
 2. ~~**This week**: Create `docs/RegressionChecklist.md` and seed it with the last 3–5 visual bugs you fixed.~~ ✅ Done 2026-05-24 (6 scenarios seeded)
-3. **Next bug fix**: Follow the full workflow (code + VISUAL-FIX comment + checklist row + pre-commit self-check).
+3. **Next bug fix**: Follow the full workflow (code + VISUAL-FIX comment referencing RC id + `docs/regression/RC-*.md` entry + pre-commit self-check).
 4. **Ongoing**: When a bug is fixed a second time in the same area, encapsulate the logic and add an Edit Mode or Play Mode test.

@@ -2,7 +2,8 @@
 
 > Status: implemented
 > Evidence: DeckCascadeLayout and DeckPositionCalculator live
-> Note: RegressionChecklist rows 43-48 and 50 still pending PlayMode visual check; section 8 in-scene parameter tuning open.
+> Note: Section 8 in-scene parameter tuning open.
+> Regression: 0/7 closed; editmode-pending: RC-20260717-row43, RC-20260717-row44, RC-20260717-row45, RC-20260717-row46, RC-20260717-row47, RC-20260717-row48, RC-20260717-row50
 
 > **v2 (2026-07-17)** — revised after lead-programmer review. See section 10 for the change log. Key corrections: the layout integration seam is `DeckPositionCalculator`, not the two `CombatUXManager` wrappers; per-index scale requires 8 call sites beyond `UpdateAllPhysicalCardTargets`; the canvas-to-Unity Y-flip is now an explicit port step.
 

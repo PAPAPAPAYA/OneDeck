@@ -2,6 +2,7 @@
 
 > Status: implemented
 > Evidence: 2a89d7c9, cd9b671d (HP name-plate Tpl_HpNamePlate; Play verified 2026-10-07)
+> Regression: 1/1 closed
 
 - **Date**: 2026-10-07
 - **原状态**: Implemented 2026-10-07 (steps 1-6 done; EditMode suite 743/742/0/1-skip green). Play verification 2026-10-07 (frame-dense flight probes + screenshots): transitions/mirror handoff/Result visibility/shop mirror values+name all correct; four deviations found — fixes specced in `plans/plan-hp-name-plate-fixes-2026-10-07.md` (anchor clipping, shadow-slab sign flip, mirror HP/Slash empty texts, fallback viewportY). 2026-10-08 style alignment (user request): both canvas displays re-tuned to the hand-retuned mirror's proportions (em=1.0 rebase) — scene-only serialized fields, both sides: `maxFontScale` 0.47→0.5, `maxOffsetYEm` −0.215→−0.19, `nameScaleEm` 0.32→0.35, `nameTrackingEm` 0.05→0, `nameSidePadEm`/`shadowExtendXEm`/`shadowInsetXEm` →0.1, `facePadYEm` −0.02 + `facePadXEm` 0.1046 (solved) → face exactly 3.2×0.96em = mirror 4×1.2@0.8, `labelGapEm` 0.11→−0.04 (HP ink touches digits, mirror rhythm). Enemy palette kept per-side (red face); code defaults untouched (still 0.47/0.32/0.16 — new instances would need re-tune or a future default bump).

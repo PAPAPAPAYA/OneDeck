@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: Part A resolved 2026-10-04 (FlyDummiesToCombatStack z-step fix, row 149); Part B 93f2b921 superseded by Part C; Part C implemented; Part D v2 implemented 2026-10-05 plus ba4a5d2a fixes (rows 151-152)
-> Note: Play re-verification pending (RegressionChecklist rows 149-152 pending Play check).
+> Regression: 4/4 closed
 
 Session findings after the animated flip landed (2c98be1a, supersedes the 2026-10-02 fix-6
 instant apex swap; RegressionChecklist row 147). RULINGS RECEIVED 2026-10-04 (same day):

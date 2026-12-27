@@ -7,13 +7,13 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 
 | Status | Count |
 | --- | --- |
-| `active` | 33 |
+| `active` | 35 |
 | `reference` | 24 |
 | `deprecated` | 17 |
 | `archived` | 46 |
 | `unindexed` (pending triage) | 0 |
-| **Indexed total** | **120** |
-| **All tracked scripts** | **120** |
+| **Indexed total** | **122** |
+| **All tracked scripts** | **122** |
 
 ## Maintenance Rules
 
@@ -52,7 +52,9 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 | [tools/scripts/analyze_event_trigger_probability.py](../tools/scripts/analyze_event_trigger_probability.py) | docs/GameEventTriggerProbabilityAnalysis.md |  |
 | [tools/scripts/analyze_sfx_log.py](../tools/scripts/analyze_sfx_log.py) | docs/SfxIterationGuide.md |  |
 | [tools/scripts/build_plan_index.py](../tools/scripts/build_plan_index.py) | AGENTS.md; docs/PlanIndex.md |  |
+| [tools/scripts/build_regression_index.py](../tools/scripts/build_regression_index.py) | AGENTS.md; docs/RegressionTracking.md; docs/RegressionChecklist.md | Source of truth is docs/regression/RC-*.md; docs/RegressionChecklist.md is generated read-only. |
 | [tools/scripts/build_tool_index.py](../tools/scripts/build_tool_index.py) | AGENTS.md; docs/ToolIndex.md |  |
+| [tools/scripts/collect_play_evidence.py](../tools/scripts/collect_play_evidence.py) | docs/RegressionTracking.md; tools/scripts/build_regression_index.py |  |
 | [tools/scripts/comment_audit_stats.py](../tools/scripts/comment_audit_stats.py) | docs/CommentPolicy.md |  |
 | [tools/scripts/extract_card_data.py](../tools/scripts/extract_card_data.py) | plans/plan-utility-non-slot-physical-2026-09-14.md | Read-only prefab field/effect summary extractor writing JSON to stdout (Cards/3.0 no cost (current)); dual-key takeUpSpace/physicalDeckCard aware. |
 | [tools/scripts/extract_card_prefabs.py](../tools/scripts/extract_card_prefabs.py) | docs/CardBalanceAudit_ZombieBaseline.html; plans/plan-utility-non-slot-physical-2026-09-14.md | Offline prefab-to-binding dump on stdout or fixed --out PATH. |

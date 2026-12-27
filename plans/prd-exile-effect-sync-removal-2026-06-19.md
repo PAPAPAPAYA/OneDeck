@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: Logic-phase SyncPhysicalCardsWithCombinedDeck removed from ExileEffect.cs (remaining reference is VISUAL-FIX comment at L214; LogicPhaseSyncContractTests)
-> Note: RegressionChecklist row 25 still pending Play re-test (Exile of reveal-zone card, GiveStatusEffect->Exile chain).
+> Regression: 0/1 closed; editmode-pending: RC-20260619-row25
 
 ## 1. Problem Statement
 

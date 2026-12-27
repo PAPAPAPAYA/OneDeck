@@ -2,7 +2,8 @@
 
 > Status: implemented
 > Evidence: Seven commits on main (1a1de9e through ac2853b5); ShopSectionPanels live
-> Note: RegressionChecklist row 106 still pending Play check; top-bar parts later superseded by world chrome and ShopHudPage prefab.
+> Note: Top-bar parts later superseded by world chrome and ShopHudPage prefab.
+> Regression: 0/1 closed; editmode-pending: RC-20260918-row106
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

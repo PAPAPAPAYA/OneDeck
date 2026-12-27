@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: e1700389 (after-shuffle reveal timing fix)
-> Note: RegressionChecklist row 10 re-test (BOOSTER afterShuffle->Stage after 2026-06-13 sync removal) still pending Play check.
+> Regression: 0/1 closed; editmode-pending: RC-20260608-row10
 
 ## 1. Overview
 

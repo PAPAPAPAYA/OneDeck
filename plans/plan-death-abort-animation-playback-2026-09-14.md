@@ -2,7 +2,8 @@
 
 > Status: implemented
 > Evidence: 413ddbc3 (death-abort playback; DeathAbortPlaybackTests 5 cases green)
-> Note: Play feel verification pending (RegressionChecklist row 99 still warns). Header previously misstated uncommitted.
+> Note: Header previously misstated uncommitted.
+> Regression: 0/1 closed; editmode-pending: RC-20260914-row99
 
 日期: 2026-09-14。状态: **已实施** (同日落地, dotnet 离线编译 0 错; EditMode 回归 5 用例全绿 `DeathAbortPlaybackTests`, 全量套件 529/530 仅 1 存量 Ignore; Play 观感待验证; 未提交)。回归项: `docs/RegressionChecklist.md` row 99。
 

@@ -3,6 +3,7 @@
 > Status: implemented
 > Evidence: 322ba18f (HudViewportPin.cs)
 > Note: Section 5 Play matrix (7 items) pending user.
+> Regression: 0/1 closed; editmode-pending: RC-20260928-row120
 
 - **Date**: 2026-09-28
 - **原状态**: IMPLEMENTED 2026-09-28 (code + prefab + docs + baseline probes landed; Play matrix §5 pending the user's run; see §7 execution record)

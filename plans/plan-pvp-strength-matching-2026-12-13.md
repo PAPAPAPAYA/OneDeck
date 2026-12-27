@@ -3,6 +3,7 @@
 > Status: implemented
 > Evidence: 136409e6 (S0-S3 implemented, Play-verified 3/3, backend deployed 2026-12-13)
 > Note: Client build release and post-ship production strength calibration pending.
+> Regression: 1/1 closed
 
 Date: 2026-12-13
 原状态: **S0-S3 implemented + Play-verified + deployed 2026-12-13; client release + post-ship calibration pending.**

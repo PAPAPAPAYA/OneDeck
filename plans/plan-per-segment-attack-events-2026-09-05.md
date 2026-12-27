@@ -3,6 +3,7 @@
 > Status: implemented
 > Evidence: Steps 1-4 landed 2026-09-05 (BeginAttackSegmentScope/EndAttackSegmentScope, AttackEffectTests 18/18); b66eaf40 (self-attack events)
 > Note: Play check for RELIC_HIVE multi-segment believer spawning with animation interleave not recorded; RELIC combo balance review open.
+> Regression: 0/1 closed; editmode-pending: RC-20260905-row81-l214
 
 ## 背景
 

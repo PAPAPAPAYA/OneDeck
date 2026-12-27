@@ -3,6 +3,7 @@
 > Status: implemented
 > Evidence: 1a49c105, be00bb67, 9de62937 (PriceButton.prefab with Label port)
 > Note: Section 4.3 Play matrix pending. Code sprite copy intentionally retained per section 3.1-5.
+> Regression: 0/2 closed; editmode-pending: RC-20260929-row122, RC-20260930-row123
 
 - **Date**: 2026-09-29
 - **原状态**: IMPLEMENTED 2026-09-29（本会话实施：PriceButton.prefab 变体烘焙 + ShopCardView prefab 分支 + 场景接线；零视觉探针 23/23 PASS（fallback vs prefab 分支逐项相等，含 re-parent 与 `_faceColor` 捕获）；EditMode 664/663/1 Ignore = 基线零漂移（新程序集上；前两次 run 因 CS0136 编译错静默跑旧 DLL，离线 csproj build 抓出后修复重跑）；§4.3 Play 目测矩阵待用户。EditMode 坑：打包 prefab 实例内部子物体 SetParent 被静默忽略（探针须先 Unpack；Play 不受影响））

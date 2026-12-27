@@ -2,6 +2,7 @@
 
 > Status: implemented
 > Evidence: fdf83cb0 (attack buff display/logic consistency)
+> Regression: 0/1 closed; editmode-pending: RC-20261126-row159
 
 原状态: IMPLEMENTED (this commit). Supersedes the F4 follow-ups listed in the 2026-11-26
 display-guard commit (d3019ea's RegressionChecklist row 158).

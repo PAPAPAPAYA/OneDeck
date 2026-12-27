@@ -2,7 +2,8 @@
 
 > Status: implemented
 > Evidence: 1cb062b7 (settle mode left column Stages 1-2 landed 2026-12-15)
-> Note: Layout later adjusted by plan-settle-centered-reveal-dim; RegressionChecklist row 185 Play matrix still pending with stale 4-pack wording.
+> Note: Layout later adjusted by plan-settle-centered-reveal-dim.
+> Regression: 0/3 closed; editmode-pending: RC-20261215-row183, RC-20261215-row184, RC-20261215-row185
 
 > **For agentic workers:** implement stage by stage; steps use checkbox (`- [ ]`) syntax for tracking. One step-gate report after each STAGE — stop and wait for the user's Play confirmation before the next stage. Code changes wait for the user's explicit 「修改代码」.
 
