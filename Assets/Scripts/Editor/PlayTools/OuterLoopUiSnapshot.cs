@@ -76,6 +76,7 @@ namespace OneDeckPlayTools
 		public string currentLabel;
 		public string hoverText;
 		public OuterLoopRect faceRect;
+		public OuterLoopRect authoredFaceRect;
 		public OuterLoopRect labelRect;
 		public OuterLoopRect buttonRect;
 	}
@@ -452,7 +453,10 @@ namespace OneDeckPlayTools
 							hoverText = button != null ? button.hoverText : "",
 							buttonRect = RectOf(button != null ? button.gameObject : null),
 							labelRect = RectOf(label != null ? label.gameObject : null),
-							faceRect = RectOf(stage != null ? FindChild(stage, "Pack" + i) : null)
+							// faceRect includes the peeking card backs; authoredFaceRect isolates the
+							// actual face for size and grid checks (a stack grows the union by design).
+							faceRect = RectOf(pack),
+							authoredFaceRect = RectOf(face != null ? face.gameObject : null)
 						};
 						s.packs.Add(packs);
 						AddRect(s, "PackFace[" + i + "]", GetByPath(stage, "Pack" + i), cam);

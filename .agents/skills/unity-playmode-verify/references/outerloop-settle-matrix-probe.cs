@@ -1,8 +1,11 @@
 // Outer-loop settle matrix — harness usage reference (2026-12-15)
 //
-// STATUS: implemented + compile-clean (offline Roslyn and Unity Editor refresh);
-// NOT yet Play-verified. The harness lives in Assets/Scripts/Editor/PlayTools/ so a
-// probe script does not paste a sampler or reflection adapter again.
+// STATUS: LIVE-TESTED in GameScene Play Mode, Shop phase: 2026-12-20
+// [PROBE DONE] pass=78 fail=0 skip=0 after making the wide-row face-size/grid
+// check read Pack<i>/Visual/Face instead of the peeking-back-inflated subtree.
+// Tier is T3(seed)+T2(driver/snapshot); real pointer/wheel and visual judgement stay T1.
+// The harness lives in Assets/Scripts/Editor/PlayTools/ so a probe script does not
+// paste a sampler or reflection adapter again. Companion OuterLoopRevealProbe covers OLR-1..7.
 //
 // Use in GameScene Play Mode, settled Shop phase (T3 seed + T2 handler/snapshot evidence):
 //

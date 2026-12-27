@@ -318,7 +318,8 @@ namespace OneDeckPlayTools
 			bool labelsFit = true;
 			bool authoredSize = s.packs.Count == expectedCount && expectedCount > 0;
 			bool wrapped = s.packs.Count == expectedCount && expectedCount > 0;
-			OuterLoopRect firstFace = s.packs.Count > 0 ? s.packs[0].faceRect : null;
+			// Grid pitch and authored size use the face itself; peeking backs belong to faceRect only.
+			OuterLoopRect firstFace = s.packs.Count > 0 ? s.packs[0].authoredFaceRect : null;
 			if (firstFace == null || !firstFace.valid) wrapped = false;
 			for (int i = 0; i < s.packs.Count; i++)
 			{
@@ -329,17 +330,17 @@ namespace OneDeckPlayTools
 				if (p.buttonRect != null && p.buttonRect.Overlaps(upgrades, 0f)) noOverlap = false;
 				if (p.labelRect != null && p.labelRect.Overlaps(upgrades, 0f)) noOverlap = false;
 				if (p.labelRect == null || !p.labelRect.valid || p.buttonRect == null || !p.buttonRect.valid || !p.buttonRect.Contains(p.labelRect, 0.05f)) labelsFit = false;
-				if (p.faceRect == null || !p.faceRect.valid
-					|| Mathf.Abs(p.faceRect.Width - expectedFaceW) > 0.05f
-					|| Mathf.Abs(p.faceRect.Height - expectedFaceH) > 0.05f) authoredSize = false;
-				if (firstFace != null && firstFace.valid && p.faceRect != null && p.faceRect.valid)
+				if (p.authoredFaceRect == null || !p.authoredFaceRect.valid
+					|| Mathf.Abs(p.authoredFaceRect.Width - expectedFaceW) > 0.05f
+					|| Mathf.Abs(p.authoredFaceRect.Height - expectedFaceH) > 0.05f) authoredSize = false;
+				if (firstFace != null && firstFace.valid && p.authoredFaceRect != null && p.authoredFaceRect.valid)
 				{
 					int row = i / 3;
 					int col = i % 3;
 					float expectedX = firstFace.CenterX + col * pitchX;
 					float expectedY = firstFace.CenterY - row * pitchY;
-					if (Mathf.Abs(p.faceRect.CenterX - expectedX) > 0.06f
-						|| Mathf.Abs(p.faceRect.CenterY - expectedY) > 0.06f) wrapped = false;
+					if (Mathf.Abs(p.authoredFaceRect.CenterX - expectedX) > 0.06f
+						|| Mathf.Abs(p.authoredFaceRect.CenterY - expectedY) > 0.06f) wrapped = false;
 				}
 			}
 			bool panelsPinned = panel.valid && upgrades.valid && deck.valid
@@ -353,7 +354,8 @@ namespace OneDeckPlayTools
 			Check(authoredSize && wrapped, id + "d",
 				"authoredSize=" + authoredSize + " wrapped=" + wrapped + " expectedFace=" + expectedFaceW.ToString("0.###") + "x"
 				+ expectedFaceH.ToString("0.###") + " pitches=" + pitchX.ToString("0.##") + "," + pitchY.ToString("0.##")
-				+ " faces=" + string.Join(";", s.packs.ConvertAll(x => x.faceRect != null ? x.faceRect.ToString() : "null")));
+				+ " faces=" + string.Join(";", s.packs.ConvertAll(x => x.authoredFaceRect != null ? x.authoredFaceRect.ToString() : "null"))
+				+ " stacks=" + string.Join(";", s.packs.ConvertAll(x => x.faceRect != null ? x.faceRect.ToString() : "null")));
 			Check(panelsPinned, id + "e",
 				"pack=" + panel + " upgrades=" + upgrades + " deck=" + deck + " gap=" + (panel.yMin - deck.yMax).ToString("0.###")
 				+ " active(upgrades/deck)=" + s.upgradesPanelActive + "/" + s.deckPanelActive);
