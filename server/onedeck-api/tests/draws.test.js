@@ -265,6 +265,16 @@ test('precedence and coercion: won+drawKind is a draw; unknown kinds coerce to "
 	assert.strictEqual(unknownRow.draw_kind, '');
 	assert.strictEqual(unknownRow.won, 1, 'coerced to "" -> an ordinary combat, won kept');
 
+	const cascadeWork = await uploadRun('run-cascade-work', [combat({ won: true, drawKind: 'forced', forcedReason: 'cascadeWork' })]);
+	assert.strictEqual(cascadeWork.status, 201);
+	const cwRow = runCombatRow('run-cascade-work');
+	assert.strictEqual(cwRow.draw_kind, 'forced');
+	assert.strictEqual(cwRow.forced_reason, 'cascadeWork', 'cascadeWork cap reason is stored verbatim');
+
+	const cascadeUnknown = await uploadRun('run-cascade-unknown', [combat({ won: true, drawKind: 'forced', forcedReason: 'cascadeWrok' })]);
+	assert.strictEqual(cascadeUnknown.status, 201);
+	assert.strictEqual(runCombatRow('run-cascade-unknown').forced_reason, '', 'typo reason still coerced to empty string');
+
 	const forcedReasonOnWin = await uploadRun('run-reason-no-draw', [combat({ won: true, forcedReason: 'rounds' })]);
 	assert.strictEqual(forcedReasonOnWin.status, 201);
 	assert.strictEqual(runCombatRow('run-reason-no-draw').forced_reason, '',

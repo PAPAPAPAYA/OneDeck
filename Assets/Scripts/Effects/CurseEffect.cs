@@ -54,8 +54,11 @@ namespace DefaultNamespace.Effects
 			IntSO intSO = GetIntSOForOwner(ownerIntSO, enemyIntSO);
 			if (intSO == null) return;
 			int times = intSO.value;
-			for (int i = 0; i < times; i++)
+			var guard = CombatBudgetGuard.Me;
+			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(times) : times;
+			for (int i = 0; i < allowed; i++)
 			{
+				if (guard != null && guard.CascadeWorkTripped) break;
 				EnhanceCurse(1);
 			}
 		}
@@ -63,8 +66,11 @@ namespace DefaultNamespace.Effects
 		public virtual void EnhanceCurseTimes_BasedOnAttack()
 		{
 			int times = myCardScript != null ? myCardScript.GetAttack() : 0;
-			for (int i = 0; i < times; i++)
+			var guard = CombatBudgetGuard.Me;
+			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(times) : times;
+			for (int i = 0; i < allowed; i++)
 			{
+				if (guard != null && guard.CascadeWorkTripped) break;
 				EnhanceCurse(1);
 			}
 		}
@@ -97,8 +103,11 @@ namespace DefaultNamespace.Effects
 					times++;
 				}
 			}
-			for (int i = 0; i < times; i++)
+			var guard = CombatBudgetGuard.Me;
+			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(times) : times;
+			for (int i = 0; i < allowed; i++)
 			{
+				if (guard != null && guard.CascadeWorkTripped) break;
 				EnhanceCurse(1);
 			}
 		}
@@ -182,12 +191,14 @@ namespace DefaultNamespace.Effects
 			int amountToRemove = amount;
 			var affectedTargets = new List<CardScript>();
 			var removedAmounts = new List<int>();
+			var guard = CombatBudgetGuard.Me;
 			while (amountToRemove > 0)
 			{
+				if (guard != null && guard.CascadeWorkTripped) break;
 				bool removedAny = false;
 				foreach (var card in targetCards)
 				{
-					if (amountToRemove <= 0) break;
+					if (amountToRemove <= 0 || (guard != null && guard.CascadeWorkTripped)) break;
 
 					if (card.GetAttack() <= 0) continue;
 

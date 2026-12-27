@@ -252,33 +252,39 @@ public class EffectChainManager : MonoBehaviour
 	public void CloseOpenedChain()
 	{
 		int count = openedEffectRecorders.Count;
-		string closedChainInfo = "";
-		int skippedCount = 0;
-		foreach (var recorder in openedEffectRecorders)
+		if (count > 0 && !TestManager.TestRunSilence)
 		{
-			if (recorder == null)
+			const int MaxLoggedRequestsPerChain = 16;
+			int skippedCount = 0;
+			var closedChainInfo = new System.Text.StringBuilder();
+			foreach (var recorder in openedEffectRecorders)
 			{
-				skippedCount++;
-				continue;
+				if (recorder == null)
+				{
+					skippedCount++;
+					continue;
+				}
+				var rec = recorder.GetComponent<EffectRecorder>();
+				if (rec == null)
+				{
+					skippedCount++;
+					continue;
+				}
+				string cardName = rec.cardObject != null ? rec.cardObject.name : "null";
+				string effectName = rec.effectObject != null ? rec.effectObject.name : "null";
+				int reqTotal = rec.animationRequests.Count;
+				int reqToLog = Mathf.Min(reqTotal, MaxLoggedRequestsPerChain);
+				var reqSb = new System.Text.StringBuilder();
+				reqSb.Append("reqs=").Append(reqTotal);
+				for (int i = 0; i < reqToLog; i++)
+				{
+					reqSb.Append('[').Append(i).Append(']').Append(rec.animationRequests[i].type);
+				}
+				if (reqTotal > reqToLog) reqSb.Append("...(+").Append(reqTotal - reqToLog).Append(" more)");
+				closedChainInfo.Append("chain#").Append(rec.chainID).Append('[').Append(cardName).Append('/').Append(effectName).Append('/').Append(reqSb).Append("];");
 			}
-			var rec = recorder.GetComponent<EffectRecorder>();
-			if (rec == null)
-			{
-				skippedCount++;
-				continue;
-			}
-			// Guard against destroyed card/effect objects left in recorders.
-			string cardName = rec.cardObject != null ? rec.cardObject.name : "null";
-			string effectName = rec.effectObject != null ? rec.effectObject.name : "null";
-			string reqSummary = "reqs=" + rec.animationRequests.Count;
-			for (int i = 0; i < rec.animationRequests.Count; i++)
-			{
-				reqSummary += "[" + i + "]" + rec.animationRequests[i].type;
-			}
-			closedChainInfo += "chain#" + rec.chainID + "[" + cardName + "/" + effectName + "/" + reqSummary + "];";
-		}
-		if (count > 0)
 			TestManager.Log("[EffectChainManager] CloseOpenedChain closing " + count + " recorders (skipped " + skippedCount + " destroyed): " + closedChainInfo);
+		}
 
 		UtilityFuncManagerScript.CopyList(openedEffectRecorders, closedEffectRecorders, false);
 		openedEffectRecorders.Clear();
@@ -297,6 +303,7 @@ public class EffectChainManager : MonoBehaviour
 	/// </summary>
 	public void ResetGenerationGuards()
 	{
+		if (CombatBudgetGuard.Me != null) CombatBudgetGuard.Me.ResetCascadeWork();
 		if (generationGuardHistory.Count > 0 || chainDepth > 0)
 		{
 			TestManager.Log("[EffectChainManager] ResetGenerationGuards history=" + generationGuardHistory.Count + " chainDepth=" + chainDepth);

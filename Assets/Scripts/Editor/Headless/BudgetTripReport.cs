@@ -40,6 +40,8 @@ public class BudgetTripReport
 	public bool RoundForceClearUsed;
 	public bool BudgetCapConcluded;
 	public int PeakCascadeDepth;
+	public bool WorkExplosionTripped;
+	public int PeakCascadeWork;
 
 	public int Iterations;
 	public int TotalReveals;
@@ -111,6 +113,8 @@ public class BudgetTripReport
 			if (BudgetCapConcluded) sb.Append(" L0-CONCLUDED");
 			if (RoundForceClearUsed) sb.Append(" perRoundClear=yes");
 			if (PeakCascadeDepth > 0) sb.Append(" cascadePeak=").Append(PeakCascadeDepth);
+			if (WorkExplosionTripped) sb.Append(" WORK-EXPLOSION");
+			if (PeakCascadeWork > 0) sb.Append(" peakWork=").Append(PeakCascadeWork);
 			return sb.ToString();
 		}
 	}

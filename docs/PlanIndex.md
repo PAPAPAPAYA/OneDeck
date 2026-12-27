@@ -7,9 +7,9 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 
 | Status | Count |
 | --- | --- |
-| `proposed` | 3 |
+| `proposed` | 2 |
 | `in_progress` | 8 |
-| `implemented` | 138 |
+| `implemented` | 139 |
 | `archived` | 17 |
 | **Total** | **166** |
 
@@ -17,7 +17,6 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 
 | Date | Plan | Status | Remaining items / Note |
 | --- | --- | --- | --- |
-| 2026-12-27 | [plan-cascade-work-budget-cap-2026-12-27.md](../plans/plan-cascade-work-budget-cap-2026-12-27.md) | `proposed` | 本文件仅定义修复设计、测试与验证步骤，不含任何代码修改。实施须等用户对 §7 三项决策拍板，并明确下达「修改代码」。根因与零攻空挥改动无关（§1.6）。 |
 | 2026-12-19 | [plan-temp-sfx-sourcing-v6-2026-12-19.md](../plans/plan-temp-sfx-sourcing-v6-2026-12-19.md) | `proposed` | Not executed: header states clips were never auditioned by ear, and temporary cues shipped on 2026-12-26 as 46 procedurally generated WAVs instead of GDC cuts. GDC listening, segment selection and cutting remain open if real recordings are wanted. |
 | 2026-09-09 | [plan-ui-aspect-adaptation-2026-09-09.md](../plans/plan-ui-aspect-adaptation-2026-09-09.md) | `proposed` | P1 (CanvasScaler axis unification — GameScene still match=0), P2 (live-element re-anchoring), P3 (CameraAspectCompensator / orthoSize compensation — script does not exist) and P4 (section 4 regression) all unimplemented; awaiting user 修改代码. |
 | 2026-12-08 | [plan-sim4-engine-parity-backlog-2026-12-08.md](../plans/plan-sim4-engine-parity-backlog-2026-12-08.md) | `in_progress` | Step 6 (C5 + C1 + B6) NOT started: tools/outputs/sim4/archive does not exist; latest Notion snapshot is still notion_full_snapshot_2026-10-06.json (stale card names/descs/handler comments); 10-06 output files not git-mv archived; matches/pairs/regression/reports not re-exported; result_stats_demo_match.json and demo HTML not regenerated. |
@@ -33,7 +32,7 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 
 | Date | Plan | Status | Evidence | Note / Archived |
 | --- | --- | --- | --- | --- |
-| 2026-12-27 | [plan-cascade-work-budget-cap-2026-12-27.md](../plans/plan-cascade-work-budget-cap-2026-12-27.md) | `proposed` | 2026-12-27 Infinity Batch Scan dry-run 事故复盘（Editor PID 15100 在 DeckId=40 上主线程卡死 20+ 分钟、工作集 2.24 GB / 私有内存 5.58 GB，经用户拍板强杀）+ prefab YAML 绑定与引擎源码逐项核查 | 本文件仅定义修复设计、测试与验证步骤，不含任何代码修改。实施须等用户对 §7 三项决策拍板，并明确下达「修改代码」。根因与零攻空挥改动无关（§1.6）。 |
+| 2026-12-27 | [plan-cascade-work-budget-cap-2026-12-27.md](../plans/plan-cascade-work-budget-cap-2026-12-27.md) | `implemented` | 2026-12-27 用户 4 项拍板（m05064：① 授权「修改代码」完成 Steps 4–8 + 全量回归 + dry-run（绝不 `--post`）后 commit & push 到 main；② 阈值先遥测标定再定值；③ 路线 A 独立 `workExplosion` 双轨字段；④ 线上额外手工 flag `deck_id` 40–43）。安全红测 16 项中 5 项按预期失败（含 `deck 40` 真 prefab 在 120 翻开安全护栏下未提前熔断），实现后全绿；最终程序集 26 个 EditMode 测试类 **297/297 passed（0 failed，6.42s）**；Node `combos.test.js` **10/10**、`draws.test.js` **11/11** 全绿。阈值遥测 427 份牌组 / 1,708 局完成，919 局自然结束样本 `PeakCascadeWork` P50=2、P95=9、P99=22、P99.9=88、Max=88（全体未熔断行最大 896），按公式默认阈值维持 `10000`。非阻塞 `StartInteractiveScan` 对 `DeckId 40–43` 实跑 7.1s 完成：40 判 `infinite`（`workExplosionProven=true`、`unbounded=false`，最小核心 3 张 `BLACKSMITH_4.0 + CURSE_THIRST_SHAMAN_4.0 + HEXBLADE`），41–43 判 `clean`（默认两种子下 `peakWork` 仅 229/24/151）；`post_loop_reports.js` dry-run `postable=1`（仅 40），未发送任何 POST。线上 ECS（`i-uf66n1ofpudgn9b6rg7o`）已在先跑 `backup-db.js` 在线备份后对 `deck_id` 40–43 事务更新 `flag=1`（`changedRows=4`，配牌 SQL 复查 `stillServableAmong40to43=[]`，未重启服务，健康检查 `ok:true`）。 | 四层客户端/编辑器防御、路线 A 双轨字段、`forced_reason = "cascadeWork"` 白名单与手工 flag 40–43 均已落地。剩余线上生效动作按用户拍板边界未执行：① ECS 部署新版 `server.js` 并 `pm2 restart`（需用户另行明确确认；未部署前线上不会入库 `workExplosion` 组合，也不会存 `forced_reason='cascadeWork'`，但不影响平局本身与 `decks.flag` 手工拦截）；② 用 `--post` 实发上传 40 的最小爆炸证明以注册进 `combos`（依赖 ① 先完成）；③ 合入后全量 109 份卡组的完整 dry-run 批扫（本次已对核心受害候选 40–43 实测通过，完整批扫可在干净单会话工作区用非阻塞小切片跑）。 |
 | 2026-12-26 | [plan-pause-volume-mute-2026-12-26.md](../plans/plan-pause-volume-mute-2026-12-26.md) | `implemented` | Sfx.cs + Sfx.Settings.cs (partial facade), PauseMenu.cs volume slider + mute pill; PauseMenuTests 17/17 (4 new volume/mute tests); 69/69 focused EditMode tests passed across PauseMenu, GamePause, PauseGate, Compendium, and Sfx suites (2026-12-26) | - |
 | 2026-12-22 | [plan-ftue-unlock-pacing-2026-12-22.md](../plans/plan-ftue-unlock-pacing-2026-12-22.md) | `implemented` | 647bb39f, f627a614 (FTUE unlock pacing; Play walkthrough 43/43 checks) | - |
 | 2026-12-22 | [plan-meta-card-physical-face-2026-12-22.md](../plans/plan-meta-card-physical-face-2026-12-22.md) | `implemented` | 3c7c84b7 (physical meta card face via MetaCardFaceView and PhysicalCardParent slots) | Play Mode not run for that slice. |

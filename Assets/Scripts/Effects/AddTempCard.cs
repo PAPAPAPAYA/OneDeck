@@ -27,8 +27,11 @@ namespace DefaultNamespace.Effects
 		public void AddCardToMe_BasedOnAttack(GameObject cardToAdd)
 		{
 			int count = myCardScript != null ? myCardScript.GetAttack() : 0;
-			for (int i = 0; i < count; i++)
+			var guard = CombatBudgetGuard.Me;
+			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(count) : count;
+			for (int i = 0; i < allowed; i++)
 			{
+				if (guard != null && guard.CascadeWorkTripped) break;
 				GameObject newCard = CombatFuncs.me.AddCard_TargetSpecific(cardToAdd, myCardScript.myStatusRef, myCardScript);
 				CapturePopUpSlotInForNewCard(newCard);
 			}
@@ -71,13 +74,13 @@ namespace DefaultNamespace.Effects
 			int deckIndex = CombatManager.Me != null ? CombatManager.Me.combinedDeckZone.IndexOf(newCard) : -1;
 			if (deckIndex < 0) deckIndex = 0;
 
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.MoveToPopUpPosition,
 				targetCard = newCard,
 				targetIndex = deckIndex
 			});
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.SlotIn,
 				targetCard = newCard

@@ -354,7 +354,7 @@ public class StageEffect : EffectScript
 		TestManager.Log("[StageEffect] Capture request to recorder=" + recorderInfo + " " + reqInfo);
 		if (recorder != null)
 		{
-			recorder.animationRequests.Add(new AnimationRequest {
+			recorder.TryAddAnimationRequest(new AnimationRequest {
 				type = AnimationRequestType.MoveToTopPopUpBatch,
 				targetCards = stagedCards,
 				targetIndices = stagedTargetIndices,

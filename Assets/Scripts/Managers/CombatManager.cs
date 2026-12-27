@@ -481,13 +481,13 @@ public class CombatManager : MonoBehaviour
 		int deckIndex = combinedDeckZone.IndexOf(card);
 		if (deckIndex < 0) deckIndex = 0;
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.MoveToPopUpPosition,
 			targetCard = card,
 			targetIndex = deckIndex
 		});
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotIn,
 			targetCard = card

@@ -19,9 +19,9 @@ Single-file server (`server.js`), same deployment model as pkidle.
 | POST | `/api/decks` | upload ghost deck snapshot; a deck whose content fingerprint is already flagged lands flagged |
 | GET | `/api/decks/opponents?playerId&gameVersion&maxSession&perSession[&includeSelf=1]` | batch opponent decks; flagged decks are never returned, decks CONTAINING an active combo are withheld too (multiset containment), `flaggedDeckIds` lists the flagged ids inside the requested range and `blockedCombos` carries the active combo card sets, both so the client can drop cached copies; `includeSelf=1` (client test toggle) drops the self-exclusion so the requester's own decks can come back |
 | POST | `/api/matches/report` | battle result, idempotent by `reportId`; optional `drawKind` (`natural` = both HP <= 0, `forced` = an L0 budget-cap conclusion) + `ownerHp`/`enemyHp`. `drawKind` outranks `won`; a draw increments the ghost's `defense_draws_natural`/`defense_draws_forced` instead of `defense_wins`/`defense_losses` (D2 ruling 2026-11-26); unknown kinds coerce to `''` (never a 400 — the client outbox drops the whole run on 4xx); `gameVersion` must equal the opponent deck's `game_version` (mismatch -> `400 game_version_mismatch` so stale cached ghosts cannot pollute this version's MMR or the ghost's defense stats; omitted `gameVersion` falls back to `deck.game_version`) |
-| POST | `/api/loop-reports` | infinity-loop evidence against a ghost deck: `{playerId, gameVersion, opponentDeckId, verdict, seed, signals, payload}`. Verdict `EnemyDeck` (= a headless re-run proved the ghost loops by itself) flags the deck's CONTENT fingerprint and — when the payload carries a proven minimum (`unbounded`, `oneMinimal`, not `truncated`/`multiSeedStable: false`) — registers the minimized card set in the combo library (response: `comboKey`, `comboStatus`). `unbounded` is criterion v2 (plan §26, 2026-09-20): a periodic arrangement run the round boundary did not reset; payloads without it (older clients) are refused so a gate-bounded repetition can never register. Every other verdict is stored as evidence and changes no state. Idempotent per `(deck, fingerprint, seed, verdict, reporter)` |
+| POST | `/api/loop-reports` | infinity-loop evidence against a ghost deck: `{playerId, gameVersion, opponentDeckId, verdict, seed, signals, payload}`. Verdict `EnemyDeck` (= a headless re-run proved the ghost loops by itself) flags the deck's CONTENT fingerprint and — when the payload carries a proven minimum (`oneMinimal`, not `truncated`/`multiSeedStable: false`, AND either `unbounded` or `workExplosion` true) — registers the minimized card set in the combo library (response: `comboKey`, `comboStatus`). `unbounded` is criterion v2 (plan §26, 2026-09-20): a periodic arrangement run the round boundary did not reset; `workExplosion` is a proven single-reveal cascade-work explosion (plan `plan-cascade-work-budget-cap-2026-12-27.md`, minimized with `WorkExplosionTripped` as predicate and verified on every `reproSeed`). Payloads with neither `unbounded` nor `workExplosion` (older clients) are refused so a gate-bounded repetition can never register. Every other verdict is stored as evidence and changes no state. Idempotent per `(deck, fingerprint, seed, verdict, reporter)` |
 | POST | `/api/stats/snapshot` | lifetime cumulative shop/winrate stats (upsert, retry-safe) |
-| POST | `/api/runs` | one full run record with shop visits + combats, idempotent by `runId`; zero-combat runs are skipped (responds ok, stores nothing). Each combat carries optional `drawKind`/`forcedReason` (`rounds` / `totalReveals`), `ownerHp`/`enemyHp`, `reveals` and the full-int32 `combatSeed` (`Rng.StableHash` is signed) |
+| POST | `/api/runs` | one full run record with shop visits + combats, idempotent by `runId`; zero-combat runs are skipped (responds ok, stores nothing). Each combat carries optional `drawKind`/`forcedReason` (`rounds` / `totalReveals` / `cascadeWork`), `ownerHp`/`enemyHp`, `reveals` and the full-int32 `combatSeed` (`Rng.StableHash` is signed) |
 | POST | `/api/cards/catalog` | card metadata per game version (upsert) |
 | GET | `/api/meta/state?playerId&gameVersion` | outer-loop state: `xp`, `picksGranted`, `legacyMigrated`, `concludedRuns` (G high-water), `meta` tiers, the unlocked card ids (`unlocks`) and the fixed unlock catalog keys (`fixedUnlocks`, plan 2026-12-21). The first read also runs the one-time legacy migration (an account with an uploaded run/deck gets its version catalog unlocked) |
 | POST | `/api/meta/commit` | one run-end settlement (`openId`, `xp`, `picksGranted`, `concludedRuns`, `unlocks`, `fixedUnlocks`, `meta`) - idempotent by `(playerId, openId)` and merged monotonically (xp / picks / tiers / concludedRuns never regress; unlocks / fixedUnlocks union). Unknown card ids come back in `ignored`, never a 400; fixed unlock keys are only length/format-bounded (the client filters its own catalog) |
@@ -39,8 +39,8 @@ A deck that loops forever by itself must never be served, at two granularities:
   because every snapshot upload inserts a new row and a row-level flag would be evaded by the next
   upload. One confirmed report flags; `loop_reports` keeps the reporter and the payload for the
   audit trail.
-- **Combo library (P4).** A report whose evidence carries a PROVEN minimum (unbounded, 1-minimal,
-  multi-seed stable, untruncated) also registers that card set, and from then on any deck CONTAINING
+- **Combo library (P4).** A report whose evidence carries a PROVEN minimum (unbounded or
+  workExplosion, 1-minimal, multi-seed stable, untruncated) also registers that card set, and from then on any deck CONTAINING
   the set is withheld — an offender cannot dodge the gate by padding their deck. Admin can retire a
   combo after the cards are patched, or reactivate it.
 - **"Unbounded" is criterion v2 (§26, 2026-09-20).** The verdict must come from a PERIODIC
@@ -57,9 +57,16 @@ predate the column), so no manual migration step.
 
 Draws are recorded per kind and shown as draws (never as losses):
 
+- **"Work-explosion" is single-cascade budget proof (plan-cascade-work-budget-cap-2026-12-27).** A deck that
+  does not form an in-round periodic cycle can still explode inside ONE reveal (for example a
+  HEXBLADE + curse-enhancement feedback loop). The client fuse trips `CombatBudgetGuard` CascadeWork,
+  ddmin minimizes under `WorkExplosionTripped`, and only 1-minimal, untruncated, multi-seed stable sets
+  are reported with `workExplosion: true` (`unbounded` stays false). Requires `server.js` deployed with
+  this gate before `/api/loop-reports` ingests `workExplosion`-only payloads.
+
 - `run_combats.draw_kind` (`natural` / `forced`) is the draw marker everywhere — the predicate is
   `draw_kind <> ''` and `drawKind` outranks `won` (a payload with both stores `won = 0`).
-  `forced_reason` (`rounds` / `totalReveals`) is written only for forced draws; `owner_hp` /
+  `forced_reason` (`rounds` / `totalReveals` / `cascadeWork`) is written only for forced draws; `owner_hp` /
   `enemy_hp` / `reveals` / `combat_seed` are display and audit data, never the authority.
 - `match_reports.draw_kind` likewise; a draw increments the ghost deck's per-kind
   `defense_draws_natural` / `defense_draws_forced` and leaves `defense_wins` / `defense_losses`

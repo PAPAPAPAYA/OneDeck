@@ -240,6 +240,60 @@ test('only a proven minimum enters the library', async () =>
 		'without a proven minimum a merely containing deck is still served (that is P4 territory only)');
 });
 
+test('a proven cascade work-explosion minimum is ingested via workExplosion and withholds containing decks', async () =>
+{
+	const combo = cards('workexp', ['A', 'B']);
+	const looping = await uploadDeck(players.owner1, cards('workexp', ['A', 'B', 'C']));
+	const padded = await uploadDeck(players.owner2, cards('workexp', ['A', 'B', 'X', 'Y']));
+	const unrelated = await uploadDeck(players.owner1, cards('workexp', ['A', 'X', 'Y']));
+
+	const payload = provenPayload(combo, {
+		unbounded: false,
+		workExplosion: true,
+		cycles: 0,
+		period: 0,
+		roundStarved: false,
+		tripSignal: 'cascade-work-budget peakWork=10000 reveals=230 seeds=4242,7',
+		reproSeeds: [4242, 7],
+	});
+
+	const response = await report(players.victim1, looping, payload);
+	assert.strictEqual(response.status, 201, JSON.stringify(response.body));
+	assert.strictEqual(response.body.flagged, true);
+	assert.notStrictEqual(response.body.comboKey, '', 'a proven work-explosion minimum must register');
+	assert.strictEqual(response.body.comboStatus, 'active');
+
+	assert.strictEqual(await neverServed(players.victim1, looping), true, 'reported deck withheld');
+	assert.strictEqual(await neverServed(players.victim1, padded), true, 'containing deck withheld');
+	assert.ok(await everServed(players.victim1, unrelated), 'unrelated deck still served');
+});
+
+test('workExplosion payloads must still pass every minimum proof gate', async () =>
+{
+	const combo = cards('workgate', ['A', 'B']);
+	const looping = await uploadDeck(players.owner1, cards('workgate', ['A', 'B', 'C']));
+	const padded = await uploadDeck(players.owner2, cards('workgate', ['A', 'B', 'X', 'Y']));
+
+	const base = { unbounded: false, workExplosion: true };
+	const cases = [
+		{ name: 'workExplosion + not 1-minimal', payload: provenPayload(combo, Object.assign({}, base, { oneMinimal: false })) },
+		{ name: 'workExplosion + truncated', payload: provenPayload(combo, Object.assign({}, base, { truncated: true })) },
+		{ name: 'workExplosion + not multi-seed stable', payload: provenPayload(combo, Object.assign({}, base, { multiSeedStable: false })) },
+		{ name: 'workExplosion false and unbounded false', payload: provenPayload(combo, { unbounded: false, workExplosion: false }) },
+		{ name: 'workExplosion string truthy is refused', payload: provenPayload(combo, { unbounded: false, workExplosion: 'true' }) },
+	];
+
+	for (const entry of cases)
+	{
+		const response = await report(players.victim1, looping, entry.payload, 'EnemyDeck', 2000 + cases.indexOf(entry));
+		assert.strictEqual(response.status, 201, entry.name + ': stored as evidence');
+		assert.strictEqual(response.body.comboKey, '', entry.name + ' must not enter the combo library');
+	}
+
+	assert.strictEqual(await neverServed(players.victim1, looping), true, 'the reported deck itself is still flagged');
+	assert.ok(await everServed(players.victim1, padded), 'without a proven minimum P4 containment is withheld');
+});
+
 test('containment is multiset: a combo needing two copies is not satisfied by one', async () =>
 {
 	const pair = cards('multi', ['A', 'A', 'B']);

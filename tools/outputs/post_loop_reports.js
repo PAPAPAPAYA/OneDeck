@@ -61,9 +61,11 @@ function loadReport(file)
  * Entries worth posting. The bar is the SAME ingest gate the server applies to a combo
  * (unbounded + oneMinimal + untruncated + multi-seed stable, §4/§21/§26): a deck that only loops
  * on one observed seed is not yet a proven loop, and posting it would flag a real player's deck
- * on weak evidence. `unbounded` is criterion v2 (2026-09-20): the scan verdict must come from a
- * periodic run the round boundary did not reset — a gate-bounded repetition (2 same-type cards
- * reviving each other, 4 cycles) must never be posted.
+ * on weak evidence. A postable deck must come from a proven hazard source: either `unbounded`
+ * (criterion v2, 2026-09-20: a periodic run the round boundary did not reset — a gate-bounded
+ * repetition of 4 cycles must never be posted) or `workExplosionProven` (single-reveal cascade
+ * work budget exploded, with a proven 1-minimal multi-seed stable minimum; see
+ * plan-cascade-work-budget-cap-2026-12-27 route A).
  * --include-unproven lifts that bar deliberately, for a case an operator has judged by hand.
  */
 function postable(report, includeUnproven)
@@ -73,9 +75,9 @@ function postable(report, includeUnproven)
 		if (!deck || deck.status !== 'infinite') return false;
 		if (!(Number(deck.deckId) > 0)) return false;
 		if (typeof deck.reportJson !== 'string' || deck.reportJson.length === 0) return false;
-		// Criterion v2 is NOT a strength bar an operator may lift: --include-unproven relaxes
-		// "how much evidence", never "was it a loop at all".
-		if (deck.unbounded !== true) return false;
+		// The hazard-source bar is NOT something an operator lifts with --include-unproven:
+		// either criterion v2 (unbounded) or a proven cascade-work explosion (workExplosionProven).
+		if (deck.unbounded !== true && deck.workExplosionProven !== true) return false;
 		if (includeUnproven) return true;
 		return deck.oneMinimal === true && deck.truncated !== true && deck.multiSeedStable !== false;
 	});
@@ -151,20 +153,20 @@ async function main()
 	const counts = describe(report);
 	console.log('[post_loop_reports] entries: '
 		+ [...counts.entries()].map(([k, v]) => k + '=' + v).join(' '));
-	console.log('[post_loop_reports] postable (infinite, unbounded, proven minimum, with a server deck row): '
+	console.log('[post_loop_reports] postable (infinite, unbounded or work-explosion proven, proven minimum, with a server deck row): '
 		+ targets.length + (args.includeUnproven ? '  [--include-unproven: strength bar lifted]' : ''));
 
 	for (const deck of targets)
 	{
 		let cards = deck.cards || [];
 		console.log('  - deck ' + deck.deckId + '  ' + cards.join(',')
-			+ '  (unbounded=' + deck.unbounded + ' cycles=' + deck.cycles + ' starved=' + deck.roundStarved
+			+ '  (unbounded=' + deck.unbounded + ' workExplosionProven=' + deck.workExplosionProven + ' cycles=' + deck.cycles + ' starved=' + deck.roundStarved
 			+ ' 1-minimal=' + deck.oneMinimal + ' truncated=' + deck.truncated + ' multiSeed=' + deck.multiSeedStable + ')');
 	}
 
 	if (skipped.length > 0)
 	{
-		console.log('[post_loop_reports] WITHHELD (infinite but not postable — not unbounded (criterion v2, plan §26), or not a proven minimum: one observed seed is not enough, §4):');
+		console.log('[post_loop_reports] WITHHELD (infinite but not postable — neither unbounded nor work-explosion proven, or not a proven minimum: one observed seed is not enough, §4):');
 		for (const deck of skipped)
 		{
 			console.log('  x deck ' + (deck.deckId || '-') + '  ' + (deck.source || '')

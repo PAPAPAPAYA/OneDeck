@@ -73,8 +73,12 @@ namespace DefaultNamespace.Effects
 			if (cardsToGiveTag.Count <= 0) return;
 			if (spreadEvenly) amount = Mathf.Clamp(amount, 0, cardsToGiveTag.Count);
 
+			var guard = CombatBudgetGuard.Me;
+			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(amount) : amount;
+			if (allowed <= 0 || (guard != null && guard.CascadeWorkTripped)) return;
+
 			var targetCards = new List<CardScript>();
-			for (var i = 0; i < amount; i++)
+			for (var i = 0; i < allowed; i++)
 			{
 				CardScript targetCardScript = spreadEvenly
 					? cardsToGiveTag[i].GetComponent<CardScript>()
@@ -211,14 +215,19 @@ namespace DefaultNamespace.Effects
 			if (intSO.value <= 0) return;
 
 			var targetCards = new List<CardScript>();
+			var guard = CombatBudgetGuard.Me;
+			int times = intSO.value;
+			int allowed = guard != null ? guard.ConsumeCascadeWorkUpTo(times) : times;
+			if (allowed <= 0 || (guard != null && guard.CascadeWorkTripped)) return;
 
-			for (int i = 0; i < intSO.value; i++)
+			for (int i = 0; i < allowed; i++)
 			{
+				if (guard != null && guard.CascadeWorkTripped) break;
 				var friendlyCards = CollectFriendlyCards(filterCanReceive: true, includeSelf: includeSelf);
 				// Same creature-only enhance pool as GiveAttackToXFriendly (RIFT_REAPER friendly creatures).
 				friendlyCards.RemoveAll(c => c == null || !c.IsCreature);
-			// Masked cards never receive attack growth — exclude them from the grant pool.
-			friendlyCards.RemoveAll(c => c.IgnoresAttackBuffs);
+				// Masked cards never receive attack growth — exclude them from the grant pool.
+				friendlyCards.RemoveAll(c => c.IgnoresAttackBuffs);
 				if (friendlyCards.Count <= 0) break;
 
 				int randomIndex = Rng.Next(RngChannel.Target, friendlyCards.Count);
@@ -233,11 +242,13 @@ namespace DefaultNamespace.Effects
 
 			var uniqueTargets = new List<CardScript>();
 			var projectileCountsPerTarget = new List<int>();
+			var indexByTarget = new Dictionary<CardScript, int>();
 			foreach (var card in targetCards)
 			{
-				int existingIndex = uniqueTargets.IndexOf(card);
-				if (existingIndex < 0)
+				int existingIndex;
+				if (!indexByTarget.TryGetValue(card, out existingIndex))
 				{
+					indexByTarget[card] = uniqueTargets.Count;
 					uniqueTargets.Add(card);
 					projectileCountsPerTarget.Add(1);
 				}

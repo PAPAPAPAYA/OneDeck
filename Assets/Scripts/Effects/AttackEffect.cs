@@ -52,9 +52,16 @@ public class AttackEffect : HPAlterEffect
 		if (myCardScript == null || times <= 0) return;
 		bool forceDrySwing = ConsumeForcedDrySwing();
 		if (forceDrySwing) times = 1;
+		var guard = CombatBudgetGuard.Me;
+		if (guard != null)
+		{
+			times = guard.ConsumeCascadeWorkUpTo(times);
+			if (times <= 0) return;
+		}
 		var chainManager = EffectChainManager.Me;
 		for (int i = 0; i < times; i++)
 		{
+			if (guard != null && guard.CascadeWorkTripped) break;
 			bool scopeActive = chainManager != null;
 			if (scopeActive)
 			{
@@ -114,9 +121,16 @@ public class AttackEffect : HPAlterEffect
 		if (myCardScript == null || times <= 0) return;
 		bool forceDrySwing = ConsumeForcedDrySwing();
 		if (forceDrySwing) times = 1;
+		var guard = CombatBudgetGuard.Me;
+		if (guard != null)
+		{
+			times = guard.ConsumeCascadeWorkUpTo(times);
+			if (times <= 0) return;
+		}
 		var chainManager = EffectChainManager.Me;
 		for (int i = 0; i < times; i++)
 		{
+			if (guard != null && guard.CascadeWorkTripped) break;
 			bool scopeActive = chainManager != null;
 			if (scopeActive)
 			{
@@ -195,7 +209,7 @@ public class AttackEffect : HPAlterEffect
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder != null)
 		{
-			recorder.animationRequests.Add(new AnimationRequest {
+			recorder.TryAddAnimationRequest(new AnimationRequest {
 				type = AnimationRequestType.Attack,
 				attackerCard = myCard,
 				isAttackingEnemy = isAttackingEnemy,

@@ -388,7 +388,7 @@ public class BuryEffect : EffectScript
 		TestManager.Log("[BuryEffect] Capture request to recorder=" + recorderInfo + " " + reqInfo);
 		if (recorder != null)
 		{
-			recorder.animationRequests.Add(new AnimationRequest {
+			recorder.TryAddAnimationRequest(new AnimationRequest {
 				type = AnimationRequestType.PopUpBatch,
 				targetCards = new List<GameObject>(buriedCards)
 			});
@@ -405,7 +405,7 @@ public class BuryEffect : EffectScript
 			}
 			if (nonBounceCards.Count > 0)
 			{
-				recorder.animationRequests.Add(new AnimationRequest {
+				recorder.TryAddAnimationRequest(new AnimationRequest {
 					type = AnimationRequestType.MoveToBottomBatch,
 					targetCards = nonBounceCards,
 					targetIndices = nonBounceIndices,
@@ -426,7 +426,7 @@ public class BuryEffect : EffectScript
 					duration = CombatUXManager.me != null ? CombatUXManager.me.deckMoveArcDuration : 0.5f,
 					useArc = true
 				};
-				recorder.animationRequests.Add(bounceRequest);
+				recorder.TryAddAnimationRequest(bounceRequest);
 				bounceRequests.Add(bounceRequest);
 			}
 		}

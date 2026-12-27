@@ -215,4 +215,39 @@ public class ForcedConclusionSettleTests
 			"the cleared latch must not force-conclude the next combat");
 		Assert.IsFalse(rig.Guard.ConclusionTripped);
 	}
+
+	[Test]
+	public void CascadeWorkTrip_SettlesAsForcedDrawWithoutClick_WithoutHpLoss()
+	{
+		BuildCombat();
+		var cm = rig.CombatManager;
+		rig.Guard.maxRounds = 0;
+		rig.Guard.maxTotalReveals = 0;
+
+		int ownerHpBefore = rig.OwnerStatus.hp;
+		int enemyHpBefore = rig.EnemyStatus.hp;
+
+		rig.Guard.maxCascadeWorkUnitsPerCascade = 10;
+		int allowed = rig.Guard.ConsumeCascadeWorkUpTo(11);
+
+		Assert.AreEqual(0, allowed);
+		Assert.IsTrue(rig.Guard.CascadeWorkTripped);
+		Assert.IsTrue(rig.Guard.ConclusionTripped, "cascade work budget must latch ConclusionTripped");
+		Assert.AreEqual(BudgetCapKind.CascadeWork, rig.Guard.Conclusion.kind);
+		Assert.AreEqual("cascadeWork", rig.Guard.Conclusion.ForcedReason);
+		Assert.IsFalse(cm.combatFinished.value, "latch-only: settle waits for animations to finish");
+
+		cm.isPlayingEffectAnimations = false;
+		PumpRevealCards(cm);
+
+		Assert.IsTrue(cm.combatFinished.value, "settles on the next RevealCards tick without player input");
+		BudgetCapConclusion conclusion;
+		Assert.IsTrue(cm.TryGetForcedConclusion(out conclusion));
+		Assert.AreEqual(BudgetCapKind.CascadeWork, conclusion.kind);
+		Assert.AreEqual("cascadeWork", conclusion.ForcedReason);
+		Assert.AreEqual(ownerHpBefore, rig.OwnerStatus.hp, "player HP must not change on CascadeWork forced draw");
+		Assert.AreEqual(enemyHpBefore, rig.EnemyStatus.hp, "enemy HP must not change on CascadeWork forced draw");
+		Assert.AreEqual(CombatOutcome.DrawForced,
+			CombatOutcomeResolver.Resolve(rig.OwnerStatus.hp, rig.EnemyStatus.hp, conclusion.kind != BudgetCapKind.None));
+	}
 }

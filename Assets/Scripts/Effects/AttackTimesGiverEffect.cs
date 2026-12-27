@@ -163,7 +163,7 @@ namespace DefaultNamespace.Effects
 			var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
 			var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 			if (recorder == null) return;
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.AttackChange,
 				targetCard = target.gameObject,

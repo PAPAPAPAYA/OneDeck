@@ -35,7 +35,7 @@ namespace DefaultNamespace.Effects
 			}
 			if (recorder != null)
 			{
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.PopUp,
 					targetCard = myCardScript.gameObject
@@ -45,7 +45,7 @@ namespace DefaultNamespace.Effects
 					? CombatUXManager.me.statusEffectConsumePos.position
 					: myCardScript.transform.position;
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.StatusEffectProjectile,
 					attackerCard = myCard,
@@ -54,7 +54,7 @@ namespace DefaultNamespace.Effects
 					projectileCount = amountRemoved
 				});
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.StatusEffectChange,
 					targetCard = myCardScript.gameObject,
@@ -65,7 +65,7 @@ namespace DefaultNamespace.Effects
 					applyDisplayDeltaOnProjectileSpawn = true
 				});
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.SlotIn,
 					targetCard = myCardScript.gameObject
@@ -164,7 +164,7 @@ namespace DefaultNamespace.Effects
 
 			if (recorder != null)
 			{
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.PopUp,
 					targetCard = myCardScript.gameObject
@@ -174,7 +174,7 @@ namespace DefaultNamespace.Effects
 					? CombatUXManager.me.statusEffectConsumePos.position
 					: myCardScript.transform.position;
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.StatusEffectProjectile,
 					attackerCard = myCard,
@@ -183,7 +183,7 @@ namespace DefaultNamespace.Effects
 					projectileCount = amount
 				});
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.AttackChange,
 					targetCard = myCardScript.gameObject,
@@ -191,7 +191,7 @@ namespace DefaultNamespace.Effects
 					applyDisplayDeltaOnProjectileSpawn = true
 				});
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.SlotIn,
 					targetCard = myCardScript.gameObject

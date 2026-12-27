@@ -167,7 +167,7 @@ public class HPAlterEffect : EffectScript
 				+ " card=" + myCardScript.GetDisplayName() + " side="
 				+ (targetStatus == combatManager.ownerPlayerStatusRef ? "player" : "enemy")
 				+ " actualHpLoss=" + actualHpLoss + " totalDmg=" + totalDmg);
-			recorder.animationRequests.Add(new AnimationRequest {
+			recorder.TryAddAnimationRequest(new AnimationRequest {
 				type = AnimationRequestType.Attack,
 				attackerCard = myCard,
 				isAttackingEnemy = isAttackingEnemy,
@@ -426,7 +426,7 @@ public class HPAlterEffect : EffectScript
 				+ " card=" + myCardScript.GetDisplayName() + " side="
 				+ (targetStatus == combatManager.ownerPlayerStatusRef ? "player" : "enemy")
 				+ " actualHpLoss=" + actualHpLoss + " totalDmg=" + totalDmg);
-			recorder.animationRequests.Add(new AnimationRequest {
+			recorder.TryAddAnimationRequest(new AnimationRequest {
 				type = AnimationRequestType.Attack,
 				attackerCard = myCard,
 				isAttackingEnemy = isAttackingEnemy,

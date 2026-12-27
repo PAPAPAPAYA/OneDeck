@@ -87,10 +87,12 @@ public static class ComboMinimizer
 	/// <param name="shouldStop">Optional cooperative cancellation predicate checked before every sim run.</param>
 	public static MinimizeResult Minimize(DeckSO deck, IList<int> seeds, int dummySize, int dummyHp,
 		RunBudgetSim.Options options = null, int maxRuns = DefaultMaxRuns,
-		double maxSeconds = 0, System.Func<bool> shouldStop = null)
+		double maxSeconds = 0, System.Func<bool> shouldStop = null,
+		System.Func<BudgetTripReport, bool> loopPredicate = null)
 	{
 		var result = new MinimizeResult();
 		if (deck == null || deck.deck == null) return result;
+		var pred = loopPredicate ?? (r => r.SuspectedInfinite);
 
 		var all = new List<GameObject>(deck.deck);
 		if (seeds == null || seeds.Count == 0)
@@ -112,7 +114,7 @@ public static class ComboMinimizer
 			StartTimestamp = startTimestamp,
 		};
 
-		bool initialLoops = LoopsOnAllSeeds(all, seeds, dummySize, dummyHp, options, ref runs, tracker, ref halted, ref haltReason);
+		bool initialLoops = LoopsOnAllSeeds(all, seeds, dummySize, dummyHp, options, ref runs, tracker, ref halted, ref haltReason, pred);
 		if (halted)
 		{
 			result.Cards = all;
@@ -144,7 +146,7 @@ public static class ComboMinimizer
 			{
 				if (complement.Count == 0) continue;
 				bool complementLoops = LoopsOnAllSeeds(complement, seeds, dummySize, dummyHp, options,
-					ref runs, tracker, ref halted, ref haltReason);
+					ref runs, tracker, ref halted, ref haltReason, pred);
 				if (halted) { truncated = true; break; }
 				if (complementLoops)
 				{
@@ -185,7 +187,7 @@ public static class ComboMinimizer
 			{
 				result.StrippedCards = stripped;
 				bool remainderLoops = LoopsOnAllSeeds(remainder, seeds, dummySize, dummyHp, options,
-					ref runs, tracker, ref halted, ref haltReason);
+					ref runs, tracker, ref halted, ref haltReason, pred);
 				if (halted)
 				{
 					// Budget ran out mid-verification: keep the fuller set and never adopt an
@@ -229,7 +231,7 @@ public static class ComboMinimizer
 					break;
 				}
 				if (probe.Count == 0) continue;
-				if (LoopsOnAllSeeds(probe, seeds, dummySize, dummyHp, options, ref runs, tracker, ref halted, ref haltReason))
+				if (LoopsOnAllSeeds(probe, seeds, dummySize, dummyHp, options, ref runs, tracker, ref halted, ref haltReason, pred))
 				{
 					result.IsOneMinimal = false;
 					break;
@@ -271,7 +273,8 @@ public static class ComboMinimizer
 
 	private static bool LoopsOnAllSeeds(List<GameObject> cards, IList<int> seeds,
 		int dummySize, int dummyHp, RunBudgetSim.Options options,
-		ref int runs, BudgetTracker tracker, ref bool halted, ref string haltReason)
+		ref int runs, BudgetTracker tracker, ref bool halted, ref string haltReason,
+		System.Func<BudgetTripReport, bool> pred)
 	{
 		if (cards == null || cards.Count == 0) return false;
 
@@ -296,7 +299,7 @@ public static class ComboMinimizer
 					temp.deck = new List<GameObject>(cards);
 				}
 				runs++;
-				if (!RunBudgetSim.RunVsDummy(temp, dummySize, dummyHp, seed, options).SuspectedInfinite)
+				if (!pred(RunBudgetSim.RunVsDummy(temp, dummySize, dummyHp, seed, options)))
 				{
 					return false;
 				}

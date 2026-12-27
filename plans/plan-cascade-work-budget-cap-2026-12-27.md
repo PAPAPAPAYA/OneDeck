@@ -1,8 +1,8 @@
 # 单容器防爆预算（单次揭示级联工作量预算）修复方案
 
-> Status: proposed
-> Evidence: 2026-12-27 Infinity Batch Scan dry-run 事故复盘（Editor PID 15100 在 DeckId=40 上主线程卡死 20+ 分钟、工作集 2.24 GB / 私有内存 5.58 GB，经用户拍板强杀）+ prefab YAML 绑定与引擎源码逐项核查
-> Note: 本文件仅定义修复设计、测试与验证步骤，不含任何代码修改。实施须等用户对 §7 三项决策拍板，并明确下达「修改代码」。根因与零攻空挥改动无关（§1.6）。
+> Status: implemented
+> Evidence: 2026-12-27 用户 4 项拍板（m05064：① 授权「修改代码」完成 Steps 4–8 + 全量回归 + dry-run（绝不 `--post`）后 commit & push 到 main；② 阈值先遥测标定再定值；③ 路线 A 独立 `workExplosion` 双轨字段；④ 线上额外手工 flag `deck_id` 40–43）。安全红测 16 项中 5 项按预期失败（含 `deck 40` 真 prefab 在 120 翻开安全护栏下未提前熔断），实现后全绿；最终程序集 26 个 EditMode 测试类 **297/297 passed（0 failed，6.42s）**；Node `combos.test.js` **10/10**、`draws.test.js` **11/11** 全绿。阈值遥测 427 份牌组 / 1,708 局完成，919 局自然结束样本 `PeakCascadeWork` P50=2、P95=9、P99=22、P99.9=88、Max=88（全体未熔断行最大 896），按公式默认阈值维持 `10000`。非阻塞 `StartInteractiveScan` 对 `DeckId 40–43` 实跑 7.1s 完成：40 判 `infinite`（`workExplosionProven=true`、`unbounded=false`，最小核心 3 张 `BLACKSMITH_4.0 + CURSE_THIRST_SHAMAN_4.0 + HEXBLADE`），41–43 判 `clean`（默认两种子下 `peakWork` 仅 229/24/151）；`post_loop_reports.js` dry-run `postable=1`（仅 40），未发送任何 POST。线上 ECS（`i-uf66n1ofpudgn9b6rg7o`）已在先跑 `backup-db.js` 在线备份后对 `deck_id` 40–43 事务更新 `flag=1`（`changedRows=4`，配牌 SQL 复查 `stillServableAmong40to43=[]`，未重启服务，健康检查 `ok:true`）。
+> Note: 四层客户端/编辑器防御、路线 A 双轨字段、`forced_reason = "cascadeWork"` 白名单与手工 flag 40–43 均已落地。剩余线上生效动作按用户拍板边界未执行：① ECS 部署新版 `server.js` 并 `pm2 restart`（需用户另行明确确认；未部署前线上不会入库 `workExplosion` 组合，也不会存 `forced_reason='cascadeWork'`，但不影响平局本身与 `decks.flag` 手工拦截）；② 用 `--post` 实发上传 40 的最小爆炸证明以注册进 `combos`（依赖 ① 先完成）；③ 合入后全量 109 份卡组的完整 dry-run 批扫（本次已对核心受害候选 40–43 实测通过，完整批扫可在干净单会话工作区用非阻塞小切片跑）。
 
 ## Scope
 
@@ -599,3 +599,60 @@ for (int i = 0; i < allowed; i++)
 
 - 选项 A（推荐，交给 `combos` containment 自动拦截，不手工改数据库）：证明入库后由 `combos` 最小子集包含规则自动拦截所有含该组合的 ghost（包括 `40–43` 以及玩家以后组出的任何含同组合的卡组），不手工改 `decks.flag`、不动玩家数据；玩家若自己当局组出碰到，则由客户端新预算保证「卡而不死、自动平局不扣心」。
 - 选项 B（额外人工 flag 这 4 份 deckId）：除 A 之外，再额外在服务端把这 4 个具体 `DeckId`（`40, 41, 42, 43`）标记 flag（只覆盖这 4 行记录，其它包含同组合的牌组仍只靠 `combos` 拦截，且需要操作线上数据库）。默认推荐 A 足够。
+
+**2026-12-27 用户拍板结果（m05064，权威记录）**：决策 1 = `先遥测标定再定值`；决策 2 = `路线 A：独立 workExplosion 字段`；决策 3 = `额外手工 flag 40–43`（同时保留后续 `combos` containment 作为其它包含同核心组合的牌组的防线，但本次拍板不做 ECS 服务重启、不实发 `--post`）；执行授权 = `继续修改代码并跑完验证与提交`（Steps 4–8 + 全量回归 + dry-run（绝不 `--post`）后 commit & push 到 `main`）。早前一轮（seq 3958）用户亦确认过 A/A/A 推荐项，后于 m05064 最终确定为上述组合（其中决策 3 以最终拍板的「额外手工 flag 40–43」为准，该裁决本身仍要求后续 `combos` containment 链路在代码层面就绪）。
+
+## 8. 实施与验证记录（2026-12-27）
+
+### 8.1 红 → 绿证据
+
+- 红测（Step 1 骨架阶段，`ConsumeCascadeWorkUpTo` 仅原样返回不熔断，运行参数全部使用安全护栏 `GuardTotal=120`）：16 个测试 **5 failed / 11 passed（0.50s）**：
+	- `ConsumeCascadeWorkUpTo_CrossingBudget_RejectsWholeBatchWithoutRunningRemainder`：`Expected: 0 But was: 20`
+	- `ConsumeCascadeWorkUpTo_ExactBudget_DoesNotTrip_TripHappensOnExcess`：`Expected: 0 But was: 1`
+	- `Deck40SignaturePrefabs_CascadeWorkTripsBeforeTotalRevealGuard_OnAllReproSeeds`：seed 4242 `Expected: less than 120 But was: 120`（旧代码跑到安全上限 120 由 `TotalReveals` 停住，`cascadePeak=2`）
+	- `InvokeEffectEvent_AfterCascadeWorkTrip_ReturnsImmediatelyWithoutTouchingRecorders`：熔断前置断言失败
+	- `ResetState_ClearsAllCascadeWorkState`：熔断前置断言失败
+- 实现后转绿：目标测试 `CascadeWorkBudgetTests`（13）+ `CascadeWorkInfinityTests`（5）**18/18 passed（2.81s）**。
+	- 真 prefab `deck 40` 在安全测试阈值下：seed 4242 `reveals=100 rounds=10 peakWork=200`、seed 7 `reveals=117 rounds=12 peakWork=200` 提前熔断，均早于 120 翻开安全护栏，且 `ArrangementCycleTripped == false`（证实不是 criterion v2 牌序循环）。
+	- 默认阈值（`CascadeWorkPerCascade = -1`，走 `CombatBudgetGuard` 字段默认 `10,000`，`GuardTotal = 400` 与批扫一致）：**0.52s 通过**，翻开数 `< 400`。
+	- 批扫分支测试：`BatchScan_Deck40WorkExplosion_PromotesToProvenInfiniteWithRouteAFields` 通过（ddmin `minimizerRuns=26`，远低于上限 120；`truncated=false`、`oneMinimal=true`、`multiSeedStable=true`、`status=infinite`、`workExplosionProven=true`、`unbounded=false`）；截断 ddmin（`maxRuns=1`）测试验证结果落 `unresolved` 而非 `clean`/`infinite`；非爆炸普通卡组保持 `clean`。
+
+### 8.2 阈值遥测标定（§4.7）
+
+- 样本构成（去重后 **427** 份，剔除含 `HEXBLADE` 或 `CURSE_THIRST_SHAMAN_4.0` 的牌组）：现存非爆炸录制卡组、仓库内 `Assets/SORefs/Decks` 下的 `DeckSO`、以及从 91 张非效用/非中立且占槽 4.0 卡池用固定种子 `20261227` 采样的 8 卡构筑（同种卡最多 2 张）组成并集。
+- 每份样本跑 `Production()` 与 `LoopDetection()` × seeds `{4242, 7}` 共 4 局，`CascadeWorkPerCascade = 0`（纯遥测不熔断，只累计 `PeakCascadeWork`），`GuardTotal=1500`、`MaxIterations=3000`：共 **1,708 局全部完成**（约 582s，无卡死）。
+- 自然结束且非循环判定样本（`budgetConcluded=False, suspectedInfinite=False, workTripped=False, iterations<3000`，共 **919** 局）`PeakCascadeWork` 分布：**P50=2、P95=9、P99=22、P99.9=88、Max=88**（最高自然样本为 `FLURRY_REVIVER;WAKING_FIGHTER;RIFT_REAPER;TWIN_STRIKER;MIMIC_BLADE;RIFT_MEDIUM;NECROMANCER;SWARM_QUEEN`，单级联峰值 88）。非随机采样的录制/`DeckSO` 自然结束子集（490 局）最大值为 **46**。即使把 1,708 局里所有非熔断局（含跑满 60 回合/1500 翻开的回合预算局）都算进去，`PeakCascadeWork` 最大也只有 **896**。
+- 公式 `max(10000, ceil(W_max * 10 / 1000) * 1000)` 代入 `W_max = 88` 得 `max(10000, 1000) = 10000` → **最终默认阈值维持 `maxCascadeWorkUnitsPerCascade = 10000`**（高于自然结束峰值约 113 倍；`GameScene.unity` 上 `CombatBudgetGuard` 组件已序列化 `maxCascadeWorkUnitsPerCascade: 10000`，其它未显式序列化的场景/prefab 由 C# 字段初值自动取 10000）。
+
+### 8.3 全量 EditMode 与 Node 测试
+
+- 26 个 EditMode 测试类（含新增的 `CascadeWorkBudgetTests`、`CascadeWorkInfinityTests`，以及 `CombatBudgetHardStopTests`、`ForcedConclusionSettleTests`、`CombatOutcomeTests`、`DrawReportingGuardrailTests`、`RunRecorderTests`、`InfiniteDeckTerminationTests`、`RunBudgetSimTests`、`ArrangementCycleDetectorTests`、`InfinityBatchScanTests`、攻击/空挥/复活全系列与 `CurseSummonerPrefabSmokeTests`）：运行前 `SaveOpenScenes()`、确认 `Assembly-CSharp-Editor.dll` mtime 晚于最新 `.cs` 修改且无编译错误后执行，结果 **297 passed / 0 failed / 0 skipped（6.42s）**。
+- `node --test server/onedeck-api/tests/combos.test.js` → **10 pass / 0 fail**（含 `workExplosion: true` 入库正例及 `unbounded:false, workExplosion:false`、`oneMinimal:false`、`multiSeedStable:false`、`truncated:true` 拒收用例）。
+- `node --test server/onedeck-api/tests/draws.test.js` → **11 pass / 0 fail**（含 `drawKind:'forced', forcedReason:'cascadeWork'` 正确落库用例）。
+- `python tools/scripts/build_tool_index.py --check` → OK；`python tools/scripts/build_plan_index.py` + `--check` 已随本 plan 状态更新运行。
+
+### 8.4 Infinity Gate dry-run 验证（只 dry-run，未发送任何 `--post`）
+
+使用非阻塞 `InfinityBatchScan.StartInteractiveScan`（`LoopDetection()`，经内部 `BuildBoundedDetectionOptions` 钳制为 `GuardTotal<=400`、`GuardRounds<=60` 等，`includeFlagged=true` 确保本地已标记候选也实测，`WritePartialReport/WriteReportOnComplete=false` 不在 `tools/outputs/` 留下未跟踪 `.md`），对 `DeckId 40–43` 四个真实候选（`targets` 列表直接切片，`StartIndex=0, MaxCandidates=4, MinimizerMaxRuns=120, MinimizerMaxSecondsPerCandidate=30`）：
+
+- **4/4 完成，`session.Report.elapsedSeconds = 7.1s`**（此前旧编辑器在 `DeckId=40` 单份上卡死 20+ 分钟并需强杀）：
+	- `DeckId=40`：`status=infinite`、`workExplosionProven=true`、`unbounded=false`、`oneMinimal=true`、`truncated=false`、`multiSeedStable=true`、`minimizerRuns=26`、`peakCascadeWork=10000`。`reportJson` 证明最小组合 `mySide = ["BLACKSMITH_4.0", "CURSE_THIRST_SHAMAN_4.0", "HEXBLADE"]`（8 张最小化到 3 张），`tripSignal = "cascade-work-budget peakWork=10000 reveals=152 seeds=4242,7"`，`reproSeeds=[4242,7]`，`workExplosion=true`、`unbounded=false`。
+	- `DeckId=41 / 42 / 43`：在默认 seeds `{4242, 7}` 和 `GuardTotal=400` 下未触发工作量爆炸也未触发 criterion v2，判 `status=clean`，`peakCascadeWork` 分别为 **229 / 24 / 151**（41–43 虽然卡表包含 40 的三卡核心，但在该种子/预算窗口内未发生爆炸——这是扫描按种子采样的事实结果；它们已被本次手工 `decks.flag` 在 DB 层全部封禁，而未来若有其它含三卡核心的新牌组在对应种子触发爆炸则仍会被批扫与 `combos` containment 拦截）。
+- 将真实 `session.Report` 导出为 JSON 后跑 `node tools/outputs/post_loop_reports.js <json>`（**不带 `--post`**）：输出 `entries: infinite=1 clean=3`、`postable ... : 1`（仅 `deck 40`），加 `--include-unproven` 结果相同，末尾打印 `DRY RUN — nothing was sent.`
+
+### 8.5 线上 DB 手工 flag 40–43（已按拍板执行，未重启服务）
+
+- 目标 ECS 实例 `i-uf66n1ofpudgn9b6rg7o`（公网 `http://8.153.150.197`），DB `/var/www/onedeck/data/onedeck.db`。执行前先跑只读核查：`deck_id` 40–43 均为 `game_version='0.2.0'`、同一玩家、4 个 `fingerprint` 无重复兄弟行、`flag=0`。
+- 通过 `scripts/backup-db.js` 完成 WAL-safe 在线备份（生成 `/var/www/onedeck/data/onedeck.db.bak-2026-12-27T04-45-16-305.db`）。
+- 单事务 `UPDATE decks SET flag = 1, flag_reason = 'manual: cascade-work explosion (approved 2026-12-27)', flagged_at = '2026-12-27T04:45:16.691Z' WHERE deck_id = ? AND flag = 0`：`changedRows=4`；复查四行全部 `flag=1`，套用 `server.js:453/456` 线上配牌 SQL 条件（`WHERE game_version = ? AND session_num = ? AND flag = 0 AND COALESCE(pool_eligible, 1) = 1`）查询对应 session 3–6，40–43 均不再出现（`stillServableAmong40to43=[]`）。`decks.flag` 由 prepared statement 实时读 SQLite，**无需重启 pm2 即刻生效**；`curl /api/health` 返回 `{"ok":true,...}`（服务 uptime 未中断）。
+- 未触碰其它 `deck_id`、未改 `combos` 表、未部署 `server.js`、未执行 `pm2 restart`、未发送任何 `/api/loop-reports` POST。
+
+### 8.6 后续需用户另行下令的线上动作（本次刻意未做）
+
+1. **部署新版 `server.js` 到 ECS 并 `pm2 restart onedeck-api`**（按 `server/onedeck-api/README.md:104-158` 流程：在线备份 DB → 备份 `server.js` → 上传新 `server.js` 校验语法 → 替换并 `pm2 restart`）。
+	- 收益：`extractProvenCombo` 开始接受 `report.workExplosion === true`（`combos` 库自动拦截所有包含证明最小核心组合的 ghost）；`FORCED_REASONS` 白名单开始接受 `'cascadeWork'`，平局遥测 `forced_reason` 不再被归一成 `''`。
+	- 风险与回滚：属服务重启（有秒级中断），`server.js` 改动仅为白名单/字段判据增量，回滚可用 `server.js.prev-<stamp>` 还原后重启（plan 记录中已说明 DB 无 schema 变更）。
+2. **实发上传 `deck 40` 证明到线上 `combos`**（必须在 ① 完成之后，否则旧版 ECS 会安全拒收 `workExplosion` 报告）：
+	- 用非阻塞扫描对 `deck 40` 生成完整报告文件（含 `generatedUtc` 等顶层字段），运行 `node tools/outputs/post_loop_reports.js <report.json> --post --player-id <tools/outputs/_scan_reporter.txt 中的操作员 id>`；上传后最小核心 `{BLACKSMITH_4.0, CURSE_THIRST_SHAMAN_4.0, HEXBLADE}` 进入 `combos` containment，线上任何包含这三张卡的 ghost 组合都会被拦截（不再依赖单局种子是否触发爆炸）。
+	- 同时完整客户端防爆预算的线上保护（`CombatBudgetGuard` 熔断 + 容器/循环刹停）随下一次 Unity 客户端版本打包发布后，对局内实时组出该组合的真人玩家也能自动平局不卡死。
+3. **合入后全量 109 份批扫 dry-run（可选复核）**：在干净 `main` 单会话环境下用非阻塞 `StartInteractiveScan` 小切片（`MaxCandidates` 10–20/片）跑完整 `LoadDefaultCandidates` 队列，复核除 40 外其它历史牌组没有新增的已证明 `workExplosion` 最小组合；仍只 dry-run，实发上传需另行确认。

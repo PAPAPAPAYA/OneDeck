@@ -641,7 +641,7 @@ function strArray(v, maxItems, maxLen)
 // coerce to '' instead of a 400: the client outbox treats every 4xx as a permanent rejection
 // and would drop the whole run over one bad field.
 const DRAW_KINDS = new Set(['natural', 'forced']);
-const FORCED_REASONS = new Set(['rounds', 'totalReveals']);
+const FORCED_REASONS = new Set(['rounds', 'totalReveals', 'cascadeWork']);
 
 function normalizeDrawKind(v)
 {
@@ -768,9 +768,11 @@ function findContainedCombo(cardTypeIds, combos)
 // multi-seed-stable, untruncated set may enter the combo library: §4 forbids ingesting a
 // truncated candidate ("not a proven minimum"), and a set that is not 1-minimal is not
 // "these cards, no fewer" — the exact property the library's containment check relies on.
-// Criterion v2 (2026-09-20, plan §26) adds `unbounded`: the verdict must come from a periodic
-// run the round boundary did not reset (a gate-bounded repetition reaches 4 cycles and must
-// never register). Payloads without the flag are refused — older clients cannot register combos.
+// Two proof tracks satisfy the hazard-source bar: `unbounded` (criterion v2, 2026-09-20, plan §26:
+// a periodic run the round boundary did not reset — a gate-bounded repetition reaches 4 cycles and
+// must never register) OR `workExplosion: true` (single-reveal cascade work budget tripped on every
+// reproSeed; plan-cascade-work-budget-cap-2026-12-27, route A). Payloads with neither flag are refused
+// — older clients cannot register combos.
 // Returns { key, cards } or null; unknown/missing flags are treated as "not proven".
 function extractProvenCombo(payloadJson)
 {
@@ -781,7 +783,7 @@ function extractProvenCombo(payloadJson)
 	if (report.oneMinimal !== true) return null;
 	if (report.truncated === true) return null;
 	if (report.multiSeedStable === false) return null;
-	if (report.unbounded !== true) return null;
+	if (report.unbounded !== true && report.workExplosion !== true) return null;
 
 	const cards = report.mySide.filter((id) => typeof id === 'string' && id.length >= 1 && id.length <= 64);
 	if (cards.length !== report.mySide.length) return null;

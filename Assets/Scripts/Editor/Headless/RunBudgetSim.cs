@@ -34,6 +34,9 @@ public static class RunBudgetSim
 		public int GuardTotal = 1500;
 		public int GuardRounds = 60;
 
+		/// <summary>Per-cascade work budget override (-1 = guard default, 0 = telemetry only).</summary>
+		public int CascadeWorkPerCascade = -1;
+
 		public int OwnerHp = 30;
 		public int EnemyHp = 30;
 
@@ -85,6 +88,7 @@ public static class RunBudgetSim
 				GuardPerRound = GuardPerRound,
 				GuardTotal = GuardTotal,
 				GuardRounds = GuardRounds,
+				CascadeWorkPerCascade = CascadeWorkPerCascade,
 				OwnerHp = OwnerHp,
 				EnemyHp = EnemyHp,
 				EnableOvertimeFatigue = EnableOvertimeFatigue,
@@ -149,6 +153,7 @@ public static class RunBudgetSim
 		{
 			var cm = rig.CombatManager;
 			var guard = rig.Guard;
+			if (options.CascadeWorkPerCascade >= 0) guard.maxCascadeWorkUnitsPerCascade = options.CascadeWorkPerCascade;
 			var detector = rig.Detector;
 
 			rig.SetCombatSeed(seed);
@@ -316,6 +321,8 @@ public static class RunBudgetSim
 		report.RoundForceClearUsed = roundForceClearSeen;
 		report.BudgetCapConcluded = guard.ConcludeRequested;
 		report.PeakCascadeDepth = guard.PeakCascadeDepth;
+		report.WorkExplosionTripped = guard.CascadeWorkTripped;
+		report.PeakCascadeWork = guard.PeakCascadeWork;
 		report.ArrangementCycleTripped = detector.Tripped;
 		report.TripHash = detector.LastTripHash;
 		report.TripCount = detector.TripCount;

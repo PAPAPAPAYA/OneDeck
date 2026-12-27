@@ -73,6 +73,11 @@ public class CostNEffectContainer : MonoBehaviour
 
 	public CostCheckResult InvokeEffectEvent()
 	{
+		if (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.CascadeWorkTripped)
+		{
+			return CostCheckResult.Success();
+		}
+
 		_costNotMetFlag = 0;
 		checkCostEvent?.Invoke();
 
@@ -91,7 +96,7 @@ public class CostNEffectContainer : MonoBehaviour
 				EffectChainManager.Me.MakeANewEffectRecorder(_myCardScript.gameObject, gameObject);
 				var recorder = EffectChainManager.Me.currentEffectRecorder.GetComponent<EffectRecorder>();
 				recorder.isCostFailRecorder = true;
-				recorder.animationRequests.Add(new AnimationRequest {
+				recorder.TryAddAnimationRequest(new AnimationRequest {
 					type = AnimationRequestType.Shake,
 					targetCard = _myCardScript.gameObject,
 					duration = 0.4f

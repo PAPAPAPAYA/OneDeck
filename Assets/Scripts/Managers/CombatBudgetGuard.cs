@@ -6,7 +6,8 @@ public enum BudgetCapKind
 {
 	None = 0,
 	Rounds,
-	TotalReveals
+	TotalReveals,
+	CascadeWork
 }
 
 /// <summary>
@@ -32,7 +33,7 @@ public class BudgetCapConclusion
 		this.peakCascadeDepth = peakCascadeDepth;
 	}
 
-	/// <summary>run_combats.forced_reason value ("rounds" / "totalReveals"; "" when not a cap trip).</summary>
+	/// <summary>run_combats.forced_reason value ("rounds" / "totalReveals" / "cascadeWork"; "" when not a cap trip).</summary>
 	public string ForcedReason
 	{
 		get
@@ -41,6 +42,7 @@ public class BudgetCapConclusion
 			{
 				case BudgetCapKind.Rounds: return "rounds";
 				case BudgetCapKind.TotalReveals: return "totalReveals";
+				case BudgetCapKind.CascadeWork: return "cascadeWork";
 				default: return string.Empty;
 			}
 		}
@@ -53,6 +55,7 @@ public class BudgetCapConclusion
 		{
 			case BudgetCapKind.Rounds: return "global round cap hit (round=" + round + ")";
 			case BudgetCapKind.TotalReveals: return "global total-reveal cap hit (totalReveals=" + totalReveals + ")";
+			case BudgetCapKind.CascadeWork: return "cascade work budget exceeded (totalReveals=" + totalReveals + ")";
 			default: return "global budget cap hit";
 		}
 	}
@@ -117,7 +120,22 @@ public class CombatBudgetGuard : MonoBehaviour
 	/// <summary>Cascade depth peak seen since the last reset (telemetry; tests read it too).</summary>
 	public int PeakCascadeDepth { get; private set; }
 
+	[Header("Cascade Work Budget (0 = telemetry only, no fuse)")]
+	[Tooltip("Max atomic loop work units per reveal cascade before latching a forced draw. 0 disables the fuse and only records PeakCascadeWork.")]
+	public int maxCascadeWorkUnitsPerCascade = 10000;
+
+	/// <summary>Work units consumed by the current reveal cascade; cleared at generation boundaries.</summary>
+	public int CascadeWorkUsed { get; private set; }
+
+	/// <summary>Highest single-cascade work total seen since ResetState (survives cascade resets).</summary>
+	public int PeakCascadeWork { get; private set; }
+
+	/// <summary>Sticky latch for this combat once the cascade work budget tripped; cleared only by ResetState.</summary>
+	public bool CascadeWorkTripped { get; private set; }
+
 	private bool _concluded;
+	private int _lastKnownPoolSize;
+	private int _lastKnownRound = 1;
 
 	public void ResetState()
 	{
@@ -127,6 +145,46 @@ public class CombatBudgetGuard : MonoBehaviour
 		Conclusion = null;
 		_concluded = false;
 		PeakCascadeDepth = 0;
+		CascadeWorkUsed = 0;
+		PeakCascadeWork = 0;
+		CascadeWorkTripped = false;
+		_lastKnownPoolSize = 0;
+		_lastKnownRound = 1;
+	}
+
+	public void ResetCascadeWork()
+	{
+		if (CascadeWorkUsed > PeakCascadeWork) PeakCascadeWork = CascadeWorkUsed;
+		CascadeWorkUsed = 0;
+	}
+
+	public int ConsumeCascadeWorkUpTo(int requestedIterations)
+	{
+		if (requestedIterations <= 0) return 0;
+		if (_concluded || CascadeWorkTripped) return 0;
+
+		if (maxCascadeWorkUnitsPerCascade > 0)
+		{
+			int remaining = maxCascadeWorkUnitsPerCascade - CascadeWorkUsed;
+			if (requestedIterations > remaining)
+			{
+				CascadeWorkUsed = maxCascadeWorkUnitsPerCascade;
+				if (CascadeWorkUsed > PeakCascadeWork) PeakCascadeWork = CascadeWorkUsed;
+				CascadeWorkTripped = true;
+				int totalReveals = CombatManager.Me != null ? CombatManager.Me.totalCardsRevealed : 0;
+				LatchGlobalConclusion(
+					BudgetCapKind.CascadeWork,
+					Mathf.Max(0, _lastKnownRound - 1),
+					totalReveals,
+					_lastKnownPoolSize,
+					_lastKnownRound);
+				return 0;
+			}
+		}
+
+		CascadeWorkUsed += requestedIterations;
+		if (CascadeWorkUsed > PeakCascadeWork) PeakCascadeWork = CascadeWorkUsed;
+		return requestedIterations;
 	}
 
 	public void NotifyRoundStart()
@@ -142,6 +200,8 @@ public class CombatBudgetGuard : MonoBehaviour
 	/// </summary>
 	public bool NotifyRoundStart(int currentRoundNumber, int totalCardsRevealed, int poolSize)
 	{
+		_lastKnownRound = currentRoundNumber;
+		_lastKnownPoolSize = poolSize;
 		RoundForceClearActive = false;
 		if (_concluded || maxRounds <= 0) return false;
 		int completedRounds = currentRoundNumber - 1;
@@ -162,6 +222,8 @@ public class CombatBudgetGuard : MonoBehaviour
 	/// </summary>
 	public void NotifyReveal(int cardsRevealedThisRound, int totalCardsRevealed, int poolSize, int currentRound)
 	{
+		_lastKnownPoolSize = poolSize;
+		_lastKnownRound = currentRound;
 		DeterminismTracker.RecordBudgetPeaks(cardsRevealedThisRound, PeakCascadeDepth, poolSize);
 
 		if (_concluded) return;
@@ -208,8 +270,9 @@ public class CombatBudgetGuard : MonoBehaviour
 		ConcludeRequested = true;
 		ConclusionTripped = true;
 		Conclusion = new BudgetCapConclusion(kind, completedRounds, totalCardsRevealed, poolSize, PeakCascadeDepth);
-		TestManager.Log("[CombatBudgetGuard] Global budget cap latched (kind=" + kind + ", totalReveals=" + totalCardsRevealed + "/" + maxTotalReveals
-			+ ", completedRounds=" + completedRounds + "/" + maxRounds + ") -> settle once animations finish");
+		TestManager.Log(kind == BudgetCapKind.CascadeWork
+			? "[CombatBudgetGuard] Global budget cap latched (kind=CascadeWork, peakWork=" + CascadeWorkUsed + "/" + maxCascadeWorkUnitsPerCascade + ", totalReveals=" + totalCardsRevealed + ") -> settle once animations finish"
+			: "[CombatBudgetGuard] Global budget cap latched (kind=" + kind + ", totalReveals=" + totalCardsRevealed + "/" + maxTotalReveals + ", completedRounds=" + completedRounds + "/" + maxRounds + ") -> settle once animations finish");
 		if (PlayModeTrace.IsActive)
 		{
 			PlayModeTrace.Anomaly("budget-global-cap", Conclusion.DescribeReason(),

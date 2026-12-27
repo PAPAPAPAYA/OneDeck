@@ -13,8 +13,17 @@ Design rationale, post-mortems, and server/combo-library contract: `plans/plan-i
 	- Default scan budget per candidate: `ScanMinimizerMaxRuns = 120` sim runs and `DefaultMinimizerSecondsPerCandidate = 30` seconds.
 	- When ddmin stops on a budget it sets `MinimizeResult.Truncated = true` and `TruncationReason` (`"maxRuns"` / `"timeBudget"` / `"cancelled"`), leaves `IsOneMinimal = false` and `MultiSeedStable = false` if unproven, and returns partial reductions for review only.
 3. **Never post partial/unproven candidates**:
-	- `InfinityBatchScan.IsProven(deck)` requires `status == infinite` (`unbounded`) AND `oneMinimal` AND `!truncated` AND `multiSeedStable`.
-	- `tools/outputs/post_loop_reports.js` independently re-checks `deck.status === 'infinite' && deckId > 0` and `unbounded && oneMinimal && !truncated && multiSeedStable !== false`. Rows with `status = "pending"` or `truncated = true` can never be posted by the poster.
+	- `InfinityBatchScan.IsProven(deck)` requires `(deck.unbounded || deck.workExplosionProven)` AND `oneMinimal` AND `!truncated` AND `multiSeedStable` (and the report tables count a row proven when `status == infinite` and `IsProven(deck)`).
+	- `tools/outputs/post_loop_reports.js` independently re-checks `deck.status === 'infinite' && deckId > 0` and `(unbounded || workExplosionProven) && oneMinimal && !truncated && multiSeedStable !== false`. Rows with `status = "pending"` or `"unresolved"`, `truncated = true`, or neither `unbounded` nor `workExplosionProven` can never be posted by the poster (even with `--include-unproven`).
+
+## Cascade-work explosion branch (`workExplosion`, Route A)
+
+- `CombatBudgetGuard.CascadeWorkTripped` (per-reveal-cascade work-unit budget `maxCascadeWorkUnitsPerCascade`, default 10,000; forced L0 `DrawForced` conclusion with `BudgetCapKind.CascadeWork` / `forcedReason = "cascadeWork"`) surfaces on `BudgetTripReport.WorkExplosionTripped` and `RunBudgetSim` report `WorkExplosionTripped` / `PeakCascadeWork`.
+- Criterion v2 (`SuspectedInfinite` = `ArrangementCycleTripped`) runs first and keeps its existing branch unchanged. A candidate that does NOT trip criterion v2 but trips `WorkExplosionTripped` never lands in `clean`:
+	- `InfinityBatchScan.ScanWorkExplosionBranch` runs `ComboMinimizer.Minimize` with `loopPredicate: r => r.WorkExplosionTripped` (on `DefaultSeeds` if already reproducible there, else on 2 deterministically chosen seeds from `1..64` that reproduce it; `reportJson.reproSeeds` and `tripSignal` carry the exact seeds used).
+	- **Promoted (`status = infinite`)** only when `minimized` is non-empty, `IsOneMinimal`, `!Truncated`, and `MultiSeedStable` across the `reproSeeds`: row fields set `workExplosionProven = true`, `unbounded = false`, `peakCascadeWork = <measured>`, and `reportJson` has `workExplosion: true` and `unbounded: false` (`LoopReportBuilder` preserves `workExplosion` for ddmin seeds too).
+	- **Not promoted (`status = unresolved`)** when ddmin budget starves (`minimizerRuns` / `truncationReason` populated), not 1-minimal, not multi-seed stable, or not reproducible on 2 seeds in `1..64`: `workExplosionProven = false`, `unbounded = false`, `reportJson` empty.
+- **Route A `combos` library contract** (`server/onedeck-api/server.js` `extractProvenCombo`): `payload` JSON is accepted into `combos` when (`unbounded === true` OR `workExplosion === true`) AND `mySide` non-empty AND `oneMinimal === true` AND `truncated !== true` AND `multiSeedStable !== false`. Server-side `combos` containment then blocks any ghost containing `mySide`. Uploading `workExplosion` reports to production requires deploying the updated `server.js` to ECS first (an un-updated server safely rejects `unbounded: false`). Poster upload itself is never automatic (`--post --player-id` required, only when the user asks).
 
 ## Interactive editor: non-blocking pump (default menu path)
 

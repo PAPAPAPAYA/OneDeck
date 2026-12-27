@@ -62,6 +62,7 @@ public class CombatOutcomeTests
 	{
 		Assert.AreEqual("rounds", new BudgetCapConclusion(BudgetCapKind.Rounds, 60, 900, 40, 3).ForcedReason);
 		Assert.AreEqual("totalReveals", new BudgetCapConclusion(BudgetCapKind.TotalReveals, 25, 1500, 40, 3).ForcedReason);
+		Assert.AreEqual("cascadeWork", new BudgetCapConclusion(BudgetCapKind.CascadeWork, 26, 230, 12, 2).ForcedReason);
 		Assert.AreEqual("", new BudgetCapConclusion(BudgetCapKind.None, 0, 0, 0, 0).ForcedReason);
 	}
 }

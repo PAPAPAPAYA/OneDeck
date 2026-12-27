@@ -99,7 +99,7 @@ public class CardManipulationEffect : EffectScript
 			{
 				foreach (var (card, newIndex) in delayedCards)
 				{
-					recorder.animationRequests.Add(new AnimationRequest
+					recorder.TryAddAnimationRequest(new AnimationRequest
 					{
 						type = AnimationRequestType.MoveToIndex,
 						targetCard = card,
@@ -234,7 +234,7 @@ public class CardManipulationEffect : EffectScript
 				var minion = minions[i];
 				
 				bool isLast = (i == amount - 1);
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.Destroy,
 					targetCard = minion,

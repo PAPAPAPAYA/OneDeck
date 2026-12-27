@@ -52,6 +52,12 @@ public class EffectScript : MonoBehaviour
 		int resolverCount)
 	{
 		if (effect == EnumStorage.StatusEffect.None) return;
+		if (CombatBudgetGuard.Me != null)
+		{
+			if (CombatBudgetGuard.Me.CascadeWorkTripped) return;
+			amount = CombatBudgetGuard.Me.ConsumeCascadeWorkUpTo(amount);
+			if (amount <= 0 || CombatBudgetGuard.Me.CascadeWorkTripped) return;
+		}
 
 		if (ValueTrackerManager.me != null)
 		{
@@ -121,7 +127,7 @@ public class EffectScript : MonoBehaviour
 		if (recorder != null)
 		{
 			TestManager.Log("[ApplyStatusEffectCore] Capturing StatusEffectChange for " + targetCardScript?.name + ". Recorder has " + recorder.animationRequests.Count + " requests before add.");
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.StatusEffectChange,
 				targetCard = targetCardScript.gameObject,
@@ -152,6 +158,7 @@ public class EffectScript : MonoBehaviour
 		ParticleSystem particlePrefab,
 		float particleYOffset)
 	{
+		if (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.CascadeWorkTripped) return false;
 		if (targetCardScript == null || amount == 0) return false;
 
 		if (targetCardScript.IgnoresAttackBuffs) return false;
@@ -180,7 +187,7 @@ public class EffectScript : MonoBehaviour
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder != null)
 		{
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.AttackChange,
 				targetCard = targetCardScript.gameObject,
@@ -198,6 +205,7 @@ public class EffectScript : MonoBehaviour
 	protected void EnhanceEnemyCurseWithConfig(StringSO curseCardTypeID, GameObject curseCardPrefab,
 		ParticleSystem particlePrefab, float particleYOffset, int attackAmount)
 	{
+		if (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.CascadeWorkTripped) return;
 		if (curseCardTypeID == null || string.IsNullOrEmpty(curseCardTypeID.value)) return;
 		if (attackAmount <= 0) return;
 
@@ -258,6 +266,7 @@ public class EffectScript : MonoBehaviour
 	protected bool ApplyAttackToCardWithProjectileCore(CardScript targetCard, int amount, bool isNewlyCreated,
 		ParticleSystem particlePrefab, float particleYOffset)
 	{
+		if (CombatBudgetGuard.Me != null && CombatBudgetGuard.Me.CascadeWorkTripped) return false;
 		if (targetCard == null || amount <= 0) return false;
 		if (!ApplyAttackCore(targetCard, amount, particlePrefab, particleYOffset)) return false;
 
@@ -282,7 +291,7 @@ public class EffectScript : MonoBehaviour
 				int deckIndex = CombatManager.Me != null ? CombatManager.Me.combinedDeckZone.IndexOf(targetCard.gameObject) : -1;
 				if (deckIndex < 0) deckIndex = 0;
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.MoveToPopUpPosition,
 					targetCard = targetCard.gameObject,
@@ -291,14 +300,14 @@ public class EffectScript : MonoBehaviour
 			}
 			else
 			{
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.PopUp,
 					targetCard = targetCard.gameObject
 				});
 			}
 
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.StatusEffectProjectile,
 				attackerCard = myCard,
@@ -306,7 +315,7 @@ public class EffectScript : MonoBehaviour
 				projectileCount = amount
 			});
 
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.SlotIn,
 				targetCard = targetCard.gameObject
@@ -330,7 +339,7 @@ public class EffectScript : MonoBehaviour
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder != null && RecorderAnimationPlayer.me != null)
 		{
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.StatusEffectChange,
 				targetCard = targetCard,
@@ -355,13 +364,13 @@ public class EffectScript : MonoBehaviour
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder == null) return;
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUp,
 			targetCard = targetCard
 		});
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.StatusEffectChange,
 			targetCard = targetCard,
@@ -370,7 +379,7 @@ public class EffectScript : MonoBehaviour
 			statusEffectDelta = amount
 		});
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotIn,
 			targetCard = targetCard
@@ -429,7 +438,7 @@ public class EffectScript : MonoBehaviour
 
 		for (int i = 0; i < targetGameObjects.Count; i++)
 		{
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.StatusEffectChange,
 				targetCard = targetGameObjects[i],
@@ -441,7 +450,7 @@ public class EffectScript : MonoBehaviour
 			});
 		}
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUpBatch,
 			targetCards = new List<GameObject>(targetGameObjects)
@@ -453,7 +462,7 @@ public class EffectScript : MonoBehaviour
 			if (amount > maxProjectileCount) maxProjectileCount = amount;
 		}
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.StatusEffectProjectile,
 			attackerCard = sourceCard,
@@ -464,7 +473,7 @@ public class EffectScript : MonoBehaviour
 			customProjectileEndPosition = customProjectileEndPosition
 		});
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotInBatch,
 			targetCards = new List<GameObject>(targetGameObjects)
@@ -505,19 +514,19 @@ public class EffectScript : MonoBehaviour
 		}
 		if (sourceGameObjects.Count == 0) return;
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUpBatch,
 			targetCards = new List<GameObject>(sourceGameObjects)
 		});
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUp,
 			targetCard = targetCard.gameObject
 		});
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.StatusEffectProjectile,
 			attackerCards = new List<GameObject>(sourceGameObjects),
@@ -526,13 +535,13 @@ public class EffectScript : MonoBehaviour
 			reverseProjectile = true
 		});
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotInBatch,
 			targetCards = new List<GameObject>(sourceGameObjects)
 		});
 
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.SlotIn,
 			targetCard = targetCard.gameObject
@@ -540,7 +549,7 @@ public class EffectScript : MonoBehaviour
 
 		for (int i = 0; i < sourceGameObjects.Count; i++)
 		{
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.StatusEffectChange,
 				targetCard = sourceGameObjects[i],
@@ -585,7 +594,7 @@ public class EffectScript : MonoBehaviour
 		var recorderGo = EffectChainManager.Me != null ? EffectChainManager.Me.currentEffectRecorder : null;
 		var recorder = recorderGo != null ? recorderGo.GetComponent<EffectRecorder>() : null;
 		if (recorder == null) return;
-		recorder.animationRequests.Add(new AnimationRequest
+		recorder.TryAddAnimationRequest(new AnimationRequest
 		{
 			type = AnimationRequestType.PopUp,
 			targetCard = myCardScript.gameObject

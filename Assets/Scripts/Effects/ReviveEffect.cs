@@ -242,7 +242,7 @@ public class ReviveEffect : EffectScript
 				// the deck top, so the pop-up-peak batch helper does not apply.
 				for (int i = 0; i < revivedCards.Count; i++)
 				{
-					recorder.animationRequests.Add(new AnimationRequest {
+					recorder.TryAddAnimationRequest(new AnimationRequest {
 						type = AnimationRequestType.MoveToIndex,
 						targetCard = revivedCards[i],
 						targetIndex = revivedTargetIndices[i],
@@ -253,7 +253,7 @@ public class ReviveEffect : EffectScript
 			}
 			else
 			{
-				recorder.animationRequests.Add(new AnimationRequest {
+				recorder.TryAddAnimationRequest(new AnimationRequest {
 					type = AnimationRequestType.MoveToTopPopUpBatch,
 					targetCards = new List<GameObject>(revivedCards),
 					targetIndices = revivedTargetIndices,

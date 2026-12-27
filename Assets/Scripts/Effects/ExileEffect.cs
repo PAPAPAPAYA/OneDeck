@@ -229,13 +229,13 @@ public class ExileEffect : EffectScript
 			{
 				bool isLast = (i == exiledCards.Count - 1);
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.PopUp,
 					targetCard = exiledCards[i]
 				});
 
-				recorder.animationRequests.Add(new AnimationRequest
+				recorder.TryAddAnimationRequest(new AnimationRequest
 				{
 					type = AnimationRequestType.Destroy,
 					targetCard = exiledCards[i],

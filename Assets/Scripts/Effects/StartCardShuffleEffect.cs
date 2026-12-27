@@ -106,7 +106,7 @@ public class StartCardShuffleEffect : MonoBehaviour
 		if (recorderGo != null)
 		{
 			var recorder = recorderGo.GetComponent<EffectRecorder>();
-			recorder.animationRequests.Add(new AnimationRequest
+			recorder.TryAddAnimationRequest(new AnimationRequest
 			{
 				type = AnimationRequestType.Shuffle,
 				sourceCard = startCard,

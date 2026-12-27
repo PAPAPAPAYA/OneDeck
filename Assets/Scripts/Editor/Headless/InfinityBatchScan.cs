@@ -137,6 +137,9 @@ public static class InfinityBatchScan
 		public bool roundStarved;
 		/// <summary>Criterion v2 ingest flag: the run met the unbounded criterion (mirrors LoopReport.unbounded).</summary>
 		public bool unbounded;
+		public bool workExplosionProven;
+		public bool workExplosionCandidate;
+		public int peakCascadeWork;
 		public bool oneMinimal;
 		public bool truncated;
 		public bool multiSeedStable;
@@ -600,10 +603,19 @@ public static class InfinityBatchScan
 			result.period = trip.TripPeriod;
 			result.roundStarved = trip.TripRoundStarved;
 			result.unbounded = trip.SuspectedInfinite;
+			result.peakCascadeWork = trip.PeakCascadeWork;
 
 			if (!trip.SuspectedInfinite)
 			{
-				result.status = StatusClean;
+				if (trip.WorkExplosionTripped)
+				{
+					ScanWorkExplosionBranch(deck, cardPrefabs, candidate, result, seeds, dummySize, dummyHp,
+						boundedOptions, limits, minimizerSeconds, shouldStop);
+				}
+				else
+				{
+					result.status = StatusClean;
+				}
 				return;
 			}
 
@@ -656,6 +668,144 @@ public static class InfinityBatchScan
 		finally
 		{
 			UnityEngine.Object.DestroyImmediate(deck);
+		}
+	}
+
+	/// <summary>
+	/// Branch 2 for a candidate that tripped the single-reveal cascade work budget without tripping
+	/// criterion v2 (plan-cascade-work-budget-cap-2026-12-27, route A): extract the minimal explosion
+	/// core with ddmin using WorkExplosionTripped as the predicate, and promote to StatusInfinite only
+	/// when it passes the full proof bar (1-minimal, untruncated, multi-seed stable on proofSeeds, and
+	/// a final re-verification of the minimized set itself). Unproven candidates land in
+	/// StatusUnresolved with workExplosionProven=false and no reportJson, never StatusClean.
+	/// </summary>
+	private static void ScanWorkExplosionBranch(DeckSO deck, List<GameObject> cardPrefabs,
+		Candidate candidate, DeckResult result, int[] seeds, int dummySize, int dummyHp,
+		RunBudgetSim.Options boundedOptions, ScanLimits limits, double minimizerSeconds, Func<bool> shouldStop)
+	{
+		result.workExplosionCandidate = true;
+		result.workExplosionProven = false;
+
+		int[] proofSeeds = null;
+		if (RunsWorkExplosionOnAllSeeds(cardPrefabs, seeds, dummySize, dummyHp, boundedOptions))
+		{
+			proofSeeds = (int[])seeds.Clone();
+		}
+		else
+		{
+			var found = new List<int>();
+			for (int s = 1; s <= 64 && found.Count < 2; s++)
+			{
+				if (shouldStop != null && shouldStop()) break;
+				if (System.Array.IndexOf(seeds, s) >= 0 || found.Contains(s)) continue;
+				if (RunsWorkExplosionOnAllSeeds(cardPrefabs, new[] { s }, dummySize, dummyHp, boundedOptions))
+				{
+					found.Add(s);
+				}
+			}
+			if (found.Count >= 2) proofSeeds = found.ToArray();
+		}
+
+		if (proofSeeds == null)
+		{
+			result.status = StatusUnresolved;
+			result.truncationReason = "cascade-work explosion not reproducible on 2 seeds";
+			return;
+		}
+
+		Debug.Log("[InfinityBatchScan] " + candidate.Label
+			+ ": cascade-work explosion tripped (peakWork=" + result.peakCascadeWork + ") — starting ddmin (seeds="
+			+ string.Join(",", proofSeeds) + ", maxRuns=" + limits.MinimizerMaxRuns
+			+ ", maxSec=" + (minimizerSeconds > 0 ? minimizerSeconds.ToString("0.#") : "unbounded") + ")");
+		MinimizeResult minimized = ComboMinimizer.Minimize(deck, proofSeeds, dummySize, dummyHp, boundedOptions,
+			limits.MinimizerMaxRuns, minimizerSeconds, shouldStop, r => r.WorkExplosionTripped);
+		result.oneMinimal = minimized.IsOneMinimal;
+		result.truncated = minimized.Truncated;
+		result.multiSeedStable = minimized.MultiSeedStable;
+		result.minimizerRuns = minimized.RunsPerformed;
+		result.truncationReason = minimized.TruncationReason ?? "";
+		if (minimized.StrippedCards != null && minimized.StrippedCards.Count > 0)
+		{
+			result.strippedCards = minimized.StrippedIds();
+			result.stripVerified = minimized.StripVerified;
+		}
+
+		bool proven = minimized.IsOneMinimal && !minimized.Truncated && minimized.MultiSeedStable
+			&& minimized.Cards != null && minimized.Cards.Count > 0;
+		BudgetTripReport minimalTrip = null;
+		if (proven)
+		{
+			var minimalDeck = ScriptableObject.CreateInstance<DeckSO>();
+			minimalDeck.name = "scan-work-explosion-minimal";
+			minimalDeck.deck = new List<GameObject>(minimized.Cards);
+			try
+			{
+				for (int i = 0; i < proofSeeds.Length; i++)
+				{
+					if (shouldStop != null && shouldStop()) { proven = false; break; }
+					var mr = RunBudgetSim.RunVsDummy(minimalDeck, dummySize, dummyHp, proofSeeds[i], boundedOptions);
+					if (!mr.WorkExplosionTripped) { proven = false; break; }
+					if (i == 0) minimalTrip = mr;
+				}
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(minimalDeck);
+			}
+		}
+
+		if (!proven || minimalTrip == null)
+		{
+			result.status = StatusUnresolved;
+			if (string.IsNullOrEmpty(result.truncationReason))
+				result.truncationReason = "work-explosion minimum proof or final re-verification did not pass";
+			return;
+		}
+
+		result.status = StatusInfinite;
+		result.workExplosionProven = true;
+		result.unbounded = false;
+
+		if (shouldStop != null && shouldStop()) return;
+
+		BudgetTripReport production = RunBudgetSim.RunVsDummy(deck, dummySize, dummyHp, proofSeeds[0],
+			RunBudgetSim.Options.Production());
+		result.productionTripped = production.SuspectedInfinite;
+		result.productionRepeats = production.MaxSightingsOfOneArrangement;
+		result.productionReveals = production.TotalReveals;
+
+		var attribution = new InfinityAttributionResult
+		{
+			OwnerDeckName = "batch-scan",
+			EnemyDeckName = candidate.Label,
+			Seed = proofSeeds[0],
+			Responsibility = InfinityResponsibility.EnemyDeck,
+			EnemyVsDummy = minimalTrip,
+		};
+		LoopReport report = LoopReportBuilder.Build(attribution, minimized, proofSeeds, minimalTrip, true);
+		report.tripSignal = report.tripSignal + " seeds=" + string.Join(",", proofSeeds);
+		result.reportJson = report.ToJson();
+	}
+
+	private static bool RunsWorkExplosionOnAllSeeds(List<GameObject> cards, IList<int> seeds,
+		int dummySize, int dummyHp, RunBudgetSim.Options options)
+	{
+		if (cards == null || cards.Count == 0 || seeds == null || seeds.Count == 0) return false;
+		var temp = ScriptableObject.CreateInstance<DeckSO>();
+		temp.name = "work-explosion-probe";
+		temp.deck = new List<GameObject>(cards);
+		try
+		{
+			foreach (int seed in seeds)
+			{
+				if (!RunBudgetSim.RunVsDummy(temp, dummySize, dummyHp, seed, options).WorkExplosionTripped)
+					return false;
+			}
+			return true;
+		}
+		finally
+		{
+			UnityEngine.Object.DestroyImmediate(temp);
 		}
 	}
 
@@ -1028,13 +1178,13 @@ public static class InfinityBatchScan
 			sb.AppendLine();
 		}
 
-		sb.AppendLine("## Infinite — proven minimum (unbounded + 1-minimal + multi-seed; postable: tools/outputs/post_loop_reports.js)");
+		sb.AppendLine("## Infinite — proven minimum (unbounded or work-explosion proven + 1-minimal + multi-seed; postable: tools/outputs/post_loop_reports.js)");
 		AppendRows(sb, report, StatusInfinite, IsProven);
-		sb.AppendLine("## Infinite — unproven (NOT posted by default: not unbounded (criterion v2), single-seed, or ddmin found no 1-minimal core)");
+		sb.AppendLine("## Infinite — unproven (NOT posted by default: not proven hazard source, single-seed, or ddmin found no 1-minimal core)");
 		AppendRows(sb, report, StatusInfinite, deck => !IsProven(deck));
 		sb.AppendLine("## Already flagged on the server (skipped)");
 		AppendRows(sb, report, StatusAlreadyFlagged, null);
-		sb.AppendLine("## Unresolved (a card type id has no prefab — never simulated)");
+		sb.AppendLine("## Unresolved (unproven work-explosion, unresolved card type id, or exception — never auto-posted)");
 		AppendRows(sb, report, StatusUnresolved, null);
 		sb.AppendLine("## Clean");
 		AppendRows(sb, report, StatusClean, null);
@@ -1042,13 +1192,14 @@ public static class InfinityBatchScan
 	}
 
 	/// <summary>
-	/// The §4/§21/§26 ingest gate, mirrored by post_loop_reports.js: only an UNBOUNDED verdict
-	/// (criterion v2: a periodic run the round boundary did not reset) that is also 1-minimal,
-	/// multi-seed stable and untruncated is strong enough to accuse a real player's deck.
+	/// The ingest gate, mirrored by post_loop_reports.js: a proven hazard source — either unbounded
+	/// (criterion v2: a periodic run the round boundary did not reset) or workExplosionProven
+	/// (single-reveal cascade work budget tripped on every reproSeed) — that is also 1-minimal,
+	/// multi-seed stable and untruncated.
 	/// </summary>
 	public static bool IsProven(DeckResult deck)
 	{
-		return deck != null && deck.unbounded && deck.oneMinimal && !deck.truncated && deck.multiSeedStable;
+		return deck != null && (deck.unbounded || deck.workExplosionProven) && deck.oneMinimal && !deck.truncated && deck.multiSeedStable;
 	}
 
 	private static int CountProven(ScanReport report)
@@ -1065,8 +1216,8 @@ public static class InfinityBatchScan
 	{
 		int count = 0;
 		sb.AppendLine();
-		sb.AppendLine("| deck | source | cards | reveals | rounds | cycles | starved | repeats | 1-min | truncated | multi-seed | unbounded | prod trip | prod repeats |");
-		sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+		sb.AppendLine("| deck | source | cards | reveals | rounds | cycles | starved | repeats | 1-min | truncated | multi-seed | unbounded | work-exp | prod trip | prod repeats |");
+		sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 		foreach (DeckResult deck in report.decks)
 		{
 			if (deck.status != status) continue;
@@ -1084,6 +1235,7 @@ public static class InfinityBatchScan
 				.Append(" | ").Append(deck.truncated)
 				.Append(" | ").Append(deck.multiSeedStable)
 				.Append(" | ").Append(deck.unbounded)
+				.Append(" | ").Append(deck.workExplosionProven)
 				.Append(" | ").Append(deck.productionTripped)
 				.Append(" | ").Append(deck.productionRepeats).AppendLine(" |");
 		}

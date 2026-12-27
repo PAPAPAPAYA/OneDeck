@@ -63,6 +63,13 @@ public class LoopReport
 	/// payload does not carry `unbounded: true`, so evidence from older clients cannot register one.
 	/// </summary>
 	public bool unbounded;
+	/// <summary>
+	/// Single-reveal cascade work-explosion ingest gate: the minimized responsible set tripped
+	/// CombatBudgetGuard's per-cascade work budget on every reproSeed. Kept separate from unbounded
+	/// so criterion v2 (periodic arrangement cycle) semantics stay pure; the server accepts a combo
+	/// when EITHER unbounded or workExplosion is true alongside the minimum gates.
+	/// </summary>
+	public bool workExplosion;
 	/// <summary>Criterion v2 evidence: cycle repetitions of the tripping run (bounded forms top out at 4; true loops start at 18).</summary>
 	public int cycles;
 	/// <summary>Criterion v2 evidence: period of the tripping run.</summary>
@@ -105,7 +112,7 @@ public class LoopReport
 public static class LoopReportBuilder
 {
 	public static LoopReport Build(InfinityAttributionResult attribution,
-		MinimizeResult minimized, IList<int> seeds, BudgetTripReport tripEvidence)
+		MinimizeResult minimized, IList<int> seeds, BudgetTripReport tripEvidence, bool workExplosionProof = false)
 	{
 		var report = new LoopReport();
 		report.responsibility = attribution != null ? attribution.Responsibility.ToString() : "None";
@@ -141,14 +148,23 @@ public static class LoopReportBuilder
 		if (tripEvidence != null)
 		{
 			report.unbounded = tripEvidence.SuspectedInfinite;
+			report.workExplosion = workExplosionProof;
 			report.cycles = tripEvidence.TripCycles;
 			report.period = tripEvidence.TripPeriod;
 			report.roundStarved = tripEvidence.TripRoundStarved;
-			report.tripSignal = "arrangement-cycle " + RngDigest.ToHex(tripEvidence.TripHash)
-				+ " cycles=" + tripEvidence.TripCycles + "(p=" + tripEvidence.TripPeriod + ")"
-				+ " starved=" + tripEvidence.TripRoundStarved
-				+ " repeats=" + tripEvidence.MaxSightingsOfOneArrangement
-				+ " reveals=" + tripEvidence.TotalReveals;
+			if (workExplosionProof && !tripEvidence.SuspectedInfinite)
+			{
+				report.tripSignal = "cascade-work-budget peakWork=" + tripEvidence.PeakCascadeWork
+					+ " reveals=" + tripEvidence.TotalReveals;
+			}
+			else
+			{
+				report.tripSignal = "arrangement-cycle " + RngDigest.ToHex(tripEvidence.TripHash)
+					+ " cycles=" + tripEvidence.TripCycles + "(p=" + tripEvidence.TripPeriod + ")"
+					+ " starved=" + tripEvidence.TripRoundStarved
+					+ " repeats=" + tripEvidence.MaxSightingsOfOneArrangement
+					+ " reveals=" + tripEvidence.TotalReveals;
+			}
 		}
 
 		if (seeds != null)

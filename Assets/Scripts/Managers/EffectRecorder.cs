@@ -12,6 +12,9 @@ namespace DefaultNamespace
 		public GameObject cardObject;
 		public GameObject effectObject;
 		public List<AnimationRequest> animationRequests = new List<AnimationRequest>();
+
+		public const int MaxRequestsPerRecorder = 2000;
+		public int droppedVisualRequests;
 		public bool animationPlayed = false;
 
 		/// <summary>
@@ -33,5 +36,22 @@ namespace DefaultNamespace
 		/// EffectChainManager.EffectCanBeInvoked); null = legacy / no context.
 		/// </summary>
 		public GameObject guardContextTarget;
+
+		public bool TryAddAnimationRequest(AnimationRequest req)
+		{
+			if (req == null) return false;
+			if (req.onComplete != null)
+			{
+				animationRequests.Add(req);
+				return true;
+			}
+			if (animationRequests.Count >= MaxRequestsPerRecorder)
+			{
+				droppedVisualRequests++;
+				return false;
+			}
+			animationRequests.Add(req);
+			return true;
+		}
 	}
 }
