@@ -10,8 +10,8 @@ Prod mode (--prod): runs a read-only SELECT on the ECS instance via
 server's own better-sqlite3 module, so no sqlite3 CLI is needed there.
 
 Outputs (tools/outputs/):
-	catalog_current.tsv     rows of the best game_version (mirrors loadCatalogMap
-	                        in server.js: version with the most rows wins)
+	catalog_current.tsv     rows of the best game_version (most rows wins; ties
+	                        broken by newest game_version string, so 0.3.0 beats 0.2.0)
 	catalog_versions.tsv    row counts per game_version (version health)
 
 TSV row format mirrors the legacy _prod_catalog.tsv:
@@ -46,12 +46,14 @@ OUT_DIR = os.path.join("tools", "outputs")
 OUT_TSV = os.path.join(OUT_DIR, "catalog_current.tsv")
 OUT_VER = os.path.join(OUT_DIR, "catalog_versions.tsv")
 
+# Tie-break equal row counts by game_version DESC: 0.2.0 and 0.3.0 both held 114 rows
+# and unordered ties flipped between runs (picked stale 0.2.0 over live 0.3.0).
 # Single-quoted JS only: the whole snippet travels inside one double-quoted
 # argument of the remote shell command, so double quotes would need escaping.
 REMOTE_JS = (
 	"const db=require('better-sqlite3')('" + REMOTE_DB + "',{readonly:true});"
 	"const vers=db.prepare('SELECT game_version g, COUNT(*) c FROM card_catalog"
-	" GROUP BY game_version ORDER BY c DESC').all();"
+	" GROUP BY game_version ORDER BY c DESC, g DESC').all();"
 	"for(const v of vers){console.log('VER\\t'+v.g+'\\t'+v.c);}"
 	"const best=vers.length?vers[0].g:'';"
 	"const rows=best?db.prepare('SELECT card_type_id, name, rarity, cost, tags,"
@@ -107,7 +109,7 @@ def dump_local():
 	conn = sqlite3.connect(uri, uri=True)
 	try:
 		vers = conn.execute(
-			"SELECT game_version, COUNT(*) FROM card_catalog GROUP BY game_version ORDER BY 2 DESC"
+			"SELECT game_version, COUNT(*) FROM card_catalog GROUP BY game_version ORDER BY 2 DESC, 1 DESC"
 		).fetchall()
 		best = vers[0][0] if vers else ""
 		rows = conn.execute(

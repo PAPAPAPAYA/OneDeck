@@ -105,50 +105,70 @@ async function run(access) {
 		}
 	}
 
-	// SQL mode caps each response at 100 rows (has_more flag) — page through
-	// with LIMIT/OFFSET until a short batch, then merge into one JSON file.
+	// View mode on the default table view instead of SQL mode: it draws no hourly
+	// Query Data Source (SQL) quota, returns number columns (ATK, ExtraATKTimes)
+	// intact without NULLing them, and paginates by cursor (unordered SQL
+	// LIMIT/OFFSET dropped GRAVE_HEXER and duplicated UTILITY_OPTION_1 on 2026-12-27).
+	const VIEW_URL = "view://3c7827b8-c3c1-80cf-b579-000ce0d4127d";
 	const PAGE = 100;
+	const MAX_PAGES = 50;
+	const KEYS = ["CARD_TYPE_ID", "中文名", "rarity", "ATK", "card desc", "tag", "状态", "Unity 配置状态", "生物", "utility", "ExtraATKTimes"];
+	function unesc(s) {
+		if (typeof s !== "string") return s;
+		return s.replace(/\\([^A-Za-z0-9\\])/g, "$1").replace(/<br\s*\/>/g, "\n");
+	}
 	let all = [];
-	for (let offset = 0; ; offset += PAGE) {
+	let startCursor;
+	for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum++) {
+		const data = { view_url: VIEW_URL, mode: "view", page_size: PAGE };
+		if (startCursor) data.start_cursor = startCursor;
 		const call = await rpc("tools/call", {
 			name: "notion-query-data-sources",
-			arguments: {
-				data: {
-					data_source_urls: ["collection://" + DB_ID],
-					// Explicit column list: SELECT * degrades on this SQL layer (full-scan
-					// pages randomly return NULL for some number columns, e.g. ExtraATKTimes).
-					query: 'SELECT CARD_TYPE_ID, "中文名", rarity, ATK, "card desc", tag, "状态", "Unity 配置状态", "生物", utility, ExtraATKTimes FROM "collection://' + DB_ID + '" LIMIT ' + PAGE + " OFFSET " + offset,
-					mode: "sql",
-				},
-			},
+			arguments: { data },
 		}, sid, access);
 		if (call.payload.error) throw new Error("query failed: " + JSON.stringify(call.payload.error));
+		if (call.payload.result && call.payload.result.isError) {
+			throw new Error("query tool error: " + (call.payload.result.content || []).map(c => c.text || "").join("\n").slice(0, 300));
+		}
 		const text = (call.payload.result && call.payload.result.content || [])
 			.map(c => c.text || "").join("\n");
-		const page = parseJsonResponse(text, "Notion SQL query");
-		all = all.concat(page.results || []);
-		console.log("page offset=" + offset + " rows=" + (page.results || []).length + " has_more=" + page.has_more);
-		if (!page.results || page.results.length < PAGE) break;
+		const page = parseJsonResponse(text, "Notion view query");
+		const batch = page.results || [];
+		console.log("page " + pageNum + " rows=" + batch.length + " has_more=" + page.has_more);
+		for (const raw of batch) {
+			const row = {};
+			for (const k of KEYS) {
+				let v = raw[k] === undefined ? null : raw[k];
+				if (k === "tag" && v !== null) {
+					const parsed = typeof v === "string" ? JSON.parse(unesc(v)) : v;
+					v = JSON.stringify(parsed);
+				} else if (k === "ATK" || k === "ExtraATKTimes") {
+					v = (v === null || v === "") ? null : Number(v);
+					if (v !== null && !Number.isInteger(v)) throw new Error("non-integer " + k + ": " + v);
+				} else if (k === "utility") {
+					v = (v === null || v === "") ? null : String(v);
+				} else {
+					v = unesc(v);
+				}
+				row[k] = v;
+			}
+			all.push(row);
+		}
+		if (!page.has_more) break;
+		if (!page.next_cursor) throw new Error("page " + pageNum + " has_more=true but missing next_cursor");
+		startCursor = page.next_cursor;
+		if (pageNum === MAX_PAGES) throw new Error("view pagination exceeded MAX_PAGES=" + MAX_PAGES);
 	}
-	// The SQL layer randomly NULLs number columns on large full scans (values are
-	// intact: a WHERE-filtered query returns them). Re-fetch the sparse column
-	// with a small filtered query and overlay.
-	const fixup = await rpc("tools/call", {
-		name: "notion-query-data-sources",
-		arguments: {
-			data: {
-				data_source_urls: ["collection://" + DB_ID],
-				query: 'SELECT CARD_TYPE_ID, ExtraATKTimes FROM "collection://' + DB_ID + '" WHERE ExtraATKTimes IS NOT NULL',
-				mode: "sql",
-			},
-		},
-	}, sid, access);
-	const fixText = (fixup.payload.result && fixup.payload.result.content || [])
-		.map(c => c.text || "").join("\n");
-	const byId = new Map(all.map(r => [r.CARD_TYPE_ID, r]));
-	for (const r of parseJsonResponse(fixText, "ExtraATKTimes fixup").results || []) {
-		if (byId.has(r.CARD_TYPE_ID)) byId.get(r.CARD_TYPE_ID).ExtraATKTimes = r.ExtraATKTimes;
+	// Never overwrite a last-known-good snapshot with partial or duplicated rows.
+	if (!all.length) throw new Error("view query returned 0 rows - refusing to overwrite snapshot");
+	const seen = new Set();
+	for (const r of all) {
+		const cid = typeof r.CARD_TYPE_ID === "string" ? r.CARD_TYPE_ID.trim() : "";
+		if (!cid) throw new Error("row with empty CARD_TYPE_ID (" + r["中文名"] + ") - refusing to write snapshot");
+		if (seen.has(cid)) throw new Error("duplicate CARD_TYPE_ID " + cid + " - refusing to write snapshot");
+		seen.add(cid);
 	}
+	all.sort((a, b) => (a.CARD_TYPE_ID < b.CARD_TYPE_ID ? -1 : a.CARD_TYPE_ID > b.CARD_TYPE_ID ? 1 : 0));
 	const merged = JSON.stringify({ results: all, has_more: false, total: all.length });
 	fs.writeFileSync(OUT, merged, "utf-8");
 	console.log("RESULT rows:", all.length);

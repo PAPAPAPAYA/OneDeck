@@ -33,10 +33,11 @@ EXCLUDED_STATUS = ('备用', '已删')
 # Tokens: DB rows exist but engine-side they are generated, never prefabs
 # under the 4.0 folders; exclude from the missing-prefab direction.
 TOKEN_CIDS = ('JU_ON', 'RIFT')
-# Default cards (ZOMBIE) live in 4.0/_Default cards/, outside the three
-# rarity dirs the sim pool loads, and are not shop-pool cards; exclude from
-# the missing-prefab direction (2026-10-06: ZOMBIE joined the DB as normal).
-DEFAULT_CARD_CIDS = ('ZOMBIE',)
+# Cards intentionally absent from the sim shop pool (missing-prefab direction):
+# ZOMBIE lives in 4.0/_Default cards/ outside the rarity dirs; 添龛
+# (SYSTEM_INCREASE_UPGRADE_CAP) is a shop meter card with no combat-instantiation
+# effect, excluded per 2026-10-06 ruling (one_deck_damage_sim.py).
+DEFAULT_CARD_CIDS = ('ZOMBIE', 'SYSTEM_INCREASE_UPGRADE_CAP')
 # Reconcile scope = current TRIAL_RARITY_DIRS; other rarities are deferred
 # batches and counted, not failed.
 RARITY_IN_SCOPE = ('normal', 'uncommon', 'rare')

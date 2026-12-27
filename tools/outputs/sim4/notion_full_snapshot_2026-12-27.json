@@ -1468,7 +1468,7 @@
 	{
 		"CARD_TYPE_ID": "WOKEN_HEX",
 		"中文名": "螳螂人",
-		"ATK": null,
+		"ATK": 0,
 		"生物": "生物",
 		"状态": null,
 		"tag": [

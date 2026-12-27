@@ -25,7 +25,7 @@ Either form refreshes all three sides, prints a per-issue summary to the console
 The `.bat` also opens the report in your browser and pauses so the summary stays readable.
 
 To check the dumps already on disk without refreshing anything (fast, no network - the mode to
-use while the Notion quota is spent, see pitfall 1):
+use while Notion MCP is rate-limited, see pitfall 1):
 
 ```
 tools\check_consistency.bat -cached
@@ -70,12 +70,13 @@ that can reach instance `i-uf66n1ofpudgn9b6rg7o`. The remote command is a read-o
 
 ## Pitfalls worth knowing
 
-1. **Notion enforces a usage limit on queries.** Once the quota is spent the MCP refuses SQL with
-"Your workspace has reached the usage limit for Query Data Source" (it resets later; a paid
-plan lifts it). The refresh then exits `2` and leaves the report untouched - check the dumps
-already on disk with `tools\check_consistency.bat -cached`, and refresh the Notion side once
-the quota is back. Only that one step is affected: the prefab and catalog steps keep working,
-so re-running `--refresh` later is not wasted work.
+1. **Notion SQL has an hourly quota; this tool avoids it via view mode.** `notion_query_40db.js`
+queries `mode: "view"` on the database's default table view (`VIEW_URL` constant), which does
+not draw on the hourly "Query Data Source" (SQL) quota and paginates by `next_cursor`. If
+Notion MCP still rate-limits or refuses a call (plain-text non-JSON reply), the script exits
+non-zero and leaves `notion_40db_rows.json` untouched, and `--refresh` exits `2` without
+writing a new report. Only that one step is affected: the prefab and catalog steps keep
+working, so re-running `--refresh` later is not wasted work.
 2. **`--prod` matters.** Local mode reads `server/onedeck-api/data/onedeck.db`, which nothing
 syncs from prod. A stale local DB does not error - it just produces a report full of phantom
 catalog drift. `dump_catalog.py` prints the DB path and mtime so you can spot it; prefer
@@ -83,10 +84,14 @@ catalog drift. `dump_catalog.py` prints the DB path and mtime so you can spot it
 3. **Tag conventions differ per side on purpose.** The Notion `tag` column mirrors `myTags`
 only; the catalog mirrors `myTags + reservedTag` (that is what `CardCatalogUploader` sends).
 `reservedTag` is a functional field (used by `UtilityShopBonus`), not a display tag.
-4. **Notion SQL drops number columns on large scans.** A full-table `SELECT *` can return NULL
-for number columns at random, while a filtered `WHERE` query returns them intact. The query
-script therefore selects an explicit column list and re-fetches `ExtraATKTimes` with a
-filtered query, overlaying the result. Do not "simplify" it back to `SELECT *`.
+4. **Why Notion uses `mode: "view"` instead of SQL.** SQL full scans randomly NULL number
+columns (`ExtraATKTimes`, etc.), and unordered `LIMIT/OFFSET` pagination is not stable: on
+2026-12-27 a 2-page SQL dump silently dropped `GRAVE_HEXER` and listed `UTILITY_OPTION_1`
+twice. View mode returns numbers intact and paginates by cursor; the script also unescapes
+Markdown escapes (`\_`, `\[`, `<br />`), keeps `tag` as a compact JSON string and `utility`
+as `"__YES__"`/`"__NO__"`, and **refuses to write** on empty input, empty or duplicate
+`CARD_TYPE_ID`, or missing `next_cursor` when `has_more` is true. Do not "simplify" it back
+to unordered SQL `LIMIT/OFFSET`.
 5. **The Notion dump's projection is narrow** (no `id`/`url`/`createdTime`/`side note`). Scripts
 or comparisons that expect those columns will silently find nothing.
 6. **Rarity is compared canonically** (`normal` == `common`), and descs are normalized before
@@ -99,6 +104,12 @@ the rename in all three places, then re-run with `--refresh --prod`.
 arrived against the row count the remote reported and fails on any mismatch. Transport loss
 was observed once (2 of 115 rows never arrived); retrying the dump is the fix, and without the
 guard those 2 rows would have shown up as phantom "not uploaded to the server" drift.
+9. **Best `game_version` tie-break is `c DESC, g DESC`.** `0.2.0` and `0.3.0` on prod both had
+114 rows, and `ORDER BY c DESC` alone flipped their order between runs — producing 71 false
+`catalog.stale` warnings on 2026-12-27 because `0.2.0` was last uploaded 12-15 while live
+`0.3.0` was uploaded 12-26. `dump_catalog.py` breaks ties by newest version string so live
+`0.3.0` wins deterministically. Note `loadCatalogMap` in `server.js` still uses `ORDER BY c
+DESC LIMIT 1` (only used for admin name/tag lookups on the server).
 
 ## Files
 
