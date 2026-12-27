@@ -1,3 +1,4 @@
+using DefaultNamespace.Managers;
 using UnityEditor;
 using UnityEngine;
 
@@ -12,6 +13,9 @@ namespace OneDeckPlayTools
 	{
 		private int _seed;
 		private bool _includeUtility;
+		private float _xpPreCareerXp = 0.4f;
+		private float _xpGain = 2.8f;
+		private int _xpGames = 4;
 		private string _lastAction = "";
 		private OuterLoopUiSnapshot _snapshot;
 		private string _snapshotError = "";
@@ -91,6 +95,38 @@ namespace OneDeckPlayTools
 			Repaint();
 		}
 
+		private void EnterXpPreset(int index)
+		{
+			_lastAction = OuterLoopEnterSettleScenario.EnterPreset(index)
+				? "Entered settle XP preset - " + OuterLoopEnterSettleScenario.LastSummary
+				: "Enter XP preset failed: " + OuterLoopEnterSettleScenario.LastSummary;
+			RefreshSnapshot();
+			Repaint();
+		}
+
+		private void EnterCustomXp()
+		{
+			_lastAction = OuterLoopEnterSettleScenario.Enter(_xpPreCareerXp, _xpGain, _xpGames, _seed)
+				? "Entered custom XP settle - " + OuterLoopEnterSettleScenario.LastSummary
+				: "Enter custom XP failed: " + OuterLoopEnterSettleScenario.LastSummary;
+			RefreshSnapshot();
+			Repaint();
+		}
+
+		private string CustomXpPreviewLabel()
+		{
+			float preXp = Mathf.Max(0f, _xpPreCareerXp);
+			float finalXp = preXp + Mathf.Max(0f, _xpGain);
+			PhaseManager phase = Object.FindFirstObjectByType<PhaseManager>();
+			MetaConfigSO cfg = phase != null ? phase.metaConfig : null;
+			if (cfg == null) return "finalXp=" + finalXp.ToString("0.##") + " (metaConfig missing)";
+			int prePicks = MetaRollService.PicksCrossed(preXp, 0, cfg);
+			int granted = MetaRollService.PicksCrossed(finalXp, prePicks, cfg);
+			float restFill = ShopSettleMode.XpBar01(finalXp, prePicks + granted, cfg);
+			return "prePicks=" + prePicks + " granted=" + granted + " finalXp=" + finalXp.ToString("0.##")
+				+ " restingFill=" + (restFill * 100f).ToString("0.#") + "%";
+		}
+
 		private void OnGUI()
 		{
 			EditorGUILayout.LabelField("Outer Loop Playground (Editor-only)", EditorStyles.boldLabel);
@@ -137,6 +173,36 @@ namespace OneDeckPlayTools
 				if (GUILayout.Button("Stage Result -> Shop (fresh G1 run end)")) StageResultToShop();
 			}
 			if (canSeed && !canStage) EditorGUILayout.HelpBox("Result -> Shop unavailable: " + stageReason, MessageType.Warning);
+
+			string enterXpReason;
+			bool canEnterXp = OuterLoopEnterSettleScenario.CanEnter(out enterXpReason);
+			using (new EditorGUI.DisabledScope(!canEnterXp || probeRunning))
+			{
+				EditorGUILayout.LabelField("Just-entered Settle XP Entry (with entry anim)", EditorStyles.boldLabel);
+				OuterLoopEnterSettlePreset[] xpPresets = OuterLoopEnterSettleScenario.Presets;
+				for (int i = 0; i < xpPresets.Length; i++)
+				{
+					if (GUILayout.Button(xpPresets[i].name)) EnterXpPreset(i);
+				}
+				_xpPreCareerXp = Mathf.Max(0f, EditorGUILayout.FloatField("Pre-run career XP", _xpPreCareerXp));
+				_xpGain = Mathf.Max(0f, EditorGUILayout.FloatField("Run XP gain", _xpGain));
+				_xpGames = Mathf.Max(1, EditorGUILayout.IntField("Games (G)", _xpGames));
+				EditorGUILayout.LabelField("Preview", CustomXpPreviewLabel());
+				if (GUILayout.Button("Enter Custom XP Settle (replays if already in settle)")) EnterCustomXp();
+			}
+			if (!canEnterXp && EditorApplication.isPlaying)
+				EditorGUILayout.HelpBox("Just-entered XP settle unavailable: " + enterXpReason, MessageType.Info);
+			using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying || !ShopSettleMode.Active
+				|| OuterLoopEnterSettleScenario.Sampling))
+			{
+				if (GUILayout.Button("Sample Current XP Entry Anim -> Console"))
+				{
+					if (OuterLoopEnterSettleScenario.StartSample())
+						_lastAction = "Sampling XP entry animation every frame - result will appear in Console as [OUTERLOOP XP SAMPLE]";
+				}
+			}
+			if (!string.IsNullOrEmpty(OuterLoopEnterSettleScenario.LastSampleSummary))
+				EditorGUILayout.HelpBox(OuterLoopEnterSettleScenario.LastSampleSummary, MessageType.None);
 
 			using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
 			{

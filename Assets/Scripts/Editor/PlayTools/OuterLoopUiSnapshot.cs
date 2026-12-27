@@ -128,6 +128,12 @@ namespace OneDeckPlayTools
 		public bool headerActive;
 		public string lvText = "";
 		public float xpBar01;
+		public float paintedXpFill01;
+		public float xpTrackWidth;
+		public bool xpCapEnabled;
+		public bool xpBodyEnabled;
+		public bool entryAnimRunning;
+		public int entryCrossed;
 		public string leaveButtonLabel = "";
 		public string leaveRestLabel = "";
 		public bool leaveButtonDisabled;
@@ -218,6 +224,8 @@ namespace OneDeckPlayTools
 				+ " phase=" + currentPhase + " pendingSettlement=" + pendingSettlement
 				+ " resultButton=" + (resultAdvancePresent ? (resultAdvanceArmed ? "armed" : "wait") : "none"));
 			sb.AppendLine("header=[" + headerPlain + "] lv=[" + lvText + "] xp=" + xpBar01.ToString("0.###")
+				+ " paintXp=" + paintedXpFill01.ToString("0.###") + (xpCapEnabled || xpBodyEnabled ? "" : "(hidden)")
+				+ " entryAnim=" + (entryAnimRunning ? "on" : "off") + " m=" + entryCrossed
 				+ " leave=[" + leaveButtonLabel + "] disabled=" + leaveButtonDisabled);
 			sb.AppendLine("packs=" + packs.Count + " spread=" + spreadTotal + " flipped=" + flipped
 				+ " shopBoard=" + shopBoardCount + " shopPhys=" + shopPhysCount + " playerPhys=" + playerPhysCount
@@ -237,6 +245,43 @@ namespace OneDeckPlayTools
 	/// </summary>
 	public static class OuterLoopUiSnapshotReader
 	{
+		/// <summary>
+		/// Measures the rendered cap/body width against the track width (not the static career value),
+		/// so live animation frames and zero-fill hidden states are visible in the snapshot.
+		/// </summary>
+		public static float MeasurePaintedXpFill01(SpriteRenderer cap, SpriteRenderer body, float trackLeft, float trackWidth)
+		{
+			if (trackWidth <= 0f) return 0f;
+			float leftEdge = trackLeft;
+			float rightEdge = trackLeft;
+			bool any = false;
+			if (cap != null && cap.enabled)
+			{
+				float capW = cap.size.x;
+				float capLeft = cap.transform.localPosition.x - capW * 0.5f;
+				leftEdge = capLeft;
+				rightEdge = capLeft + capW;
+				any = true;
+			}
+			if (body != null && body.enabled && body.sprite != null)
+			{
+				float bodyW = body.sprite.bounds.size.x * body.transform.localScale.x;
+				float bodyLeft = body.transform.localPosition.x - bodyW * 0.5f;
+				if (!any)
+				{
+					leftEdge = bodyLeft;
+					rightEdge = bodyLeft + bodyW;
+				}
+				else
+				{
+					leftEdge = Mathf.Min(leftEdge, bodyLeft);
+					rightEdge = Mathf.Max(rightEdge, bodyLeft + bodyW);
+				}
+				any = true;
+			}
+			return any ? Mathf.Clamp01(Mathf.Max(0f, rightEdge - leftEdge) / trackWidth) : 0f;
+		}
+
 		private static int PendingFixedUnlockCount(MetaSettleSession session, MetaProgress progress)
 		{
 			if (session == null || session.FixedUnlockIds == null) return 0;
@@ -401,6 +446,15 @@ namespace OneDeckPlayTools
 				s.modeActive = ShopSettleMode.Active;
 				s.stageOk = OuterLoopPlayReflection.GetField<bool>(mode, "_stageOk");
 				s.panelShown = OuterLoopPlayReflection.GetField<bool>(mode, "_panelShown");
+				s.entryAnimRunning = OuterLoopPlayReflection.GetField<bool>(mode, "_entryAnimRunning");
+				s.entryCrossed = OuterLoopPlayReflection.GetField<int>(mode, "_entryCrossed");
+				SpriteRenderer xpCap = OuterLoopPlayReflection.GetField<SpriteRenderer>(mode, "_xpCap");
+				SpriteRenderer xpBody = OuterLoopPlayReflection.GetField<SpriteRenderer>(mode, "_xpBody");
+				s.xpTrackWidth = OuterLoopPlayReflection.GetField<float>(mode, "_xpTrackW");
+				s.xpCapEnabled = xpCap != null && xpCap.enabled;
+				s.xpBodyEnabled = xpBody != null && xpBody.enabled;
+				s.paintedXpFill01 = MeasurePaintedXpFill01(xpCap, xpBody,
+					OuterLoopPlayReflection.GetField<float>(mode, "_xpTrackLeft"), s.xpTrackWidth);
 				s.endState = OuterLoopPlayReflection.GetField<bool>(mode, "_endState");
 				s.forwardReady = OuterLoopPlayReflection.GetField<bool>(mode, "_forwardReady");
 				s.exitScheduled = OuterLoopPlayReflection.GetField<bool>(mode, "_exitScheduled");
