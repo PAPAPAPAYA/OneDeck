@@ -18,7 +18,7 @@ namespace OneDeckPlayTools
 		private Vector2 _scroll;
 		private double _nextRefresh;
 
-		[MenuItem("Tools/Outer Loop Playground")]
+		[MenuItem("Tools/Play/Outer Loop Playground")]
 		public static void Open()
 		{
 			GetWindow<OuterLoopPlaygroundWindow>("Outer Loop Playground");

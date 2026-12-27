@@ -12,7 +12,7 @@ using DefaultNamespace.Managers;
 /// <summary>
 /// Pre-build configuration gate. Verifies that test toggles, server environment and
 /// deck reference assets are in their release-expected state before a player build.
-/// Manual run: menu OneDeck > Build Config Check. Automatic run: IPreprocessBuildWithReport
+/// Manual run: menu Tools > Build > Build Config Check. Automatic run: IPreprocessBuildWithReport
 /// hook aborts the build on any ERROR-level failure (bypass: ONEDECK_SKIP_CONFIG_CHECK=1).
 ///
 /// Scene values (TestManager / DeckTester) are read from the in-memory loaded scene —
@@ -309,7 +309,7 @@ public static class BuildConfigValidator
 }
 
 /// <summary>
-/// OneDeck > Build Config Check. Lists every check with its actual vs expected value;
+/// Tools > Build > Build Config Check. Lists every check with its actual vs expected value;
 /// failing rows with a context object get a Ping button that locates the offender.
 /// </summary>
 public class BuildConfigValidatorWindow : EditorWindow
@@ -318,7 +318,7 @@ public class BuildConfigValidatorWindow : EditorWindow
 	private Vector2 scrollPosition;
 	private GUIStyle resultLabel;
 
-	[MenuItem("OneDeck/Build Config Check")]
+	[MenuItem("Tools/Build/Build Config Check")]
 	public static void Open()
 	{
 		BuildConfigValidatorWindow window = GetWindow<BuildConfigValidatorWindow>("Build Config Check");

@@ -1,6 +1,6 @@
 # Shop & Save Bench — utility 被动与 meta 胜利结算沙盒（2026-12-19）
 
-状态：**已实现**（Editor-only 纯逻辑 bench + 24 个 EditMode 测试）。点击菜单 `Tools/Shop & Save Bench` 打开。
+状态：**已实现**（Editor-only 纯逻辑 bench + 24 个 EditMode 测试）。点击菜单 `Tools/Benches/Shop & Save Bench` 打开。
 
 ## 1. 它是什么
 
@@ -17,7 +17,7 @@ Card Bench 只覆盖「战斗内卡牌效果」；本 bench 补上同一类问�
 |------|------|
 | `Assets/Scripts/Editor/ShopBench/ShopBenchCatalog.cs` | 扫描 4.0 池里的 utility 被动（18 张）；读取 `ShopPoolRef.asset`、`MetaConfig.asset`、`ShopRarityWeightRef_0.asset`；`BuildMetaPool()`。首次使用自动加载（`EnsureLoaded`），也可 `Refresh()`。 |
 | `Assets/Scripts/Editor/ShopBench/ShopBenchSession.cs` | 纯逻辑状态：`ShopBenchUtilityInputs`、`ShopBenchUtilityState`（`Bonus` / `Numbers` / `Board` / `BuildBoardPreview`）、`ShopBenchMetaState`（`ResetSandbox` / `ApplyRunEnd` / `Claim` / `CurrentRow`）、`ShopBenchSaveBench.RoundTrip`、报告文本生成。 |
-| `Assets/Scripts/Editor/ShopBench/ShopBenchWindow.cs` | `EditorWindow`：`Tools/Shop & Save Bench`，两个 tab，显示/操作上述状态并输出可复制报告。 |
+| `Assets/Scripts/Editor/ShopBench/ShopBenchWindow.cs` | `EditorWindow`：`Tools/Benches/Shop & Save Bench`，两个 tab，显示/操作上述状态并输出可复制报告。 |
 | `Assets/Scripts/Editor/Tests/ShopBenchToolTests.cs` | 24 个 EditMode 测试（见 §6）。 |
 | `docs/ShopBench_2026-12-19.md` | 本文档。 |
 

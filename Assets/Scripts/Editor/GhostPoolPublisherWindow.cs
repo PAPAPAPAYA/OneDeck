@@ -8,7 +8,7 @@ using UnityEngine.Networking;
 
 /// <summary>
 /// Editor Play Ghost Pool Publisher (draw plan rev.4 ruling 【1】).
-/// Window: Tools > OneDeck > Ghost Pool Publisher.
+/// Window: Tools > Play > Ghost Pool Publisher.
 ///
 /// What it gives the developer:
 /// - Explicit Play-mode telemetry isolation controls (EditorPlayTelemetryIsolation): experiment
@@ -91,7 +91,7 @@ public class GhostPoolPublisherWindow : EditorWindow
 	private Vector2 _scroll;
 	private string _status = "";
 	private string _recordName = "";
-	private string _gameVersion = DeckNetworkClient.GameVersion;
+	private string _gameVersion = "";
 	private int _sessionNum = 1;
 	private int _hpMax = 30;
 	private int _winAmount = 0;
@@ -104,7 +104,7 @@ public class GhostPoolPublisherWindow : EditorWindow
 
 	private readonly List<PendingRequest> _pendingRequests = new List<PendingRequest>();
 
-	[MenuItem("Tools/OneDeck/Ghost Pool Publisher")]
+	[MenuItem("Tools/Play/Ghost Pool Publisher")]
 	public static void Open()
 	{
 		GhostPoolPublisherWindow window = GetWindow<GhostPoolPublisherWindow>();
@@ -131,23 +131,27 @@ public class GhostPoolPublisherWindow : EditorWindow
 	private void OnEnable()
 	{
 		EnsureLoaded();
+		_gameVersion = DeckNetworkClient.GameVersion;
 		EditorApplication.update += OnEditorUpdate;
 	}
 
 	private void OnDisable()
 	{
 		EditorApplication.update -= OnEditorUpdate;
-		foreach (PendingRequest p in _pendingRequests)
+		if (_pendingRequests != null)
 		{
-			try { if (p.request != null) { p.request.Abort(); p.request.Dispose(); } }
-			catch { /* disposing window */ }
+			foreach (PendingRequest p in _pendingRequests)
+			{
+				try { if (p.request != null) { p.request.Abort(); p.request.Dispose(); } }
+				catch { /* disposing window */ }
+			}
+			_pendingRequests.Clear();
 		}
-		_pendingRequests.Clear();
 	}
 
 	private void OnEditorUpdate()
 	{
-		if (_pendingRequests.Count == 0) return;
+		if (_pendingRequests == null || _pendingRequests.Count == 0) return;
 		for (int i = _pendingRequests.Count - 1; i >= 0; i--)
 		{
 			PendingRequest p = _pendingRequests[i];

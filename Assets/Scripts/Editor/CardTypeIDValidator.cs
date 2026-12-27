@@ -5,7 +5,7 @@ using UnityEngine;
 
 public static class CardTypeIDValidator
 {
-	[MenuItem("Tools/Validate Card Type IDs")]
+	[MenuItem("Tools/Validation/Validate Card Type IDs")]
 	public static void Validate()
 	{
 		string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs/Cards" });

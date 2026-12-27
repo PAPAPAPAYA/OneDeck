@@ -1,7 +1,7 @@
 # Card Bench effect sweep — active 4.0 card pool (2026-12-19)
 
 - Date: 2026-12-19
-- Tool: Unity Editor `Tools/Card Bench` (pilot v0, Editor-only, no Play Mode)
+- Tool: Unity Editor `Tools/Benches/Card Bench` (pilot v0, Editor-only, no Play Mode)
 - Scope: all 114 prefabs in `CardBenchCatalog.ActiveCards` (`Assets/Prefabs/Cards/4.0`, `-1_Test` excluded)
 - Raw data / repro: `.agent_workspace/cardbench/` (`sweep_default.json`, `sweep_rich.json`, `probe_*_out.txt`, `report_data.json`, `appendix_table.md`)
 - Related plan: `plans/plan-card-bench-pilot-2026-12-17.md`

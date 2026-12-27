@@ -36,7 +36,7 @@ public sealed class CardBenchWindow : EditorWindow
 	private CardBenchSnapshot _snapshotTextSource;
 	private string _snapshotText = "";
 
-	[MenuItem("Tools/Card Bench")]
+	[MenuItem("Tools/Benches/Card Bench")]
 	public static void Open()
 	{
 		var window = GetWindow<CardBenchWindow>();

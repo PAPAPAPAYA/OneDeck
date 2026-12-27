@@ -31,7 +31,7 @@ public sealed class ShopBenchWindow : EditorWindow
 	private Vector2 _utilityScroll;
 	private Vector2 _metaScroll;
 
-	[MenuItem("Tools/Shop & Save Bench")]
+	[MenuItem("Tools/Benches/Shop & Save Bench")]
 	public static void Open()
 	{
 		ShopBenchWindow window = GetWindow<ShopBenchWindow>();

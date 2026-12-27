@@ -137,7 +137,7 @@ public static class CardSelectorMigrationTool
 		return true;
 	}
 
-	[MenuItem("Tools/Card Selector/Validate Targeting")]
+	[MenuItem("Tools/Validation/Card Selector/Validate Targeting")]
 	public static void ValidateAllMenu()
 	{
 		LogReport(Scan(DefaultRoot));

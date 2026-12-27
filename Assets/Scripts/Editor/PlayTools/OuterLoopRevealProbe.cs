@@ -31,9 +31,9 @@ namespace OneDeckPlayTools
 		private int _skip;
 		private bool _seedOk;
 
-		// Sibling leaf, NOT a child of "Tools/Outer Loop Playground": a submenu path under the
+		// Sibling leaf, NOT a child of "Tools/Play/Outer Loop Playground": a submenu path under the
 		// window's menu item turns that item into a submenu folder, so its Open() never runs.
-		[MenuItem("Tools/Outer Loop Reveal Suite (OLR-1..7)")]
+		[MenuItem("Tools/Play/Outer Loop Reveal Suite (OLR-1..7)")]
 		public static void StartRun()
 		{
 			if (!EditorApplication.isPlaying)
