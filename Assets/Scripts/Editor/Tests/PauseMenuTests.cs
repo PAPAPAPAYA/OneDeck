@@ -122,6 +122,23 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		Assert.IsTrue(_menu.CompendiumButton.shadow.raycastTarget);
 	}
 
+	[Test]
+	public void PauseDim_OverscansOverlayOnAllSides()
+	{
+		RectTransform dimRect = (RectTransform)_menu.OverlayRect.Find("Dim");
+		Assert.IsNotNull(dimRect);
+		Assert.AreEqual(0, dimRect.GetSiblingIndex(), "Dim must stay behind MainPanel.");
+		Assert.AreEqual(Vector2.zero, dimRect.anchorMin);
+		Assert.AreEqual(Vector2.one, dimRect.anchorMax);
+		Assert.GreaterOrEqual(-dimRect.offsetMin.x, 200f);
+		Assert.GreaterOrEqual(-dimRect.offsetMin.y, 200f);
+		Assert.GreaterOrEqual(dimRect.offsetMax.x, 200f);
+		Assert.GreaterOrEqual(dimRect.offsetMax.y, 200f);
+		Image dimImage = dimRect.GetComponent<Image>();
+		Assert.IsTrue(dimImage.raycastTarget);
+		Assert.AreEqual(GameColorPalette.SettleDimColor, dimImage.color);
+	}
+
 	private static void AssertInside(RectTransform root, RectTransform child, string what)
 	{
 		Bounds bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(root, child);

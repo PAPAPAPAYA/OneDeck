@@ -27,6 +27,7 @@ public class PauseMenu : MonoBehaviour
 	private const float SpeedPillGap = 12f;
 	private const float SliderTrackThickness = 12f;
 	private const float SliderHandleDiameter = 24f;
+	private const float DimOverscan = 200f;
 
 	private static readonly string[] SpeedLabels = { "0.5×", "1×", "1.5×", "2×" };
 
@@ -473,7 +474,14 @@ public class PauseMenu : MonoBehaviour
 		RectTransform overlayRect = (RectTransform)_overlay.transform;
 		FillParent(overlayRect);
 		var dim = CreateImage("Dim", overlayRect, GameColorPalette.SettleDimColor, true);
-		FillParent((RectTransform)dim.transform);
+		RectTransform dimRect = (RectTransform)dim.transform;
+		FillParent(dimRect);
+		// VISUAL-FIX(2026-12-27): pause dim guarded past screen edges against transient canvas/screen size lag
+		//   Cause:    A pure FillParent dim matches the canvas rect 1:1, so a 1-frame CanvasScaler resize lag can expose a screen border
+		//   Affects:  PauseMenu Dim (ConfirmDim / AbandonDim sit above the already-overscanned main Dim and need no change)
+		//   Regress:  Open pause, then drag-resize the Game View window / change resolution; no un-dimmed game pixels appear at screen edges
+		dimRect.offsetMin = new Vector2(-DimOverscan, -DimOverscan);
+		dimRect.offsetMax = new Vector2(DimOverscan, DimOverscan);
 
 		RectTransform mainPanel = CreateCenteredRect("MainPanel", overlayRect, PanelWidth, PanelHeight);
 		_mainPanelGroup = mainPanel.gameObject.AddComponent<CanvasGroup>();
