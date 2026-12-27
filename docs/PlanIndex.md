@@ -9,9 +9,9 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 | --- | --- |
 | `proposed` | 2 |
 | `in_progress` | 8 |
-| `implemented` | 137 |
+| `implemented` | 138 |
 | `archived` | 17 |
-| **Total** | **164** |
+| **Total** | **165** |
 
 ## Open Plans (proposed and in_progress)
 
@@ -32,6 +32,7 @@ Source of truth: the `> Status:` block at the top of each `plans/*.md`. Rebuild 
 
 | Date | Plan | Status | Evidence | Note / Archived |
 | --- | --- | --- | --- | --- |
+| 2026-12-26 | [plan-pause-volume-mute-2026-12-26.md](../plans/plan-pause-volume-mute-2026-12-26.md) | `implemented` | Sfx.cs + Sfx.Settings.cs (partial facade), PauseMenu.cs volume slider + mute pill; PauseMenuTests 17/17 (4 new volume/mute tests); 69/69 focused EditMode tests passed across PauseMenu, GamePause, PauseGate, Compendium, and Sfx suites (2026-12-26) | - |
 | 2026-12-22 | [plan-ftue-unlock-pacing-2026-12-22.md](../plans/plan-ftue-unlock-pacing-2026-12-22.md) | `implemented` | 647bb39f, f627a614 (FTUE unlock pacing; Play walkthrough 43/43 checks) | - |
 | 2026-12-22 | [plan-meta-card-physical-face-2026-12-22.md](../plans/plan-meta-card-physical-face-2026-12-22.md) | `implemented` | 3c7c84b7 (physical meta card face via MetaCardFaceView and PhysicalCardParent slots) | Play Mode not run for that slice. |
 | 2026-12-22 | [plan-utility-passive-desc-upgrade-label-2026-12-22.md](../plans/plan-utility-passive-desc-upgrade-label-2026-12-22.md) | `implemented` | 593cc3d1 (18 prefabs + 18 Notion rows + convention doc; ERROR=0) | Play card-face display check not run. |

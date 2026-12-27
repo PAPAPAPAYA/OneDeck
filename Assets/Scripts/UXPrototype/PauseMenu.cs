@@ -19,6 +19,14 @@ public class PauseMenu : MonoBehaviour
 	private const float ConfirmHeight = 300f;
 	private const float AbandonConfirmHeight = 220f;
 	private const float ContentInset = 44f;
+	private const float VolumeSliderWidth = 292f;
+	private const float VolumeMuteGap = 16f;
+	private const float VolumeMuteButtonWidth = 124f;
+	private const float SpeedRowTop = 154f;
+	private const float SpeedRowHeight = 50f;
+	private const float SpeedPillGap = 12f;
+	private const float SliderTrackThickness = 12f;
+	private const float SliderHandleDiameter = 24f;
 
 	private static readonly string[] SpeedLabels = { "0.5×", "1×", "1.5×", "2×" };
 
@@ -34,9 +42,13 @@ public class PauseMenu : MonoBehaviour
 	private CanvasGroup _mainPanelGroup;
 	private GameObject _confirmOverlay;
 	private CompendiumPage _compendiumPage;
-	private Slider _speedSlider;
 	private TextMeshProUGUI _speedValueText;
-	private readonly List<TextMeshProUGUI> _speedTickLabels = new List<TextMeshProUGUI>();
+	private readonly List<ResultPillButton> _speedPills = new List<ResultPillButton>();
+	private int? _speedPillVisualApplied;
+	private Slider _volumeSlider;
+	private TextMeshProUGUI _volumeValueText;
+	private ResultPillButton _muteButton;
+	private bool? _muteVisualApplied;
 	private ResultPillButton _compendiumButton;
 	private ResultPillButton _resumeButton;
 	private ResultPillButton _abandonButton;
@@ -55,9 +67,11 @@ public class PauseMenu : MonoBehaviour
 	public bool IsExitConfirmationOpen => _confirmOverlay != null && _confirmOverlay.activeSelf;
 	public bool IsExitRequested => _exiting;
 	public bool IsAbandonConfirmationOpen => _abandonConfirmOverlay != null && _abandonConfirmOverlay.activeSelf;
-	public Slider AnimationSpeedSlider => _speedSlider;
+	public IReadOnlyList<ResultPillButton> AnimationSpeedPills => _speedPills;
 	public TextMeshProUGUI AnimationSpeedValueText => _speedValueText;
-	public IReadOnlyList<TextMeshProUGUI> AnimationSpeedTickLabels => _speedTickLabels;
+	public Slider VolumeSlider => _volumeSlider;
+	public TextMeshProUGUI VolumeValueText => _volumeValueText;
+	public ResultPillButton MuteButton => _muteButton;
 	public ResultPillButton CompendiumButton => _compendiumButton;
 	public ResultPillButton ResumeButton => _resumeButton;
 	public ResultPillButton AbandonButton => _abandonButton;
@@ -120,7 +134,10 @@ public class PauseMenu : MonoBehaviour
 		BuildUi();
 		GamePause.PauseChanged += HandlePauseChanged;
 		GamePause.AnimationSpeedIndexChanged += HandleAnimationSpeedIndexChanged;
+		Sfx.MasterVolumeStepChanged += HandleMasterVolumeStepChanged;
+		Sfx.MutedChanged += HandleMutedChanged;
 		SyncSpeedControls();
+		SyncVolumeControls();
 		ApplyPauseState(GamePause.IsOpen);
 		_initialized = true;
 	}
@@ -130,6 +147,8 @@ public class PauseMenu : MonoBehaviour
 		if (_instance == this) _instance = null;
 		GamePause.PauseChanged -= HandlePauseChanged;
 		GamePause.AnimationSpeedIndexChanged -= HandleAnimationSpeedIndexChanged;
+		Sfx.MasterVolumeStepChanged -= HandleMasterVolumeStepChanged;
+		Sfx.MutedChanged -= HandleMutedChanged;
 		if (_compendiumPage != null)
 		{
 			_compendiumPage.DisposeRuntime();
@@ -182,6 +201,14 @@ public class PauseMenu : MonoBehaviour
 	{
 		if (_exiting || IsExitConfirmationOpen || IsAbandonConfirmationOpen || IsCompendiumOpen) return;
 		GamePause.Close();
+	}
+
+	/// <summary>Mute toggle keeps the volume level; unmuting auditions the restored level with UI11.</summary>
+	public void ToggleMute()
+	{
+		bool mute = !Sfx.Muted;
+		Sfx.SetMuted(mute);
+		if (!mute) Sfx.Play(SfxCue.UI11);
 	}
 
 	public void OpenExitConfirmation()
@@ -296,6 +323,18 @@ public class PauseMenu : MonoBehaviour
 		SyncSpeedControls();
 	}
 
+	private void HandleMasterVolumeStepChanged(int step)
+	{
+		// Audition tick fires after _masterVolume was applied, so the player hears the new level.
+		if (!Sfx.Muted) Sfx.Play(SfxCue.UI11);
+		SyncVolumeControls();
+	}
+
+	private void HandleMutedChanged(bool muted)
+	{
+		SyncVolumeControls();
+	}
+
 	private void ApplyPauseState(bool isOpen)
 	{
 		if (_overlay == null) return;
@@ -303,7 +342,11 @@ public class PauseMenu : MonoBehaviour
 		_confirmOverlay.SetActive(false);
 		if (_abandonConfirmOverlay != null) _abandonConfirmOverlay.SetActive(false);
 		RestoreMainPanel();
-		if (isOpen) SyncSpeedControls();
+		if (isOpen)
+		{
+			SyncSpeedControls();
+			SyncVolumeControls();
+		}
 		_overlay.SetActive(isOpen);
 		// Shell sound rides the real layer transition only: Initialize's state sync (before
 		// _initialized) stays silent, and terminal consequences (quit/abandon) consume the
@@ -361,24 +404,45 @@ public class PauseMenu : MonoBehaviour
 	private void SyncSpeedControls()
 	{
 		int index = Mathf.Clamp(GamePause.AnimationSpeedIndex, 0, SpeedLabels.Length - 1);
-		if (_speedSlider != null) _speedSlider.SetValueWithoutNotify(index);
 		if (_speedValueText != null) _speedValueText.text = SpeedLabels[index];
-		for (int i = 0; i < _speedTickLabels.Count; i++)
+		// SetPressed snaps the face lift tween to rest, which would cancel an unselected pill's hover pose on redundant syncs.
+		if (_speedPillVisualApplied == index) return;
+		_speedPillVisualApplied = index;
+		for (int i = 0; i < _speedPills.Count; i++)
 		{
-			bool active = i == index;
-			TextMeshProUGUI tick = _speedTickLabels[i];
-			Color color = GameColorPalette.ButtonFaceColor;
-			if (!active) color.a = 0.45f;
-			tick.color = color;
-			tick.font = active ? _boldFont : _regularFont;
+			_speedPills[i].SetPressed(i == index);
 		}
 	}
 
-	private void OnSpeedSliderChanged(float value)
+	private void SyncVolumeControls()
 	{
-		int index = Mathf.Clamp(Mathf.RoundToInt(value), 0, SpeedLabels.Length - 1);
+		int step = Sfx.MasterVolumeStep;
+		if (_volumeSlider != null) _volumeSlider.SetValueWithoutNotify(step);
+		if (_volumeValueText != null) _volumeValueText.text = Sfx.GetMasterVolumePercent() + "%";
+		bool muted = Sfx.Muted;
+		// Only push SetPressed on a real mute edge: SetPressed snaps the face lift tween to rest,
+		// which would cancel an active hover pose during unrelated volume syncs.
+		if (_muteButton != null && _muteVisualApplied != muted)
+		{
+			_muteVisualApplied = muted;
+			_muteButton.label.text = muted ? "已静音" : "静音";
+			_muteButton.SetPressed(muted);
+		}
+	}
+
+	private void SelectSpeedIndex(int index)
+	{
 		GamePause.SetAnimationSpeedIndex(index);
 		SyncSpeedControls();
+	}
+
+	private void OnVolumeSliderChanged(float value)
+	{
+		int step = Mathf.Clamp(Mathf.RoundToInt(value), Sfx.MasterVolumeMinStep, Sfx.MasterVolumeMaxStep);
+		// Dragging volume above zero while muted is an explicit request to hear again.
+		if (Sfx.Muted && step > Sfx.MasterVolumeMinStep) Sfx.SetMuted(false);
+		Sfx.SetMasterVolumeStep(step);
+		SyncVolumeControls();
 	}
 
 	private void EnsureCanvas()
@@ -416,32 +480,61 @@ public class PauseMenu : MonoBehaviour
 		AddPanelSurface(mainPanel);
 
 		CreateTopText(mainPanel, "Title", "暂停", 36f, FontStyles.Bold,
-			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 20f, 48f, ContentInset, ContentInset, 8f);
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center, 16f, 40f, ContentInset, ContentInset, 8f);
 
-		_compendiumButton = CreatePill(mainPanel, "图鉴", ContentInset, 80f, 432f, 56f, 24f, FontStyles.Bold, OpenCompendium);
+		_compendiumButton = CreatePill(mainPanel, "图鉴", ContentInset, 66f, 432f, 48f, 24f, FontStyles.Bold, OpenCompendium);
 
-		CreateTopText(mainPanel, "SpeedLabel", "动画速度", 21f, FontStyles.Bold,
-			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Left, 151f, 30f, ContentInset, ContentInset);
-		_speedValueText = CreateTopText(mainPanel, "SpeedValue", SpeedLabels[GamePause.AnimationSpeedIndex], 21f,
-			FontStyles.Bold, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Right, 151f, 30f,
+		CreateTopText(mainPanel, "SpeedLabel", "动画速度", 20f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Left, 124f, 24f, ContentInset, ContentInset);
+		_speedValueText = CreateTopText(mainPanel, "SpeedValue", SpeedLabels[GamePause.AnimationSpeedIndex], 20f,
+			FontStyles.Bold, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Right, 124f, 24f,
 			ContentInset, ContentInset);
 
-		_speedSlider = CreateSpeedSlider(mainPanel, ContentInset, 184f, 432f, 38f);
-		CreateSpeedTicks(mainPanel);
+		// VISUAL-FIX(2026-12-26): pause speed slider looked like an oval bead on a spear shaft; replaced with 4 gold-selected pills and round volume knob
+		//   Cause:    RoundedCorner border is 25 ref units at pixelsPerUnitMultiplier=1 (64px at 256ppu, reference 100): on the 24x32 handle its
+		//             corners squeezed into 12x16 ellipses, and on 12-high track/fill bars horizontal border stayed 25 while vertical squeezed
+		//             to 6 (4.2:1 spear caps, leftover fill tip visible on the left). Slider.UpdateVisuals forces handle anchorMin/Max.y to 0..1
+		//             every refresh, so setting handle Y anchors once cannot make it square. Speed detents are discrete and never needed a slider.
+		//   Affects:  PauseMenu.BuildUi (speed pills via CreatePill/ResultPillButton) and CreateSlider (VolumeSlider)
+		//   Regress:  Open pause (Escape): 4 pills 0.5x/1x/1.5x/2x sit between SpeedLabel and VolumeLabel with native corner radius (no mult change);
+		//             selected pill shows StartCardColor face + StartCardTextColor label, never disabled, same size/lift as unselected rest pose.
+		//             VolumeSlider knob is a true 24x24 circle inside Track at every value, Track/Fill caps are r=6 semicircles, 0% fill has no tip.
+		float speedPillWidth = (PanelWidth - ContentInset * 2f - SpeedPillGap * (SpeedLabels.Length - 1)) / SpeedLabels.Length;
+		for (int i = 0; i < SpeedLabels.Length; i++)
+		{
+			int index = i;
+			float left = ContentInset + index * (speedPillWidth + SpeedPillGap);
+			ResultPillButton pill = CreatePill(mainPanel, SpeedLabels[i], left, SpeedRowTop,
+				speedPillWidth, SpeedRowHeight, 22f, FontStyles.Normal, () => SelectSpeedIndex(index));
+			_speedPills.Add(pill);
+		}
 
-		_resumeButton = CreatePill(mainPanel, "返回", ContentInset, 259f, 432f, 64f, 26f, FontStyles.Bold, Resume);
+		CreateTopText(mainPanel, "VolumeLabel", "音量", 20f, FontStyles.Bold,
+			GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Left, 218f, 24f, ContentInset, ContentInset);
+		_volumeValueText = CreateTopText(mainPanel, "VolumeValue", Sfx.GetMasterVolumePercent() + "%", 20f,
+			FontStyles.Bold, GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Right, 218f, 24f,
+			ContentInset, ContentInset);
+
+		_volumeSlider = CreateSlider(mainPanel, "VolumeSlider", ContentInset, 246f, VolumeSliderWidth, 40f,
+			Sfx.MasterVolumeMinStep, Sfx.MasterVolumeMaxStep, Sfx.MasterVolumeStep, OnVolumeSliderChanged);
+		_muteButton = CreatePill(mainPanel, "静音", ContentInset + VolumeSliderWidth + VolumeMuteGap, 246f,
+			VolumeMuteButtonWidth, 40f, 20f, FontStyles.Bold, ToggleMute);
+		_muteButton.label.characterSpacing = 2f;
+		SyncVolumeControls();
+
+		_resumeButton = CreatePill(mainPanel, "返回", ContentInset, 296f, 432f, 54f, 26f, FontStyles.Bold, Resume);
 
 		RectTransform divider = MakeRect("Divider", mainPanel);
-		SetTopBand(divider, 339f, 2f, 74f, 74f);
+		SetTopBand(divider, 360f, 2f, 74f, 74f);
 		var dividerImage = divider.gameObject.AddComponent<Image>();
 		Color dividerColor = GameColorPalette.CardTextSoftColor;
 		dividerColor.a = 0.35f;
 		dividerImage.color = dividerColor;
 		dividerImage.raycastTarget = false;
 
-		_abandonButton = CreatePill(mainPanel, "放弃本局", ContentInset, 356f, 432f, 54f, 22f, FontStyles.Normal, OpenAbandonConfirmation);
+		_abandonButton = CreatePill(mainPanel, "放弃本局", ContentInset, 372f, 432f, 50f, 22f, FontStyles.Normal, OpenAbandonConfirmation);
 		SyncAbandonAvailability();
-		_exitButton = CreatePill(mainPanel, "退出游戏", ContentInset, 421f, 432f, 54f, 22f, FontStyles.Normal, OpenExitConfirmation);
+		_exitButton = CreatePill(mainPanel, "退出游戏", ContentInset, 432f, 432f, 50f, 22f, FontStyles.Normal, OpenExitConfirmation);
 
 		BuildConfirmation(overlayRect);
 		BuildAbandonConfirmation(overlayRect);
@@ -511,9 +604,10 @@ public class PauseMenu : MonoBehaviour
 		StyleRounded(body);
 	}
 
-	private Slider CreateSpeedSlider(Transform parent, float left, float top, float width, float height)
+	private Slider CreateSlider(Transform parent, string name, float left, float top, float width, float height,
+		float minValue, float maxValue, float initialValue, UnityEngine.Events.UnityAction<float> onChanged)
 	{
-		RectTransform root = MakeRect("AnimationSpeedSlider", parent);
+		RectTransform root = MakeRect(name, parent);
 		PlaceTopLeft(root, left, top, width, height);
 		var hitArea = root.gameObject.AddComponent<Image>();
 		hitArea.color = Color.clear;
@@ -524,23 +618,25 @@ public class PauseMenu : MonoBehaviour
 		slider.navigation = new Navigation { mode = Navigation.Mode.None };
 		slider.direction = Slider.Direction.LeftToRight;
 		slider.wholeNumbers = true;
-		slider.minValue = 0f;
-		slider.maxValue = SpeedLabels.Length - 1;
+		slider.minValue = minValue;
+		slider.maxValue = maxValue;
 
 		RectTransform track = MakeRect("Track", root);
 		track.anchorMin = track.anchorMax = new Vector2(0.5f, 0.5f);
-		track.sizeDelta = new Vector2(width, 12f);
+		track.sizeDelta = new Vector2(width, SliderTrackThickness);
 		track.anchoredPosition = Vector2.zero;
 		var trackImage = track.gameObject.AddComponent<Image>();
 		trackImage.color = GameColorPalette.SlotRecessColor;
 		trackImage.raycastTarget = false;
-		StyleRounded(trackImage);
+		StyleRounded(trackImage, SliderTrackThickness * 0.5f);
 
+		float handleRadius = SliderHandleDiameter * 0.5f;
 		RectTransform fillArea = MakeRect("Fill Area", root);
 		fillArea.anchorMin = new Vector2(0f, 0.5f);
 		fillArea.anchorMax = new Vector2(1f, 0.5f);
-		fillArea.sizeDelta = new Vector2(0f, 12f);
-		fillArea.anchoredPosition = Vector2.zero;
+		fillArea.pivot = new Vector2(0.5f, 0.5f);
+		fillArea.offsetMin = new Vector2(handleRadius, -SliderTrackThickness * 0.5f);
+		fillArea.offsetMax = new Vector2(-handleRadius, SliderTrackThickness * 0.5f);
 		RectTransform fill = MakeRect("Fill", fillArea);
 		fill.anchorMin = Vector2.zero;
 		fill.anchorMax = Vector2.one;
@@ -551,50 +647,34 @@ public class PauseMenu : MonoBehaviour
 		fillColor.a = 0.72f;
 		fillImage.color = fillColor;
 		fillImage.raycastTarget = false;
-		StyleRounded(fillImage);
+		StyleRounded(fillImage, SliderTrackThickness * 0.5f);
 		slider.fillRect = fill;
 
+		// Slider.UpdateVisuals forces handle Y anchors to 0..1 every refresh, so squareness comes from
+		// handleArea height == handle.sizeDelta.x with handle.sizeDelta.y == 0; insetting both container
+		// areas by handleRadius keeps the handle flush inside Track and ends Fill at the handle center.
 		RectTransform handleArea = MakeRect("Handle Slide Area", root);
 		handleArea.anchorMin = new Vector2(0f, 0.5f);
 		handleArea.anchorMax = new Vector2(1f, 0.5f);
-		handleArea.sizeDelta = new Vector2(0f, 32f);
-		handleArea.anchoredPosition = Vector2.zero;
+		handleArea.pivot = new Vector2(0.5f, 0.5f);
+		handleArea.offsetMin = new Vector2(handleRadius, -handleRadius);
+		handleArea.offsetMax = new Vector2(-handleRadius, handleRadius);
 		RectTransform handle = MakeRect("Handle", handleArea);
 		handle.anchorMin = new Vector2(0.5f, 0f);
 		handle.anchorMax = new Vector2(0.5f, 1f);
 		handle.pivot = new Vector2(0.5f, 0.5f);
-		handle.sizeDelta = new Vector2(24f, 0f);
+		handle.sizeDelta = new Vector2(SliderHandleDiameter, 0f);
 		handle.anchoredPosition = Vector2.zero;
 		var handleImage = handle.gameObject.AddComponent<Image>();
 		handleImage.color = GameColorPalette.ButtonFaceColor;
 		handleImage.raycastTarget = true;
-		StyleRounded(handleImage);
+		StyleRounded(handleImage, handleRadius);
 		slider.handleRect = handle;
 		slider.targetGraphic = handleImage;
 
-		slider.SetValueWithoutNotify(GamePause.AnimationSpeedIndex);
-		slider.onValueChanged.AddListener(OnSpeedSliderChanged);
+		slider.SetValueWithoutNotify(initialValue);
+		slider.onValueChanged.AddListener(onChanged);
 		return slider;
-	}
-
-	private void CreateSpeedTicks(Transform parent)
-	{
-		RectTransform row = MakeRect("SpeedTicks", parent);
-		SetTopBand(row, 223f, 26f, ContentInset, ContentInset);
-		for (int i = 0; i < SpeedLabels.Length; i++)
-		{
-			RectTransform cell = MakeRect("Tick_" + i, row);
-			float fraction = i / (float)(SpeedLabels.Length - 1);
-			cell.anchorMin = new Vector2(fraction, 0f);
-			cell.anchorMax = new Vector2(fraction, 1f);
-			cell.pivot = new Vector2(0.5f, 0.5f);
-			cell.sizeDelta = new Vector2(88f, 0f);
-			cell.anchoredPosition = Vector2.zero;
-			var text = cell.gameObject.AddComponent<TextMeshProUGUI>();
-			ConfigureText(text, SpeedLabels[i], 18f, FontStyles.Normal,
-				GameColorPalette.ButtonFaceColor, TextAlignmentOptions.Center);
-			_speedTickLabels.Add(text);
-		}
 	}
 
 	private ResultPillButton CreatePill(Transform parent, string text, float left, float top, float width, float height,
@@ -699,5 +779,15 @@ public class PauseMenu : MonoBehaviour
 		Sprite sprite = ResultPillButton.CornerSprite;
 		image.sprite = sprite;
 		image.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+	}
+
+	// Image.GenerateSlicedSprite divides sprite.border by image.pixelsPerUnit * pixelsPerUnitMultiplier, so
+	// locking pixelsPerUnitMultiplier keeps border corners circular at small widget heights instead of
+	// GetAdjustedBorders squeezing vertical or horizontal corner borders into ellipses.
+	private static void StyleRounded(Image image, float cornerRadius)
+	{
+		StyleRounded(image);
+		if (cornerRadius <= 0f || image.sprite == null || image.pixelsPerUnit <= 0f) return;
+		image.pixelsPerUnitMultiplier = image.sprite.border.x / (cornerRadius * image.pixelsPerUnit);
 	}
 }

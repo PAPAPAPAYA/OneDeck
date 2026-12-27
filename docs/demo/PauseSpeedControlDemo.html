@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>OneDeck 暂停菜单 · 动画速度控件视觉方案对比</title>
+	<style>
+		:root {
+			--bg-page: #0e1c21;
+			--bg-card: #14272e;
+			--bg-card-alt: #172c34;
+			--line: #28424c;
+			--ink: #d1cdc8;
+			--ink-dim: #8fa1a6;
+			--accent: #e49c00;
+			--warn: #f0a35e;
+			--font-ui: "Source Han Sans CN", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		body {
+			margin: 0;
+			padding: 28px 32px 48px;
+			background: var(--bg-page);
+			color: var(--ink);
+			font-family: var(--font-ui);
+			font-size: 14px;
+			line-height: 1.55;
+		}
+
+		h1 {
+			margin: 0 0 6px;
+			font-size: 24px;
+			font-weight: 700;
+			letter-spacing: 0.5px;
+			color: #e6e2dd;
+		}
+
+		h2 {
+			margin: 0 0 6px;
+			font-size: 18px;
+			font-weight: 700;
+			color: #e6e2dd;
+		}
+
+		.subtitle {
+			margin: 0 0 18px;
+			color: var(--ink-dim);
+			max-width: 1320px;
+		}
+
+		.subtitle code, .note code, li code {
+			font-family: Consolas, "Courier New", monospace;
+			color: #e8b44c;
+			font-size: 12.5px;
+		}
+
+		.palette-bar {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 14px;
+			align-items: center;
+			margin-bottom: 22px;
+			padding: 10px 14px;
+			background: var(--bg-card);
+			border: 1px solid var(--line);
+			border-radius: 10px;
+			color: var(--ink-dim);
+			font-size: 12.5px;
+		}
+
+		.swatch {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			margin-right: 6px;
+		}
+
+		.swatch i {
+			display: inline-block;
+			width: 14px;
+			height: 14px;
+			border-radius: 4px;
+			border: 1px solid rgba(255, 255, 255, 0.16);
+		}
+
+		section {
+			margin-bottom: 28px;
+			padding: 20px 22px;
+			background: var(--bg-card);
+			border: 1px solid var(--line);
+			border-radius: 14px;
+		}
+
+		.section-head {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			align-items: center;
+			gap: 12px;
+			margin-bottom: 16px;
+		}
+
+		.global-speed {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.global-speed span {
+			color: var(--ink-dim);
+			margin-right: 4px;
+		}
+
+		.btn-chip {
+			appearance: none;
+			border: 1px solid #35525d;
+			background: #1b333c;
+			color: var(--ink);
+			font-family: var(--font-ui);
+			font-size: 13px;
+			padding: 5px 13px;
+			border-radius: 999px;
+			cursor: pointer;
+			transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+		}
+
+		.btn-chip:hover {
+			background: #25444f;
+		}
+
+		.btn-chip.active {
+			background: var(--accent);
+			border-color: var(--accent);
+			color: #1a3037;
+			font-weight: 700;
+		}
+
+		.panel-row {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 22px;
+		}
+
+		.option-col {
+			background: var(--bg-card-alt);
+			border: 1px solid var(--line);
+			border-radius: 12px;
+			padding: 14px 14px 14px;
+			min-width: 0;
+		}
+
+		.option-title {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			margin-bottom: 4px;
+		}
+
+		.option-title h3 {
+			margin: 0;
+			font-size: 16px;
+			color: #ece8e2;
+		}
+
+		.tag {
+			font-size: 11.5px;
+			padding: 2px 8px;
+			border-radius: 999px;
+			border: 1px solid #35525d;
+			color: var(--ink-dim);
+			white-space: nowrap;
+		}
+
+		.tag.rec {
+			border-color: rgba(228, 156, 0, 0.55);
+			color: var(--accent);
+		}
+
+		.option-desc {
+			margin: 0 0 10px;
+			font-size: 12.5px;
+			color: var(--ink-dim);
+			min-height: 56px;
+		}
+
+		.stage-wrap {
+			display: flex;
+			justify-content: center;
+			padding: 8px 0 10px;
+			background: radial-gradient(ellipse at 35% 25%, #213d46 0%, #13282f 68%, #0f2127 100%);
+			border-radius: 10px;
+			border: 1px solid #1f3841;
+		}
+
+		.controls-box {
+			margin-top: 10px;
+			padding: 10px 12px;
+			background: #12242b;
+			border: 1px solid #23404b;
+			border-radius: 9px;
+			font-size: 12.5px;
+		}
+
+		.ctrl-row {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
+			margin-bottom: 7px;
+		}
+
+		.ctrl-row:last-child {
+			margin-bottom: 0;
+		}
+
+		.ctrl-label {
+			color: var(--ink-dim);
+			min-width: 66px;
+		}
+
+		.btn-mini {
+			appearance: none;
+			border: 1px solid #31505b;
+			background: #19303a;
+			color: var(--ink);
+			font-family: var(--font-ui);
+			font-size: 12px;
+			padding: 3px 9px;
+			border-radius: 6px;
+			cursor: pointer;
+		}
+
+		.btn-mini:hover {
+			background: #23424e;
+		}
+
+		.btn-mini.active {
+			background: #d1cdc8;
+			border-color: #d1cdc8;
+			color: #1a3037;
+			font-weight: 700;
+		}
+
+		.btn-mini.gold.active {
+			background: var(--accent);
+			border-color: var(--accent);
+			color: #1a3037;
+		}
+
+		input[type="range"].param-range {
+			flex: 1;
+			min-width: 80px;
+			accent-color: var(--accent);
+		}
+
+		.param-val {
+			min-width: 30px;
+			text-align: right;
+			font-family: Consolas, monospace;
+			color: #e8b44c;
+		}
+
+		/* Full pause panel mockup: 520x500 reference units scaled from top-left. */
+		.ref-viewport {
+			position: relative;
+			margin: 0 auto;
+			overflow: hidden;
+		}
+
+		.ref-root {
+			position: relative;
+			transform-origin: 0 0;
+		}
+
+		.pill-hit {
+			position: absolute;
+			cursor: pointer;
+			user-select: none;
+			-webkit-user-select: none;
+		}
+
+		.pill-canvas {
+			position: absolute;
+			left: -8px;
+			top: -8px;
+			pointer-events: none;
+		}
+
+		.pill-label {
+			position: absolute;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 0 6px;
+			text-align: center;
+			white-space: nowrap;
+			pointer-events: none;
+			line-height: 1;
+		}
+
+		.text-band {
+			position: absolute;
+			display: flex;
+			align-items: center;
+			white-space: nowrap;
+			pointer-events: none;
+			line-height: 1;
+		}
+
+		.slider-hit {
+			position: absolute;
+			cursor: ew-resize;
+			user-select: none;
+			-webkit-user-select: none;
+			touch-action: none;
+		}
+
+		.tick-label {
+			position: absolute;
+			top: 0;
+			height: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			pointer-events: none;
+			white-space: nowrap;
+			line-height: 1;
+		}
+
+		.annot-legend {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 18px;
+			margin: 10px 0 14px;
+			font-size: 12.5px;
+			color: #d8b98a;
+		}
+
+		.annot-legend b {
+			color: var(--warn);
+			margin-right: 4px;
+		}
+
+		.detail-stack {
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+		}
+
+		.detail-item {
+			display: flex;
+			align-items: center;
+			gap: 18px;
+			background: #13252c;
+			border: 1px solid #223d47;
+			border-radius: 10px;
+			padding: 12px 16px;
+		}
+
+		.detail-name {
+			width: 196px;
+			flex-shrink: 0;
+			font-weight: 700;
+			font-size: 14px;
+			color: #e6e2dd;
+		}
+
+		.detail-name small {
+			display: block;
+			font-weight: 400;
+			font-size: 12px;
+			color: var(--ink-dim);
+			margin-top: 4px;
+		}
+
+		.matrix-wrap {
+			overflow-x: auto;
+		}
+
+		.matrix {
+			border-collapse: separate;
+			border-spacing: 10px 10px;
+			width: 100%;
+			table-layout: fixed;
+		}
+
+		.matrix th {
+			text-align: center;
+			font-weight: 700;
+			color: #e6e2dd;
+			font-size: 14px;
+			padding: 4px 0;
+		}
+
+		.matrix th.row-head {
+			width: 152px;
+			text-align: left;
+			font-size: 13.5px;
+			line-height: 1.35;
+		}
+
+		.matrix th.row-head small {
+			display: block;
+			font-weight: 400;
+			font-size: 11.5px;
+			color: var(--ink-dim);
+			margin-top: 3px;
+		}
+
+		.matrix td {
+			background: #12242b;
+			border: 1px solid #203b45;
+			border-radius: 8px;
+			padding: 8px 6px;
+			text-align: center;
+		}
+
+		.note {
+			margin-top: 14px;
+			color: var(--ink-dim);
+			font-size: 12.5px;
+		}
+
+		.note ul {
+			margin: 6px 0 0;
+			padding-left: 20px;
+		}
+	</style>
+</head>
+<body>
+	<h1>暂停菜单 ·「动画速度」控件优化方案对比</h1>
+	<p class="subtitle">
+		所有圆角均由真实 <code>RoundedCorner (9-Sliced)</code> 精灵按 Unity <code>Image.GenerateSlicedSprite</code> 源码 1:1 绘制（含 64px 固定源 UV、上下/左右独立挤压与零高象限剔除），<b>不是理想化的 CSS 圆角</b>——因此「现状」列会原样复现游戏里的椭圆滑钮与矛头端头，「方案 A/B」展示的 <code>pixelsPerUnitMultiplier = 25 / r</code> 效果就是写入 Unity 后的真实像素效果。配色取自 <code>GameColorPalette</code> 已接线的 ColorSO，文字为系统黑体近似（游戏内为 SourceHanSansCN）。
+	</p>
+
+	<div class="palette-bar">
+		<span class="swatch"><i style="background:#1A3037"></i>ResultPanelBg / Ink = Navy (#1A3037)</span>
+		<span class="swatch"><i style="background:#24353C"></i>SlotRecess = DarkSlate (#24353C)</span>
+		<span class="swatch"><i style="background:#D1CDC8"></i>ButtonFace = GreyWhite (#D1CDC8)</span>
+		<span class="swatch"><i style="background:#0A0E19"></i>CardShadow = Midnight Alpha (α=0.9)</span>
+		<span class="swatch"><i style="background:#E49C00"></i>StartCardColor = Gold (#E49C00)</span>
+		<span style="margin-left:auto">提示：面板内所有滑条可拖动/点击，胶囊按钮支持悬停抬升，全部列共享当前档位</span>
+	</div>
+
+	<section>
+		<div class="section-head">
+			<div>
+				<h2>一、完整暂停面板并排对比（1:1 还原当前 BuildUi 布局）</h2>
+				<div style="color:var(--ink-dim);font-size:12.5px">默认停在 1.5×（与你截图同一档位）。点击下方按钮或直接操作面板可同步切换档位，观察两端不悬出、文字对齐与填充变化。</div>
+			</div>
+			<div class="global-speed" id="globalSpeedBar">
+				<span>同步设置档位：</span>
+			</div>
+		</div>
+		<div class="panel-row" id="panelRow"></div>
+		<div class="note">
+			<ul>
+				<li><b>方案 A</b>：保留滑条交互（改动最小）。滑钮通过「Handle Slide Area 高 = S 且 sizeDelta.y = 0」保证恒为 <code>S×S</code>（绕过 Slider.UpdateVisuals 强制拉伸 Y 锚点），轨道/填充条用 <code>pixelsPerUnitMultiplier</code> 锁定正圆半径 <code>r = h/2</code>，<code>Fill Area</code> 与 <code>Handle Slide Area</code> 同步左右内缩 <code>pad = S/2</code>。下方刻度标签中心同步改为 <code>pad + fraction × (width - 2×pad)</code>。</li>
+				<li><b>方案 B1</b>：直接复用 <code>ResultChartTabs</code> 的按钮语言（4 枚凸起胶囊，未选中 GreyWhite 面、选中 StartCard 金面 + 深蓝字，调用原 <code>SetPressed</code>，悬停逻辑同 <code>ResultPillButton</code>）。高度取 <b>50</b> 时 <code>r=25</code> 恰好等于原生 border，<b>连 pixelsPerUnitMultiplier 都不用改</b>，圆角与「放弃本局/退出游戏」(同为 h=50) 完全一致。B1/B2 替代原滑条与下方 4 个刻度文字（刻度已融入按钮），下沿在 y=204，距 y=218 的「音量」标签仍有 14 单位间距。</li>
+				<li><b>音量滑条联动</b>：当前「音量」与「动画速度」共用同一个 <code>CreateSlider</code>，也有 24×32 椭圆滑钮与扁角轨道。在方案 A / 方案 B 列中，音量滑条统一展示<b>修复后的圆角轨道 + 正圆滑钮</b>（方案 B 只把离散的速度控件换成分段选择，21 步的音量仍保留滑条最顺手）。</li>
+			</ul>
+		</div>
+	</section>
+
+	<section>
+		<div class="section-head">
+			<div>
+				<h2>二、当前档位 · 2.1× 高清放大细节（看圆角与端头曲线）</h2>
+				<div style="color:var(--ink-dim);font-size:12.5px">随上方当前档位联动，放大检查正圆度、半圆端头、填充衔接和刻度对齐。</div>
+			</div>
+		</div>
+		<div class="annot-legend">
+			<span><b>现状问题点</b></span>
+			<span>① 滑钮 24×32，四角块被压成 12×16 → 竖椭圆</span>
+			<span>② 轨道/填充高 12 却用 border 25 → 端头水平半径 25、竖直半径 6（4.2:1 尖矛头而非半圆）</span>
+			<span>③ 轨道凹槽 DarkSlate 与面板 Navy 太接近，右端未填充段几乎隐形</span>
+			<span>④ 滑钮中心压在轨道端点 → 0.5× / 2× 时各悬出轨道外 12 单位</span>
+		</div>
+		<div class="detail-stack" id="detailStack"></div>
+	</section>
+
+	<section>
+		<div class="section-head">
+			<div>
+				<h2>三、四个档位全览矩阵（0.5× / 1× / 1.5× / 2× 静态快照）</h2>
+				<div style="color:var(--ink-dim);font-size:12.5px">固定展示全部 4 档，方便直接对比最低档 0.5× 与最高档 2× 的两端表现。</div>
+			</div>
+		</div>
+		<div class="matrix-wrap">
+			<table class="matrix" id="snapshotMatrix"></table>
+		</div>
+	</section>
+
+	<script>
+		window.addEventListener("error", (e) => {
+			const el = document.createElement("pre");
+			el.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:99999;background:#5a1212;color:#fff;padding:10px 14px;border-radius:8px;max-width:90vw;white-space:pre-wrap";
+			el.textContent = "JS ERROR: " + e.message + "\n" + (e.filename || "") + ":" + (e.lineno || "");
+			document.body.appendChild(el);
+		});
+
+		// Embedded Assets/Resources/Sprites/RoundedCorner.png ("9-Sliced" sub-sprite, 256x256, border 64).
+		const CORNER_PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAACXBIWXMAAAsTAAALEwEAmpwYAAAFGmlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNi4wLWMwMDIgNzkuMTY0NDg4LCAyMDIwLzA3LzEwLTIyOjA2OjUzICAgICAgICAiPiA8cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPiA8cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtbG5zOmRjPSJodHRwOi8vcHVybC5vcmcvZGMvZWxlbWVudHMvMS4xLyIgeG1sbnM6cGhvdG9zaG9wPSJodHRwOi8vbnMuYWRvYmUuY29tL3Bob3Rvc2hvcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RFdnQ9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZUV2ZW50IyIgeG1wOkNyZWF0b3JUb29sPSJBZG9iZSBQaG90b3Nob3AgMjIuMCAoTWFjaW50b3NoKSIgeG1wOkNyZWF0ZURhdGU9IjIwMjEtMDEtMDRUMTM6NDc6MTYrMDg6MDAiIHhtcDpNb2RpZnlEYXRlPSIyMDIxLTAxLTI2VDIyOjMyOjIzKzA4OjAwIiB4bXA6TWV0YWRhdGFEYXRlPSIyMDIxLTAxLTI2VDIyOjMyOjIzKzA4OjAwIiBkYzpmb3JtYXQ9ImltYWdlL3BuZyIgcGhvdG9zaG9wOkNvbG9yTW9kZT0iMyIgcGhvdG9zaG9wOklDQ1Byb2ZpbGU9InNSR0IgSUVDNjE5NjYtMi4xIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjg2YzRiMmI3LTBiNDMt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";
+
+		// GameColorPalette -> ColorSO exact sRGB floats * 255 (linear-space blending applied in blendOver below).
+		const PAL = {
+			panelBg: [26, 48, 55],        // Navy
+			trackBg: [36, 53, 60],        // DarkSlate
+			face: [209, 205, 200],        // GreyWhite
+			faceDim: [191, 188, 181],     // GreyWhite 2
+			ink: [26, 48, 55],            // Navy (ResultChartInk / StartCardText / OwnerText)
+			inkSoft: [90, 102, 105],      // SlateGrey (CardTextSoft)
+			shadow: [10, 14, 25],         // Midnight Alpha rgb
+			gold: [228, 156, 0],          // StartCardColor
+			white: [255, 255, 255]
+		};
+
+		const SPEED_LABELS = ["0.5×", "1×", "1.5×", "2×"];
+
+		function clamp(v, lo, hi) {
+			return v < lo ? lo : (v > hi ? hi : v);
+		}
+
+		function srgbToLin(c) {
+			const v = c / 255;
+			return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+		}
+
+		function linToSrgb(l) {
+			const v = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055;
+			return Math.round(clamp(v, 0, 1) * 255);
+		}
+
+		// Unity Linear color-space alpha compositing for opaque UI layers over a known backdrop.
+		function blendOver(fg, alpha, bg) {
+			const out = [0, 0, 0];
+			for (let i = 0; i < 3; i++) {
+				const l = srgbToLin(fg[i]) * alpha + srgbToLin(bg[i]) * (1 - alpha);
+				out[i] = linToSrgb(l);
+			}
+			return "rgb(" + out[0] + "," + out[1] + "," + out[2] + ")";
+		}
+
+		function lerpColor(a, b, t) {
+			return [
+				Math.round(a[0] + (b[0] - a[0]) * t),
+				Math.round(a[1] + (b[1] - a[1]) * t),
+				Math.round(a[2] + (b[2] - a[2]) * t)
+			];
+		}
+
+		function rgbCss(rgb) {
+			return "rgb(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ")";
+		}
+
+		function rgbaCss(rgb, a) {
+			return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + a + ")";
+		}
+
+		// Shared sprite and tinted-slice cache.
+		const spriteImg = new Image();
+		const tintCache = new Map();
+
+		function getTinted(colorCss) {
+			let cv = tintCache.get(colorCss);
+			if (!cv) {
+				cv = document.createElement("canvas");
+				cv.width = 256;
+				cv.height = 256;
+				const tctx = cv.getContext("2d");
+				tctx.drawImage(spriteImg, 0, 0);
+				tctx.globalCompositeOperation = "source-in";
+				tctx.fillStyle = colorCss;
+				tctx.fillRect(0, 0, 256, 256);
+				tintCache.set(colorCss, cv);
+			}
+			return cv;
+		}
+
+		// 1:1 port of uGUI Image.GenerateSlicedSprite (Image.cs:1129-1204) and GetAdjustedBorders (1478-1508).
+		// mult = Image.pixelsPerUnitMultiplier. Effective border per side in reference units = 64 / (256/100 * mult) = 25 / mult.
+		function multForRadius(r) {
+			return r > 0 ? 25 / r : 1;
+		}
+
+		function drawSliced(ctx, dx, dy, w, h, mult, colorCss) {
+			if (w <= 0 || h <= 0) return;
+			const rawBorder = 64 / ((256 / 100) * (mult > 0 ? mult : 1));
+			let bl = rawBorder, br = rawBorder, bt = rawBorder, bb = rawBorder;
+
+			// GetAdjustedBorders: X and Y squeeze independently, preserving UV borders (source stays 64 texels).
+			if (w < bl + br && bl + br > 0) {
+				const s = w / (bl + br);
+				bl *= s;
+				br *= s;
+			}
+			if (h < bt + bb && bt + bb > 0) {
+				const s = h / (bt + bb);
+				bt *= s;
+				bb *= s;
+			}
+
+			const xs = [dx, dx + bl, dx + w - br];
+			const ys = [dy, dy + bt, dy + h - bb];
+			const ws = [bl, w - bl - br, br];
+			const hs = [bt, h - bt - bb, bb];
+			const sxs = [0, 64, 192];
+			const sys = [0, 64, 192];
+			const sws = [64, 128, 64];
+			const shs = [64, 128, 64];
+			const tinted = getTinted(colorCss);
+
+			for (let x = 0; x < 3; x++) {
+				for (let y = 0; y < 3; y++) {
+					// Image.cs:1193 culls zero/negative quads (root cause of cross-less stretched arcs).
+					if (ws[x] <= 0 || hs[y] <= 0) continue;
+					ctx.drawImage(tinted, sxs[x], sys[y], sws[x], shs[y], xs[x], ys[y], ws[x], hs[y]);
+				}
+			}
+		}
+
+		function prepareCanvas(cv, refW, refH, zoom) {
+			const density = zoom * (window.devicePixelRatio || 1) * 1.5;
+			cv.style.width = refW + "px";
+			cv.style.height = refH + "px";
+			cv.width = Math.max(1, Math.round(refW * density));
+			cv.height = Math.max(1, Math.round(refH * density));
+			const ctx = cv.getContext("2d");
+			ctx.setTransform(density, 0, 0, density, 0, 0);
+			ctx.imageSmoothingEnabled = true;
+			ctx.imageSmoothingQuality = "high";
+			ctx.clearRect(0, 0, refW, refH);
+			return ctx;
+		}
+
+		// Exact DOTween Ease.OutBack curve used by ResultPillButton.ApplyLift.
+		function easeOutBack(t, s) {
+			const u = t - 1;
+			return u * u * ((s + 1) * u + s) + 1;
+		}
+
+		const PILL = {
+			restLift: 3,
+			hoverLift: 5,
+			shadowAlpha: 0.9,
+			durMs: 160,
+			overshoot: 2.2
+		};
+
+		// Interactive replica of ResultPillButton (ResultChartTabs.cs:59-218).
+		function createPill(parent, cfg) {
+			const root = document.createElement("div");
+			root.className = "pill-hit";
+			root.style.left = cfg.left + "px";
+			root.style.top = cfg.top + "px";
+			root.style.width = cfg.w + "px";
+			root.style.height = cfg.h + "px";
+
+			const cv = document.createElement("canvas");
+			cv.className = "pill-canvas";
+			cv.style.width = (cfg.w + 16) + "px";
+			cv.style.height = (cfg.h + 16) + "px";
+			root.appendChild(cv);
+
+			const label = document.createElement("div");
+			label.className = "pill-label";
+			label.textContent = cfg.text;
+			label.style.fontSize = cfg.fontSize + "px";
+			label.style.fontWeight = cfg.bold ? "700" : "400";
+			label.style.letterSpacing = ((cfg.spacing || 0) / 100) + "em";
+			root.appendChild(label);
+			parent.appendChild(root);
+
+			const state = {
+				root: root,
+				cv: cv,
+				label: label,
+				w: cfg.w,
+				h: cfg.h,
+				zoom: cfg.zoom || 1,
+				lift: PILL.restLift,
+				hover: false,
+				pressed: false,
+				disabled: !!cfg.disabled,
+				mult: cfg.mult || 1,
+				rAF: 0,
+				noLiftMotion: !!cfg.noLiftMotion,
+				customDraw: null,
+				onClick: cfg.onClick || null
+			};
+
+			function defaultDraw() {
+				const ctx = prepareCanvas(cv, state.w + 16, state.h + 16, state.zoom);
+				let faceCol, labelCol, shadowA;
+				if (state.disabled) {
+					faceCol = rgbCss(PAL.faceDim);
+					labelCol = rgbCss(PAL.inkSoft);
+					shadowA = 0;
+				} else if (state.pressed) {
+					faceCol = rgbCss(PAL.gold);
+					labelCol = rgbCss(PAL.ink);
+					shadowA = PILL.shadowAlpha;
+				} else {
+					faceCol = rgbCss(state.hover ? lerpColor(PAL.face, PAL.white, 0.18) : PAL.face);
+					labelCol = rgbCss(PAL.ink);
+					shadowA = PILL.shadowAlpha;
+				}
+				if (shadowA > 0) {
+					// Shadow RectTransform stays at (0,0); only Face offsets change in ApplyLift.
+					drawSliced(ctx, 8, 8, state.w, state.h, state.mult, rgbaCss(PAL.shadow, shadowA));
+				}
+				// uGUI ApplyLift: offsetMin = (-lift, +lift), offsetMax = (-lift, +lift) -> screen left/top shift = -lift.
+				drawSliced(ctx, 8 - state.lift, 8 - state.lift, state.w, state.h, state.mult, faceCol);
+				label.style.left = (-state.lift) + "px";
+				label.style.top = (-state.lift) + "px";
+				label.style.width = state.w + "px";
+				label.style.height = state.h + "px";
+				label.style.color = labelCol;
+			}
+
+			function draw() {
+				if (state.customDraw) state.customDraw();
+				else defaultDraw();
+			}
+
+			function tweenLift(target, animate) {
+				if (state.noLiftMotion) {
+					if (state.rAF) cancelAnimationFrame(state.rAF);
+					state.rAF = 0;
+					state.lift = 0;
+					draw();
+					return;
+				}
+				if (state.rAF) cancelAnimationFrame(state.rAF);
+				state.rAF = 0;
+				if (!animate) {
+					state.lift = target;
+					draw();
+					return;
+				}
+				const from = state.lift;
+				const start = performance.now();
+				function step(now) {
+					const t = clamp((now - start) / PILL.durMs, 0, 1);
+					state.lift = from + (target - from) * easeOutBack(t, PILL.overshoot);
+					draw();
+					if (t < 1) state.rAF = requestAnimationFrame(step);
+					else state.rAF = 0;
+				}
+				state.rAF = requestAnimationFrame(step);
+			}
+
+			root.addEventListener("pointerenter", () => {
+				state.hover = true;
+				// ResultPillButton.HandleHover returns early when _pressed or _disabled.
+				if (state.pressed || state.disabled) {
+					draw();
+					return;
+				}
+				tweenLift(PILL.hoverLift, true);
+			});
+			root.addEventListener("pointerleave", () => {
+				state.hover = false;
+				if (state.pressed || state.disabled) {
+					draw();
+					return;
+				}
+				tweenLift(PILL.restLift, true);
+			});
+			root.addEventListener("click", (e) => {
+				e.stopPropagation();
+				if (!state.disabled && state.onClick) state.onClick();
+			});
+
+			state.applyPressed = (pressed) => {
+				state.pressed = pressed;
+				// ResultPillButton.SetPressed calls ApplyLift(rest, false) immediately.
+				tweenLift(PILL.restLift, false);
+			};
+			state.setGeometry = (w, h, mult, fontSize) => {
+				state.w = w;
+				state.h = h;
+				state.mult = mult;
+				root.style.width = w + "px";
+				root.style.height = h + "px";
+				cv.style.width = (w + 16) + "px";
+				cv.style.height = (h + 16) + "px";
+				label.style.fontSize = fontSize + "px";
+			};
+			state.draw = draw;
+			draw();
+			return state;
+		}
+
+		// Slider replica: faithful legacy or refined Option-A geometry, sharing Unity Slider.UpdateDrag math.
+		function createSliderBand(parent, cfg) {
+			// cfg: { left, top, width, height, zoom, getMode, getValue, getRange, getDetentCount, getParams, onChange, showTicks, ticksTopOffset }
+			const wrap = document.createElement("div");
+			wrap.style.position = "absolute";
+			wrap.style.left = cfg.left + "px";
+			wrap.style.top = cfg.top + "px";
+			wrap.style.width = cfg.width + "px";
+			wrap.style.height = cfg.height + "px";
+			parent.appendChild(wrap);
+
+			// Pad canvas horizontally so handle halves overhanging Track ends (legacy nv=0 and nv=1) are not canvas-clipped.
+			const PAD_X = 18;
+			const cv = document.createElement("canvas");
+			cv.style.position = "absolute";
+			cv.style.left = (-PAD_X) + "px";
+			cv.style.top = "0px";
+			cv.style.width = (cfg.width + 2 * PAD_X) + "px";
+			wrap.appendChild(cv);
+
+			let ticksRow = null;
+			if (cfg.showTicks) {
+				ticksRow = document.createElement("div");
+				ticksRow.style.position = "absolute";
+				ticksRow.style.left = "0px";
+				ticksRow.style.top = (cfg.ticksTopOffset || 37) + "px";
+				ticksRow.style.width = cfg.width + "px";
+				ticksRow.style.height = "22px";
+				wrap.appendChild(ticksRow);
+			}
+
+			let hover = false;
+			let dragging = false;
+			let dragOffset = 0;
+
+			function geom() {
+				const mode = cfg.getMode();
+				const range = cfg.getRange();
+				const val = cfg.getValue();
+				const nv = clamp((val - range[0]) / (range[1] - range[0]), 0, 1);
+				const p = cfg.getParams();
+				const cy = cfg.height / 2;
+				if (mode === "legacy") {
+					return {
+						mode: mode, cy: cy, nv: nv, val: val, range: range,
+						trackH: 12, trackX: 0, trackW: cfg.width, trackMult: 1,
+						fillX: 0, fillW: nv * cfg.width, fillH: 12, fillMult: 1, fillAlpha: 0.72,
+						areaX: 0, areaW: cfg.width,
+						hw: 24, hh: 32, handleMult: 1, handleShadow: false,
+						knobFace: rgbCss(PAL.face), pad: 0
+					};
+				}
+				const s = p.knobSize;
+				const pad = s / 2;
+				const trackH = p.trackH;
+				const fillH = trackH - 2 * p.fillInset;
+				const areaX = pad;
+				const areaW = cfg.width - 2 * pad;
+				const knobColor = p.knobColor === "gold" ? PAL.gold : PAL.face;
+				const faceRgb = hover && !dragging ? lerpColor(knobColor, PAL.white, 0.14) : (hover ? lerpColor(knobColor, PAL.white, 0.1) : knobColor);
+				return {
+					mode: mode, cy: cy, nv: nv, val: val, range: range,
+					trackH: trackH, trackX: 0, trackW: cfg.width, trackMult: multForRadius(trackH / 2),
+					fillX: areaX, fillW: nv * areaW, fillH: fillH, fillMult: multForRadius(fillH / 2), fillAlpha: p.fillAlpha,
+					areaX: areaX, areaW: areaW,
+					hw: s, hh: s, handleMult: multForRadius(p.knobRound * s), handleShadow: p.knobShadow,
+					knobFace: rgbCss(faceRgb), pad: pad,
+					detentDots: p.detentDots, detentCount: cfg.getDetentCount ? cfg.getDetentCount() : 0
+				};
+			}
+
+			function draw() {
+				const g = geom();
+				const ctx = prepareCanvas(cv, cfg.width + 2 * PAD_X, cfg.height, cfg.zoom);
+				ctx.save();
+				ctx.translate(PAD_X, 0);
+				// Track (SlotRecessColor).
+				drawSliced(ctx, g.trackX, g.cy - g.trackH / 2, g.trackW, g.trackH, g.trackMult, rgbCss(PAL.trackBg));
+				// Fill (ButtonFaceColor blended over trackBg in linear space when width > 0).
+				if (g.fillW > 0.01) {
+					drawSliced(ctx, g.fillX, g.cy - g.fillH / 2, g.fillW, g.fillH, g.fillMult,
+						blendOver(PAL.face, g.fillAlpha, PAL.trackBg));
+				}
+				// Optional 4-detent dots in panel navy, drawn under the handle.
+				if (g.mode !== "legacy" && g.detentDots && g.detentCount > 1) {
+					ctx.fillStyle = rgbCss(PAL.panelBg);
+					for (let i = 0; i < g.detentCount; i++) {
+						const fx = i / (g.detentCount - 1);
+						const cx = g.areaX + fx * g.areaW;
+						ctx.beginPath();
+						ctx.arc(cx, g.cy, 2, 0, Math.PI * 2);
+						ctx.fill();
+					}
+				}
+				const hx = g.areaX + g.nv * g.areaW;
+				if (g.handleShadow) {
+					const sx = g.hover ? 3 : 2.5;
+					const sy = g.hover ? 4.5 : 3.5;
+					drawSliced(ctx, hx - g.hw / 2 + sx, g.cy - g.hh / 2 + sy, g.hw, g.hh, g.handleMult,
+						rgbaCss(PAL.shadow, 0.9));
+				}
+				drawSliced(ctx, hx - g.hw / 2, g.cy - g.hh / 2, g.hw, g.hh, g.handleMult, g.knobFace);
+				ctx.restore();
+
+				if (ticksRow) {
+					const activeIdx = clamp(Math.round(g.val), 0, 3);
+					const centers = g.mode === "legacy"
+						? [0, 1, 2, 3].map(i => (i / 3) * cfg.width)
+						: [0, 1, 2, 3].map(i => g.areaX + (i / 3) * g.areaW);
+					if (ticksRow.children.length !== 4) {
+						ticksRow.innerHTML = "";
+						for (let i = 0; i < 4; i++) {
+							const t = document.createElement("div");
+							t.className = "tick-label";
+							t.textContent = SPEED_LABELS[i];
+							t.style.width = "88px";
+							t.style.fontSize = "18px";
+							ticksRow.appendChild(t);
+						}
+					}
+					for (let i = 0; i < 4; i++) {
+						const t = ticksRow.children[i];
+						t.style.left = (centers[i] - 44) + "px";
+						t.style.fontWeight = i === activeIdx ? "700" : "400";
+						// TMP characterSpacing for ticks is 0 in ConfigureText.
+						t.style.color = i === activeIdx ? rgbCss(PAL.face) : blendOver(PAL.face, 0.45, PAL.panelBg);
+					}
+				}
+			}
+
+			function localPoint(e) {
+				const r = cv.getBoundingClientRect();
+				return {
+					x: (e.clientX - r.left) / r.width * (cfg.width + 2 * PAD_X) - PAD_X,
+					y: (e.clientY - r.top) / r.height * cfg.height
+				};
+			}
+
+			// Slider.UpdateDrag (Slider.cs:627-670): m_Offset from grab point inside handle; wholeNumbers rounds m_Value.
+			function updateFromPointer(e) {
+				const pt = localPoint(e);
+				const g = geom();
+				const u = clamp((pt.x - g.areaX - dragOffset) / g.areaW, 0, 1);
+				const raw = g.range[0] + u * (g.range[1] - g.range[0]);
+				const next = Math.round(clamp(Math.round(raw), g.range[0], g.range[1]));
+				if (next !== cfg.getValue()) cfg.onChange(next);
+				else draw();
+			}
+
+			cv.style.pointerEvents = "auto";
+			cv.style.cursor = "ew-resize";
+			cv.style.touchAction = "none";
+			cv.addEventListener("pointerdown", (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				cv.setPointerCapture(e.pointerId);
+				dragging = true;
+				const pt = localPoint(e);
+				const g = geom();
+				const hx = g.areaX + g.nv * g.areaW;
+				if (Math.abs(pt.x - hx) <= g.hw / 2 && Math.abs(pt.y - g.cy) <= g.hh / 2) {
+					dragOffset = pt.x - hx;
+				} else {
+					dragOffset = 0;
+				}
+				updateFromPointer(e);
+			});
+			cv.addEventListener("pointermove", (e) => {
+				if (dragging) updateFromPointer(e);
+			});
+			cv.addEventListener("pointerup", (e) => {
+				dragging = false;
+				dragOffset = 0;
+				if (cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId);
+				draw();
+			});
+			cv.addEventListener("pointercancel", () => {
+				dragging = false;
+				dragOffset = 0;
+				draw();
+			});
+			cv.addEventListener("pointerenter", () => {
+				hover = true;
+				draw();
+			});
+			cv.addEventListener("pointerleave", () => {
+				hover = false;
+				if (!dragging) draw();
+			});
+
+			return { draw: draw };
+		}
+
+		// Four-segment selector (Option B1 = ResultChartTabs pill row; Option B2 = recessed groove + active capsule).
+		function createSegmentedBand(parent, cfg) {
+			// cfg: { left, top, width, height, zoom, getStyle, getValue, onChange }
+			const wrap = document.createElement("div");
+			wrap.style.position = "absolute";
+			wrap.style.left = cfg.left + "px";
+			wrap.style.top = cfg.top + "px";
+			wrap.style.width = cfg.width + "px";
+			wrap.style.height = cfg.height + "px";
+			parent.appendChild(wrap);
+
+			const bgCanvas = document.createElement("canvas");
+			bgCanvas.style.position = "absolute";
+			bgCanvas.style.left = "0px";
+			bgCanvas.style.top = "0px";
+			bgCanvas.style.pointerEvents = "none";
+			wrap.appendChild(bgCanvas);
+
+			const h = cfg.height;
+			const gapB1 = 12;
+			const segWB1 = (cfg.width - gapB1 * 3) / 4;
+			const pills = [];
+
+			for (let i = 0; i < 4; i++) {
+				const idx = i;
+				pills.push(createPill(wrap, {
+					text: SPEED_LABELS[i],
+					left: idx * (segWB1 + gapB1),
+					top: 0,
+					w: segWB1,
+					h: h,
+					fontSize: 20,
+					bold: true,
+					spacing: 2,
+					zoom: cfg.zoom,
+					noLiftMotion: true,
+					onClick: () => cfg.onChange(idx)
+				}));
+			}
+
+			function draw() {
+				const style = cfg.getStyle(); // 'B1' or 'B2'
+				const val = cfg.getValue();
+
+				if (style === "B1") {
+					bgCanvas.style.display = "none";
+					// Pure ResultChartTabs language: unselected GreyWhite + navy ink, selected StartCard gold + navy ink.
+					// At h=50 native border 25 = h/2 exact stadium; mult stays 1 (no pixelsPerUnitMultiplier change).
+					for (let i = 0; i < 4; i++) {
+						const p = pills[i];
+						p.root.style.left = (i * (segWB1 + gapB1)) + "px";
+						p.root.style.top = "0px";
+						p.noLiftMotion = false;
+						p.setGeometry(segWB1, h, 1, 20);
+						p.label.style.fontWeight = "700";
+						p.customDraw = null;
+						p.applyPressed(i === val);
+					}
+					return;
+				}
+
+				// B2: DarkSlate stadium groove with an inset active GreyWhite capsule and recessed inactive labels.
+				bgCanvas.style.display = "block";
+				bgCanvas.style.width = cfg.width + "px";
+				bgCanvas.style.height = h + "px";
+				const bctx = prepareCanvas(bgCanvas, cfg.width, h, cfg.zoom);
+				drawSliced(bctx, 0, 0, cfg.width, h, multForRadius(h / 2), rgbCss(PAL.trackBg));
+
+				const inset = 6;
+				const segGap = 6;
+				const pillH = h - inset * 2;
+				const innerW = (cfg.width - inset * 2 - segGap * 3) / 4;
+				for (let i = 0; i < 4; i++) {
+					const p = pills[i];
+					const active = i === val;
+					p.root.style.left = (inset + i * (innerW + segGap)) + "px";
+					p.root.style.top = inset + "px";
+					p.noLiftMotion = true;
+					p.pressed = false; // Let hover update customDraw even for the active segment.
+					p.setGeometry(innerW, pillH, multForRadius(pillH / 2), 20);
+					p.customDraw = () => {
+						const ctx = prepareCanvas(p.cv, p.w + 16, p.h + 16, p.zoom);
+						if (active) {
+							// Small inset drop shadow inside the groove lip (2px down-right, R0 direction).
+							drawSliced(ctx, 8 + 1, 8 + 2, p.w, p.h, p.mult, rgbaCss(PAL.shadow, 0.45));
+							const faceCol = p.hover ? lerpColor(PAL.face, PAL.white, 0.14) : PAL.face;
+							drawSliced(ctx, 8, 8, p.w, p.h, p.mult, rgbCss(faceCol));
+							p.label.style.color = rgbCss(PAL.ink);
+							p.label.style.fontWeight = "700";
+						} else {
+							p.label.style.color = blendOver(PAL.face, p.hover ? 0.95 : 0.74, PAL.trackBg);
+							p.label.style.fontWeight = "400";
+						}
+						p.label.style.left = "0px";
+						p.label.style.top = "0px";
+						p.label.style.width = p.w + "px";
+						p.label.style.height = p.h + "px";
+					};
+					p.draw();
+				}
+			}
+
+			return { draw: draw };
+		}
+
+		// App state shared across all columns.
+		const state = {
+			speedIndex: 2,
+			volumeStep: 20,
+			muted: false,
+			planBStyle: "B1",
+			a: {
+				knobSize: 24,
+				knobRound: 0.5,
+				trackH: 12,
+				fillInset: 0,
+				fillAlpha: 0.92,
+				knobShadow: true,
+				detentDots: false,
+				knobColor: "face"
+			}
+		};
+
+		// Fixed layout constants from current PauseMenu.cs (BuildUi lines 482-523, consts lines 16-24).
+		const MENU = {
+			w: 520, h: 500, inset: 44,
+			title: { text: "暂停", top: 16, h: 40, size: 36, spacing: 8 },
+			compendium: { text: "图鉴", left: 44, top: 66, w: 432, h: 48, size: 24, spacing: 4 },
+			speedLabelTop: 124, speedLabelH: 24, speedLabelSize: 20,
+			speedSliderTop: 152, speedSliderH: 34, speedSliderW: 432, speedTicksOffset: 37,
+			volLabelTop: 218, volSliderLeft: 44, volSliderTop: 246, volSliderW: 292, volSliderH: 40,
+			muteLeft: 352, muteTop: 246, muteW: 124, muteH: 40,
+			resume: { text: "返回", left: 44, top: 296, w: 432, h: 54, size: 26, spacing: 4 },
+			dividerTop: 360, dividerLeft: 74, dividerW: 372, dividerH: 2,
+			abandon: { text: "放弃本局", left: 44, top: 372, w: 432, h: 50, size: 22, spacing: 1 },
+			exit: { text: "退出游戏", left: 44, top: 432, w: 432, h: 50, size: 22, spacing: 1 }
+		};
+
+		function addTextBand(root, text, left, top, w, h, size, bold, align, spacing, colorCss) {
+			const el = document.createElement("div");
+			el.className = "text-band";
+			el.style.left = left + "px";
+			el.style.top = top + "px";
+			el.style.width = w + "px";
+			el.style.height = h + "px";
+			el.style.fontSize = size + "px";
+			el.style.fontWeight = bold ? "700" : "400";
+			el.style.justifyContent = align === "right" ? "flex-end" : (align === "center" ? "center" : "flex-start");
+			el.style.letterSpacing = ((spacing || 0) / 100) + "em";
+			el.style.color = colorCss || rgbCss(PAL.face);
+			el.textContent = text;
+			root.appendChild(el);
+			return el;
+		}
+
+		// Builds the shared static chrome of MainPanel and returns updaters + mount points.
+		function buildPauseChrome(viewportEl, zoom) {
+			viewportEl.style.width = MENU.w * zoom + "px";
+			viewportEl.style.height = MENU.h * zoom + "px";
+			const root = document.createElement("div");
+			root.className = "ref-root";
+			root.style.width = MENU.w + "px";
+			root.style.height = MENU.h + "px";
+			root.style.transform = "scale(" + zoom + ")";
+			viewportEl.appendChild(root);
+
+			// Panel shadow + body (AddPanelSurface): shadow offset (+10, +12) screen px relative to body, alpha 0.9.
+			const padL = 12, padT = 14;
+			const cw = MENU.w + 34, ch = MENU.h + 38;
+			const surfaceCv = document.createElement("canvas");
+			surfaceCv.style.position = "absolute";
+			surfaceCv.style.left = (-padL) + "px";
+			surfaceCv.style.top = (-padT) + "px";
+			surfaceCv.style.width = cw + "px";
+			surfaceCv.style.height = ch + "px";
+			root.appendChild(surfaceCv);
+			const sctx = prepareCanvas(surfaceCv, cw, ch, zoom);
+			sctx.save();
+			sctx.translate(padL, padT);
+			drawSliced(sctx, 10, 12, MENU.w, MENU.h, 1, rgbaCss(PAL.shadow, 0.9));
+			drawSliced(sctx, 0, 0, MENU.w, MENU.h, 1, rgbCss(PAL.panelBg));
+			sctx.restore();
+
+			const content = document.createElement("div");
+			content.style.position = "absolute";
+			content.style.left = "0px";
+			content.style.top = "0px";
+			content.style.width = MENU.w + "px";
+			content.style.height = MENU.h + "px";
+			root.appendChild(content);
+
+			addTextBand(content, MENU.title.text, MENU.inset, MENU.title.top, MENU.w - 2 * MENU.inset, MENU.title.h, MENU.title.size, true, "center", MENU.title.spacing);
+			createPill(content, Object.assign({}, MENU.compendium, { fontSize: MENU.compendium.size, bold: true, zoom: zoom, onClick: null }));
+
+			const speedValEl = addTextBand(content, "", MENU.inset, MENU.speedLabelTop, MENU.w - 2 * MENU.inset, MENU.speedLabelH, MENU.speedLabelSize, true, "right", 0);
+			addTextBand(content, "动画速度", MENU.inset, MENU.speedLabelTop, MENU.w - 2 * MENU.inset, MENU.speedLabelH, MENU.speedLabelSize, true, "left", 0);
+
+			const volValEl = addTextBand(content, "", MENU.inset, MENU.volLabelTop, MENU.w - 2 * MENU.inset, MENU.volLabelH || 24, 20, true, "right", 0);
+			addTextBand(content, "音量", MENU.inset, MENU.volLabelTop, MENU.w - 2 * MENU.inset, 24, 20, true, "left", 0);
+			const mutePill = createPill(content, {
+				text: state.muted ? "已静音" : "静音",
+				left: MENU.muteLeft, top: MENU.muteTop, w: MENU.muteW, h: MENU.muteH,
+				fontSize: 20, bold: true, spacing: 2, zoom: zoom,
+				onClick: () => {
+					state.muted = !state.muted;
+					syncAll();
+				}
+			});
+
+			createPill(content, Object.assign({}, MENU.resume, { fontSize: MENU.resume.size, bold: true, zoom: zoom, onClick: null }));
+
+			const divEl = document.createElement("div");
+			divEl.style.position = "absolute";
+			divEl.style.left = MENU.dividerLeft + "px";
+			divEl.style.top = MENU.dividerTop + "px";
+			divEl.style.width = MENU.dividerW + "px";
+			divEl.style.height = MENU.dividerH + "px";
+			divEl.style.background = blendOver(PAL.inkSoft, 0.35, PAL.panelBg);
+			content.appendChild(divEl);
+
+			createPill(content, Object.assign({}, MENU.abandon, { fontSize: MENU.abandon.size, bold: false, zoom: zoom, onClick: null }));
+			createPill(content, Object.assign({}, MENU.exit, { fontSize: MENU.exit.size, bold: false, zoom: zoom, onClick: null }));
+
+			function syncShared() {
+				speedValEl.textContent = SPEED_LABELS[state.speedIndex];
+				volValEl.textContent = state.muted ? "0%" : Math.round(state.volumeStep * 5) + "%";
+				mutePill.label.textContent = state.muted ? "已静音" : "静音";
+				mutePill.applyPressed(state.muted);
+			}
+
+			return { root: root, content: content, syncShared: syncShared };
+		}
+
+		const columns = [];
+
+		function registerColumn(cfg) {
+			columns.push(cfg);
+		}
+
+		function buildColumns() {
+			const host = document.getElementById("panelRow");
+			const Z = 0.84;
+
+			// Column 0: Current (legacy) state faithful reproduction.
+			{
+				const col = document.createElement("div");
+				col.className = "option-col";
+				col.innerHTML =
+					'<div class="option-title"><h3>现状（问题原样复现）</h3><span class="tag">StyleRounded mult=1</span></div>' +
+					'<p class="option-desc">24×32 滑钮四角块压成 12×16 → 竖椭圆；12 高轨道 border 仍为 25 → 上下压成 6、左右留 25，形成 25×6 尖矛头；轨道 DarkSlate 融进面板 Navy。</p>' +
+					'<div class="stage-wrap"><div class="ref-viewport"></div></div>' +
+					'<div class="controls-box">' +
+						'<div class="ctrl-row"><span class="ctrl-label">快捷定位</span>' +
+							'<button class="btn-mini" data-speed="0">0.5×（看悬出/隐形）</button>' +
+							'<button class="btn-mini" data-speed="2">1.5×（截图档位）</button>' +
+							'<button class="btn-mini" data-speed="3">2×（右悬出）</button>' +
+						'</div>' +
+						'<div class="ctrl-row" style="color:#8fa1a6">可直接拖动滑钮；wholeNumbers=true 时数值按整数跳档。</div>' +
+					'</div>';
+				host.appendChild(col);
+				col.querySelectorAll("[data-speed]").forEach(b => {
+					b.addEventListener("click", () => setSpeed(parseInt(b.dataset.speed, 10)));
+				});
+				const chrome = buildPauseChrome(col.querySelector(".ref-viewport"), Z);
+				const speedSlider = createSliderBand(chrome.content, {
+					left: 44, top: MENU.speedSliderTop, width: 432, height: MENU.speedSliderH, zoom: Z,
+					getMode: () => "legacy",
+					getValue: () => state.speedIndex,
+					getRange: () => [0, 3],
+					getParams: () => null,
+					showTicks: true, ticksTopOffset: MENU.speedTicksOffset,
+					onChange: v => setSpeed(v)
+				});
+				const volSlider = createSliderBand(chrome.content, {
+					left: MENU.volSliderLeft, top: MENU.volSliderTop, width: MENU.volSliderW, height: MENU.volSliderH, zoom: Z,
+					getMode: () => "legacy",
+					getValue: () => state.volumeStep,
+					getRange: () => [0, 20],
+					getParams: () => null,
+					showTicks: false,
+					onChange: v => { state.volumeStep = v; if (v > 0) state.muted = false; syncAll(); }
+				});
+				registerColumn(() => {
+					chrome.syncShared();
+					speedSlider.draw();
+					volSlider.draw();
+				});
+			}
+
+			// Column 1: Option A refined slider with live tuning controls.
+			{
+				const col = document.createElement("div");
+				col.className = "option-col";
+				col.innerHTML =
+					'<div class="option-title"><h3>方案 A · 精修滑条</h3><span class="tag rec">推荐 · 改动最小</span></div>' +
+					'<p class="option-desc">正圆半径锁死：轨道/填充 r=h/2 成标准半圆胶囊，滑钮恒为 S×S；行程左右内缩 pad=S/2 不悬出、Fill 永远贴合滑钮中心；刻度文字同步内缩。</p>' +
+					'<div class="stage-wrap"><div class="ref-viewport"></div></div>' +
+					'<div class="controls-box" id="optAControls">' +
+						'<div class="ctrl-row"><span class="ctrl-label">滑钮形状</span>' +
+							'<button class="btn-mini" data-round="0.5">正圆 (r=S/2)</button>' +
+							'<button class="btn-mini" data-round="0.28">圆角小方块 (r≈7)</button>' +
+						'</div>' +
+						'<div class="ctrl-row"><span class="ctrl-label">轨道高度</span>' +
+							'<button class="btn-mini" data-track="12">12（原高）</button>' +
+							'<button class="btn-mini" data-track="14">14（略粗）</button>' +
+						'</div>' +
+						'<div class="ctrl-row"><span class="ctrl-label">填充样式</span>' +
+							'<button class="btn-mini" data-fillinset="0">与轨道等高</button>' +
+							'<button class="btn-mini" data-fillinset="1">内嵌 1（上下留边）</button>' +
+							'<button class="btn-mini" data-dots="1">刻度圆点</button>' +
+						'</div>' +
+						'<div class="ctrl-row"><span class="ctrl-label">滑钮配色</span>' +
+							'<button class="btn-mini" data-knobcolor="face">GreyWhite</button>' +
+							'<button class="btn-mini gold" data-knobcolor="gold">StartCard 金</button>' +
+						'</div>' +
+						'<div class="ctrl-row"><span class="ctrl-label">滑钮直径 S</span>' +
+							'<input type="range" class="param-range" id="knobSizeRange" min="20" max="28" step="1" value="24"><span class="param-val" id="knobSizeVal">24</span>' +
+						'</div>' +
+						'<div class="ctrl-row"><span class="ctrl-label">立体细节</span>' +
+							'<button class="btn-mini" id="knobShadowBtn">硬阴影（R2）</button>' +
+						'</div>' +
+					'</div>';
+				host.appendChild(col);
+
+				const box = col.querySelector("#optAControls");
+				function refreshChips() {
+					box.querySelectorAll("[data-round]").forEach(b => b.classList.toggle("active", Math.abs(state.a.knobRound - parseFloat(b.dataset.round)) < 0.01));
+					box.querySelectorAll("[data-track]").forEach(b => b.classList.toggle("active", state.a.trackH === parseInt(b.dataset.track, 10)));
+					box.querySelectorAll("[data-fillinset]").forEach(b => b.classList.toggle("active", state.a.fillInset === parseInt(b.dataset.fillinset, 10)));
+					box.querySelectorAll("[data-dots]").forEach(b => b.classList.toggle("active", state.a.detentDots));
+					box.querySelectorAll("[data-knobcolor]").forEach(b => b.classList.toggle("active", state.a.knobColor === b.dataset.knobcolor));
+					box.querySelector("#knobShadowBtn").classList.toggle("active", state.a.knobShadow);
+					box.querySelector("#knobSizeRange").value = state.a.knobSize;
+					box.querySelector("#knobSizeVal").textContent = state.a.knobSize;
+				}
+				box.querySelectorAll("[data-round]").forEach(b => b.addEventListener("click", () => { state.a.knobRound = parseFloat(b.dataset.round); refreshChips(); syncAll(); }));
+				box.querySelectorAll("[data-track]").forEach(b => b.addEventListener("click", () => { state.a.trackH = parseInt(b.dataset.track, 10); refreshChips(); syncAll(); }));
+				box.querySelectorAll("[data-fillinset]").forEach(b => b.addEventListener("click", () => { state.a.fillInset = parseInt(b.dataset.fillinset, 10); refreshChips(); syncAll(); }));
+				box.querySelectorAll("[data-dots]").forEach(b => b.addEventListener("click", () => { state.a.detentDots = !state.a.detentDots; refreshChips(); syncAll(); }));
+				box.querySelectorAll("[data-knobcolor]").forEach(b => b.addEventListener("click", () => { state.a.knobColor = b.dataset.knobcolor; refreshChips(); syncAll(); }));
+				box.querySelector("#knobShadowBtn").addEventListener("click", () => { state.a.knobShadow = !state.a.knobShadow; refreshChips(); syncAll(); });
+				box.querySelector("#knobSizeRange").addEventListener("input", e => { state.a.knobSize = parseInt(e.target.value, 10); refreshChips(); syncAll(); });
+				refreshChips();
+
+				const chrome = buildPauseChrome(col.querySelector(".ref-viewport"), Z);
+				const speedSlider = createSliderBand(chrome.content, {
+					left: 44, top: MENU.speedSliderTop, width: 432, height: MENU.speedSliderH, zoom: Z,
+					getMode: () => "refined",
+					getValue: () => state.speedIndex,
+					getRange: () => [0, 3],
+					getDetentCount: () => 4,
+					getParams: () => state.a,
+					showTicks: true, ticksTopOffset: MENU.speedTicksOffset,
+					onChange: v => setSpeed(v)
+				});
+				// Volume slider uses same refined language with fixed inset dots off, slightly smaller default radius from same knob size.
+				const volSlider = createSliderBand(chrome.content, {
+					left: MENU.volSliderLeft, top: MENU.volSliderTop, width: MENU.volSliderW, height: MENU.volSliderH, zoom: Z,
+					getMode: () => "refined",
+					getValue: () => state.volumeStep,
+					getRange: () => [0, 20],
+					getDetentCount: () => 0,
+					getParams: () => ({ knobSize: 22, knobRound: state.a.knobRound, trackH: 12, fillInset: 0, fillAlpha: state.a.fillAlpha, knobShadow: state.a.knobShadow, detentDots: false, knobColor: state.a.knobColor }),
+					showTicks: false,
+					onChange: v => { state.volumeStep = v; if (v > 0) state.muted = false; syncAll(); }
+				});
+				registerColumn(() => {
+					chrome.syncShared();
+					speedSlider.draw();
+					volSlider.draw();
+				});
+			}
+
+			// Column 2: Option B segmented selector (switchable B1 / B2), volume slider kept refined.
+			{
+				const col = document.createElement("div");
+				col.className = "option-col";
+				col.innerHTML =
+					'<div class="option-title"><h3>方案 B · 四段选择器</h3><span class="tag">离散语义最强</span></div>' +
+					'<p class="option-desc">4 档本身就是离散选项，直接用按钮表达。B1 与 Result 页签 100% 同源（圆角与「返回/退出」原生一致，无需改 mult）；B2 凹槽分段与轨道凹槽呼应。下方音量保留滑条但同步精修。</p>' +
+					'<div class="stage-wrap"><div class="ref-viewport"></div></div>' +
+					'<div class="controls-box" id="optBControls">' +
+						'<div class="ctrl-row"><span class="ctrl-label">分段风格</span>' +
+							'<button class="btn-mini" data-bstyle="B1">B1 · 页签胶囊 (Result 同款)</button>' +
+							'<button class="btn-mini" data-bstyle="B2">B2 · 凹槽分段</button>' +
+						'</div>' +
+						'<div class="ctrl-row" id="b1Note" style="color:#8fa1a6;line-height:1.5">B1：h=50 原生 border 25 正好半圆；选中金面（StartCardColor）+ 深蓝字，未选中 GreyWhite 面；点击任意段直接跳转。</div>' +
+						'<div class="ctrl-row" id="b2Note" style="color:#8fa1a6;line-height:1.5">B2：DarkSlate 半圆凹槽底，选中段凸起 GreyWhite 胶囊带硬阴影，未选中文字半透；整体更紧凑克制。</div>' +
+					'</div>';
+				host.appendChild(col);
+				col.querySelectorAll("[data-bstyle]").forEach(b => {
+					b.addEventListener("click", () => {
+						state.planBStyle = b.dataset.bstyle;
+						col.querySelectorAll("[data-bstyle]").forEach(x => x.classList.toggle("active", x === b));
+						document.getElementById("b1Note").style.display = state.planBStyle === "B1" ? "flex" : "none";
+						document.getElementById("b2Note").style.display = state.planBStyle === "B2" ? "flex" : "none";
+						syncAll();
+					});
+				});
+				col.querySelector('[data-bstyle="B1"]').classList.add("active");
+				document.getElementById("b2Note").style.display = "none";
+
+				const chrome = buildPauseChrome(col.querySelector(".ref-viewport"), Z);
+				const segBand = createSegmentedBand(chrome.content, {
+					left: 44, top: MENU.speedSliderTop + 2, width: 432, height: 50, zoom: Z,
+					getStyle: () => state.planBStyle,
+					getValue: () => state.speedIndex,
+					onChange: v => setSpeed(v)
+				});
+				const volSlider = createSliderBand(chrome.content, {
+					left: MENU.volSliderLeft, top: MENU.volSliderTop, width: MENU.volSliderW, height: MENU.volSliderH, zoom: Z,
+					getMode: () => "refined",
+					getValue: () => state.volumeStep,
+					getRange: () => [0, 20],
+					getDetentCount: () => 0,
+					getParams: () => ({ knobSize: 22, knobRound: state.a.knobRound, trackH: 12, fillInset: 0, fillAlpha: state.a.fillAlpha, knobShadow: state.a.knobShadow, detentDots: false, knobColor: state.a.knobColor }),
+					showTicks: false,
+					onChange: v => { state.volumeStep = v; if (v > 0) state.muted = false; syncAll(); }
+				});
+				registerColumn(() => {
+					chrome.syncShared();
+					segBand.draw();
+					volSlider.draw();
+				});
+			}
+		}
+
+		const detailItems = [];
+		const matrixItems = [];
+
+		function makeScaledStripStage(parent, refW, refH, zoom, padX) {
+			const vp = document.createElement("div");
+			vp.style.position = "relative";
+			vp.style.width = (refW + 2 * padX) * zoom + "px";
+			vp.style.height = refH * zoom + "px";
+			parent.appendChild(vp);
+			const inner = document.createElement("div");
+			inner.style.position = "absolute";
+			inner.style.left = (padX * zoom) + "px";
+			inner.style.top = "0px";
+			inner.style.width = refW + "px";
+			inner.style.height = refH + "px";
+			inner.style.transformOrigin = "0 0";
+			inner.style.transform = "scale(" + zoom + ")";
+			vp.appendChild(inner);
+			return inner;
+		}
+
+		function buildSection2() {
+			const host = document.getElementById("detailStack");
+			const defs = [
+				{ title: "现状", sub: "24×32 椭圆滑钮 · 25×6 尖角", kind: "legacy" },
+				{ title: "方案 A", sub: "半圆轨道 · 正圆滑钮", kind: "refined" },
+				{ title: "方案 B", sub: "页签胶囊 / 凹槽分段", kind: "seg" }
+			];
+			defs.forEach(d => {
+				const row = document.createElement("div");
+				row.className = "detail-item";
+				row.innerHTML = '<div class="detail-name"><span class="dt-title">' + d.title + '</span><small>' + d.sub + '</small></div><div class="detail-view"></div>';
+				host.appendChild(row);
+				const viewHost = row.querySelector(".detail-view");
+				const Z = 2.1;
+				if (d.kind === "seg") {
+					const inner = makeScaledStripStage(viewHost, 432, 62, Z, 6);
+					const seg = createSegmentedBand(inner, {
+						left: 0, top: 3, width: 432, height: 50, zoom: Z,
+						getStyle: () => state.planBStyle,
+						getValue: () => state.speedIndex,
+						onChange: v => setSpeed(v)
+					});
+					detailItems.push({
+						titleEl: row.querySelector(".dt-title"),
+						subEl: row.querySelector("small"),
+						kind: "seg",
+						draw: () => seg.draw()
+					});
+				} else {
+					const inner = makeScaledStripStage(viewHost, 432, 66, Z, 50);
+					const slider = createSliderBand(inner, {
+						left: 0, top: 0, width: 432, height: 34, zoom: Z,
+						getMode: () => d.kind,
+						getValue: () => state.speedIndex,
+						getRange: () => [0, 3],
+						getDetentCount: () => 4,
+						getParams: () => state.a,
+						showTicks: true, ticksTopOffset: 37,
+						onChange: v => setSpeed(v)
+					});
+					detailItems.push({
+						titleEl: row.querySelector(".dt-title"),
+						subEl: row.querySelector("small"),
+						kind: d.kind,
+						draw: () => slider.draw()
+					});
+				}
+			});
+		}
+
+		function buildSection3() {
+			const table = document.getElementById("snapshotMatrix");
+			const rows = [
+				{ head: "现状", sub: "mult=1 原样", mode: "legacy" },
+				{ head: "方案 A", sub: "随上方调参联动", mode: "refined" },
+				{ head: "方案 B1", sub: "页签胶囊" },
+				{ head: "方案 B2", sub: "凹槽分段", forceB: "B2" }
+			];
+			let html = '<tr><th class="row-head">方案 \\ 档位</th>';
+			for (let i = 0; i < 4; i++) html += '<th>' + SPEED_LABELS[i] + (i === 0 ? '（最低档）' : (i === 3 ? '（最高档）' : '')) + '</th>';
+			html += '</tr>';
+			table.innerHTML = html;
+
+			rows.forEach(r => {
+				const tr = document.createElement("tr");
+				tr.innerHTML = '<th class="row-head">' + r.head + '<small>' + r.sub + '</small></th>';
+				for (let i = 0; i < 4; i++) {
+					const td = document.createElement("td");
+					const Z = 0.54;
+					const hBand = r.mode ? 66 : 56;
+					const inner = makeScaledStripStage(td, 432, hBand, Z, 44);
+					const vp = inner.parentElement;
+					vp.style.margin = "0 auto";
+					tr.appendChild(td);
+
+					if (r.mode) {
+						const s = createSliderBand(inner, {
+							left: 0, top: 0, width: 432, height: 34, zoom: Z,
+							getMode: () => r.mode,
+							getValue: () => i,
+							getRange: () => [0, 3],
+							getDetentCount: () => 4,
+							getParams: () => state.a,
+							showTicks: true, ticksTopOffset: 37,
+							onChange: () => {}
+						});
+						matrixItems.push(() => s.draw());
+					} else {
+						const seg = createSegmentedBand(inner, {
+							left: 0, top: 3, width: 432, height: 50, zoom: Z,
+							getStyle: () => r.forceB || "B1",
+							getValue: () => i,
+							onChange: () => {}
+						});
+						matrixItems.push(() => seg.draw());
+					}
+				}
+				table.appendChild(tr);
+			});
+		}
+
+		const globalBtns = [];
+		function buildGlobalBar() {
+			const bar = document.getElementById("globalSpeedBar");
+			for (let i = 0; i < 4; i++) {
+				const b = document.createElement("button");
+				b.className = "btn-chip";
+				b.textContent = SPEED_LABELS[i];
+				b.dataset.idx = i;
+				b.addEventListener("click", () => setSpeed(i));
+				bar.appendChild(b);
+				globalBtns.push(b);
+			}
+		}
+
+		function setSpeed(i) {
+			state.speedIndex = clamp(i, 0, 3);
+			syncAll();
+		}
+
+		function syncAll() {
+			globalBtns.forEach((b, i) => b.classList.toggle("active", i === state.speedIndex));
+			columns.forEach(fn => fn());
+			detailItems.forEach(item => {
+				if (item.kind === "seg") {
+					item.titleEl.textContent = "方案 " + state.planBStyle;
+					item.subEl.textContent = state.planBStyle === "B1" ? "页签胶囊 · Result 同款" : "凹槽分段 · DarkSlate 底";
+				} else if (item.kind === "refined") {
+					item.subEl.textContent = "半圆轨道 · " + (state.a.knobRound === 0.5 ? "正圆" : "圆角方块") + "滑钮 S=" + state.a.knobSize;
+				}
+				item.draw();
+			});
+			matrixItems.forEach(fn => fn());
+		}
+
+		// Optional URL params (?index=0..3&style=B1|B2) allow static verification of detent extremes.
+		function applyUrlParams() {
+			const q = new URLSearchParams(window.location.search);
+			if (q.has("index")) state.speedIndex = clamp(parseInt(q.get("index"), 10) || 0, 0, 3);
+			if (q.get("style") === "B2" || q.get("style") === "B1") state.planBStyle = q.get("style");
+		}
+
+		spriteImg.onload = () => {
+			applyUrlParams();
+			buildGlobalBar();
+			buildColumns();
+			// Sync Option B chip highlight after URL param application.
+			if (state.planBStyle === "B2") {
+				const b2Chip = document.querySelector('[data-bstyle="B2"]');
+				if (b2Chip) b2Chip.click();
+				applyUrlParams();
+				setSpeed(state.speedIndex);
+			}
+			buildSection2();
+			buildSection3();
+			syncAll();
+		};
+		spriteImg.src = "data:image/png;base64," + CORNER_PNG_BASE64;
+	</script>
+</body>
+</html>

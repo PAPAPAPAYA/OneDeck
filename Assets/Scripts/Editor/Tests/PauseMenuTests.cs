@@ -18,6 +18,12 @@ public class PauseMenuTests : PhaseFlowTestFixture
 	private string _speedKey;
 	private bool _hadSpeedPref;
 	private int _oldSpeedPref;
+	private string _volumeKey;
+	private bool _hadVolumePref;
+	private int _oldVolumePref;
+	private string _muteKey;
+	private bool _hadMutePref;
+	private int _oldMutePref;
 
 	[SetUp]
 	public override void SetUp()
@@ -29,7 +35,14 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		_speedKey = GamePause.AnimationSpeedPreferenceKey;
 		_hadSpeedPref = PlayerPrefs.HasKey(_speedKey);
 		_oldSpeedPref = PlayerPrefs.GetInt(_speedKey, GamePause.DefaultAnimationSpeedIndex);
+		_volumeKey = Sfx.MasterVolumePreferenceKey;
+		_hadVolumePref = PlayerPrefs.HasKey(_volumeKey);
+		_oldVolumePref = PlayerPrefs.GetInt(_volumeKey, Sfx.DefaultMasterVolumeStep);
+		_muteKey = Sfx.MutedPreferenceKey;
+		_hadMutePref = PlayerPrefs.HasKey(_muteKey);
+		_oldMutePref = PlayerPrefs.GetInt(_muteKey, 0);
 		GamePause.ResetForTests();
+		Sfx.ResetForTests();
 		PauseMenu.QuitHandlerOverrideForTests = () => _quitCalls++;
 		_menu = PauseMenu.EnsureCreated();
 	}
@@ -42,8 +55,13 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		_menu = null;
 		PauseMenu.QuitHandlerOverrideForTests = null;
 		GamePause.ResetForTests();
+		Sfx.ResetForTests();
 		if (_hadSpeedPref) PlayerPrefs.SetInt(_speedKey, _oldSpeedPref);
 		else PlayerPrefs.DeleteKey(_speedKey);
+		if (_hadVolumePref) PlayerPrefs.SetInt(_volumeKey, _oldVolumePref);
+		else PlayerPrefs.DeleteKey(_volumeKey);
+		if (_hadMutePref) PlayerPrefs.SetInt(_muteKey, _oldMutePref);
+		else PlayerPrefs.DeleteKey(_muteKey);
 		PlayerPrefs.Save();
 		base.TearDown();
 	}
@@ -70,7 +88,9 @@ public class PauseMenuTests : PhaseFlowTestFixture
 
 		var texts = _menu.GetComponentsInChildren<TMP_Text>(true);
 		Assert.IsTrue(texts.Any(t => t.text == "暂停"));
+		Assert.IsTrue(texts.Any(t => t.text == "音量"));
 		Assert.AreEqual("图鉴", _menu.CompendiumButton.label.text);
+		Assert.AreEqual("静音", _menu.MuteButton.label.text);
 		Assert.AreEqual("返回", _menu.ResumeButton.label.text);
 		Assert.AreEqual("放弃本局", _menu.AbandonButton.label.text);
 		Assert.AreEqual("退出游戏", _menu.ExitButton.label.text);
@@ -82,9 +102,19 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		Assert.IsFalse(_menu.AbandonButton.IsDisabled);
 		Assert.IsFalse(_menu.CompendiumButton.IsDisabled);
 		Assert.IsTrue(_menu.CompendiumButton.button.interactable);
+		Assert.IsFalse(_menu.MuteButton.IsDisabled);
+		Assert.IsTrue(_menu.MuteButton.button.interactable);
 		Assert.IsTrue(_menu.AbandonButton.button.interactable);
 		Assert.IsTrue(_menu.ResumeButton.button.interactable);
 		Assert.IsTrue(_menu.ExitButton.button.interactable);
+		Assert.AreEqual(4, _menu.AnimationSpeedPills.Count);
+		CollectionAssert.AreEqual(new[] { "0.5×", "1×", "1.5×", "2×" },
+			_menu.AnimationSpeedPills.Select(p => p.label.text).ToArray());
+		foreach (ResultPillButton speedPill in _menu.AnimationSpeedPills)
+		{
+			Assert.IsFalse(speedPill.IsDisabled);
+			Assert.IsTrue(speedPill.button.interactable);
+		}
 
 		Assert.AreEqual(GameColorPalette.ButtonFaceColor, _menu.CompendiumButton.face.color);
 		Assert.Greater(_menu.CompendiumButton.shadow.color.a, 0.5f);
@@ -118,19 +148,54 @@ public class PauseMenuTests : PhaseFlowTestFixture
 
 		ResultPillButton[] pills =
 		{
-			_menu.CompendiumButton, _menu.ResumeButton, _menu.AbandonButton, _menu.ExitButton
+			_menu.CompendiumButton, _menu.MuteButton, _menu.ResumeButton, _menu.AbandonButton, _menu.ExitButton
 		};
 		foreach (ResultPillButton pill in pills)
 		{
 			AssertInside(panel, (RectTransform)pill.root.transform, pill.label.text);
 		}
-		AssertInside(panel, (RectTransform)_menu.AnimationSpeedSlider.transform, "animation speed slider");
-		RectTransform handle = (RectTransform)_menu.AnimationSpeedSlider.handleRect;
-		RectTransform sliderRect = (RectTransform)_menu.AnimationSpeedSlider.transform;
-		Assert.LessOrEqual(handle.rect.width, 30f);
-		Assert.LessOrEqual(handle.rect.height, 36f);
-		Assert.Less(handle.rect.height, sliderRect.rect.height,
-			"the grabber must stay inside the compact slider band");
+		Bounds speedRowBounds = new Bounds(Vector3.zero, Vector3.zero);
+		bool haveSpeedBounds = false;
+		foreach (ResultPillButton speedPill in _menu.AnimationSpeedPills)
+		{
+			RectTransform speedPillRect = (RectTransform)speedPill.root.transform;
+			AssertInside(panel, speedPillRect, "speed pill " + speedPill.label.text);
+			Assert.AreEqual(99f, speedPillRect.rect.width, 0.01f);
+			Assert.AreEqual(50f, speedPillRect.rect.height, 0.01f);
+			Assert.AreEqual(ResultPillButton.CornerSprite, speedPill.face.sprite);
+			Assert.AreEqual(Image.Type.Sliced, speedPill.face.type);
+			Assert.AreEqual(1f, speedPill.face.pixelsPerUnitMultiplier, 0.0001f,
+				"speed pills must keep the native RoundedCorner radius shared with 返回/退出游戏");
+			Bounds pillBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel, speedPillRect);
+			speedRowBounds = haveSpeedBounds ? Encapsulate(speedRowBounds, pillBounds) : pillBounds;
+			haveSpeedBounds = true;
+		}
+		Bounds speedLabelBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel,
+			panel.Find("SpeedLabel"));
+		Bounds volumeLabelBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel,
+			panel.Find("VolumeLabel"));
+		Assert.Less(speedRowBounds.max.y, speedLabelBounds.min.y, "speed pills must sit below the speed label");
+		Assert.Greater(speedRowBounds.min.y, volumeLabelBounds.max.y, "speed pills must sit above the volume label");
+
+		RectTransform volumeSliderRect = (RectTransform)_menu.VolumeSlider.transform;
+		AssertInside(panel, volumeSliderRect, "volume slider");
+		RectTransform volumeHandle = (RectTransform)_menu.VolumeSlider.handleRect;
+		Assert.LessOrEqual(volumeHandle.rect.width, 30f);
+		Assert.LessOrEqual(volumeHandle.rect.height, 36f);
+		Assert.Less(volumeHandle.rect.height, volumeSliderRect.rect.height,
+			"the volume grabber must stay inside its slider band");
+		Assert.AreEqual(volumeHandle.rect.width, volumeHandle.rect.height, 0.01f,
+			"the volume grabber must have a square rect for a true circular corner sprite");
+		Image volumeTrackImage = volumeSliderRect.Find("Track").GetComponent<Image>();
+		Image volumeFillImage = volumeSliderRect.Find("Fill Area/Fill").GetComponent<Image>();
+		Assert.AreEqual(Image.Type.Sliced, volumeTrackImage.type);
+		Assert.Greater(volumeTrackImage.pixelsPerUnitMultiplier, 1f,
+			"12-high track must shrink border from 25 to 6 so caps are semicircles, not 25x6 ellipses");
+		Assert.AreEqual(volumeTrackImage.pixelsPerUnitMultiplier, volumeFillImage.pixelsPerUnitMultiplier, 0.0001f);
+		Bounds volumeBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel, volumeSliderRect);
+		Bounds muteBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel,
+			(RectTransform)_menu.MuteButton.root.transform);
+		Assert.Less(volumeBounds.max.x, muteBounds.min.x, "volume slider and mute button must not overlap");
 	}
 
 	[Test]
@@ -167,34 +232,290 @@ public class PauseMenuTests : PhaseFlowTestFixture
 	}
 
 	[Test]
-	public void SpeedSlider_UpdatesPreferenceLabelsAndKeepsPauseOpen()
+	public void SpeedPills_UpdatesPreferenceLabelsSelectionAndKeepsPauseOpen()
 	{
 		_menu.Open();
-		Slider slider = _menu.AnimationSpeedSlider;
-		Assert.AreEqual(0f, slider.minValue);
-		Assert.AreEqual(3f, slider.maxValue);
-		Assert.IsTrue(slider.wholeNumbers);
-		Assert.AreEqual(1f, slider.value);
+		Canvas.ForceUpdateCanvases();
+		Assert.AreEqual(1, GamePause.AnimationSpeedIndex);
 		Assert.AreEqual("1×", _menu.AnimationSpeedValueText.text);
-		Assert.AreEqual(4, _menu.AnimationSpeedTickLabels.Count);
-		CollectionAssert.AreEqual(new[] { "0.5×", "1×", "1.5×", "2×" },
-			_menu.AnimationSpeedTickLabels.Select(t => t.text).ToArray());
+		AssertSpeedPillSelected(_menu, 1);
 
-		slider.value = 0f;
-
+		_menu.AnimationSpeedPills[0].button.onClick.Invoke();
 		Assert.AreEqual(0, GamePause.AnimationSpeedIndex);
 		Assert.AreEqual(0.5f, GamePause.AnimationSpeed, 0.0001f);
 		Assert.AreEqual("0.5×", _menu.AnimationSpeedValueText.text);
-		Assert.IsTrue(GamePause.IsOpen);
-		Assert.Greater(_menu.AnimationSpeedTickLabels[0].color.a, _menu.AnimationSpeedTickLabels[1].color.a);
 		Assert.AreEqual(0, PlayerPrefs.GetInt(_speedKey, -1));
+		Assert.IsTrue(GamePause.IsOpen);
+		AssertSpeedPillSelected(_menu, 0);
 
-		slider.value = 3f;
+		// Hovering the selected gold pill must not lighten or lift it.
+		_menu.AnimationSpeedPills[0].HandleHover(true);
+		Assert.AreEqual(GameColorPalette.StartCardColor, _menu.AnimationSpeedPills[0].face.color);
+		Assert.AreEqual(new Vector2(-3f, 3f), ((RectTransform)_menu.AnimationSpeedPills[0].face.transform).offsetMin);
 
+		_menu.AnimationSpeedPills[3].button.onClick.Invoke();
 		Assert.AreEqual(3, GamePause.AnimationSpeedIndex);
 		Assert.AreEqual(2f, GamePause.AnimationSpeed, 0.0001f);
 		Assert.AreEqual("2×", _menu.AnimationSpeedValueText.text);
 		Assert.AreEqual(3, PlayerPrefs.GetInt(_speedKey, -1));
+		Assert.IsTrue(GamePause.IsOpen);
+		AssertSpeedPillSelected(_menu, 3);
+
+		_menu.Resume();
+		_menu.Open();
+		Assert.IsTrue(GamePause.IsOpen);
+		Assert.AreEqual(3, GamePause.AnimationSpeedIndex);
+		Assert.AreEqual("2×", _menu.AnimationSpeedValueText.text);
+		AssertSpeedPillSelected(_menu, 3);
+	}
+
+	[Test]
+	public void SpeedPills_ClickWhileHoveredAndExternalSyncAndReopenKeepCorrectPoses()
+	{
+		_menu.Open();
+		// Hover an unselected pill, then click it: press must land gold at the rest lift, not hover lift.
+		ResultPillButton target = _menu.AnimationSpeedPills[2];
+		target.HandleHover(true);
+		Assert.AreEqual(Color.Lerp(GameColorPalette.ButtonFaceColor, Color.white, 0.18f), target.face.color);
+		target.button.onClick.Invoke();
+		Assert.AreEqual(2, GamePause.AnimationSpeedIndex);
+		Assert.AreEqual(GameColorPalette.StartCardColor, target.face.color);
+		RectTransform targetFace = (RectTransform)target.face.transform;
+		Assert.AreEqual(new Vector2(-3f, 3f), targetFace.offsetMin,
+			"clicking a hovered pill must settle at the raised rest pose, not leave the hover lift");
+		AssertSpeedPillSelected(_menu, 2);
+
+		// External preference change (e.g. hotkey / caller outside the menu) syncs via AnimationSpeedIndexChanged.
+		GamePause.SetAnimationSpeedIndex(0, false);
+		Assert.AreEqual(0, GamePause.AnimationSpeedIndex);
+		Assert.AreEqual("0.5×", _menu.AnimationSpeedValueText.text);
+		AssertSpeedPillSelected(_menu, 0);
+	}
+
+	[Test]
+	public void SpeedPills_UnselectedHoverPoseSurvivesRedundantSyncAndReopen()
+	{
+		_menu.Open();
+		ResultPillButton unselected = _menu.AnimationSpeedPills[0];
+		Assert.AreEqual(1, GamePause.AnimationSpeedIndex);
+		RectTransform faceRect = (RectTransform)unselected.face.transform;
+		Color hoverColor = Color.Lerp(GameColorPalette.ButtonFaceColor, Color.white, 0.18f);
+		var hoverLift = new Vector2(-5f, 5f);
+
+		unselected.HandleHover(true);
+		RequireLiftTween(unselected).Complete();
+		Assert.AreEqual(hoverColor, unselected.face.color);
+		Assert.AreEqual(hoverLift, faceRect.offsetMin);
+
+		_menu.Resume();
+		_menu.Open();
+		GamePause.SetAnimationSpeedIndex(1, false);
+
+		Assert.AreEqual(hoverColor, unselected.face.color, "redundant speed sync must not reset unselected hover lighten");
+		Assert.AreEqual(hoverLift, faceRect.offsetMin, "redundant speed sync must not snap unselected hover lift back to rest");
+
+		unselected.HandleHover(false);
+		RequireLiftTween(unselected).Complete();
+		Assert.AreEqual(GameColorPalette.ButtonFaceColor, unselected.face.color);
+		Assert.AreEqual(new Vector2(-3f, 3f), faceRect.offsetMin);
+	}
+
+	[Test]
+	public void VolumeSlider_HandleStaysSquareInsideTrackAndFillEndsAtHandleCenter()
+	{
+		_menu.Open();
+		Canvas.ForceUpdateCanvases();
+		Slider volume = _menu.VolumeSlider;
+		RectTransform track = (RectTransform)volume.transform.Find("Track");
+		RectTransform fill = (RectTransform)volume.transform.Find("Fill Area/Fill");
+		RectTransform handle = (RectTransform)volume.handleRect;
+		float[] samples = { 0f, 1f, 5f, 10f, 19f, 20f };
+		foreach (float sample in samples)
+		{
+			volume.value = sample;
+			Assert.AreEqual(24f, handle.rect.width, 0.01f);
+			Assert.AreEqual(24f, handle.rect.height, 0.01f);
+
+			Vector3[] handleCorners = new Vector3[4];
+			handle.GetWorldCorners(handleCorners);
+			Vector3 hMin = track.InverseTransformPoint(handleCorners[0]);
+			Vector3 hMax = track.InverseTransformPoint(handleCorners[2]);
+			Assert.GreaterOrEqual(hMin.x, track.rect.xMin - 0.05f, $"handle overflows left track end at value {sample}");
+			Assert.LessOrEqual(hMax.x, track.rect.xMax + 0.05f, $"handle overflows right track end at value {sample}");
+			Vector3 handleCenterInTrackY = track.InverseTransformPoint(handle.TransformPoint(handle.rect.center));
+			Assert.AreEqual(track.rect.center.y, handleCenterInTrackY.y, 0.05f, "handle must stay vertically centered on the track");
+			Assert.LessOrEqual(handle.rect.height, ((RectTransform)handle.parent).rect.height + 0.01f, "handle height must not exceed Handle Slide Area height");
+
+			if (sample == 0f)
+			{
+				Assert.LessOrEqual(fill.rect.width, 0.05f, "zero fill width must draw no cap tip left of the handle");
+			}
+			else
+			{
+				Vector3 fillRightMidInTrack = track.InverseTransformPoint(
+					fill.TransformPoint(new Vector3(fill.rect.xMax, fill.rect.center.y, 0f)));
+				Vector3 handleCenterInTrack = track.InverseTransformPoint(handle.TransformPoint(handle.rect.center));
+				Assert.AreEqual(handleCenterInTrack.x, fillRightMidInTrack.x, 0.05f,
+					"fill right end must meet the handle center so no second cap pokes out");
+			}
+		}
+	}
+
+	private static Bounds Encapsulate(Bounds first, Bounds second)
+	{
+		first.Encapsulate(second);
+		return first;
+	}
+
+	private static void AssertSpeedPillSelected(PauseMenu menu, int selectedIndex)
+	{
+		for (int i = 0; i < menu.AnimationSpeedPills.Count; i++)
+		{
+			ResultPillButton pill = menu.AnimationSpeedPills[i];
+			bool selected = i == selectedIndex;
+			Assert.AreEqual(selected ? GameColorPalette.StartCardColor : GameColorPalette.ButtonFaceColor,
+				pill.face.color, $"pill {i} face color mismatch (selected={selected})");
+			Assert.AreEqual(selected ? GameColorPalette.StartCardTextColor : GameColorPalette.ResultChartInkColor,
+				pill.label.color, $"pill {i} label color mismatch (selected={selected})");
+			Assert.IsTrue(pill.button.interactable, "selected pill must stay clickable and enabled");
+			Assert.IsFalse(pill.IsDisabled);
+			Assert.Greater(pill.shadow.color.a, 0.5f, "selected pill shadow stays visible");
+			var faceRect = (RectTransform)pill.face.transform;
+			Assert.AreEqual(new Vector2(-3f, 3f), faceRect.offsetMin);
+			Assert.AreEqual(new Vector2(-3f, 3f), faceRect.offsetMax);
+			Assert.AreEqual(((RectTransform)pill.root.transform).rect.size, faceRect.rect.size,
+				"selection must never change pill size");
+		}
+	}
+
+	[Test]
+	public void VolumeSlider_UpdatesPreferenceLabelAndKeepsPauseOpen()
+	{
+		_menu.Open();
+		Slider slider = _menu.VolumeSlider;
+		Assert.AreEqual(0f, slider.minValue);
+		Assert.AreEqual((float)Sfx.MasterVolumeMaxStep, slider.maxValue);
+		Assert.IsTrue(slider.wholeNumbers);
+		Assert.AreEqual(20f, slider.value);
+		Assert.AreEqual("100%", _menu.VolumeValueText.text);
+
+		slider.value = 15f;
+
+		Assert.AreEqual(15, Sfx.MasterVolumeStep);
+		Assert.AreEqual(0.75f, Sfx.MasterVolume, 0.0001f);
+		Assert.AreEqual("75%", _menu.VolumeValueText.text);
+		Assert.AreEqual(15, PlayerPrefs.GetInt(_volumeKey, -1));
+		Assert.IsTrue(GamePause.IsOpen);
+
+		slider.value = 0f;
+
+		Assert.AreEqual(0, Sfx.MasterVolumeStep);
+		Assert.AreEqual(0f, Sfx.MasterVolume, 0.0001f);
+		Assert.AreEqual("0%", _menu.VolumeValueText.text);
+		Assert.AreEqual(0, PlayerPrefs.GetInt(_volumeKey, -1));
+		Assert.IsTrue(GamePause.IsOpen);
+		Assert.IsFalse(Sfx.Muted, "volume zero is a level, not a mute latch");
+
+		// Direct property writes are runtime-only and never overwrite the saved slider detent.
+		bool hadMuteBefore = PlayerPrefs.HasKey(_muteKey);
+		int muteBefore = PlayerPrefs.GetInt(_muteKey, -1);
+		Sfx.MasterVolume = 0.5f;
+		Sfx.Muted = true;
+		Assert.AreEqual(0, PlayerPrefs.GetInt(_volumeKey, -1));
+		Assert.AreEqual(hadMuteBefore, PlayerPrefs.HasKey(_muteKey), "runtime property mute must not write PlayerPrefs");
+		Assert.AreEqual(muteBefore, PlayerPrefs.GetInt(_muteKey, -1));
+	}
+
+	[Test]
+	public void MuteToggle_TogglesMuteKeepsVolumeAndUpdatesVisual()
+	{
+		_menu.Open();
+		_menu.VolumeSlider.value = 12f;
+		Assert.AreEqual(0.6f, Sfx.MasterVolume, 0.0001f);
+
+		_menu.MuteButton.button.onClick.Invoke();
+
+		Assert.IsTrue(Sfx.Muted);
+		Assert.AreEqual(1, PlayerPrefs.GetInt(_muteKey, -1));
+		Assert.AreEqual(12, Sfx.MasterVolumeStep, "muting must not overwrite the volume step");
+		Assert.AreEqual(0.6f, Sfx.MasterVolume, 0.0001f);
+		Assert.AreEqual("60%", _menu.VolumeValueText.text);
+		Assert.AreEqual("已静音", _menu.MuteButton.label.text);
+		Assert.AreEqual(GameColorPalette.StartCardColor, _menu.MuteButton.face.color);
+		Assert.IsTrue(_menu.MuteButton.button.interactable, "mute toggle must never disable the button");
+		Assert.IsFalse(_menu.MuteButton.IsDisabled);
+		Assert.IsTrue(GamePause.IsOpen);
+		Assert.IsFalse(Sfx.Play(SfxCue.BHover));
+
+		// Selected gold pill stays gold across pointer hover while latched.
+		_menu.MuteButton.HandleHover(true);
+		_menu.MuteButton.HandleHover(false);
+		Assert.AreEqual(GameColorPalette.StartCardColor, _menu.MuteButton.face.color);
+
+		// Reopening the pause menu re-syncs controls without losing mute state or volume.
+		_menu.Resume();
+		_menu.Open();
+		Assert.AreEqual("已静音", _menu.MuteButton.label.text);
+		Assert.AreEqual(GameColorPalette.StartCardColor, _menu.MuteButton.face.color);
+		Assert.AreEqual(12f, _menu.VolumeSlider.value);
+
+		_menu.MuteButton.button.onClick.Invoke();
+
+		Assert.IsFalse(Sfx.Muted);
+		Assert.AreEqual(0, PlayerPrefs.GetInt(_muteKey, -1));
+		Assert.AreEqual("静音", _menu.MuteButton.label.text);
+		Assert.AreEqual(GameColorPalette.ButtonFaceColor, _menu.MuteButton.face.color);
+		Assert.AreEqual(12, Sfx.MasterVolumeStep);
+		Assert.AreEqual("60%", _menu.VolumeValueText.text);
+		Assert.IsTrue(GamePause.IsOpen);
+	}
+
+	[Test]
+	public void Mute_HoverPoseSurvivesVolumeChangeSync()
+	{
+		_menu.Open();
+		ResultPillButton mute = _menu.MuteButton;
+		RectTransform faceRect = (RectTransform)mute.face.transform;
+		Color hoverColor = Color.Lerp(GameColorPalette.ButtonFaceColor, Color.white, 0.18f);
+		var hoverLift = new Vector2(-5f, 5f);
+
+		mute.HandleHover(true);
+		Assert.AreEqual(hoverColor, mute.face.color, "precondition: pointer enter lightens the mute face");
+		RequireLiftTween(mute).Complete();
+		Assert.AreEqual(hoverLift, faceRect.offsetMin);
+
+		// Moving the volume slider re-syncs the mute row; a redundant SetPressed(false) would
+		// otherwise snap the hovered pill back to rest and kill its lift tween.
+		_menu.VolumeSlider.value = 14f;
+
+		Assert.IsFalse(Sfx.Muted);
+		Assert.AreEqual(hoverColor, mute.face.color, "volume sync must not reset the mute hover lighten");
+		Assert.AreEqual(hoverLift, faceRect.offsetMin, "volume sync must not snap the mute hover lift back to rest");
+
+		mute.HandleHover(false);
+		RequireLiftTween(mute).Complete();
+		Assert.AreEqual(GameColorPalette.ButtonFaceColor, mute.face.color);
+	}
+
+	[Test]
+	public void VolumeSlider_DragWhileMutedUnmutesOnlyAboveZero()
+	{
+		_menu.Open();
+		_menu.VolumeSlider.value = 10f;
+		_menu.MuteButton.button.onClick.Invoke();
+		Assert.IsTrue(Sfx.Muted);
+
+		// Dragging to zero while already muted stays muted.
+		_menu.VolumeSlider.value = 0f;
+		Assert.IsTrue(Sfx.Muted);
+
+		_menu.VolumeSlider.value = 16f;
+		Assert.IsFalse(Sfx.Muted);
+		Assert.AreEqual(0, PlayerPrefs.GetInt(_muteKey, -1));
+		Assert.AreEqual(16, Sfx.MasterVolumeStep);
+		Assert.AreEqual(0.8f, Sfx.MasterVolume, 0.0001f);
+		Assert.AreEqual("80%", _menu.VolumeValueText.text);
+		Assert.AreEqual("静音", _menu.MuteButton.label.text);
 		Assert.IsTrue(GamePause.IsOpen);
 	}
 

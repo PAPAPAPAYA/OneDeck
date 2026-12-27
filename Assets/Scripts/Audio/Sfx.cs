@@ -8,20 +8,24 @@ using UnityEngine;
 /// It never throws for an unloaded/optional cue: with no matching clip the call is a silent no-op.
 /// Trigger on the actual visible beat, never from Update polling or pure effect logic.
 /// </summary>
-public static class Sfx
+public static partial class Sfx
 {
 	private static float _masterVolume = 1f;
 	private static SfxPitchJitter _pitchJitter;
 
-	/// <summary>Global multiplier for all temporary SFX. Does not touch music or other AudioSources.</summary>
+	/// <summary>Global multiplier for all temporary SFX. Property writes stay runtime-only (never write PlayerPrefs).</summary>
 	public static float MasterVolume
 	{
 		get => _masterVolume;
-		set => _masterVolume = float.IsNaN(value) ? 0f : Mathf.Clamp01(value);
+		set => SetMasterVolume(value, false);
 	}
 
 	/// <summary>Hard mute for temporary SFX only. Muted calls do not consume cooldowns or voices.</summary>
-	public static bool Muted { get; set; }
+	public static bool Muted
+	{
+		get => _muted;
+		set => SetMuted(value, false);
+	}
 
 	/// <summary>Seed shared by all pitch-jittered cues in this run; zero until the first jitter roll.</summary>
 	public static int PitchVariationSeed => _pitchJitter != null ? _pitchJitter.Seed : 0;
@@ -175,16 +179,21 @@ public static class Sfx
 	private static void ResetSubsystemState()
 	{
 		_masterVolume = 1f;
-		Muted = false;
+		_muted = false;
 		_pitchJitter = null;
+		MasterVolumeStepChanged = null;
+		MutedChanged = null;
+		LoadVolumePreferences();
 	}
 
-	/// <summary>Test seam: destroys the runtime service and restores facade defaults.</summary>
+	/// <summary>Test seam: destroys the runtime service and restores in-memory facade defaults without touching PlayerPrefs.</summary>
 	public static void ResetForTests()
 	{
 		_masterVolume = 1f;
-		Muted = false;
+		_muted = false;
 		_pitchJitter = null;
+		MasterVolumeStepChanged = null;
+		MutedChanged = null;
 		if (SfxService.Me == null) return;
 		GameObject root = SfxService.Me.gameObject;
 		if (Application.isPlaying) UnityEngine.Object.Destroy(root);

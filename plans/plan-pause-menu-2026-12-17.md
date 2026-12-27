@@ -10,6 +10,8 @@
 	sub-layer (plans/plan-abandon-run-2026-12-18.md, implemented); the disabled state now tracks
 	`RunAbandonFlow.CanAbandon` per frame instead of being unconditional. The 图鉴 placeholder
 	statement was already stale before this (the compendium shipped with its own page).
+	UPDATE 2026-12-26: master volume slider and persistent mute pill added (plans/plan-pause-volume-mute-2026-12-26.md,
+	implemented). Panel stays 520x500; speed/volume rows use the re-spaced vertical layout in that plan.
 - Escape opens the menu, cancels an open confirmation, then resumes.
 - Combat speed is adjustable while paused. A change takes effect at the next animation segment, not in the segment already playing. The preference persists in PlayerPrefs.
 - No gameplay, balance, or Play Mode test changes are part of this plan.
