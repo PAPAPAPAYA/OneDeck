@@ -190,14 +190,18 @@ namespace OneDeckPlayTools
 			var readyWait = new OuterLoopWait();
 			yield return readyWait.Run(() =>
 			{
-				PhysButton b = OuterLoopProbeKit.LeaveButton();
-				return b != null && !b.IsDisabled;
+				PhysButton b = ConfirmButton();
+				return b != null && b.gameObject.activeInHierarchy && !b.IsDisabled;
 			}, 3f);
 			yield return null;
 			OuterLoopUiSnapshot afterFlip = OuterLoopUiSnapshotReader.Capture();
+			string sortDetail2a;
+			bool sortOk2a = RevealSortOrderOk(DimRenderer(), out sortDetail2a);
 			bool nextReady = readyWait.ok && afterFlip.forwardReady && afterFlip.flipped == afterFlip.spreadTotal
-				&& afterFlip.leaveButtonLabel == NextPackText && !afterFlip.leaveButtonDisabled;
-			Check(nextReady, "OLR-2a", "waitOk=" + readyWait.ok + " " + StateText(afterFlip));
+				&& afterFlip.confirmButtonActive && afterFlip.confirmButtonLabel == NextPackText && !afterFlip.confirmButtonDisabled
+				&& afterFlip.leaveButtonLabel == LeaveShopText && afterFlip.leaveButtonDisabled
+				&& afterFlip.leaveButtonInputSuppressed && sortOk2a;
+			Check(nextReady, "OLR-2a", "waitOk=" + readyWait.ok + " sort=" + sortDetail2a + " " + StateText(afterFlip));
 			if (!nextReady) yield break;
 
 			GameObject previewCard = ux.SpawnedPlayerCards != null && ux.SpawnedPlayerCards.Count > 0
@@ -246,7 +250,7 @@ namespace OneDeckPlayTools
 			Check(noDimCollider && emptyFound, "OLR-3d", "dimCollider=" + (dimNow != null && dimNow.GetComponent<Collider2D>() != null)
 				+ " emptyAt=(" + emptyVx.ToString("0.0") + "," + emptyVy.ToString("0.0") + ") overlaps=" + emptyOverlaps);
 
-			PhysButton forwardButton = OuterLoopProbeKit.LeaveButton();
+			PhysButton forwardButton = ConfirmButton();
 			if (forwardButton == null || forwardButton.IsDisabled)
 			{
 				SkipRows("forward button unavailable", "OLR-4a", "OLR-4b", "OLR-1d", "OLR-3e", "OLR-2b", "OLR-7a", "OLR-2c", "OLR-5a", "OLR-5b");
@@ -319,20 +323,22 @@ namespace OneDeckPlayTools
 			var scrolledReady = new OuterLoopWait();
 			yield return scrolledReady.Run(() =>
 			{
-				PhysButton b = OuterLoopProbeKit.LeaveButton();
-				return b != null && !b.IsDisabled;
+				PhysButton b = ConfirmButton();
+				return b != null && b.gameObject.activeInHierarchy && !b.IsDisabled;
 			}, 3f);
 			yield return null;
 			OuterLoopUiSnapshot scrolledAfterFlip = OuterLoopUiSnapshotReader.Capture();
 			bool scrolledNextReady = scrolledReady.ok && scrolledAfterFlip.forwardReady
 				&& scrolledAfterFlip.flipped == scrolledAfterFlip.spreadTotal
-				&& scrolledAfterFlip.leaveButtonLabel == NextPackText && !scrolledAfterFlip.leaveButtonDisabled;
+				&& scrolledAfterFlip.confirmButtonActive && scrolledAfterFlip.confirmButtonLabel == NextPackText
+				&& !scrolledAfterFlip.confirmButtonDisabled
+				&& scrolledAfterFlip.leaveButtonLabel == LeaveShopText && scrolledAfterFlip.leaveButtonDisabled;
 			Check(scrolledNextReady, "OLR-2b", "waitOk=" + scrolledReady.ok + " " + StateText(scrolledAfterFlip));
 			if (!scrolledNextReady) yield break;
 
 			SpriteRenderer reuseDim = DimRenderer();
-			PhysButton rapidButton = OuterLoopProbeKit.LeaveButton();
-			if (reuseDim == null || rapidButton == null) { Skip("OLR-7a", "no dim or forward button before rapid pick"); yield break; }
+			PhysButton rapidButton = ConfirmButton();
+			if (reuseDim == null || rapidButton == null || rapidButton.IsDisabled) { Skip("OLR-7a", "no dim or enabled confirm button before rapid pick"); yield break; }
 			OuterLoopProbeKit.Click(rapidButton);
 			yield return null;
 			List<PhysButton> repickButtons = OuterLoopProbeKit.PackButtons();
@@ -373,17 +379,19 @@ namespace OneDeckPlayTools
 			var finalReady = new OuterLoopWait();
 			yield return finalReady.Run(() =>
 			{
-				PhysButton b = OuterLoopProbeKit.LeaveButton();
-				return b != null && !b.IsDisabled;
+				PhysButton b = ConfirmButton();
+				return b != null && b.gameObject.activeInHierarchy && !b.IsDisabled;
 			}, 3f);
 			yield return null;
 			OuterLoopUiSnapshot finalFlip = OuterLoopUiSnapshotReader.Capture();
 			bool endReady = finalReady.ok && finalFlip.forwardReady && finalFlip.flipped == finalFlip.spreadTotal
-				&& finalFlip.leaveButtonLabel == StartNewRunText && !finalFlip.leaveButtonDisabled;
+				&& finalFlip.confirmButtonActive && finalFlip.confirmButtonLabel == StartNewRunText
+				&& !finalFlip.confirmButtonDisabled
+				&& finalFlip.leaveButtonLabel == LeaveShopText && finalFlip.leaveButtonDisabled;
 			Check(endReady, "OLR-2c", "waitOk=" + finalReady.ok + " " + StateText(finalFlip));
 			if (!endReady) yield break;
 
-			PhysButton exitButton = OuterLoopProbeKit.LeaveButton();
+			PhysButton exitButton = ConfirmButton();
 			float exitOff = ux.CameraScrollOffsetY;
 			OuterLoopProbeKit.Click(exitButton);
 			OuterLoopUiSnapshot exitNow = OuterLoopUiSnapshotReader.Capture();
@@ -408,9 +416,12 @@ namespace OneDeckPlayTools
 			float exitAfterWheel = ux.ApplyScrollDeltaForProbe(exitDir);
 			yield return null;
 			float exitAfterOffMoved = ux.CameraScrollOffsetY;
+			Transform optionsAfter = ShopChrome.FindOptionsButton();
+			bool optionsOrderRestored = optionsAfter == null || MaxSortingOrder(optionsAfter.gameObject) <= 0;
 			bool cleanExit = exitWait.ok && !ShopSettleMode.Active && !ShopSettleMode.RevealDimVisible && leftoverDim == null
 				&& CountRevealDims() == 0 && !ShopInputGate.Blocked && !afterExit.modeActive && afterExit.shopPanelActive
-				&& afterExit.leaveButtonLabel == LeaveShopText && MetaProgressStore.PendingSettlement == null;
+				&& afterExit.leaveButtonLabel == LeaveShopText && MetaProgressStore.PendingSettlement == null
+				&& optionsOrderRestored;
 			bool wheelAfterExit = Mathf.Abs(exitAfterWheel) > 0.05f && Mathf.Abs(exitAfterOffMoved - exitAfterOff) > 0.05f;
 			Check(cleanExit && wheelAfterExit, "OLR-5b", "waitOk=" + exitWait.ok + " dimVisible=" + ShopSettleMode.RevealDimVisible
 				+ " dimNull=" + (leftoverDim == null) + " dimObjects=" + CountRevealDims() + " gate=" + ShopInputGate.Blocked
@@ -479,17 +490,22 @@ namespace OneDeckPlayTools
 			var readyWait = new OuterLoopWait();
 			yield return readyWait.Run(() =>
 			{
-				PhysButton b = OuterLoopProbeKit.LeaveButton();
-				return b != null && !b.IsDisabled;
+				PhysButton b = ConfirmButton();
+				return b != null && b.gameObject.activeInHierarchy && !b.IsDisabled;
 			}, 2f);
 			yield return null;
 			OuterLoopUiSnapshot flipped = OuterLoopUiSnapshotReader.Capture();
+			string sortDetail2e;
+			bool sortOk2e = RevealSortOrderOk(DimRenderer(), out sortDetail2e);
 			bool ready = readyWait.ok && flipped.forwardReady && flipped.flipped == flipped.spreadTotal
-				&& flipped.leaveButtonLabel == StartNewRunText && !flipped.leaveButtonDisabled;
-			Check(ready, "OLR-2e", "waitOk=" + readyWait.ok + " " + StateText(flipped));
+				&& flipped.confirmButtonActive && flipped.confirmButtonLabel == StartNewRunText
+				&& !flipped.confirmButtonDisabled
+				&& flipped.leaveButtonLabel == LeaveShopText && flipped.leaveButtonDisabled
+				&& flipped.leaveButtonInputSuppressed && sortOk2e;
+			Check(ready, "OLR-2e", "waitOk=" + readyWait.ok + " sort=" + sortDetail2e + " " + StateText(flipped));
 			if (!ready) yield break;
 
-			PhysButton exitButton = OuterLoopProbeKit.LeaveButton();
+			PhysButton exitButton = ConfirmButton();
 			float off = ux.CameraScrollOffsetY;
 			float lockedDir = off < -0.05f ? 1f : -1f;
 			OuterLoopProbeKit.Click(exitButton);
@@ -501,8 +517,11 @@ namespace OneDeckPlayTools
 			mode.Exit();
 			SpriteRenderer leftoverDim = OuterLoopPlayReflection.GetField<SpriteRenderer>(mode, "_dim");
 			object leftoverFade = OuterLoopPlayReflection.GetField<object>(mode, "_dimFade");
+			Transform optionsAfterImmediate = ShopChrome.FindOptionsButton();
+			bool optionsOrderImmediate = optionsAfterImmediate == null || MaxSortingOrder(optionsAfterImmediate.gameObject) <= 0;
 			bool immediateClear = !ShopSettleMode.Active && !ShopSettleMode.RevealDimVisible && leftoverDim == null
-				&& leftoverFade == null && !ShopInputGate.Blocked && MetaProgressStore.PendingSettlement == null;
+				&& leftoverFade == null && !ShopInputGate.Blocked && MetaProgressStore.PendingSettlement == null
+				&& optionsOrderImmediate;
 			yield return OuterLoopProbeKit.Sleep(0.8f);
 			OuterLoopUiSnapshot after = OuterLoopUiSnapshotReader.Capture();
 			float afterOff = ux.CameraScrollOffsetY;
@@ -542,7 +561,7 @@ namespace OneDeckPlayTools
 				OuterLoopUiSnapshot s = OuterLoopUiSnapshotReader.Capture();
 				bool noDim = !everDim && maxDims == 0 && !ShopSettleMode.RevealDimVisible && DimRenderer() == null;
 				bool state = s.modeActive && s.packs.Count == 0 && s.endState && !s.leaveButtonDisabled
-					&& s.leaveButtonLabel == StartNewRunText && s.pendingSettlement;
+					&& s.leaveButtonLabel == StartNewRunText && s.pendingSettlement && !s.confirmButtonActive;
 				Check(noDim && state, endStates[c].Value, "everDim=" + everDim + " maxDims=" + maxDims
 					+ " dimVisible=" + ShopSettleMode.RevealDimVisible + " " + StateText(s));
 			}
@@ -552,6 +571,32 @@ namespace OneDeckPlayTools
 		{
 			ShopSettleMode mode = ShopSettleMode.Me;
 			return mode != null ? OuterLoopPlayReflection.GetField<SpriteRenderer>(mode, "_dim") : null;
+		}
+
+		private static PhysButton ConfirmButton()
+		{
+			ShopSettleMode mode = ShopSettleMode.Me;
+			return mode != null ? OuterLoopPlayReflection.GetField<PhysButton>(mode, "_confirmButton") : null;
+		}
+
+		private static bool RevealSortOrderOk(SpriteRenderer dim, out string detail)
+		{
+			if (dim == null) { detail = "dim=null"; return false; }
+			PhysButton confirm = ConfirmButton();
+			Transform options = ShopChrome.FindOptionsButton();
+			PhysButton leave = OuterLoopProbeKit.LeaveButton();
+			int dimOrder = dim.sortingOrder;
+			int confirmMin = confirm != null ? MinSortingOrder(confirm.gameObject) : int.MinValue;
+			int optionsMin = options != null ? MinSortingOrder(options.gameObject) : int.MinValue;
+			int leaveMax = leave != null ? MaxSortingOrder(leave.gameObject) : int.MinValue;
+			bool ok = dimOrder > 0
+				&& confirm != null && confirm.gameObject.activeInHierarchy && confirmMin > dimOrder
+				&& (options == null || optionsMin > dimOrder)
+				&& (leave == null || leaveMax < dimOrder);
+			detail = "dimOrder=" + dimOrder + " confirmMin=" + confirmMin
+				+ " optionsMin=" + (options != null ? optionsMin.ToString() : "none")
+				+ " leaveMax=" + (leave != null ? leaveMax.ToString() : "none");
+			return ok;
 		}
 
 		private static float TargetAlpha()
@@ -614,6 +659,15 @@ namespace OneDeckPlayTools
 			return max;
 		}
 
+		private static int MinSortingOrder(GameObject root)
+		{
+			Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+			if (renderers.Length == 0) return int.MaxValue;
+			int min = int.MaxValue;
+			for (int i = 0; i < renderers.Length; i++) min = Mathf.Min(min, renderers[i].sortingOrder);
+			return min;
+		}
+
 		private static bool FindEmptyViewportPoint(Camera cam, out float viewportX, out float viewportY, out int overlaps)
 		{
 			viewportX = viewportY = 0f;
@@ -651,6 +705,7 @@ namespace OneDeckPlayTools
 			return "mode=" + s.modeActive + " pick=" + s.currentPick + "/" + s.pickCount + " packs=" + s.packs.Count
 				+ " spread=" + s.spread.Count + " flipped=" + s.flipped + "/" + s.spreadTotal
 				+ " ready=" + s.forwardReady + " leave=[" + s.leaveButtonLabel + "] disabled=" + s.leaveButtonDisabled
+				+ " confirm=[" + s.confirmButtonLabel + "] active=" + s.confirmButtonActive + " cDisabled=" + s.confirmButtonDisabled
 				+ " gate=" + s.shopInputGateBlocked + " offset=" + s.scrollOffsetY.ToString("0.##");
 		}
 	}

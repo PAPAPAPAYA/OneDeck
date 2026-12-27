@@ -9,19 +9,20 @@ using UnityEngine;
 /// <summary>
 /// The shop's SETTLE MODE (S1): a run-end landing suppresses the shelf and walks the stored
 /// MetaSettleSession — one row of card-back packs per pick -> 选择 -> the claimed cards fly to a
-/// row centered on the live viewport, over a momentary full-viewport dim -> flip each card -> the
-/// borrowed top-left button (下一卡包 / 开始新局) walks to the next pick or exits ->
+/// row centered on the live viewport, over a full-viewport dim -> flip each card -> the bottom
+/// confirm button (下一卡包 / 开始新局) walks to the next pick or exits ->
 /// ResetRunForNewRun() -> the shelf regenerates for the new run in the SAME visit.
 ///
 /// The stage is LEFT-COLUMN page content: stage root at (playerDeckPos.x, ContentTopY), column
 /// sharing both edges of the Shop/Deck panels — LV chip + XP bar row, then the 卡包 panel, then
-/// the pinned 卡组 panel. The persistent page has no dim; only the reveal window dims the world
-/// while the authored chrome, the spread and an enlarged card preview stay bright. The pool check
-/// (R16) decides at Activate whether the pack panel shows at all; a no-pack / graduated run-end
-/// lands directly in the LV-row-only layout with the top-left button lit as 开始新局. The
-/// top-left button is BORROWED for the whole mode
-/// (disabled, still reading 离开商店, during pick/reveal); Exit restores the authored label,
-/// action and enabled state via ShopChrome.BindDefaultLeaveShopAction.
+/// the pinned 卡组 panel. The persistent pick page has no dim. During reveal the dim covers the
+/// whole shop (chrome, panels, deck); only the spread, the bottom confirm button and the ❚❚
+/// options button stay bright (ShopSettleMode.RevealChrome.cs). The pool check (R16) decides at
+/// Activate whether the pack panel shows at all; a no-pack / graduated run-end with no fixed
+/// unlocks lands directly in the LV-row-only layout with no dim and the top-left button lit as
+/// 开始新局. The top-left button is BORROWED for the whole mode (during pick it is disabled and
+/// reads 离开商店; during reveal dim it is disabled and input-suppressed and never forwards);
+/// Exit restores the authored label, action and enabled state via ShopChrome.BindDefaultLeaveShopAction.
 ///
 /// World-space only (the shop hard rule): packs are non-interactive face stacks + one label
 /// PhysButton each, spread cards are physical cards using the shared CardPhysObjScript flip, the
@@ -95,11 +96,22 @@ public partial class ShopSettleMode : MonoBehaviour
 		public float packPopStagger = 0.07f;
 		public float packPopOvershoot = 2.2f;
 		public float exitFlight = 0.32f;
+		// Matches ShopHudPage ExitButton faceSize/fontSize/restShadow/denyShift so the confirm face
+		// reads as the same white rounded button family.
+		public float confirmWidth = 5.3f;
+		public float confirmHeight = 1.5f;
+		public float confirmFontSize = 10f;
+		public float confirmGapBelowSpread = 0.5f;
+		public float confirmBottomMargin = 0.5f;
+		public float confirmRestShadow = 0.05f;
+		public float confirmDenyShift = 0.08f;
 	}
 
 	public Layout layout = new Layout();
 
 	// Stage z ladder (camera looks +z: smaller z = nearer; far -> near): panel < packs < label < dim < spread.
+	// Chrome sits at z -98, so reveal dim layering is enforced by RevealDimSortingOrder (20) vs
+	// default chrome order 0 and spread order enlargedSortingOrder (50), not by z alone.
 	private const float PanelZ = -0.22f;
 	private const float LabelZ = -0.32f;
 	private const float PackZ = -0.3f;
@@ -1012,6 +1024,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		KillRevealDimFade();
 		_dim = null;
 		_revealDimVisible = false;
+		EndDimChrome();
+		_confirmButton = null;
 		if (_stage != null) Destroy(_stage.gameObject);
 		var root = new GameObject("ShopSettleStage");
 		_stage = root.transform;
@@ -1428,7 +1442,9 @@ public partial class ShopSettleMode : MonoBehaviour
 		Color start = full;
 		start.a = 0f;
 		_dim.color = start;
+		_dim.sortingOrder = RevealDimSortingOrder;
 		_revealDimVisible = true;
+		BeginDimChrome(center, orthographicSize);
 		_dimFade = DOTween.To(() => _dim.color, color =>
 		{
 			if (_dim != null) _dim.color = color;
@@ -1438,13 +1454,14 @@ public partial class ShopSettleMode : MonoBehaviour
 	private void FadeRevealDimOut()
 	{
 		KillRevealDimFade();
-		if (_dim == null) { _revealDimVisible = false; return; }
+		if (_dim == null) { _revealDimVisible = false; EndDimChrome(); return; }
 		Color target = _dim.color;
 		target.a = 0f;
 		if (layout.dimFadeOut <= 0f || _dim.color.a <= 0f)
 		{
 			_dim.color = target;
 			_revealDimVisible = false;
+			EndDimChrome();
 			return;
 		}
 		_dimFade = DOTween.To(() => _dim.color, color =>
@@ -1455,6 +1472,7 @@ public partial class ShopSettleMode : MonoBehaviour
 			if (_dim != null) _dim.color = target;
 			_dimFade = null;
 			_revealDimVisible = false;
+			EndDimChrome();
 		});
 	}
 
@@ -1476,6 +1494,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		}
 		_revealDimVisible = false;
 		if (dropReference) _dim = null;
+		EndDimChrome();
 	}
 
 	// VISUAL-FIX(2026-12-20): the settle reveal spread drew UNDER the shop chrome band.
@@ -1487,8 +1506,9 @@ public partial class ShopSettleMode : MonoBehaviour
 	//             ShopWorldWidgets.AddSortingOrder
 	//   Regress:  Play: claim a normal pack and a 升级 pack — every centered card/tile draws over
 	//             the top chrome (leave-shop button, HP, money, chips) and flips normally; the
-	//             reveal dim stays behind the chrome; next pack / new run leaves no residue;
-	//             the shelf enlarge preview still sorts above the chrome with its shadow behind.
+	//             reveal dim draws above chrome (order 20 vs 0) and below spread/confirm; next
+	//             pack / new run leaves no residue (❚❚ sortingOrder restored); the shelf enlarge
+	//             preview still sorts above the chrome with its shadow behind.
 	//   Related:  VISUAL-FIX(2026-10-02) in CardPhysObjScript.SetEnlargedSorting;
 	//             ShopUXManager.enlargedSortingOrder (shared boost, 50)
 	private bool SpawnCard(string typeID, Vector3 slot, float spreadScale, Vector3 from, int index)
@@ -1626,6 +1646,7 @@ public partial class ShopSettleMode : MonoBehaviour
 	/// </summary>
 	private void FlySpreadAway()
 	{
+		HideRevealConfirmButton();
 		FadeRevealDimOut();
 		// VISUAL-FIX(2026-12-16): flipped settle cards vanished at a hardcoded point below/left
 		//   of the pinned ❚❚ button instead of flying onto it.
@@ -1693,6 +1714,7 @@ public partial class ShopSettleMode : MonoBehaviour
 	{
 		ClearSpread();
 		_endState = true;
+		ClearRevealDim(false);
 		if (_packPanel != null) _packPanel.gameObject.SetActive(false);
 		if (_header != null)
 		{
@@ -1722,6 +1744,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		ClearRevealDim(true);
 		if (_stage != null) Destroy(_stage.gameObject);
 		_stage = null;
+		_confirmButton = null;
 		ReleaseGate();
 		RestoreLeaveButton();
 		ShopSectionPanels.SetShelfVisibleIfActive(true);
@@ -1743,8 +1766,9 @@ public partial class ShopSettleMode : MonoBehaviour
 
 	// ------------------------------------------------------------------ top-left button (borrowed)
 
-	// The page's only forward control (R5). The authored LeaveShop action and label are held for
-	// the whole mode and restored on exit; while disabled the button keeps reading 离开商店 (R6).
+	// Forward control outside the reveal dim (NoPack 开始新局). Inside the reveal dim forward runs
+	// only through the bottom confirm button and this button stays 离开商店 + input-suppressed.
+	// The authored LeaveShop action and label are restored on exit.
 	private void BorrowLeaveButton()
 	{
 		if (_leaveButton != null) return;
@@ -1759,10 +1783,33 @@ public partial class ShopSettleMode : MonoBehaviour
 	private void SetForward(bool ready, string text = null)
 	{
 		_forwardReady = ready;
+		if (_revealDimVisible)
+		{
+			if (_leaveButton != null)
+			{
+				if (_leaveButton.label != null && !string.IsNullOrEmpty(_leaveLabelRest))
+					_leaveButton.label.text = _leaveLabelRest;
+				_leaveButton.SetDisabled(true);
+				_leaveButton.SetInputSuppressed(true);
+			}
+			if (_confirmActive) ApplyRevealConfirmState(ready);
+			else HideRevealConfirmButton();
+			return;
+		}
+		_confirmActive = false;
+		HideRevealConfirmButton();
+		ApplyNonDimLeaveButton(text);
+	}
+
+	private void ApplyNonDimLeaveButton(string text = null)
+	{
 		if (_leaveButton == null) return;
+		_leaveButton.SetInputSuppressed(false);
 		if (_leaveButton.label != null && !string.IsNullOrEmpty(_leaveLabelRest))
-			_leaveButton.label.text = ready ? text : _leaveLabelRest;
-		_leaveButton.SetDisabled(!ready);
+			_leaveButton.label.text = _forwardReady
+				? (string.IsNullOrEmpty(text) ? ResolveForwardText() : text)
+				: _leaveLabelRest;
+		_leaveButton.SetDisabled(!_forwardReady);
 	}
 
 	// One predicate feeds both the lit label and the press action, so they cannot disagree.
@@ -1786,8 +1833,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		ScheduleExit();
 	}
 
-	// SetDisabled directly (not SetForward) so the label keeps reading 开始新局 through the
-	// flight (R6); a delayed exit must not stack or survive a disable/destroy.
+	// Disables the borrowed button directly and hides the confirm in FlySpreadAway so neither
+	// can forward again during the flight; a delayed exit must not stack or survive disable.
 	private void ScheduleExit()
 	{
 		if (_exitScheduled) return;
@@ -1829,6 +1876,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		ShopChrome.BindDefaultLeaveShopAction();
 		if (_leaveButton != null)
 		{
+			_leaveButton.SetInputSuppressed(false);
 			if (_leaveButton.label != null && !string.IsNullOrEmpty(_leaveLabelRest))
 				_leaveButton.label.text = _leaveLabelRest;
 			if (!_leaveWasDisabled) _leaveButton.SetDisabled(false);
@@ -1847,6 +1895,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		ShopUXManager.SettleUpgradesPanelTopY = null;
 		// DOVirtual outlives the component: a pending delayed Exit must not fire after disable.
 		_exitScheduled = false;
+		_forwardReady = false;
 		ClearRevealDim(false);
 	}
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using TMPro;
 using DefaultNamespace.Managers;
 using NUnit.Framework;
 using UnityEngine;
@@ -1121,6 +1122,8 @@ public class ShopSettleModeTests
 			Assert.AreSame(session, MetaProgressStore.PendingSettlement);
 			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
 			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			Assert.IsFalse(ShopSettleMode.RevealDimVisible, "NoPack end keeps the shop undimmed");
+			Assert.IsNull(GetPrivateField<SpriteRenderer>(mode, "_dim"));
 			Assert.IsFalse(packPanel.activeSelf);
 			Assert.IsFalse(session.FixedUnlocksPresented, "NoPack path has no fixed tiles to mount");
 		}
@@ -1308,6 +1311,9 @@ public class ShopSettleModeTests
 			Assert.IsTrue(GetPrivateField<bool>(mode, "_endState"));
 			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
 			Assert.IsFalse(session.FixedUnlocksPresented, "no pending unlocks leaves ShowNoPack path");
+			Assert.IsFalse(ShopSettleMode.RevealDimVisible, "NoPack after unlock reveal drops the dim");
+			SpriteRenderer leftoverDim = GetPrivateField<SpriteRenderer>(mode, "_dim");
+			if (leftoverDim != null) Assert.AreEqual(0f, leftoverDim.color.a, 1e-4f);
 			Assert.IsTrue(ShopSettleMode.Active);
 		}
 	}
@@ -1328,6 +1334,194 @@ public class ShopSettleModeTests
 			Assert.AreSame(session, MetaProgressStore.PendingSettlement);
 			Assert.IsFalse(session.Committed);
 		}
+	}
+
+	[Test]
+	public void ConfirmSlotWorldY_SitsBelowSpreadInsideViewport_AndClampsToBottomMargin()
+	{
+		float halfConfirm = 0.85f * 0.5f;
+		float spreadScale = 1.5f;
+		float spreadBottom = 0f - CardFaceHeightFactorForTest * spreadScale * 0.5f;
+
+		float y = ShopSettleMode.ConfirmSlotWorldY(0f, spreadScale, 0.85f, 0.5f, -6.06f, 0.5f);
+		Assert.Less(y + halfConfirm, spreadBottom, "confirm button sits below the spread cards");
+		Assert.GreaterOrEqual(y - halfConfirm, -6.06f + 0.5f - 1e-4f, "confirm button stays inside viewport");
+
+		float tinyY = ShopSettleMode.ConfirmSlotWorldY(0f, spreadScale, 0.85f, 0.5f, -4.5f, 0.5f);
+		Assert.AreEqual(-4.5f + 0.5f + halfConfirm, tinyY, 1e-4f, "tight viewport clamps to bottom margin");
+
+		float scrolledY = ShopSettleMode.ConfirmSlotWorldY(20f, spreadScale, 0.85f, 0.5f, 20f - 6.06f, 0.5f);
+		Assert.AreEqual(y + 20f, scrolledY, 1e-4f, "placement follows camera center Y");
+	}
+
+	[Test]
+	public void ShowRevealDim_DimsAboveChrome_KeepsLeaveSuppressed_AndLightsBottomConfirmOnlyWhenFlipped()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out _);
+			PhysButton leave = WireTestLeaveButton(mode);
+			SetPrivateField(mode, "_session", NewSession(2, 1));
+			SetPrivateField(mode, "_endState", false);
+
+			InvokePrivate<object>(mode, "ShowRevealDim", new Vector3(0f, 0.5f, 0f), 6.06f, 1.6f);
+
+			Assert.IsTrue(ShopSettleMode.RevealDimVisible);
+			SpriteRenderer dim = GetPrivateField<SpriteRenderer>(mode, "_dim");
+			Assert.IsNotNull(dim);
+			Assert.Greater(dim.sortingOrder, 0, "reveal dim sorts above sortingOrder-0 chrome/panels");
+			Assert.IsTrue(leave.IsDisabled);
+			Assert.IsTrue(leave.IsInputSuppressed);
+			Assert.AreEqual("离开商店", leave.label.text);
+
+			PhysButton confirm = GetPrivateField<PhysButton>(mode, "_confirmButton");
+			Assert.IsNotNull(confirm);
+			Assert.IsTrue(confirm.gameObject.activeInHierarchy);
+			Assert.IsTrue(confirm.IsDisabled, "confirm stays disabled until every spread card flips");
+			SpriteRenderer confirmFace = confirm.transform.Find("Visual/Face").GetComponent<SpriteRenderer>();
+			Assert.AreEqual(GameColorPalette.CardFaceDimColor, confirmFace.color, "disabled confirm uses dim face");
+			Assert.AreEqual("下一卡包", confirm.label.text);
+			Assert.AreEqual(string.Empty, confirm.hoverText, "hover swap must never overwrite dynamic label");
+			Assert.IsNotNull(confirm.GetComponent<BoxCollider2D>());
+			Assert.Greater(confirmFace.sortingOrder, dim.sortingOrder, "confirm button face draws above dim");
+
+			SetPrivateField(mode, "_spreadTotal", 2);
+			SetPrivateField(mode, "_flipped", 0);
+			InvokePrivate(mode, "OnCardFlipped");
+			Assert.IsTrue(confirm.IsDisabled, "partial flip keeps confirm disabled");
+			Assert.IsFalse(GetPrivateField<bool>(mode, "_forwardReady"));
+
+			InvokePrivate(mode, "OnCardFlipped");
+			Assert.IsFalse(confirm.IsDisabled);
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			Assert.AreEqual(GameColorPalette.ButtonFaceColor, confirmFace.color, "enabled confirm restores white face");
+			Assert.AreEqual("下一卡包", confirm.label.text);
+			Assert.IsTrue(leave.IsDisabled && leave.IsInputSuppressed,
+				"reveal forward never re-opens the top-left leave button");
+			Assert.AreEqual("离开商店", leave.label.text);
+
+			InvokePrivate(mode, "OnForward");
+
+			Assert.IsTrue(ShopSettleMode.Active);
+			Assert.IsFalse(GetPrivateField<bool>(mode, "_exitScheduled"));
+			Assert.IsFalse(confirm.gameObject.activeSelf, "PickWalk after reveal hides confirm");
+			Assert.IsTrue(leave.IsDisabled);
+			Assert.IsFalse(leave.IsInputSuppressed, "non-dim PickWalk restores leave hover deny");
+			Assert.AreEqual("离开商店", leave.label.text);
+		}
+	}
+
+	[Test]
+	public void ShowFixedUnlockReveal_HeadlessFallback_UsesUnifiedDimAndBottomConfirmStartNewRun()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out _);
+			PhysButton leave = WireTestLeaveButton(mode);
+			var session = NewSession(2, 2, MetaFixedUnlockCatalog.DirectedPackId);
+			MetaProgressStore.PendingSettlement = session;
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "RenderPick");
+
+			Assert.IsTrue(ShopSettleMode.RevealDimVisible, "zero-spawn unlock fallback also uses dim");
+			Assert.IsNotNull(GetPrivateField<SpriteRenderer>(mode, "_dim"));
+			Assert.IsTrue(GetPrivateField<bool>(mode, "_forwardReady"));
+			PhysButton confirm = GetPrivateField<PhysButton>(mode, "_confirmButton");
+			Assert.IsNotNull(confirm);
+			Assert.IsTrue(confirm.gameObject.activeInHierarchy);
+			Assert.IsFalse(confirm.IsDisabled);
+			Assert.AreEqual("开始新局", confirm.label.text);
+			Assert.IsTrue(leave.IsDisabled && leave.IsInputSuppressed);
+			Assert.AreEqual("离开商店", leave.label.text);
+			Assert.IsTrue(session.FixedUnlocksPresented);
+			Assert.IsFalse(MetaProgressStore.Current.fixedUnlocks.Contains(MetaFixedUnlockCatalog.DirectedPackId));
+		}
+	}
+
+	[Test]
+	public void ShowNoPack_KeepsUndimmed_HidesConfirm_AndEnablesTopLeftStartNewRun()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out _);
+			PhysButton leave = WireTestLeaveButton(mode);
+			InvokePrivate<object>(mode, "ShowRevealDim", Vector3.zero, 6f, 1.6f);
+			PhysButton confirm = GetPrivateField<PhysButton>(mode, "_confirmButton");
+			Assert.IsNotNull(confirm);
+
+			InvokePrivate(mode, "ShowNoPack");
+
+			Assert.IsFalse(ShopSettleMode.RevealDimVisible);
+			Assert.AreEqual(0f, GetPrivateField<SpriteRenderer>(mode, "_dim").color.a, 1e-4f);
+			Assert.IsFalse(confirm.gameObject.activeSelf);
+			Assert.IsFalse(leave.IsDisabled);
+			Assert.IsFalse(leave.IsInputSuppressed);
+			Assert.AreEqual("开始新局", leave.label.text);
+		}
+	}
+
+	[Test]
+	public void OptionsSortingBoost_IsIdempotent_RestoresExactOrders_AndSurvivesDestroyedRenderers()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out _);
+			Transform root = new GameObject("SyntheticOptions").transform;
+			root.SetParent(mode.transform, false);
+			int[] originals = { -2, 0, 7 };
+			var renderers = new SpriteRenderer[3];
+			for (int i = 0; i < originals.Length; i++)
+			{
+				var go = new GameObject("R" + i, typeof(SpriteRenderer));
+				go.transform.SetParent(root, false);
+				renderers[i] = go.GetComponent<SpriteRenderer>();
+				renderers[i].sortingOrder = originals[i];
+			}
+
+			mode.ApplyOptionsSortingBoost(root);
+			int step = renderers[0].sortingOrder - originals[0];
+			Assert.Greater(step, 20);
+			Assert.AreEqual(originals[2] + step, renderers[2].sortingOrder, "uniform step");
+
+			mode.ApplyOptionsSortingBoost(root);
+			mode.ApplyOptionsSortingBoost(root);
+			for (int i = 0; i < originals.Length; i++)
+				Assert.AreEqual(originals[i] + step, renderers[i].sortingOrder,
+					"repeated boost stays a single step");
+
+			UnityEngine.Object.DestroyImmediate(renderers[2].gameObject);
+			Assert.DoesNotThrow(() => mode.RestoreOptionsButtonSorting());
+			Assert.AreEqual(originals[0], renderers[0].sortingOrder);
+			Assert.AreEqual(originals[1], renderers[1].sortingOrder);
+			Assert.DoesNotThrow(() => mode.RestoreOptionsButtonSorting());
+		}
+	}
+
+	private const float CardFaceHeightFactorForTest = 4.7f;
+
+	private static PhysButton WireTestLeaveButton(ShopSettleMode mode, string restLabel = "离开商店")
+	{
+		Transform stage = GetPrivateField<Transform>(mode, "_stage");
+		TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts & Materials/RobotoCondensed-Bold SDF");
+		PhysButton button = ShopWorldWidgets.CreateWorldButton(
+			stage != null ? stage : mode.transform, "TestLeaveButton", font, TestButtonSprite(), restLabel,
+			0f, 5f, 2.6f, 0.8f, 4f, 0.08f, 0.16f, out TMPro.TextMeshPro labelTmp);
+		button.label = labelTmp;
+		SetPrivateField(mode, "_leaveButton", button);
+		SetPrivateField(mode, "_leaveLabelRest", restLabel);
+		SetPrivateField(mode, "_leaveWasDisabled", false);
+		return button;
+	}
+
+	private static Sprite _testButtonSprite;
+
+	private static Sprite TestButtonSprite()
+	{
+		if (_testButtonSprite == null)
+			_testButtonSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 4f, 4f),
+				new Vector2(0.5f, 0.5f), 4f, 0, SpriteMeshType.FullRect, new Vector4(1f, 1f, 1f, 1f));
+		return _testButtonSprite;
 	}
 
 	private static MetaSettleSession NewSession(int pickCount, int currentPick, params string[] fixedIds)

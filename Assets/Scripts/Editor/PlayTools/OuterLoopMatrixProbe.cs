@@ -131,10 +131,16 @@ namespace OneDeckPlayTools
 			var enabledWait = new OuterLoopWait();
 			yield return enabledWait.Run(() =>
 			{
-				PhysButton leave = OuterLoopProbeKit.LeaveButton();
-				return leave != null && !leave.IsDisabled;
+				PhysButton b = ConfirmButton();
+				return b != null && b.gameObject.activeInHierarchy && !b.IsDisabled;
 			}, 3f);
 			_flowOk = enabledWait.ok;
+		}
+
+		private static PhysButton ConfirmButton()
+		{
+			ShopSettleMode mode = ShopSettleMode.Me;
+			return mode != null ? OuterLoopPlayReflection.GetField<PhysButton>(mode, "_confirmButton") : null;
 		}
 
 		private IEnumerator Case1To3()
@@ -200,15 +206,20 @@ namespace OneDeckPlayTools
 			var wait = new OuterLoopWait();
 			yield return wait.Run(() =>
 			{
-				PhysButton b = OuterLoopProbeKit.LeaveButton();
-				return b != null && !b.IsDisabled;
+				PhysButton b = ConfirmButton();
+				return b != null && b.gameObject.activeInHierarchy && !b.IsDisabled;
 			}, 2f);
 			leave = OuterLoopProbeKit.LeaveButton();
-			Check(wait.ok && leave != null && leave.label.text == "下一卡包", "OLM-2e",
-				"waitOk=" + wait.ok + " leave=[" + (leave != null && leave.label != null ? leave.label.text : "null") + "] disabled=" + (leave != null && leave.IsDisabled));
-			if (leave == null) yield break;
+			PhysButton confirm = ConfirmButton();
+			Check(wait.ok && confirm != null && confirm.gameObject.activeInHierarchy && !confirm.IsDisabled
+				&& confirm.label != null && confirm.label.text == "下一卡包"
+				&& leave != null && leave.IsDisabled && leave.label != null && leave.label.text == "离开商店", "OLM-2e",
+				"waitOk=" + wait.ok + " confirm=[" + (confirm != null && confirm.label != null ? confirm.label.text : "null")
+				+ "] confirmDisabled=" + (confirm == null || confirm.IsDisabled)
+				+ " leave=[" + (leave != null && leave.label != null ? leave.label.text : "null") + "] leaveDisabled=" + (leave == null || leave.IsDisabled));
+			if (confirm == null) yield break;
 
-			OuterLoopProbeKit.Click(leave);
+			OuterLoopProbeKit.Click(confirm);
 			var next = new OuterLoopWait();
 			yield return next.Run(() =>
 			{
@@ -223,8 +234,9 @@ namespace OneDeckPlayTools
 			OuterLoopUiSnapshot second = OuterLoopUiSnapshotReader.Capture();
 			Check(second.headerPlain == "卡包 2/3" && second.currentPick == 1 && second.pickCount == 3, "OLM-3b",
 				"header=[" + second.headerPlain + "] pick=" + second.currentPick + "/" + second.pickCount);
-			Check(second.packs.Count == 3 && second.leaveButtonDisabled && second.leaveButtonLabel == "离开商店", "OLM-3c",
-				"packs=" + second.packs.Count + " leave=[" + second.leaveButtonLabel + "] disabled=" + second.leaveButtonDisabled);
+			Check(second.packs.Count == 3 && second.leaveButtonDisabled && second.leaveButtonLabel == "离开商店" && !second.confirmButtonActive, "OLM-3c",
+				"packs=" + second.packs.Count + " leave=[" + second.leaveButtonLabel + "] disabled=" + second.leaveButtonDisabled
+				+ " confirmActive=" + second.confirmButtonActive);
 			Check(second.spread.Count == 0, "OLM-3d", "spreadAfterFlight=" + second.spread.Count);
 		}
 
@@ -239,17 +251,21 @@ namespace OneDeckPlayTools
 				if (!_seedOk) { Skip(tag, "seed failed"); continue; }
 				yield return ClaimFirstPackAndFlipAll();
 				if (!_flowOk) { Skip(tag, "claim/flip driver did not light the forward button"); continue; }
+				PhysButton confirm = ConfirmButton();
 				PhysButton leave = OuterLoopProbeKit.LeaveButton();
 				OuterLoopUiSnapshot mid = OuterLoopUiSnapshotReader.Capture();
 				// 5A contract: claiming the last pack leaves PendingSettlement persisted until Exit();
 				// the end screen must stay up (never auto-exit) with 开始新局 lit.
-				Check(leave != null && !leave.IsDisabled && leave.label.text == "开始新局"
+				Check(confirm != null && confirm.gameObject.activeInHierarchy && !confirm.IsDisabled
+					&& confirm.label != null && confirm.label.text == "开始新局"
+					&& leave != null && leave.IsDisabled && leave.label != null && leave.label.text == "离开商店"
 					&& ShopSettleMode.Active && mid.pendingSettlement && mid.pendingSettlementAllClaimed, tag + "a",
-					"leave=[" + (leave != null && leave.label != null ? leave.label.text : "null") + "]"
+					"confirm=[" + (confirm != null && confirm.label != null ? confirm.label.text : "null") + "]"
+					+ " leave=[" + (leave != null && leave.label != null ? leave.label.text : "null") + "]"
 					+ " active=" + ShopSettleMode.Active + " pending=" + mid.pendingSettlement
 					+ " allClaimed=" + mid.pendingSettlementAllClaimed);
-				if (leave == null) continue;
-				OuterLoopProbeKit.Click(leave);
+				if (confirm == null) continue;
+				OuterLoopProbeKit.Click(confirm);
 				var exitWait = new OuterLoopWait();
 				yield return exitWait.Run(() => !ShopSettleMode.Active, 2f);
 				Check(exitWait.ok, tag + "b", "exited=" + exitWait.ok + " elapsed=" + exitWait.elapsed.ToString("0.###"));
@@ -284,8 +300,8 @@ namespace OneDeckPlayTools
 			OuterLoopRect lv = s.Rect("LvChip");
 			Check(s.deckPanelActive && deck.valid && lv.valid && deck.yMax <= lv.yMin + 0.02f, "OLM-5b",
 				"deck=" + deck + " lv=" + lv + " deckActive=" + s.deckPanelActive);
-			Check(!s.leaveButtonDisabled && s.leaveButtonLabel == "开始新局", "OLM-5c",
-				"leave=[" + s.leaveButtonLabel + "] disabled=" + s.leaveButtonDisabled);
+			Check(!s.leaveButtonDisabled && s.leaveButtonLabel == "开始新局" && !s.confirmButtonActive, "OLM-5c",
+				"leave=[" + s.leaveButtonLabel + "] disabled=" + s.leaveButtonDisabled + " confirmActive=" + s.confirmButtonActive);
 			Check(!s.headerActive && string.IsNullOrEmpty(s.headerPlain) && s.packs.Count == 0, "OLM-5d",
 				"headerActive=" + s.headerActive + " header=[" + s.headerPlain + "]");
 			Check(s.modeActive && s.pendingSettlement && s.pendingSettlementAllClaimed, "OLM-5e",
@@ -503,9 +519,10 @@ namespace OneDeckPlayTools
 
 			yield return ClaimFirstPackAndFlipAll();
 			if (!_flowOk) { Skip("OLM-9e", "claim/flip driver failed"); yield break; }
-			PhysButton leave = OuterLoopProbeKit.LeaveButton();
-			if (leave == null) { Skip("OLM-9e", "no leave button"); yield break; }
-			OuterLoopProbeKit.Click(leave);
+			PhysButton confirm = ConfirmButton();
+			if (confirm == null || !confirm.gameObject.activeInHierarchy || confirm.IsDisabled)
+			{ Skip("OLM-9e", "no enabled confirm button"); yield break; }
+			OuterLoopProbeKit.Click(confirm);
 			var exitWait = new OuterLoopWait();
 			yield return exitWait.Run(() => !ShopSettleMode.Active, 2f);
 			if (!exitWait.ok) { Skip("OLM-9e", "exit did not complete"); yield break; }

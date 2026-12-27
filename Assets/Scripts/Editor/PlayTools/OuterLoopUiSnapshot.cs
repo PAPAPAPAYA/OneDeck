@@ -131,6 +131,11 @@ namespace OneDeckPlayTools
 		public string leaveButtonLabel = "";
 		public string leaveRestLabel = "";
 		public bool leaveButtonDisabled;
+		public bool leaveButtonInputSuppressed;
+		public bool confirmButtonActive;
+		public string confirmButtonLabel = "";
+		public bool confirmButtonDisabled;
+		public int confirmButtonMaxSortingOrder;
 		public bool leavePointerOver;
 		public Vector3 leaveVisualOffset;
 		public bool dimActive;
@@ -383,6 +388,7 @@ namespace OneDeckPlayTools
 			{
 				s.leaveButtonLabel = leave.label != null ? leave.label.text : "";
 				s.leaveButtonDisabled = leave.IsDisabled;
+				s.leaveButtonInputSuppressed = leave.IsInputSuppressed;
 				s.leavePointerOver = leave.IsPointerOver;
 				Transform visual = OuterLoopPlayReflection.GetField<Transform>(leave, "_visualGroup");
 				if (visual != null) s.leaveVisualOffset = visual.localPosition;
@@ -400,6 +406,17 @@ namespace OneDeckPlayTools
 				s.exitScheduled = OuterLoopPlayReflection.GetField<bool>(mode, "_exitScheduled");
 				s.spreadTotal = OuterLoopPlayReflection.GetField<int>(mode, "_spreadTotal");
 				s.flipped = OuterLoopPlayReflection.GetField<int>(mode, "_flipped");
+				PhysButton confirm = OuterLoopPlayReflection.GetField<PhysButton>(mode, "_confirmButton");
+				s.confirmButtonActive = confirm != null && confirm.gameObject.activeInHierarchy;
+				s.confirmButtonLabel = confirm != null && confirm.label != null ? confirm.label.text : "";
+				s.confirmButtonDisabled = confirm == null || confirm.IsDisabled;
+				if (confirm != null)
+				{
+					foreach (Renderer r in confirm.GetComponentsInChildren<Renderer>(true))
+						if (r != null && r.sortingOrder > s.confirmButtonMaxSortingOrder)
+							s.confirmButtonMaxSortingOrder = r.sortingOrder;
+					AddRect(s, "ConfirmButton", confirm.gameObject, cam);
+				}
 				MetaSettleSession session = OuterLoopPlayReflection.GetField<MetaSettleSession>(mode, "_session");
 				if (session != null)
 				{

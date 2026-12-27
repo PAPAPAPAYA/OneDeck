@@ -8,17 +8,17 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 229 |
-| Status `active` | 216 |
+| Entries total | 230 |
+| Status `active` | 217 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 158 |
+| Active Play `pending` | 159 |
 | Active Play `pass` | 58 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
-| Open (pending/fail) VerifyMode `manual` | 158 |
-| Active entries linked to a plan (`> Plan:`) | 53 |
+| Open (pending/fail) VerifyMode `manual` | 159 |
+| Active entries linked to a plan (`> Plan:`) | 54 |
 | Active entries unlinked (`Plan: none`) | 163 |
 
 ## Open Play Items (pending or fail)
@@ -36,6 +36,7 @@ Only items below are watched by the Play probe hub by default. Legacy `row N` re
 | [RC-20261215-row183](regression/RC-20261215-row183.md) | Visual fix (2026-12-15, plan-settle-mode-left-column-2026-12-14 Stage 1 Play feedback): in settle mode the section panels did not follow the page - the 卡组 panel stayed at its pr... | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `manual` | `T1` | 2026-12-15 | 183 |
 | [RC-20261215-row184](regression/RC-20261215-row184.md) | Capacity fix (2026-12-15, plan-settle-mode-left-column-2026-12-14 R19 slot rule): granted upgrade slots above 9 were not drawn - frames = min(upgradeCap, utilityPanelMaxSlots) a... | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `manual` | `T1` | 2026-12-15 | 184 |
 | [RC-20261215-row185](regression/RC-20261215-row185.md) | Feature (2026-12-15, plan-settle-mode-left-column-2026-12-14 Stages 1-2 + rulings R17-R21): the settle mode is now LEFT-COLUMN page content - LV chip + XP bar row, then the 卡包 p... | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `manual` | `T1` | 2026-12-15 | 185 |
+| [RC-20261227-settle-reveal-confirm-button](regression/RC-20261227-settle-reveal-confirm-button.md) | Settle reveal forwards via bottom white rounded confirm button and full shop dims except spread, confirm and pause button | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `manual` | `T1` | 2026-12-27 | none |
 | [RC-20261214-row182](regression/RC-20261214-row182.md) | Feature (2026-12-14, plan-shop-chip-wins-total-2026-12-14): shop top-bar chips follow the fixed-battle run shape (2026-12-13): the old hearts chip is gone and the wins chip drop... | [plan-shop-chip-wins-total-2026-12-14.md](../plans/plan-shop-chip-wins-total-2026-12-14.md) | `manual` | `T1` | 2026-12-14 | 182 |
 | [RC-20260928-row120](regression/RC-20260928-row120.md) | Feature (2026-09-28): shop OptionsButton viewport pin (plan-shop-options-viewport-pin-2026-09-28; user ruling 2026-09-28 = sole exemption from the 2026-09-21 "no pinned elements... | [plan-shop-options-viewport-pin-2026-09-28.md](../plans/plan-shop-options-viewport-pin-2026-09-28.md) | `manual` | `T1` | 2026-09-28 | 120 |
 | [RC-20260918-row106](regression/RC-20260918-row106.md) | Feature/layout change (2026-09-18): UIKitDemo §08 shop-page panels port — (a) chrome top bar v2 per the annotated layout: three chip rows ([avatar square + username] / HP / $ /... | [plan-shop-panels-port-2026-09-18.md](../plans/plan-shop-panels-port-2026-09-18.md) | `manual` | `T1` | 2026-09-18 | 106 |
@@ -214,11 +215,12 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (184)
+### visual (185)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | none | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
+| [RC-20261227-settle-reveal-confirm-button](regression/RC-20261227-settle-reveal-confirm-button.md) | none | Settle reveal forwards via bottom white rounded confirm button and full shop dims except spread, confirm and pause button | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
 | [RC-20261222-row208](regression/RC-20261222-row208.md) | 208 | Visual fix (2026-12-22, user report: the HP boundary overshoot was hard to see): the settle was one DOTween OutBack at 0.25 s / amplitude 1. Its peak was only 3.7% of the travel... | none | `pass` | `pending` | `manual` | `T1` | 2026-12-27 | 2026-12-22 |
 | [RC-20261221-row206](regression/RC-20261221-row206.md) | 206 | Feature (2026-12-21, plan-shop-shelf-empty-slot-frames-2026-12-21; supersedes the 2026-09-22 "empty shelf hides the trio" ruling and the rows 91/92 purchase-reflow assertions):... | [plan-shop-shelf-empty-slot-frames-2026-12-21.md](../plans/plan-shop-shelf-empty-slot-frames-2026-12-21.md) | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-12-21 |
 | [RC-20261220-row204](regression/RC-20261220-row204.md) | 204 | Visual fix (2026-12-20, user report): the pause-menu 放弃本局 button had no hover lighten or lift. Cause: PauseMenu.Update re-ran SyncAbandonAvailability every frame; while a run wa... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-20 | 2026-12-20 |

@@ -80,9 +80,11 @@ public partial class ShopSettleMode
 	/// <summary>
 	/// No-pack counterpart of the reveal spread (plan §4.4.2): a run-end with nothing to claim (or
 	/// a pool exhausted before the first reveal) must still mount its due unlock tiles instead of
-	/// exiting. Forward stays disabled until every tile flipped; then OnCardFlipped lights
-	/// 开始新局 and OnForward's _endState branch exits as usual. No new scene/prefab - same world
-	/// camera, spread buckets and flip cards as the pack reveal.
+	/// exiting. Uses the shared reveal dim and bottom confirm button: forward stays disabled until
+	/// every tile flipped; then OnCardFlipped lights 开始新局 on the confirm button and OnForward's
+	/// _endState branch exits as usual (also on the zero-spawn fallback;
+	/// plan-settle-reveal-confirm-2026-12-27).
+	/// No new scene/prefab - same world camera, spread buckets and flip cards as the pack reveal.
 	/// </summary>
 	private void ShowFixedUnlockReveal()
 	{
@@ -124,6 +126,10 @@ public partial class ShopSettleMode
 			_session.FixedUnlocksPresented = true;
 			MetaProgressStore.Save();
 		}
+		_autoSettleRevealAt = _spreadTotal > 0
+			? Time.unscaledTime + 0.5f + Mathf.Max(0, total - 1) * 0.07f
+			: 0f;
+		ShowRevealDim(center, orthographicSize, aspect);
 		if (_spreadTotal == 0)
 		{
 			// Nothing could be spawned (headless / missing assets): never strand the reset.
@@ -131,8 +137,6 @@ public partial class ShopSettleMode
 			SetForward(true, StartNewRunText);
 			return;
 		}
-		_autoSettleRevealAt = Time.unscaledTime + 0.5f + Mathf.Max(0, total - 1) * 0.07f;
-		ShowRevealDim(center, orthographicSize, aspect);
 		SetForward(false);
 	}
 
