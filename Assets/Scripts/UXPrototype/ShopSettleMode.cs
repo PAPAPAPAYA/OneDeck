@@ -344,21 +344,21 @@ public partial class ShopSettleMode : MonoBehaviour
 			if (_packPanel != null) _packPanel.gameObject.SetActive(false);
 			if (_header != null) _header.gameObject.SetActive(false);
 		}
-		ApplyEntryFrame();
+		ApplyEntryFrame(_entryPrePicks);
 		HoldGate();
 		_entryAnimRoutine = StartCoroutine(EntryAnimationRoutine());
 		if (HasMovingSegment(_entryPlan))
 			_entryFillBedRoutine = StartCoroutine(FillBedAfterTr07Routine(_entryAnimGeneration));
 	}
 
-	private void ApplyEntryFrame()
+	private void ApplyEntryFrame(int barPicksGranted)
 	{
 		if (_header != null)
 		{
 			_header.gameObject.SetActive(_panelShown);
 			_header.text = _panelShown && _entryCrossed >= 1 ? HeaderCounterText(1, _entryCrossed) : string.Empty;
 		}
-		ApplyXpFillValues(_entryAnimatedXp, _entryPrePicks + _entryCrossed);
+		ApplyXpFillValues(_entryAnimatedXp, barPicksGranted);
 	}
 
 	// VISUAL-FIX(2026-12-22): a multi-threshold settlement entry stacked five MS-01 fill
@@ -387,6 +387,23 @@ public partial class ShopSettleMode : MonoBehaviour
 	//             Play: XP bar starts rising as soon as the camera lands while TR-07 is still fading;
 	//             MS-01 plays once (0.5 volume) after TR-07 stops and never after exit.
 	//   Related:  user ruling Option 1 (2026-12-26); docs/SfxIterationGuide.md; row 214
+	//
+	// VISUAL-FIX(2026-12-27): the entry XP bar jumped into the next segment before filling to 100%;
+	//   each crossed threshold reset the bar to empty right on arrival so the full state was only
+	//   a single frame (or, at 0.12s hold with a big first frame step, never shown in its own segment).
+	//   Cause:    ApplyEntryFrame derived the bar's segment anchor from _entryPrePicks + _entryCrossed,
+	//             and _entryCrossed incremented BEFORE holdSec. XpBar01(xp, nextSegmentAnchor) measures
+	//             from the threshold just reached, so xp == threshold mapped to 0% for the whole hold
+	//             while the 100% frame belonged to the previous segment's counter value.
+	//   Affects:  ShopSettleMode.BeginEntryAnimation / EntryAnimationRoutine / ApplyEntryFrame
+	//   Regress:  EditMode: ShopSettleModeTests.EntryAnimationRoutine_ThresholdCrossing_HoldsFullWhileHeaderTicksThenRisesNextSegment,
+	//             EntryAnimationRoutine_LandingExactlyOnLastThreshold_HoldsFullThenRestsAtZero (and the
+	//             2026-12-22 audio / 2026-12-26 TR-07 decoupling tests above). Play: XP bar reaches 100% of
+	//             the current segment, holds full for holdSec while the header m ticks on arrival, then
+	//             resets to empty and rises the next segment; landing exactly on the last threshold holds
+	//             full then rests at 0 (same as toggle-OFF); leftover segment rises smoothly to banked fill.
+	//   Related:  user ruling 方案A (2026-12-27, supersedes plan-settle-entry-xp-anim-2026-12-16.md D3
+	//             arrival ordering); RC-20261227-settle-xp-bar-hold-full-segment.md
 	private IEnumerator EntryAnimationRoutine()
 	{
 		yield return null;
@@ -398,6 +415,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		List<XpEntryAnimWaypoint> waypoints = _entryPlan != null ? _entryPlan.waypoints : null;
 		if (waypoints != null)
 		{
+			// Bar segment anchor lags header m by holdSec: fill segment k to 100%, hold it, then advance.
+			int segmentPicks = _entryPrePicks;
 			for (int i = 0; i < waypoints.Count; i++)
 			{
 				XpEntryAnimWaypoint wp = waypoints[i];
@@ -410,13 +429,13 @@ public partial class ShopSettleMode : MonoBehaviour
 						elapsed += EntryAnimDeltaTime();
 						float k = Mathf.Clamp01(elapsed / wp.moveDur);
 						_entryAnimatedXp = Mathf.LerpUnclamped(fromXp, wp.toXp, EaseOutQuad(k));
-						ApplyEntryFrame();
+						ApplyEntryFrame(segmentPicks);
 						yield return null;
 					}
 				}
 				_entryAnimatedXp = wp.toXp;
 				if (wp.crossesThreshold) _entryCrossed++;
-				ApplyEntryFrame();
+				ApplyEntryFrame(segmentPicks);
 				if (wp.playLevelChime) PlaySfxForEntry(SfxCue.MS02);
 				if (wp.crossesThreshold)
 				{
@@ -426,6 +445,8 @@ public partial class ShopSettleMode : MonoBehaviour
 						held += EntryAnimDeltaTime();
 						yield return null;
 					}
+					segmentPicks++;
+					ApplyEntryFrame(segmentPicks);
 				}
 			}
 		}
@@ -1231,11 +1252,25 @@ public partial class ShopSettleMode : MonoBehaviour
 		PaintXp(XpBar01(careerXp, picksGranted, _cfg));
 	}
 
+	// VISUAL-FIX(2026-12-27): the XP bar never painted completely full at 100% (stopped one radius
+	//   short of the track's right end) and still drew a small rounded stub on a freshly reset 0% bar.
+	//   Cause:    PaintXp clamped fill width to _xpTrackW - r, shortening the body by r at frac=1 so the
+	//             rounded end no longer met the track end; and it always clamped fill >= 2r without hiding
+	//             the renderers at frac=0, leaving a 2r pill sitting on the empty track between segments.
+	//   Affects:  ShopSettleMode.PaintXp (both ApplyXpFill at rest and entry-animation frames)
+	//   Regress:  EditMode: ShopSettleModeTests.PaintXp_FullFillCoversWholeTrack_ZeroFillDrawsNothing plus
+	//             the entry hold-full tests. Play: full bar covers track end-to-end flush; 0% bar shows no
+	//             residue; 0<frac<=2r/trackW still draws a minimum rounded cap; frac>2r/trackW is linear.
+	//   Related:  RC-20261227-settle-xp-bar-hold-full-segment.md
 	private void PaintXp(float frac)
 	{
 		if (_xpCap == null || _xpBody == null) return;
+		bool visible = frac > 0f;
+		_xpCap.enabled = visible;
+		_xpBody.enabled = visible;
+		if (!visible) return;
 		float r = _xpRadius;
-		float fill = Mathf.Clamp(_xpTrackW * frac, 2f * r, _xpTrackW - r);
+		float fill = Mathf.Clamp(_xpTrackW * frac, 2f * r, _xpTrackW);
 		float centerY = -layout.lvRowHeight * 0.5f;
 		float capW = Mathf.Min(fill, 2f * r);
 		_xpCap.size = new Vector2(capW, layout.lvRowHeight);

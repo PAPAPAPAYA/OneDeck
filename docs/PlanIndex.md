@@ -13,7 +13,7 @@ Source of truth: `> Status:` in `plans/*.md` (code status) and `> Plan:` in `doc
 | `archived` | 19 |
 | **Total** | **167** |
 
-Regression closure across linked entries: **23 closed / 31 open** (18 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
+Regression closure across linked entries: **23 closed / 32 open** (19 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
 
 ## Needs Regression Closure
 
@@ -38,6 +38,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | [plan-shop-chip-wins-total-2026-12-14.md](../plans/plan-shop-chip-wins-total-2026-12-14.md) | `implemented` | 0/1 | 0 | 0 | 1 | 1 | 2026-12-14 |
 | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `implemented` | 0/3 | 0 | 0 | 3 | 3 | 2026-12-15 |
 | [plan-settle-centered-reveal-dim-2026-12-16.md](../plans/plan-settle-centered-reveal-dim-2026-12-16.md) | `implemented` | 0/1 | 0 | 0 | 1 | 1 | 2026-12-17 |
+| [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-27 |
 | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-27 |
 
 ## Open Plans (proposed and in_progress)
@@ -81,7 +82,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | 2026-12-17 | [plan-empty-card-slot-refresh-2026-12-17.md](../plans/plan-empty-card-slot-refresh-2026-12-17.md) | `implemented` | - | 80d859ce (empty card slot refresh) | - |
 | 2026-12-17 | [plan-pause-menu-2026-12-17.md](../plans/plan-pause-menu-2026-12-17.md) | `implemented` | - | PauseMenu.cs and GamePause.cs live (4fe5b217, dfb0edff, 06466829); PauseMenuTests, GamePauseTests, PauseGateTests | - |
 | 2026-12-16 | [plan-settle-centered-reveal-dim-2026-12-16.md](../plans/plan-settle-centered-reveal-dim-2026-12-16.md) | `implemented` | 🟠 0/1 (EditMode 1) | 29d8ff94 (settle centered reveal dim overlay) | - |
-| 2026-12-16 | [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `implemented` | - | 5cec8fa6 (settle entry XP animation) | - |
+| 2026-12-16 | [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `implemented` | 🟡 0/1 (Play 1) | 5cec8fa6 (settle entry XP animation) | - |
 | 2026-12-16 | [plan-settle-fly-options-button-2026-12-16.md](../plans/plan-settle-fly-options-button-2026-12-16.md) | `implemented` | ✅ 1/1 | d6d68c69 (settle fly to Options button; Play verified 2026-12-17) | - |
 | 2026-12-15 | [plan-outer-loop-play-matrix-tooling-2026-12-15.md](../plans/plan-outer-loop-play-matrix-tooling-2026-12-15.md) | `implemented` | - | Implemented 2026-12-15; Result->Shop scenario in 6fd10331; OLM-1..10 and OLM-184 in OuterLoopMatrixProbe.cs | Play matrix runbook execution pending; related layout matrix scenario tracked on entry RC-20261215-row185. |
 | 2026-12-14 | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `implemented` | 🟠 0/3 (EditMode 3) | 1cb062b7 (settle mode left column Stages 1-2 landed 2026-12-15) | Layout later adjusted by plan-settle-centered-reveal-dim. |

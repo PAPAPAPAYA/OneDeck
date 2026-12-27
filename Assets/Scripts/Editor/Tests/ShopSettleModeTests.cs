@@ -531,6 +531,293 @@ public class ShopSettleModeTests
 	}
 
 	[Test]
+	public void PaintXp_FullFillCoversWholeTrack_ZeroFillDrawsNothing()
+	{
+		using (var sandbox = new SettleEditModeSandbox())
+		{
+			GameObject packPanelGo;
+			ShopSettleMode mode = sandbox.CreateMode(out packPanelGo);
+			SpriteRenderer cap;
+			SpriteRenderer body;
+			float trackLeft;
+			float trackW;
+			CreateXpRenderers(mode, out cap, out body, out trackLeft, out trackW);
+
+			InvokePrivate<object>(mode, "PaintXp", (object)0.5f);
+			float leftEdge;
+			float rightEdge;
+			float halfWidth = MeasurePaintedWidth(cap, body, trackLeft, out leftEdge, out rightEdge);
+			Assert.AreEqual(trackW * 0.5f, halfWidth, 0.0005f, "mid-segment fill is linear on the track");
+
+			InvokePrivate<object>(mode, "PaintXp", (object)1f);
+			Assert.IsTrue(cap.enabled && body.enabled, "full bar renders both end cap and body");
+			MeasurePaintedWidth(cap, body, trackLeft, out leftEdge, out rightEdge);
+			Assert.AreEqual(trackLeft, leftEdge, 0.0005f, "full bar left end is flush with the track left end");
+			Assert.AreEqual(trackLeft + trackW, rightEdge, 0.0005f,
+				"full bar right end must reach the track's right end instead of stopping short by the radius");
+
+			InvokePrivate<object>(mode, "PaintXp", (object)0f);
+			float zeroWidth = MeasurePaintedWidth(cap, body, trackLeft, out leftEdge, out rightEdge);
+			Assert.AreEqual(0f, zeroWidth, 0.0005f, "0% fill paints no residual pill on the track");
+			Assert.IsFalse(cap.enabled, "empty segment disables the cap renderer");
+			Assert.IsFalse(body.enabled, "empty segment disables the body renderer");
+		}
+	}
+
+	[Test]
+	public void EntryAnimationRoutine_ThresholdCrossing_HoldsFullWhileHeaderTicksThenRisesNextSegment()
+	{
+		// Segment [CumNeed(1)=1, CumNeed(2)=2] from 1.4 -> 2, then [2, CumNeed(3)=4] -> 4, then leftover to 5.5.
+		const float preXp = 1.4f;
+		const int prePicks = 1;
+		const float finalXp = 5.5f;
+		const float dt = 0.01f;
+		float now = 50f;
+		using (var sandbox = new SettleEditModeSandbox())
+		using (var transition = new TransitionFlagScope())
+		{
+			try
+			{
+				ShopSettleMode.EntryAnimTimeOverrideForTests = () => now;
+				ShopSettleMode.EntryAnimDeltaTimeOverrideForTests = () => dt;
+				ShopSettleMode.IsCuePlayingOverrideForTests = cue => false;
+				ShopSettleMode.PlaySfxOverrideForTests = (cue, volume) => { };
+				transition.IsTransitioning = false;
+
+				GameObject packPanelGo;
+				ShopSettleMode mode = sandbox.CreateMode(out packPanelGo);
+				SpriteRenderer cap;
+				SpriteRenderer body;
+				float trackLeft;
+				float trackW;
+				CreateXpRenderers(mode, out cap, out body, out trackLeft, out trackW);
+
+				XpEntryAnimPlanResult plan = ShopSettleMode.XpEntryAnimPlan(preXp, finalXp, prePicks, sandbox.Cfg, 3.5f, 0.35f, 0.12f, 0f);
+				int thresholdCount = 0;
+				float holdSec = 0f;
+				foreach (XpEntryAnimWaypoint wp in plan.waypoints)
+					if (wp.crossesThreshold)
+					{
+						thresholdCount++;
+						holdSec = wp.holdSec;
+					}
+				Assert.AreEqual(2, thresholdCount, "fixture crosses exactly two thresholds before a leftover segment");
+				Assert.Greater(holdSec, 0f, "fixture has a non-zero hold so the hold duration is observable");
+
+				MetaProgressStore.Current.careerXp = finalXp;
+				MetaProgressStore.Current.picksGranted = prePicks + thresholdCount;
+				SetPrivateField(mode, "_entryPlan", plan);
+				SetPrivateField(mode, "_entryPrePicks", prePicks);
+				SetPrivateField(mode, "_entryCrossed", 0);
+				SetPrivateField(mode, "_entryAnimatedXp", plan.fromXp);
+				SetPrivateField(mode, "_entryAnimRunning", true);
+
+				var trace = new List<Vector2>(); // x = painted fill fraction, y = _entryCrossed at that rendered frame
+				System.Collections.IEnumerator routine = InvokePrivate<System.Collections.IEnumerator>(mode, "EntryAnimationRoutine");
+				int guard = 0;
+				while (routine.MoveNext() && guard++ < 5000)
+				{
+					now += dt;
+					float leftEdge;
+					float rightEdge;
+					float width = MeasurePaintedWidth(cap, body, trackLeft, out leftEdge, out rightEdge);
+					trace.Add(new Vector2(width / trackW, GetPrivateField<int>(mode, "_entryCrossed")));
+				}
+				Assert.Less(guard, 5000, "entry animation routine must terminate");
+
+				float expectedFinal = ShopSettleMode.XpBar01(finalXp, prePicks + thresholdCount, sandbox.Cfg);
+				Assert.AreEqual(expectedFinal, trace[trace.Count - 1].x, 0.002f,
+					"leftover segment lands on the banked store fill");
+
+				float minFullDuration = holdSec - dt * 1.5f;
+				for (int k = 1; k <= thresholdCount; k++)
+				{
+					int runStart = -1;
+					int runEnd = -1;
+					for (int i = 0; i < trace.Count; i++)
+					{
+						bool fullOnThisSegment = Mathf.Abs(trace[i].y - k) < 0.1f && trace[i].x >= 1f - 0.001f;
+						if (fullOnThisSegment)
+						{
+							if (runStart < 0) runStart = i;
+							runEnd = i;
+						}
+						else if (runStart >= 0)
+						{
+							break;
+						}
+					}
+					Assert.GreaterOrEqual(runStart, 0,
+						"header m ticking to " + k + " must still show segment " + k + "'s bar full at 100%, not already reset to 0");
+					float fullFramesDuration = (runEnd - runStart + 1) * dt;
+					Assert.GreaterOrEqual(fullFramesDuration, minFullDuration,
+						"segment " + k + " bar must hold full for holdSec=" + holdSec + " before resetting, not snap on arrival");
+					if (runEnd + 1 < trace.Count)
+					{
+						Assert.Less(trace[runEnd + 1].x, 0.2f,
+							"immediately after holdSec the bar resets to the empty start of segment " + (k + 1));
+					}
+				}
+			}
+			finally
+			{
+				ResetEntryAnimTestOverrides();
+			}
+		}
+	}
+
+	[Test]
+	public void EntryAnimationRoutine_LandingExactlyOnLastThreshold_HoldsFullThenRestsAtZero()
+	{
+		// CumNeed(1)=1, CumNeed(2)=2, CumNeed(3)=4 with finalXp=4f: exact last threshold, no leftover waypoint.
+		const float finalXp = 4f;
+		const float dt = 0.01f;
+		float now = 50f;
+		using (var sandbox = new SettleEditModeSandbox())
+		using (var transition = new TransitionFlagScope())
+		{
+			try
+			{
+				ShopSettleMode.EntryAnimTimeOverrideForTests = () => now;
+				ShopSettleMode.EntryAnimDeltaTimeOverrideForTests = () => dt;
+				ShopSettleMode.IsCuePlayingOverrideForTests = cue => false;
+				ShopSettleMode.PlaySfxOverrideForTests = (cue, volume) => { };
+				transition.IsTransitioning = false;
+
+				GameObject packPanelGo;
+				ShopSettleMode mode = sandbox.CreateMode(out packPanelGo);
+				SpriteRenderer cap;
+				SpriteRenderer body;
+				float trackLeft;
+				float trackW;
+				CreateXpRenderers(mode, out cap, out body, out trackLeft, out trackW);
+
+				XpEntryAnimPlanResult plan = ShopSettleMode.XpEntryAnimPlan(0.2f, finalXp, 0, sandbox.Cfg, 3.5f, 0.35f, 0.12f, 0f);
+				Assert.AreEqual(1, plan.waypoints[plan.waypoints.Count - 1].crossesThreshold ? 1 : 0,
+					"exact CumNeed landing has no leftover waypoint");
+
+				MetaProgressStore.Current.careerXp = finalXp;
+				MetaProgressStore.Current.picksGranted = 3;
+				SetPrivateField(mode, "_entryPlan", plan);
+				SetPrivateField(mode, "_entryPrePicks", 0);
+				SetPrivateField(mode, "_entryCrossed", 0);
+				SetPrivateField(mode, "_entryAnimatedXp", plan.fromXp);
+				SetPrivateField(mode, "_entryAnimRunning", true);
+
+				var lastFrames = new List<Vector2>();
+				System.Collections.IEnumerator routine = InvokePrivate<System.Collections.IEnumerator>(mode, "EntryAnimationRoutine");
+				int guard = 0;
+				while (routine.MoveNext() && guard++ < 5000)
+				{
+					now += dt;
+					float leftEdge;
+					float rightEdge;
+					float width = MeasurePaintedWidth(cap, body, trackLeft, out leftEdge, out rightEdge);
+					lastFrames.Add(new Vector2(width / trackW, GetPrivateField<int>(mode, "_entryCrossed")));
+				}
+				Assert.Less(guard, 5000, "entry animation routine must terminate");
+
+				float expectedRest = ShopSettleMode.XpBar01(finalXp, 3, sandbox.Cfg);
+				Assert.AreEqual(0f, expectedRest, 0.0001f, "landing on CumNeed(3) leaves segment 3 empty");
+
+				float holdSec = plan.waypoints[plan.waypoints.Count - 1].holdSec;
+				int thirdSegFullCount = 0;
+				foreach (Vector2 sample in lastFrames)
+					if (Mathf.Abs(sample.y - 3f) < 0.1f && sample.x >= 1f - 0.001f) thirdSegFullCount++;
+				Assert.GreaterOrEqual(thirdSegFullCount * dt, holdSec - dt * 1.5f,
+					"the final threshold's full hold is visible before resetting to 0");
+
+				Assert.AreEqual(expectedRest, lastFrames[lastFrames.Count - 1].x, 0.002f,
+					"final threshold rests at 0 after its hold, not stuck full and not jumping early");
+				Assert.IsFalse(cap.enabled && body.enabled && MeasurePaintedWidth(cap, body, trackLeft) > 0.0005f,
+					"at-rest empty segment draws no visible bar");
+
+				InvokePrivate(mode, "ApplyXpFill");
+				Assert.AreEqual(0f, MeasurePaintedWidth(cap, body, trackLeft), 0.0005f,
+					"ApplyXpFill static path agrees with the animation's at-rest state");
+			}
+			finally
+			{
+				ResetEntryAnimTestOverrides();
+			}
+		}
+	}
+
+	private static Sprite _testXpCapSprite;
+	private static Sprite _testXpBodySprite;
+
+	private static void CreateXpRenderers(ShopSettleMode mode, out SpriteRenderer cap, out SpriteRenderer body,
+		out float trackLeft, out float trackW)
+	{
+		if (_testXpCapSprite == null)
+			_testXpCapSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 4f, 4f),
+				new Vector2(0.5f, 0.5f), 4f, 0, SpriteMeshType.FullRect, new Vector4(1f, 1f, 1f, 1f));
+		if (_testXpBodySprite == null)
+			_testXpBodySprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 4f, 4f),
+				new Vector2(0.5f, 0.5f), 4f, 0, SpriteMeshType.FullRect, Vector4.zero);
+
+		Transform stage = GetPrivateField<Transform>(mode, "_stage");
+		const float radius = 0.25f; // 1 px border at 4 PPU, matching _xpRadius below
+		const float height = 0.4f;
+		trackLeft = -2.5f;
+		trackW = 7.07f;
+
+		cap = ShopWorldWidgets.CreateSliced(stage, "TestXpCap", _testXpCapSprite, Color.white,
+			Vector3.zero, new Vector2(2f * radius, height));
+		var bodyGo = new GameObject("TestXpBody");
+		bodyGo.transform.SetParent(stage, false);
+		body = bodyGo.AddComponent<SpriteRenderer>();
+		body.sprite = _testXpBodySprite;
+		body.drawMode = SpriteDrawMode.Simple;
+		body.transform.localScale = new Vector3(radius, height, 1f);
+
+		SetPrivateField(mode, "_xpCap", cap);
+		SetPrivateField(mode, "_xpBody", body);
+		SetPrivateField(mode, "_xpTrackLeft", trackLeft);
+		SetPrivateField(mode, "_xpTrackW", trackW);
+		SetPrivateField(mode, "_xpRadius", radius);
+	}
+
+	private static float MeasurePaintedWidth(SpriteRenderer cap, SpriteRenderer body, float trackLeft)
+	{
+		float leftEdge;
+		float rightEdge;
+		return MeasurePaintedWidth(cap, body, trackLeft, out leftEdge, out rightEdge);
+	}
+
+	private static float MeasurePaintedWidth(SpriteRenderer cap, SpriteRenderer body, float trackLeft,
+		out float leftEdge, out float rightEdge)
+	{
+		leftEdge = trackLeft;
+		rightEdge = trackLeft;
+		bool any = false;
+		if (cap.enabled)
+		{
+			float capW = cap.size.x;
+			float capLeft = cap.transform.localPosition.x - capW * 0.5f;
+			leftEdge = capLeft;
+			rightEdge = capLeft + capW;
+			any = true;
+		}
+		if (body.enabled)
+		{
+			float bodyW = body.sprite.bounds.size.x * body.transform.localScale.x;
+			float bodyLeft = body.transform.localPosition.x - bodyW * 0.5f;
+			if (!any)
+			{
+				leftEdge = bodyLeft;
+				rightEdge = bodyLeft + bodyW;
+			}
+			else
+			{
+				leftEdge = Mathf.Min(leftEdge, bodyLeft);
+				rightEdge = Mathf.Max(rightEdge, bodyLeft + bodyW);
+			}
+		}
+		return any ? Mathf.Max(0f, rightEdge - leftEdge) : 0f;
+	}
+
+	[Test]
 	public void EntryAnimationRoutine_CameraLanded_StartsXpFillWhileTr07TailStillPlaying()
 	{
 		// Landing at t~100.3 while TR-07's tail runs until t=103.5 must not hold the XP bar to 103.5.
