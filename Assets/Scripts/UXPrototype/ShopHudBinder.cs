@@ -51,6 +51,8 @@ public class ShopHudBinder : MonoBehaviour
 			}
 			HudActionBinding.ActionKey key = action.key;
 			action.button.SetWorldAction(() => Execute(key));
+			// Options opens the pause modal with M-Open; generic press and release hits would stack on it.
+			action.button.SetGenericPressSfx(key != HudActionBinding.ActionKey.Options);
 		}
 		_phaseManager = FindFirstObjectByType<PhaseManager>();
 		if (_phaseManager == null)

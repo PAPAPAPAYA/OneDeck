@@ -466,6 +466,8 @@ public class ShopCardView : MonoBehaviour
 		_hoverBase = _cardPhysObj.TargetPosition;
 		_hoverRestBounds = _hoverCollider.bounds;
 		_isHoverLifted = true;
+		// C-Hover: the shop-page card lift is the same shared paper-tick material (SH-01).
+		Sfx.Play(SfxCue.CHover);
 		// Grounded elements captured at arm: the card is at rest here, so the current world
 		// position IS the rest world position. The price button is lazily built by the price
 		// display pass, so it may not exist yet on a fresh card — it then simply rides this

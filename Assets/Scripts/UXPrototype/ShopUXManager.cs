@@ -1411,6 +1411,10 @@ public partial class ShopUXManager : MonoBehaviour
 	{
 		if (emptyCardSpacePrefab == null || count <= 0) return;
 
+		// SH-23: only the mid-visit growth spawn (fromSlot > 0) counts — shop-entry rebuilds
+		// respawn the whole band from 0 with no purchase behind them (slots clear on teardown).
+		if (animate && fromSlot > 0) Sfx.Play(SfxCue.SH23);
+
 		for (int i = 0; i < count; i++)
 		{
 			Vector3 slotPosition = GetPlayerDeckSlotPosition(fromSlot + i) + new Vector3(0f, 0f, emptySlotZOffset);
@@ -1459,6 +1463,9 @@ public partial class ShopUXManager : MonoBehaviour
 	private void SpawnUtilitySlots(int fromSlot, int count, bool animate)
 	{
 		if (emptyCardSpacePrefab == null || count <= 0) return;
+
+		// SH-23: same mid-visit growth discriminator as the deck band (v6 manifest §4).
+		if (animate && fromSlot > 0) Sfx.Play(SfxCue.SH23);
 
 		Vector3 frameScale = physCardSize * utilityPanelCardScale;
 		Vector3 utilityOrigin = CurrentUtilityPanelOrigin();
@@ -1715,6 +1722,8 @@ public partial class ShopUXManager : MonoBehaviour
 	private void PlayEmphasize(GameObject physicalCard)
 	{
 		if (physicalCard == null) return;
+		// C-Focus: same cue as the combat emphasize pulse this motion mirrors.
+		Sfx.Play(SfxCue.CFocus);
 		Vector3 original = physicalCard.transform.localScale;
 		DG.Tweening.Sequence seq = DG.Tweening.DOTween.Sequence();
 		seq.Append(physicalCard.transform.DOScale(original * emphasizeScale, emphasizeHalfDuration).SetEase(DG.Tweening.Ease.OutQuad));

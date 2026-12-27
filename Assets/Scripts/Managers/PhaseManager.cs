@@ -921,6 +921,10 @@ public class PhaseManager : MonoBehaviour
 		if (_statsPanel != null && PhaseTransitionDriver.Available)
 			_advanceButton = _statsPanel.BuildAdvanceButton(resultStatsPanelLayoutV2, _isRunEnded, RequestAdvanceFromResult);
 
+		// RS-01 rides the result page's first real presentation (outcome glyph + panel up),
+		// once per combat; the cue guard eats repeats and headless runs have no listener.
+		Sfx.Play(SfxCue.RS01);
+
 		PlayModeTrace.CombatResult(_lastCombatOutcome, _resultText);
 		currentGamePhaseRef.currentGamePhase = EnumStorage.GamePhase.Result;
 		PlayModeTrace.PhaseEntered(EnumStorage.GamePhase.Result, sessionNum != null ? sessionNum.value : -1);
