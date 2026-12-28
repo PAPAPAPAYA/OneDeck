@@ -28,6 +28,8 @@ public class GhostPoolPublisherWindow : EditorWindow
 	private const string PrefUsername = "OneDeck.GhostPublisher.Username";
 	private const string PrefTargetLocal = "OneDeck.GhostPublisher.TargetLocal";
 
+	// JsonUtility silently omits non-[Serializable] list element classes from the serialized output.
+	[Serializable]
 	private class Recording
 	{
 		public string name;
@@ -112,9 +114,83 @@ public class GhostPoolPublisherWindow : EditorWindow
 		window.Show();
 	}
 
+	internal static string OverrideRecordingsFilePathForTests;
+
 	private static string RecordingsFilePath
 	{
 		get { return Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/OneDeckGhostPool/recordings.json")); }
+	}
+
+	private static string EffectiveRecordingsFilePath
+	{
+		get { return string.IsNullOrEmpty(OverrideRecordingsFilePathForTests) ? RecordingsFilePath : OverrideRecordingsFilePathForTests; }
+	}
+
+	internal int RecordingCount
+	{
+		get { return _recordings.items.Count; }
+	}
+
+	internal string GetRecordingSummaryText(int index)
+	{
+		Recording r = _recordings.items[index];
+		int count = r.cardTypeIDs != null ? r.cardTypeIDs.Count : 0;
+		return r.name + " — " + count + " 张 · session " + r.sessionNum + " · " + r.gameVersion;
+	}
+
+	internal string GetRecordingParamsText(int index)
+	{
+		Recording r = _recordings.items[index];
+		return "hpMax=" + r.hpMax + " · winAmount=" + r.winAmount + " · heartLeft=" + r.heartLeft;
+	}
+
+	internal string GetRecordingCardIdsText(int index)
+	{
+		List<string> ids = _recordings.items[index].cardTypeIDs;
+		return ids == null ? "" : string.Join(", ", ids);
+	}
+
+	internal void ReloadRecordingsFromDisk()
+	{
+		_loadedRecordings = true;
+		_recordings = new RecordingFile();
+		LoadRecordings();
+	}
+
+	internal string CurrentRecordNameForTests => _recordName;
+
+	internal void SetManualFormForTests(string recordName, string gameVersion, int sessionNum, int hpMax, int winAmount, int heartLeft, string manualIdsText)
+	{
+		_recordName = recordName;
+		_gameVersion = gameVersion;
+		_sessionNum = sessionNum;
+		_hpMax = hpMax;
+		_winAmount = winAmount;
+		_heartLeft = heartLeft;
+		_manualIdsText = manualIdsText;
+	}
+
+	internal bool SaveManualListRecording()
+	{
+		List<string> manualIds = ParseManualIds(_manualIdsText);
+		if (manualIds.Count == 0)
+		{
+			SetStatus("手动 cardTypeID 列表为空。");
+			return false;
+		}
+		return SaveRecording(manualIds);
+	}
+
+	internal void FillFormFromRecording(int index)
+	{
+		Recording r = _recordings.items[index];
+		_recordName = r.name;
+		_gameVersion = r.gameVersion;
+		_sessionNum = r.sessionNum;
+		_hpMax = r.hpMax;
+		_winAmount = r.winAmount;
+		_heartLeft = r.heartLeft;
+		_manualIdsText = r.cardTypeIDs != null ? string.Join("\n", r.cardTypeIDs) : "";
 	}
 
 	private void EnsureLoaded()
@@ -252,8 +328,6 @@ public class GhostPoolPublisherWindow : EditorWindow
 		_gameVersion = EditorGUILayout.TextField("gameVersion（需与对手匹配查询一致）", _gameVersion);
 		_sessionNum = EditorGUILayout.IntField("sessionNum（对手查询默认取 0..maxSession）", Mathf.Clamp(_sessionNum, 0, 99));
 		_hpMax = EditorGUILayout.IntField("hpMax", Mathf.Max(0, _hpMax));
-		_winAmount = EditorGUILayout.IntField("winAmount", Mathf.Max(0, _winAmount));
-		_heartLeft = EditorGUILayout.IntField("heartLeft", Mathf.Max(0, _heartLeft));
 
 		if (GUILayout.Button("录制当前 Play 中的玩家卡组", GUILayout.Height(28)))
 		{
@@ -264,9 +338,7 @@ public class GhostPoolPublisherWindow : EditorWindow
 		_manualIdsText = EditorGUILayout.TextArea(_manualIdsText, GUILayout.MinHeight(56));
 		if (GUILayout.Button("保存手动列表为录制"))
 		{
-			List<string> manualIds = ParseManualIds(_manualIdsText);
-			if (manualIds.Count == 0) SetStatus("手动 cardTypeID 列表为空。");
-			else SaveRecording(manualIds);
+			SaveManualListRecording();
 		}
 
 		EditorGUILayout.Space();
@@ -285,14 +357,19 @@ public class GhostPoolPublisherWindow : EditorWindow
 			{
 				Recording r = _recordings.items[i];
 				EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-				EditorGUILayout.LabelField(r.name + " — " + (r.cardTypeIDs != null ? r.cardTypeIDs.Count : 0) + " 张 · session "
-					+ r.sessionNum + " · " + r.gameVersion, EditorStyles.boldLabel);
+				EditorGUILayout.LabelField(GetRecordingSummaryText(i), EditorStyles.boldLabel);
+				EditorGUILayout.LabelField(GetRecordingParamsText(i), EditorStyles.miniLabel);
+				EditorGUILayout.SelectableLabel(GetRecordingCardIdsText(i), EditorStyles.wordWrappedLabel);
 				if (!string.IsNullOrEmpty(r.lastUploadInfo))
 					EditorGUILayout.LabelField("上次上传: " + r.lastUploadInfo, EditorStyles.miniLabel);
 				EditorGUILayout.BeginHorizontal();
 				if (GUILayout.Button("上传填充 ghost 池"))
 				{
 					UploadRecording(r);
+				}
+				if (GUILayout.Button("载入到表单", GUILayout.Width(90)))
+				{
+					FillFormFromRecording(i);
 				}
 				if (GUILayout.Button("删除", GUILayout.Width(64)))
 				{
@@ -324,11 +401,17 @@ public class GhostPoolPublisherWindow : EditorWindow
 			return;
 		}
 		PhaseManager pm = UnityEngine.Object.FindFirstObjectByType<PhaseManager>();
+		RecordFromPhaseManager(pm);
+	}
+
+	// EditMode seam: RecordFromLivePlayerDeck gates on Application.isPlaying and scene lookup.
+	internal bool RecordFromPhaseManager(PhaseManager pm)
+	{
 		DeckSO deck = pm != null ? pm.playerDeckRef : null;
 		if (deck == null || deck.deck == null || deck.deck.Count == 0)
 		{
 			SetStatus("未找到 PhaseManager.playerDeckRef 或卡组为空，无法录制。");
-			return;
+			return false;
 		}
 		var ids = new List<string>();
 		foreach (GameObject prefab in deck.deck)
@@ -340,10 +423,11 @@ public class GhostPoolPublisherWindow : EditorWindow
 			if (!string.IsNullOrEmpty(typeID)) ids.Add(typeID);
 		}
 		if (pm.sessionNum != null) _sessionNum = Mathf.Clamp(pm.sessionNum.value, 0, 99);
+		if (pm.wins != null) _winAmount = Mathf.Max(0, pm.wins.value);
 		if (pm.hearts != null) _heartLeft = Mathf.Max(0, pm.hearts.value);
 		if (pm.playerStatusRef != null && pm.playerStatusRef.hpMax > 0) _hpMax = pm.playerStatusRef.hpMax;
 		if (string.IsNullOrEmpty(_recordName)) _recordName = "play_" + DateTime.Now.ToString("MMdd_HHmmss");
-		SaveRecording(ids);
+		return SaveRecording(ids);
 	}
 
 	private static List<string> ParseManualIds(string text)
@@ -358,7 +442,7 @@ public class GhostPoolPublisherWindow : EditorWindow
 		return list;
 	}
 
-	private void SaveRecording(List<string> cardTypeIds)
+	private bool SaveRecording(List<string> cardTypeIds)
 	{
 		_recordings.items.Add(new Recording
 		{
@@ -374,15 +458,22 @@ public class GhostPoolPublisherWindow : EditorWindow
 			savedUtc = DateTime.UtcNow.ToString("o"),
 			lastUploadInfo = ""
 		});
-		SaveRecordingsToDisk();
+		// Reset so the next recording auto-names instead of reusing the previous label.
+		_recordName = "";
+		if (!SaveRecordingsToDisk())
+		{
+			SetStatus("保存录制卡组失败：未能写入磁盘（详见 Console）。");
+			return false;
+		}
 		SetStatus("已保存录制卡组（" + cardTypeIds.Count + " 张）。");
+		return true;
 	}
 
 	private void LoadRecordings()
 	{
 		try
 		{
-			string path = RecordingsFilePath;
+			string path = EffectiveRecordingsFilePath;
 			if (!File.Exists(path)) return;
 			RecordingFile loaded = JsonUtility.FromJson<RecordingFile>(File.ReadAllText(path, Encoding.UTF8));
 			if (loaded != null && loaded.items != null) _recordings = loaded;
@@ -393,18 +484,20 @@ public class GhostPoolPublisherWindow : EditorWindow
 		}
 	}
 
-	private void SaveRecordingsToDisk()
+	private bool SaveRecordingsToDisk()
 	{
 		try
 		{
-			string path = RecordingsFilePath;
+			string path = EffectiveRecordingsFilePath;
 			string dir = Path.GetDirectoryName(path);
 			if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 			File.WriteAllText(path, JsonUtility.ToJson(_recordings, true), new UTF8Encoding(false));
+			return true;
 		}
 		catch (Exception e)
 		{
 			Debug.LogWarning("[GhostPoolPublisher] failed to save recordings: " + e.Message);
+			return false;
 		}
 	}
 
@@ -486,11 +579,26 @@ public class GhostPoolPublisherWindow : EditorWindow
 			}
 			else
 			{
-				r.lastUploadInfo = "失败 HTTP " + status + ": " + responseBody;
+				string failInfo = FormatUploadFailure(status, baseUrl, responseBody);
+				r.lastUploadInfo = failInfo;
 				SaveRecordingsToDisk();
-				SetStatus("上传「" + r.name + "」失败 HTTP " + status + ": " + responseBody);
+				SetStatus("上传「" + r.name + "」失败：" + failInfo);
 			}
 		});
+	}
+
+	// HTTP 0 means UnityWebRequest never received an HTTP response (refused/DNS/timeout), so users
+	// otherwise confuse a wrong Local/Prod target with a server-side rejection.
+	internal static string FormatUploadFailure(long status, string baseUrl, string responseBody)
+	{
+		string url = string.IsNullOrEmpty(baseUrl) ? "(未知目标 URL)" : baseUrl;
+		string body = string.IsNullOrWhiteSpace(responseBody) ? "(无响应正文)" : responseBody;
+		string text = "失败 HTTP " + status + " → " + url + ": " + body;
+		if (status == 0)
+		{
+			text += "（无法连接目标主机：若目标是本地 127.0.0.1，请先启动本地后端，或在第 2 区取消勾选 Local 改传生产；若目标是生产，请检查网络连接/代理）";
+		}
+		return text;
 	}
 
 	private void PostJson(string url, string json, Action<long, string> onDone)
