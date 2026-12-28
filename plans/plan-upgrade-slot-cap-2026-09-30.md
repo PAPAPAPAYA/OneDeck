@@ -1,7 +1,7 @@
 # Plan: Upgrade-Slot Cap (upgrade-slot cap) — 2026-09-30
 
 > Status: implemented
-> Evidence: 136e88e5 (upgrade slot cap, maxUpgradeSlots and IncreaseUpgradeCap meter card)
+> Evidence: 136e88e5 (upgrade slot cap, maxUpgradeSlots and IncreaseUpgradeCap meter card); 56ffaf64 (hide Upgrades N/M counter at 1 slot, user Play eye-check pass)
 > Note: SYSTEM_INCREASE_UPGRADE_CAP intentionally has no Notion/server catalog row (flag for consistency tool); shop weight/rarity tuning open.
 > Regression: 1/1 closed
 
