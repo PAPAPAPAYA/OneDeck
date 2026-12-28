@@ -26,21 +26,6 @@ namespace TestWriteRead
 		}
 		#endregion
 
-		#region HP Bonus Entry
-		/// <summary>
-		/// Defines a card type that grants bonus HP/HPMax to the enemy when present in the enemy deck.
-		/// </summary>
-		[System.Serializable]
-		public class EnemyDeckHpBonusEntry
-		{
-			[Tooltip("Card type ID to detect in the enemy deck")]
-			public string cardTypeID;
-
-			[Tooltip("HP/HPMax bonus granted for each matching card")]
-			public int hpBonusPerCard = 1;
-		}
-		#endregion
-
 		#region SINGLETON
 		public static DeckSaver Me;
 
@@ -82,17 +67,16 @@ namespace TestWriteRead
 		[Tooltip("Each entry corresponds to a session; one DeckSO is randomly selected from that session's pool")]
 		public List<EnemyDeckPoolEntry> defaultEnemyDeckPool = new List<EnemyDeckPoolEntry>();
 
-		[Header("Enemy Deck HP Bonus")]
-		[Tooltip("Detect specific cardTypeIDs in the enemy deck and increase enemy HP/HPMax based on count")]
-		public List<EnemyDeckHpBonusEntry> enemyDeckHpBonuses = new List<EnemyDeckHpBonusEntry>();
-
 		[Header("Debug")]
 		[SerializeField] private bool printOnSave = true;
 
-	private Dictionary<string, GameObject> _cardTypeToPrefabCache;
+		private const int FallbackHpMaxGrowthPerStep = 2;
+		private const int FallbackSessionsPerHpMaxStep = 1;
 
-	// Opening-deck snapshot deferred by the per-run upload gate (see UploadDeckSnapshot)
-	private DeckSaveEntry gateBlockedSnapshot;
+		private Dictionary<string, GameObject> _cardTypeToPrefabCache;
+
+		// Opening-deck snapshot deferred by the per-run upload gate (see UploadDeckSnapshot)
+		private DeckSaveEntry gateBlockedSnapshot;
 
 		private void Start()
 		{
@@ -177,55 +161,24 @@ namespace TestWriteRead
 			return FindCardPrefabByTypeID(cardTypeID);
 		}
 
-		private int CalculateHpBonus(List<GameObject> deck)
+		/// <summary>
+		/// Local (debug / default-pool) enemies share the player's session baseline HP growth
+		/// and deck HP-passive bonus, but never player meter purchases or meta bonuses.
+		/// </summary>
+		private void ApplyLocalEnemyHpMax(DeckSO sourceDeck)
 		{
-			int bonus = 0;
-			if (deck == null || enemyDeckHpBonuses.Count == 0) return bonus;
+			if (enemyStatusRef == null || sourceDeck == null) return;
 
-			foreach (var cardPrefab in deck)
-			{
-				if (cardPrefab == null) continue;
+			int session = sessionNumber != null ? sessionNumber.value : 0;
+			var shop = ShopManager.me;
+			int growthPerStep = shop != null ? shop.hpMaxGrowthPerStep : FallbackHpMaxGrowthPerStep;
+			int sessionsPerStep = shop != null ? shop.sessionsPerHpMaxStep : FallbackSessionsPerHpMaxStep;
+			var bonus = UtilityShopBonus.Compute(sourceDeck.deck);
 
-				var cardScript = cardPrefab.GetComponent<CardScript>();
-				if (cardScript == null) continue;
-
-				string typeID = GetCardTypeID(cardScript);
-				foreach (var entry in enemyDeckHpBonuses)
-				{
-					if (entry.cardTypeID == typeID)
-					{
-						bonus += entry.hpBonusPerCard;
-					}
-				}
-			}
-			return bonus;
-		}
-
-		private int CalculateHpBonus(List<string> cardTypeIDs)
-		{
-			int bonus = 0;
-			if (cardTypeIDs == null || enemyDeckHpBonuses.Count == 0) return bonus;
-
-			foreach (var typeID in cardTypeIDs)
-			{
-				foreach (var entry in enemyDeckHpBonuses)
-				{
-					if (entry.cardTypeID == typeID)
-					{
-						bonus += entry.hpBonusPerCard;
-					}
-				}
-			}
-			return bonus;
-		}
-
-		private void ApplyEnemyHpBonus(int bonus)
-		{
-			if (enemyStatusRef == null || bonus <= 0) return;
-
-			enemyStatusRef.hpMax += bonus;
-			enemyStatusRef.hp += bonus;
-
+			int hpMax = UtilityShopBonus.ComputeHpMax(
+				enemyStatusRef.hpMaxOg, session, growthPerStep, sessionsPerStep, bonus);
+			enemyStatusRef.hpMax = hpMax;
+			enemyStatusRef.hp = hpMax;
 		}
 
 		#region Deck Operations
@@ -363,7 +316,7 @@ namespace TestWriteRead
 			if (useDebugEnemyDeck && debugEnemyDeck != null)
 			{
 				UtilityFuncManagerScript.CopyGameObjectList(debugEnemyDeck.deck, enemyDeckToPopulate.deck, true);
-				ApplyEnemyHpBonus(CalculateHpBonus(enemyDeckToPopulate.deck));
+				ApplyLocalEnemyHpMax(debugEnemyDeck);
 				return;
 			}
 
@@ -413,7 +366,7 @@ namespace TestWriteRead
 
 		/// <summary>
 		/// Populate from one resolved ghost entry: validates every cardTypeID (any unknown
-		/// one fails the whole deck, plan §2.4), fills deck + hpMax + HP bonus and stashes
+		/// one fails the whole deck, plan §2.4), fills deck + hpMax and stashes
 		/// Current. Shared by the take-loop, the select-page reservation branch and the
 		/// Current-refill guard (plan §4.2).
 		/// </summary>
@@ -448,11 +401,9 @@ namespace TestWriteRead
 
 			if (enemyStatusRef != null)
 			{
-				enemyStatusRef.hpMax = candidate.hpMax > 0 ? candidate.hpMax : 20;
+				enemyStatusRef.hpMax = candidate.hpMax > 0 ? candidate.hpMax : enemyStatusRef.hpMaxOg;
 				enemyStatusRef.hp = enemyStatusRef.hpMax;
 			}
-
-			ApplyEnemyHpBonus(CalculateHpBonus(candidate.cardTypeIDs));
 
 			// Stash for the VS display and the match report (plan §2.5). The battle index is the
 			// leg2 refill key; a relaxed-band pick's sessionNum differs from this battle.
@@ -488,10 +439,14 @@ namespace TestWriteRead
 			}
 
 			var selectedDeck = selectedPool.decks[Rng.Next(RngChannel.Setup, selectedPool.decks.Count)];
+			if (selectedDeck == null)
+			{
+				return;
+			}
 
 			UtilityFuncManagerScript.CopyGameObjectList(selectedDeck.deck, enemyDeckToPopulate.deck, true);
 
-			ApplyEnemyHpBonus(CalculateHpBonus(enemyDeckToPopulate.deck));
+			ApplyLocalEnemyHpMax(selectedDeck);
 		}
 
 		#endregion
