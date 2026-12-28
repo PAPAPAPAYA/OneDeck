@@ -27,3 +27,7 @@ MonoBehaviour:
   bountyBase: 2
   bountyPerRatingPoint: 0.04
   bountyMax: 12
+  supplyMmrSpread: 160
+  supplyPrefetchPerSession: 6
+  supplyTargetedPerSession: 8
+  supplyMaxUnusedPerBand: 12

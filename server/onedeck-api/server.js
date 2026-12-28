@@ -455,6 +455,24 @@ const stmts = {
 	randomDecksIncludeSelf: db.prepare(`SELECT * FROM decks
 		WHERE game_version = ? AND session_num = ? AND flag = 0 AND COALESCE(pool_eligible, 1) = 1
 		ORDER BY RANDOM() LIMIT ?`),
+	// Band-targeted serving samples the raw uploader_mmr window in SQL (COALESCE defaults legacy
+	// NULL ratings to MMR_ENTRY=1000) so in-band decks are found even when rare in a random sample.
+	randomDecksInRange: db.prepare(`SELECT * FROM decks
+		WHERE game_version = ? AND session_num = ? AND player_id != ? AND flag = 0 AND COALESCE(pool_eligible, 1) = 1
+			AND COALESCE(uploader_mmr, 1000) BETWEEN ? AND ?
+		ORDER BY RANDOM() LIMIT ?`),
+	randomDecksInRangeIncludeSelf: db.prepare(`SELECT * FROM decks
+		WHERE game_version = ? AND session_num = ? AND flag = 0 AND COALESCE(pool_eligible, 1) = 1
+			AND COALESCE(uploader_mmr, 1000) BETWEEN ? AND ?
+		ORDER BY RANDOM() LIMIT ?`),
+	nearestOutsideRange: db.prepare(`SELECT * FROM decks
+		WHERE game_version = ? AND session_num = ? AND player_id != ? AND flag = 0 AND COALESCE(pool_eligible, 1) = 1
+			AND COALESCE(uploader_mmr, 1000) NOT BETWEEN ? AND ?
+		ORDER BY ABS(COALESCE(uploader_mmr, 1000) - ?) ASC LIMIT ?`),
+	nearestOutsideRangeIncludeSelf: db.prepare(`SELECT * FROM decks
+		WHERE game_version = ? AND session_num = ? AND flag = 0 AND COALESCE(pool_eligible, 1) = 1
+			AND COALESCE(uploader_mmr, 1000) NOT BETWEEN ? AND ?
+		ORDER BY ABS(COALESCE(uploader_mmr, 1000) - ?) ASC LIMIT ?`),
 	deckDefenseWin: db.prepare('UPDATE decks SET defense_wins = defense_wins + 1 WHERE deck_id = ?'),
 	deckDefenseLoss: db.prepare('UPDATE decks SET defense_losses = defense_losses + 1 WHERE deck_id = ?'),
 	// D2 ruling: draws are their own defense counter, split by kind.
@@ -930,21 +948,61 @@ app.get('/api/decks/opponents', (req, res) =>
 	if (!player) return;
 	if (!isStr(req.query.gameVersion, 1, 32)) return badRequest(res, 'invalid_game_version');
 	const maxSession = toInt(req.query.maxSession, 0, 30, 5);
-	const perSession = toInt(req.query.perSession, 1, 5, 2);
+	const perSession = toInt(req.query.perSession, 1, 10, 2);
+	const minSession = Math.min(maxSession, toInt(req.query.minSession, 0, 30, 0));
 	// includeSelf=1 (client test toggle): drop the self-exclusion so the requester's
 	// own decks can come back as opponents.
 	const includeSelf = req.query.includeSelf === '1';
+	// Band-targeted supply (optional): callers pass targetRating for the battle they are about
+	// to enter plus battleIndex (k). A band-s deck then centers on EffectiveRating targetRating,
+	// i.e. raw uploader_mmr window shifted by depthStepPerBand * (s - k). Omitting targetRating
+	// (or sending a non-numeric value) keeps the legacy random band serving untouched.
+	const targetRating = toInt(req.query.targetRating, 100, 4000, -1);
+	const targetMode = targetRating >= 100;
+	const battleIndex = toInt(req.query.battleIndex, 0, 30, 0);
+	const mmrSpread = toInt(req.query.mmrSpread, 0, 1000, 160);
+	const depthStepPerBand = toInt(req.query.depthStepPerBand, -200, 200, 40);
 	// §21: decks containing an active combo are withheld. The containment test needs the card
 	// lists, so the SQL keeps sampling candidates (over-fetched) and the filter runs here.
 	const combos = activeComboCounts();
 	const candidateLimit = perSession * CANDIDATE_OVERFETCH;
 	const decks = [];
-	for (let s = 0; s <= maxSession; s++)
+	for (let s = minSession; s <= maxSession; s++)
 	{
-		const rows = includeSelf
-			? stmts.randomDecksIncludeSelf.all(req.query.gameVersion, s, candidateLimit)
-			: stmts.randomDecks.all(req.query.gameVersion, s, player.player_id, candidateLimit);
+		const gameVersion = req.query.gameVersion;
+		let rows;
+		let windowLo = 0;
+		let windowHi = 0;
+		let windowMid = targetRating;
+		if (targetMode)
+		{
+			windowMid = targetRating - depthStepPerBand * (s - battleIndex);
+			windowLo = windowMid - mmrSpread;
+			windowHi = windowMid + mmrSpread;
+			const inRows = includeSelf
+				? stmts.randomDecksInRangeIncludeSelf.all(gameVersion, s, windowLo, windowHi, candidateLimit)
+				: stmts.randomDecksInRange.all(gameVersion, s, player.player_id, windowLo, windowHi, candidateLimit);
+			const outRows = includeSelf
+				? stmts.nearestOutsideRangeIncludeSelf.all(gameVersion, s, windowLo, windowHi, windowMid, candidateLimit)
+				: stmts.nearestOutsideRange.all(gameVersion, s, player.player_id, windowLo, windowHi, windowMid, candidateLimit);
+			// BETWEEN and NOT BETWEEN on COALESCE(...) are disjoint, dedupe by deck_id anyway.
+			const seenIds = new Set();
+			rows = [];
+			for (const r of inRows.concat(outRows))
+			{
+				if (seenIds.has(r.deck_id)) continue;
+				seenIds.add(r.deck_id);
+				rows.push(r);
+			}
+		}
+		else
+		{
+			rows = includeSelf
+				? stmts.randomDecksIncludeSelf.all(gameVersion, s, candidateLimit)
+				: stmts.randomDecks.all(gameVersion, s, player.player_id, candidateLimit);
+		}
 
+		const pickWindowByDeckId = new Map();
 		const eligible = [];
 		for (const r of rows)
 		{
@@ -968,6 +1026,11 @@ app.get('/api/decks/opponents', (req, res) =>
 				fingerprint: r.fingerprint,
 			});
 		}
+		if (targetMode)
+		{
+			// Keep pick-window membership off the serialized response objects.
+			for (const d of eligible) pickWindowByDeckId.set(d.deckId, d.rating >= windowLo && d.rating <= windowHi);
+		}
 
 		// Maturity preference (plan §3.2): a deck from a far more seasoned account is a collection
 		// gap, not a skill test. The hard cap is the guard, the soft window is the preference
@@ -979,10 +1042,25 @@ app.get('/api/decks/opponents', (req, res) =>
 		const soft = hard.filter((d) => Math.abs(d.ratingGames - viewerGames) <= softWindow);
 		const hardRest = hard.filter((d) => !soft.includes(d));
 		const rest = eligible.filter((d) => !hard.includes(d));
-		shuffleInPlace(soft);
-		shuffleInPlace(hardRest);
-		shuffleInPlace(rest);
-		const pool = soft.concat(hardRest, rest);
+		const orderTier = (list) =>
+		{
+			if (!targetMode)
+			{
+				shuffleInPlace(list);
+				return list;
+			}
+			const inWindow = list.filter((d) => pickWindowByDeckId.get(d.deckId) === true);
+			const outside = list.filter((d) => pickWindowByDeckId.get(d.deckId) !== true);
+			shuffleInPlace(inWindow);
+			// Distance to windowMid equals EffectiveRating distance to targetRating; sorting raw MMR
+			// against targetRating would mis-rank decks from bands above or below battleIndex.
+			outside.sort((a, b) => Math.abs(a.rating - windowMid) - Math.abs(b.rating - windowMid));
+			return inWindow.concat(outside);
+		};
+		const orderedSoft = orderTier(soft);
+		const orderedHardRest = orderTier(hardRest);
+		const orderedRest = orderTier(rest);
+		const pool = orderedSoft.concat(orderedHardRest, orderedRest);
 		for (let taken = 0; taken < perSession && taken < pool.length; taken++) decks.push(pool[taken]);
 	}
 	// Infinity gate (§20): deck ids flagged inside the range this client prefetches, so it can

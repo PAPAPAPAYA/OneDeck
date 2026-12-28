@@ -37,6 +37,16 @@ public class OpponentMatchingConfigSO : ScriptableObject
 	[Tooltip("Band radius used instead of bandRelaxation during FTUE runs when ftuePreferWeakest is on; tied to that toggle so turning it off restores supply policy.")]
 	[Range(0, 99)] public int ftueBandRelaxation = 99;
 
+	[Header("Candidate supply (client cache + server band fetch)")]
+	[Tooltip("EffectiveRating half-width of the targeted window passed to GET /api/decks/opponents.")]
+	public int supplyMmrSpread = 160;
+	[Tooltip("Per-band count requested by the general (run-start / low-stock) prefetch; max 10 on server.")]
+	[Range(1, 10)] public int supplyPrefetchPerSession = 6;
+	[Tooltip("Per-band count requested by the shop-entry targeted fetch.")]
+	[Range(1, 10)] public int supplyTargetedPerSession = 8;
+	[Tooltip("Max unused cached candidates kept per band after a merge or run rollover; used/reserved entries are never evicted.")]
+	public int supplyMaxUnusedPerBand = 12;
+
 	[Header("Bounty (in-run gold, victory only)")]
 	public int bountyBase = 2;
 	[Tooltip("Gold per rating point above the target.")]

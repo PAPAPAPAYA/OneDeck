@@ -36,7 +36,7 @@ public static class OpponentDeckCache
 
 	/// <summary>Fallback prefetch depth when no run supplied its battle count (band 9 = the last battle of a 10-battle run).</summary>
 	public const int DefaultPrefetchMaxSession = 9;
-	/// <summary>Three per band leaves a spare after the select page consumes one, so the next page still has two.</summary>
+	/// <summary>Low-stock threshold per band that triggers a general refill in EnsureStockForSession (decoupled from fetch batch size).</summary>
 	public const int PrefetchPerSession = 3;
 
 	/// <summary>
@@ -59,6 +59,12 @@ public static class OpponentDeckCache
 
 	/// <summary>Test seam: when non-empty, overrides Application.version for cache version isolation.</summary>
 	public static string GameVersionOverrideForTests;
+
+	/// <summary>Test seam: when non-null, overrides BattlesForRun() used by the shop-entry targeted fetch.</summary>
+	public static Func<int> BattleCountOverrideForTests;
+
+	/// <summary>Test seam: when non-null and returning true, consumes the GET without calling DeckNetworkClient.</summary>
+	public static Func<string, string, Action<string>, Action<string, long>, bool> GetJsonOverrideForTests;
 
 	/// <summary>The game version bound to this cache; other versions' files are discarded on load.</summary>
 	public static string CurrentGameVersion
@@ -90,6 +96,7 @@ public static class OpponentDeckCache
 	private static EnemySourceCounters counters;
 	private static CurrentOpponent opponent;
 	private static bool prefetchInFlight;
+	private static bool targetedFetchInFlight;
 	// Gold/slot/target/offers won by the current pick, paid and reported at the combat settlement
 	// (memory-only).
 	private static int pendingBounty;
@@ -226,6 +233,7 @@ public static class OpponentDeckCache
 		reservedEntry = null;
 		reservedBattleIndex = -1;
 		ClearPendingPick();
+		PruneUnusedPerBand();
 		Save();
 		Prefetch();
 	}
@@ -237,17 +245,21 @@ public static class OpponentDeckCache
 	/// </summary>
 	public static void EnsureStockForSession(int sessionNum)
 	{
-		if (!FetchEnabled || !PlayerIdentity.HasIdentity || prefetchInFlight) return;
-		if (sessionNum > prefetchMaxSession) return;
-		Load();
-		// The last battle of a run has no next band: without this guard it would prefetch on
-		// every shop visit and never fill the band it keeps checking.
-		bool nextBandInRange = sessionNum + 1 <= prefetchMaxSession;
-		if (UnusedCountForSession(sessionNum) < PrefetchPerSession
-			|| (nextBandInRange && UnusedCountForSession(sessionNum + 1) < PrefetchPerSession))
+		if (FetchEnabled && PlayerIdentity.HasIdentity && !prefetchInFlight && sessionNum <= prefetchMaxSession)
 		{
-			Prefetch();
+			Load();
+			// The last battle of a run has no next band: without this guard it would prefetch on
+			// every shop visit and never fill the band it keeps checking.
+			bool nextBandInRange = sessionNum + 1 <= prefetchMaxSession;
+			if (UnusedCountForSession(sessionNum) < PrefetchPerSession
+				|| (nextBandInRange && UnusedCountForSession(sessionNum + 1) < PrefetchPerSession))
+			{
+				Prefetch();
+			}
 		}
+		// Separate single-flight from the general prefetch: shop entry right after run start must
+		// still pull a target-window slate while the run-start batch request is in flight.
+		EnsureTargetedSupplyForBattle(sessionNum);
 	}
 
 	/// <summary>Fire-and-forget batch fetch; merges new deckIds into the disk cache.</summary>
@@ -258,9 +270,9 @@ public static class OpponentDeckCache
 		string query = "playerId=" + PlayerIdentity.PlayerId
 			+ "&gameVersion=" + DeckNetworkClient.GameVersion
 			+ "&maxSession=" + PrefetchMaxSession
-			+ "&perSession=" + PrefetchPerSession
+			+ "&perSession=" + SupplyPrefetchPerSession(OpponentMatchingConfigSO.Me)
 			+ (IncludeSelf ? "&includeSelf=1" : "");
-		DeckNetworkClient.Me.GetJson("/api/decks/opponents", query,
+		SendGet("/api/decks/opponents", query,
 			body =>
 			{
 				prefetchInFlight = false;
@@ -270,6 +282,80 @@ public static class OpponentDeckCache
 			},
 			(error, statusCode) => { prefetchInFlight = false; });
 	}
+
+	/// <summary>
+	/// Shop-entry targeted fetch: pulls candidates around the upcoming battle's targetRating into
+	/// the local cache without blocking the select page. PeekSlate stays a pure local read and
+	/// simply uses whatever has already merged when the page opens.
+	/// </summary>
+	public static void EnsureTargetedSupplyForBattle(int sessionNum)
+	{
+		if (!FetchEnabled || !PlayerIdentity.HasIdentity || targetedFetchInFlight) return;
+		if (sessionNum < 0 || sessionNum > prefetchMaxSession) return;
+		Load();
+
+		OpponentMatchingConfigSO cfg = OpponentMatchingConfigSO.Me;
+		int runNumber = ResolveRunNumber();
+		int effectivePlayerRating = cache.playerRating > 0 ? cache.playerRating : OpponentStrengthPlanner.EntryRating;
+		int battleCount = ResolveBattleCount();
+		int target = runNumber > 0
+			? OpponentStrengthPlanner.TargetRatingForRun(effectivePlayerRating, runNumber, sessionNum, battleCount, cfg)
+			: OpponentStrengthPlanner.TargetRating(effectivePlayerRating, sessionNum, battleCount, cfg);
+		// Server treats targetRating outside [100, 4000] as "no target" (legacy random serving).
+		target = Mathf.Clamp(target, 100, 4000);
+
+		bool weakest = runNumber > 0 && OpponentStrengthPlanner.IsFtueWeakestActive(runNumber, cfg);
+		int radius = cfg != null ? Mathf.Max(0, cfg.bandRelaxation) : 2;
+		if (weakest) radius = Mathf.Max(radius, Mathf.Max(0, cfg.ftueBandRelaxation));
+		int minSession = Mathf.Clamp(sessionNum - radius, 0, 30);
+		int maxSession = Mathf.Clamp(Mathf.Min(prefetchMaxSession, sessionNum + radius), 0, 30);
+
+		targetedFetchInFlight = true;
+		string query = "playerId=" + PlayerIdentity.PlayerId
+			+ "&gameVersion=" + DeckNetworkClient.GameVersion
+			+ "&minSession=" + minSession
+			+ "&maxSession=" + maxSession
+			+ "&perSession=" + SupplyTargetedPerSession(cfg)
+			+ "&targetRating=" + target
+			+ "&battleIndex=" + sessionNum
+			+ "&mmrSpread=" + SupplyMmrSpread(cfg)
+			+ "&depthStepPerBand=" + (cfg != null ? cfg.depthStepPerBand : 40)
+			+ (IncludeSelf ? "&includeSelf=1" : "");
+		SendGet("/api/decks/opponents", query,
+			body =>
+			{
+				targetedFetchInFlight = false;
+				OpponentDecksResponse response = JsonUtility.FromJson<OpponentDecksResponse>(body);
+				if (response == null || response.decks == null) return;
+				MergeResponse(response);
+			},
+			(error, statusCode) => { targetedFetchInFlight = false; });
+	}
+
+	private static void SendGet(string path, string query, Action<string> onOk, Action<string, long> onFail)
+	{
+		if (GetJsonOverrideForTests != null && GetJsonOverrideForTests(path, query, onOk, onFail)) return;
+		DeckNetworkClient.Me.GetJson(path, query, onOk, onFail);
+	}
+
+	private static int ResolveBattleCount()
+	{
+		try
+		{
+			if (BattleCountOverrideForTests != null) return Mathf.Max(0, BattleCountOverrideForTests());
+			PhaseManager pm = UnityEngine.Object.FindFirstObjectByType<PhaseManager>();
+			return pm != null ? pm.BattlesForRun() : 0;
+		}
+		catch
+		{
+			return 0;
+		}
+	}
+
+	private static int SupplyMmrSpread(OpponentMatchingConfigSO cfg) { return cfg != null ? Mathf.Max(0, cfg.supplyMmrSpread) : 160; }
+	private static int SupplyPrefetchPerSession(OpponentMatchingConfigSO cfg) { return cfg != null ? Mathf.Clamp(cfg.supplyPrefetchPerSession, 1, 10) : 6; }
+	private static int SupplyTargetedPerSession(OpponentMatchingConfigSO cfg) { return cfg != null ? Mathf.Clamp(cfg.supplyTargetedPerSession, 1, 10) : 8; }
+	private static int SupplyMaxUnusedPerBand(OpponentMatchingConfigSO cfg) { return cfg != null ? Mathf.Max(3, cfg.supplyMaxUnusedPerBand) : 12; }
 
 	/// <summary>
 	/// Merge a fetched response into the disk cache (Prefetch callback body; public so tests
@@ -331,7 +417,45 @@ public static class OpponentDeckCache
 					+ " cached deck(s) containing a blocked combo");
 			}
 		}
+		PruneUnusedPerBand();
 		Save();
+	}
+
+	// Per-band unused stock cap: keeps the newest arrivals (MergeResponse appends to cache.decks).
+	// Used entries and the current reservation/opponent are never evicted because
+	// DeckSaver TryFillFromCurrentIfSameBattle resolves them via FindEntry.
+	private static void PruneUnusedPerBand()
+	{
+		if (cache == null) return;
+		int maxUnused = SupplyMaxUnusedPerBand(OpponentMatchingConfigSO.Me);
+		int reservedId = reservedEntry != null ? reservedEntry.deckId : -1;
+		int currentId = opponent != null ? opponent.deckId : -1;
+
+		var bands = new HashSet<int>();
+		foreach (OpponentDeckEntry d in cache.decks) if (d != null) bands.Add(d.sessionNum);
+
+		var toRemove = new HashSet<OpponentDeckEntry>();
+		foreach (int band in bands)
+		{
+			var unused = new List<OpponentDeckEntry>();
+			foreach (OpponentDeckEntry d in cache.decks)
+			{
+				if (d == null || d.sessionNum != band) continue;
+				if (cache.usedDeckIds.Contains(d.deckId)) continue;
+				if (d.deckId == reservedId || d.deckId == currentId) continue;
+				unused.Add(d);
+			}
+			if (unused.Count <= maxUnused) continue;
+			for (int i = 0; i < unused.Count - maxUnused; i++) toRemove.Add(unused[i]);
+		}
+		if (toRemove.Count == 0) return;
+
+		cache.decks.RemoveAll(d => d == null || toRemove.Contains(d));
+		// Flag/combo purges remove from decks without touching usedDeckIds; once eviction runs
+		// drop orphaned ids too so usedDeckIds never references decks absent from disk.
+		var survivingIds = new HashSet<int>();
+		foreach (OpponentDeckEntry d in cache.decks) survivingIds.Add(d.deckId);
+		cache.usedDeckIds.RemoveAll(id => !survivingIds.Contains(id));
 	}
 
 
@@ -721,6 +845,10 @@ public static class OpponentDeckCache
 		RunNumberOverrideForTests = null;
 		GameVersionOverrideForTests = null;
 		prefetchMaxSession = DefaultPrefetchMaxSession;
+		prefetchInFlight = false;
+		targetedFetchInFlight = false;
+		BattleCountOverrideForTests = null;
+		GetJsonOverrideForTests = null;
 	}
 
 	/// <summary>Test seam: injects a deck straight into the cache (no network).</summary>
