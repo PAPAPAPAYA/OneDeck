@@ -92,17 +92,13 @@ public partial class ShopSettleMode
 		SetForward(false);
 		ClearSpread();
 		if (_packPanel != null) _packPanel.gameObject.SetActive(false);
-		if (_header != null)
-		{
-			_header.text = string.Empty;
-			_header.gameObject.SetActive(false);
-		}
+		ApplyPackHeader(false, false, 0, 0);
 		RefreshBar(CompletedPicks(_session));
 		Camera cam = Camera.main;
 		Vector3 stagePos = _stage != null ? _stage.position : Vector3.zero;
 		Vector3 center = cam != null
 			? cam.transform.position
-			: stagePos + new Vector3(0f, layout.packRel, 0f);
+			: stagePos + new Vector3(0f, PackFirstRowCenterYFor(layout, FaceScaleForPanel(), PanelTopPad(), PanelHeaderHeight()), 0f);
 		float orthographicSize = cam != null ? cam.orthographicSize : 1f;
 		float aspect = cam != null ? cam.aspect : 1f;
 		var ux = ShopUXManager.Instance;

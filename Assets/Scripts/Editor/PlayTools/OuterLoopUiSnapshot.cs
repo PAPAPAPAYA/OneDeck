@@ -482,11 +482,17 @@ namespace OneDeckPlayTools
 
 				Transform stage = OuterLoopPlayReflection.GetField<Transform>(mode, "_stage");
 				TextMeshPro header = OuterLoopPlayReflection.GetField<TextMeshPro>(mode, "_header");
+				TextMeshPro headerUsed = OuterLoopPlayReflection.GetField<TextMeshPro>(mode, "_headerCounterUsed");
+				TextMeshPro headerTotal = OuterLoopPlayReflection.GetField<TextMeshPro>(mode, "_headerCounterTotal");
+				s.headerActive = header != null && header.gameObject.activeInHierarchy;
 				if (header != null)
 				{
-					s.headerRaw = header.text;
-					s.headerPlain = StripTags(header.text);
-					s.headerActive = header.gameObject.activeInHierarchy;
+					bool countersOn = s.headerActive && headerUsed != null && headerTotal != null
+						&& headerUsed.gameObject.activeInHierarchy && headerTotal.gameObject.activeInHierarchy;
+					string plain = ComposeHeaderPlain(StripTags(header.text),
+						countersOn ? StripTags(headerUsed.text) : "", countersOn ? StripTags(headerTotal.text) : "");
+					s.headerRaw = plain;
+					s.headerPlain = plain;
 					AddRect(s, "PackHeader", header.gameObject, cam);
 				}
 				SpriteRenderer packPanel = OuterLoopPlayReflection.GetField<SpriteRenderer>(mode, "_packPanel");
@@ -545,8 +551,24 @@ namespace OneDeckPlayTools
 			{
 				// After Exit() the stage is destroyed. Do not leave stale names claiming a live stage.
 				s.headerActive = false;
+				s.headerRaw = "";
+				s.headerPlain = "";
 			}
 			return s;
+		}
+
+		// Snapshot consumers (OLM-3b / probe logs) read the combined "卡包 2/3" form; compose it from
+		// the three split header labels so the zero-padded counter labels keep their legacy readout.
+		private static string ComposeHeaderPlain(string title, string usedRaw, string totalRaw)
+		{
+			if (string.IsNullOrEmpty(title)) return "";
+			string usedDigits = (usedRaw ?? "").TrimEnd('/');
+			string totalDigits = (totalRaw ?? "").Trim();
+			int used;
+			int total;
+			if (int.TryParse(usedDigits, out used) && int.TryParse(totalDigits, out total))
+				return title + " " + used + "/" + total;
+			return title;
 		}
 
 		private static void AddSells(OuterLoopUiSnapshot s, string group, IReadOnlyList<GameObject> cards)

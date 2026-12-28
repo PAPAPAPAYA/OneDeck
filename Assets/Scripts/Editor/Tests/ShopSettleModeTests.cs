@@ -98,7 +98,9 @@ public class ShopSettleModeTests
 	[Test]
 	public void CounterAndLv_TrackThisRunEndsGrant_NotTheCareerTotal()
 	{
-		Assert.AreEqual("卡包 <size=72%>3/4</size>", ShopSettleMode.HeaderCounterText(3, 4));
+		Assert.AreEqual("卡包", ShopSettleMode.PackHeaderTitle);
+		Assert.AreEqual("03/", ShopSectionPanels.FormatCounterUsed(3));
+		Assert.AreEqual("04", ShopSectionPanels.FormatCounterTotal(4));
 		var session = new MetaSettleSession { FirstPickIndex = 4 };
 		Assert.AreEqual(3, ShopSettleMode.CompletedPicks(session), "nothing claimed yet: LV = banked picks");
 		session.CurrentPick = 2;
@@ -198,9 +200,9 @@ public class ShopSettleModeTests
 	public void DeckPanelTop_BelowThePackPanel_OrUnderTheBarWhenHidden()
 	{
 		var layout = new ShopSettleMode.Layout();
-		float shown = ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f);
-		Assert.AreEqual(-7.83f, shown, 0.01f, "deckGap below the label row and the shared bottomPadding");
-		float hidden = ShopSettleMode.DeckPanelTopFor(layout, false, 0.8f);
+		float shown = ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f, 0.35f, 1.2f, 0.8f);
+		Assert.AreEqual(-7.69f, shown, 0.0001f, "deckGap below the FitPanel bottom (lowest card face - bottomPadding)");
+		float hidden = ShopSettleMode.DeckPanelTopFor(layout, false, 0.8f, 0.35f, 1.2f, 0.8f);
 		Assert.AreEqual(-1.35f, hidden, 0.01f, "hiddenDeckGap below the LV row bottom");
 		Assert.Less(shown, hidden);
 	}
@@ -209,27 +211,32 @@ public class ShopSettleModeTests
 	public void DeckPanelTop_FollowsWrappedPackRows()
 	{
 		var layout = new ShopSettleMode.Layout();
-		float oneRowBottom = ShopSettleMode.PackPanelBottomFor(layout, 0.8f, 1, 4.5f);
-		float twoRowBottom = ShopSettleMode.PackPanelBottomFor(layout, 0.8f, 2, 4.5f);
+		float oneRowBottom = ShopSettleMode.PackPanelBottomFor(layout, 0.8f, 0.35f, 1.2f, 0.8f, 1, 4.5f);
+		float twoRowBottom = ShopSettleMode.PackPanelBottomFor(layout, 0.8f, 0.35f, 1.2f, 0.8f, 2, 4.5f);
 		Assert.AreEqual(oneRowBottom - 4.5f, twoRowBottom, 0.0001f);
 		Assert.AreEqual(twoRowBottom - layout.deckGap,
-			ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f, 2, 4.5f), 0.0001f,
+			ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f, 0.35f, 1.2f, 0.8f, 2, 4.5f), 0.0001f,
 			"4/5 packs push 卡组 below the second label row");
-		Assert.AreEqual(-12.33f, ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f, 2, 4.5f), 0.01f);
+		Assert.AreEqual(-12.19f, ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f, 0.35f, 1.2f, 0.8f, 2, 4.5f), 0.0001f);
 	}
 
 	[Test]
 	public void PackFaces_StartBelowTheHeaderBand_AtAuthoredSize()
 	{
 		var layout = new ShopSettleMode.Layout();
-		float headerBandBottom = ShopSettleMode.HeaderBandBottomFor(layout, 0.02f, 1.24f);
-		float packTop = ShopSettleMode.PackTopFor(layout, 0.8f);
+		const float faceScale = 0.8f, topPad = 0.35f, headerH = 1.2f, bottomPad = 0.5f;
+		float headerBandBottom = ShopSettleMode.HeaderBandBottomFor(layout, topPad, headerH);
+		float row0Y = ShopSettleMode.PackFirstRowCenterYFor(layout, faceScale, topPad, headerH);
+		float packTop = ShopSettleMode.PackTopFor(layout, faceScale, topPad, headerH);
 		Assert.Less(packTop, headerBandBottom, "the first pack row must clear the 卡包 header band");
 		Assert.Greater(headerBandBottom - packTop, 0.05f, "leave visible breathing room under the title");
 
-		float packBottom = 2f * layout.packRel - packTop;
-		float labelTop = layout.labelRel + layout.labelHeight * 0.5f;
+		float packBottom = row0Y - ShopSettleMode.PackHalfHeightFor(layout, faceScale);
+		float labelY = ShopSettleMode.PackLabelCenterYFor(layout, faceScale, topPad, headerH, bottomPad);
+		float labelTop = labelY + layout.labelHeight * 0.5f;
+		float panelBottom = ShopSettleMode.PackPanelBottomFor(layout, faceScale, topPad, headerH, bottomPad);
 		Assert.Less(labelTop, packBottom, "pack labels stay below the pack faces");
+		Assert.Greater(labelY - layout.labelHeight * 0.5f, panelBottom, "pack labels stay above the panel bottom");
 	}
 
 	[Test]
@@ -239,7 +246,7 @@ public class ShopSettleModeTests
 		float shown = ShopSettleMode.UpgradesPanelTopFor(layout, true);
 		float hidden = ShopSettleMode.UpgradesPanelTopFor(layout, false);
 		Assert.AreEqual(-layout.lvRowHeight - layout.panelTopGap, shown, 0.0001f);
-		Assert.AreEqual(ShopSettleMode.DeckPanelTopFor(layout, false, 0.8f), hidden, 0.0001f);
+		Assert.AreEqual(ShopSettleMode.DeckPanelTopFor(layout, false, 0.8f, 0.35f, 1.2f, 0.8f), hidden, 0.0001f);
 		Assert.Greater(shown, hidden, "shown packs put the Upgrades top above the hidden-packs deck-aligned top");
 	}
 
@@ -256,17 +263,310 @@ public class ShopSettleModeTests
 	}
 
 	[Test]
-	public void PackPanelBottom_LeavesOnlyTheSharedBottomPaddingBelowTheLabelRow()
+	public void PackPanelBottom_LeavesOnlyTheSharedBottomPaddingBelowTheLowestCardFace()
 	{
 		var layout = new ShopSettleMode.Layout();
-		float labelBottom = layout.labelRel - layout.labelHeight * 0.5f;
+		float row0Y = ShopSettleMode.PackFirstRowCenterYFor(layout, 0.8f, 0.35f, 1.2f);
+		float lowestCardBottom = row0Y - ShopSectionPanels.FaceBelowHalfHeightFactor * 0.8f;
 		foreach (float padding in new[] { 0.5f, 0.8f })
 		{
-			float bottom = ShopSettleMode.PackPanelBottomFor(layout, padding);
-			Assert.AreEqual(labelBottom - padding, bottom, 0.0001f);
-			Assert.AreEqual(bottom - layout.deckGap, ShopSettleMode.DeckPanelTopFor(layout, true, padding), 0.0001f,
+			float bottom = ShopSettleMode.PackPanelBottomFor(layout, 0.8f, 0.35f, 1.2f, padding);
+			Assert.AreEqual(lowestCardBottom - padding, bottom, 0.0001f);
+			Assert.AreEqual(bottom - layout.deckGap,
+				ShopSettleMode.DeckPanelTopFor(layout, true, 0.8f, 0.35f, 1.2f, padding), 0.0001f,
 				"卡组 follows the panel bottom for the same shared padding");
 		}
+	}
+
+	[Test]
+	public void PackHeaderAndCounter_PickWalk_MatchesFitPanelStyleAndAnchors()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanelGo);
+			Transform stage = GetPrivateField<Transform>(mode, "_stage");
+			packPanelGo.transform.SetParent(stage, false);
+
+			TextMeshPro header = NewBareTmp(stage, "Header");
+			TextMeshPro used = NewBareTmp(stage, "HeaderCounterUsed");
+			TextMeshPro total = NewBareTmp(stage, "HeaderCounterTotal");
+			SetPrivateField(mode, "_header", header);
+			TrySetFieldIfPresent(mode, "_headerCounterUsed", used);
+			TrySetFieldIfPresent(mode, "_headerCounterTotal", total);
+			MetaSettleSession session = NewSession(3, 0);
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "RenderPick");
+
+			var panelsTuning = new ShopUXManager.PanelsTuning();
+			SpriteRenderer packPanel = packPanelGo.GetComponent<SpriteRenderer>();
+			Assert.IsTrue(packPanel.gameObject.activeSelf, "3-pick session at CurrentPick=0 must render PickWalk");
+
+			FieldInfo usedField = typeof(ShopSettleMode).GetField("_headerCounterUsed", BindingFlags.Instance | BindingFlags.NonPublic);
+			FieldInfo totalField = typeof(ShopSettleMode).GetField("_headerCounterTotal", BindingFlags.Instance | BindingFlags.NonPublic);
+			Assert.IsNotNull(usedField, "ShopSettleMode needs a separate _headerCounterUsed label like ShopSectionPanels");
+			Assert.IsNotNull(totalField, "ShopSettleMode needs a separate _headerCounterTotal label like ShopSectionPanels");
+			used = (TextMeshPro)usedField.GetValue(mode);
+			total = (TextMeshPro)totalField.GetValue(mode);
+			Assert.IsNotNull(used);
+			Assert.IsNotNull(total);
+
+			Assert.IsTrue(header.gameObject.activeSelf, "title stays visible in PickWalk");
+			Assert.AreEqual("卡包", header.text, "title holds only 卡包, not the counter text");
+			Assert.IsTrue(used.gameObject.activeSelf);
+			Assert.IsTrue(total.gameObject.activeSelf);
+			Assert.AreEqual(ShopSectionPanels.FormatCounterUsed(1), used.text);
+			Assert.AreEqual(ShopSectionPanels.FormatCounterTotal(3), total.text);
+
+			Assert.AreEqual(panelsTuning.headerFontSize, header.fontSize, 0.0001f);
+			Assert.AreEqual(panelsTuning.counterUsedFontSize, used.fontSize, 0.0001f);
+			Assert.AreEqual(panelsTuning.counterTotalFontSize, total.fontSize, 0.0001f);
+			Assert.AreEqual(FontStyles.Normal, header.fontStyle, "ux == null -> fontBold false -> FontStyles.Normal");
+			Assert.AreEqual(FontStyles.Normal, used.fontStyle);
+			Assert.AreEqual(FontStyles.Normal, total.fontStyle);
+			Assert.AreEqual(TextAlignmentOptions.Left, header.alignment);
+			Assert.AreEqual(TextAlignmentOptions.Right, used.alignment, "counter used is Right-aligned like deck/upgrades counters");
+			Assert.AreEqual(TextAlignmentOptions.Right, total.alignment, "counter total is Right-aligned like deck/upgrades counters");
+			Assert.AreEqual(new Vector2(0f, 0.5f), header.rectTransform.pivot);
+			Assert.AreEqual(new Vector2(1f, 0.5f), used.rectTransform.pivot);
+			Assert.AreEqual(new Vector2(1f, 0.5f), total.rectTransform.pivot);
+			AssertColorEquals(GameColorPalette.TooltipTextColor, header.color);
+			AssertColorEquals(GameColorPalette.TooltipTextColor, used.color);
+			AssertColorEquals(GameColorPalette.TooltipTextColor, total.color);
+
+			float faceScale = 0.8f;
+			Vector3 headerExpected, usedExpected, totalExpected;
+			ComputeExpectedFitPanelHeaderPositions(mode.layout, panelsTuning, faceScale,
+				out headerExpected, out usedExpected, out totalExpected);
+			AssertLocalXY(header.transform, headerExpected, "header");
+			AssertLocalXY(used.transform, usedExpected, "counterUsed");
+			AssertLocalXY(total.transform, totalExpected, "counterTotal");
+
+			float packZ = packPanel.transform.localPosition.z;
+			Assert.Less(header.transform.localPosition.z, packZ, "header renders in front of the pack panel");
+			Assert.Less(header.transform.localPosition.z, -0.3f, "header renders in front of pack faces (PackZ = -0.3)");
+		}
+	}
+
+	[Test]
+	public void PackHeaderAndCounter_EntryFramesAndNoPack_HideAndShowTitleAndCounterConsistently()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanelGo);
+			Transform stage = GetPrivateField<Transform>(mode, "_stage");
+			packPanelGo.transform.SetParent(stage, false);
+
+			TextMeshPro header = NewBareTmp(stage, "Header");
+			TextMeshPro used = NewBareTmp(stage, "HeaderCounterUsed");
+			TextMeshPro total = NewBareTmp(stage, "HeaderCounterTotal");
+			SetPrivateField(mode, "_header", header);
+			TrySetFieldIfPresent(mode, "_headerCounterUsed", used);
+			TrySetFieldIfPresent(mode, "_headerCounterTotal", total);
+			SetPrivateField(mode, "_session", NewSession(3, 0));
+			SetPrivateField(mode, "_panelShown", true);
+
+			// Before the first pick threshold is crossed, the 卡包 title is shown but no pack count exists yet.
+			SetPrivateField(mode, "_entryCrossed", 0);
+			InvokePrivate<object>(mode, "ApplyEntryFrame", 0);
+			Assert.IsTrue(header.gameObject.activeSelf);
+			Assert.AreEqual("卡包", header.text);
+			FieldInfo usedField = typeof(ShopSettleMode).GetField("_headerCounterUsed", BindingFlags.Instance | BindingFlags.NonPublic);
+			FieldInfo totalField = typeof(ShopSettleMode).GetField("_headerCounterTotal", BindingFlags.Instance | BindingFlags.NonPublic);
+			Assert.IsNotNull(usedField, "missing _headerCounterUsed");
+			Assert.IsNotNull(totalField, "missing _headerCounterTotal");
+			used = (TextMeshPro)usedField.GetValue(mode);
+			total = (TextMeshPro)totalField.GetValue(mode);
+			Assert.IsFalse(used.gameObject.activeSelf, "counter used hidden at _entryCrossed == 0");
+			Assert.AreEqual(string.Empty, used.text);
+			Assert.IsFalse(total.gameObject.activeSelf, "counter total hidden at _entryCrossed == 0");
+			Assert.AreEqual(string.Empty, total.text);
+			Vector3 headerExpected, usedExpected, totalExpected;
+			ComputeExpectedFitPanelHeaderPositions(mode.layout, new ShopUXManager.PanelsTuning(), 0.8f,
+				out headerExpected, out usedExpected, out totalExpected);
+			AssertLocalXY(header.transform, headerExpected, "header in entry frame 0");
+
+			// Two crossed segments: m = 2, 1-based current pick 1 -> 01/02.
+			SetPrivateField(mode, "_entryCrossed", 2);
+			InvokePrivate<object>(mode, "ApplyEntryFrame", 0);
+			Assert.IsTrue(header.gameObject.activeSelf);
+			Assert.AreEqual("卡包", header.text);
+			Assert.IsTrue(used.gameObject.activeSelf);
+			Assert.AreEqual(ShopSectionPanels.FormatCounterUsed(1), used.text);
+			Assert.IsTrue(total.gameObject.activeSelf);
+			Assert.AreEqual(ShopSectionPanels.FormatCounterTotal(2), total.text);
+
+			// Panel hidden (zero picks to unlock): all three labels hide and clear.
+			SetPrivateField(mode, "_panelShown", false);
+			InvokePrivate<object>(mode, "ApplyEntryFrame", 0);
+			AssertAllHeaderLabelsHidden(header, used, total);
+
+			// NoPack end state: all three labels hide and clear (OLM-5d / OLM-10a contract).
+			SetPrivateField(mode, "_panelShown", true);
+			InvokePrivate(mode, "ShowNoPack");
+			AssertAllHeaderLabelsHidden(header, used, total);
+		}
+	}
+
+	[Test]
+	public void PackPanelHeightAndDeckPin_MatchFitPanelHeightForSameRowCount()
+	{
+		var tuning = new ShopUXManager.PanelsTuning();
+		const float faceScale = 0.8f;
+		const float rowPitch = 4.5f;
+		const float columnPitch = 2.9f;
+		const int columns = 3;
+
+		foreach (int offerCount in new[] { 3, 4, 7 })
+		{
+			using (var box = new SettleEditModeSandbox())
+			{
+				ShopSettleMode mode = box.CreateMode(out GameObject packPanelGo);
+				Transform stage = GetPrivateField<Transform>(mode, "_stage");
+				packPanelGo.transform.SetParent(stage, false);
+				SpriteRenderer packPanel = packPanelGo.GetComponent<SpriteRenderer>();
+				TextMeshPro header = NewBareTmp(stage, "Header");
+				SetPrivateField(mode, "_header", header);
+				TrySetFieldIfPresent(mode, "_headerCounterUsed", NewBareTmp(stage, "HeaderCounterUsed"));
+				TrySetFieldIfPresent(mode, "_headerCounterTotal", NewBareTmp(stage, "HeaderCounterTotal"));
+
+				MetaSettleSession session = NewSession(1, 0);
+				session.Picks[0].Row.Clear();
+				for (int i = 0; i < offerCount; i++)
+					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+				SetPrivateField(mode, "_session", session);
+
+				InvokePrivate(mode, "RenderPick");
+				Assert.IsTrue(packPanel.gameObject.activeSelf, "expected PickWalk for " + offerCount + " offers");
+
+				int rows = Mathf.Max(1, PackRowsForTest(offerCount, columns));
+				float panelTop = -mode.layout.lvRowHeight - mode.layout.panelTopGap;
+				float row0Y = ShopUXManager.DeckBandCenterYForPanelTop(
+					panelTop, faceScale, tuning.topPadding, tuning.headerHeight);
+				var centers = new List<Vector3>();
+				for (int r = 0; r < rows; r++)
+					for (int c = 0; c < columns; c++)
+						centers.Add(new Vector3((c - (columns - 1) * 0.5f) * columnPitch, row0Y - r * rowPitch, 0f));
+
+				Bounds content = ShopSectionPanels.ComputeContentBounds(
+					centers,
+					ShopSectionPanels.FaceHalfWidthFactor * faceScale,
+					ShopSectionPanels.FaceAboveHalfHeightFactor * faceScale,
+					ShopSectionPanels.FaceBelowHalfHeightFactor * faceScale);
+				float expectedBottom = content.min.y - tuning.bottomPadding;
+				float expectedHeight = panelTop - expectedBottom;
+
+				// Cross-check against the Deck panel's FitPanel formula for the same row count.
+				float expectedDeckHeight = content.size.y + tuning.topPadding + tuning.headerHeight + tuning.bottomPadding;
+				Assert.AreEqual(expectedDeckHeight, expectedHeight, 0.0001f, "formula cross-check");
+
+				Assert.AreEqual(expectedHeight, packPanel.size.y, 0.0001f,
+					"pack panel height for " + rows + " row(s) must equal FitPanel's height");
+				Assert.AreEqual(expectedBottom, packPanel.transform.localPosition.y - packPanel.size.y * 0.5f, 0.0001f,
+					"pack panel bottom must equal FitPanel's bottom (lowest card face bottom - bottomPadding)");
+				Assert.AreEqual(panelTop, packPanel.transform.localPosition.y + packPanel.size.y * 0.5f, 0.0001f,
+					"pack panel top must stay at the shared panelTop");
+			}
+		}
+	}
+
+	[Test]
+	public void ShopHudPage_LeaveShopAndOptionsButtons_KeepAuthoredLabels()
+	{
+		GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+			"Assets/Prefabs/ShopHud/ShopHudPage.prefab");
+		Assert.IsNotNull(prefab, "ShopHudPage.prefab must exist");
+		HudActionBinding[] bindings = prefab.GetComponentsInChildren<HudActionBinding>(true);
+		HudActionBinding leave = null, options = null;
+		foreach (HudActionBinding b in bindings)
+		{
+			if (b == null) continue;
+			if (b.key == HudActionBinding.ActionKey.LeaveShop) leave = b;
+			else if (b.key == HudActionBinding.ActionKey.Options) options = b;
+		}
+		Assert.IsNotNull(leave, "LeaveShop HudActionBinding missing");
+		Assert.IsNotNull(options, "Options HudActionBinding missing");
+		Assert.IsNotNull(leave.button, "LeaveShop button reference missing");
+		Assert.IsNotNull(options.button, "Options button reference missing");
+		Assert.IsNotNull(leave.button.label, "LeaveShop label missing");
+		Assert.IsNotNull(options.button.label, "Options label missing");
+		Assert.AreEqual("离开商店", leave.button.label.text, "LeaveShop label was overwritten (e.g. 下一卡包)");
+		Assert.AreEqual("❚❚", options.button.label.text, "Options/pause label was overwritten (e.g. 下一卡包)");
+	}
+
+	private static TextMeshPro NewBareTmp(Transform parent, string name)
+	{
+		var go = new GameObject(name);
+		go.transform.SetParent(parent, false);
+		TextMeshPro tmp = go.AddComponent<TextMeshPro>();
+		tmp.text = "stale";
+		tmp.fontSize = 99f;
+		tmp.alignment = TextAlignmentOptions.Center;
+		return tmp;
+	}
+
+	private static void TrySetFieldIfPresent(object target, string name, object value)
+	{
+		FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+		if (field != null) field.SetValue(target, value);
+	}
+
+	private static int PackRowsForTest(int packCount, int columns)
+	{
+		if (packCount <= 0 || columns <= 0) return 0;
+		return (packCount + columns - 1) / columns;
+	}
+
+	private static void ComputeExpectedFitPanelHeaderPositions(
+		ShopSettleMode.Layout layout, ShopUXManager.PanelsTuning tuning, float faceScale,
+		out Vector3 headerPos, out Vector3 usedPos, out Vector3 totalPos)
+	{
+		const int columns = 3;
+		const float columnPitch = 2.9f;
+		const float rowPitch = 4.5f;
+		float panelTop = -layout.lvRowHeight - layout.panelTopGap;
+		float row0Y = ShopUXManager.DeckBandCenterYForPanelTop(
+			panelTop, faceScale, tuning.topPadding, tuning.headerHeight);
+		var centers = new List<Vector3>();
+		for (int c = 0; c < columns; c++)
+			centers.Add(new Vector3((c - (columns - 1) * 0.5f) * columnPitch, row0Y, 0f));
+		Bounds content = ShopSectionPanels.ComputeContentBounds(
+			centers,
+			ShopSectionPanels.FaceHalfWidthFactor * faceScale,
+			ShopSectionPanels.FaceAboveHalfHeightFactor * faceScale,
+			ShopSectionPanels.FaceBelowHalfHeightFactor * faceScale);
+
+		float minX = content.min.x - tuning.sidePadding;
+		float maxX = content.max.x + tuning.sidePadding;
+		float headerY = panelTop - tuning.headerHeight * 0.5f;
+		var anchor = new Vector3(maxX - tuning.headerRightMargin, headerY, 0f);
+		headerPos = new Vector3(minX + tuning.headerLeftMargin, headerY, 0f);
+		usedPos = new Vector3(anchor.x + tuning.counterUsedOffset.x, anchor.y + tuning.counterUsedOffset.y, 0f);
+		totalPos = new Vector3(anchor.x + tuning.counterTotalOffset.x, anchor.y + tuning.counterTotalOffset.y, 0f);
+	}
+
+	private static void AssertLocalXY(Transform target, Vector3 expected, string label)
+	{
+		Assert.AreEqual(expected.x, target.localPosition.x, 0.0001f, label + " localPosition.x");
+		Assert.AreEqual(expected.y, target.localPosition.y, 0.0001f, label + " localPosition.y");
+	}
+
+	private static void AssertColorEquals(Color expected, Color actual)
+	{
+		Assert.AreEqual(expected.r, actual.r, 0.001f, "color.r");
+		Assert.AreEqual(expected.g, actual.g, 0.001f, "color.g");
+		Assert.AreEqual(expected.b, actual.b, 0.001f, "color.b");
+		Assert.AreEqual(expected.a, actual.a, 0.001f, "color.a");
+	}
+
+	private static void AssertAllHeaderLabelsHidden(TextMeshPro header, TextMeshPro used, TextMeshPro total)
+	{
+		Assert.IsFalse(header.gameObject.activeSelf, "header must be inactive");
+		Assert.AreEqual(string.Empty, header.text, "header text must be cleared");
+		Assert.IsFalse(used.gameObject.activeSelf, "counter used must be inactive");
+		Assert.AreEqual(string.Empty, used.text, "counter used text must be cleared");
+		Assert.IsFalse(total.gameObject.activeSelf, "counter total must be inactive");
+		Assert.AreEqual(string.Empty, total.text, "counter total text must be cleared");
 	}
 
 	[Test]

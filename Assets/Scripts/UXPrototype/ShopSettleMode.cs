@@ -76,11 +76,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		public float lvFontSize = 5.0f;
 		public float panelTopGap = 0.11f;
 		public float panelSidePad = 0.45f;
-		[Range(0.2f, 1f)] public float headerCounterScale = 0.72f;
-		public float packRel = -4.15f;
 		public float packScaleFactor = 0.9f;
 		public float packRestShadow = 0.1f;
-		public float labelRel = -6.35f;
 		public float labelWidth = 1.25f;
 		public float labelHeight = 0.62f;
 		public float labelFontSize = 4.0f;
@@ -115,6 +112,7 @@ public partial class ShopSettleMode : MonoBehaviour
 	private const float PanelZ = -0.22f;
 	private const float LabelZ = -0.32f;
 	private const float PackZ = -0.3f;
+	private const float HeaderZ = -0.35f;
 	private const float DimZ = -0.35f;
 	private const float SpreadZ = -0.4f;
 	private const float CardFaceWidthFactor = 3.3f;
@@ -134,6 +132,8 @@ public partial class ShopSettleMode : MonoBehaviour
 	private Tween _dimFade;
 	private bool _revealDimVisible;
 	private TextMeshPro _header;
+	private TextMeshPro _headerCounterUsed;
+	private TextMeshPro _headerCounterTotal;
 	private SpriteRenderer _packPanel;
 	private HudChip _lvChip;
 	private SpriteRenderer _xpCap;
@@ -273,7 +273,7 @@ public partial class ShopSettleMode : MonoBehaviour
 			float stageTop = contentTop + layout.topInset;
 			int entryRows = Mathf.Max(1, PackGridRowCount(EntryPackCount(), PackColumnCount()));
 			ShopUXManager.SettleDeckPanelTopY = stageTop
-				+ DeckPanelTopFor(layout, _panelShown, PanelBottomPad(), entryRows, PackRowPitch());
+				+ DeckPanelTopFor(layout, _panelShown, FaceScaleForPanel(), PanelTopPad(), PanelHeaderHeight(), PanelBottomPad(), entryRows, PackRowPitch());
 			ShopUXManager.SettleUpgradesPanelTopY = stageTop + UpgradesPanelTopFor(layout, _panelShown);
 		}
 		BorrowLeaveButton();
@@ -342,7 +342,6 @@ public partial class ShopSettleMode : MonoBehaviour
 		if (!_panelShown)
 		{
 			if (_packPanel != null) _packPanel.gameObject.SetActive(false);
-			if (_header != null) _header.gameObject.SetActive(false);
 		}
 		ApplyEntryFrame(_entryPrePicks);
 		HoldGate();
@@ -353,11 +352,7 @@ public partial class ShopSettleMode : MonoBehaviour
 
 	private void ApplyEntryFrame(int barPicksGranted)
 	{
-		if (_header != null)
-		{
-			_header.gameObject.SetActive(_panelShown);
-			_header.text = _panelShown && _entryCrossed >= 1 ? HeaderCounterText(1, _entryCrossed) : string.Empty;
-		}
+		ApplyPackHeader(_panelShown, _entryCrossed >= 1, 1, _entryCrossed);
 		ApplyXpFillValues(_entryAnimatedXp, barPicksGranted);
 	}
 
@@ -619,12 +614,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		return Mathf.Max(1, MetaRollService.PackSize(pickIndex, cfg));
 	}
 
-	/// <summary>Header: title, then the counter at headerCounterScale of the header size.</summary>
-	public static string HeaderCounterText(int pickNumber, int total)
-	{
-		int pct = Mathf.RoundToInt((Me != null ? Me.layout.headerCounterScale : 0.72f) * 100f);
-		return "卡包 <size=" + pct + "%>" + pickNumber + "/" + total + "</size>";
-	}
+	/// <summary>Title-only header label; the N/M counter lives on two separate labels.</summary>
+	public const string PackHeaderTitle = "卡包";
 
 	/// <summary>Completed picks = LV = the picks actually confirmed this visit (never unclaimed grants).</summary>
 	public static int CompletedPicks(MetaSettleSession session)
@@ -825,10 +816,21 @@ public partial class ShopSettleMode : MonoBehaviour
 		return new Vector2((col - (colCount - 1) * 0.5f) * columnPitch, -row * rowPitch);
 	}
 
-	/// <summary>Top edge of the first pack row (stage-local), at the authored face scale.</summary>
-	public static float PackTopFor(Layout layout, float faceSize)
+	public static float PackHalfHeightFor(Layout layout, float faceScale)
 	{
-		return layout.packRel + CardFaceHeightFactor * faceSize * layout.packScaleFactor * 0.5f;
+		return CardFaceHeightFactor * faceScale * layout.packScaleFactor * 0.5f;
+	}
+
+	public static float PackFirstRowCenterYFor(Layout layout, float faceScale, float topPadding, float headerHeight)
+	{
+		float panelTop = -layout.lvRowHeight - layout.panelTopGap;
+		return ShopUXManager.DeckBandCenterYForPanelTop(panelTop, faceScale, topPadding, headerHeight);
+	}
+
+	/// <summary>Top edge of the first pack row (stage-local), anchored from the panel top like FitPanel.</summary>
+	public static float PackTopFor(Layout layout, float faceScale, float topPadding, float headerHeight)
+	{
+		return PackFirstRowCenterYFor(layout, faceScale, topPadding, headerHeight) + PackHalfHeightFor(layout, faceScale);
 	}
 
 	/// <summary>Bottom edge of the pack panel's header band (stage-local).</summary>
@@ -872,18 +874,33 @@ public partial class ShopSettleMode : MonoBehaviour
 		return picksRemain && somethingLeftToUnlock ? NextPackText : StartNewRunText;
 	}
 
-	/// <summary>Bottom edge of the pack panel: lowest row's label plus the shared section bottom padding.</summary>
-	public static float PackPanelBottomFor(Layout layout, float bottomPadding, int packRows = 1, float rowPitch = 0f)
+	/// <summary>
+	/// Bottom edge of the pack panel: identical to ShopSectionPanels.FitPanel's bottom for the same
+	/// row count (lowest card face bottom minus the shared bottomPadding).
+	/// </summary>
+	public static float PackPanelBottomFor(Layout layout, float faceScale, float topPadding, float headerHeight,
+		float bottomPadding, int packRows = 1, float rowPitch = 0f)
 	{
-		float lastLabelRel = layout.labelRel - (Mathf.Max(1, packRows) - 1) * rowPitch;
-		return lastLabelRel - layout.labelHeight * 0.5f - bottomPadding;
+		float lastRowY = PackFirstRowCenterYFor(layout, faceScale, topPadding, headerHeight) - (Mathf.Max(1, packRows) - 1) * rowPitch;
+		float belowHalfH = ShopSectionPanels.FaceBelowHalfHeightFactor * faceScale;
+		return lastRowY - belowHalfH - bottomPadding;
+	}
+
+	/// <summary>Pack label row center for row 0, centered in the band between the pack face and the FitPanel bottom.</summary>
+	public static float PackLabelCenterYFor(Layout layout, float faceScale, float topPadding, float headerHeight, float bottomPadding)
+	{
+		float row0Y = PackFirstRowCenterYFor(layout, faceScale, topPadding, headerHeight);
+		float packHalfH = PackHalfHeightFor(layout, faceScale);
+		float panelInnerHalfH = ShopSectionPanels.FaceBelowHalfHeightFactor * faceScale + bottomPadding;
+		return row0Y - (packHalfH + panelInnerHalfH) * 0.5f;
 	}
 
 	/// <summary>卡组 panel top (stage-local): under the lowest pack row, or under the LV row when it is hidden.</summary>
-	public static float DeckPanelTopFor(Layout layout, bool panelShown, float bottomPadding, int packRows = 1, float rowPitch = 0f)
+	public static float DeckPanelTopFor(Layout layout, bool panelShown, float faceScale, float topPadding,
+		float headerHeight, float bottomPadding, int packRows = 1, float rowPitch = 0f)
 	{
 		return panelShown
-			? PackPanelBottomFor(layout, bottomPadding, packRows, rowPitch) - layout.deckGap
+			? PackPanelBottomFor(layout, faceScale, topPadding, headerHeight, bottomPadding, packRows, rowPitch) - layout.deckGap
 			: -layout.lvRowHeight - layout.hiddenDeckGap;
 	}
 
@@ -956,6 +973,42 @@ public partial class ShopSettleMode : MonoBehaviour
 		return ux != null && ux.panels != null ? ux.panels.sidePadding : 0.55f;
 	}
 
+	private static float PanelHeaderRightMargin()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.headerRightMargin : 0.25f;
+	}
+
+	private static float PanelCounterUsedFontSize()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.counterUsedFontSize : 10f;
+	}
+
+	private static float PanelCounterTotalFontSize()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.counterTotalFontSize : 5f;
+	}
+
+	private static Vector2 PanelCounterUsedOffset()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.counterUsedOffset : new Vector2(-1.0f, 0f);
+	}
+
+	private static Vector2 PanelCounterTotalOffset()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.panels != null ? ux.panels.counterTotalOffset : Vector2.zero;
+	}
+
+	private float FaceScaleForPanel()
+	{
+		var ux = ShopUXManager.Instance;
+		return ux != null && ux.physCardSize.x > 0f ? ux.physCardSize.x : _sz.x;
+	}
+
 	// The settle labels follow the section panels' bold ruling (ShopSectionPanels.ApplySharedStyle):
 	// a wired bold SDF asset carries the weight itself, unwired bold falls back to TMP synthetic
 	// bold on the regular asset — never both.
@@ -1013,7 +1066,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		if (_packPanel == null) return;
 		float panelTop = -layout.lvRowHeight - layout.panelTopGap;
 		int rows = Mathf.Max(1, PackGridRowCount(packCount, PackColumnCount()));
-		float panelBottom = PackPanelBottomFor(layout, PanelBottomPad(), rows, PackRowPitch());
+		float panelBottom = PackPanelBottomFor(layout, FaceScaleForPanel(), PanelTopPad(), PanelHeaderHeight(),
+			PanelBottomPad(), rows, PackRowPitch());
 		_packPanel.transform.localPosition = new Vector3(0f, (panelTop + panelBottom) * 0.5f, PanelZ);
 		_packPanel.size = new Vector2(ColumnHalfWidth() * 2f, panelTop - panelBottom);
 	}
@@ -1029,7 +1083,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		if (ux == null) return;
 		int rows = Mathf.Max(1, PackGridRowCount(packCount, PackColumnCount()));
 		float stageTop = ColumnContentTop() + layout.topInset;
-		float deckTop = stageTop + DeckPanelTopFor(layout, true, PanelBottomPad(), rows, PackRowPitch());
+		float deckTop = stageTop + DeckPanelTopFor(layout, true, FaceScaleForPanel(), PanelTopPad(), PanelHeaderHeight(),
+			PanelBottomPad(), rows, PackRowPitch());
 		float upgradesTop = stageTop + UpgradesPanelTopFor(layout, true);
 		bool changed = !ShopUXManager.SettleDeckPanelTopY.HasValue
 			|| Mathf.Abs(ShopUXManager.SettleDeckPanelTopY.Value - deckTop) > 0.0001f
@@ -1068,8 +1123,9 @@ public partial class ShopSettleMode : MonoBehaviour
 		//   Cause:    the 12-17 full-size wrap layout kept packRel -3.2, whose pack top (-1.51)
 		//             crossed the header rect (-1.73 +/- 0.45) while pack faces at z -0.30 drew
 		//             nearer than the header at -0.26.
-		//   Affects:  Layout.packRel / labelRel (pack row, labels, panel bottom, deck pin);
-		//             the reveal starts from and the title stays in its original header band.
+		//   Affects:  Pack row / labels / panel bottom / deck pin (the fixed packRel/labelRel offsets
+		//             were superseded on 2026-12-27 by FitPanel-derived helpers; see VISUAL-FIX(2026-12-27)
+		//             on ApplyPackHeader); the title stays above the first pack row.
 		//   Regress:  Play: settle with >=1 pack - 卡包 title is readable above the first row,
 		//             pack faces clear the header band, labels/panel/deck follow the lower rows,
 		//             and claiming a pack still flies cards from the clicked slot.
@@ -1091,18 +1147,21 @@ public partial class ShopSettleMode : MonoBehaviour
 		//   planned footer buttons were removed — the label row to panel bottom gap was 1.38
 		//   instead of the Shop/Deck/Upgrades panels' shared bottomPadding
 		//   Cause:    BuildStage and DeckPanelTopFor used a fixed panelHeight (6.0f)
-		//   Affects:  ShopSettleMode.BuildStage / DeckPanelTopFor (卡包 panel bottom + 卡组 pin)
+		//   Affects:  ShopSettleMode.BuildStage / DeckPanelTopFor (卡包 panel bottom + 卡组 pin;
+		//             label-bottom offset superseded on 2026-12-27 by FitPanel lowest-card-face formula,
+		//             see VISUAL-FIX(2026-12-27) on ApplyPackHeader)
 		//   Regress:  Play: end a run with picks — the 卡包 panel ends bottomPadding (0.8 in the
 		//             scene) below the label row and 卡组 starts deckGap (0.37) under the panel,
 		//             with no extra empty band; the 0-pack layout is unchanged
 		float panelTop = -layout.lvRowHeight - layout.panelTopGap;
 		int entryRows = Mathf.Max(1, PackGridRowCount(EntryPackCount(), PackColumnCount()));
-		float panelBottom = PackPanelBottomFor(layout, PanelBottomPad(), entryRows, PackRowPitch());
+		float panelBottom = PackPanelBottomFor(layout, FaceScaleForPanel(), PanelTopPad(), PanelHeaderHeight(),
+			PanelBottomPad(), entryRows, PackRowPitch());
 		float panelHeight = panelTop - panelBottom;
 		_packPanel = ShopWorldWidgets.CreateSliced(_stage, "PackPanel", sprite, GameColorPalette.ShopPanelBgColor,
 			new Vector3(0f, (panelTop + panelBottom) * 0.5f, PanelZ),
 			new Vector2(halfW * 2f, panelHeight));
-		_header = CreateHeader(font, halfW, panelTop);
+		_header = CreateHeader(font);
 	}
 
 	private void BuildLvRow(Sprite sprite, TMP_FontAsset font, float halfW)
@@ -1160,18 +1219,91 @@ public partial class ShopSettleMode : MonoBehaviour
 		if (label != null) label.fontStyle = style;
 	}
 
-	private TextMeshPro CreateHeader(TMP_FontAsset font, float halfW, float panelTop)
+	private TextMeshPro CreateHeader(TMP_FontAsset font)
 	{
 		TMP_FontAsset labelFont;
 		FontStyles labelStyle;
 		ResolveLabelFont(font, out labelFont, out labelStyle);
 		TextMeshPro header = ShopWorldWidgets.CreateWorldLabel(_stage, "Header", labelFont, string.Empty,
 			PanelHeaderFontSize(), GameColorPalette.TooltipTextColor, TextAlignmentOptions.Left,
-			new Vector2(4f, 0.9f), new Vector2(0f, 0.5f),
-			new Vector3(-halfW + PanelSidePad() + PanelHeaderLeftMargin(),
-				panelTop - PanelTopPad() - PanelHeaderHeight() * 0.5f, PanelZ - 0.04f));
-		header.fontStyle = labelStyle;
+			new Vector2(6f, PanelHeaderHeight()), new Vector2(0f, 0.5f), Vector3.zero);
+		_headerCounterUsed = ShopWorldWidgets.CreateWorldLabel(_stage, "HeaderCounterUsed", labelFont, string.Empty,
+			PanelCounterUsedFontSize(), GameColorPalette.TooltipTextColor, TextAlignmentOptions.Right,
+			new Vector2(4f, PanelHeaderHeight()), new Vector2(1f, 0.5f), Vector3.zero);
+		_headerCounterTotal = ShopWorldWidgets.CreateWorldLabel(_stage, "HeaderCounterTotal", labelFont, string.Empty,
+			PanelCounterTotalFontSize(), GameColorPalette.TooltipTextColor, TextAlignmentOptions.Right,
+			new Vector2(4f, PanelHeaderHeight()), new Vector2(1f, 0.5f), Vector3.zero);
+		ApplyPackHeader(false, false, 0, 0);
 		return header;
+	}
+
+	// VISUAL-FIX(2026-12-27): the pack header drew one combined TMP ("卡包 1/3" via <size> tag) below the
+	//   panel header band, and the pack panel was taller than FitPanel for the same row count.
+	//   Cause:    ApplyEntryFrame / RenderPick wrote a combined title+counter string into one _header positioned
+	//             below the LV row's old formula instead of the shared header-band anchor, and
+	//             PackPanelBottomFor measured bottomPadding from the label row instead of the lowest
+	//             card face bottom (FitPanel's formula). A saved entry-anim frame at _entryCrossed == 0
+	//             also blanked the title text even though the title belongs on screen from entry.
+	//   Affects:  ShopSettleMode.ApplyPackHeader / PackFirstRowCenterYFor / PackPanelBottomFor /
+	//             PackLabelCenterYFor / BuildPacks / DeckPanelTopFor; header labels mirror
+	//             ShopSectionPanels.FitPanel (title "卡包" + counterUsed "01/" + counterTotal "03").
+	//   Regress:  EditMode: ShopSettleModeTests PackHeaderAndCounter_* and PackPanelHeightAndDeckPin_*
+	//             and PackFaces_StartBelowTheHeaderBand_AtAuthoredSize. Play: 卡包 header sits at the
+	//             same panel-top/header-band relative offset and uses the same font sizes as 卡组's
+	//             header + 03/05 counter; panel height matches 卡组 for the same row count.
+	//   Related:  RC-20261227-settle-pack-panel-header-parity.md
+	private void ApplyPackHeader(bool panelShown, bool showCounter, int currentPick, int totalPicks)
+	{
+		if (_header == null && _headerCounterUsed == null && _headerCounterTotal == null) return;
+		TMP_FontAsset labelFont;
+		FontStyles labelStyle;
+		ResolveLabelFont(FontOf(), out labelFont, out labelStyle);
+
+		float headerHeight = PanelHeaderHeight();
+		float headerY = -layout.lvRowHeight - layout.panelTopGap - headerHeight * 0.5f;
+		float halfW = ColumnHalfWidth();
+		var headerPos = new Vector3(-halfW + PanelHeaderLeftMargin(), headerY, HeaderZ);
+		Vector3 anchor = new Vector3(halfW - PanelHeaderRightMargin(), headerY, HeaderZ);
+		Vector3 usedPos = anchor + (Vector3)PanelCounterUsedOffset();
+		Vector3 totalPos = anchor + (Vector3)PanelCounterTotalOffset();
+
+		StylePackHeaderLabel(_header, labelFont, labelStyle, PanelHeaderFontSize(), TextAlignmentOptions.Left,
+			new Vector2(0f, 0.5f), headerPos, new Vector2(6f, headerHeight));
+		StylePackHeaderLabel(_headerCounterUsed, labelFont, labelStyle, PanelCounterUsedFontSize(), TextAlignmentOptions.Right,
+			new Vector2(1f, 0.5f), usedPos, new Vector2(4f, headerHeight));
+		StylePackHeaderLabel(_headerCounterTotal, labelFont, labelStyle, PanelCounterTotalFontSize(), TextAlignmentOptions.Right,
+			new Vector2(1f, 0.5f), totalPos, new Vector2(4f, headerHeight));
+
+		if (_header != null)
+		{
+			_header.gameObject.SetActive(panelShown);
+			_header.text = panelShown ? PackHeaderTitle : string.Empty;
+		}
+		bool countersShown = panelShown && showCounter;
+		if (_headerCounterUsed != null)
+		{
+			_headerCounterUsed.gameObject.SetActive(countersShown);
+			_headerCounterUsed.text = countersShown ? ShopSectionPanels.FormatCounterUsed(currentPick) : string.Empty;
+		}
+		if (_headerCounterTotal != null)
+		{
+			_headerCounterTotal.gameObject.SetActive(countersShown);
+			_headerCounterTotal.text = countersShown ? ShopSectionPanels.FormatCounterTotal(totalPicks) : string.Empty;
+		}
+	}
+
+	private static void StylePackHeaderLabel(TextMeshPro tmp, TMP_FontAsset font, FontStyles style, float fontSize,
+		TextAlignmentOptions alignment, Vector2 pivot, Vector3 localPosition, Vector2 sizeDelta)
+	{
+		if (tmp == null) return;
+		if (font != null) tmp.font = font;
+		tmp.fontSize = fontSize;
+		tmp.fontStyle = style;
+		tmp.color = GameColorPalette.TooltipTextColor;
+		tmp.alignment = alignment;
+		tmp.rectTransform.pivot = pivot;
+		tmp.rectTransform.sizeDelta = sizeDelta;
+		tmp.transform.localPosition = localPosition;
 	}
 
 	// ------------------------------------------------------------------ pick row
@@ -1206,11 +1338,7 @@ public partial class ShopSettleMode : MonoBehaviour
 
 		_endState = false;
 		if (_packPanel != null) _packPanel.gameObject.SetActive(true);
-		if (_header != null)
-		{
-			_header.gameObject.SetActive(true);
-			_header.text = HeaderCounterText(_session.CurrentPick + 1, _session.Picks.Count);
-		}
+		ApplyPackHeader(true, true, _session.CurrentPick + 1, _session.Picks.Count);
 		RefreshBar(CompletedPicks(_session));
 		SetForward(false);
 		List<MetaOffer> row = _session.Picks[_session.CurrentPick].Row;
@@ -1293,6 +1421,9 @@ public partial class ShopSettleMode : MonoBehaviour
 
 		float packW = CardFaceWidthFactor * _sz.x * layout.packScaleFactor;
 		float packH = CardFaceHeightFactor * _sz.y * layout.packScaleFactor;
+		float faceScale = FaceScaleForPanel();
+		float row0Y = PackFirstRowCenterYFor(layout, faceScale, PanelTopPad(), PanelHeaderHeight());
+		float labelRow0Y = PackLabelCenterYFor(layout, faceScale, PanelTopPad(), PanelHeaderHeight(), PanelBottomPad());
 		int columns = PackColumnCount();
 		float columnPitch = PackColumnPitch();
 		float rowPitch = PackRowPitch();
@@ -1304,8 +1435,8 @@ public partial class ShopSettleMode : MonoBehaviour
 			string text = OfferLabel(offer);
 			Vector2 offset = PackSlotOffset(i, columns, columnPitch, rowPitch);
 			float x = offset.x;
-			float packY = layout.packRel + offset.y;
-			float labelY = layout.labelRel + offset.y;
+			float packY = row0Y + offset.y;
+			float labelY = labelRow0Y + offset.y;
 
 			SpriteRenderer packFace;
 			ShopWorldWidgets.CreateWorldFace(_stage, "Pack" + i, sprite, GameColorPalette.OwnerCardColor,
@@ -1384,7 +1515,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		if (offerIndex < 0 || offerIndex >= pick.Row.Count) return;
 		var offer = pick.Row[offerIndex];
 		Vector2 packOffset = PackSlotOffset(offerIndex, PackColumnCount(), PackColumnPitch(), PackRowPitch());
-		Vector3 from = new Vector3(packOffset.x, layout.packRel + packOffset.y, SpreadZ) + _stage.position;
+		float row0Y = PackFirstRowCenterYFor(layout, FaceScaleForPanel(), PanelTopPad(), PanelHeaderHeight());
+		Vector3 from = new Vector3(packOffset.x, row0Y + packOffset.y, SpreadZ) + _stage.position;
 
 		var claimed = MetaSettleService.ClaimPick(_session, MetaProgressStore.Current,
 			MetaPoolProvider.Build(_pool), _cfg, offerIndex, Rng.Channel(RngChannel.Meta));
@@ -1419,7 +1551,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		Vector3 stagePos = _stage != null ? _stage.position : Vector3.zero;
 		Vector3 center = cam != null
 			? cam.transform.position
-			: stagePos + new Vector3(0f, layout.packRel, 0f);
+			: stagePos + new Vector3(0f, PackFirstRowCenterYFor(layout, FaceScaleForPanel(), PanelTopPad(), PanelHeaderHeight()), 0f);
 		float orthographicSize = cam != null ? cam.orthographicSize : 1f;
 		float aspect = cam != null ? cam.aspect : 1f;
 		var ux = ShopUXManager.Instance;
@@ -1751,11 +1883,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		_endState = true;
 		ClearRevealDim(false);
 		if (_packPanel != null) _packPanel.gameObject.SetActive(false);
-		if (_header != null)
-		{
-			_header.text = string.Empty;
-			_header.gameObject.SetActive(false);
-		}
+		ApplyPackHeader(false, false, 0, 0);
 		RefreshBar(CompletedPicks(_session));
 		SetForward(true, StartNewRunText);
 	}
@@ -1780,6 +1908,9 @@ public partial class ShopSettleMode : MonoBehaviour
 		if (_stage != null) Destroy(_stage.gameObject);
 		_stage = null;
 		_confirmButton = null;
+		_header = null;
+		_headerCounterUsed = null;
+		_headerCounterTotal = null;
 		ReleaseGate();
 		RestoreLeaveButton();
 		ShopSectionPanels.SetShelfVisibleIfActive(true);

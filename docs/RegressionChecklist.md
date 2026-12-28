@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 231 |
-| Status `active` | 218 |
+| Entries total | 232 |
+| Status `active` | 219 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 160 |
-| Active Play `pass` | 58 |
+| Active Play `pass` | 59 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
 | Open (pending/fail) VerifyMode `manual` | 160 |
 | Active entries linked to a plan (`> Plan:`) | 55 |
-| Active entries unlinked (`Plan: none`) | 163 |
+| Active entries unlinked (`Plan: none`) | 164 |
 
 ## Open Play Items (pending or fail)
 
@@ -216,11 +216,12 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (186)
+### visual (187)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | none | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
+| [RC-20261227-settle-pack-panel-header-parity](regression/RC-20261227-settle-pack-panel-header-parity.md) | none | Settle pack panel matches Deck/Upgrades panel FitPanel height and header/counter style; ShopHudPage LeaveShop and Options keep authored labels | none | `pass` | `pass` | `manual` | `T1` | 2026-12-28 | 2026-12-27 |
 | [RC-20261227-settle-reveal-confirm-button](regression/RC-20261227-settle-reveal-confirm-button.md) | none | Settle reveal forwards via bottom white rounded confirm button and full shop dims except spread, confirm and pause button | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
 | [RC-20261227-settle-xp-bar-hold-full-segment](regression/RC-20261227-settle-xp-bar-hold-full-segment.md) | none | Settle entry XP bar fills to 100%, holds full for holdSec after header m ticks, then resets to 0 and rises the next segment; full fill covers track end-to-end and 0% draws no stub | [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
 | [RC-20261222-row208](regression/RC-20261222-row208.md) | 208 | Visual fix (2026-12-22, user report: the HP boundary overshoot was hard to see): the settle was one DOTween OutBack at 0.25 s / amplitude 1. Its peak was only 3.7% of the travel... | none | `pass` | `pending` | `manual` | `T1` | 2026-12-27 | 2026-12-22 |
