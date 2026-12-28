@@ -160,8 +160,9 @@ namespace OneDeckPlayTools
 				"mode=" + s.modeActive + " stageOk=" + s.stageOk + " panelShown=" + s.panelShown + " packs=" + s.packs.Count);
 			Check(pack.valid && deck.valid && deckHeader.valid && !deck.Overlaps(pack, 0.001f) && deckHeader.yMax <= pack.yMin + 0.02f,
 				"OLM-1b", "pack=" + pack + " deck=" + deck + " deckHeader=" + deckHeader);
-			Check(s.upgradesPanelActive && s.upgradesHeaderActive && s.upgradeCounterActive && upgrades.valid, "OLM-1c",
-				"upgradesActive=" + s.upgradesPanelActive + " header=" + s.upgradesHeaderActive + " counter=" + s.upgradeCounterActive + " rect=" + upgrades);
+			bool counterExpected = ShopSectionPanels.ShouldShowUpgradeCounter(s.upgradeCap);
+			Check(s.upgradesPanelActive && s.upgradesHeaderActive && s.upgradeCounterActive == counterExpected && upgrades.valid, "OLM-1c",
+				"upgradesActive=" + s.upgradesPanelActive + " header=" + s.upgradesHeaderActive + " counter=" + s.upgradeCounterActive + " expectedCounter=" + counterExpected + " upgradeCap=" + s.upgradeCap + " rect=" + upgrades);
 			Check(!s.dimActive && !s.shopPanelActive && !s.rerollVisible && s.shopBoardCount == 0, "OLM-1d",
 				"dim=" + s.dimActive + " shopPanel=" + s.shopPanelActive + " rerollVisible=" + s.rerollVisible + " board=" + s.shopBoardCount);
 			Check(s.leaveButtonDisabled && s.leaveButtonLabel == "离开商店", "OLM-1e",

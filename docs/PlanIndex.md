@@ -13,7 +13,7 @@ Source of truth: `> Status:` in `plans/*.md` (code status) and `> Plan:` in `doc
 | `archived` | 19 |
 | **Total** | **167** |
 
-Regression closure across linked entries: **23 closed / 32 open** (19 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
+Regression closure across linked entries: **24 closed / 32 open** (19 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
 
 ## Needs Regression Closure
 
@@ -114,7 +114,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | 2026-10-02 | [plan-phase-transition-audit-fixes-2026-10-02.md](../plans/plan-phase-transition-audit-fixes-2026-10-02.md) | `implemented` | - | e75e25aa (F1-F3 plus Space shortcut removal by stronger user ruling), 27a52014 (all 7 re-audit items; checklist rows 132-138) | F4 (layout-independent dummy landing) skipped by user ruling. Section 5 Play matrix pending user. |
 | 2026-10-01 | [plan-shop-card-hover-lift-2026-10-01.md](../plans/plan-shop-card-hover-lift-2026-10-01.md) | `implemented` | - | v2/v3 implemented 2026-10-01 (675/675 zero drift; price tag and big shadow world-pinned) | Play visual checks pending; section 6.5 unified global hoverLift shelved by user ruling. |
 | 2026-09-30 | [plan-shop-reroll-flip-2026-09-30.md](../plans/plan-shop-reroll-flip-2026-09-30.md) | `implemented` | - | Implemented 2026-09-30 plus force:true flip-down fix (7211cda7 / da5ce2a aligned on main) | Section 4 Play 5-point visual check pending user. |
-| 2026-09-30 | [plan-upgrade-slot-cap-2026-09-30.md](../plans/plan-upgrade-slot-cap-2026-09-30.md) | `implemented` | - | 136e88e5 (upgrade slot cap, maxUpgradeSlots and IncreaseUpgradeCap meter card) | SYSTEM_INCREASE_UPGRADE_CAP intentionally has no Notion/server catalog row (flag for consistency tool); shop weight/rarity tuning open. |
+| 2026-09-30 | [plan-upgrade-slot-cap-2026-09-30.md](../plans/plan-upgrade-slot-cap-2026-09-30.md) | `implemented` | ✅ 1/1 | 136e88e5 (upgrade slot cap, maxUpgradeSlots and IncreaseUpgradeCap meter card) | SYSTEM_INCREASE_UPGRADE_CAP intentionally has no Notion/server catalog row (flag for consistency tool); shop weight/rarity tuning open. |
 | 2026-09-29 | [plan-shop-deck-counter-hp-style-2026-09-29.md](../plans/plan-shop-deck-counter-hp-style-2026-09-29.md) | `implemented` | - | 27fa35d0 (shop deck counter HP style) | Section 4.2 Play visual matrix pending. |
 | 2026-09-29 | [plan-shop-price-button-prefab-2026-09-29.md](../plans/plan-shop-price-button-prefab-2026-09-29.md) | `implemented` | 🟠 0/2 (EditMode 2) | 1a49c105, be00bb67, 9de62937 (PriceButton.prefab with Label port) | Section 4.3 Play matrix pending. Code sprite copy intentionally retained per section 3.1-5. |
 | 2026-09-29 | [plan-shop-price-text-style-centralization-2026-09-29.md](../plans/plan-shop-price-text-style-centralization-2026-09-29.md) | `archived` | - | - | 2026-12-26 — Superseded by PriceButton.prefab Label port (9de62937); mis-targeted AttackPrint fontSize 5 already reverted to 20.3 in be00bb67. |

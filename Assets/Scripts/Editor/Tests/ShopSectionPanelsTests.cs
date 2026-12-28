@@ -13,10 +13,14 @@ using UnityEngine;
 public class ShopSectionPanelsTests
 {
 	private readonly System.Collections.Generic.List<Object> _cleanup = new System.Collections.Generic.List<Object>();
+	private ShopManager _previousShopManager;
+	private ShopUXManager _previousShopUX;
 
 	[SetUp]
 	public void SetUp()
 	{
+		_previousShopManager = ShopManager.me;
+		_previousShopUX = ShopUXManager.Instance;
 		// CardScript.OnEnable touches CardIDRetriever.Me (same rig as DuplicateSlotCountTests)
 		var idObj = new GameObject("TestCardIDRetriever");
 		_cleanup.Add(idObj);
@@ -28,6 +32,8 @@ public class ShopSectionPanelsTests
 	public void TearDown()
 	{
 		DefaultNamespace.Managers.CardIDRetriever.Me = null;
+		ShopManager.me = _previousShopManager;
+		ShopUXManager.Instance = _previousShopUX;
 		foreach (var obj in _cleanup)
 		{
 			if (obj != null)
@@ -143,6 +149,152 @@ public class ShopSectionPanelsTests
 		Assert.IsTrue(reroll.gameObject.activeSelf, "reroll button must return once settle releases its hold");
 	}
 
+	[Test]
+	public void ShouldShowUpgradeCounter_HidesAtOneOrLess_ShowsAtTwoOrMore()
+	{
+		// Resolved by name so this test still compiles and fails on the pre-fix assembly.
+		MethodInfo rule = typeof(ShopSectionPanels).GetMethod(
+			"ShouldShowUpgradeCounter", BindingFlags.Public | BindingFlags.Static);
+		Assert.IsNotNull(rule, "ShopSectionPanels.ShouldShowUpgradeCounter(int) must exist");
+		Assert.AreEqual(typeof(bool), rule.ReturnType);
+
+		Assert.IsFalse((bool)rule.Invoke(null, new object[] { 0 }), "no cap (null/zero) hides N/M");
+		Assert.IsFalse((bool)rule.Invoke(null, new object[] { 1 }), "a single slot is self-explained by its frame");
+		Assert.IsTrue((bool)rule.Invoke(null, new object[] { 2 }), "two slots show N/M");
+		Assert.IsTrue((bool)rule.Invoke(null, new object[] { 14 }), "large caps show N/M");
+	}
+
+	[Test]
+	public void FitPanel_UpgradeCounterSuppressionPersistsAcrossRefits_AndClearsOnRestore()
+	{
+		var root = new GameObject("TestUpgradesPanel");
+		_cleanup.Add(root);
+		var panels = root.AddComponent<ShopSectionPanels>();
+		CreateUpgradesParts(root.transform, panels,
+			out SpriteRenderer panel, out TextMeshPro header, out TextMeshPro counterUsed, out TextMeshPro counterTotal);
+
+		// One-slot panel with the four-character header: counter suppressed on every refit,
+		// panel and header stay visible.
+		InvokeFitUpgradesPanel(panels, panel, header, counterUsed, counterTotal, counterAllowed: false);
+		InvokeFitUpgradesPanel(panels, panel, header, counterUsed, counterTotal, counterAllowed: false);
+		Assert.IsTrue(panel.gameObject.activeSelf, "single-slot Upgrades panel stays visible");
+		Assert.IsTrue(header.gameObject.activeSelf, "Upgrades header stays visible");
+		Assert.IsFalse(counterUsed.gameObject.activeSelf, "counter used label stays hidden on repeated refits at 1 slot");
+		Assert.IsFalse(counterTotal.gameObject.activeSelf, "counter total label stays hidden on repeated refits at 1 slot");
+
+		InvokeFitUpgradesPanel(panels, panel, header, counterUsed, counterTotal, counterAllowed: true);
+		Assert.IsTrue(counterUsed.gameObject.activeSelf, "counter used label returns once allowed");
+		Assert.IsTrue(counterTotal.gameObject.activeSelf, "counter total label returns once allowed");
+
+		// Visibility suppression must NOT depend on the panel fitting wider centers:
+		// suppression is owned by the rule caller, not by a minimum-width expansion.
+		InvokeFitUpgradesPanel(panels, panel, header, counterUsed, counterTotal, counterAllowed: false,
+			centers: new List<Vector3> { new Vector3(0f, 0f, 0f), new Vector3(2.9f, 0f, 0f) });
+		Assert.IsFalse(counterUsed.gameObject.activeSelf, "wider content must not re-show a suppressed counter");
+	}
+
+	[Test]
+	public void RefreshLayout_UpgradeCounter_TracksUpgradeCapAndRefreshesTextOnRestore()
+	{
+		const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+		var shopGo = new GameObject("TestShopManagerForUpgradeCounter");
+		_cleanup.Add(shopGo);
+		var shop = shopGo.AddComponent<ShopManager>();
+		ShopManager.me = shop;
+		var upgradeCap = ScriptableObject.CreateInstance<IntSO>();
+		_cleanup.Add(upgradeCap);
+		shop.upgradeCap = upgradeCap;
+		shop.playerDeckRef = CreateDeck();
+
+		var uxGo = new GameObject("TestShopUXManagerForUpgradeCounter");
+		_cleanup.Add(uxGo);
+		var ux = uxGo.AddComponent<ShopUXManager>();
+		ShopUXManager.Instance = ux;
+		var frame0 = new GameObject("UtilityFrame0");
+		_cleanup.Add(frame0);
+		frame0.transform.position = new Vector3(2f, -0.2f, 0f);
+		var frames = new List<GameObject> { frame0 };
+		typeof(ShopUXManager).GetField("_spawnedUtilitySlots", flags).SetValue(ux, frames);
+
+		var root = new GameObject("TestSectionPanelsForUpgradeCounter");
+		_cleanup.Add(root);
+		var panels = root.AddComponent<ShopSectionPanels>();
+		CreateUpgradesParts(root.transform, panels,
+			out SpriteRenderer panel, out TextMeshPro header, out TextMeshPro counterUsed, out TextMeshPro counterTotal);
+		// ApplySharedStyle touches all three headers on every RefreshLayout.
+		typeof(ShopSectionPanels).GetField("_shopHeader", flags).SetValue(panels, CreateChildLabel(root.transform, "HeaderShop"));
+		typeof(ShopSectionPanels).GetField("_deckHeader", flags).SetValue(panels, CreateChildLabel(root.transform, "HeaderDeck"));
+		typeof(ShopSectionPanels).GetField("_shopPanel", flags).SetValue(panels, CreateChildPanel(root.transform, "PanelShop"));
+		typeof(ShopSectionPanels).GetField("_deckPanel", flags).SetValue(panels, CreateChildPanel(root.transform, "PanelDeck"));
+
+		upgradeCap.value = 1;
+		panels.RefreshLayout();
+		Assert.IsTrue(panel.gameObject.activeSelf, "one-slot Upgrades panel must still render");
+		Assert.IsTrue(header.gameObject.activeSelf, "four-character Upgrades header must render at cap 1");
+		Assert.IsFalse(counterUsed.gameObject.activeSelf, "N/M used label must not overlap the header at cap 1");
+		Assert.IsFalse(counterTotal.gameObject.activeSelf, "N/M total label must not overlap the header at cap 1");
+
+		// Buying the meter card (or baseline growth) raises upgradeCap to 2 and calls
+		// RefreshLayout before RefreshIfActive — RefreshLayout alone must show counters
+		// with fresh text, never stale text from the hidden state.
+		upgradeCap.value = 2;
+		var frame1 = new GameObject("UtilityFrame1");
+		_cleanup.Add(frame1);
+		frame1.transform.position = new Vector3(4.9f, -0.2f, 0f);
+		frames.Add(frame1);
+		panels.RefreshLayout();
+		Assert.IsTrue(counterUsed.gameObject.activeSelf, "counter returns as soon as cap reaches 2 on RefreshLayout");
+		Assert.IsTrue(counterTotal.gameObject.activeSelf, "counter total returns as soon as cap reaches 2");
+		Assert.AreEqual("00/02", counterUsed.text + counterTotal.text, "counter text refreshed on the same RefreshLayout that unhides it");
+
+		upgradeCap.value = 1;
+		panels.RefreshLayout();
+		Assert.IsFalse(counterUsed.gameObject.activeSelf, "dropping back to cap 1 hides the counter again (state not sticky)");
+		Assert.IsFalse(counterTotal.gameObject.activeSelf, "dropping back to cap 1 hides the total label too");
+	}
+
+	private static TextMeshPro CreateChildLabel(Transform root, string name)
+	{
+		var go = new GameObject(name);
+		go.transform.SetParent(root, false);
+		return go.AddComponent<TextMeshPro>();
+	}
+
+	private static SpriteRenderer CreateChildPanel(Transform root, string name)
+	{
+		var go = new GameObject(name);
+		go.transform.SetParent(root, false);
+		return go.AddComponent<SpriteRenderer>();
+	}
+
+	private static void CreateUpgradesParts(Transform root, ShopSectionPanels panels,
+		out SpriteRenderer panel, out TextMeshPro header, out TextMeshPro counterUsed, out TextMeshPro counterTotal)
+	{
+		const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+		panel = CreateChildPanel(root, "PanelUpgrades");
+		header = CreateChildLabel(root, "HeaderUpgrades");
+		counterUsed = CreateChildLabel(root, "UpgradeCounterUsed");
+		counterTotal = CreateChildLabel(root, "UpgradeCounterTotal");
+		typeof(ShopSectionPanels).GetField("_upgradesPanel", flags).SetValue(panels, panel);
+		typeof(ShopSectionPanels).GetField("_upgradesHeader", flags).SetValue(panels, header);
+		typeof(ShopSectionPanels).GetField("_upgradeCounterUsed", flags).SetValue(panels, counterUsed);
+		typeof(ShopSectionPanels).GetField("_upgradeCounterTotal", flags).SetValue(panels, counterTotal);
+	}
+
+	private static void InvokeFitUpgradesPanel(ShopSectionPanels panels, SpriteRenderer panel, TextMeshPro header,
+		TextMeshPro counterUsed, TextMeshPro counterTotal, bool counterAllowed, List<Vector3> centers = null)
+	{
+		MethodInfo fit = typeof(ShopSectionPanels).GetMethod("FitPanel", BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.IsNotNull(fit);
+		// Pre-fix FitPanel has 9 parameters and shows the counter unconditionally; post-fix
+		// appends counterAllowed as the 10th parameter. Handling both lets the red run
+		// execute the production method and fail on the visibility assertion.
+		object[] args = fit.GetParameters().Length >= 10
+			? new object[] { panel, header, counterUsed, counterTotal, centers ?? new List<Vector3> { Vector3.zero }, 1.4f, 2.0f, 2.5f, false, counterAllowed }
+			: new object[] { panel, header, counterUsed, counterTotal, centers ?? new List<Vector3> { Vector3.zero }, 1.4f, 2.0f, 2.5f, false };
+		fit.Invoke(panels, args);
+	}
+
 	private static void CreateShopShelfParts(Transform root, ShopSectionPanels panels, out SpriteRenderer panel, out TextMeshPro header, out PhysButton reroll)
 	{
 		const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -164,10 +316,10 @@ public class ShopSectionPanelsTests
 	{
 		MethodInfo fit = typeof(ShopSectionPanels).GetMethod("FitPanel", BindingFlags.Instance | BindingFlags.NonPublic);
 		Assert.IsNotNull(fit);
-		fit.Invoke(panels, new object[]
-		{
-			panel, header, null, null, new List<Vector3> { Vector3.zero }, 1.4f, 2.0f, 2.5f, true
-		});
+		object[] args = fit.GetParameters().Length >= 10
+			? new object[] { panel, header, null, null, new List<Vector3> { Vector3.zero }, 1.4f, 2.0f, 2.5f, true, true }
+			: new object[] { panel, header, null, null, new List<Vector3> { Vector3.zero }, 1.4f, 2.0f, 2.5f, true };
+		fit.Invoke(panels, args);
 	}
 
 	private GameObject CreateCard(string cardTypeID, bool occupiesDeckSlot = true)

@@ -234,7 +234,12 @@ public class ShopSectionPanels : MonoBehaviour
 		FitPanel(_deckPanel, _deckHeader, _deckCounterUsed, _deckCounterTotal, deckCenters, halfW, aboveH, belowH, reroll: false);
 		List<Vector3> utilityCenters = TargetsOf(ux != null ? ux.SpawnedUtilityCards : null);
 		utilityCenters.AddRange(TargetsOf(ux != null ? ux.SpawnedUtilitySlots : null));
-		FitPanel(_upgradesPanel, _upgradesHeader, _upgradeCounterUsed, _upgradeCounterTotal, utilityCenters, halfW, aboveH, belowH, reroll: false);
+		ShopManager shop = ShopManager.me;
+		int upgradeCap = shop != null && shop.upgradeCap != null ? shop.upgradeCap.value : 0;
+		FitPanel(_upgradesPanel, _upgradesHeader, _upgradeCounterUsed, _upgradeCounterTotal, utilityCenters, halfW, aboveH, belowH, reroll: false, counterAllowed: ShouldShowUpgradeCounter(upgradeCap));
+		// RefreshLayout is also called directly (e.g. SpawnAdditionalUtilitySlots before
+		// RefreshIfActive), so write fresh counter strings on the same pass that unhides them.
+		RefreshCounter();
 	}
 
 	// Build-once style values re-applied on every refit so a Play-mode tuning session moves
@@ -335,6 +340,16 @@ public class ShopSectionPanels : MonoBehaviour
 	public static int CountUsedSlots(DeckSO deck, bool duplicatesShareSlot)
 	{
 		return deck != null ? UtilityFuncManagerScript.CountSlotOccupyingCards(deck, duplicatesShareSlot) : 0;
+	}
+
+	/// <summary>
+	/// Upgrade-slot counter visibility (user ruling 2026-12-27, RC-20261227-upgrade-counter-hidden-at-cap1):
+	/// at 1 slot the single recessed frame already shows empty vs occupied, and N/M crowds the
+	/// four-character header on a 1-column panel. Counter shows once capacity is 2+.
+	/// </summary>
+	public static bool ShouldShowUpgradeCounter(int upgradeCap)
+	{
+		return upgradeCap >= 2;
 	}
 
 	private void OnDestroy()
@@ -443,7 +458,7 @@ public class ShopSectionPanels : MonoBehaviour
 		return result;
 	}
 
-	private void FitPanel(SpriteRenderer panel, TextMeshPro header, TextMeshPro counterUsed, TextMeshPro counterTotal, List<Vector3> centers, float halfW, float aboveH, float belowH, bool reroll)
+	private void FitPanel(SpriteRenderer panel, TextMeshPro header, TextMeshPro counterUsed, TextMeshPro counterTotal, List<Vector3> centers, float halfW, float aboveH, float belowH, bool reroll, bool counterAllowed = true)
 	{
 		Bounds content = ComputeContentBounds(centers, halfW, aboveH, belowH);
 		// VISUAL-FIX(2026-12-16): a shop refit during settle mode re-showed the hidden shelf trio
@@ -455,8 +470,18 @@ public class ShopSectionPanels : MonoBehaviour
 		bool visible = content.size.sqrMagnitude > 0.0001f && (!reroll || _shelfVisible);
 		panel.gameObject.SetActive(visible);
 		header.gameObject.SetActive(visible);
-		if (counterUsed != null) counterUsed.gameObject.SetActive(visible);
-		if (counterTotal != null) counterTotal.gameObject.SetActive(visible);
+		// VISUAL-FIX(2026-12-27): upgrade N/M counter crowded the four-character header at cap 1
+		//   Cause:    FitPanel derived counter visibility from panel content presence alone, so a
+		//             1-column Upgrades panel always showed 00/01 on top of its header text
+		//   Affects:  ShopSectionPanels FitPanel / RefreshLayout (Upgrades counter only; deck
+		//             counter and 2+ slot Upgrades counters unchanged)
+		//   Regress:  Shop entry with upgradeCap = 1: Upgrades panel and header stay visible, N/M
+		//             stays hidden across refits; raising upgradeCap to 2 (meter buy or baseline
+		//             growth) brings back a fresh N/M on that same RefreshLayout pass
+		//   Related:  ShouldShowUpgradeCounter, RC-20261227-upgrade-counter-hidden-at-cap1
+		bool showCounter = visible && counterAllowed;
+		if (counterUsed != null) counterUsed.gameObject.SetActive(showCounter);
+		if (counterTotal != null) counterTotal.gameObject.SetActive(showCounter);
 		if (reroll && _rerollButton != null) _rerollButton.gameObject.SetActive(visible);
 		if (!visible) return;
 

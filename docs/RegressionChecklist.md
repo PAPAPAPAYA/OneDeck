@@ -8,17 +8,17 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 232 |
-| Status `active` | 219 |
+| Entries total | 233 |
+| Status `active` | 220 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 160 |
-| Active Play `pass` | 59 |
+| Active Play `pass` | 60 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
 | Open (pending/fail) VerifyMode `manual` | 160 |
-| Active entries linked to a plan (`> Plan:`) | 55 |
+| Active entries linked to a plan (`> Plan:`) | 56 |
 | Active entries unlinked (`Plan: none`) | 164 |
 
 ## Open Play Items (pending or fail)
@@ -216,7 +216,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (187)
+### visual (188)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -224,6 +224,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20261227-settle-pack-panel-header-parity](regression/RC-20261227-settle-pack-panel-header-parity.md) | none | Settle pack panel matches Deck/Upgrades panel FitPanel height and header/counter style; ShopHudPage LeaveShop and Options keep authored labels | none | `pass` | `pass` | `manual` | `T1` | 2026-12-28 | 2026-12-27 |
 | [RC-20261227-settle-reveal-confirm-button](regression/RC-20261227-settle-reveal-confirm-button.md) | none | Settle reveal forwards via bottom white rounded confirm button and full shop dims except spread, confirm and pause button | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
 | [RC-20261227-settle-xp-bar-hold-full-segment](regression/RC-20261227-settle-xp-bar-hold-full-segment.md) | none | Settle entry XP bar fills to 100%, holds full for holdSec after header m ticks, then resets to 0 and rises the next segment; full fill covers track end-to-end and 0% draws no stub | [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
+| [RC-20261227-upgrade-counter-hidden-at-cap1](regression/RC-20261227-upgrade-counter-hidden-at-cap1.md) | none | Upgrade panel N/M counter hidden at capacity 1 (single slot shows via its frame alone; N/M returns at 2+) | [plan-upgrade-slot-cap-2026-09-30.md](../plans/plan-upgrade-slot-cap-2026-09-30.md) | `pass` | `pass` | `manual` | `T1` | 2026-12-28 | 2026-12-27 |
 | [RC-20261222-row208](regression/RC-20261222-row208.md) | 208 | Visual fix (2026-12-22, user report: the HP boundary overshoot was hard to see): the settle was one DOTween OutBack at 0.25 s / amplitude 1. Its peak was only 3.7% of the travel... | none | `pass` | `pending` | `manual` | `T1` | 2026-12-27 | 2026-12-22 |
 | [RC-20261221-row206](regression/RC-20261221-row206.md) | 206 | Feature (2026-12-21, plan-shop-shelf-empty-slot-frames-2026-12-21; supersedes the 2026-09-22 "empty shelf hides the trio" ruling and the rows 91/92 purchase-reflow assertions):... | [plan-shop-shelf-empty-slot-frames-2026-12-21.md](../plans/plan-shop-shelf-empty-slot-frames-2026-12-21.md) | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-12-21 |
 | [RC-20261220-row204](regression/RC-20261220-row204.md) | 204 | Visual fix (2026-12-20, user report): the pause-menu 放弃本局 button had no hover lighten or lift. Cause: PauseMenu.Update re-ran SyncAbandonAvailability every frame; while a run wa... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-20 | 2026-12-20 |

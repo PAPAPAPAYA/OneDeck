@@ -303,9 +303,10 @@ public class ShopShelfSlotFramesTests : HeadlessCombatTestFixture
 	{
 		MethodInfo fit = typeof(ShopSectionPanels).GetMethod("FitPanel", Hidden);
 		Assert.IsNotNull(fit);
-		fit.Invoke(panels, new object[]
-		{
-			panel, header, null, null, new List<Vector3> { Vector3.zero, new Vector3(2.9f, 2.2f, 0f) }, 1.4f, 2.0f, 2.5f, true
-		});
+		// MethodInfo.Invoke does not fill optional parameters: pass counterAllowed when present.
+		object[] args = fit.GetParameters().Length >= 10
+			? new object[] { panel, header, null, null, new List<Vector3> { Vector3.zero, new Vector3(2.9f, 2.2f, 0f) }, 1.4f, 2.0f, 2.5f, true, true }
+			: new object[] { panel, header, null, null, new List<Vector3> { Vector3.zero, new Vector3(2.9f, 2.2f, 0f) }, 1.4f, 2.0f, 2.5f, true };
+		fit.Invoke(panels, args);
 	}
 }

@@ -3,6 +3,7 @@
 > Status: implemented
 > Evidence: 136e88e5 (upgrade slot cap, maxUpgradeSlots and IncreaseUpgradeCap meter card)
 > Note: SYSTEM_INCREASE_UPGRADE_CAP intentionally has no Notion/server catalog row (flag for consistency tool); shop weight/rarity tuning open.
+> Regression: 1/1 closed
 
 原状态: implemented 2026-09-30.
 
@@ -13,8 +14,10 @@ applies to them:
 - Independent cap: owning upgrade cards never touches the 16-slot deck (occupiesDeckSlot stays
 	false); a separate dynamic cap limits how many upgrade copies can be owned.
 - Each copy counts 1 (no cardTypeID dedup).
-- At cap: buy silently blocked (same as the deck-full gate); the only visible feedback is the
-	N/M counter on the Upgrades panel header. No shelf stop-offering, no button graying.
+- At cap: buy silently blocked (same as the deck-full gate); feedback is the full
+	upgrade slots themselves (owned cards filling their recessed frames), plus the N/M
+	counter on the Upgrades panel header when capacity is 2+. No shelf stop-offering, no
+	button graying.
 - Cap value mirrors the deck-size system: base + per-session baseline growth + a
 	repeat-purchasable meter card, clamped to a static ceiling. Numbers mirror the deck side.
 - Copy/text authored by the agent.
@@ -50,6 +53,12 @@ applies to them:
 	meter card at its ceiling and classifies it utility-board-only.
 - Upgrades panel counter: `M = shop.upgradeCap.value` (dynamic, grows live on meter buy);
 	reuses `FormatCounterUsed/Total`; refresh rides the existing `RefreshIfActive` paths.
+	Visibility (user ruling 2026-12-27): hidden while `upgradeCap <= 1` — with a single slot the
+	single recessed frame already shows empty vs occupied, and the counter overlaps the
+	four-character header on the compact 1-column panel; shown at `upgradeCap >= 2`. Supersedes
+	the 2026-09-30 "only visible feedback is the N/M counter" ruling above, which predated the
+	2026-12-06 persistent recessed frames. Counter text also refreshes inside `RefreshLayout`
+	so unhiding on a meter buy is immediate.
 
 ## Assets
 
