@@ -10,7 +10,7 @@ using UnityEngine;
 
 /// <summary>
 /// The slot-growth rule: deck slots and upgrade slots are isomorphic and BOTH read
-/// min(base + obtained slot-grant count + per-battle growth + meter purchases,
+/// min(base + obtained slot-grant count + per-step growth + meter purchases,
 /// base ceiling + obtained ceiling count). Slot grants and ceilings read obtained fixedUnlocks,
 /// never ConcludedRuns alone; the live shop reads them on each shop entry. Pure-helper cases,
 /// shop-entry flow on the phase-flow rig, the no-phase negative path, and production pins.
@@ -115,14 +115,14 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 			Assert.AreEqual(Shop.maxUpgradeSlots.valueOg + ceiling, Shop.maxUpgradeSlots.value, label + "the live upgrade ceiling rises with obtained tiles");
 		}
 
-		// Per-battle growth stays in the engine: with fixedUnlocks empty (grant 0), everything above
-		// the base is the one-session-per-step growth itself even at G3.
+		// Deck growth stays per-battle and upgrade growth every two sessions: with fixedUnlocks empty
+		// (grant 0), everything above the base comes from session-count growth alone even at G3.
 		MetaProgressStore.Current.fixedUnlocks.Clear();
 		ConcludedRuns.value = 3;
 		SessionNum.value = 4;
 		EnterShop0();
 		Assert.AreEqual(DeckSize.valueOg + 4, DeckSize.value, "no obtained grant tiles; four sessions add +4");
-		Assert.AreEqual(Shop.upgradeCap.valueOg + 4, Shop.upgradeCap.value, "the upgrade axis grows per battle the same way");
+		Assert.AreEqual(Shop.upgradeCap.valueOg + 2, Shop.upgradeCap.value, "upgrade axis grows +1 per two sessions (four sessions add +2)");
 	}
 
 	[Test]
@@ -233,7 +233,7 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 		EnterShop0();
 
 		Assert.AreEqual(DeckSize.valueOg + 2, DeckSize.value, "legacy formula: base + per-session growth, no grant");
-		Assert.AreEqual(Shop.upgradeCap.valueOg + 2, Shop.upgradeCap.value, "legacy formula on the upgrade axis too");
+		Assert.AreEqual(Shop.upgradeCap.valueOg + 1, Shop.upgradeCap.value, "legacy formula on the upgrade axis: two sessions add +1");
 		Assert.AreEqual(Shop.maxDeckSize.valueOg, Shop.maxDeckSize.value, "the deck ceiling is never written");
 		Assert.AreEqual(Shop.maxUpgradeSlots.valueOg, Shop.maxUpgradeSlots.value, "the upgrade ceiling is never written");
 	}
@@ -243,12 +243,12 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 	{
 		Assert.AreEqual(2, LoadOg("Assets/SORefs/ShopRefs/DeckSize/PlayerDeckSizeRef.asset"),
 			"PlayerDeckSizeRef: granted slots start at 2");
-		Assert.AreEqual(2, LoadOg("Assets/SORefs/ShopRefs/UpgradeSize/PlayerUpgradeCapRef.asset"),
-			"PlayerUpgradeCapRef: granted upgrade slots start at 2");
+		Assert.AreEqual(1, LoadOg("Assets/SORefs/ShopRefs/UpgradeSize/PlayerUpgradeCapRef.asset"),
+			"PlayerUpgradeCapRef: granted upgrade slots start at 1");
 		Assert.AreEqual(10, LoadOg("Assets/SORefs/ShopRefs/DeckSize/MaxDeckSizeRef.asset"),
 			"MaxDeckSizeRef: the ceiling base is 10");
-		Assert.AreEqual(10, LoadOg("Assets/SORefs/ShopRefs/UpgradeSize/MaxUpgradeSlotsRef.asset"),
-			"MaxUpgradeSlotsRef: the ceiling base is 10");
+		Assert.AreEqual(6, LoadOg("Assets/SORefs/ShopRefs/UpgradeSize/MaxUpgradeSlotsRef.asset"),
+			"MaxUpgradeSlotsRef: the ceiling base is 6");
 	}
 
 	/// <summary>The granted base and the starter deck move together: a default deck larger than a
@@ -311,8 +311,8 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 			"the scene keeps sessionsPerDeckSizeStep 1");
 		Assert.IsTrue(Regex.IsMatch(shopBlock, @"^  upgradeCapGrowthPerStep: 1\r?$", RegexOptions.Multiline),
 			"the scene keeps upgradeCapGrowthPerStep 1");
-		Assert.IsTrue(Regex.IsMatch(shopBlock, @"^  sessionsPerUpgradeCapStep: 1\r?$", RegexOptions.Multiline),
-			"the scene keeps sessionsPerUpgradeCapStep 1");
+		Assert.IsTrue(Regex.IsMatch(shopBlock, @"^  sessionsPerUpgradeCapStep: 2\r?$", RegexOptions.Multiline),
+			"the scene keeps sessionsPerUpgradeCapStep 2");
 
 		string phaseBlock = ReadGameSceneComponentBlock("Assets/Scripts/Managers/PhaseManager.cs");
 		Assert.IsTrue(Regex.IsMatch(phaseBlock, @"^  runTierStartGames: 0400000008000000\r?$", RegexOptions.Multiline),

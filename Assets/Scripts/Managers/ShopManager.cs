@@ -106,7 +106,7 @@ public class ShopManager : MonoBehaviour
 	[Tooltip("Run-persistent deck slot purchase counter (meter price + deckSize formula). Reset at run start.")]
 	public IntSO deckSlotPurchasesRef;
 	[Header("Upgrade-Slot Cap (plan-upgrade-slot-cap-2026-09-30)")]
-	[Tooltip("Dynamic upgrade-slot cap (utility passive limit): base + per-session growth + meter purchases, clamped to maxUpgradeSlots. Mirrors deckSize.")]
+	[Tooltip("Dynamic upgrade-slot cap (utility passive limit): base + growth per step + meter purchases, clamped to maxUpgradeSlots.")]
 	public IntSO upgradeCap;
 	[Tooltip("Static upgrade-slot ceiling. Mirrors maxDeckSize.")]
 	public IntSO maxUpgradeSlots;
@@ -114,7 +114,7 @@ public class ShopManager : MonoBehaviour
 	public int upgradeCapGrowthPerStep = 1;
 	[Min(1)]
 	[Tooltip("Sessions per upgrade-cap growth step.")]
-	public int sessionsPerUpgradeCapStep = 1;
+	public int sessionsPerUpgradeCapStep = 2;
 	[Tooltip("Price of the first upgrade-slot purchase of a run; each prior purchase adds upgradeSlotPriceStep.")]
 	public int upgradeSlotBasePrice = 4;
 	[Tooltip("Price increase per already-made upgrade-slot purchase this run.")]

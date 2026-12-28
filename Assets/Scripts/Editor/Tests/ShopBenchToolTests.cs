@@ -64,11 +64,11 @@ public class ShopBenchToolTests
 		Assert.AreEqual(0, bonus.rarityWeightMults.Count);
 		Assert.AreEqual(0, bonus.ownedUtilityTypeIds.Count);
 
-		// Scene defaults: payCheck 12 + 2/session, hpMax 25 + 2/session, deck 2 + 1/session, upgrade cap 2 + 1/session.
+		// Scene defaults: payCheck 12 + 2/session, hpMax 25 + 2/session, deck 2 + 1/session, upgrade cap 1 + 1/2 sessions.
 		Assert.AreEqual(14, state.Numbers.Payday);
 		Assert.AreEqual(27, state.Numbers.HpMax);
 		Assert.AreEqual(3, state.Numbers.DeckSize);
-		Assert.AreEqual(3, state.Numbers.UpgradeCap);
+		Assert.AreEqual(1, state.Numbers.UpgradeCap);
 		Assert.AreEqual(4, state.Numbers.DeckSlotPrice);
 		Assert.AreEqual(4, state.Numbers.UpgradeSlotPrice);
 		Assert.AreEqual(2, state.Numbers.RerollPrice);

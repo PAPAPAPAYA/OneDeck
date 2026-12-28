@@ -34,11 +34,11 @@ public sealed class ShopBenchUtilityInputs
 	public int DeckSizeCeiling = 10;
 	public int DeckSlotBasePrice = 4;
 	public int DeckSlotPriceStep = 4;
-	public int UpgradeCapOg = 2;
+	public int UpgradeCapOg = 1;
 	public int UpgradeCapGrowthPerStep = 1;
-	public int SessionsPerUpgradeCapStep = 1;
+	public int SessionsPerUpgradeCapStep = 2;
 	public int UpgradeSlotPurchases = 0;
-	public int UpgradeCapCeiling = 10;
+	public int UpgradeCapCeiling = 6;
 	public int UpgradeSlotBasePrice = 4;
 	public int UpgradeSlotPriceStep = 2;
 	public int RerollBasePrice = 2;

@@ -981,7 +981,7 @@ MonoBehaviour:
   upgradeCap: {fileID: 11400000, guid: 84f777c56e3727341926a925abf7a6a2, type: 2}
   maxUpgradeSlots: {fileID: 11400000, guid: be34bc7230b8e9c4ebe50f5ae32de6e8, type: 2}
   upgradeCapGrowthPerStep: 1
-  sessionsPerUpgradeCapStep: 1
+  sessionsPerUpgradeCapStep: 2
   upgradeSlotBasePrice: 4
   upgradeSlotPriceStep: 2
   upgradeSlotPurchasesRef: {fileID: 11400000, guid: d3ad47751e37abe479ef3f945e78b2fc, type: 2}
