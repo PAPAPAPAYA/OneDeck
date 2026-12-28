@@ -1,0 +1,12 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+
+[*.cs]
+indent_style = tab
+indent_size = 4
+
+[*.{md,py,ps1}]
+indent_style = tab

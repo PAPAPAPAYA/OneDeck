@@ -1,0 +1,12 @@
+# Line-ending policy for non-Unity text files (Windows Unity workflow uses CRLF).
+# Unity YAML files (*.asset, *.unity, *.prefab, *.meta) and binary assets intentionally keep defaults.
+*.cs    text eol=crlf
+*.md    text eol=crlf
+*.py    text eol=crlf
+*.js    text eol=crlf
+*.ts    text eol=crlf
+*.ps1   text eol=crlf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.json  text eol=crlf
+*.sh    text eol=lf

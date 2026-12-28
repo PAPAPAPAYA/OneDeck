@@ -11,7 +11,7 @@ Unity roguelike card game. Both decks are merged, shuffled, and cards are reveal
 | **Command Separator** | PowerShell uses `;` instead of `&&` |
 | **Comments & Docs** | English only; why-only rule: docs/CommentPolicy.md |
 | **Encoding** | UTF-8 only |
-| **AGENTS.md Size** | Hard 32,768 bytes; run `wc -c AGENTS.md` after edits; keep ≥ 1 KB headroom |
+| **AGENTS.md Size** | Hard 32,768 bytes; check byte length after edits; keep ≥ 4 KB headroom |
 
 ## Agent Behavior
 - **Code Changes**: Do not execute code modifications except adding logs, unless the user explicitly says "修改代码". Otherwise, provide plans and solutions only.
@@ -22,14 +22,27 @@ Unity roguelike card game. Both decks are merged, shuffled, and cards are reveal
 - **SaveScene is pre-approved** (user ruling 2026-09-19): `EditorSceneManager.SaveScene` / `SaveOpenScenes` need no asking — the only editor state-write with blanket permission (other rules still apply). Call `SaveOpenScenes()` right before `run_tests` so the scene-modified modal never blocks it.
 - **Commit straight to `main`**: no feature branches/PRs (user ruling 2026-09-19). Full policy: `docs/CommitPolicy.md` — follow before any `git add`/`commit`/`push`.
 - **Auto-commit + push own changes after verification (default, 2026-12-27)**: once user-authorized changes pass fresh compile + targeted tests, commit and push `main` without re-asking. Stage ONLY this task's files/hunks (never `git add -A`/`-a`; never sweep `PlayerDeckRef.asset`, `ServerConfig` `enabled` flips, `GameScene.unity` drift, or others' WIP). Root/lead only runs git mutations (subagents read-only git). Ask first if Play eye-check pending or verification red. Never `stash`/`reset --hard`/`checkout --` or `--autostash`/`--force` push on dirty tree. Partial staging vs `--only`: `docs/CommitPolicy.md`.
-- **Document Format**: If any non Unity-generated file is found to violate the CRLF + Tab leading-indent standard, convert it to the compliant format before editing.
-- **Editing AGENTS.md**: When adding content, condense wording or move detail into `plans/`/`docs/` files and reference them. Never finish an edit over the 32 KB limit — the size check is part of the edit.
+- **Document Format (revised 2026-12-28)**: Non-Unity text files use UTF-8 (no BOM), CRLF, and Tab leading indent for new code blocks (`.editorconfig` + `.gitattributes` enforce defaults; `.sh` stays LF). Edit incrementally with `edit`/`apply_patch` — **never** rewrite whole files via Python/PowerShell line-ending or indent conversion on untouched code (causes whole-file diff churn and bypasses the claim guard). Normalize a legacy LF file only in a dedicated formatting-only commit.
+- **Editing AGENTS.md**: Condense or move detail into `plans/`/`docs/` and reference it. Never finish an edit over the 32 KB limit — size check is part of the edit.
+- **Plan vs execution — `start_work_session` (user ruling 2026-12-28)**: After the user approves a non-trivial plan (multi-file edits, Unity compile/tests, feature implementation), separate planning from execution: call `start_work_session` with a self-contained construction brief so a fresh session runs the implementation. Return a short handoff summary (new `session_id` + brief summary) to the user instead of executing the whole plan inside the planning chat. Do **not** use `start_work_session` for simple Q&A, read-only status checks, or tiny one-line edits. **Release any `claim_acquire` file/editor claims before calling `start_work_session`** so the new session never blocks on your claims; execution sessions acquire their own claims (do not pre-claim in the planning session unless needed for doc edits).
+- **Construction brief template (施工卡)** — required structure inside `brief` (≥ 200 chars, self-contained; the new session sees NONE of the planning chat):
+	1. **Goal** — concrete outcome and scope boundary (1–3 sentences).
+	2. **Scope** — exact files to create/modify and read-only reference files (`docs/`, `plans/` paths for long context instead of pasting chat history).
+	3. **Constraints & Non-goals** — AGENTS.md rules that matter, explicit do-not-touch list, git/commit rules (explicit paths only, never sweep others' WIP).
+	4. **Acceptance criteria** — observable pass/fail conditions.
+	5. **Verification & handoff** — compile via `refresh_unity` + DLL mtime check, targeted `run_tests` filter (call `SaveOpenScenes()` first), explicit Play eye-check items if user eye-check is needed (do NOT auto-commit before eye-check if pending; ask in the execution session), and final report format (files changed + verification result + commit hash).
+- **Status queries are read-only**: When the user asks "现在状态如何 / 进度 / 卡在哪 / 汇报一下", only read and report status. Do not edit files, acquire write claims, or start new work in that turn unless explicitly asked.
+- **Token-saving tool habits**:
+	- Prefer `edit`/`apply_patch` over Python/PowerShell for file edits (preserves CRLF/Tab, passes the claim guard).
+	- Use `grep`/`glob` tools instead of PowerShell `Select-String -Recurse` / `Get-ChildItem -Recurse`; `glob` pattern `Assets/**/FileName.cs` (never bare `**/FileName.cs`).
+	- `grep` exit code 1 = "no matches", not an error — do not retry the identical query.
+	- `claim_acquire` `task` must be ≤ 120 chars; claim exact files (or narrow dirs), and `claim_release` promptly when done.
+	- Do not switch `model` or `reasoning_effort` mid-session (breaks the prompt cache). Do not dispatch same-model subagents when inline work is equally cheap.
 
 ## Parallel Session Coordination (claim broker)
-- DSH Desktop: before editing files or using Unity Editor tools, call `claim_acquire` (tools from the `onedeck-dsh-claim-broker` bundle in `tools/dsh-claim-broker/`) to claim the full task scope; use `claim_list` to inspect. A directory covers its subtree; `editor` labels claim the single global Unity Editor slot. Do not hand-write `.agent_registry/*.md` while these tools are available.
-- Conflict: queue with `wait: {mode:"block", timeoutSeconds:...}` (120 default, 600 max) or, for a root session only, `park` (returns `QUEUED`; end the turn, then the broker followup asks you to call `claim_accept`). `HOLDING_CLAIM` → `claim_release`, then acquire the combined scope with `wait`. Never poll, bypass, or write through pwsh/run_code to avoid a claim conflict. After `GRANTED`, re-read files; call `claim_release` on completion or abort.
-- The guard covers DSH write/edit/apply_patch and configured Unity Editor MCP tools; it is cooperative (not pwsh, run_code, cua_run_code, external editors, or other Hosts). Legacy `.md` claims appear as read-only `legacyClaims` and are not enforced; report overlap to the user. Without the claim-broker tools, fall back to the legacy markdown protocol.
-- Spec: `docs/AgentRegistry.md`; broker guide: `docs/ClaimBroker.md`.
+- Before editing files or using Unity Editor tools, `claim_acquire` (`onedeck-dsh-claim-broker`, `tools/dsh-claim-broker/`) for full task scope (`editor` labels claim Unity Editor slot; dir covers subtree). Never hand-write `.agent_registry/*.md`.
+- Conflict: `wait: {mode:"block", timeoutSeconds:...}` (max 600) or root-only `park` (end turn; on followup call `claim_accept`). `HOLDING_CLAIM` → `claim_release` then re-acquire combined scope. Never bypass via pwsh/run_code. After `GRANTED` re-read files; `claim_release` on completion/abort.
+- Guard covers DSH write/edit/apply_patch + configured Unity MCP tools (cooperative: not pwsh/run_code). Spec: `docs/AgentRegistry.md`, `docs/ClaimBroker.md`.
 
 ## Core Loop
 
@@ -40,11 +53,11 @@ Unity roguelike card game. Both decks are merged, shuffled, and cards are reveal
 ```
 Assets/
 ├── Scripts/
-│   ├── Managers/       # CombatManager, ShopManager, PhaseManager, CombatFuncs, EffectChainManager, GameEventStorage, ValueTrackerManager, EnumStorage, AnimationStateTracker, AttackAnimationManager, CardFactory, CardIDRetriever, CombatInfoDisplayer, CombatStartCardGiver, DeckTester, EffectRecorder, RecorderAnimationPlayer, GameEventListener, ICombatVisuals + Null*, ShopStatsManager, StartingCardManager, UtilityFuncManagerScript, WriteRead/ (CardWinRateTracker, CombatPerCardStatsTracker, DeckSaver, EnemyDeckRecorder)
+│   ├── Managers/       # Combat/Shop/Phase managers, effects chain, recorder/RAP, RNG, write-read stats (see Key Files)
 │   ├── Effects/        # EffectScript, HPAlterEffect, ShieldAlterEffect, StageEffect, BuryEffect, ExileEffect, CurseEffect, AddTempCard, CardManipulationEffect, ChangeCardTarget, ChangeHpAlterAmountEffect, PrintEffect, TransferStatusEffectEffect, StartCardShuffleEffect, shop/DeckSizeIncreaseEffect, StatusEffect/
 │   ├── Card/           # CardScript, CostNEffectContainer
 │   ├── SOScripts/      # GameEvent, PlayerStatusSO, StatusEffectSO, DeckSO, BoolSO, CostCheckResult, GamePhaseSO, IntSO, ShopRarityWeightSO, StringSO
-│   └── UXPrototype/    # CombatUXManager, ShopUXManager, CardPhysObjScript, CombatCardView, ShopCardView, HpStripPresenter, HPNumericDisplayHorizontal, HPNumericCounter, ResultStatsPanel, DamageFloaterPresenter, DamageFloaterTimeline
+│   └── UXPrototype/    # CombatUXManager, ShopUXManager, CardPhysObjScript, views, HP strip/numeric, result/floater presenters, layout math
 ├── Prefabs/Cards/      # 3.0 no cost (current), System/, StatusEffectResolvers/
 └── docs/
 server/onedeck-api/     # Async-PvP backend (Express + better-sqlite3, single file). Runs on ECS, not Unity. See its README.md
@@ -100,10 +113,7 @@ Clean-as-You-Code rule: edits inside the three god files stay bug-fix sized; fea
 - **Delay** moves a card toward `index 0` by 1 slot (later reveal).
 
 ### Physical Deck Layout (Cascade / Arc Loop / Float Stack)
-- Selector: `deckLayoutMode` {Linear, Cascade, ArcLoop, FloatStack} (single source). Positions via `DeckPositionCalculator.CalculatePositionAtIndex(...)`; scale via `GetDeckScaleAtIndex`. Goldens: `DeckCascadeLayoutTests` / `DeckArcLoopLayoutTests` / `DeckFloatStackLayoutTests` (EditMode).
-- Cascade math ported 1:1 from `docs/demo/CardArrangementDemo.html` (`DeckCascadeLayout`, pure static, cached); `revealCardCountsAsDeckFront` (default `true`) keeps the reveal-zone card on the layout front slot.
-- Peel deck focus: `_focusSegmentCount` drives the layout seams via `GetLayoutDeckCount()`; `deckFocusTargetPos` deprecated. Dynamic arc midpoint (`useDynamicArcMidpoint`, default on) replaces `showPos`. Float Stack big shadow is follow-driven (`BigShadowFollower`, enable/disable only).
-- Full mode details (Arc Loop / Float Stack / shadow follow / coverage normalization): `docs/DeckLayouts.md`.
+Selector `deckLayoutMode` {Linear, Cascade, ArcLoop, FloatStack}; positions via `DeckPositionCalculator.CalculatePositionAtIndex(...)`, scale via `GetDeckScaleAtIndex`. Goldens: `DeckCascadeLayoutTests` / `DeckArcLoopLayoutTests` / `DeckFloatStackLayoutTests` (EditMode). All mode rules (Cascade curve, peel focus, dynamic arc midpoint, ArcLoop, FloatStack `BigShadowFollower` enable/disable-only, shadow follow, coverage): `docs/DeckLayouts.md`.
 
 ### Controls
 - First click: Reveal next card.
@@ -165,10 +175,9 @@ enum Tag { None, Linger, ManaX, DeathRattle }
 ```
 
 #### Tag Display Name & Tooltip
-- `TagTooltipDatabaseSO` (`Assets/Resources/TagTooltipDatabase.asset`, lazy singleton `Me`) maps each tag to a `displayName` StringSO (`Assets/SORefs/Strings/TagNames/`) and a tooltip `description` StringSO (`Assets/SORefs/Strings/TagTooltips/`). All StringSO assets must have `reset = false`.
-- **Single source of truth**: every user-visible tag text resolves through `TagTooltipDatabaseSO.GetTagDisplayName(tag)` (falls back to the enum name when unconfigured) — in-card tag print, hover tooltip title (`CardTagTooltip`), and cardDesc `<tag:EnumName>` placeholders. To rename a tag, edit only the `TagName_*.asset` value.
-- **cardDesc tag-reference v2**: `<tag:X>` renders display names via `ComputeDynamicCardDesc`; tag refs = `tag为[<tag:X>]的…卡`; `[ ]` reserved for tag phrases, card refs bare (信徒/诅咒 = tokens); 【】 deprecated 2026-09-04 — font lacks glyphs (search prefabs for `u3010` escapes). Docs: `docs/CardDesc_TagReference_Convention_v2.md`.
-- Hover tooltip: `CardTagTooltip` from `CardPhysObjScript` hover; `CombatUXManager.hoverPopUpDelay` (default 0.1s) gates `PopUpCard` (0 = next frame). Blocks: card type (`CardTypeTooltipDatabaseSO`: Creature=实体/可攻击, None=现象/不可攻击; Token/Start Card none), each visible tag, then card references (`CardTooltipDatabaseSO`: a cardDesc that bare-names a DB card appends its name + cardDesc).
+- `TagTooltipDatabaseSO` (`Assets/Resources/TagTooltipDatabase.asset`, `Me`) maps tags to `displayName`/`description` StringSOs (`Assets/SORefs/Strings/TagNames/` & `TagTooltips/`, `reset = false`). Single source: `GetTagDisplayName(tag)` for in-card print, tooltip title, and `<tag:EnumName>` — rename only `TagName_*.asset`.
+- **cardDesc tag-ref v2**: `<tag:X>` via `ComputeDynamicCardDesc`; tag refs `tag为[<tag:X>]的…卡`; `[ ]` for tag phrases only, card refs bare; no `【】` (missing glyph). Docs: `docs/CardDesc_TagReference_Convention_v2.md`.
+- Hover tooltip (`CardTagTooltip`, `CombatUXManager.hoverPopUpDelay` default 0.1s gates `PopUpCard`): blocks = card type (`CardTypeTooltipDatabaseSO`; Token/Start none) + each tag + bare-named DB card refs (`CardTooltipDatabaseSO`).
 
 ## Events
 
@@ -194,25 +203,17 @@ Store `CombatPerCardStatsTracker.Me` (session-scoped, rows keyed `(cardTypeID, c
 
 ## Shop Systems
 
-- **Duplicate slot rule**: `ShopManager.duplicateCopiesShareSlotRef` (BoolSO, default OFF) — same-`cardTypeID` copies share 1 deck slot, stacked; only the stack base shows price. Empty slots are persistent background objects, never consumed by buy/sell.
-- **Utility passives & board pipeline**: `CardScript.utilityKind` + `IsUtilityPassive`; bonuses recomputed from the deck by `UtilityShopBonus` (no accumulating listeners); board generation in `ShopBoardPipeline.GenerateBoard` (pure static, injected Random); deck-slot meter via `DeckSizeIncreaseEffect` (`maxDeckSize` = asset base 10 + 1 per reached `PhaseManager.slotCeilingGames` rung G4/G6/G10/G20, rewritten each shop entry). Slot caps: deck base 2 (+1/battle), upgrade base 1 (+1/2 battles), both + meta slot grants; settle grades run. Utility passives are slot-free (`occupiesDeckSlot` = false) but physical (`physicalDeckCard`, ex-`takeUpSpace`: displayed/sellable/combat-instantiated). Shop phase always full HP.
-- **Upgrade-slot cap (2026-09-30)**: utility-passive limit mirroring the deck-size meter system — dynamic `upgradeCap` + `maxUpgradeSlots` ceiling + repeat-buyable self-exiling meter card `IncreaseUpgradeCap` (添龛); each copy counts 1 (`CountUpgradeCards`); BuyFunc gate + Upgrades N/M counter (hidden at cap 1). Plan: `plans/plan-upgrade-slot-cap-2026-09-30.md`.
-- **World-only interaction (2026-09-18)**: all interactive shop chrome is world-space `PhysButton`; the top bar is the authored `ShopHudPage.prefab` loaded by the `ShopChrome` loader (v5 bullet below). No uGUI input in the shop — one physics pipeline, gated by `ShopInputGate` (referenced by button presses AND card-body enlarge/restore clicks). Layout contract: shelf stays below the chrome band (`ShopChrome.CheckShelfClearance` warns). Plan: `plans/plan-world-entity-shop-chrome-2026-09-18.md`.
-- **Shop page panels (2026-09-18)**: runtime-built `ShopSectionPanels` draws the translucent Shop/Deck/Upgrades panels + headers + `03/05` deck counter; the reroll button lives in the Shop panel header (NOT the chrome). Owned utility passives render in the Upgrades row (`_spawnedUtilityCards`, grid base = first slot after the deck band). Plan: `plans/plan-shop-panels-port-2026-09-18.md`.
-- **Shop top bar v5 = authored prefab**: `Assets/Prefabs/ShopHud/ShopHudPage.prefab` (7 chips + 2 buttons; root band contract 2.6/0.5/2 + `ShopHudBinder`; children `Tpl_Chip`/`Tpl_WorldButton`; `PaletteTint`, `HudTextBinding{key,format}` text incl. TMP `<size>`, `HudActionBinding`) — prefab-stage editing. `ShopChrome` loader (`Bootstrap(GameObject)`, frozen API): instantiate → capture `BandBottomWorldY` once from root transform. HP name-plate mirror: `Tpl_HpNamePlate` rendered by `HPNumericDisplayHorizontal` (`CombatIconPresenter` deleted); canvas shop anchors invert page children's world positions (`ShopTopBarLayout`). `ShopWorldWidgets` + `chromeSprite/chromeFont` remain for `ShopSectionPanels`. Open (cosmetic): Shop panel header inside chrome band. Plans: `plans/plan-shop-hud-prefab-widgets-2026-09-23.md`, `plans/plan-shop-mirror-prefab-2026-09-24.md`, `plans/plan-hp-name-plate-2026-10-07.md` (supersede 09-19/09-21/09-23 topbar plans).
-- **Phase transition world-camera**: combat page one screen ABOVE shop page. `PhaseTransitionDriver` (runtime-built) wraps `PhaseManager` enter/exit: rig `DOMoveY`, avatar/HP pill glide, deck arc-fly + apex flip-down, enemy HUD slides down on landing; avatar+HP stay VISIBLE in Result. Trigger = 离开商店 `PhysButton`. Bypass (legacy hard cut): config off / batch / `overrideCombatSeed` / NullVisuals. Tuning: `PhaseTransitionConfigSO` (Resources). Docs: `docs/PhaseTransition.md`; plan: `plans/plan-phase-transition-world-camera-2026-09-21.md`.
-- Details: `docs/ShopSystems.md`; plans `plans/plan-duplicate-cards-share-deck-slot-2026-07-31.md`, `plans/plan-utility-passive-shop-pipeline-2026-08-31.md`.
+Full rules, plan links, and invariants: `docs/ShopSystems.md`. Key facts:
+- **Duplicate slot**: `ShopManager.duplicateCopiesShareSlotRef` (default OFF) — same-`cardTypeID` copies share 1 slot/stack; empty slots are persistent background objects, never consumed by buy/sell.
+- **Utility passives**: `CardScript.utilityKind` + `IsUtilityPassive`, slot-free (`occupiesDeckSlot` false) but physical (`physicalDeckCard`); bonuses recomputed from deck by `UtilityShopBonus` (no accumulating listeners); board gen `ShopBoardPipeline.GenerateBoard` (pure static). Shop phase always full HP.
+- **Slot caps**: deck base 2 (+1/battle), upgrade base 1 (+1/2 battles) + meta grants; meter cards `DeckSizeIncreaseEffect` (`maxDeckSize` = base 10 + `slotCeilingGames` rungs G4/G6/G10/G20) and `IncreaseUpgradeCap` (`upgradeCap` vs `maxUpgradeSlots`, `CountUpgradeCards`).
+- **World-only chrome & HUD**: all interactive shop chrome is world-space `PhysButton` gated by `ShopInputGate` (no uGUI input). Top bar = authored `Assets/Prefabs/ShopHud/ShopHudPage.prefab` loaded via `ShopChrome.Bootstrap` (`BandBottomWorldY` captured once). HP mirror `Tpl_HpNamePlate` via `HPNumericDisplayHorizontal` (`CombatIconPresenter` deleted). Reroll button is in `ShopSectionPanels` Shop panel header, NOT chrome. Shelf below chrome (`ShopChrome.CheckShelfClearance`).
+- **Phase transition**: `PhaseTransitionDriver` world-camera wrap around `PhaseManager` (combat one screen above shop; avatar+HP visible in Result; bypassed by config off / batch / `overrideCombatSeed` / `NullVisuals`). Docs: `docs/PhaseTransition.md`.
 
 ## Animation System
 
-**Two-phase**: logic phase executes effects synchronously and captures `AnimationRequest`s into `EffectRecorder`s (tree under `EffectChainManager`; traversal = effect-instance-boundary interleave); after the chain closes, `CombatManager.PlayRecorderAnimationsAndWait()` plays them via `RecorderAnimationPlayer` (singleton, auto-created in `CombatManager.Awake()`). Per-effect capture table, `AnimationRequestType` semantics, projectile/delta-commit details: `docs/AnimationSystem.md`.
-
-Critical points:
-- Effects moving cards within the deck **snapshot** `targetIndices` at capture time, before raising reactive events (e.g. `onMeBuried` → `StageSelf`).
-- `RecorderAnimationPlayer.ApplyAnimationResult` advances `physicalCardsInDeck` **before** each deck-move request so reactive chains (bury → stage) display correctly.
-- Source-card auto popup/slot-in is scoped **per card**, not per recorder; skipped if the source is destroyed/exiled/revealed first.
-- `CombatManager.isPlayingEffectAnimations` blocks input during playback; `CombatAnimationSpeed.SpeedScale` scales Combat-phase durations only (shop stays normal speed).
-- Face-down/flip: state on `CardPhysObjScript` (`isFaceUp`/`everRevealed`/`SetFaceUp`); never-cover rule — a card once shown stays face-up until exiled or shuffled. Details: `docs/FaceDownFlipSystem.md`.
+**Two-phase**: logic executes synchronously and captures `AnimationRequest`s into `EffectRecorder`s; after chain close, `CombatManager.PlayRecorderAnimationsAndWait()` plays them via `RecorderAnimationPlayer` (auto-created in `CombatManager.Awake()`).
+Invariants: snapshot `targetIndices` before raising reactive events; `ApplyAnimationResult` advances `physicalCardsInDeck` **before** each deck-move; source pop-up/slot-in scoped per card; `isPlayingEffectAnimations` blocks input during playback; `CombatAnimationSpeed.SpeedScale` scales Combat durations only; never-cover rule — a card once shown stays face-up until exiled or shuffled (`isFaceUp`/`everRevealed`/`SetFaceUp`). Full capture table & face-down rules: `docs/AnimationSystem.md`, `docs/FaceDownFlipSystem.md`.
 
 ## Critical Rules
 
@@ -233,20 +234,15 @@ Critical points:
 - **Plan Status**: Truth = top `> Status:` block (proposed/in_progress/implemented/archived + Evidence) in `plans/*.md`. After plan/`> Plan:` edits run `python tools/scripts/build_plan_index.py` (+ `--check`); commit `docs/PlanIndex.md` (`> Regression:` & index never hand-edit); no uncommitted rows for committed plans — in shared worktrees stage only own index hunks (`docs/CommitPolicy.md`).
 - **Tool Status**: Source of truth = top `# Status:` (`//`/`rem`) block (`active`/`reference`/`deprecated`/`archived` + `Evidence`/`Superseded-By`/`Note`) per git-tracked script (stage new scripts before rebuilding); `docs/ToolIndex.md` is built by `python tools/scripts/build_tool_index.py` (never hand-edit; `--check` validates). Dated twins (`_YYYYMMDD_HHMMSS`) are abolished: recurring tools overwrite fixed paths only (git history archives); one-off scratch goes in `.agent_workspace/` or `%TEMP%`, not `tools/`.
 
-## Color Tags
+## Color Tags & Palette
 
-The combat-log rich-text tags and their log-only palette colours were removed 2026-12-15. Remaining rich-text consumers use `GameColorPalette` fields (`damage` Red, `shield` Grey); never hardcode hex.
-
-**Single source of truth**: all colors live in `ColorSO` assets under `Assets/SORefs/Colors/`, aggregated by `GameColorPalette`. `CardPhysObjScript` reads palette statics at runtime (serialized ColorSO fields removed 2026-08-17); HUD components read `GameColorPalette.<Name>Color` statics — HUD colors live in the palette's "HP Bar / Numeric"/"Damage Floater" groups, Edit Mode previews live-update.
-**Palette hygiene (2026-12-15)**: one RGBA value = one ColorSO asset; ColorSO asset names are colour words (`GreyWhite`, `SlateGrey`), `GameColorPalette` field names are the usage layer and may share an asset; every asset under `Assets/SORefs/Colors/` is palette-wired. Rules + inventory: `docs/ColorPalette.md`.
+All colors live in `ColorSO` assets (`Assets/SORefs/Colors/`, one RGBA = one colour-word asset) aggregated by `GameColorPalette` (`<Name>Color` fields); never hardcode hex. Rich-text consumers use `GameColorPalette.damage` / `shield` (combat-log color tags removed 2026-12-15). `CardPhysObjScript` and HUD read palette statics (HUD previews live-update). Rules + inventory: `docs/ColorPalette.md`.
 
 ---
 
 ## Unity MCP `execute_code`
 
-Roslyn is installed; `compiler: "auto"` resolves to Roslyn (C# 12+, modern syntax works). `codedom` (C# 6) is fallback only — if forced, avoid `using` declarations, bare void `return;`, `$""` interpolation, `?.`, and `yield return` (fully-qualified names, explicit null checks, `string.Format`, return on all paths, no coroutines).
-
-`Type.GetType("GameEventListener, Assembly-CSharp")` returns null — the class is namespaced (`DefaultNamespace`); use `typeof(DefaultNamespace.GameEventListener)`.
+Roslyn installed: `compiler: "auto"` = C# 12+ (`codedom` is C# 6 fallback only — avoid modern syntax if forced). `GameEventListener` is namespaced: use `typeof(DefaultNamespace.GameEventListener)`, not `Type.GetType("GameEventListener, Assembly-CSharp")` (returns null).
 
 ---
 
@@ -254,7 +250,5 @@ Roslyn is installed; `compiler: "auto"` resolves to Roslyn (C# 12+, modern synta
 
 - Trace full flow independently; PRDs can miss branches. Watch for sentinel conditions (`return`/`else`/`continue`). After moving code, do a reachability check. Read the full method body — earlier branches may be the real path. **Glob**: Use `Assets/**/FileName.cs` instead of `**/FileName.cs`
 - Pixelation shaders: toggle `PixelationEffectController.me`; canvases SSC. Plan: `plans/plan-pixelation-shader-2026-08-05.md`.
-- **Dirty scene blocks Test Runner**: the "Scene(s) Have Been Modified" modal cannot be intercepted — call `EditorSceneManager.SaveOpenScenes()` (pre-approved) immediately before every `run_tests` (production-object creation or edits can dirty GameScene even with preview-scene fixtures). Hung job → `clear_stuck: true`; never click the modal.
-- **Play-mode verification trap**: `Application.runInBackground` defaults to `false`: an unfocused editor freezes the player loop, so polled-phase components (`gamePhaseRef.Value()` vs `_lastPhase`) read STALE (mimics a repositioning bug). Assert `Time.frameCount` climbs and set `Application.runInBackground = true` per session (runtime-only; ProjectSettings untouched). Use Unity MCP tools (`execute_code`/`manage_editor`/`read_console`/`run_tests`), not hand-rolled HTTP.
-- **Stale-assembly trap (user ruling 2026-09-19: 改完文件一定要 refresh)**: file edits alone do not recompile Unity; Test Runner can run old code. After every `.cs` edit run `refresh_unity` (`compile: request`); before trusting tests confirm `EditorApplication.isCompiling == false` AND assembly DLL mtime > source mtime. Full-suite runs need `init_timeout` ~180000.
-- **Unfocused compile deferral**: plain refresh / `delayCall` stall unfocused (0-test filters fake `Passed`). `AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport)` compiles while unfocused — apply DLL-mtime + non-zero-tests checks above; never force focus/GUI. Long scans: `StartInteractiveScan` (`docs/InfinityBatchScan.md`) or sync `execute_code`. Details: `docs/Testing_Realism_Guide.md`.
+- **Test Runner & stale assembly traps (user ruling: 改完文件一定要 refresh)**: call `EditorSceneManager.SaveOpenScenes()` (pre-approved) right before every `run_tests` (modal blocks tests; hung job → `clear_stuck: true`, never click modal). After every `.cs` edit run `refresh_unity` (`compile: request`) and verify `isCompiling == false` AND DLL mtime > source mtime before trusting tests (unfocused: `AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport)`, never force focus/GUI; reject 0-test fake passes; full suite `init_timeout` ~180000).
+- **Play-mode traps**: unfocused editor freezes player loop (`Application.runInBackground` default false) — set `Application.runInBackground = true` per session and assert `Time.frameCount` climbs. Use Unity MCP tools, not hand-rolled HTTP; long scans: `StartInteractiveScan` (`docs/InfinityBatchScan.md`). Details: `docs/Testing_Realism_Guide.md`.

@@ -127,3 +127,9 @@ OpponentTextColor -> Cream, StartCardColor -> Gold, InfectedTint -> LimeGreen,
 PowerTint -> AmberOrange, Shadow -> BlackAlpha, HPZeroGray -> CoolGrey, CardTextSoft -> SlateGrey,
 SlotRecess -> DarkSlate, ResultChartDrawNeutral -> SageGrey, ResultChartLine01-12 -> BrickRed,
 SteelBlue, SeaGreen, Amethyst, Ochre, Teal, Orchid, Olive, Rust, Indigo, Taupe, Cerulean.
+
+## Runtime Consumers & Rich Text (consolidated from AGENTS.md 2026-12-28)
+
+- Remaining rich-text consumers use `GameColorPalette` fields (`damage` = Red, `shield` = Grey); never hardcode hex (`CombatLog` and log-only palette fields `friendly`/`enemy`/`heal`/`highlight` were removed 2026-12-15).
+- `CardPhysObjScript` reads palette statics at runtime (serialized ColorSO fields removed 2026-08-17).
+- HUD components read `GameColorPalette.<Name>Color` statics (fields grouped under the palette's "HP Bar / Numeric" and "Damage Floater" groups); Edit Mode previews live-update.
