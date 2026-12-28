@@ -170,8 +170,9 @@ function replayAll()
 				const deck = deckById.get(report.opponent_deck_id);
 				const opponentRating = deck && deck.uploader_mmr !== null ? deck.uploader_mmr : MMR_ENTRY;
 				const drawKind = report.draw_kind || '';
-				const rated = drawKind !== 'forced';
-				const score = drawKind !== '' ? 0.5 : (report.won ? 1 : 0);
+				// Forced draws and abnormal voids are non-contests (same rule as live /api/matches/report).
+				const rated = drawKind !== 'forced' && drawKind !== 'abnormal';
+				const score = drawKind === 'natural' || drawKind === 'forced' ? 0.5 : (report.won ? 1 : 0);
 				const won = report.won === 1;
 				const hp = won ? report.owner_hp : report.enemy_hp;
 				const hpMax = won ? 0 : (deck ? deck.hp_max : 0);

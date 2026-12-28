@@ -119,7 +119,7 @@ public class MatchReportRequest
 	public int opponentDeckId;
 	/// <summary>Only true on CombatOutcome.Win; a draw reports false (draw plan Step 2).</summary>
 	public bool won;
-	/// <summary>"" = not a draw / legacy client; "natural" = both HP &lt;= 0; "forced" = L0 budget-cap conclusion. drawKind outranks won on the server.</summary>
+	/// <summary>"" = ordinary win/loss / legacy client; "natural" = both HP &lt;= 0; "forced" = L0 budget-cap conclusion; "abnormal" = non-contest void (no rating or defense-counter change). drawKind outranks won on the server.</summary>
 	public string drawKind;
 	/// <summary>HP at settlement (display/audit data; the server never derives the draw from it).</summary>
 	public int ownerHp;
@@ -245,7 +245,7 @@ public class RunCombatEntry
 	public int rounds;
 	/// <summary>Ghost deck fought against; 0 = none (local fallback), server stores NULL.</summary>
 	public int opponentDeckId;
-	/// <summary>"" / "natural" / "forced". drawKind outranks won on the server (draw plan Step 2).</summary>
+	/// <summary>"" / "natural" / "forced" / "abnormal" (void marker for an Abnormal settlement). Non-empty drawKind outranks won on the server.</summary>
 	public string drawKind;
 	/// <summary>"" / "rounds" / "totalReveals"; written only for DrawForced (lives in run_combats, not in per-card aggregates).</summary>
 	public string forcedReason;

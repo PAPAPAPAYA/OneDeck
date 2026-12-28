@@ -219,6 +219,7 @@ public static class RunRecorder
 	/// <summary>
 	/// Combat settlement hook (PhaseManager). Draw accounting (draw plan Step 2): the outcome
 	/// drives won/drawKind/forcedReason; HP, reveals and the combat seed travel as audit data.
+	/// Abnormal stores drawKind="abnormal" (non-contest void, never won and never a forcedReason).
 	/// Ordinary combats keep the defaults (JsonUtility still emits "drawKind":"").
 	/// </summary>
 	public static void RecordCombatEnd(int sessionNum, CombatOutcome outcome, int heartsLeft, int rounds, int opponentDeckId,

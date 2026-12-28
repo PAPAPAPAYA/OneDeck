@@ -7,9 +7,9 @@
 /// and the forced conclusion) and is kept as an assertable error state so an engine anomaly
 /// cannot silently cost a heart or a win: locally it changes no heart/win/session/XP/card-win-rate
 /// counter and the Result hero band shows 异常 (with _resultText = "ABNORMAL"). It uploads as
-/// won=false, drawKind="" — which the server treats as a non-draw non-win (i.e. a ghost defense win,
-/// not a recorded loss for the local player), so the anomaly stays visible in match_reports without
-/// polluting draw counters or local run progression.
+/// won=false, drawKind="abnormal" — a non-contest void on the server: audited in match_reports
+/// with mmr_before == mmr_after, but scoring neither player MMR/placement games nor any ghost
+/// defense counter, and never counted as a draw.
 /// </summary>
 public enum CombatOutcome
 {
@@ -42,7 +42,7 @@ public static class CombatOutcomeResolver
 
 	/// <summary>
 	/// Wire value for MatchReportRequest.drawKind / run_combats.draw_kind
-	/// ("" = not a draw, "natural", "forced").
+	/// ("" = ordinary win/loss, "natural", "forced", or "abnormal" for the void marker).
 	/// </summary>
 	public static string DrawKind(CombatOutcome outcome)
 	{
@@ -50,6 +50,7 @@ public static class CombatOutcomeResolver
 		{
 			case CombatOutcome.DrawNatural: return "natural";
 			case CombatOutcome.DrawForced: return "forced";
+			case CombatOutcome.Abnormal: return "abnormal";
 			default: return string.Empty;
 		}
 	}

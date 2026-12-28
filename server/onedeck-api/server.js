@@ -131,8 +131,8 @@ CREATE TABLE IF NOT EXISTS match_reports (
 	won INTEGER NOT NULL,
 	session_num INTEGER NOT NULL,
 	game_version TEXT NOT NULL,
-	-- Draw accounting (2026-11-26 draw plan): draw_kind <> '' marks a draw; HP columns are
-	-- display/audit data, never the draw authority.
+	-- Draw accounting (2026-11-26 draw plan): 'natural'/'forced' are draws, 'abnormal' is a
+	-- non-contest void; HP columns are display/audit data, never the draw authority.
 	draw_kind TEXT NOT NULL DEFAULT '',
 	owner_hp INTEGER,
 	enemy_hp INTEGER,
@@ -230,8 +230,8 @@ CREATE TABLE IF NOT EXISTS run_combats (
 	rounds INTEGER NOT NULL DEFAULT 0,
 	opponent_deck_id INTEGER,
 	per_card TEXT NOT NULL DEFAULT '[]',
-	-- Draw accounting (2026-11-26 draw plan): draw_kind <> '' marks a draw (natural = both
-	-- HP <= 0, forced = an L0 budget-cap conclusion, with forced_reason + reveals + seed).
+	-- Draw accounting (2026-11-26 draw plan): natural = both HP <= 0, forced = an L0 budget-cap
+	-- conclusion (with forced_reason + reveals + seed); abnormal = non-contest void.
 	draw_kind TEXT NOT NULL DEFAULT '',
 	forced_reason TEXT NOT NULL DEFAULT '',
 	owner_hp INTEGER,
@@ -349,8 +349,8 @@ function ensureColumn(table, columnDdl)
 ensureColumn('run_combats', 'rounds INTEGER NOT NULL DEFAULT 0');
 ensureColumn('run_combats', 'opponent_deck_id INTEGER');
 ensureColumn('run_combats', "series TEXT NOT NULL DEFAULT '[]'");
-// Draw accounting (2026-11-26 draw plan). Additive only; draw_kind <> '' is the draw marker
-// everywhere, HP columns are display/audit data, and combat_seed uses the full int32 range
+// Draw accounting (2026-11-26 draw plan). Additive only; natural/forced are draws and abnormal
+// is a void, HP columns are display/audit data, and combat_seed uses the full int32 range
 // (Rng.StableHash is signed).
 ensureColumn('run_combats', "draw_kind TEXT NOT NULL DEFAULT ''");
 ensureColumn('run_combats', "forced_reason TEXT NOT NULL DEFAULT ''");
@@ -657,8 +657,9 @@ function strArray(v, maxItems, maxLen)
 
 // Draw accounting (2026-11-26 draw plan). '' = not a draw / legacy client. Unknown kinds
 // coerce to '' instead of a 400: the client outbox treats every 4xx as a permanent rejection
-// and would drop the whole run over one bad field.
-const DRAW_KINDS = new Set(['natural', 'forced']);
+// and would drop the whole run over one bad field. 'abnormal' is a non-contest void (both sides
+// alive with no L0 conclusion latch): audited with won=0 but excluded from draws and results.
+const DRAW_KINDS = new Set(['natural', 'forced', 'abnormal']);
 const FORCED_REASONS = new Set(['rounds', 'totalReveals', 'cascadeWork']);
 
 function normalizeDrawKind(v)
@@ -1098,8 +1099,8 @@ app.post('/api/matches/report', (req, res) =>
 	const deck = stmts.deckById.get(deckId);
 	if (!deck) return res.status(404).json({ error: 'deck_not_found' });
 	if (deck.player_id === player.player_id) return badRequest(res, 'own_deck');
-	// Draw accounting (2026-11-26 draw plan): drawKind outranks won — a payload carrying both
-	// is a draw. `won` keeps its meaning in this plan (0 for every draw).
+	// Draw accounting (2026-11-26 draw plan): drawKind outranks won — a payload carrying a non-empty
+	// drawKind (a draw or the abnormal void) always stores won = 0.
 	const drawKind = normalizeDrawKind(req.body.drawKind);
 	const won = drawKind === '' && req.body.won === true ? 1 : 0;
 	const sessionNum = toInt(req.body.sessionNum, 0, 99, deck.session_num);
@@ -1113,10 +1114,11 @@ app.post('/api/matches/report', (req, res) =>
 	const mmrBefore = ratingRow ? ratingRow.mmr : MMR_ENTRY;
 	const mmrGames = ratingRow ? ratingRow.mmr_games : 0;
 	const opponentRating = deck.uploader_mmr !== null ? deck.uploader_mmr : MMR_ENTRY;
-	// Forced draws are engine conclusions (budget cap), not a contested result: audit them but
-	// leave the rating alone. Natural draws score 0.5.
-	const rated = drawKind !== 'forced';
-	const score = drawKind !== '' ? 0.5 : (won ? 1 : 0);
+	// Forced draws and the abnormal void are engine conclusions (budget cap / anomalous no-latch
+	// finish), not contested results: audit them but leave both rating and placement games alone.
+	// Only natural draws score 0.5.
+	const rated = drawKind !== 'forced' && drawKind !== 'abnormal';
+	const score = drawKind === 'natural' || drawKind === 'forced' ? 0.5 : (won ? 1 : 0);
 	const margin = matchMargin(req.body, won, drawKind, deck);
 	const mmrAfter = rated
 		? Math.max(MMR_FLOOR, mmrBefore + mmrDelta(mmrBefore, opponentRating, score, margin, mmrGames))
@@ -1139,12 +1141,16 @@ app.post('/api/matches/report', (req, res) =>
 		if (drawKind !== '')
 		{
 			// D2 ruling: a draw no longer credits the ghost with a defense win/loss; it lands in
-			// the matching per-kind draw counter instead.
+			// the matching per-kind draw counter instead. An abnormal void touches no defense
+			// counter at all — otherwise a non-contest would fabricate a ghost result.
 			if (drawKind === 'natural') stmts.deckDefenseDrawNatural.run(deckId);
-			else stmts.deckDefenseDrawForced.run(deckId);
+			else if (drawKind === 'forced') stmts.deckDefenseDrawForced.run(deckId);
 		}
-		else if (won) stmts.deckDefenseLoss.run(deckId);
-		else stmts.deckDefenseWin.run(deckId);
+		else if (drawKind !== 'abnormal')
+		{
+			if (won) stmts.deckDefenseLoss.run(deckId);
+			else stmts.deckDefenseWin.run(deckId);
+		}
 		return false;
 	});
 	const deduped = outcome();
@@ -1978,7 +1984,7 @@ app.get('/admin', requireAdmin, (req, res) =>
 			LEFT JOIN runs r ON r.run_id = rc.run_id
 			LEFT JOIN players p ON p.player_id = r.player_id
 			LEFT JOIN decks d ON d.deck_id = rc.opponent_deck_id
-			WHERE rc.draw_kind <> ''` + (showTestDraws ? '' : " AND (p.username IS NULL OR p.username NOT LIKE 'test_%')") + `
+			WHERE rc.draw_kind IN ('natural', 'forced')` + (showTestDraws ? '' : " AND (p.username IS NULL OR p.username NOT LIKE 'test_%')") + `
 			ORDER BY rc.id DESC LIMIT 50`).all();
 		if (drawRows.length === 0)
 		{
@@ -2143,6 +2149,7 @@ app.get('/admin/run/:id', requireAdmin, (req, res) =>
 			// Draw accounting (2026-11-26 draw plan §4): draw_kind outranks won; a forced draw
 			// shows its cap reason. HP columns are display/audit data.
 			const resultText = c.won ? 'won'
+				: c.draw_kind === 'abnormal' ? 'abnormal (void)'
 				: c.draw_kind ? 'draw (' + c.draw_kind + (c.forced_reason ? ': ' + c.forced_reason : '') + ')'
 				: 'lost';
 			const hpLeft = (c.owner_hp === null || c.owner_hp === undefined ? '-' : c.owner_hp) + ' / '

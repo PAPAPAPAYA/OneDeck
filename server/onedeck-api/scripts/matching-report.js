@@ -116,6 +116,7 @@ const reports = db.prepare(`SELECT r.player_mmr_before,
 console.log('[matching-report] reports with a rating audit: ' + reports.length);
 const naturalDraws = reports.filter((r) => r.draw_kind === 'natural').length;
 const forcedDraws = reports.filter((r) => r.draw_kind === 'forced').length;
+const abnormalVoids = reports.filter((r) => r.draw_kind === 'abnormal').length;
 for (const bucket of buckets)
 {
 	let games = 0;
@@ -141,7 +142,7 @@ for (const bucket of buckets)
 		+ ' playerWinRate=' + actual.toFixed(1) + '%'
 		+ ' eloExpected=' + expected.toFixed(1) + '%');
 }
-console.log('[matching-report] draws: natural=' + naturalDraws + ' forced=' + forcedDraws);
+console.log('[matching-report] draws: natural=' + naturalDraws + ' forced=' + forcedDraws + ' abnormalVoids=' + abnormalVoids);
 
 const offered = db.prepare(`SELECT offered_deck_ids, target_rating
 	FROM match_reports WHERE offered_deck_ids != '[]'`).all();

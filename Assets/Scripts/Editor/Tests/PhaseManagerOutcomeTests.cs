@@ -12,8 +12,9 @@ using UnityEngine.TestTools;
 /// the resolved CombatOutcome drives every bookkeeping branch. Win/Loss keep their exact old
 /// behavior; both draw kinds show DRAW with no heart/win change but still advance the
 /// automation session counter and the per-session HP arrays (otherwise an all-draw autoSpace
-/// batch never terminates); Abnormal changes nothing and only logs an error (expected via
-/// LogAssert). Update() is invoked directly: Edit Mode does not pump MonoBehaviour.Update.
+/// batch never terminates); Abnormal changes no local progression counters and only logs an error
+/// (expected via LogAssert), while uploading a void marker (drawKind="abnormal"). Update() is invoked
+/// directly: Edit Mode does not pump MonoBehaviour.Update.
 /// </summary>
 public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 {
@@ -78,6 +79,16 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 	[TearDown]
 	public override void TearDown()
 	{
+		// DiscardAll must only ever run against the redirected temp outbox file, never the real one.
+		if (UploadOutbox.OverrideFilePathForTests != null) UploadOutbox.DiscardAll();
+		UploadOutbox.SendOverrideForTests = null;
+		UploadOutbox.OverrideFilePathForTests = null;
+		UploadOutbox.ResetCacheForTests();
+		typeof(UploadOutbox).GetField("flushing", BindingFlags.Static | BindingFlags.NonPublic)?.SetValue(null, false);
+		RunRecorder.ResetForTests();
+		RunRecorder.OverrideDirectoryForTests = null;
+		ServerConfig.Active = null;
+
 		if (bountyDir != null)
 		{
 			OpponentDeckCache.OverrideDirectoryForTests = null;
@@ -176,7 +187,7 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 	/// Hermetic slate pick: temp cache/identity dirs and a self-named ghost, so ReportMatchResult
 	/// returns early and the real outbox file is never touched.
 	/// </summary>
-	private void PrepareSlateBounty(int deckId, int battleIndex, int bounty, int slot)
+	private void PrepareSlateBounty(int deckId, int battleIndex, int bounty, int slot, string username = "PmSelf")
 	{
 		bountyDir = Path.Combine(Path.GetTempPath(), "onedeck_pm_bounty_" + System.Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(bountyDir);
@@ -195,7 +206,7 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 		{
 			deckId = deckId,
 			sessionNum = battleIndex,
-			username = "PmSelf",
+			username = username,
 			cardTypeIDs = new List<string> { "wolf" },
 			hpMax = 20,
 		});
@@ -261,5 +272,62 @@ public class PhaseManagerOutcomeTests : HeadlessCombatTestFixture
 		Assert.AreEqual("ABNORMAL", resultText);
 		Assert.AreEqual("异常", ResultHeroBand.OutcomeText(CombatOutcome.Abnormal));
 		Assert.AreEqual(GameColorPalette.OpponentCardColor, ResultHeroBand.OutcomeColor(CombatOutcome.Abnormal));
+	}
+
+	[Test]
+	public void Abnormal_Settlement_UploadsVoidMatchReportAndRecordsAbnormalRunCombat()
+	{
+		PrepareSlateBounty(4242, 0, 0, 0, "GhostUploader");
+		RunRecorder.ResetForTests();
+		RunRecorder.OverrideDirectoryForTests = bountyDir;
+		UploadOutbox.OverrideFilePathForTests = Path.Combine(bountyDir, "outbox.json");
+		UploadOutbox.DiscardAll();
+		UploadOutbox.ResetCacheForTests();
+
+		ServerConfig.Active = CreateScriptableObject<ServerConfig>();
+		ServerConfig.Active.enabled = true;
+		ServerConfig.Active.uploadMatchReports = true;
+		ServerConfig.Active.uploadRunRecords = false;
+		ServerConfig.Active.uploadStatsSnapshots = false;
+
+		var sentReports = new List<string>();
+		UploadOutbox.SendOverrideForTests = (path, payload, onOk, onFail) =>
+		{
+			if (path == "/api/matches/report") sentReports.Add(payload);
+			onOk("{}");
+		};
+
+		// Keep DeckNetworkClient.Me from lazily spawning an untracked GameObject in the active scene
+		// when ReportMatchResult calls UploadOutbox.Flush(). FlushSynchronouslyForTests below pumps
+		// the queue to completion (and clears UploadOutbox.flushing) regardless of EditMode coroutine timing.
+		CreateGameObject("TestDeckNetworkClient").AddComponent<DeckNetworkClient>();
+
+		RunRecorder.StartRun();
+
+		OwnerStatus.hp = 5;
+		EnemyStatus.hp = 7;
+		LogAssert.Expect(LogType.Error,
+			new System.Text.RegularExpressions.Regex(".*no forced-conclusion latch.*"));
+
+		InvokeUpdate();
+		UploadOutbox.FlushSynchronouslyForTests();
+
+		Assert.AreEqual(1, sentReports.Count, "Abnormal settlement must upload exactly one match report.");
+		MatchReportRequest report = JsonUtility.FromJson<MatchReportRequest>(sentReports[0]);
+		Assert.IsFalse(report.won, "Abnormal is never a win.");
+		Assert.AreEqual("abnormal", report.drawKind,
+			"Abnormal must upload drawKind=abnormal so the server voids it instead of scoring a ghost defense win.");
+		Assert.AreEqual(4242, report.opponentDeckId);
+		Assert.AreEqual(5, report.ownerHp);
+		Assert.AreEqual(7, report.enemyHp);
+		Assert.AreEqual(0, UploadOutbox.PendingCount, "Uploaded match report must drain out of the outbox.");
+
+		string journal = File.ReadAllText(Path.Combine(bountyDir, "current_run.jsonl"));
+		StringAssert.Contains("\"drawKind\":\"abnormal\"", journal);
+		StringAssert.Contains("\"forcedReason\":\"\"", journal);
+
+		Assert.AreEqual(3, hearts.value, "Abnormal still costs no heart locally.");
+		Assert.AreEqual(0, wins.value);
+		Assert.AreEqual(0, DeckTester.currentSessionAmount);
 	}
 }

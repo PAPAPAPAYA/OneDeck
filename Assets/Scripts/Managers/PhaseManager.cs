@@ -314,10 +314,10 @@ public class PhaseManager : MonoBehaviour
 			{
 				// Both sides alive without the forced-conclusion latch. Local hearts/wins/session/XP/
 				// card-win-rate stay untouched; UI shows 异常 (never a stale or misleading 平局/胜利);
-				// MatchReport sends won=false, drawKind="" (server records it as non-draw non-win,
-				// i.e. a ghost defense win — surfaced in match_reports for anomaly auditing).
+				// MatchReport sends won=false, drawKind="abnormal" (server voids it: audit row only,
+				// no MMR/placement-games or ghost defense-counter movement).
 				_resultText = "ABNORMAL";
-				Debug.LogError("[PhaseManager] combat finished with both sides alive and no forced-conclusion latch (Abnormal): local counters unchanged, Result shows 异常, uploaded as non-draw non-win");
+				Debug.LogError("[PhaseManager] combat finished with both sides alive and no forced-conclusion latch (Abnormal): local counters unchanged, Result shows 异常, uploaded as void (drawKind=abnormal)");
 			}
 
 			if (outcome == CombatOutcome.Loss)
@@ -387,7 +387,8 @@ public class PhaseManager : MonoBehaviour
 				if (pacingRunNumber > 0 && (pacingOpponent != null || _lastCombatTargetRating > 0))
 				{
 					string pacingOutcome = outcome == CombatOutcome.Win ? "win"
-						: (outcome == CombatOutcome.DrawNatural || outcome == CombatOutcome.DrawForced) ? "draw" : "loss";
+						: (outcome == CombatOutcome.DrawNatural || outcome == CombatOutcome.DrawForced) ? "draw"
+						: outcome == CombatOutcome.Abnormal ? "abnormal" : "loss";
 					MetaPacingTelemetry.LogBattleResult(
 						pacingRunNumber,
 						pacingBattleIndex,

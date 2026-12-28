@@ -470,3 +470,25 @@ test('L0 non-flagging loop evidence (verdict="") is stored without flagging the 
 	assert.strictEqual(row.verdict, '');
 	assert.strictEqual(row.deck_id, deckId);
 });
+
+test('abnormal run combat stores draw_kind=abnormal and won=0 and is never labeled a draw', async () =>
+{
+	const runId = 'run-abnormal-void-0001';
+	const upload = await uploadRun(runId, [combat({
+		sessionNum: 4, won: false, drawKind: 'abnormal',
+		ownerHp: 6, enemyHp: 7, rounds: 12, forcedReason: 'rounds',
+	})]);
+	assert.strictEqual(upload.status, 201, JSON.stringify(upload.body));
+
+	const row = runCombatRow(runId);
+	assert.strictEqual(row.draw_kind, 'abnormal');
+	assert.strictEqual(row.won, 0, 'abnormal is never a win');
+	assert.strictEqual(row.forced_reason, '', 'forced_reason only applies to forced draws');
+	assert.strictEqual(row.owner_hp, 6);
+	assert.strictEqual(row.enemy_hp, 7);
+
+	const detail = await get('/admin/run/' + encodeURIComponent(runId) + '?token=' + encodeURIComponent(adminToken));
+	assert.strictEqual(detail.status, 200);
+	assert.ok(detail.text.includes('abnormal'), 'run detail should surface abnormal combat');
+	assert.ok(!detail.text.includes('draw (abnormal)'), 'abnormal is a void, not a draw');
+});

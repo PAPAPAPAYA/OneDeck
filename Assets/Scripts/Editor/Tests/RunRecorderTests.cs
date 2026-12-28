@@ -295,6 +295,19 @@ public class RunRecorderTests
 	}
 
 	[Test]
+	public void AbnormalEntry_EmitsAbnormalDrawKindAndNoForcedReason()
+	{
+		RunRecorder.StartRun();
+		RunRecorder.RecordCombatEnd(1, CombatOutcome.Abnormal, 3, 0, 12,
+			ownerHp: 5, enemyHp: 7, conclusion: null, reveals: 0, combatSeed: 777);
+
+		string snapshot = LastJournalSnapshot();
+		StringAssert.Contains("\"won\":false", snapshot);
+		StringAssert.Contains("\"drawKind\":\"abnormal\"", snapshot);
+		StringAssert.Contains("\"forcedReason\":\"\"", snapshot);
+	}
+
+	[Test]
 	public void OrdinaryCombats_EmitDefaults_ForTheDrawFields()
 	{
 		RunRecorder.StartRun();

@@ -47,12 +47,12 @@ public class CombatOutcomeTests
 	}
 
 	[Test]
-	public void DrawKind_MapsOnlyTheTwoDrawStates()
+	public void DrawKind_MapsTheTwoDrawStatesAndAbnormalVoid()
 	{
 		Assert.AreEqual("", CombatOutcomeResolver.DrawKind(CombatOutcome.Win));
 		Assert.AreEqual("", CombatOutcomeResolver.DrawKind(CombatOutcome.Loss));
-		Assert.AreEqual("", CombatOutcomeResolver.DrawKind(CombatOutcome.Abnormal),
-			"Abnormal uploads as an ordinary non-draw loss");
+		Assert.AreEqual("abnormal", CombatOutcomeResolver.DrawKind(CombatOutcome.Abnormal),
+			"Abnormal uploads its own void marker so the server never scores it as a ghost defense win");
 		Assert.AreEqual("natural", CombatOutcomeResolver.DrawKind(CombatOutcome.DrawNatural));
 		Assert.AreEqual("forced", CombatOutcomeResolver.DrawKind(CombatOutcome.DrawForced));
 	}

@@ -427,3 +427,43 @@ test('cross-version report never touches MMR, defense counters, or attack_wins; 
 	assert.strictEqual(legacy.status, 201, JSON.stringify(legacy.body));
 	assert.strictEqual(reportRow('matchtest-report-xver-legacy').game_version, GAME_VERSION);
 });
+
+test('abnormal (non-contest void): stored verbatim, moves neither MMR/games nor defense counters, dedupes', async () =>
+{
+	const mmrBefore = ratingRow(attacker);
+	const defenseBefore = deckRow(deckId);
+	const attackWinsBefore = playerRow().attack_wins;
+
+	const response = await post('/api/matches/report', reportBody({
+		reportId: 'matchtest-abnormal-void-1', won: false, drawKind: 'abnormal', ownerHp: 8, enemyHp: 8,
+	}));
+	assert.strictEqual(response.status, 201, JSON.stringify(response.body));
+
+	const mmrAfter = ratingRow(attacker);
+	assert.strictEqual(mmrAfter.mmr, mmrBefore.mmr, 'abnormal must not move player mmr');
+	assert.strictEqual(mmrAfter.mmr_games, mmrBefore.mmr_games, 'abnormal must not advance placement/mmr_games');
+	assert.strictEqual(playerRow().attack_wins, attackWinsBefore);
+
+	const row = reportRow('matchtest-abnormal-void-1');
+	assert.strictEqual(row.draw_kind, 'abnormal', 'draw_kind must store abnormal verbatim, not coerce to empty');
+	assert.strictEqual(row.won, 0);
+	assert.strictEqual(row.player_mmr_before, mmrBefore.mmr);
+	assert.strictEqual(row.player_mmr_after, mmrBefore.mmr);
+	assert.strictEqual(row.owner_hp, 8);
+	assert.strictEqual(row.enemy_hp, 8);
+
+	const defenseAfter = deckRow(deckId);
+	assert.strictEqual(defenseAfter.defense_wins, defenseBefore.defense_wins, 'abnormal must not credit a ghost defense win');
+	assert.strictEqual(defenseAfter.defense_losses, defenseBefore.defense_losses, 'abnormal must not credit a ghost defense loss');
+	assert.strictEqual(defenseAfter.defense_draws_natural, defenseBefore.defense_draws_natural);
+	assert.strictEqual(defenseAfter.defense_draws_forced, defenseBefore.defense_draws_forced);
+
+	const replay = await post('/api/matches/report', reportBody({
+		reportId: 'matchtest-abnormal-void-1', won: false, drawKind: 'abnormal',
+	}));
+	assert.strictEqual(replay.status, 200);
+	assert.strictEqual(replay.body.deduped, true);
+	assert.strictEqual(ratingRow(attacker).mmr, mmrBefore.mmr);
+	assert.strictEqual(ratingRow(attacker).mmr_games, mmrBefore.mmr_games);
+	assert.deepStrictEqual(deckRow(deckId), defenseAfter, 'dedup replay must not touch any defense counter');
+});
