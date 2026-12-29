@@ -260,6 +260,8 @@ public class SlotGrowthRuleTests : PhaseFlowTestFixture
 		DeckSO defaultDeck = AssetDatabase.LoadAssetAtPath<DeckSO>("Assets/SORefs/PlayerRefs/PlayerDefaultDeckRef.asset");
 		Assert.IsNotNull(defaultDeck, "the production default deck asset must load");
 		Assert.IsNotNull(defaultDeck.deck, "the production default deck must carry a card list");
+		Assert.AreEqual(1, defaultDeck.deck.Count,
+			"PlayerDefaultDeckRef holds one template card; StarterDeckFiller expands it to the slot limit");
 
 		int granted = LoadOg("Assets/SORefs/ShopRefs/DeckSize/PlayerDeckSizeRef.asset");
 		Assert.LessOrEqual(defaultDeck.deck.Count, granted,

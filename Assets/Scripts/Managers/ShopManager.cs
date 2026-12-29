@@ -443,6 +443,7 @@ public class ShopManager : MonoBehaviour
 		ResetVisitCounters();
 		RefreshUtilityBonus();
 		ApplyBaselineGrowth();
+		FillStarterDeckAtNewRunStart();
 		purse.value += GetCurrentPayday();
 		RunRecorder.OnPayday(purse.value); // Async-PvP: goldAfterPayday snapshot before spending (plan §2.6)
 		// S1 (plan E2): a run-end landing enters the settle mode and suppresses the shelf.
@@ -476,6 +477,7 @@ public class ShopManager : MonoBehaviour
 		// from the NEW deck before rolling, and respawn the deck band (cards + empty slots) with it.
 		RefreshUtilityBonus();
 		ApplyBaselineGrowth();
+		FillStarterDeckAtNewRunStart();
 		RunRecorder.OnShopEnter(purse.value);
 		purse.value += GetCurrentPayday();
 		RunRecorder.OnPayday(purse.value);
@@ -702,6 +704,30 @@ public class ShopManager : MonoBehaviour
 			upgradeCap.value = UtilityShopBonus.ComputeUpgradeCap(upgradeCap.valueOg, session, upgradeCapGrowthPerStep, sessionsPerUpgradeCapStep, upgradePurchases, upgradeCeiling, grantBonus);
 		}
 		ApplyHpMaxFromDeck();
+	}
+
+	/// <summary>
+	/// Must run after ApplyBaselineGrowth: deckSize only includes SlotGrantBonus() after that step.
+	/// Kept out of ResetToDefault because ResetRun reads deckSize.valueOg before grants apply.
+	/// </summary>
+	private void FillStarterDeckAtNewRunStart()
+	{
+		if (GetSessionNum() != 0 || playerDeckRef?.defaultDeck?.deck == null || deckSize == null) return;
+		GameObject template = null;
+		foreach (GameObject card in playerDeckRef.defaultDeck.deck)
+		{
+			if (card != null)
+			{
+				template = card;
+				break;
+			}
+		}
+		if (template == null) return;
+		if (StarterDeckFiller.FillToSlotLimit(playerDeckRef, template, deckSize.value, DuplicateCopiesShareSlot) > 0)
+		{
+			RefreshUtilityBonus();
+			ApplyHpMaxFromDeck();
+		}
 	}
 
 	/// <summary>

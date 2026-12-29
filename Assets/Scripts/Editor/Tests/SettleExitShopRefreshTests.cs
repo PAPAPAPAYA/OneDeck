@@ -27,8 +27,8 @@ public class SettleExitShopRefreshTests : PhaseFlowTestFixture
 		StartingCardManager.Me = null;
 	}
 
-	/// <summary>The production default deck (`PlayerDefaultDeckRef`), read only: the new run must
-	/// start on exactly its cards.</summary>
+	/// <summary>The production default deck (`PlayerDefaultDeckRef`), read only: its single
+	/// template card is what the new run's opening deck is filled from.</summary>
 	private DeckSO UseTheRealDefaultDeck()
 	{
 		DeckSO deck = AssetDatabase.LoadAssetAtPath<DeckSO>(DefaultDeckPath);
@@ -46,6 +46,7 @@ public class SettleExitShopRefreshTests : PhaseFlowTestFixture
 		GameObject passive = CreateCard(true, "NewRunHpPassive", "FLOW_HP_PASSIVE");
 		CardScript script = passive.GetComponent<CardScript>();
 		script.isPassive = true;
+		script.occupiesDeckSlot = false; // production utility passives are slot-free; keeps StarterDeckFiller from cloning it
 		script.utilityKind = EnumStorage.UtilityKind.HpMax;
 		script.utilityValue = PassiveHp;
 		Shop.playerDeckRef.defaultDeck = CreateDeckSO(new List<GameObject> { passive });
@@ -170,8 +171,13 @@ public class SettleExitShopRefreshTests : PhaseFlowTestFixture
 		WireStartingCardManager(new List<GameObject>());
 		LeaveSettleModeIntoTheNewRun();
 
-		CollectionAssert.AreEqual(TypeIdsOf(defaultDeck.deck), TypeIdsOf(Shop.playerDeckRef.deck),
-			"the new run's deck is PlayerDefaultDeckRef's content (today's starting pools are empty)");
+		string templateTypeId = TypeIdsOf(defaultDeck.deck)[0];
+		List<string> expected = new List<string>();
+		for (int i = 0; i < DeckSize.value; i++) expected.Add(templateTypeId);
+		Assert.AreEqual(DeckSize.value, UtilityFuncManagerScript.CountSlotOccupyingCards(Shop.playerDeckRef, Shop.DuplicateCopiesShareSlot),
+			"the new run's opening deck fills its effective starting slots");
+		CollectionAssert.AreEqual(expected, TypeIdsOf(Shop.playerDeckRef.deck),
+			"with an empty starting pool, the default template fills every starting slot");
 	}
 
 	[Test]
@@ -181,10 +187,14 @@ public class SettleExitShopRefreshTests : PhaseFlowTestFixture
 		WireStartingCardManager(new List<GameObject> { CreateCard(true, "StartingCard", "FLOW_STARTING_CARD") });
 		LeaveSettleModeIntoTheNewRun();
 
-		List<string> expected = TypeIdsOf(defaultDeck.deck);
-		expected.Add("FLOW_STARTING_CARD");
-		CollectionAssert.AreEqual(expected, TypeIdsOf(Shop.playerDeckRef.deck),
+		List<string> actual = TypeIdsOf(Shop.playerDeckRef.deck);
+		string templateTypeId = TypeIdsOf(defaultDeck.deck)[0];
+		Assert.AreEqual(DeckSize.value, UtilityFuncManagerScript.CountSlotOccupyingCards(Shop.playerDeckRef, Shop.DuplicateCopiesShareSlot),
+			"the gift plus the template top-up fill the starting slots without exceeding them");
+		Assert.AreEqual(1, actual.FindAll(id => id == "FLOW_STARTING_CARD").Count,
 			"a normal entry offers the starting card ahead of EnterShop; the exit bypasses that event and must offer it itself");
+		Assert.AreEqual(DeckSize.value - 1, actual.FindAll(id => id == templateTypeId).Count,
+			"every remaining starting slot is filled with the default-deck template");
 	}
 
 	[Test]

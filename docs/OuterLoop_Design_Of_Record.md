@@ -14,6 +14,14 @@
 > prototypes were archived (`docs/archive/demo/`): they model the retired grammar.
 > Economy tuning still happens against this document; the demo's numbers are deliberately rough.
 > Supersedes `docs/archive/OuterLoop_MetaProgression_Design_2026-11-28.md` (kept verbatim for history).
+> **2026-12-29 starter-deck fill ruling (IMPLEMENTED)**: `PlayerDefaultDeckRef` configures ONE
+> slot-occupying template card (currently ZOMBIE); the new run's first shop (session 0, after
+> `ApplyBaselineGrowth` applies meta slot grants) fills the opening deck with that template up to
+> `deckSize` (`StarterDeckFiller` + `ShopManager.FillStarterDeckAtNewRunStart` on `EnterShop` and
+> `RebuildShelfAfterSettle`). Fresh accounts open 02/02, accounts with `fixed_g4_slots` / `fixed_g8_slots`
+> open 03/03 and 04/04. Starting-card gifts are kept and occupy slots; slot-free passives are never
+> copied; session >= 1 slot growth is NOT auto-filled (left for purchases). Supersedes the static
+> 2-card list item 3 of 2026-12-15 below.
 > **2026-12-20 amendment**: utility cards that name a rarity/tag target group are gated until that group
 > has enough unlocked stable targets (`MetaConfigSO.utilityStableTargetMin`, default 5). See §3, §4, §14.
 > **2026-12-22 amendments (IMPLEMENTED 2026-12-26 with the 2026-12-26 rulings below)**: fixed unlocks are
@@ -622,6 +630,8 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
 3. Starter deck is 2 cards (`PlayerDefaultDeckRef`), so a fresh account opens 02/02 - the same free
    slots per shop as the old 03/03 on base 3. The starter deck and the base move together
    (`SlotGrowthRuleTests.Production_DefaultDeckFitsTheSlotsAFreshAccountIsGranted`).
+   Superseded on the list shape by the 2026-12-29 starter-fill note above: `PlayerDefaultDeckRef`
+   now holds 1 template card expanded to `deckSize`.
 4. The Do-NOT "deck slots as free gifts" is amended: the per-battle free growth stays in the engine.
 5. Meter cards stay purchasable IN-RUN (user ruling 2026-12-15, "计量卡可局内购买"): the deck-slot
    card and 添龛 are shop offers as before; the tiered ceiling is what caps them.
