@@ -54,7 +54,7 @@ export function buildHandoffPrompt(callerId, titleBrief, writablePaths) {
 	}
 	lines.push(
 		'- Execute this brief directly. Do not redo broad planning, spawn subagents/other work sessions, or re-scan the whole repo; read only the files needed for the listed scope.',
-		'- You are a separate session with no inherited file/editor claims: call `claim_acquire` (task <= 120 chars) for your exact scope before editing, and `claim_release` when finished.',
+		'- You inherit no claims: before your first edit, make ONE claim_acquire (task <= 120 chars, wait: {mode: "block", timeoutSeconds: 600}) covering ALL Scope files (or narrow parent dirs) plus every Unity `editor` label you will need (e.g. execute_code, run_tests, refresh_unity). Do not split into separate claims or release-and-reacquire to extend scope (a session holding a claim cannot queue for more); hold the single claim until verification and brief-requested commits are done, then call claim_release once.',
 		'- Follow the project AGENTS.md rules (CRLF + UTF-8 + Tab leading indent, verify paths/APIs before invoking, `SaveOpenScenes()` before `run_tests`, `refresh_unity` after `.cs` edits, commit only this task files and push to `main` after verification passes).',
 		'- Reply with a concise final report: files changed, verification results, commit hash (or concrete blockers).',
 	)

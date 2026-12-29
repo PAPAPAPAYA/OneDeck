@@ -40,7 +40,7 @@ export function apply(ctx, rawConfig = {}) {
 			'Use after planning is done and the user wants execution separated from the planning context (or explicitly asks to start a new work session). Do NOT use for simple Q&A, read-only status checks, or tiny one-line edits.',
 			'The new Session starts with a clean context (no planning chat history), so `brief` MUST be self-contained: goal, exact files/scope, constraints & non-goals, acceptance criteria, and verification steps.',
 			'Execution Sessions are guarded: they cannot spawn subagents or further work sessions, and when `writable_paths` is provided their write/edit/apply_patch/script calls are restricted to those prefixes.',
-			'Before calling, release any `claim_acquire` file/editor claims you hold so the execution Session does not block on your claims. It acquires its own claims.',
+			'Before calling, release any `claim_acquire` file/editor claims you hold so the execution Session does not block on your claims. It acquires its own combined claim. When `Scope` lists exact files, also pass them as `writable_paths` to constrain writes.',
 			'Returns immediately once the brief is accepted (non-blocking); the user can open the new Session in the sidebar. Optionally override `reasoning_effort` or `provider`/`model` for the execution Session only (never changes the global default).',
 		].join(' '),
 		parameters: {

@@ -140,6 +140,9 @@ test('happy path without writable_paths preserves permissive prompt and normal w
 	const text = h.calls.prompt[0].req.content[0].text
 	assert.match(text, /\[Work session handoff — spawned by planning session sess-plan-1\]/)
 	assert.doesNotMatch(text, /Handoff-Writable-Paths:/)
+	assert.match(text, /ONE claim_acquire \(task <= 120 chars, wait: \{mode: "block", timeoutSeconds: 600\}\)/)
+	assert.match(text, /plus every Unity `editor` label you will need/)
+	assert.match(text, /claim_release once/)
 	assert.deepEqual(h.calls.select, [{ provider: 'kimi', model: 'k3.2-flash', reasoningEffort: 'high' }])
 })
 
