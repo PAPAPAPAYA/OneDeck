@@ -86,6 +86,16 @@ claim_list({ mineOnly })
 
 Returns `status: "OK"`, `workspaceRoot`, `epoch`, `now`, `guardMode`, `claims`, `waiters`, and `legacyClaims`. Each claim/waiter view includes `isMine`. `waiters[].queuePosition` is the broker's monotonic queue ticket (its internal `seq`), not a live count of waiters ahead. `mineOnly: true` filters `claims` and `waiters` to this session and omits legacy entries. A missing or busy broker returns `BROKER_INACTIVE`.
 
+### `unity_play_lock`
+
+```
+unity_play_lock({ action: "status" | "release" })
+```
+
+Inspects or temporarily overrides the Play Mode lock (see [Play Mode lock](#play-mode-lock)). `status` returns `{ active, isPlaying, isHumanPlay, ownerSessionId, pid, pidAlive, heartbeatAgeMs, releasedForCurrentRun, filePresent }` and never requires a claim. `release` forces `releasedForCurrentRun: true` for the current Play run and appends a `play_lock_force_released` audit event; it is a per-process memory flag and only re-arms after Unity actually leaves Play Mode.
+
+**Never call `unity_play_lock({ action: "release" })` on your own initiative to bypass a conflict.** Only call `release` when the human user explicitly asks to override/unlock Play Mode protection. Normal release is automatic when the user exits Play Mode.
+
 ## Park and wake
 
 1. A root session calls `claim_acquire` with `wait: { mode: "park", ... }` and receives `QUEUED`. It ends its turn normally.
@@ -105,7 +115,7 @@ Covered tool arguments:
 
 - `write` and `edit`: `file_path`.
 - `apply_patch`: paths from `*** Add File:`, `*** Update File:`, `*** Move to:`, and `*** Delete File:` lines in `input`.
-- Editor tools: tool names in `editorTools`. All of them map to the single global editor slot. The default list is `execute_code`, `run_tests`, `refresh_unity`, `manage_editor`, `manage_scene`, `manage_asset`, `manage_gameobject`, `manage_prefab`, `manage_prefabs`, `manage_script`, `manage_shader`, `manage_animation`, `manage_components`, `manage_scriptable_object`, `manage_texture`, and `manage_package`.
+- Editor tools: tool names in `editorTools`, or their `mcp__unity__<name>` MCP equivalents (both `manage_editor` and `mcp__unity__manage_editor` are normalized to `manage_editor`). All of them map to the single global editor slot. The default list is `execute_code`, `run_tests`, `refresh_unity`, `manage_editor`, `create_script`, `delete_script`, `script_apply_edits`, `apply_text_edits`, `manage_scene`, `manage_asset`, `manage_gameobject`, `manage_prefab`, `manage_prefabs`, `manage_script`, `manage_shader`, `manage_animation`, `manage_components`, `manage_scriptable_object`, `manage_texture`, and `manage_package`. Read-only tools such as `read_console`, `manage_camera`, `unity_reflect`, and `unity_docs` are deliberately not editor tools.
 
 Any other tool name is not guarded (for example `read`, `pwsh`, `run_code`, `cua_run_code`, or an unrecognized MCP tool).
 
@@ -117,6 +127,18 @@ Modes:
 - `off`: no guard checks. Claims and queueing still work.
 
 The guard is cooperative. It cannot stop `pwsh`, `run_code`, `cua_run_code`, direct filesystem calls, external editors, a tool whose name is not in the list, a process on another Host, or a session that ignores the tool result. The `write`/`edit` guard looks at `file_path`, so a shell redirect or script is invisible. Do not use those channels to bypass a conflict.
+
+## Play Mode lock
+
+Unity is single-instance per project, and `Assets/**/*.cs` (`.cs`, `.asmdef`, `.asmref`) edits trigger Auto Refresh compilation and a domain reload that interrupts Play for everyone. The broker therefore combines claim checks with a Play Mode lock driven by `Assets/Scripts/Editor/PlayModeBeacon.cs`.
+
+- **Beacon file**: `Library/onedeck-play-state.json` (under `Library/` so writes never trigger asset imports; headless `Application.isBatchMode` AssetImportWorker processes are ignored so their PID never clobbers the main editor beacon). The main editor writes it atomically (`write .tmp` then overwrite copy) on initialization/domain reload, `EnteredPlayMode` (`isPlaying: true`), `ExitingPlayMode`, `EnteredEditMode`, and `quitting` (`isPlaying: false` immediately on Stop), and refreshes `heartbeatAtMs` every 3 seconds only while `EditorApplication.isPlaying` is true. Fields: `isPlaying`, `pid`, `heartbeatAtMs` (UTC epoch ms), `updatedAtMs`, `reason`.
+- **Liveness check**: `isPlaying` is considered active only when `isPlaying === true`, `now - heartbeatAtMs <= 60000` ms, and the beacon `pid` is still alive (`process.kill(pid, 0)` succeeds or throws `EPERM`; `ESRCH` counts as dead). Missing, unreadable, or malformed JSON fails open (not locked).
+- **Manual vs agent Play**: on entering Play (`isPlaying` transitions from false/unverified to verified-true), an in-memory `playOwnerSessionId` is kept only if a session called `manage_editor({ action: "play" })` (or `execute_code` containing `EditorApplication.isPlaying = true` / `EditorApplication.EnterPlaymode`) and that call was not denied by the guard within the preceding 30 seconds. Otherwise the Play is classified as manual/unowned (`isHumanPlay: true`, `ownerSessionId: null`). If the owner session ends or calls `dropOwner`, `ownerSessionId` becomes `null` and the Play stays locked against non-owners.
+- **Non-owner denials (`[PLAY_LOCK_ACTIVE] ...`)** while active: `manage_editor` actions `stop`/`play`/`pause`/`deploy_package`/`restore_package`; all `run_tests` and `refresh_unity` calls; `execute_code` matching `EditorApplication.isPlaying =`, `EnterPlaymode`/`ExitPlaymode`/`Stop`, `AssetDatabase.Refresh(`, or `EditorSceneManager.OpenScene`/`LoadSceneInPlayMode`; and script-writing tools `create_script`, `delete_script`, `script_apply_edits`, `apply_text_edits`, plus `manage_script` with action `create`/`delete` (`read` stays allowed).
+- **Denials for every session including the owner**: DSH `write`/`edit`/`apply_patch` touching any path under `Assets/` ending in `.cs`, `.asmdef`, or `.asmref` (case-insensitive), because editing scripts while playing causes a domain reload on editor focus. Non-C# files (e.g. `docs/*.md`, prefabs without script edits) and read-only MCP/`execute_code` inspection stay allowed.
+- **Automatic release**: as soon as a subsequent guard/status check reads `isPlaying: false` (written immediately by `ExitingPlayMode`), an expired heartbeat, or a dead PID, `active` becomes false, `releasedForCurrentRun` resets to false, and Play ownership clears — re-arming protection for the next Play run without manual unlock.
+- **Guard modes**: in `conflict` and `strict` modes Play lock denials are hard rejections audited as `guard_denied` with `reason: "PLAY_LOCK_ACTIVE"` (checked before claim conflicts). In `audit` mode they are not denied and are audited as `guard_would_deny` with `reason: "PLAY_LOCK_ACTIVE"`. In `off` mode the Play lock guard is skipped entirely and records no audit events.
 
 ## State files and lifecycle
 
@@ -141,7 +163,7 @@ When the claim-broker tools are available, use them instead of writing or deleti
 - No active-claim TTL, heartbeat, timeout, preemption, priority queue, forced release, or admin override. A stuck or crashed session can hold resources until it is disposed or the Host restarts; a waiter should rely on its wait timeout (`block` returns `WAIT_TIMEOUT`; `park` expires at `expiresInSeconds`).
 - No file-content merge and no pending-write queue. After a grant, the session re-reads and writes its own change. There is no automatic three-way merge.
 - One active claim per session id. There is no parent/subagent sharing, nested claims, or reference counting.
-- Only exact DSH tool names listed above are guarded. Target-tool mappings for a new MCP server must be added through `editorTools`; there is no dynamic schema discovery.
+- Only DSH tool names listed above (and `mcp__unity__`-prefixed variants of editor tools) are guarded. Target-tool mappings for a new MCP server must be added through `editorTools` (bare names; `mcp__unity__` is normalized automatically); there is no dynamic schema discovery.
 - The `claim-broker` followup source kind is plugin-defined. DSH consumers that do not know it should fall through as an unknown user-message source; some transcript UIs may render it generically.
 - Version 0.1 targets DSH Desktop Host `0.3.0-rc.4`. The plugin APIs it uses are pre-stable; re-verify after a DSH upgrade.
 

@@ -691,3 +691,260 @@ test('state snapshots, audit, the host lock, and a fresh epoch behave as diagnos
 	assert.equal(fresh.list({ ownerSessionId: 'C' }).claims.length, 0)
 	assert.equal((await claim(fresh, 'C', ['Assets/Persist.cs'])).status, 'GRANTED')
 })
+
+function writePlayState(root, data) {
+	const libraryDir = path.join(root, 'Library')
+	fs.mkdirSync(libraryDir, { recursive: true })
+	const filePath = path.join(libraryDir, 'onedeck-play-state.json')
+	if (typeof data === 'string') {
+		fs.writeFileSync(filePath, data, 'utf8')
+	} else {
+		fs.writeFileSync(filePath, JSON.stringify(data), 'utf8')
+	}
+	return filePath
+}
+
+function liveBeacon(root, clock, overrides = {}) {
+	return writePlayState(root, {
+		isPlaying: true,
+		pid: process.pid,
+		heartbeatAtMs: clock.time,
+		updatedAtMs: clock.time,
+		reason: 'test',
+		...overrides,
+	})
+}
+
+function findDeadPid() {
+	for (let pid = 999999; pid > 900000; pid -= 137) {
+		try {
+			process.kill(pid, 0)
+		} catch (err) {
+			if (err && err.code === 'ESRCH') return pid
+		}
+	}
+	throw new Error('Could not find an unused dead PID for test')
+}
+
+function readAuditEntries(root) {
+	const auditPath = path.join(root, '.agent_registry', 'broker', 'audit.jsonl')
+	if (!fs.existsSync(auditPath)) return []
+	return fs.readFileSync(auditPath, 'utf8')
+		.split(/\r?\n/)
+		.filter(Boolean)
+		.map(line => JSON.parse(line))
+}
+
+test('mcp__unity__ prefixed editor tools map to the global editor slot and claim conflicts', async t => {
+	const { broker } = makeHarness(t, { broker: { guardMode: 'conflict' } })
+	const granted = await claim(broker, 'A', [], { editor: ['execute_code'] })
+	assert.equal(granted.status, 'GRANTED')
+
+	for (const toolName of ['mcp__unity__manage_editor', 'mcp__unity__run_tests', 'mcp__unity__refresh_unity', 'mcp__unity__execute_code']) {
+		const reason = broker.guardCheck({ ownerSessionId: 'B', toolName, args: { action: 'stop' } })
+		assert.equal(typeof reason, 'string', `${toolName} should be blocked by editor claim`)
+		assert.match(reason, /CLAIM_CONFLICT/)
+	}
+	// Different labels for the same global editor slot still conflict across the prefix boundary.
+	const prefixedClaim = await claim(broker, 'C', [], { editor: ['manage_editor'] })
+	assert.equal(prefixedClaim.status, 'CONFLICT')
+	// Read-only Unity MCP tools stay outside the editor slot so inspection is never blocked by claims.
+	for (const toolName of ['mcp__unity__read_console', 'mcp__unity__manage_camera', 'mcp__unity__unity_reflect', 'mcp__unity__unity_docs']) {
+		assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName, args: { action: 'screenshot' } }), undefined)
+	}
+	// Script creation/editing MCP tools now count as editor tools too.
+	for (const toolName of ['mcp__unity__create_script', 'mcp__unity__delete_script', 'mcp__unity__script_apply_edits', 'mcp__unity__apply_text_edits']) {
+		assert.match(broker.guardCheck({ ownerSessionId: 'B', toolName, args: {} }), /CLAIM_CONFLICT/)
+	}
+})
+
+test('manual Play lock blocks disruptive non-owner calls while allowing read-only inspection and non-script writes', t => {
+	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict', persist: true } })
+	liveBeacon(root, clock, { reason: 'EnteredPlayMode' })
+
+	const deniedB = [
+		['mcp__unity__manage_editor', { action: 'stop' }],
+		['mcp__unity__manage_editor', { action: 'play' }],
+		['mcp__unity__manage_editor', { action: 'pause' }],
+		['mcp__unity__manage_editor', { action: 'deploy_package' }],
+		['mcp__unity__manage_editor', { action: 'restore_package' }],
+		['manage_editor', { action: 'stop' }],
+		['mcp__unity__run_tests', { mode: 'EditMode' }],
+		['run_tests', {}],
+		['mcp__unity__refresh_unity', { compile: 'request' }],
+		['refresh_unity', {}],
+		['mcp__unity__execute_code', { code: 'EditorApplication.isPlaying = false;' }],
+		['execute_code', { code: 'UnityEditor.EditorApplication.ExitPlaymode();' }],
+		['execute_code', { code: 'EditorApplication.EnterPlaymode();' }],
+		['execute_code', { code: 'AssetDatabase.Refresh();' }],
+		['execute_code', { code: 'EditorSceneManager.OpenScene("Assets/Scenes/GameScene.unity");' }],
+		['mcp__unity__create_script', { path: 'Assets/A.cs' }],
+		['mcp__unity__delete_script', { uri: 'Assets/A.cs' }],
+		['mcp__unity__script_apply_edits', { path: 'Assets' }],
+		['mcp__unity__apply_text_edits', { uri: 'Assets/A.cs' }],
+		['mcp__unity__manage_script', { action: 'create' }],
+		['mcp__unity__manage_script', { action: 'delete' }],
+		['write', { file_path: 'Assets/Scripts/Foo.cs' }],
+		['edit', { file_path: 'Assets/Scripts/Foo.CS' }],
+		['apply_patch', { input: '*** Begin Patch\n*** Update File: Assets/Rules.asmdef\n*** End Patch' }],
+		['write', { file_path: 'Assets/Rules.ASMREF' }],
+	]
+	for (const [toolName, args] of deniedB) {
+		const reason = broker.guardCheck({ ownerSessionId: 'B', toolName, args })
+		assert.equal(typeof reason, 'string', `${toolName} ${JSON.stringify(args)} must be denied`)
+		assert.match(reason, /PLAY_LOCK_ACTIVE/)
+		assert.match(reason, /manual\/unowned Play Mode/)
+		assert.match(reason, /unity_play_lock\(\{action:"release"\}\)/)
+	}
+
+	const status = broker.getPlayLockStatus()
+	assert.equal(status.active, true)
+	assert.equal(status.isPlaying, true)
+	assert.equal(status.isHumanPlay, true)
+	assert.equal(status.ownerSessionId, null)
+	assert.equal(status.pidAlive, true)
+	assert.equal(status.releasedForCurrentRun, false)
+	assert.equal(status.filePresent, true)
+
+	const allowedB = [
+		['mcp__unity__read_console', { action: 'get' }],
+		['mcp__unity__manage_camera', { action: 'screenshot' }],
+		['mcp__unity__unity_reflect', { action: 'get_type' }],
+		['mcp__unity__unity_docs', { action: 'lookup' }],
+		['mcp__unity__manage_editor', { action: 'telemetry_status' }],
+		['mcp__unity__execute_code', { code: 'return UnityEditor.EditorApplication.isPlaying;' }],
+		['execute_code', { code: 'return System.Diagnostics.Process.GetCurrentProcess().Id;' }],
+		['mcp__unity__manage_script', { action: 'read' }],
+		['write', { file_path: 'docs/foo.md' }],
+		['edit', { file_path: 'Assets/Prefabs/Card.prefab' }],
+		['apply_patch', { input: '*** Begin Patch\n*** Update File: docs/foo.md\n*** End Patch' }],
+	]
+	for (const [toolName, args] of allowedB) {
+		assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName, args }), undefined, `${toolName} must stay allowed`)
+	}
+
+	const deniedAudits = readAuditEntries(root).filter(entry => entry.type === 'guard_denied' && entry.reason === 'PLAY_LOCK_ACTIVE')
+	assert.ok(deniedAudits.length >= deniedB.length)
+})
+
+test('Play lock blocks .cs edits for agent owner too but lets owner stop its own Play', t => {
+	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict' } })
+	const intent = broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__manage_editor', args: { action: 'play' } })
+	assert.equal(intent, undefined)
+	clock.tick(500)
+	liveBeacon(root, clock)
+
+	const status = broker.getPlayLockStatus()
+	assert.equal(status.active, true)
+	assert.equal(status.isHumanPlay, false)
+	assert.equal(status.ownerSessionId, 'A')
+
+	assert.equal(broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), undefined)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__run_tests', args: {} }), undefined)
+	// Owner still cannot edit scripts because Auto Refresh would domain-reload its own Play session.
+	const ownerWrite = broker.guardCheck({ ownerSessionId: 'A', toolName: 'write', args: { file_path: 'Assets/Scripts/Owned.cs' } })
+	assert.match(ownerWrite, /PLAY_LOCK_ACTIVE/)
+
+	const otherStop = broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } })
+	assert.match(otherStop, /PLAY_LOCK_ACTIVE/)
+	assert.match(otherStop, /agent Play Mode started by session A/)
+
+	// Dropping the owner session leaves the live Play protected (unowned) rather than open to B.
+	broker.dropOwner('A')
+	assert.equal(broker.getPlayLockStatus().ownerSessionId, null)
+	assert.match(broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), /PLAY_LOCK_ACTIVE/)
+	assert.match(broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), /PLAY_LOCK_ACTIVE/)
+})
+
+test('agent Play intent older than 30s before isPlaying becomes true is treated as manual Play', t => {
+	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict' } })
+	broker.guardCheck({ ownerSessionId: 'A', toolName: 'execute_code', args: { code: 'EditorApplication.isPlaying = true;' } })
+	clock.tick(31_000)
+	liveBeacon(root, clock)
+	const status = broker.getPlayLockStatus()
+	assert.equal(status.active, true)
+	assert.equal(status.ownerSessionId, null)
+	assert.match(broker.guardCheck({ ownerSessionId: 'A', toolName: 'manage_editor', args: { action: 'stop' } }), /PLAY_LOCK_ACTIVE/)
+})
+
+test('Play lock auto-releases on isPlaying false and re-arms on next Play run', t => {
+	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict' } })
+	liveBeacon(root, clock)
+	assert.match(broker.guardCheck({ ownerSessionId: 'B', toolName: 'manage_editor', args: { action: 'stop' } }), /PLAY_LOCK_ACTIVE/)
+
+	writePlayState(root, { isPlaying: false, pid: process.pid, heartbeatAtMs: clock.time, updatedAtMs: clock.time, reason: 'ExitingPlayMode' })
+	assert.equal(broker.getPlayLockStatus().active, false)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), undefined)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'write', args: { file_path: 'Assets/Scripts/Foo.cs' } }), undefined)
+
+	clock.tick(1000)
+	liveBeacon(root, clock)
+	assert.equal(broker.getPlayLockStatus().active, true)
+	assert.match(broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), /PLAY_LOCK_ACTIVE/)
+})
+
+test('Play lock fails open on dead PID, expired heartbeat, malformed JSON, or missing file', t => {
+	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict' } })
+	const deadPid = findDeadPid()
+
+	liveBeacon(root, clock, { pid: deadPid })
+	assert.equal(broker.getPlayLockStatus().active, false)
+	assert.equal(broker.getPlayLockStatus().pidAlive, false)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'manage_editor', args: { action: 'stop' } }), undefined)
+
+	liveBeacon(root, clock, { heartbeatAtMs: clock.time - 60_001 })
+	assert.equal(broker.getPlayLockStatus().active, false)
+	assert.ok(broker.getPlayLockStatus().heartbeatAgeMs > 60_000)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'run_tests', args: {} }), undefined)
+
+	writePlayState(root, '{not valid json')
+	assert.equal(broker.getPlayLockStatus().active, false)
+	assert.equal(broker.getPlayLockStatus().filePresent, true)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'manage_editor', args: { action: 'stop' } }), undefined)
+
+	fs.rmSync(path.join(root, 'Library', 'onedeck-play-state.json'))
+	assert.equal(broker.getPlayLockStatus().filePresent, false)
+	assert.equal(broker.getPlayLockStatus().isPlaying, false)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'manage_editor', args: { action: 'stop' } }), undefined)
+})
+
+test('unity_play_lock release overrides only current Play run and next Play re-arms', t => {
+	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict', persist: true } })
+	liveBeacon(root, clock)
+	assert.equal(broker.getPlayLockStatus().active, true)
+
+	const released = broker.releasePlayLock('user-request')
+	assert.equal(released.releasedForCurrentRun, true)
+	assert.equal(released.active, false)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), undefined)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'write', args: { file_path: 'Assets/Scripts/Foo.cs' } }), undefined)
+
+	// Repeated reads during the same Play run keep the override active.
+	clock.tick(3000)
+	liveBeacon(root, clock)
+	assert.equal(broker.getPlayLockStatus().releasedForCurrentRun, true)
+
+	writePlayState(root, { isPlaying: false, pid: process.pid, heartbeatAtMs: clock.time, updatedAtMs: clock.time })
+	assert.equal(broker.getPlayLockStatus().releasedForCurrentRun, false)
+	clock.tick(500)
+	liveBeacon(root, clock)
+	assert.equal(broker.getPlayLockStatus().active, true)
+	assert.match(broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), /PLAY_LOCK_ACTIVE/)
+	assert.ok(readAuditEntries(root).some(entry => entry.type === 'play_lock_force_released'))
+})
+
+test('Play lock respects audit and off guard modes', t => {
+	const auditHarness = makeHarness(t, { broker: { guardMode: 'audit', persist: true } })
+	liveBeacon(auditHarness.root, auditHarness.clock)
+	assert.equal(auditHarness.broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), undefined)
+	assert.equal(auditHarness.broker.guardCheck({ ownerSessionId: 'B', toolName: 'write', args: { file_path: 'Assets/X.cs' } }), undefined)
+	const wouldDeny = readAuditEntries(auditHarness.root).filter(entry => entry.type === 'guard_would_deny' && entry.reason === 'PLAY_LOCK_ACTIVE')
+	assert.equal(wouldDeny.length, 2)
+	assert.equal(readAuditEntries(auditHarness.root).filter(entry => entry.type === 'guard_denied' && entry.reason === 'PLAY_LOCK_ACTIVE').length, 0)
+
+	const offHarness = makeHarness(t, { broker: { guardMode: 'off', persist: true } })
+	liveBeacon(offHarness.root, offHarness.clock)
+	assert.equal(offHarness.broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), undefined)
+	const offEvents = readAuditEntries(offHarness.root).filter(entry => entry.reason === 'PLAY_LOCK_ACTIVE')
+	assert.equal(offEvents.length, 0)
+})

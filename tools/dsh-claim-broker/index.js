@@ -138,6 +138,26 @@ const TOOL_DEFINITIONS = [
 			},
 		},
 	},
+	{
+		name: 'unity_play_lock',
+		description: [
+			'Inspect or override the Claim Broker Play Mode lock.',
+			'"status" returns whether a manual or agent-owned Unity Play session currently blocks non-owner sessions from stopping Play, running tests, refreshing scripts, or editing Assets C# sources (the lock releases automatically when Play Mode ends).',
+			'Only call release when the human user explicitly asks to override/unlock Play Mode protection — never on your own initiative to bypass a conflict. Normal release is automatic when Play Mode ends.',
+		].join(' '),
+		schema: {
+			properties: {
+				action: { type: 'string', enum: ['status', 'release'], description: '"status" reads Play lock state; "release" overrides the lock for the current Play run only (human request required).' },
+			},
+			required: ['action'],
+			execute: async (args, exec, helpers) => {
+				const broker = await helpers.brokerForExec(exec)
+				if (args.action === 'status') return broker.getPlayLockStatus()
+				if (args.action === 'release') return broker.releasePlayLock(exec.agent.id)
+				throw new ClaimError('CLAIM_INVALID_ARGUMENT', 'unity_play_lock action must be "status" or "release".')
+			},
+		},
+	},
 ]
 
 function asObject(args) {
@@ -268,7 +288,7 @@ export function apply(ctx, config = {}) {
 	const toolInstances = TOOL_DEFINITIONS.map(definition => tool(
 		definition.name,
 		definition.description,
-		{ properties: definition.schema.properties },
+		{ properties: definition.schema.properties, ...(definition.schema.required ? { required: definition.schema.required } : {}) },
 		async (rawArgs, exec) => {
 			const args = asObject(rawArgs ?? {})
 			return definition.schema.execute(args, exec, helperSet)

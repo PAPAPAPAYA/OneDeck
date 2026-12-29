@@ -15,6 +15,7 @@ const TOOL_NAMES = [
 	'claim_list',
 	'claim_release',
 	'claim_wait_cancel',
+	'unity_play_lock',
 ]
 
 async function settle() {
@@ -122,7 +123,7 @@ function makeRoot(t) {
 	return root
 }
 
-test('apply registers five raw tools and a guard, then park wake end-to-end through followup', async (t) => {
+test('apply registers six raw tools and a guard, then park wake end-to-end through followup', async (t) => {
 	const root = makeRoot(t)
 	const fake = makeFakeContext(root)
 	t.after(() => fake.dispose())
@@ -274,4 +275,53 @@ test('a failed wake rolls the offer back and advances to the next waiter', async
 	assert.equal(states.waiters[0].ownerSessionId, 'F')
 	assert.equal(states.waiters[0].waiterId, eWait.waiter.waiterId)
 	assert.equal(states.waiters[0].state, 'OFFERED')
+})
+
+test('unity_play_lock exposes status and human-gated release through tool schema and guard', async (t) => {
+	const root = makeRoot(t)
+	const fake = makeFakeContext(root)
+	t.after(() => fake.dispose())
+	plugin.apply(fake.ctx, {})
+
+	const playLockTool = fake.tools.get('unity_play_lock')
+	assert.ok(playLockTool)
+	assert.equal(playLockTool.parameters.type, 'object')
+	assert.equal(playLockTool.parameters.additionalProperties, false)
+	assert.deepEqual(playLockTool.parameters.required, ['action'])
+	assert.deepEqual(playLockTool.parameters.properties.action.enum, ['status', 'release'])
+	assert.match(playLockTool.description, /Only call release when the human user explicitly asks/)
+
+	const a = makeAgent('A', root)
+	const b = makeAgent('B', root)
+	fake.agents.set('A', a)
+	fake.agents.set('B', b)
+
+	const initial = await playLockTool.execute({ action: 'status' }, makeExec(a, 'unity_play_lock', { action: 'status' }))
+	assert.equal(initial.active, false)
+	assert.equal(initial.filePresent, false)
+
+	// Write a live manual Play beacon using the real wall clock because plugin brokers use Date.now.
+	fs.mkdirSync(path.join(root, 'Library'), { recursive: true })
+	fs.writeFileSync(path.join(root, 'Library', 'onedeck-play-state.json'), JSON.stringify({
+		isPlaying: true,
+		pid: process.pid,
+		heartbeatAtMs: Date.now(),
+		updatedAtMs: Date.now(),
+		reason: 'EnteredPlayMode',
+	}), 'utf8')
+
+	const active = await playLockTool.execute({ action: 'status' }, makeExec(b, 'unity_play_lock', { action: 'status' }))
+	assert.equal(active.active, true)
+	assert.equal(active.isHumanPlay, true)
+	assert.match(fake.guards[0](makeExec(b, 'mcp__unity__manage_editor', { action: 'stop' })), /PLAY_LOCK_ACTIVE/)
+	// unity_play_lock itself is never intercepted by the claim guard.
+	assert.equal(fake.guards[0](makeExec(b, 'unity_play_lock', { action: 'release' })), undefined)
+
+	const released = await playLockTool.execute({ action: 'release' }, makeExec(b, 'unity_play_lock', { action: 'release' }))
+	assert.equal(released.releasedForCurrentRun, true)
+	assert.equal(released.active, false)
+	assert.equal(fake.guards[0](makeExec(b, 'mcp__unity__manage_editor', { action: 'stop' })), undefined)
+
+	const auditText = fs.readFileSync(path.join(root, '.agent_registry', 'broker', 'audit.jsonl'), 'utf8')
+	assert.match(auditText, /play_lock_force_released/)
 })

@@ -13,14 +13,20 @@ export const CLAIM_TOOL_NAMES = Object.freeze([
 	'claim_wait_cancel',
 	'claim_list',
 	'claim_accept',
+	'unity_play_lock',
 ])
 
 // These names are Unity MCP / DSH MCP tool names observed in this workspace. A deployment can replace the list with config.editorTools.
+// Read-only tools (read_console, manage_camera, unity_reflect, unity_docs) are deliberately absent so Play Mode can be inspected safely.
 export const DEFAULT_EDITOR_TOOLS = Object.freeze([
 	'execute_code',
 	'run_tests',
 	'refresh_unity',
 	'manage_editor',
+	'create_script',
+	'delete_script',
+	'script_apply_edits',
+	'apply_text_edits',
 	'manage_scene',
 	'manage_asset',
 	'manage_gameobject',
@@ -34,6 +40,25 @@ export const DEFAULT_EDITOR_TOOLS = Object.freeze([
 	'manage_texture',
 	'manage_package',
 ])
+
+const MCP_UNITY_PREFIX = 'mcp__unity__'
+const PLAY_HEARTBEAT_MAX_AGE_MS = 60000
+const PLAY_OWNER_INTENT_WINDOW_MS = 30000
+const PLAY_LOCK_MANAGE_ACTIONS = new Set(['stop', 'play', 'pause', 'deploy_package', 'restore_package'])
+const PLAY_LOCK_SCRIPT_TOOLS = new Set(['create_script', 'delete_script', 'script_apply_edits', 'apply_text_edits'])
+const PLAY_LOCK_SOURCE_EXT_RE = /\.(?:cs|asmdef|asmref)$/i
+const ENTER_PLAY_CODE_RE = /EditorApplication\s*\.\s*(isPlaying\s*=\s*true|EnterPlaymode)\b/
+const DISRUPT_PLAY_CODE_RES = Object.freeze([
+	/EditorApplication\s*\.\s*isPlaying\s*=/,
+	/EditorApplication\s*\.\s*(EnterPlaymode|ExitPlaymode|Stop)\b/,
+	/AssetDatabase\s*\.\s*Refresh\s*\(/,
+	/EditorSceneManager\s*\.\s*(OpenScene|LoadSceneInPlayMode)\b/,
+])
+
+function baseToolName(toolName) {
+	if (typeof toolName !== 'string') return toolName
+	return toolName.startsWith(MCP_UNITY_PREFIX) ? toolName.slice(MCP_UNITY_PREFIX.length) : toolName
+}
 
 export class ClaimError extends Error {
 	constructor(code, message) {
@@ -218,7 +243,12 @@ export class ClaimBroker {
 		if (!GUARD_MODES.includes(this.guardMode)) {
 			throw new Error(`ClaimBroker guardMode must be one of: ${GUARD_MODES.join(', ')}.`)
 		}
-		this.editorTools = new Set(options.editorTools ?? DEFAULT_EDITOR_TOOLS)
+		this.editorTools = new Set(Array.from(options.editorTools ?? DEFAULT_EDITOR_TOOLS, baseToolName))
+		this.playOwnerSessionId = null
+		this.playLockReleasedForCurrentRun = false
+		this.playOwnerIntentAt = null
+		this.playLockStatePath = path.join(this.root, 'Library', 'onedeck-play-state.json')
+		this._playObservedPlaying = false
 		this.offerTtlMs = options.offerTtlMs ?? 120000
 		this.instanceId = options.instanceId ?? randomUUID()
 		this.pid = options.pid ?? process.pid
@@ -1037,6 +1067,9 @@ export class ClaimBroker {
 			this._persist()
 			this._drain()
 		}
+		if (this.playOwnerSessionId === ownerSessionId) {
+			this.playOwnerSessionId = null
+		}
 	}
 
 	dispose() {
@@ -1053,6 +1086,125 @@ export class ClaimBroker {
 		if (this.persist && this.active) this._persist()
 		if (this.hasLock) this._releaseLock()
 		this.active = false
+	}
+
+	_readPlayState() {
+		const now = this.now()
+		let data = null
+		let filePresent = false
+		try {
+			const raw = fs.readFileSync(this.playLockStatePath, 'utf8')
+			filePresent = true
+			const parsed = JSON.parse(raw)
+			if (parsed && typeof parsed === 'object') data = parsed
+		} catch {
+			// Missing, partial, or unreadable beacon files fail open: never lock on stale assumptions.
+			data = null
+		}
+		const pid = data && Number.isInteger(data.pid) ? data.pid : null
+		const heartbeatAtMs = data && typeof data.heartbeatAtMs === 'number' && Number.isFinite(data.heartbeatAtMs)
+			? data.heartbeatAtMs
+			: null
+		const heartbeatAgeMs = heartbeatAtMs === null ? null : now - heartbeatAtMs
+		const pidAlive = pid !== null && isProcessAlive(pid)
+		const isPlaying = Boolean(
+			data &&
+			data.isPlaying === true &&
+			heartbeatAgeMs !== null &&
+			heartbeatAgeMs <= PLAY_HEARTBEAT_MAX_AGE_MS &&
+			pidAlive,
+		)
+		if (!isPlaying) {
+			// Leaving Play (or losing a live heartbeat/PID) re-arms the lock for the next Play run.
+			this.playOwnerSessionId = null
+			this.playLockReleasedForCurrentRun = false
+			this.playOwnerIntentAt = null
+			this._playObservedPlaying = false
+		} else if (!this._playObservedPlaying) {
+			this._playObservedPlaying = true
+			const hasFreshOwnerIntent = (
+				this.playOwnerSessionId !== null &&
+				this.playOwnerIntentAt !== null &&
+				now - this.playOwnerIntentAt <= PLAY_OWNER_INTENT_WINDOW_MS
+			)
+			if (!hasFreshOwnerIntent) {
+				this.playOwnerSessionId = null
+			}
+		}
+		return { filePresent, isPlaying, pid, pidAlive, heartbeatAgeMs }
+	}
+
+	getPlayLockStatus() {
+		const state = this._readPlayState()
+		const ownerSessionId = state.isPlaying ? this.playOwnerSessionId : null
+		return {
+			active: state.isPlaying && !this.playLockReleasedForCurrentRun,
+			isPlaying: state.isPlaying,
+			isHumanPlay: state.isPlaying && ownerSessionId === null,
+			ownerSessionId,
+			pid: state.pid,
+			pidAlive: state.pidAlive,
+			heartbeatAgeMs: state.heartbeatAgeMs,
+			releasedForCurrentRun: this.playLockReleasedForCurrentRun,
+			filePresent: state.filePresent,
+		}
+	}
+
+	releasePlayLock(ownerSessionId) {
+		this.playLockReleasedForCurrentRun = true
+		this._audit('play_lock_force_released', { ownerSessionId, isPlaying: this._readPlayState().isPlaying })
+		return this.getPlayLockStatus()
+	}
+
+	_playLockDenial(input, files, playState) {
+		if (!playState.isPlaying || this.playLockReleasedForCurrentRun) return undefined
+		const baseTool = baseToolName(input.toolName)
+		const args = input.args && typeof input.args === 'object' ? input.args : {}
+		const isOwner = this.playOwnerSessionId !== null && input.ownerSessionId === this.playOwnerSessionId
+		const lockKind = this.playOwnerSessionId === null
+			? 'manual/unowned Play Mode'
+			: `agent Play Mode started by session ${this.playOwnerSessionId}`
+		const ownerText = `Current Play ownerSessionId: ${this.playOwnerSessionId ?? '(none — manual/unowned Play)'}.`
+		const unlockText = 'It unlocks automatically when Play Mode stops (user clicks Stop), or call unity_play_lock({action:"release"}) only when the human user explicitly asks to override Play Mode protection.'
+
+		// Editing C#/asmdef sources while playing triggers Auto Refresh domain reloads for EVERY session, including the owner.
+		if (baseTool === 'write' || baseTool === 'edit' || baseTool === 'apply_patch') {
+			const scriptTargets = files.filter(file => file.toLowerCase().startsWith('assets/') && PLAY_LOCK_SOURCE_EXT_RE.test(file))
+			if (scriptTargets.length > 0) {
+				return `[PLAY_LOCK_ACTIVE] Writing ${scriptTargets.join(', ')} during ${lockKind} can trigger Unity Auto Refresh compilation and a domain reload that interrupts Play. ${ownerText} ${unlockText}`
+			}
+		}
+		if (isOwner) return undefined
+
+		let blockedAction = null
+		if (baseTool === 'manage_editor' && typeof args.action === 'string' && PLAY_LOCK_MANAGE_ACTIONS.has(args.action.toLowerCase())) {
+			blockedAction = `manage_editor(action:"${args.action}")`
+		} else if (baseTool === 'run_tests') {
+			blockedAction = 'run_tests'
+		} else if (baseTool === 'refresh_unity') {
+			blockedAction = 'refresh_unity'
+		} else if (baseTool === 'execute_code' && typeof args.code === 'string' && DISRUPT_PLAY_CODE_RES.some(re => re.test(args.code))) {
+			blockedAction = 'execute_code with Play/AssetDatabase.Refresh/scene-loading code'
+		} else if (PLAY_LOCK_SCRIPT_TOOLS.has(baseTool)) {
+			blockedAction = baseTool
+		} else if (baseTool === 'manage_script' && typeof args.action === 'string' && (args.action.toLowerCase() === 'create' || args.action.toLowerCase() === 'delete')) {
+			blockedAction = `manage_script(action:"${args.action}")`
+		}
+		if (!blockedAction) return undefined
+		return `[PLAY_LOCK_ACTIVE] ${blockedAction} is blocked by ${lockKind}; non-owner sessions must not stop/pause Play, run tests, refresh/recompile, or edit scripts. ${ownerText} Read-only inspection (read_console, manage_camera, read-only execute_code) stays allowed. ${unlockText}`
+	}
+
+	_recordPlayOwnerIntent(input) {
+		if (typeof input.ownerSessionId !== 'string' || input.ownerSessionId.length === 0) return
+		const baseTool = baseToolName(input.toolName)
+		const args = input.args && typeof input.args === 'object' ? input.args : {}
+		const entersPlay = (
+			(baseTool === 'manage_editor' && args.action === 'play') ||
+			(baseTool === 'execute_code' && typeof args.code === 'string' && ENTER_PLAY_CODE_RE.test(args.code))
+		)
+		if (!entersPlay) return
+		this.playOwnerSessionId = input.ownerSessionId
+		this.playOwnerIntentAt = this.now()
 	}
 
 	_guardTargets(toolName, args) {
@@ -1080,7 +1232,7 @@ export class ClaimBroker {
 				return undefined
 			}
 		}
-		if (this.editorTools.has(toolName)) return { files: [], editor: [`tool:${toolName}`] }
+		if (this.editorTools.has(baseToolName(toolName))) return { files: [], editor: [`tool:${toolName}`] }
 		return undefined
 	}
 
@@ -1088,7 +1240,17 @@ export class ClaimBroker {
 		if (!this.active || this._disposed) return undefined
 		if (this.guardMode === 'off') return undefined
 		const ownerSessionId = input.ownerSessionId
+		const playState = this._readPlayState()
 		const targets = this._guardTargets(input.toolName, input.args)
+		const playLockReason = this._playLockDenial(input, targets ? targets.files : [], playState)
+		if (playLockReason) {
+			if (this.guardMode === 'audit') {
+				this._audit('guard_would_deny', { toolName: input.toolName, ownerSessionId, files: targets ? targets.files : [], editor: targets ? targets.editor : [], reason: 'PLAY_LOCK_ACTIVE' })
+			} else {
+				this._audit('guard_denied', { toolName: input.toolName, ownerSessionId, files: targets ? targets.files : [], editor: targets ? targets.editor : [], reason: 'PLAY_LOCK_ACTIVE' })
+				return playLockReason
+			}
+		}
 		if (!targets) return undefined
 		const files = targets.files
 		const editorRequested = targets.editor.length > 0
@@ -1119,7 +1281,7 @@ export class ClaimBroker {
 				if (blocker.claimId) return `claim ${blocker.claimId} held by session ${blocker.ownerSessionId} (task: ${blocker.task})`
 				return `offered reservation ${blocker.waiterId} for session ${blocker.ownerSessionId} (task: ${blocker.task})`
 			}).join('; ')
-			const targetText = editorRequested ? `the Unity Editor (${this.editorTools.has(input.toolName) ? input.toolName : 'editor'})` : files.join(', ')
+			const targetText = editorRequested ? `the Unity Editor (${this.editorTools.has(baseToolName(input.toolName)) ? input.toolName : 'editor'})` : files.join(', ')
 			conflictReason = `[CLAIM_CONFLICT] ${input.toolName} targets ${targetText}, which conflicts with ${blockerText}. Do not run it yet. Use claim_acquire with wait {mode:"block"} or {mode:"park"} to queue, or choose other work.`
 		}
 
@@ -1141,6 +1303,7 @@ export class ClaimBroker {
 			if (conflictReason) {
 				this._audit('guard_would_deny', { toolName: input.toolName, ownerSessionId, files, editor: targets.editor, reason: 'CLAIM_CONFLICT' })
 			}
+			this._recordPlayOwnerIntent(input)
 			return undefined
 		}
 		if (conflictReason) {
@@ -1151,6 +1314,7 @@ export class ClaimBroker {
 			this._audit('guard_denied', { toolName: input.toolName, ownerSessionId, files, editor: targets.editor, reason: 'CLAIM_REQUIRED' })
 			return strictReason
 		}
+		this._recordPlayOwnerIntent(input)
 		return undefined
 	}
 }
