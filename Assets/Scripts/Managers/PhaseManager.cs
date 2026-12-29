@@ -1001,7 +1001,10 @@ public class PhaseManager : MonoBehaviour
 	{
 		if (_statsPanel == null) return;
 		if (currentGamePhaseRef == null || currentGamePhaseRef.Value() != EnumStorage.GamePhase.Result) return;
+		_advanceButton = null; // ShowStatsPanel's Clear() destroys the old button with the page root
 		ShowStatsPanel();
+		if (_statsPanel != null && PhaseTransitionDriver.Available)
+			_advanceButton = _statsPanel.BuildAdvanceButton(resultStatsPanelLayoutV2, _isRunEnded, RequestAdvanceFromResult);
 	}
 
 	// Right-click the component header in the Inspector to rebuild the stats panel manually.

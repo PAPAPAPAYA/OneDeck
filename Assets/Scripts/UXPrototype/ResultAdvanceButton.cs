@@ -3,9 +3,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// S2 advance control (plan D1): the explicit [继续] / [查看结算] button at the bottom of the Result
-/// page. Runtime-built on the page's own canvas (no prefab/scene wiring) and reusing the tab pill's
-/// physics, so the page keeps ONE button language. It arms after a short delay so the click that
+/// S2 advance control (plan D1): the explicit [继续] / [查看结算] button at the bottom-left of the
+/// Result hero band, under the outcome glyph (2026-12-29 revision). Runtime-built inside HeroBand
+/// (no prefab/scene wiring) and reusing the tab pill's physics, so the page keeps ONE button language
+/// and the button rides PageBody's entrance fade/scale. It arms after a short delay so the click that
 /// ended the combat cannot dismiss the page by itself.
 /// </summary>
 public class ResultAdvanceButton : MonoBehaviour
@@ -16,27 +17,28 @@ public class ResultAdvanceButton : MonoBehaviour
 
 	public bool IsArmed => Time.unscaledTime >= _armAt;
 
-	public static ResultAdvanceButton Build(RectTransform pageRoot, ResultStatsPanelLayoutV2 layout, bool terminal, Action onPress)
+	public static ResultAdvanceButton Build(RectTransform heroBandRect, ResultStatsPanelLayoutV2 layout, bool terminal, Action onPress)
 	{
-		if (pageRoot == null) return null;
-		var go = new GameObject("ResultAdvanceButton");
+		if (heroBandRect == null) return null;
+		var go = new GameObject("ResultAdvanceButton", typeof(RectTransform));
+		go.transform.SetParent(heroBandRect, false);
 		var component = go.AddComponent<ResultAdvanceButton>();
-		component.Init(pageRoot, layout ?? new ResultStatsPanelLayoutV2(), terminal, onPress);
+		component.Init(heroBandRect, layout ?? new ResultStatsPanelLayoutV2(), terminal, onPress);
 		return component;
 	}
 
-	private void Init(RectTransform pageRoot, ResultStatsPanelLayoutV2 layout, bool terminal, Action onPress)
+	private void Init(RectTransform heroBandRect, ResultStatsPanelLayoutV2 layout, bool terminal, Action onPress)
 	{
 		_onPress = onPress;
 		float pageH = layout.referenceResolution.y;
-		var size = new Vector2(layout.advanceButtonWidthFraction * pageH, layout.advanceButtonHeightFraction * pageH);
-		_pill = ResultPillButton.Create(pageRoot, terminal ? "查看结算" : "继续", size, null, Press);
+		var size = new Vector2(layout.advanceButtonHeroWidthFraction * pageH, layout.advanceButtonHeightFraction * pageH);
+		_pill = ResultPillButton.Create(heroBandRect, terminal ? "查看结算" : "继续", size, null, Press);
 
 		var rect = (RectTransform)_pill.root.transform;
-		rect.anchorMin = new Vector2(0.5f, 0f);
-		rect.anchorMax = new Vector2(0.5f, 0f);
-		rect.pivot = new Vector2(0.5f, 0f);
-		rect.anchoredPosition = new Vector2(0f, layout.advanceButtonBottomFraction * pageH);
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.zero;
+		rect.pivot = Vector2.zero;
+		rect.anchoredPosition = new Vector2(layout.advanceButtonHeroLeftMargin, layout.advanceButtonHeroBottomMargin);
 
 		_armAt = Time.unscaledTime + layout.advanceButtonArmDelay;
 		_pill.button.interactable = false;

@@ -415,6 +415,42 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 	}
 
 	[Test]
+	public void AdvanceButton_BuildsInsideHeroBand_ForNonEmptyAndEmptyPacks_AndClearsWithPage()
+	{
+		var canvasGo = CreateGameObject("TestCanvasAdvance");
+		var canvas = canvasGo.AddComponent<Canvas>();
+		var layout = new ResultStatsPanelLayoutV2();
+
+		foreach (bool empty in new[] { false, true })
+		{
+			var rows = empty ? new List<PerCardStatRecord>() : MakePageRows();
+			var pack = CombatChartPackBuilder.Build(rows, null, empty ? 0 : 1);
+			var panel = CreateGameObject("PagePanelAdvance_" + empty).AddComponent<ResultStatsPanel>();
+			_pagePanel = panel;
+
+			panel.BuildChartPage(canvas, pack, CombatOutcome.Win, layout);
+			var button = panel.BuildAdvanceButton(layout, empty, null);
+			Assert.IsNotNull(button, "BuildAdvanceButton succeeds for empty=" + empty);
+
+			var pageRoot = GameObject.Find("ResultStatsPanelRoot");
+			Assert.IsNotNull(pageRoot);
+			var hero = pageRoot.transform.Find("PageBody/HeroAnchor/HeroBand");
+			Assert.IsNotNull(hero, "HeroBand exists in production page hierarchy");
+			string label = empty ? "查看结算" : "继续";
+			var pill = hero.Find("Pill_" + label);
+			Assert.IsNotNull(pill, "button pill (" + label + ") is a child of HeroBand, not the page root");
+			Assert.IsTrue(pill.IsChildOf(hero));
+			Assert.IsNull(pageRoot.transform.Find("Pill_" + label), "button must not be parented to the page root");
+
+			Transform capturedPill = pill;
+			panel.Clear();
+			_pagePanel = null;
+			Assert.IsTrue(capturedPill == null, "Clear() destroys the advance button with the page");
+			Assert.IsTrue(button == null, "Clear() leaves no live ResultAdvanceButton component behind");
+		}
+	}
+
+	[Test]
 	public void AdvanceGate_TruthTable_SpaceAndAutoSpaceAlwaysAdvance()
 	{
 		// Space / autoSpace advance regardless of the pointer.

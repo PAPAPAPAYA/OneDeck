@@ -8,17 +8,17 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 233 |
-| Status `active` | 220 |
+| Entries total | 234 |
+| Status `active` | 221 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 160 |
+| Active Play `pending` | 161 |
 | Active Play `pass` | 60 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
-| Open (pending/fail) VerifyMode `manual` | 160 |
-| Active entries linked to a plan (`> Plan:`) | 56 |
+| Open (pending/fail) VerifyMode `manual` | 161 |
+| Active entries linked to a plan (`> Plan:`) | 57 |
 | Active entries unlinked (`Plan: none`) | 164 |
 
 ## Open Play Items (pending or fail)
@@ -32,6 +32,7 @@ Only items below are watched by the Play probe hub by default. Legacy `row N` re
 | [RC-20261213-row177](regression/RC-20261213-row177.md) | Visual fix + rework (2026-12-13, plan-hp-strip-2026-12-13 Stage 1): the combat HP compare bar never moved - every hit left it at 50/50 while [HpDisplayDiag][Bar] logged the fill... | [plan-hp-strip-2026-12-13.md](../plans/plan-hp-strip-2026-12-13.md) | `manual` | `T1` | 2026-12-13 | 177 |
 | [RC-20261126-row161](regression/RC-20261126-row161.md) | Visual fix (2026-11-26, plan-opponent-select-page-2026-10-06 §4.4): hover never worked on the selection page — tooltip, lift and enlarge were ALL unreachable because OpponentSel... | [plan-opponent-select-page-2026-10-06.md](../plans/plan-opponent-select-page-2026-10-06.md) | `manual` | `T1` | 2026-11-26 | 161 |
 | [RC-20261126-row162](regression/RC-20261126-row162.md) | New feature (2026-11-26, plan-opponent-select-page-2026-10-06 §4.3 ruling, shop-parity): selection key-card faces get the shelf EXACT hover-lift + click-enlarge interactions by... | [plan-opponent-select-page-2026-10-06.md](../plans/plan-opponent-select-page-2026-10-06.md) | `manual` | `T1` | 2026-11-26 | 162 |
+| [RC-20261229-result-advance-in-hero](regression/RC-20261229-result-advance-in-hero.md) | Result advance button sits inside hero band bottom-left | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `manual` | `T1` | 2026-12-29 | none |
 | [RC-20261217-row196](regression/RC-20261217-row196.md) | Visual/UX fix (2026-12-17, user playtest of pack claiming): multi-pack settle rows squeezed 4/5 offers into one shrunken row, the Upgrades panel stayed aligned with LV/XP, owned... | [plan-settle-centered-reveal-dim-2026-12-16.md](../plans/plan-settle-centered-reveal-dim-2026-12-16.md) | `manual` | `T1` | 2026-12-17 | 196 |
 | [RC-20261227-settle-xp-bar-hold-full-segment](regression/RC-20261227-settle-xp-bar-hold-full-segment.md) | Settle entry XP bar fills to 100%, holds full for holdSec after header m ticks, then resets to 0 and rises the next segment; full fill covers track end-to-end and 0% draws no stub | [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `manual` | `T1` | 2026-12-27 | none |
 | [RC-20261215-row183](regression/RC-20261215-row183.md) | Visual fix (2026-12-15, plan-settle-mode-left-column-2026-12-14 Stage 1 Play feedback): in settle mode the section panels did not follow the page - the 卡组 panel stayed at its pr... | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `manual` | `T1` | 2026-12-15 | 183 |
@@ -409,10 +410,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20260517-row3](regression/RC-20260517-row3.md) | 3 | Existing cards snap instantly when new card added + Bury/Stage | none | `unknown` | `pass` | `manual` | `T1` | 2026-05-17 | 2026-05-17 |
 | [RC-20260515-row2](regression/RC-20260515-row2.md) | 2 | Bury-then-Stage reactive chain causes wrong animation target index | none | `unknown` | `pass` | `manual` | `T1` | 2026-05-15 | 2026-05-15 |
 
-### ui (21)
+### ui (22)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20261229-result-advance-in-hero](regression/RC-20261229-result-advance-in-hero.md) | none | Result advance button sits inside hero band bottom-left | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-29 |
 | [RC-20261216-row191](regression/RC-20261216-row191.md) | 191 | Visual fix (2026-12-16, OLM probe run pass=70 fail=3): the settle mode left the shop shelf panel, its header and the reroll button visible next to the pack panel - E2a shelf sup... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-16 |
 | [RC-20261216-row192](regression/RC-20261216-row192.md) | 192 | Visual fix (2026-12-16, user report): the money chip count-up never showed on shop entry — EnterShop pays payday and refreshes the chrome at the Result->Shop travel START (fix 4... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-16 |
 | [RC-20261215-row184](regression/RC-20261215-row184.md) | 184 | Capacity fix (2026-12-15, plan-settle-mode-left-column-2026-12-14 R19 slot rule): granted upgrade slots above 9 were not drawn - frames = min(upgradeCap, utilityPanelMaxSlots) a... | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-15 |

@@ -3,6 +3,7 @@
 > Status: implemented
 > Evidence: P0, A-E and F landed in main (F shipped as PauseMenu + world compendium 4fe5b217/66ac18a3; E3 via PhaseManager.ShouldDeferResetToSettleMode; abandon via 06466829)
 > Note: Section 6 Open Items remain: #2 volume/mixer settings UI (Sfx.MasterVolume is a non-persisted static float; no volume/fullscreen UI), #3 compendium UI content pass, #4 portrait layout deferred, #6 Miro flow frame stale, #7 graduation slot baseline (33) unresolved, #11 post-target escalation shelved.
+> Regression: 0/1 closed; play-pending: RC-20261229-result-advance-in-hero
 
 > 原状态: IMPLEMENTED IN MAIN (reconciled 2026-12-26; header previously read "implementation NOT started").
 > P0, A-D, E1/E2a/E2b/E4/E5/E6 and F landed in production (F shipped as PauseMenu + world-space compendium:
@@ -217,9 +218,14 @@ Transitions:
 	advance control and the terminal wording. The 12-04 "popup" wording and the 12-05/06
 	"text block" wording are both superseded by this page - there is no popup.
 - `ResultAdvanceButton` (runtime uGUI, page-owned through `ResultStatsPanel.BuildAdvanceButton`):
-	a bottom-centre pill under the chart card, label 继续 / terminal run-end 查看结算; it reuses
+	inside HeroBand bottom-left under the outcome glyph (继续 / terminal run-end 查看结算); it reuses
 	`ResultPillButton` (the tab physics) and arms after `advanceButtonArmDelay` (0.25 s) so the click
-	that ended the combat cannot dismiss the page. Layout knobs (fractions of page height) live on
+	that ended the combat cannot dismiss the page. UI revision 2026-12-29: moved from the page
+	bottom-centre under the chart card into the dark hero band's bottom-left corner so the pill
+	fades/scales with `PageBody` and never crowds the chart; width/left/bottom use fresh layout keys
+	(`advanceButtonHeroWidthFraction` = 0.155, `advanceButtonHeroLeftMargin` = 24,
+	`advanceButtonHeroBottomMargin` = 18, reference pixels at 1080p) so GameScene's serialized legacy
+	`advanceButtonWidthFraction` (0.2) is ignored. Layout knobs (fractions of page height) live on
 	`ResultStatsPanelLayoutV2`.
 - Advance gate: with the driver available a bare click NEVER advances - only the button or
 	Space/autoSpace (`ShouldAdvanceFromResultViaButton`). The terminal button's press runs the normal
@@ -452,8 +458,10 @@ C - server state - DONE 2026-12-13:
 D - S2 result page advance button - DONE 2026-12-13 (form re-ruled: KEEP the full-page chart, add the
 button; no popup):
 - `ResultAdvanceButton` runtime pill (reuses `ResultPillButton`) built by
-	`ResultStatsPanel.BuildAdvanceButton` on the page root: bottom-centre, 继续 / terminal 查看结算,
-	arms after 0.25 s. Layout knobs on `ResultStatsPanelLayoutV2`.
+	`ResultStatsPanel.BuildAdvanceButton` inside HeroBand bottom-left (2026-12-29 revision; was page
+	root bottom-centre): 继续 / terminal 查看结算, arms after 0.25 s. Layout knobs on
+	`ResultStatsPanelLayoutV2`. `PhaseManager.RebuildStatsPanel` also rebuilds the button after
+	`ShowStatsPanel()` so Inspector live-tuning no longer drops it.
 - `PhaseManager`: builds the button only when `PhaseTransitionDriver.Available`; the normal gate is
 	Space/autoSpace/button (`ShouldAdvanceFromResultViaButton`) - a bare click never advances. Bypass
 	builds no button and keeps the legacy gate verbatim.

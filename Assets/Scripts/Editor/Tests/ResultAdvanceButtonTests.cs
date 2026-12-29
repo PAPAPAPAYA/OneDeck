@@ -94,13 +94,30 @@ public class ResultAdvanceButtonTests : HeadlessCombatTestFixture
 	}
 
 	[Test]
-	public void ButtonSitsUnderTheChartCard_AtTheBottomCentre()
+	public void ButtonSitsInsideHeroBand_AtBottomLeft()
 	{
-		_button = Build(false, 0f, null);
-		var rect = (RectTransform)_pageRoot.transform.GetChild(0);
-		Assert.AreEqual(0.5f, rect.anchorMin.x, 0.001f);
-		Assert.AreEqual(0f, rect.anchorMin.y, 0.001f);
-		Assert.AreEqual(0.5f, rect.pivot.x, 0.001f);
-		Assert.AreEqual(0f, rect.pivot.y, 0.001f);
+		var heroGo = new GameObject("HeroBand", typeof(RectTransform));
+		heroGo.transform.SetParent(_pageRoot.transform, false);
+		var heroRect = (RectTransform)heroGo.transform;
+		var layout = new ResultStatsPanelLayoutV2();
+		float pageH = layout.referenceResolution.y;
+		heroRect.sizeDelta = new Vector2(0.72f * pageH, 0.24f * pageH); // 777.6 x 259.2 at 1080p
+
+		_button = ResultAdvanceButton.Build(heroRect, layout, false, null);
+		Assert.IsNotNull(_button);
+		Assert.IsNull(ResultAdvanceButton.Build(null, layout, false, null), "null hero band must not fall back to another root");
+
+		var rect = heroRect.Find("Pill_继续") as RectTransform;
+		Assert.IsNotNull(rect, "button pill is parented directly under HeroBand");
+		Assert.AreEqual(Vector2.zero, rect.anchorMin);
+		Assert.AreEqual(Vector2.zero, rect.anchorMax);
+		Assert.AreEqual(Vector2.zero, rect.pivot);
+		Assert.AreEqual(24f, rect.anchoredPosition.x, 0.01f);
+		Assert.AreEqual(18f, rect.anchoredPosition.y, 0.01f);
+		Assert.LessOrEqual(rect.anchoredPosition.x + rect.sizeDelta.x, 196f,
+			"right edge must clear the 0 tick label (~x=199) and HP line start (x=214)");
+		Assert.LessOrEqual(rect.anchoredPosition.y + rect.sizeDelta.y, 80f,
+			"top edge must stay below the 64pt outcome glyph (visual bottom ~y=90)");
+		Assert.AreEqual(layout.advanceButtonHeightFraction * pageH, rect.sizeDelta.y, 0.01f);
 	}
 }

@@ -41,6 +41,7 @@ public class ResultStatsPanel : MonoBehaviour
 			_root = null;
 		}
 		_pageBody = null;
+		_pageHeroRect = null;
 		_pageTabs = null;
 		_pageCards.Clear();
 		_pagePack = null;
@@ -53,6 +54,7 @@ public class ResultStatsPanel : MonoBehaviour
 	// hero band + tab row + one chart card per tab.
 
 	private RectTransform _pageBody;
+	private RectTransform _pageHeroRect;
 	private RectTransform _pageContentRect;
 	private float _pageCardW;
 	private float _pageCardH;
@@ -141,8 +143,9 @@ public class ResultStatsPanel : MonoBehaviour
 		heroRect.pivot = new Vector2(0.5f, 1f);
 		heroRect.sizeDelta = new Vector2(cardW, heroH);
 		heroRect.anchoredPosition = new Vector2(0f, -top);
-		ResultHeroBand.Create(heroParent.transform, pack.trajectory, pack.roundCount, outcome, null,
+		var heroBand = ResultHeroBand.Create(heroParent.transform, pack.trajectory, pack.roundCount, outcome, null,
 			new Vector2(cardW, heroH), layout2.heroMaxTicks);
+		_pageHeroRect = heroBand != null ? (RectTransform)heroBand.transform : null;
 
 		bool anyContributor = pack.tabs.Any(t => t.groups.Any(g => g.you.Count > 0 || g.enemy.Count > 0));
 		if (!anyContributor)
@@ -242,13 +245,14 @@ public class ResultStatsPanel : MonoBehaviour
 	}
 
 	/// <summary>
-	/// S2 (plan D1): build the explicit advance control on THIS page's root, so Clear() removes it with
-	/// the rest of the page. PhaseManager supplies the callback (the normal Result->Shop path).
+	/// S2 (plan D1, 2026-12-29 revision): build the explicit advance control inside HeroBand's bottom-left
+	/// (under the outcome glyph), so Clear() removes it with the rest of the page and it rides PageBody's
+	/// entrance. PhaseManager supplies the callback (the normal Result->Shop path).
 	/// </summary>
 	public ResultAdvanceButton BuildAdvanceButton(ResultStatsPanelLayoutV2 layout, bool terminal, Action onPress)
 	{
-		if (_root == null) return null;
-		return ResultAdvanceButton.Build(_root, layout, terminal, onPress);
+		if (_root == null || _pageHeroRect == null) return null;
+		return ResultAdvanceButton.Build(_pageHeroRect, layout, terminal, onPress);
 	}
 
 	private void ShowPageCard(int index)
@@ -322,8 +326,12 @@ public class ResultStatsPanelLayoutV2
 
 	[Header("Advance Button (plan S2; fractions of page height)")]
 	[Range(0.03f, 0.10f)] public float advanceButtonHeightFraction = 0.052f;
-	[Range(0.10f, 0.40f)] public float advanceButtonWidthFraction = 0.20f;
-	[Range(0f, 0.08f)] public float advanceButtonBottomFraction = 0.018f;
+	[Tooltip("Width as a fraction of page height (default ~167px at 1080p, right of the HP chart). Fresh field name so GameScene's stale advanceButtonWidthFraction (0.2) cannot override it.")]
+	[Range(0.1f, 0.3f)] public float advanceButtonHeroWidthFraction = 0.155f;
+	[Tooltip("Left margin inside HeroBand in reference pixels (1080p reference).")]
+	public float advanceButtonHeroLeftMargin = 24f;
+	[Tooltip("Bottom margin inside HeroBand in reference pixels (1080p reference).")]
+	public float advanceButtonHeroBottomMargin = 18f;
 	[Tooltip("Seconds before the advance button accepts a press - swallows the click that ended the combat.")]
 	[Range(0f, 0.8f)] public float advanceButtonArmDelay = 0.25f;
 }

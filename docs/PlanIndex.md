@@ -13,7 +13,7 @@ Source of truth: `> Status:` in `plans/*.md` (code status) and `> Plan:` in `doc
 | `archived` | 19 |
 | **Total** | **167** |
 
-Regression closure across linked entries: **24 closed / 32 open** (19 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
+Regression closure across linked entries: **24 closed / 33 open** (20 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
 
 ## Needs Regression Closure
 
@@ -40,6 +40,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | [plan-settle-centered-reveal-dim-2026-12-16.md](../plans/plan-settle-centered-reveal-dim-2026-12-16.md) | `implemented` | 0/1 | 0 | 0 | 1 | 1 | 2026-12-17 |
 | [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-27 |
 | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-27 |
+| [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-29 |
 
 ## Open Plans (proposed and in_progress)
 
@@ -98,7 +99,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | 2026-12-06 | [plan-upgrades-panel-empty-slots-2026-12-06.md](../plans/plan-upgrades-panel-empty-slots-2026-12-06.md) | `implemented` | - | Merged into Option A and landed in 5df95b20 (2026-12-07) | - |
 | 2026-12-06 | [plan-utility-panel-parity-2026-12-06.md](../plans/plan-utility-panel-parity-2026-12-06.md) | `implemented` | - | 5df95b20 (utility panel parity A close-out: 3-column full-size + recessed frames), b9736a97 | Play verification pending. |
 | 2026-12-05 | [plan-utility-panel-topright-2026-12-05.md](../plans/plan-utility-panel-topright-2026-12-05.md) | `implemented` | - | 233a84a2, d2101326 (step 1 Play verified; step 2 EditMode 899 passed / 0 failed / 1 skipped) | Step 2 Play acceptance (section 8) pending. |
-| 2026-12-04 | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `implemented` | - | P0, A-E and F landed in main (F shipped as PauseMenu + world compendium 4fe5b217/66ac18a3; E3 via PhaseManager.ShouldDeferResetToSettleMode; abandon via 06466829) | Section 6 Open Items remain: #2 volume/mixer settings UI (Sfx.MasterVolume is a non-persisted static float; no volume/fullscreen UI), #3 compendium UI content pass, #4 portrait layout deferred, #6 Miro flow frame stale, #7 graduation slot baseline (33) unresolved, #11 post-target escalation shelved. |
+| 2026-12-04 | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `implemented` | 🟡 0/1 (Play 1) | P0, A-E and F landed in main (F shipped as PauseMenu + world compendium 4fe5b217/66ac18a3; E3 via PhaseManager.ShouldDeferResetToSettleMode; abandon via 06466829) | Section 6 Open Items remain: #2 volume/mixer settings UI (Sfx.MasterVolume is a non-persisted static float; no volume/fullscreen UI), #3 compendium UI content pass, #4 portrait layout deferred, #6 Miro flow frame stale, #7 graduation slot baseline (33) unresolved, #11 post-target escalation shelved. |
 | 2026-11-26 | [plan-attack-buff-consistency-2026-11-26.md](../plans/plan-attack-buff-consistency-2026-11-26.md) | `implemented` | 🟠 0/1 (EditMode 1) | fdf83cb0 (attack buff display/logic consistency) | - |
 | 2026-11-26 | [plan-forced-draw-reporting-2026-11-26.md](../plans/plan-forced-draw-reporting-2026-11-26.md) | `implemented` | - | 083ced97 (server deployed 2026-11-26), 2cc60f56 (client forced-draw reporting); rev.4 2026-12-26: server `server.js` deployed on ECS `i-uf66n1ofpudgn9b6rg7o` (see §11; client commit hash filled in §11) | rev.4 (2026-12-26) implements user rulings 【1】–【5】 from the 2026-12-26 review: Editor Play hard telemetry isolation + Ghost Pool Publisher (D4 amended), L0 round cap trips after 60 FULL rounds at the round boundary with latch-only auto-draw settle and no mid-animation wipe (D1 amended), L0/L1 loop evidence closure + clean-quit run-journal close (D3 superseded/resolved via existing loop-reports channel and persistent disk queue), draw XP/MMR/win-rate accounting policy, and code guardrails (`Abnormal` UI, `OnValidate` outbox, reveal interruption checks, Admin 0-round rendering and `test_` filter). Earlier D3 note below is historical. Real-client build + Play verification not requested (not run). |
 | 2026-11-25 | [plan-card-ref-tooltip-believer-2026-11-25.md](../plans/plan-card-ref-tooltip-believer-2026-11-25.md) | `implemented` | - | ca35b52b (Believer card-reference tooltip) | - |
