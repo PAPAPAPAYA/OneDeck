@@ -48,13 +48,18 @@ public class ResultPillButton
 	// Hard-shadow/press/hover geometry (reference pixels), shop PhysButton pattern: the FACE
 	// DISPLACES as a whole (size unchanged) — rest lifts 3px up-left off the shadow, hover
 	// tweens to 5px toward the top-left light (OutBack + overshoot 2.2), press drops flat
-	// into the shadow slot (ruling 17). Shadow is near-solid — 0.45 alpha vanished on the
-	// dark page.
+	// into the shadow slot (ruling 17). Durations and overshoot share PhysButton's single
+	// source. Shadow is near-solid — 0.45 alpha vanished on the dark page.
 	private const float RaisedLift = 3f;
 	private const float HoverLift = 5f;
 	private const float ShadowAlpha = 0.9f;
-	private const float HoverDuration = 0.16f;
-	private const float HoverOvershoot = 2.2f;
+	private const float HoverDuration = PhysButton.SharedHoverDuration;
+	private const float PressDuration = PhysButton.SharedPressDuration;
+	private const float HoverOvershoot = PhysButton.SharedHoverOvershoot;
+
+	public static Vector2 PressOffset => Vector2.zero;
+	private static Vector2 RaisedOffset => new Vector2(-RaisedLift, RaisedLift);
+	private static Vector2 HoverOffset => new Vector2(-HoverLift, HoverLift);
 
 	public static ResultPillButton Create(Transform parent, string text, Vector2 size, TMP_FontAsset font, Action onClick)
 	{
@@ -104,10 +109,13 @@ public class ResultPillButton
 		result.button.transition = Selectable.Transition.None; // pressed look is set by SetPressed, not color tint
 		if (onClick != null) result.button.onClick.AddListener(() => onClick());
 
-		result.ApplyLift(new Vector2(-RaisedLift, RaisedLift), false); // initial raised pose
+		result.ApplyLift(RaisedOffset, false); // initial raised pose
 		var hover = result.root.AddComponent<ResultPillHover>();
 		var pill = result;
 		hover.onHover = h => pill.HandleHover(h);
+		hover.onPress = pill.HandlePointerPress;
+		hover.onPressCancel = () => pill.HandlePointerRelease(false);
+		hover.onRelease = inside => pill.HandlePointerRelease(inside);
 
 		result.SetPressed(false);
 		return result;
@@ -115,35 +123,92 @@ public class ResultPillButton
 
 	private bool _pressed;
 	private bool _disabled;
+	private bool _pointerPressed;
 	private Tween _liftTween;
 
 	public bool IsDisabled => _disabled;
+	public bool IsPointerPressing => _pointerPressed;
+	public Vector2 LastLiftTarget { get; private set; }
 
 	private void ApplyLift(Vector2 lift, bool animate)
 	{
+		ApplyLift(lift, animate, HoverDuration, Ease.OutBack, HoverOvershoot);
+	}
+
+	private void ApplyLift(Vector2 lift, bool animate, float duration, Ease ease, float? overshoot = null)
+	{
 		var faceRect = (RectTransform)face.transform;
-		if (_liftTween != null && _liftTween.IsActive()) _liftTween.Kill();
+		LastLiftTarget = lift;
+		if (_liftTween != null)
+		{
+			if (_liftTween.IsActive()) _liftTween.Kill();
+			_liftTween = null;
+		}
 		if (!animate)
 		{
 			faceRect.offsetMin = new Vector2(lift.x, lift.y);
 			faceRect.offsetMax = new Vector2(lift.x, lift.y);
 			return;
 		}
-		var from = new Vector2(faceRect.offsetMin.x, faceRect.offsetMin.y);
-		_liftTween = DOTween.To(() => from, v =>
+		_liftTween = DOTween.To(() => faceRect.offsetMin, v =>
 		{
-			from = v;
-			faceRect.offsetMin = new Vector2(v.x, v.y);
-			faceRect.offsetMax = new Vector2(v.x, v.y);
-		}, lift, HoverDuration).SetEase(Ease.OutBack, HoverOvershoot).SetTarget(faceRect);
+			faceRect.offsetMin = v;
+			faceRect.offsetMax = v;
+		}, lift, duration);
+		if (overshoot.HasValue) _liftTween.SetEase(ease, overshoot.Value);
+		else _liftTween.SetEase(ease);
+		_liftTween.SetUpdate(UpdateType.Normal, true).SetTarget(faceRect);
 	}
 
-	/// <summary>Hover pose: displace higher toward the top-left light + lighten. Ignored while pressed.</summary>
+	/// <summary>Hover pose: displace higher toward the top-left light + lighten. Ignored while selected, disabled or pointer-pressing.</summary>
 	public void HandleHover(bool hovering)
 	{
 		if (_pressed || _disabled) return;
 		face.color = hovering ? Color.Lerp(GameColorPalette.ButtonFaceColor, Color.white, 0.18f) : GameColorPalette.ButtonFaceColor;
-		ApplyLift(hovering ? new Vector2(-HoverLift, HoverLift) : new Vector2(-RaisedLift, RaisedLift), true);
+		if (_pointerPressed) return; // press pose holds until release or drag-out
+		if (hovering) ApplyLift(HoverOffset, true, HoverDuration, Ease.OutBack, HoverOvershoot);
+		else ApplyLift(RaisedOffset, true, HoverDuration, Ease.OutQuad);
+	}
+
+	// VISUAL-FIX(2026-12-29): pause menu and result pills had no pointer press animation.
+	//   Cause:    ResultPillHover only forwarded Enter/Exit and SetPressed was occupied by selection gold,
+	//             so pressing a pill never dropped the face into the shadow slot.
+	//   Affects:  ResultPillButton.HandlePointerPress / HandlePointerRelease / HandleHover, ResultPillHover
+	//   Regress:  RC-20261229-button-motion-unify-pill-press: left press drops face to PressOffset (0,0) over
+	//             0.06s OutQuad without changing selection colour; release inside returns to hover (or selected
+	//             rest), drag-out cancels to rest, drag back while held re-presses; onClick stays uGUI-owned.
+	//   Related:  PhysButton press/release, PauseMenu pills, ResultChartTabs pills
+	/// <summary>Pointer-down feedback: drops the face flat into the shadow slot without touching selection colours.</summary>
+	public void HandlePointerPress()
+	{
+		if (_disabled) return;
+		_pointerPressed = true;
+		ApplyLift(PressOffset, true, PressDuration, Ease.OutQuad);
+	}
+
+	/// <summary>Pointer release or drag-out cancel: restores hover pose when inside (unselected), rest pose otherwise.</summary>
+	public void HandlePointerRelease(bool pointerInside)
+	{
+		_pointerPressed = false;
+		if (_disabled) return;
+		if (pointerInside && !_pressed)
+		{
+			face.color = Color.Lerp(GameColorPalette.ButtonFaceColor, Color.white, 0.18f);
+			ApplyLift(HoverOffset, true, HoverDuration, Ease.OutBack, HoverOvershoot);
+			return;
+		}
+
+		if (_pressed)
+		{
+			face.color = GameColorPalette.StartCardColor;
+			label.color = GameColorPalette.StartCardTextColor;
+		}
+		else
+		{
+			face.color = GameColorPalette.ButtonFaceColor;
+			label.color = GameColorPalette.ResultChartInkColor;
+		}
+		ApplyLift(RaisedOffset, true, HoverDuration, Ease.OutQuad);
 	}
 
 	/// <summary>
@@ -158,6 +223,7 @@ public class ResultPillButton
 		// kill the hover lift tween (VISUAL-FIX(2026-12-20), PauseMenu.SyncAbandonAvailability).
 		if (_disabled == disabled) return;
 		_disabled = disabled;
+		_pointerPressed = false;
 		if (button != null) button.interactable = !disabled;
 		if (disabled)
 		{
@@ -168,7 +234,7 @@ public class ResultPillButton
 			Color hiddenShadow = GameColorPalette.CardShadowColor;
 			hiddenShadow.a = 0f;
 			shadow.color = hiddenShadow;
-			ApplyLift(new Vector2(-RaisedLift, RaisedLift), false);
+			ApplyLift(RaisedOffset, false);
 			return;
 		}
 
@@ -188,6 +254,7 @@ public class ResultPillButton
 	/// </summary>
 	public void SetPressed(bool pressed)
 	{
+		_pointerPressed = false;
 		if (_disabled)
 		{
 			_pressed = false;
@@ -213,16 +280,70 @@ public class ResultPillButton
 		//             unselected tabs stay ButtonFaceColor face + ResultChartInkColor label
 		face.color = pressed ? GameColorPalette.StartCardColor : GameColorPalette.ButtonFaceColor;
 		label.color = pressed ? GameColorPalette.StartCardTextColor : GameColorPalette.ResultChartInkColor;
-		ApplyLift(new Vector2(-RaisedLift, RaisedLift), false);
+		ApplyLift(RaisedOffset, false);
 	}
 }
 
-/// <summary>Pointer hover relay for pill buttons (enter/exit -> lighten + lift).</summary>
-public class ResultPillHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+/// <summary>Pointer hover and press relay for pill buttons. Press callbacks are opt-in: instances that only set onHover (legend catchers) keep pure hover forwarding.</summary>
+public class ResultPillHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
 	public Action<bool> onHover;
-	public void OnPointerEnter(PointerEventData eventData) => onHover?.Invoke(true);
-	public void OnPointerExit(PointerEventData eventData) => onHover?.Invoke(false);
+	public Action onPress;
+	public Action onPressCancel;
+	public Action<bool> onRelease;
+
+	private bool _pointerInside;
+	private bool _downInside;
+
+	private bool HasPressSubscribers => onPress != null || onPressCancel != null || onRelease != null;
+
+	public void OnPointerEnter(PointerEventData eventData)
+	{
+		_pointerInside = true;
+		onHover?.Invoke(true);
+		// Dragging back inside while still held re-applies the press pose (R6).
+		if (HasPressSubscribers && _downInside) onPress?.Invoke();
+	}
+
+	public void OnPointerExit(PointerEventData eventData)
+	{
+		_pointerInside = false;
+		if (HasPressSubscribers && _downInside)
+		{
+			// Keep _downInside so OnPointerEnter can re-press while still held; release outside will clear it.
+			onPressCancel?.Invoke();
+			return;
+		}
+		onHover?.Invoke(false);
+	}
+
+	public void OnPointerDown(PointerEventData eventData)
+	{
+		if (!HasPressSubscribers) return;
+		if (eventData != null && eventData.button != PointerEventData.InputButton.Left) return;
+		_pointerInside = true;
+		_downInside = true;
+		onPress?.Invoke();
+	}
+
+	public void OnPointerUp(PointerEventData eventData)
+	{
+		if (!HasPressSubscribers) return;
+		if (eventData != null && eventData.button != PointerEventData.InputButton.Left) return;
+		bool inside = _pointerInside;
+		_downInside = false;
+		onRelease?.Invoke(inside);
+	}
+
+	private void OnDisable()
+	{
+		if (!HasPressSubscribers) return;
+		bool wasDown = _downInside;
+		_downInside = false;
+		_pointerInside = false;
+		if (wasDown) onRelease?.Invoke(false);
+		onHover?.Invoke(false);
+	}
 }
 
 /// <summary>

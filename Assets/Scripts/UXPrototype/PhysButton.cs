@@ -26,17 +26,32 @@ using UnityEngine;
 /// </summary>
 public class PhysButton : MonoBehaviour
 {
+	// VISUAL-FIX(2026-12-29): world buttons used mismatched rest/hover travels across builders and prefabs.
+	//   Cause:    PhysButton defaulted to 0.1085, Tpl_WorldButton.prefab serialized 0.05, CreateWorldButton
+	//             overwrote restShadow/hoverLift from caller args (0.05/0.06), and CompendiumWorldButton
+	//             hardcoded 0.1085 while its prefab shadow stayed at (0.1, -0.1).
+	//   Affects:  PhysButton defaults, Tpl_WorldButton.prefab, ShopWorldWidgets.CreateWorldButton,
+	//             CompendiumWorldButton motion/shadow slot, ResultPillButton duration/overshoot source
+	//   Regress:  RC-20261229-button-motion-unify-pill-press: all world buttons share 0.075 rest/hover travel
+	//             (press lands on the shadow at (0.075, -0.075)), hover 0.16s OutBack 2.2, press 0.06s OutQuad.
+	//   Related:  CompendiumWorldButton, ShopWorldWidgets.CreateWorldButton, ResultPillButton, RerollButton.prefab
+	public const float SharedRestShadow = 0.075f;
+	public const float SharedHoverLift = 0.075f;
+	public const float SharedHoverDuration = 0.16f;
+	public const float SharedPressDuration = 0.06f;
+	public const float SharedHoverOvershoot = 2.2f;
+
 	[Header("Physical Params (Guidelines 2.1; face-local units)")]
-	[Tooltip("Rest shadow offset rs (demo default 4 design px)")]
-	public float restShadow = 0.1085f;
-	[Tooltip("Hover lift toward the light hl")]
-	public float hoverLift = 0.1085f;
-	public float hoverDuration = 0.16f;
+	[Tooltip("Rest shadow offset rs (unified 0.075 face-local units)")]
+	public float restShadow = SharedRestShadow;
+	[Tooltip("Hover lift toward the light hl (unified with restShadow)")]
+	public float hoverLift = SharedHoverLift;
+	public float hoverDuration = SharedHoverDuration;
 	[Range(1f, 3f)]
 	[Tooltip("Bounce overshoot of the hover lift (Ease.OutBack amplitude; 1.7 = UIKitDemo default, >2 keeps the rebound visible on this small travel)")]
-	public float hoverOvershoot = 2.2f;
+	public float hoverOvershoot = SharedHoverOvershoot;
 	[Tooltip("Press must stay shorter than hoverDuration (R5)")]
-	public float pressDuration = 0.06f;
+	public float pressDuration = SharedPressDuration;
 
 	[Header("Disabled Refusal (Guidelines 2.2; face-local units / seconds)")]
 	public float denyShift = 0.1628f;

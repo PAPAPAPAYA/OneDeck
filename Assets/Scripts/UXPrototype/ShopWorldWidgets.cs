@@ -168,8 +168,10 @@ public static class ShopWorldWidgets
 		button.SetShadowTransform(shadowGo.transform);
 		button.SetWorldFace(face);
 		button.SetVisualGroup(visualGo.transform);
-		button.restShadow = restShadow;
-		button.hoverLift = restShadow;
+		// Unified shared travel (RC-20261229-button-motion-unify-pill-press); the restShadow
+		// parameter stays in the signature only so existing callers compile unchanged.
+		button.restShadow = PhysButton.SharedRestShadow;
+		button.hoverLift = PhysButton.SharedHoverLift;
 		button.denyShift = denyShift;
 		button.label = labelTmp;
 		// Label rect is centered on the Visual origin, so the face centers there too.

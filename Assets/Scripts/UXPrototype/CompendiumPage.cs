@@ -41,6 +41,7 @@ public class CompendiumPage : MonoBehaviour
 	private const float ScrollBarInset = 1.0f;
 	private const float ScrollBarWidth = 0.11f;
 	private const float ScrollStep = 0.9f;
+	private const float ScrollbarTrackSmoothDuration = 0.2f;
 	private const float RevealFirstDelayMs = 520f;
 	private const float RevealStaggerMs = 40f;
 	private const float RevealHalfMs = 150f;
@@ -108,6 +109,10 @@ public class CompendiumPage : MonoBehaviour
 	private float _scrollHandleHeight;
 	private bool _draggingScrollBar;
 	private float _dragPointerOffsetY;
+	private bool _scrollbarDragFromTrack;
+	private bool _scrollbarDragMoved;
+	private Vector2 _scrollbarDragPressPoint;
+	private Tween _trackScrollTween;
 	private float _contentHeight;
 	private int _visibleCount;
 
@@ -115,6 +120,8 @@ public class CompendiumPage : MonoBehaviour
 	public bool HasCatalog => _pool != null && _entries.Count > 0;
 	public bool IsPreviewOpen => _focusedView != null;
 	public bool IsDraggingScrollBar => _draggingScrollBar;
+	public bool IsScrollbarTrackScrolling => _trackScrollTween != null && _trackScrollTween.IsActive();
+	public float ScrollbarTrackSmoothDurationSeconds => ScrollbarTrackSmoothDuration;
 	public bool IsRevealing => _revealing;
 	public EnumStorage.Tag ActiveTag => _activeTag;
 	public IReadOnlyList<CompendiumEntry> Entries => _entries;
@@ -225,6 +232,7 @@ public class CompendiumPage : MonoBehaviour
 	public void Close()
 	{
 		CancelPointerButton();
+		KillTrackScrollTween();
 		EndScrollbarDrag();
 		UnfocusCardImmediate();
 		CardTagTooltip.ClearCameraOverride();
@@ -256,6 +264,7 @@ public class CompendiumPage : MonoBehaviour
 	{
 		if (!_isOpen) return;
 		CancelPointerButton();
+		KillTrackScrollTween();
 		EndScrollbarDrag();
 		if (_revealing) FinishRevealImmediately();
 		UnfocusCardImmediate();
@@ -281,7 +290,23 @@ public class CompendiumPage : MonoBehaviour
 	public void ScrollBy(float delta)
 	{
 		if (IsPreviewOpen) return;
+		KillTrackScrollTween();
 		ScrollTo(_scrollOffset + delta);
+	}
+
+	private void KillTrackScrollTween()
+	{
+		Tween tween = _trackScrollTween;
+		_trackScrollTween = null;
+		if (tween != null && tween.IsActive()) tween.Kill();
+	}
+
+	/// <summary>Finishes an in-flight scrollbar track tween immediately; test seam so EditMode never waits on real time.</summary>
+	public void CompleteTrackScrollForTests()
+	{
+		Tween tween = _trackScrollTween;
+		_trackScrollTween = null;
+		if (tween != null && tween.IsActive()) tween.Complete();
 	}
 
 	public void DisposeRuntime()
@@ -304,6 +329,7 @@ public class CompendiumPage : MonoBehaviour
 	private void OnDisable()
 	{
 		CancelPointerButton();
+		KillTrackScrollTween();
 		EndScrollbarDrag();
 		UnfocusCardImmediate();
 		CardTagTooltip.ClearCameraOverride();
@@ -416,10 +442,18 @@ public class CompendiumPage : MonoBehaviour
 		return worldPoint.y >= trackBottom - 0.1f && worldPoint.y <= trackTop + 0.1f;
 	}
 
+	// VISUAL-FIX(2026-12-29): clicking the scrollbar track teleported _scrollOffset instantly.
+	//   Cause:    BeginScrollbarDragAt's track branch called ScrollTo directly on press instead of tweening.
+	//   Affects:  CompendiumPage.BeginScrollbarDragAt / UpdateScrollbarDragAt / EndScrollbarDrag, ScrollBy, Close, OnDisable
+	//   Regress:  RC-20261229-compendium-scrollbar-track-smooth-scroll: track click tweens _scrollOffset over 0.2s OutCubic
+	//             (unscaled, keeps running after pointer release); moving > 0.01 units while held or grabbing handle
+	//             kills the tween and switches to 1:1 drag; wheel, focus, filter rebuild and close kill it.
+	//   Related:  PhysButton unscaled DOTween motion, RC-20261229-compendium-focus-hover-scrollbar focus scroll lock
 	public bool BeginScrollbarDragAt(Vector2 worldPoint)
 	{
 		if (IsPreviewOpen || _revealing || _maxScroll <= 0.0001f || !IsScrollbarHit(worldPoint)) return false;
 		CancelPointerButton();
+		KillTrackScrollTween();
 		if (_scrollHandleHeight <= 0f) UpdateScrollbar();
 
 		float trackTop = _viewportTop - 0.05f;
@@ -434,15 +468,28 @@ public class CompendiumPage : MonoBehaviour
 		{
 			// Grabbing the handle itself keeps its current offset so it never jumps on press.
 			_dragPointerOffsetY = worldPoint.y - handleCenterY;
+			_scrollbarDragFromTrack = false;
+			_scrollbarDragMoved = true;
 		}
 		else
 		{
-			// Clicking the track jumps the handle center to that y and immediately continues as a drag.
+			// Track click smooth-scrolls the handle center toward that y; dragging before release takes over 1:1.
 			_dragPointerOffsetY = 0f;
+			_scrollbarDragFromTrack = true;
+			_scrollbarDragMoved = false;
+			_scrollbarDragPressPoint = worldPoint;
 			float ratio = 1f - (worldPoint.y - trackBottom - _scrollHandleHeight * 0.5f) / travel;
-			ScrollTo(Mathf.Clamp01(ratio) * _maxScroll);
+			float targetOffset = Mathf.Clamp01(ratio) * _maxScroll;
+			if (Mathf.Abs(targetOffset - _scrollOffset) > 0.0001f)
+			{
+				_trackScrollTween = DOTween.To(() => _scrollOffset, v => ScrollTo(v), targetOffset, ScrollbarTrackSmoothDuration)
+					.SetEase(Ease.OutCubic)
+					.SetUpdate(UpdateType.Normal, true)
+					.SetTarget(this);
+			}
 		}
 
+		_scrollbarDragPressPoint = worldPoint;
 		_draggingScrollBar = true;
 		UpdateHover(new Vector2(10000f, 10000f));
 		return true;
@@ -451,6 +498,15 @@ public class CompendiumPage : MonoBehaviour
 	public void UpdateScrollbarDragAt(Vector2 worldPoint)
 	{
 		if (!_draggingScrollBar || IsPreviewOpen || _maxScroll <= 0.0001f) return;
+		if (_scrollbarDragFromTrack && !_scrollbarDragMoved)
+		{
+			// Holding the button still after a track click must not interrupt the smooth tween.
+			if (Vector2.Distance(worldPoint, _scrollbarDragPressPoint) <= 0.01f) return;
+			_scrollbarDragMoved = true;
+			_dragPointerOffsetY = 0f;
+			KillTrackScrollTween();
+		}
+
 		float trackTop = _viewportTop - 0.05f;
 		float trackBottom = _viewportBottom + 0.05f;
 		float trackHeight = trackTop - trackBottom;
@@ -464,6 +520,9 @@ public class CompendiumPage : MonoBehaviour
 	{
 		_draggingScrollBar = false;
 		_dragPointerOffsetY = 0f;
+		_scrollbarDragFromTrack = false;
+		_scrollbarDragMoved = false;
+		// Do not kill _trackScrollTween here: a click-release must finish its smooth scroll.
 	}
 
 	private CompendiumWorldButton FindButtonAt(Vector2 point)
@@ -644,6 +703,7 @@ public class CompendiumPage : MonoBehaviour
 	private void RebuildViews()
 	{
 		UnfocusCardImmediate();
+		KillTrackScrollTween();
 		EndScrollbarDrag();
 		for (int i = 0; i < _views.Count; i++) DestroyCompat(_views[i].gameObject);
 		_views.Clear();
@@ -667,6 +727,7 @@ public class CompendiumPage : MonoBehaviour
 	{
 		if (card == null) return;
 		UnfocusCardImmediate();
+		KillTrackScrollTween();
 		EndScrollbarDrag();
 		CancelPointerButton();
 

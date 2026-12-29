@@ -10,11 +10,18 @@ using UnityEngine;
 public class CompendiumWorldButton : MonoBehaviour
 {
 	private const float FaceScale = 0.8f;
-	public const float HoverLift = 0.1085f;
-	public const float RestShadowOffset = 0.1085f;
-	public const float HoverDuration = 0.16f;
-	public const float PressDuration = 0.06f;
-	public const float HoverOvershoot = 2.2f;
+	// VISUAL-FIX(2026-12-29): compendium buttons lifted 0.1085 over a shadow baked at (0.1, -0.1), so press missed the shadow.
+	//   Cause:    HoverLift/RestShadowOffset hardcoded 0.1085 independently of PhysButton while Build kept the
+	//             RerollButton prefab's baked Shadow localPosition at (0.1, -0.1, 0.04) and PressOffset at (0.1085, -0.1085).
+	//   Affects:  CompendiumWorldButton motion constants, PressOffset, Build shadow localPosition alignment
+	//   Regress:  RC-20261229-button-motion-unify-pill-press: hover/press share PhysButton 0.075 travel and press
+	//             drops the face xy exactly onto Shadow xy while Shadow itself never moves.
+	//   Related:  PhysButton.SharedRestShadow, RerollButton.prefab, CompendiumPage filter/back buttons
+	public const float HoverLift = PhysButton.SharedHoverLift;
+	public const float RestShadowOffset = PhysButton.SharedRestShadow;
+	public const float HoverDuration = PhysButton.SharedHoverDuration;
+	public const float PressDuration = PhysButton.SharedPressDuration;
+	public const float HoverOvershoot = PhysButton.SharedHoverOvershoot;
 
 	private enum MotionEase
 	{
@@ -168,6 +175,9 @@ public class CompendiumWorldButton : MonoBehaviour
 		_shadow.drawMode = SpriteDrawMode.Sliced;
 		_shadow.size = size;
 		_shadow.color = GameColorPalette.CardShadowColor;
+		Vector3 shadowLocal = _shadow.transform.localPosition;
+		// Align shadow xy with PressOffset so the pressed face lands flush on it; keep z ordering.
+		_shadow.transform.localPosition = new Vector3(RestShadowOffset, -RestShadowOffset, shadowLocal.z);
 		_label.rectTransform.sizeDelta = new Vector2(Mathf.Max(_label.rectTransform.sizeDelta.x, textWidth + 0.2f),
 			_label.rectTransform.sizeDelta.y);
 		ApplyColor();

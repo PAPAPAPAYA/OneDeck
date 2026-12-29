@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 236 |
-| Status `active` | 223 |
+| Entries total | 238 |
+| Status `active` | 225 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 160 |
-| Active Play `pass` | 63 |
+| Active Play `pass` | 65 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
 | Open (pending/fail) VerifyMode `manual` | 160 |
 | Active entries linked to a plan (`> Plan:`) | 57 |
-| Active entries unlinked (`Plan: none`) | 166 |
+| Active entries unlinked (`Plan: none`) | 168 |
 
 ## Open Play Items (pending or fail)
 
@@ -216,11 +216,13 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (190)
+### visual (192)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20261229-button-motion-unify-pill-press](regression/RC-20261229-button-motion-unify-pill-press.md) | none | Unify world and pill button motion travel and add pause menu pill press animation | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261229-compendium-focus-hover-scrollbar](regression/RC-20261229-compendium-focus-hover-scrollbar.md) | none | Compendium in-place focus enlarge, top-left hover lift, pinned tooltip and draggable scrollbar | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
+| [RC-20261229-compendium-scrollbar-track-smooth-scroll](regression/RC-20261229-compendium-scrollbar-track-smooth-scroll.md) | none | Compendium scrollbar track click smooth-scrolls instead of teleporting | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261229-flip-text-after-land](regression/RC-20261229-flip-text-after-land.md) | none | Animated reveal shows face text only after flip completes, never mid-squash | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | none | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
 | [RC-20261227-settle-pack-panel-header-parity](regression/RC-20261227-settle-pack-panel-header-parity.md) | none | Settle pack panel matches Deck/Upgrades panel FitPanel height and header/counter style; ShopHudPage LeaveShop and Options keep authored labels | none | `pass` | `pass` | `manual` | `T1` | 2026-12-28 | 2026-12-27 |

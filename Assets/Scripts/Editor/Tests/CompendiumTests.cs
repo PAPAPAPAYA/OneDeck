@@ -470,8 +470,12 @@ public class CompendiumTests
 			Assert.AreEqual(expectedShadow, button.ShadowColor,
 				"Compendium button shadows use the shared palette card shadow.");
 			Assert.AreEqual(button.Face.sprite, button.Shadow.sprite);
-			Assert.Greater(button.Shadow.bounds.max.x, button.Face.bounds.max.x + 0.09f, "Shadow falls down-right.");
-			Assert.Less(button.Shadow.bounds.min.y, button.Face.bounds.min.y - 0.09f, "Shadow falls down-right.");
+			// Unified rest shadow travel is 0.075 (was 0.1 baked / 0.1085 hover lift; RC-20261229-button-motion-unify-pill-press).
+			Vector3 shadowLocal = button.Shadow.transform.localPosition;
+			Assert.AreEqual(CompendiumWorldButton.RestShadowOffset, shadowLocal.x, 0.0001f, "Shadow xy matches RestShadowOffset.");
+			Assert.AreEqual(-CompendiumWorldButton.RestShadowOffset, shadowLocal.y, 0.0001f, "Shadow xy matches RestShadowOffset.");
+			Assert.Greater(button.Shadow.bounds.max.x, button.Face.bounds.max.x + 0.05f, "Shadow falls down-right.");
+			Assert.Less(button.Shadow.bounds.min.y, button.Face.bounds.min.y - 0.05f, "Shadow falls down-right.");
 			Assert.Greater(button.Shadow.transform.position.z, button.Face.transform.position.z,
 				"The shadow sits behind its face (the camera looks along +Z).");
 			Assert.Less(button.Shadow.transform.position.z, -5f, "The shadow sits in front of the navy masks.");
@@ -515,6 +519,12 @@ public class CompendiumTests
 		Assert.IsTrue(button.IsPointerDown);
 		Assert.Less(Vector3.Distance(new Vector3(CompendiumWorldButton.PressOffset.x, CompendiumWorldButton.PressOffset.y, 0f),
 			button.VisualGroup.localPosition), 0.0001f, "Press lands the face on its grounded shadow.");
+		Assert.AreEqual(0.075f, CompendiumWorldButton.HoverLift, 0.0001f, "Compendium hover lift uses the unified 0.075 travel.");
+		Assert.AreEqual(0.075f, CompendiumWorldButton.RestShadowOffset, 0.0001f, "Compendium rest shadow uses the unified 0.075 slot.");
+		Vector3 faceCenterAtPress = button.transform.InverseTransformPoint(button.Face.bounds.center);
+		Vector3 shadowCenter = button.transform.InverseTransformPoint(button.Shadow.bounds.center);
+		Assert.AreEqual(shadowCenter.x, faceCenterAtPress.x, 0.0005f, "Pressed face center xy lands flush on the shadow xy.");
+		Assert.AreEqual(shadowCenter.y, faceCenterAtPress.y, 0.0005f, "Pressed face center xy lands flush on the shadow xy.");
 		Assert.AreEqual(GameColorPalette.ButtonFaceColor, button.FaceColor,
 			"Pointer-down must not impersonate the selected-filter gold.");
 
@@ -863,7 +873,7 @@ public class CompendiumTests
 	}
 
 	[Test]
-	public void Scrollbar_HitAreaHandleDragTrackJumpAndFocusScrollLockWork()
+	public void Scrollbar_HitAreaHandleDragTrackSmoothScrollAndFocusScrollLockWork()
 	{
 		CompendiumPage page = OpenViaPause();
 		Assert.Greater(page.MaxScroll, 2f, "Default catalog is taller than the viewport so scrollbar must be active.");
@@ -906,7 +916,7 @@ public class CompendiumTests
 		page.UpdateScrollbarDragAt(new Vector2(page.ScrollBarX, trackTop));
 		Assert.AreEqual(page.MaxScroll, page.ScrollOffset, 0.001f);
 
-		// Track click outside handle jumps handle center to clicked y and continues dragging.
+		// Track click outside handle smooth-scrolls handle center toward clicked y without jumping on press.
 		page.ScrollTo(0f);
 		float clickTrackY = trackBottom + 1.2f;
 		Vector2 trackClick = new Vector2(page.ScrollBarX - 0.15f, clickTrackY);
@@ -914,13 +924,30 @@ public class CompendiumTests
 		Assert.IsTrue(clickTrackY < hcBeforeClick.y - page.ScrollHandleHeight * 0.5f, "Click must land outside the handle.");
 		page.HandlePrimaryClickAt(trackClick);
 		Assert.IsTrue(page.IsDraggingScrollBar);
-		Assert.Greater(page.ScrollOffset, 0f);
+		Assert.IsTrue(page.IsScrollbarTrackScrolling, "Track click starts a smooth scroll tween.");
+		Assert.AreEqual(0f, page.ScrollOffset, 0.001f, "Track click must not teleport scroll offset on press.");
+
+		// Holding still without real movement keeps the smooth tween alive; releasing also lets it finish.
+		page.UpdateScrollbarDragAt(trackClick + new Vector2(0f, 0.005f));
+		Assert.IsTrue(page.IsScrollbarTrackScrolling, "Stationary hold must not cancel the track tween.");
+		page.EndScrollbarDrag();
+		Assert.IsTrue(page.IsScrollbarTrackScrolling, "Pointer release must not cancel the track click tween.");
+		page.CompleteTrackScrollForTests();
+		Assert.IsFalse(page.IsScrollbarTrackScrolling);
 		Vector3 hcAfterClick = page.transform.InverseTransformPoint(page.ScrollHandle.position);
-		Assert.Less(Mathf.Abs(hcAfterClick.y - clickTrackY), 0.001f, "Track click moves handle center to click y.");
-		// Subsequent drag continues from there without a jump.
-		float jumpOffset = page.ScrollOffset;
-		page.UpdateScrollbarDragAt(trackClick);
-		Assert.AreEqual(jumpOffset, page.ScrollOffset, 0.001f);
+		Assert.Less(Mathf.Abs(hcAfterClick.y - clickTrackY), 0.001f, "Completed track scroll moves handle center to click y.");
+
+		// Clicking the track then dragging past the movement threshold interrupts the tween into 1:1 tracking.
+		page.ScrollTo(0f);
+		Assert.IsTrue(page.BeginScrollbarDragAt(trackClick));
+		Assert.IsTrue(page.IsScrollbarTrackScrolling);
+		Vector2 dragPoint = trackClick + new Vector2(0f, -0.6f);
+		page.UpdateScrollbarDragAt(dragPoint);
+		Assert.IsFalse(page.IsScrollbarTrackScrolling, "Drag movement must kill the track tween.");
+		float trackHeight = trackTop - trackBottom;
+		float travel = Mathf.Max(0.0001f, trackHeight - page.ScrollHandleHeight);
+		float expectedNorm = Mathf.Clamp01(1f - (dragPoint.y - trackBottom - page.ScrollHandleHeight * 0.5f) / travel);
+		Assert.AreEqual(expectedNorm * page.MaxScroll, page.ScrollOffset, 0.0001f, "Interrupted drag tracks pointer 1:1.");
 		page.EndScrollbarDrag();
 		page.ScrollTo(0f);
 
@@ -944,6 +971,7 @@ public class CompendiumTests
 		page.HandlePrimaryClickAt(new Vector2(page.ScrollBarX, handleCenterFocused.y));
 		Assert.IsFalse(page.IsPreviewOpen, "Clicking scrollbar while focused cancels focus only.");
 		Assert.IsFalse(page.IsDraggingScrollBar);
+		Assert.IsFalse(page.IsScrollbarTrackScrolling, "Focus-cancel click must not start a scrollbar track tween.");
 		Assert.AreEqual(focusScroll, page.ScrollOffset, 0.0001f);
 		Assert.Less(Mathf.Abs(page.transform.InverseTransformPoint(page.ScrollHandle.position).y - handleCenterFocused.y), 0.001f,
 			"Scrollbar handle must not move when its scrollbar click is consumed by focus cancel.");
