@@ -8,6 +8,16 @@ namespace DefaultNamespace.Managers
 	{
 		public string id;
 		public int cap;
+		public string displayName;
+		public string effect;
+	}
+
+	[Serializable]
+	public class MetaFixedUnlockCopy
+	{
+		public string id;
+		public string displayName;
+		public string effect;
 	}
 
 	/// <summary>
@@ -73,16 +83,12 @@ namespace DefaultNamespace.Managers
 		[Tooltip("Max due fixed-unlock tiles presented per settlement UI (0 or less = unlimited). Unpresented rungs stay un-obtained and are offered by later settlements.")]
 		public int fixedUnlockOfferCap = 3;
 
-		[Header("Roster (14 slots in 6 kinds; labels live in the UI)")]
-		public MetaRosterEntry[] roster =
-		{
-			new MetaRosterEntry { id = "xp", cap = 2 },
-			new MetaRosterEntry { id = "dir", cap = 2 },
-			new MetaRosterEntry { id = "hp", cap = 3 },
-			new MetaRosterEntry { id = "funds", cap = 3 },
-			new MetaRosterEntry { id = "income", cap = 3 },
-			new MetaRosterEntry { id = "refresh", cap = 1 }
-		};
+		[Header("Roster (14 slots in 6 kinds; empty copy falls back to built-in labels)")]
+		public MetaRosterEntry[] roster = CreateDefaultRoster();
+
+		[Header("Copy (Inspector-editable card face text)")]
+		[Tooltip("Fixed unlock card copy matched by catalog id. Leave displayName/effect empty to use the catalog fallback. {0} in effect is replaced by the live per-tier value.")]
+		public MetaFixedUnlockCopy[] fixedUnlockCopy = CreateDefaultFixedUnlockCopy();
 
 		public int RosterCap(string id)
 		{
@@ -90,6 +96,106 @@ namespace DefaultNamespace.Managers
 			for (int i = 0; i < roster.Length; i++)
 				if (roster[i] != null && roster[i].id == id) return roster[i].cap;
 			return 0;
+		}
+
+		public bool TryGetRosterCopy(string id, out string name, out string effect)
+		{
+			name = null;
+			effect = null;
+			if (string.IsNullOrEmpty(id) || roster == null) return false;
+			for (int i = 0; i < roster.Length; i++)
+			{
+				var entry = roster[i];
+				if (entry == null || entry.id != id) continue;
+				name = entry.displayName;
+				effect = entry.effect;
+				return true;
+			}
+			return false;
+		}
+
+		public bool TryGetFixedUnlockCopy(string id, out string name, out string effect)
+		{
+			name = null;
+			effect = null;
+			if (string.IsNullOrEmpty(id) || fixedUnlockCopy == null) return false;
+			for (int i = 0; i < fixedUnlockCopy.Length; i++)
+			{
+				var entry = fixedUnlockCopy[i];
+				if (entry == null || entry.id != id) continue;
+				name = entry.displayName;
+				effect = entry.effect;
+				return true;
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// Literal {0} replacement instead of string.Format so user templates containing other
+		/// braces (e.g. rich-text tags or stray "{") never throw a FormatException.
+		/// </summary>
+		public static string FormatCopyEffect(string template, string arg0)
+		{
+			if (string.IsNullOrEmpty(template)) return template;
+			return template.Replace("{0}", arg0 ?? "");
+		}
+
+		[ContextMenu("Reset Copy To Defaults")]
+		public void ResetCopyToDefaults()
+		{
+			var defaults = CreateDefaultRoster();
+			if (roster == null || roster.Length == 0)
+			{
+				roster = defaults;
+			}
+			else
+			{
+				for (int i = 0; i < roster.Length; i++)
+				{
+					if (roster[i] == null) continue;
+					for (int j = 0; j < defaults.Length; j++)
+					{
+						if (roster[i].id != defaults[j].id) continue;
+						roster[i].displayName = defaults[j].displayName;
+						roster[i].effect = defaults[j].effect;
+						break;
+					}
+				}
+			}
+			fixedUnlockCopy = CreateDefaultFixedUnlockCopy();
+		}
+
+		private static MetaRosterEntry[] CreateDefaultRoster()
+		{
+			return new[]
+			{
+				new MetaRosterEntry { id = "xp", cap = 2, displayName = "经验增益", effect = "胜场经验 +{0}%" },
+				new MetaRosterEntry { id = "dir", cap = 2, displayName = "定向强化", effect = "定向包概率 +{0}%" },
+				new MetaRosterEntry { id = "hp", cap = 3, displayName = "生命上限", effect = "起始生命 +{0}" },
+				new MetaRosterEntry { id = "funds", cap = 3, displayName = "起始资金", effect = "起始资金 +{0}" },
+				new MetaRosterEntry { id = "income", cap = 3, displayName = "收入增加", effect = "每店支付 +{0}" },
+				new MetaRosterEntry { id = "refresh", cap = 1, displayName = "卡包刷新", effect = "重掷当前卡包行" }
+			};
+		}
+
+		private static MetaFixedUnlockCopy[] CreateDefaultFixedUnlockCopy()
+		{
+			return new[]
+			{
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.DirectedPackId, displayName = "定向卡包", effect = "定向卡包上线" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.GoldPackId, displayName = "金色卡包", effect = "金色卡包上线" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.SlotG4Id, displayName = "槽位 +1", effect = "卡组与升级槽位 +1" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.CeilingG4Id, displayName = "上限 +1", effect = "卡组与升级上限 +1" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.RunShapeG4Id, displayName = "新局形式", effect = "7 场战斗 · 目标 4 胜" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.CeilingG6Id, displayName = "上限 +1", effect = "卡组与升级上限 +1" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.SlotG8Id, displayName = "槽位 +1", effect = "卡组与升级槽位 +1" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.RowWidthId, displayName = "卡包行 +1", effect = "商店卡包位 3 变 4" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.RunShapeG8Id, displayName = "新局形式", effect = "10 场战斗 · 目标 6 胜" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.CeilingG10Id, displayName = "上限 +1", effect = "卡组与升级上限 +1" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.XpGainId, displayName = "经验增益", effect = "胜场经验 +{0}%" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.MetaPoolId, displayName = "升级卡包", effect = "升级卡包加入卡池" },
+				new MetaFixedUnlockCopy { id = MetaFixedUnlockCatalog.CeilingG20Id, displayName = "上限 +1", effect = "卡组与升级上限 +1" }
+			};
 		}
 	}
 }

@@ -910,9 +910,20 @@ public partial class ShopSettleMode : MonoBehaviour
 		return -layout.lvRowHeight - (panelShown ? layout.panelTopGap : layout.hiddenDeckGap);
 	}
 
-	/// <summary>Roster display names (the 升级 pack face).</summary>
-	public static string MetaName(string id)
+	/// <summary>Roster display names (the 升级 pack face); non-empty Inspector displayName wins.</summary>
+	public string MetaName(string id)
 	{
+		return MetaName(id, _cfg);
+	}
+
+	public static string MetaName(string id, MetaConfigSO cfg)
+	{
+		if (cfg != null)
+		{
+			string customName, customEffect;
+			if (cfg.TryGetRosterCopy(id, out customName, out customEffect) && !string.IsNullOrEmpty(customName))
+				return customName;
+		}
 		switch (id)
 		{
 			case "xp": return "经验增益";
@@ -1768,17 +1779,43 @@ public partial class ShopSettleMode : MonoBehaviour
 	}
 
 	/// <summary>Per-tier effect copy for the 升级 card face (amounts read from the config, never literals).</summary>
-	private string MetaEffect(string id)
+	public string MetaEffect(string id)
 	{
-		if (_cfg == null) return "";
+		return MetaEffect(id, _cfg);
+	}
+
+	/// <summary>
+	/// Non-empty Inspector roster effect formats {0} from the live per-tier config numbers;
+	/// an empty effect or missing config falls back to the built-in switch templates.
+	/// </summary>
+	public static string MetaEffect(string id, MetaConfigSO cfg)
+	{
+		if (cfg == null) return "";
+		string customName, customEffect;
+		if (cfg.TryGetRosterCopy(id, out customName, out customEffect) && !string.IsNullOrEmpty(customEffect))
+			return MetaConfigSO.FormatCopyEffect(customEffect, RosterAmountArg0(id, cfg));
 		switch (id)
 		{
-			case "xp": return "胜场经验 +" + (_cfg.xpPerTierBonus * 100f).ToString("0.#") + "%";
-			case "dir": return "定向包概率 +" + (_cfg.directedPerTier * 100f).ToString("0.#") + "%";
-			case "hp": return "起始生命 +" + _cfg.hpPerTier;
-			case "funds": return "起始资金 +" + _cfg.fundsPerTier;
-			case "income": return "每店支付 +" + _cfg.incomePerTier;
+			case "xp": return "胜场经验 +" + (cfg.xpPerTierBonus * 100f).ToString("0.#") + "%";
+			case "dir": return "定向包概率 +" + (cfg.directedPerTier * 100f).ToString("0.#") + "%";
+			case "hp": return "起始生命 +" + cfg.hpPerTier;
+			case "funds": return "起始资金 +" + cfg.fundsPerTier;
+			case "income": return "每店支付 +" + cfg.incomePerTier;
 			case "refresh": return "重掷当前卡包行";
+			default: return "";
+		}
+	}
+
+	/// <summary>Placeholder value per roster id; refresh and unknown kinds substitute empty string.</summary>
+	private static string RosterAmountArg0(string id, MetaConfigSO cfg)
+	{
+		switch (id)
+		{
+			case "xp": return (cfg.xpPerTierBonus * 100f).ToString("0.#");
+			case "dir": return (cfg.directedPerTier * 100f).ToString("0.#");
+			case "hp": return cfg.hpPerTier.ToString();
+			case "funds": return cfg.fundsPerTier.ToString();
+			case "income": return cfg.incomePerTier.ToString();
 			default: return "";
 		}
 	}

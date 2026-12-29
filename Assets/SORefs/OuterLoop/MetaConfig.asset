@@ -23,6 +23,7 @@ MonoBehaviour:
   wideRowFromGame: 8
   goldChance: 0.09
   goldFromGame: 2
+  directedFromGame: 1
   directedChance: 0.3
   directedPerTier: 0.1
   directedCap: 0.5
@@ -31,6 +32,10 @@ MonoBehaviour:
   metaCardsPerPack: 2
   directedRareWeight: 0.2
   rareFillWeight: 0.2
+  hpPerTier: 2
+  fundsPerTier: 2
+  incomePerTier: 1
+  xpPerTierBonus: 0.5
   packSizeEarly: 2
   packSizeLate: 3
   earlyPickCount: 5
@@ -39,13 +44,65 @@ MonoBehaviour:
   roster:
   - id: xp
     cap: 2
+    displayName: "\u7ECF\u9A8C\u589E\u76CA"
+    effect: "\u80DC\u573A\u7ECF\u9A8C +{0}%"
   - id: dir
     cap: 2
+    displayName: "\u5B9A\u5411\u5F3A\u5316"
+    effect: "\u5B9A\u5411\u5305\u6982\u7387 +{0}%"
   - id: hp
     cap: 3
+    displayName: "\u751F\u547D\u4E0A\u9650"
+    effect: "\u8D77\u59CB\u751F\u547D +{0}"
   - id: funds
     cap: 3
+    displayName: "\u8D77\u59CB\u8D44\u91D1"
+    effect: "\u8D77\u59CB\u8D44\u91D1 +{0}"
   - id: income
     cap: 3
+    displayName: "\u6536\u5165\u589E\u52A0"
+    effect: "\u6BCF\u5E97\u652F\u4ED8 +{0}"
   - id: refresh
     cap: 1
+    displayName: "\u5361\u5305\u5237\u65B0"
+    effect: "\u91CD\u63B7\u5F53\u524D\u5361\u5305\u884C"
+  fixedUnlockCopy:
+  - id: fixed_g1_directed_packs
+    displayName: "\u5B9A\u5411\u5361\u5305"
+    effect: "\u5B9A\u5411\u5361\u5305\u4E0A\u7EBF"
+  - id: fixed_g2_gold_pack
+    displayName: "\u91D1\u8272\u5361\u5305"
+    effect: "\u91D1\u8272\u5361\u5305\u4E0A\u7EBF"
+  - id: fixed_g4_slots
+    displayName: "\u69FD\u4F4D +1"
+    effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u69FD\u4F4D +1"
+  - id: fixed_g4_ceilings
+    displayName: "\u4E0A\u9650 +1"
+    effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u4E0A\u9650 +1"
+  - id: fixed_g4_run_shape
+    displayName: "\u65B0\u5C40\u5F62\u5F0F"
+    effect: "7 \u573A\u6218\u6597 \xB7 \u76EE\u6807 4 \u80DC"
+  - id: fixed_g6_ceilings
+    displayName: "\u4E0A\u9650 +1"
+    effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u4E0A\u9650 +1"
+  - id: fixed_g8_slots
+    displayName: "\u69FD\u4F4D +1"
+    effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u69FD\u4F4D +1"
+  - id: fixed_g8_row_width
+    displayName: "\u5361\u5305\u884C +1"
+    effect: "\u5546\u5E97\u5361\u5305\u4F4D 3 \u53D8 4"
+  - id: fixed_g8_run_shape
+    displayName: "\u65B0\u5C40\u5F62\u5F0F"
+    effect: "10 \u573A\u6218\u6597 \xB7 \u76EE\u6807 6 \u80DC"
+  - id: fixed_g10_ceilings
+    displayName: "\u4E0A\u9650 +1"
+    effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u4E0A\u9650 +1"
+  - id: fixed_g10_xp_gain
+    displayName: "\u7ECF\u9A8C\u589E\u76CA"
+    effect: "\u80DC\u573A\u7ECF\u9A8C +{0}%"
+  - id: fixed_g11_meta_pool
+    displayName: "\u5347\u7EA7\u5361\u5305"
+    effect: "\u5347\u7EA7\u5361\u5305\u52A0\u5165\u5361\u6C60"
+  - id: fixed_g20_ceilings
+    displayName: "\u4E0A\u9650 +1"
+    effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u4E0A\u9650 +1"

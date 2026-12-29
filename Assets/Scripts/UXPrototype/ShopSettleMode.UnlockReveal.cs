@@ -40,10 +40,10 @@ public partial class ShopSettleMode
 	}
 
 	/// <summary>
-	/// Spawn one fixed unlock tile through the shared meta-card builder with the catalog as the
-	/// copy source (never the MetaEffect upgrade switch) and the 解锁 caption. Caller increments
-	/// _spreadTotal on success. A missing art asset skips the tile: the id stays un-obtained and
-	/// re-presents at the next settlement (self-healing, plan §9).
+	/// Spawn one fixed unlock tile through the shared meta-card builder with Inspector copy (or
+	/// catalog fallback, never the MetaEffect upgrade switch) and the 解锁 caption. Caller
+	/// increments _spreadTotal on success. A missing art asset skips the tile: the id stays
+	/// un-obtained and re-presents at the next settlement (self-healing, plan §9).
 	/// </summary>
 	private bool SpawnFixedUnlockTile(string unlockId, Vector3 slot, float spreadScale, int index)
 	{
@@ -56,14 +56,34 @@ public partial class ShopSettleMode
 			Debug.LogWarning("[ShopSettleMode] Missing fixed unlock card-face asset for '" + unlockId + "'; tile skipped.");
 			return false;
 		}
-		// The xp gain face formats its % from the live config (the catalog string is only the
-		// config-less fallback - the catalog stores no live number).
-		string effect = def.Id == MetaFixedUnlockCatalog.XpGainId && _cfg != null
-			? "胜场经验 +" + (_cfg.xpPerTierBonus * 100f).ToString("0.#") + "%"
-			: def.Effect;
+		string displayName, effect;
+		ResolveFixedUnlockCopy(_cfg, def, out displayName, out effect);
 		string capturedId = unlockId;
-		return SpawnMetaTile("SettleUnlock_" + unlockId, def.DisplayName, MetaFixedUnlockCatalog.Caption,
+		return SpawnMetaTile("SettleUnlock_" + unlockId, displayName, MetaFixedUnlockCatalog.Caption,
 			effect, art, slot, spreadScale, index, () => OnUnlockTileFlipped(capturedId));
+	}
+
+	/// <summary>
+	/// Fixed unlock face copy seam: non-empty fixedUnlockCopy fields win over catalog DisplayName /
+	/// Effect; effect templates format {0} with live xpPerTierBonus percent (50 without a config).
+	/// An empty effect falls back to the legacy default (live xp line for XpGainId when config exists).
+	/// </summary>
+	public static void ResolveFixedUnlockCopy(MetaConfigSO cfg, MetaFixedUnlockDef def, out string displayName, out string effect)
+	{
+		displayName = def != null ? def.DisplayName : "";
+		effect = def != null ? def.Effect : "";
+		if (def == null) return;
+
+		string customName = null, customEffect = null;
+		bool hasCopy = cfg != null && cfg.TryGetFixedUnlockCopy(def.Id, out customName, out customEffect);
+		if (hasCopy && !string.IsNullOrEmpty(customName)) displayName = customName;
+
+		float xpBonus = cfg != null ? cfg.xpPerTierBonus : 0.5f;
+		string xpArg0 = (xpBonus * 100f).ToString("0.#");
+		if (hasCopy && !string.IsNullOrEmpty(customEffect))
+			effect = MetaConfigSO.FormatCopyEffect(customEffect, xpArg0);
+		else if (def.Id == MetaFixedUnlockCatalog.XpGainId && cfg != null)
+			effect = MetaConfigSO.FormatCopyEffect("胜场经验 +{0}%", xpArg0);
 	}
 
 	/// <summary>
