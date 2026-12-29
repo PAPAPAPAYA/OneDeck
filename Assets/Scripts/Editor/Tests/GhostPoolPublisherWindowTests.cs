@@ -124,17 +124,138 @@ public class GhostPoolPublisherWindowTests
 		w.SetManualFormForTests("src", "0.3.0", 4, 42, 5, 2, "GRAVE_PUNCH_4.0\nLAST_GIFT\nWAR_TRAINER");
 		Assert.IsTrue(w.SaveManualListRecording());
 
+		// Identical content + session + version updates in place; adding one card keeps restored fields on a new row.
 		w.SetManualFormForTests("junk", "9.9.9", 1, 10, 9, 9, "JUNK_ID");
 		w.FillFormFromRecording(0);
+		Assert.IsTrue(w.SaveManualListRecording());
+		Assert.AreEqual(1, w.RecordingCount);
+		Assert.AreEqual("src — 3 张 · session 4 · 0.3.0", w.GetRecordingSummaryText(0));
+
+		w.FillFormFromRecording(0);
+		w.SetSessionNumOnlyForTests(5);
 		Assert.IsTrue(w.SaveManualListRecording());
 
 		GhostPoolPublisherWindow reloaded = CreateWindow();
 		reloaded.ReloadRecordingsFromDisk();
 
 		Assert.AreEqual(2, reloaded.RecordingCount);
-		Assert.AreEqual("src — 3 张 · session 4 · 0.3.0", reloaded.GetRecordingSummaryText(1));
+		Assert.AreEqual("src — 3 张 · session 5 · 0.3.0", reloaded.GetRecordingSummaryText(1));
 		Assert.AreEqual("GRAVE_PUNCH_4.0, LAST_GIFT, WAR_TRAINER", reloaded.GetRecordingCardIdsText(1));
 		Assert.AreEqual("hpMax=42 · winAmount=5 · heartLeft=2", reloaded.GetRecordingParamsText(1));
+	}
+
+	[Test]
+	public void SaveRecording_SameMultisetShuffledSameSessionVersion_UpdatesInPlaceWithLabelRules()
+	{
+		GhostPoolPublisherWindow w = CreateWindow();
+		w.SetManualFormForTests("first_label", "0.3.0", 3, 30, 1, 3, "CARD_A\nCARD_B\nCARD_A");
+		Assert.IsTrue(w.SaveManualListRecording());
+
+		// Same multiset (2x CARD_A, 1x CARD_B) in different order, empty label keeps original label and list order.
+		w.SetManualFormForTests("", "0.3.0", 3, 45, 4, 2, "CARD_B, CARD_A, CARD_A");
+		Assert.IsTrue(w.SaveManualListRecording());
+
+		Assert.AreEqual(1, w.RecordingCount, "Same multiset + sessionNum + gameVersion must not add a recording.");
+		Assert.AreEqual("", w.CurrentRecordNameForTests, "Save must reset the label box on in-place update too.");
+		Assert.IsTrue(w.CurrentStatusForTests.Contains("已原地更新参数（未新增条目）"));
+		Assert.AreEqual("first_label — 3 张 · session 3 · 0.3.0", w.GetRecordingSummaryText(0));
+		Assert.AreEqual("hpMax=45 · winAmount=4 · heartLeft=2", w.GetRecordingParamsText(0));
+		Assert.AreEqual("CARD_B, CARD_A, CARD_A", w.GetRecordingCardIdsText(0), "Stored card display order must not be sorted.");
+
+		// Non-empty label overwrites the existing label on in-place update.
+		w.SetManualFormForTests("renamed", "0.3.0", 3, 50, 2, 1, "CARD_A\nCARD_B\nCARD_A");
+		Assert.IsTrue(w.SaveManualListRecording());
+		Assert.AreEqual(1, w.RecordingCount);
+		Assert.AreEqual("renamed — 3 张 · session 3 · 0.3.0", w.GetRecordingSummaryText(0));
+
+		GhostPoolPublisherWindow reloaded = CreateWindow();
+		reloaded.ReloadRecordingsFromDisk();
+		Assert.AreEqual(1, reloaded.RecordingCount);
+		Assert.AreEqual("renamed — 3 张 · session 3 · 0.3.0", reloaded.GetRecordingSummaryText(0));
+		Assert.AreEqual("hpMax=50 · winAmount=2 · heartLeft=1", reloaded.GetRecordingParamsText(0));
+	}
+
+	[Test]
+	public void SaveRecording_DifferentSessionVersionOrMultiset_AddsNewRecording()
+	{
+		GhostPoolPublisherWindow w = CreateWindow();
+		w.SetManualFormForTests("base", "0.3.0", 1, 30, 0, 3, "CARD_A\nCARD_A\nCARD_B");
+		Assert.IsTrue(w.SaveManualListRecording());
+
+		w.SetManualFormForTests("", "0.3.0", 2, 30, 0, 3, "CARD_B\nCARD_A\nCARD_A");
+		Assert.IsTrue(w.SaveManualListRecording());
+
+		w.SetManualFormForTests("", "0.4.0", 1, 30, 0, 3, "CARD_A\nCARD_B\nCARD_A");
+		Assert.IsTrue(w.SaveManualListRecording());
+
+		// Multiplicity differs: 1x A + 2x B is a different multiset from 2x A + 1x B.
+		w.SetManualFormForTests("", "0.3.0", 1, 30, 0, 3, "CARD_B\nCARD_B\nCARD_A");
+		Assert.IsTrue(w.SaveManualListRecording());
+
+		Assert.AreEqual(4, w.RecordingCount);
+	}
+
+	[Test]
+	public void ComputeRecordingKey_SortsCopyWithoutMutatingInput_AndDistinguishesMultiplicity()
+	{
+		var ids = new List<string> { "B", "A", "B" };
+		string k1 = GhostPoolPublisherWindow.ComputeRecordingKey("0.3.0", 2, ids);
+		string k2 = GhostPoolPublisherWindow.ComputeRecordingKey("0.3.0", 2, new List<string> { "A", "B", "B" });
+		Assert.AreEqual(k1, k2);
+		CollectionAssert.AreEqual(new List<string> { "B", "A", "B" }, ids, "Input list order must not be modified.");
+
+		string single = GhostPoolPublisherWindow.ComputeRecordingKey("0.3.0", 2, new List<string> { "A", "B" });
+		Assert.AreNotEqual(k1, single, "Duplicate card counts are part of the multiset key.");
+		Assert.AreNotEqual(k1, GhostPoolPublisherWindow.ComputeRecordingKey("0.3.0", 3, ids));
+		Assert.AreNotEqual(k1, GhostPoolPublisherWindow.ComputeRecordingKey("0.4.0", 2, ids));
+	}
+
+	[Test]
+	public void UploadSkipAndDedupedInfo_TrackBaseUrlContentKeyAndPersist()
+	{
+		const string localUrl = "http://127.0.0.1:3999";
+		const string prodUrl = "http://8.153.150.197";
+		GhostPoolPublisherWindow w = CreateWindow();
+		w.SetTargetUrlsForTests(true, localUrl, prodUrl);
+		w.SetManualFormForTests("deck1", "0.3.0", 2, 35, 1, 3, "CARD_A\nCARD_B");
+		Assert.IsTrue(w.SaveManualListRecording());
+
+		Assert.IsFalse(w.ShouldSkipUploadForTests(0, localUrl, false), "Never-uploaded recording must not be skipped.");
+
+		string dedupInfo = w.ApplyUploadSuccessForTests(0, localUrl,
+			"{\"deckId\":101,\"flagged\":false,\"poolEligible\":true,\"deduped\":true}");
+		StringAssert.Contains("复用已有 deckId=101", dedupInfo);
+		StringAssert.Contains("未重复入池", dedupInfo);
+		Assert.IsTrue(w.ShouldSkipUploadForTests(0, localUrl, false));
+		Assert.IsFalse(w.ShouldSkipUploadForTests(0, localUrl, true), "force=true must bypass skip.");
+		Assert.IsFalse(w.ShouldSkipUploadForTests(0, prodUrl, false), "Different baseUrl must not be skipped.");
+
+		// Skipping goes through the real UploadRecording branch and never sends HTTP.
+		Assert.IsFalse(w.TryUploadRecordingForTests(0, false));
+		StringAssert.Contains("已跳过", w.CurrentStatusForTests);
+
+		// Persisted across reload, and content change clears the skip.
+		GhostPoolPublisherWindow reloaded = CreateWindow();
+		reloaded.ReloadRecordingsFromDisk();
+		Assert.IsTrue(reloaded.ShouldSkipUploadForTests(0, localUrl, false));
+		reloaded.ReplaceRecordingCardsForTests(0, new List<string> { "CARD_A", "CARD_C" });
+		Assert.IsFalse(reloaded.ShouldSkipUploadForTests(0, localUrl, false), "Changed content key must not be skipped.");
+		// Re-saving unchanged content key keeps lastUploadedContentKey; uploading to prodUrl tracks prodUrl separately.
+		reloaded.ApplyUploadSuccessForTests(0, prodUrl,
+			"{\"deckId\":102,\"flagged\":false,\"poolEligible\":true,\"deduped\":false}");
+		Assert.IsTrue(reloaded.ShouldSkipUploadForTests(0, prodUrl, false));
+		Assert.IsFalse(reloaded.ShouldSkipUploadForTests(0, localUrl, false), "lastUploadedBaseUrl changed to prodUrl, so localUrl is not treated as current.");
+
+		string newInfo = reloaded.ApplyUploadSuccessForTests(0, prodUrl,
+			"{\"deckId\":103,\"flagged\":true,\"poolEligible\":true,\"deduped\":false}");
+		StringAssert.Contains("deckId=103", newInfo);
+		Assert.IsFalse(newInfo.Contains("复用已有"));
+		StringAssert.Contains("flag=1", newInfo, "flagged warning must be preserved.");
+
+		string dedupFlaggedInfo = reloaded.ApplyUploadSuccessForTests(0, localUrl,
+			"{\"deckId\":101,\"flagged\":true,\"poolEligible\":true,\"deduped\":true}");
+		StringAssert.Contains("复用已有 deckId=101", dedupFlaggedInfo);
+		StringAssert.Contains("flag=1", dedupFlaggedInfo);
 	}
 
 	[Test]

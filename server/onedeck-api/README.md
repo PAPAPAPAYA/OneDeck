@@ -16,7 +16,7 @@ Single-file server (`server.js`), same deployment model as pkidle.
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/api/players/register` | `{username}` -> `{playerId}`; 409 on name conflict |
-| POST | `/api/decks` | upload ghost deck snapshot; a deck whose content fingerprint is already flagged lands flagged |
+| POST | `/api/decks` | upload ghost deck snapshot; idempotent per `(fingerprint, game_version, session_num)` — same content re-uploaded to the same version + session returns HTTP `201` with `{deckId, flagged, poolEligible, deduped: true}` and reuses the existing row (keeping its snapshot fields while merging `pool_eligible` and `flag` upward only); different session or version inserts a new row (`deduped: false`). A deck whose content fingerprint is already flagged lands (or stays) flagged |
 | GET | `/api/decks/opponents?playerId&gameVersion&maxSession&perSession[&minSession][&includeSelf=1][&targetRating&battleIndex&mmrSpread&depthStepPerBand]` | batch opponent decks (`perSession` default 2, 1..10; `minSession` default 0); flagged decks are never returned, decks CONTAINING an active combo are withheld too (multiset containment), `flaggedDeckIds` lists the flagged ids inside the requested range and `blockedCombos` carries the active combo card sets, both so the client can drop cached copies; `includeSelf=1` (client test toggle) drops the self-exclusion so the requester's own decks can come back. Optional band-targeted serving (omitting `targetRating` keeps legacy random serving): when a valid `targetRating` (100..4000) is given, each band `s` prefers raw `uploader_mmr` in `[targetRating - mmrSpread - step*(s-battleIndex), targetRating + mmrSpread - step*(s-battleIndex)]` (`mmrSpread` default 160, `depthStepPerBand` default 40, `battleIndex` default 0), filling thin intervals from nearest band-compensated `EffectiveRating` inside the existing maturity tiers (`soft`/`hardRest`/`rest` order preserved) so starved bands still return decks |
 | POST | `/api/matches/report` | battle result, idempotent by `reportId`; optional `drawKind` (`natural` = both HP <= 0, `forced` = an L0 budget-cap conclusion, `abnormal` = non-contest void) + `ownerHp`/`enemyHp`. Non-empty `drawKind` outranks `won` (`won` stores `0`); a draw increments the ghost's `defense_draws_natural`/`defense_draws_forced` instead of `defense_wins`/`defense_losses` (D2 ruling 2026-11-26), and `forced` / `abnormal` also leave player `mmr` and `mmr_games` unchanged (`abnormal` touches zero `defense_*` counters); unknown kinds coerce to `''` (never a 400 — the client outbox drops the whole run on 4xx); `gameVersion` must equal the opponent deck's `game_version` (mismatch -> `400 game_version_mismatch` so stale cached ghosts cannot pollute this version's MMR or the ghost's defense stats; omitted `gameVersion` falls back to `deck.game_version`) |
 | POST | `/api/loop-reports` | infinity-loop evidence against a ghost deck: `{playerId, gameVersion, opponentDeckId, verdict, seed, signals, payload}`. Verdict `EnemyDeck` (= a headless re-run proved the ghost loops by itself) flags the deck's CONTENT fingerprint and — when the payload carries a proven minimum (`oneMinimal`, not `truncated`/`multiSeedStable: false`, AND either `unbounded` true or both `workExplosion` and `productionWorkExplosion` true) — registers the minimized card set in the combo library (response: `comboKey`, `comboStatus`). `unbounded` is criterion v2 (plan §26, 2026-09-20): a periodic arrangement run the round boundary did not reset; `workExplosion` is a proven single-reveal cascade-work explosion (plan `plan-cascade-work-budget-cap-2026-12-27.md`, minimized with `WorkExplosionTripped` as predicate and verified on every `reproSeed`), and `productionWorkExplosion: true` proves the same minimized set also trips the work budget under `Production()` parameters (fatigue on, normal HP). Payloads with neither track (or `workExplosion` without `productionWorkExplosion`) are refused so neither a gate-bounded repetition nor an isolation-only explosion can register. Every other verdict is stored as evidence and changes no state. Idempotent per `(deck, fingerprint, seed, verdict, reporter)` |
@@ -36,8 +36,9 @@ Single-file server (`server.js`), same deployment model as pkidle.
 A deck that loops forever by itself must never be served, at two granularities:
 
 - **Deck content (P3).** The flag keys on the deck's card MULTISET fingerprint — not on `deck_id`,
-  because every snapshot upload inserts a new row and a row-level flag would be evaded by the next
-  upload. One confirmed report flags; `loop_reports` keeps the reporter and the payload for the
+  because uploads only dedupe within the same `(game_version, session_num)` — cross-session or
+  cross-version re-uploads still insert new rows and a row-level flag would be evaded by them.
+  One confirmed report flags; `loop_reports` keeps the reporter and the payload for the
   audit trail.
 - **Combo library (P4).** A report whose evidence carries a PROVEN minimum (`unbounded`, or
   `workExplosion` together with `productionWorkExplosion`, plus 1-minimal, multi-seed stable, untruncated) also registers that card set, and from then on any deck CONTAINING
@@ -50,8 +51,13 @@ A deck that loops forever by itself must never be served, at two granularities:
   combos that no longer qualify is a supported admin path — the 2026-09-20 card-change re-scan
   retired 5 of 6 combos and unflagged 10 deck fingerprints on exactly this evidence.
 
-Deployment: existing dbs migrate on boot (`ensureColumn` + a fingerprint backfill for rows that
-predate the column), so no manual migration step.
+Deployment: existing dbs migrate on boot (`ensureColumn` -> fingerprint backfill for rows that
+predate the column -> transaction collapsing legacy duplicate `(fingerprint, game_version, session_num)`
+rows onto the lowest `deck_id` survivor with one-way `MAX(pool_eligible)` / `MAX(flag)` merge -> partial
+unique index `idx_decks_dedup_key ... WHERE fingerprint != ''`), so no manual migration step.
+The backfill and dedupe must run before the index creation so pre-existing duplicates cannot make
+`CREATE UNIQUE INDEX` abort boot. Always back up the live DB online (`scripts/backup-db.js`, see
+Deploy) before deploying a server update that runs boot migrations.
 
 ## Draws (2026-11-26 draw plan)
 
@@ -170,8 +176,12 @@ log). Both scripts resolve the db exactly like `server.js`, so no `DATA_DIR` is 
 
 `pm2 restart` is a service restart — per the workbench skill's own rule, announce it before running
 it. **Rollback**: put `server.js.prev-<stamp>` back + `pm2 restart onedeck-api`; the db backup is
-insurance for the unexpected, not a required rollback step (the migration is additive — ADD COLUMN
-+ new tables — so an older `server.js` runs fine against a migrated db).
+insurance for the unexpected, not a required rollback step. One caveat when rolling back across the
+deck-dedupe deploy: `idx_decks_dedup_key` is a UNIQUE index on `(fingerprint, game_version, session_num)`
+and pre-dedupe `server.js` does a plain `INSERT` on re-upload, which would hit `SQLITE_CONSTRAINT_UNIQUE`
+(HTTP 500). Drop it on rollback if the old code must accept duplicate uploads:
+`sqlite3 /var/www/onedeck/data/onedeck.db "DROP INDEX IF EXISTS idx_decks_dedup_key;"` (or via node
+better-sqlite3).
 
 ## Ops notes
 
@@ -179,7 +189,8 @@ insurance for the unexpected, not a required rollback step (the migration is add
   or set env `ADMIN_TOKEN`).
 - Logs: `pm2 logs onedeck-api`.
 - DB: `data/onedeck.db` (SQLite, WAL mode).
-- Idempotency: decks/cards append freely; match reports dedupe by `reportId`;
+- Idempotency: deck uploads dedupe by `(fingerprint, game_version, session_num)`
+  (HTTP 201 with `deduped: true` on reuse); cards append freely; match reports dedupe by `reportId`;
   runs dedupe by `runId`; stats snapshots upsert by
   `(playerId, kind, gameVersion, cardTypeID, sessionNum)` so retries never double-count.
 - `trust proxy = true`: the app trusts X-Forwarded-For for rate-limit keys. This is

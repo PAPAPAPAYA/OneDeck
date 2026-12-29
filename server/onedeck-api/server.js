@@ -23,9 +23,10 @@
  *
  * Infinity gate (plan §20, 2026-09-19): a deck that loops forever by itself must never be
  * served as a ghost. Flagging keys on the deck's card MULTISET fingerprint, not on deck_id —
- * every deck snapshot upload inserts a new row, so a row-level flag would be evaded by the
- * next upload. A confirmed report (verdict = EnemyDeck) registers the fingerprint and flags
- * every matching row; later uploads of the same content are flagged at insert. Evidence-only
+ * deck uploads dedupe on (fingerprint, game_version, session_num), so cross-session or
+ * cross-version re-uploads still insert new rows and a row-level flag would be evaded by them.
+ * A confirmed report (verdict = EnemyDeck) registers the fingerprint and flags every matching
+ * row; later uploads of the same content are flagged at insert. Evidence-only
  * reports (no verdict) are stored in loop_reports and change no state.
  * Trust: one report flags (user ruling 2026-09-19, continuing §7.6 automation) — every report
  * carries its reporter for the audit trail, and an admin can lift the flag.
@@ -428,6 +429,65 @@ ensureColumn('match_reports', "offered_deck_ids TEXT NOT NULL DEFAULT '[]'");
 	}
 }
 
+// Upload idempotency on (fingerprint, game_version, session_num): collapse legacy duplicates
+// before creating the partial unique index, otherwise pre-existing duplicate groups would make
+// CREATE UNIQUE INDEX fail and abort boot. The oldest row survives so existing deck_id references
+// (e.g. match_reports.opponent_deck_id) stay valid; flag and pool_eligible merge monotonically so
+// collapsing rows can never un-flag an offender or exclude an already published ghost.
+{
+	const dedupeExistingDecks = db.transaction(() =>
+	{
+		const groups = db.prepare(`SELECT fingerprint, game_version, session_num, MIN(deck_id) AS survivor_id
+			FROM decks WHERE fingerprint != ''
+			GROUP BY fingerprint, game_version, session_num HAVING COUNT(*) > 1`).all();
+		if (groups.length === 0) return 0;
+
+		const rowStmt = db.prepare('SELECT * FROM decks WHERE deck_id = ?');
+		const siblingsStmt = db.prepare(`SELECT * FROM decks
+			WHERE fingerprint = ? AND game_version = ? AND session_num = ? ORDER BY deck_id`);
+		const updateSurvivor = db.prepare(`UPDATE decks
+			SET pool_eligible = ?, flag = ?, flag_reason = ?, flagged_at = ? WHERE deck_id = ?`);
+		const deleteRow = db.prepare('DELETE FROM decks WHERE deck_id = ?');
+		const knownFpStmt = db.prepare('SELECT 1 AS hit FROM flagged_fingerprints WHERE fingerprint = ?');
+
+		let removed = 0;
+		for (const group of groups)
+		{
+			const rows = siblingsStmt.all(group.fingerprint, group.game_version, group.session_num);
+			const survivor = rowStmt.get(group.survivor_id);
+			const mergedPool = rows.some((r) => (r.pool_eligible === null ? 1 : r.pool_eligible) === 1) ? 1 : 0;
+			const known = knownFpStmt.get(group.fingerprint) !== undefined;
+			const mergedFlag = (rows.some((r) => r.flag === 1) || known) ? 1 : 0;
+			let reason = survivor.flag_reason || '';
+			let flaggedAt = survivor.flagged_at || null;
+			if (mergedFlag === 1)
+			{
+				if (!reason)
+				{
+					const withReason = rows.find((r) => r.flag_reason);
+					reason = withReason ? withReason.flag_reason : 'auto: merged flagged duplicate';
+				}
+				if (!flaggedAt)
+				{
+					const withTime = rows.find((r) => r.flagged_at);
+					flaggedAt = withTime ? withTime.flagged_at : new Date().toISOString();
+				}
+			}
+			updateSurvivor.run(mergedPool, mergedFlag, reason, flaggedAt, survivor.deck_id);
+			for (const r of rows)
+			{
+				if (r.deck_id === survivor.deck_id) continue;
+				deleteRow.run(r.deck_id);
+				removed++;
+			}
+		}
+		return removed;
+	});
+	const removedDecks = dedupeExistingDecks();
+	if (removedDecks > 0) console.log('[onedeck-api] deduplicated ' + removedDecks + ' duplicate deck row(s)');
+	db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_decks_dedup_key ON decks(fingerprint, game_version, session_num) WHERE fingerprint != ''");
+}
+
 const stmts = {
 	playerById: db.prepare('SELECT * FROM players WHERE player_id = ?'),
 	playerByName: db.prepare('SELECT * FROM players WHERE username_norm = ?'),
@@ -445,6 +505,10 @@ const stmts = {
 		(player_id, username, game_version, session_num, hp_max, win_amount, heart_left,
 		 uploader_mmr, uploader_games, card_type_ids, fingerprint, flag, flag_reason, flagged_at, pool_eligible, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+	deckByDedupKey: db.prepare("SELECT * FROM decks WHERE fingerprint = ? AND game_version = ? AND session_num = ? AND fingerprint != ''"),
+	promoteDeckPoolEligible: db.prepare('UPDATE decks SET pool_eligible = 1 WHERE deck_id = ?'),
+	flagDeckByIdIfClean: db.prepare(`UPDATE decks SET flag = 1, flag_reason = ?, flagged_at = COALESCE(flagged_at, ?)
+		WHERE deck_id = ? AND flag = 0`),
 	deckById: db.prepare('SELECT * FROM decks WHERE deck_id = ?'),
 	decksByFingerprint: db.prepare('SELECT * FROM decks WHERE fingerprint = ? ORDER BY deck_id'),
 	// plan §20: flagged decks are never served; pool_eligible = 0 decks (e.g. casual test_ uploads)
@@ -935,12 +999,34 @@ app.post('/api/decks', (req, res) =>
 	// test_ accounts are excluded by default so casual Play uploads never enter random opponents.
 	const poolEligible = req.body.poolEligible === true
 		|| !String(player.username || '').toLowerCase().startsWith('test_');
-	const info = stmts.insertDeck.run(
-		player.player_id, player.username, req.body.gameVersion, sessionNum,
-		hpMax, winAmount, heartLeft, uploaderMmr, uploaderGames, JSON.stringify(ids),
-		fingerprint, known ? 1 : 0, known ? 'auto: flagged deck fingerprint (re-upload)' : '',
-		known ? nowIso() : null, poolEligible ? 1 : 0, nowIso());
-	return res.status(201).json({ deckId: Number(info.lastInsertRowid), flagged: known, poolEligible });
+	// Idempotent re-upload: the survivor keeps its original snapshot fields (rating, HP, defense
+	// counters, created_at) and mutable gates merge one-way (pool_eligible up, flag up) so a casual
+	// or retry upload can never downgrade an already published or already flagged deck.
+	const writeDeck = db.transaction(() =>
+	{
+		const existing = stmts.deckByDedupKey.get(fingerprint, req.body.gameVersion, sessionNum);
+		if (!existing)
+		{
+			const info = stmts.insertDeck.run(
+				player.player_id, player.username, req.body.gameVersion, sessionNum,
+				hpMax, winAmount, heartLeft, uploaderMmr, uploaderGames, JSON.stringify(ids),
+				fingerprint, known ? 1 : 0, known ? 'auto: flagged deck fingerprint (re-upload)' : '',
+				known ? nowIso() : null, poolEligible ? 1 : 0, nowIso());
+			return { deckId: Number(info.lastInsertRowid), flagged: known, poolEligible, deduped: false };
+		}
+		if (poolEligible && Number(existing.pool_eligible) !== 1)
+		{
+			stmts.promoteDeckPoolEligible.run(existing.deck_id);
+		}
+		if (known && Number(existing.flag) !== 1)
+		{
+			stmts.flagDeckByIdIfClean.run('auto: flagged deck fingerprint (re-upload)', nowIso(), existing.deck_id);
+		}
+		const merged = stmts.deckById.get(existing.deck_id);
+		const mergedPool = (merged.pool_eligible === null ? 1 : merged.pool_eligible) === 1;
+		return { deckId: existing.deck_id, flagged: merged.flag === 1, poolEligible: mergedPool, deduped: true };
+	});
+	return res.status(201).json(writeDeck());
 });
 
 app.get('/api/decks/opponents', (req, res) =>

@@ -41,6 +41,8 @@ public class GhostPoolPublisherWindow : EditorWindow
 		public List<string> cardTypeIDs = new List<string>();
 		public string savedUtc;
 		public string lastUploadInfo;
+		public string lastUploadedBaseUrl = "";
+		public string lastUploadedContentKey = "";
 	}
 
 	[Serializable]
@@ -81,6 +83,14 @@ public class GhostPoolPublisherWindow : EditorWindow
 		public int deckId;
 		public bool flagged;
 		public bool poolEligible;
+		public bool deduped;
+	}
+
+	private sealed class BatchUploadProgress
+	{
+		public int dispatched;
+		public int skipped;
+		public int completed;
 	}
 
 	private sealed class PendingRequest
@@ -102,7 +112,9 @@ public class GhostPoolPublisherWindow : EditorWindow
 	private string _customLocalBaseUrl = "";
 	private string _customProdBaseUrl = "";
 	private bool _targetLocal = true;
+	private bool _forceReupload;
 	private bool _loadedRecordings;
+	private BatchUploadProgress _batchProgress;
 
 	private readonly List<PendingRequest> _pendingRequests = new List<PendingRequest>();
 
@@ -158,6 +170,24 @@ public class GhostPoolPublisherWindow : EditorWindow
 	}
 
 	internal string CurrentRecordNameForTests => _recordName;
+	internal string CurrentStatusForTests => _status;
+
+	internal void SetSessionNumOnlyForTests(int sessionNum)
+	{
+		_sessionNum = sessionNum;
+	}
+
+	internal void ReplaceRecordingCardsForTests(int index, List<string> cards)
+	{
+		_recordings.items[index].cardTypeIDs = new List<string>(cards);
+	}
+
+	internal void SetTargetUrlsForTests(bool targetLocal, string localUrl, string prodUrl)
+	{
+		_targetLocal = targetLocal;
+		_customLocalBaseUrl = localUrl;
+		_customProdBaseUrl = prodUrl;
+	}
 
 	internal void SetManualFormForTests(string recordName, string gameVersion, int sessionNum, int hpMax, int winAmount, int heartLeft, string manualIdsText)
 	{
@@ -349,9 +379,10 @@ public class GhostPoolPublisherWindow : EditorWindow
 		}
 		else
 		{
+			_forceReupload = EditorGUILayout.Toggle("强制重传已上传卡组（默认跳过未变更的已上传卡组）", _forceReupload);
 			if (GUILayout.Button("全部上传到 ghost 池（" + ActiveTargetBaseUrl + "）"))
 			{
-				foreach (Recording r in _recordings.items.ToArray()) UploadRecording(r);
+				UploadAllRecordings(_forceReupload);
 			}
 			for (int i = _recordings.items.Count - 1; i >= 0; i--)
 			{
@@ -365,7 +396,7 @@ public class GhostPoolPublisherWindow : EditorWindow
 				EditorGUILayout.BeginHorizontal();
 				if (GUILayout.Button("上传填充 ghost 池"))
 				{
-					UploadRecording(r);
+					UploadRecording(r, _forceReupload);
 				}
 				if (GUILayout.Button("载入到表单", GUILayout.Width(90)))
 				{
@@ -444,13 +475,47 @@ public class GhostPoolPublisherWindow : EditorWindow
 
 	private bool SaveRecording(List<string> cardTypeIds)
 	{
+		string gameVersion = string.IsNullOrEmpty(_gameVersion) ? DeckNetworkClient.GameVersion : _gameVersion;
+		int sessionNum = Mathf.Clamp(_sessionNum, 0, 99);
+		string key = ComputeRecordingKey(gameVersion, sessionNum, cardTypeIds);
+		Recording existing = null;
+		foreach (Recording item in _recordings.items)
+		{
+			if (ComputeRecordingKey(item.gameVersion, item.sessionNum, item.cardTypeIDs) == key)
+			{
+				existing = item;
+				break;
+			}
+		}
+
+		if (existing != null)
+		{
+			existing.cardTypeIDs = new List<string>(cardTypeIds);
+			existing.gameVersion = gameVersion;
+			existing.sessionNum = sessionNum;
+			existing.hpMax = Mathf.Max(0, _hpMax);
+			existing.winAmount = Mathf.Max(0, _winAmount);
+			existing.heartLeft = Mathf.Max(0, _heartLeft);
+			existing.savedUtc = DateTime.UtcNow.ToString("o");
+			// Empty label box keeps the original label; never mint a fresh timestamp name on overwrite.
+			if (!string.IsNullOrEmpty(_recordName)) existing.name = _recordName;
+			_recordName = "";
+			if (!SaveRecordingsToDisk())
+			{
+				SetStatus("更新录制卡组失败：未能写入磁盘（详见 Console）。");
+				return false;
+			}
+			SetStatus("已存在相同录制，已原地更新参数（未新增条目）。");
+			return true;
+		}
+
 		_recordings.items.Add(new Recording
 		{
 			name = string.IsNullOrEmpty(_recordName)
 				? "ghost_" + DateTime.Now.ToString("MMdd_HHmmss")
 				: _recordName,
-			gameVersion = string.IsNullOrEmpty(_gameVersion) ? DeckNetworkClient.GameVersion : _gameVersion,
-			sessionNum = Mathf.Clamp(_sessionNum, 0, 99),
+			gameVersion = gameVersion,
+			sessionNum = sessionNum,
 			hpMax = Mathf.Max(0, _hpMax),
 			winAmount = Mathf.Max(0, _winAmount),
 			heartLeft = Mathf.Max(0, _heartLeft),
@@ -467,6 +532,22 @@ public class GhostPoolPublisherWindow : EditorWindow
 		}
 		SetStatus("已保存录制卡组（" + cardTypeIds.Count + " 张）。");
 		return true;
+	}
+
+	// Multiset key shared by local recording dedup and upload-skip tracking: version + session +
+	// ordinal-sorted cardTypeIDs (duplicates preserved). Copies before sorting so card display order
+	// in the recording is never reordered. Server fingerprint uses the same card multiset, while
+	// gameVersion + sessionNum scope it to the server's (fingerprint, game_version, session_num) key.
+	internal static string ComputeRecordingKey(string gameVersion, int sessionNum, IList<string> cardTypeIds)
+	{
+		var sorted = new List<string>();
+		if (cardTypeIds != null)
+		{
+			foreach (string id in cardTypeIds) sorted.Add(id ?? "");
+		}
+		sorted.Sort(StringComparer.Ordinal);
+		string sep = ((char)1).ToString();
+		return (gameVersion ?? "") + sep + sessionNum + sep + string.Join(sep, sorted);
 	}
 
 	private void LoadRecordings()
@@ -525,10 +606,84 @@ public class GhostPoolPublisherWindow : EditorWindow
 		});
 	}
 
-	private void UploadRecording(Recording r)
+	private void UploadAllRecordings(bool force)
+	{
+		var batch = new BatchUploadProgress();
+		_batchProgress = batch;
+		foreach (Recording r in _recordings.items.ToArray())
+		{
+			UploadRecording(r, force, batch);
+		}
+		if (batch.dispatched == 0) _batchProgress = null;
+		SetStatus(FormatBatchSummary(batch));
+	}
+
+	private static string FormatBatchSummary(BatchUploadProgress batch)
+	{
+		string text = "本次上传 " + batch.dispatched + " 项，跳过 " + batch.skipped + " 项未变更已上传卡组";
+		if (batch.dispatched > 0)
+		{
+			text += batch.completed >= batch.dispatched
+				? "（已完成）"
+				: "（已完成 " + batch.completed + "/" + batch.dispatched + "）";
+		}
+		return text + "。";
+	}
+
+	private void OnBatchItemFinished(BatchUploadProgress batch)
+	{
+		batch.completed++;
+		if (batch.completed >= batch.dispatched && _batchProgress == batch) _batchProgress = null;
+		SetStatus(FormatBatchSummary(batch));
+	}
+
+	private bool ShouldSkipUpload(Recording r, string baseUrl, string contentKey)
+	{
+		return !string.IsNullOrEmpty(baseUrl)
+			&& r.lastUploadedBaseUrl == baseUrl
+			&& !string.IsNullOrEmpty(r.lastUploadedContentKey)
+			&& r.lastUploadedContentKey == contentKey;
+	}
+
+	// EditMode test seams: exercise skip tracking and 201 response parsing without real HTTP.
+	internal bool ShouldSkipUploadForTests(int index, string baseUrl, bool force)
+	{
+		Recording r = _recordings.items[index];
+		string normalizedBase = (baseUrl ?? "").Trim().TrimEnd('/');
+		if (force) return false;
+		return ShouldSkipUpload(r, normalizedBase, ComputeRecordingKey(r.gameVersion, r.sessionNum, r.cardTypeIDs));
+	}
+
+	internal string ApplyUploadSuccessForTests(int index, string baseUrl, string responseBody)
+	{
+		Recording r = _recordings.items[index];
+		string normalizedBase = (baseUrl ?? "").Trim().TrimEnd('/');
+		string contentKey = ComputeRecordingKey(r.gameVersion, r.sessionNum, r.cardTypeIDs);
+		HandleDeckUploadSuccess(r, normalizedBase, contentKey, responseBody);
+		return r.lastUploadInfo;
+	}
+
+	internal bool TryUploadRecordingForTests(int index, bool force)
+	{
+		return UploadRecording(_recordings.items[index], force, null);
+	}
+
+	private void UploadRecording(Recording r, bool force)
+	{
+		UploadRecording(r, force, null);
+	}
+
+	private bool UploadRecording(Recording r, bool force, BatchUploadProgress batch)
 	{
 		string baseUrl = ActiveTargetBaseUrl;
-		if (string.IsNullOrEmpty(baseUrl)) { SetStatus("目标 URL 为空。"); return; }
+		if (string.IsNullOrEmpty(baseUrl)) { SetStatus("目标 URL 为空。"); return false; }
+		string contentKey = ComputeRecordingKey(r.gameVersion, r.sessionNum, r.cardTypeIDs);
+		if (!force && ShouldSkipUpload(r, baseUrl, contentKey))
+		{
+			if (batch != null) batch.skipped++;
+			else SetStatus("已跳过「" + r.name + "」：已上传至当前目标且卡组内容未变更（勾选「强制重传已上传卡组」可强制重传）。");
+			return false;
+		}
 		string publisherId = EditorPrefs.GetString(PrefPlayerId, "");
 		if (string.IsNullOrEmpty(publisherId))
 		{
@@ -542,15 +697,16 @@ public class GhostPoolPublisherWindow : EditorWindow
 			else
 			{
 				SetStatus("尚未设置发布者身份，请先点击「创建独立发布者身份」。");
-				return;
+				return false;
 			}
 		}
 		if (r.cardTypeIDs == null || r.cardTypeIDs.Count == 0)
 		{
 			SetStatus("录制卡组「" + r.name + "」没有卡牌。");
-			return;
+			return false;
 		}
 
+		if (batch != null) batch.dispatched++;
 		var body = new DeckPostBody
 		{
 			playerId = publisherId,
@@ -568,23 +724,43 @@ public class GhostPoolPublisherWindow : EditorWindow
 		{
 			if (status == 201)
 			{
-				DeckPostResponse res = JsonUtility.FromJson<DeckPostResponse>(responseBody);
-				int deckId = res != null ? res.deckId : 0;
-				bool flagged = res != null && res.flagged;
-				string info = "HTTP 201 deckId=" + deckId + (flagged ? " (已标记违规 flag=1，不会入池！)" : " · pool_eligible=1，已可入池")
-					+ " · " + DateTime.Now.ToString("HH:mm:ss") + " → " + baseUrl;
-				r.lastUploadInfo = info;
-				SaveRecordingsToDisk();
-				SetStatus("上传成功：" + r.name + " → " + info + "\n提示：ghost 在玩家请求 matching 的同一 gameVersion 下按 session 区间投放。");
+				string info = HandleDeckUploadSuccess(r, baseUrl, contentKey, responseBody);
+				if (batch != null) OnBatchItemFinished(batch);
+				else
+				{
+					bool deduped = info.Contains("复用已有");
+					string prefix = deduped ? "服务端已存在相同卡组（幂等复用）：" : "上传成功：";
+					SetStatus(prefix + r.name + " → " + info + "\n提示：ghost 在玩家请求 matching 的同一 gameVersion 下按 session 区间投放。");
+				}
 			}
 			else
 			{
 				string failInfo = FormatUploadFailure(status, baseUrl, responseBody);
 				r.lastUploadInfo = failInfo;
 				SaveRecordingsToDisk();
-				SetStatus("上传「" + r.name + "」失败：" + failInfo);
+				if (batch != null) OnBatchItemFinished(batch);
+				else SetStatus("上传「" + r.name + "」失败：" + failInfo);
 			}
 		});
+		return true;
+	}
+
+	private string HandleDeckUploadSuccess(Recording r, string baseUrl, string contentKey, string responseBody)
+	{
+		DeckPostResponse res = JsonUtility.FromJson<DeckPostResponse>(responseBody);
+		int deckId = res != null ? res.deckId : 0;
+		bool flagged = res != null && res.flagged;
+		bool deduped = res != null && res.deduped;
+		r.lastUploadedBaseUrl = baseUrl;
+		r.lastUploadedContentKey = contentKey;
+		string info = deduped
+			? "HTTP 201 复用已有 deckId=" + deckId + "（未重复入池）"
+			: "HTTP 201 deckId=" + deckId + (flagged ? "" : " · pool_eligible=1，已可入池");
+		if (flagged) info += " (已标记违规 flag=1，不会入池！)";
+		info += " · " + DateTime.Now.ToString("HH:mm:ss") + " → " + baseUrl;
+		r.lastUploadInfo = info;
+		SaveRecordingsToDisk();
+		return info;
 	}
 
 	// HTTP 0 means UnityWebRequest never received an HTTP response (refused/DNS/timeout), so users

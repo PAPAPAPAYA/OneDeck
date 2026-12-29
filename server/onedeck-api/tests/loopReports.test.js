@@ -161,7 +161,8 @@ test('confirmed report stops serving every deck with the same content', async ()
 	const unrelated = content('serve_other');
 
 	const first = await uploadDeck(players.offender1, twins, { sessionNum: 1 });
-	const second = await uploadDeck(players.offender1, twins, { sessionNum: 1 });
+	const second = await uploadDeck(players.offender1, twins, { sessionNum: 4 });
+	assert.notStrictEqual(second.deckId, first.deckId, 'different session inserts a separate row');
 	const other = await uploadDeck(players.offender1, unrelated, { sessionNum: 1 });
 
 	// Sanity: both are served before the report.
@@ -188,8 +189,10 @@ test('re-uploading flagged content is flagged at insert', async () =>
 	const original = await uploadDeck(players.offender1, ids, { sessionNum: 2 });
 	assert.strictEqual((await report(players.victim1, original.deckId)).body.flagged, true);
 
-	// The evasion path this whole design exists to close: a brand-new deck row of proven content.
-	const reupload = await uploadDeck(players.offender1, ids, { sessionNum: 2 });
+	// The evasion path this whole design exists to close: a brand-new deck row of proven content
+	// (a new sessionNum escapes same-session dedup, so the fingerprint gate must catch it).
+	const reupload = await uploadDeck(players.offender1, ids, { sessionNum: 5 });
+	assert.notStrictEqual(reupload.deckId, original.deckId);
 	assert.strictEqual(reupload.flagged, true, 'upload response must report the auto-flag');
 	assert.strictEqual(flagOf(reupload.deckId).flag, 1, 'new row lands flagged');
 	assert.strictEqual(await neverServed(players.victim1, reupload.deckId), true, 're-upload is never served');
@@ -203,7 +206,8 @@ test('the content fingerprint ignores card order: a shuffled re-upload is flagge
 
 	// Same multiset, different order: the fingerprint sorts before hashing (server.js), so the
 	// shuffled row must hit the auto-flag path exactly like a byte-identical re-upload.
-	const reordered = await uploadDeck(players.offender1, ids.slice().reverse(), { sessionNum: 2 });
+	const reordered = await uploadDeck(players.offender1, ids.slice().reverse(), { sessionNum: 6 });
+	assert.notStrictEqual(reordered.deckId, original.deckId);
 	assert.strictEqual(flagOf(reordered.deckId).fingerprint, flagOf(original.deckId).fingerprint,
 		'card order must not change the content fingerprint');
 	assert.strictEqual(reordered.flagged, true, 'upload response must report the auto-flag');
