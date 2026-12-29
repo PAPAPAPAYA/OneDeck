@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 235 |
-| Status `active` | 222 |
+| Entries total | 236 |
+| Status `active` | 223 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 161 |
-| Active Play `pass` | 61 |
+| Active Play `pending` | 160 |
+| Active Play `pass` | 63 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
-| Open (pending/fail) VerifyMode `manual` | 161 |
+| Open (pending/fail) VerifyMode `manual` | 160 |
 | Active entries linked to a plan (`> Plan:`) | 57 |
-| Active entries unlinked (`Plan: none`) | 165 |
+| Active entries unlinked (`Plan: none`) | 166 |
 
 ## Open Play Items (pending or fail)
 
@@ -69,7 +69,6 @@ Only items below are watched by the Play probe hub by default. Legacy `row N` re
 | [RC-20261219-row201](regression/RC-20261219-row201.md) | Layout fix (2026-12-19, user approved executing the last-row plan from row 200; supersedes the partial-row centering in rows 198/200): the compendium's six-column world grid re-... | none | `manual` | `T1` | 2026-12-19 | 201 |
 | [RC-20261219-row202](regression/RC-20261219-row202.md) | Visual change (2026-12-19 user ruling): the Result stat tabs' selected state now uses the StartCard gold: selected face GameColorPalette.StartCardColor + selected label GameColo... | none | `manual` | `T1` | 2026-12-19 | 202 |
 | [RC-20261219-row203](regression/RC-20261219-row203.md) | Visual restoration (2026-12-19, follow-up to rows 198-201; user recalled the original locked-card design): locked compendium entries had been rewritten as authored face-down car... | none | `manual` | `T1` | 2026-12-19 | 203 |
-| [RC-20261218-row198](regression/RC-20261218-row198.md) | Visual/UX fix (2026-12-18, user comparison screenshots): the 图鉴 page was a runtime-built uGUI imitation on the pause canvas, so its cards had synthetic rounded frames, overflowi... | none | `manual` | `T1` | 2026-12-18 | 198 |
 | [RC-20261218-row199](regression/RC-20261218-row199.md) | Visual fix (2026-12-18, follow-up to row 198, user report): compendium world buttons cloned the authored RerollButton shadow, but painted it with CardShadowColor (Navy, same RGB... | none | `manual` | `T1` | 2026-12-18 | 199 |
 | [RC-20261218-row200](regression/RC-20261218-row200.md) | Visual/UX fix (2026-12-18, follow-up to rows 198-199, user rulings: global shadow token + shop PhysButton motion + last-row left-align proposal only): cardShadow was opaque Navy... | none | `manual` | `T1` | 2026-12-18 | 200 |
 | [RC-20261216-row191](regression/RC-20261216-row191.md) | Visual fix (2026-12-16, OLM probe run pass=70 fail=3): the settle mode left the shop shelf panel, its header and the reroll button visible next to the pack panel - E2a shelf sup... | none | `manual` | `T1` | 2026-12-16 | 191 |
@@ -217,10 +216,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (189)
+### visual (190)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20261229-compendium-focus-hover-scrollbar](regression/RC-20261229-compendium-focus-hover-scrollbar.md) | none | Compendium in-place focus enlarge, top-left hover lift, pinned tooltip and draggable scrollbar | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261229-flip-text-after-land](regression/RC-20261229-flip-text-after-land.md) | none | Animated reveal shows face text only after flip completes, never mid-squash | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | none | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
 | [RC-20261227-settle-pack-panel-header-parity](regression/RC-20261227-settle-pack-panel-header-parity.md) | none | Settle pack panel matches Deck/Upgrades panel FitPanel height and header/counter style; ShopHudPage LeaveShop and Options keep authored labels | none | `pass` | `pass` | `manual` | `T1` | 2026-12-28 | 2026-12-27 |
@@ -452,7 +452,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20261226-row215](regression/RC-20261226-row215.md) | 215 | Visual/UX fix (2026-12-26, user screenshot + HTML preview ruling B1 + gold): pause 动画速度 used a Slider on the same 12-high track and 24x32 handle as 音量, which rendered as an oval... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-26 | 2026-12-26 |
 | [RC-20261222-row207](regression/RC-20261222-row207.md) | 207 | Visual fix (2026-12-22, user screenshot): utility-discount price labels showed both TMP's horizontal strikethrough and PriceStrikeLine's diagonal line. Cause: the old price stil... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-22 |
 | [RC-20261222-row209](regression/RC-20261222-row209.md) | 209 | SFX fix (2026-12-22, user report: all cues need pitch variation, C-Hover too high, pause click / multi-pick settlement played stacked cues): all catalog cues get a nonzero per-p... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-22 |
-| [RC-20261218-row198](regression/RC-20261218-row198.md) | 198 | Visual/UX fix (2026-12-18, user comparison screenshots): the 图鉴 page was a runtime-built uGUI imitation on the pause canvas, so its cards had synthetic rounded frames, overflowi... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-18 |
+| [RC-20261218-row198](regression/RC-20261218-row198.md) | 198 | Visual/UX fix (2026-12-18, user comparison screenshots): the 图鉴 page was a runtime-built uGUI imitation on the pause canvas, so its cards had synthetic rounded frames, overflowi... | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-18 |
 | [RC-20261215-row188](regression/RC-20261215-row188.md) | 188 | Palette audit (2026-12-15, user): the Result chart card face was a third off-palette white #ECECE8 (ResultChartFace, copied from the demo's --face) and read brighter than the Bu... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-15 |
 | [RC-20261003-row145](regression/RC-20261003-row145.md) | 145 | Visual fix (2026-10-03): the world topo sheet's contour pattern did not match the retired BackGroundMotion3D backdrop (user report) — the first port reused Custom/ContourLinesBa... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-10-03 |
 

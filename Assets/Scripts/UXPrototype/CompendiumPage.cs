@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DefaultNamespace;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 
@@ -45,7 +46,10 @@ public class CompendiumPage : MonoBehaviour
 	private const float RevealHalfMs = 150f;
 	private const float RevealTotalMs = 300f;
 	private const float PreviewScale = 2.4f;
-	private const float PreviewY = -0.1f;
+	private const float FocusTweenDuration = 0.2f;
+	private const float FocusDepthZ = -8f;
+	private const int FocusEnlargedSortingOrder = 50;
+	public const float ScrollBarHitHalfWidth = 0.3f;
 
 	public static GameObject WorldCardPrefabOverrideForTests { get; set; }
 	public static GameObject WorldButtonPrefabOverrideForTests { get; set; }
@@ -64,9 +68,11 @@ public class CompendiumPage : MonoBehaviour
 	private GameObject _cardPrefab;
 	private GameObject _buttonPrefab;
 	private Camera _camera;
-	private Transform _previewRoot;
-	private CompendiumWorldButton _previewCloseButton;
-	private CompendiumCardView _previewView;
+	private CompendiumCardView _focusedView;
+	private CompendiumCardView _returnTweenView;
+	private Tween _focusMoveTween;
+	private Tween _focusScaleTween;
+	private Vector3 _focusTargetWorldPosition;
 	private SpriteRenderer _topMask;
 	private SpriteRenderer _bottomMask;
 	private SpriteRenderer _scrollTrack;
@@ -99,12 +105,16 @@ public class CompendiumPage : MonoBehaviour
 	private float _scrollBarX;
 	private float _scrollOffset;
 	private float _maxScroll;
+	private float _scrollHandleHeight;
+	private bool _draggingScrollBar;
+	private float _dragPointerOffsetY;
 	private float _contentHeight;
 	private int _visibleCount;
 
 	public bool IsOpen => _isOpen;
 	public bool HasCatalog => _pool != null && _entries.Count > 0;
-	public bool IsPreviewOpen => _previewRoot != null && _previewRoot.gameObject.activeSelf;
+	public bool IsPreviewOpen => _focusedView != null;
+	public bool IsDraggingScrollBar => _draggingScrollBar;
 	public bool IsRevealing => _revealing;
 	public EnumStorage.Tag ActiveTag => _activeTag;
 	public IReadOnlyList<CompendiumEntry> Entries => _entries;
@@ -116,12 +126,14 @@ public class CompendiumPage : MonoBehaviour
 	public TMP_Text TitleText => _titleText;
 	public TMP_Text UnlockedCounterText => _counterText;
 	public CompendiumWorldButton BackButton => _backButton;
-	public CompendiumWorldButton PreviewCloseButton => _previewCloseButton;
-	public CompendiumCardView PreviewCard => _previewView;
+	public CompendiumCardView PreviewCard => _focusedView;
+	public CompendiumCardView FocusedCard => _focusedView;
+	public Vector3 FocusTargetWorldPosition => _focusTargetWorldPosition;
 	public Camera WorldCamera => _camera;
-	public Transform PreviewRoot => _previewRoot;
 	public Transform ScrollTrack => _scrollTrack != null ? _scrollTrack.transform : null;
 	public Transform ScrollHandle => _scrollHandle != null ? _scrollHandle.transform : null;
+	public float ScrollBarX => _scrollBarX;
+	public float ScrollHandleHeight => _scrollHandleHeight;
 	public int UnlockedCount => _unlockedCount;
 	public int TotalCount => _entries.Count;
 	public int VisibleCount => _visibleCount;
@@ -169,7 +181,8 @@ public class CompendiumPage : MonoBehaviour
 		_isOpen = true;
 		gameObject.SetActive(true);
 		_camera.enabled = true;
-		ClosePreviewInternal();
+		UnfocusCardImmediate();
+		CardTagTooltip.SetCameraOverride(_camera, RenderLayer);
 		_activeTag = EnumStorage.Tag.None;
 		UpdateFilterSelection();
 		ApplyFilterLayout();
@@ -211,22 +224,23 @@ public class CompendiumPage : MonoBehaviour
 
 	public void Close()
 	{
-		if (!_isOpen) return;
 		CancelPointerButton();
-		ClosePreviewInternal();
+		EndScrollbarDrag();
+		UnfocusCardImmediate();
+		CardTagTooltip.ClearCameraOverride();
 		CancelReveal();
 		_isOpen = false;
 		if (_camera != null) _camera.enabled = false;
-		gameObject.SetActive(false);
+		if (gameObject.activeSelf) gameObject.SetActive(false);
 	}
 
-	/// <summary>Returns true when the preview consumed Escape; false lets the pause menu close the page.</summary>
+	/// <summary>Returns true when focus consumed Escape; false lets the pause menu close the page.</summary>
 	public bool HandleBack()
 	{
 		if (!_isOpen) return false;
 		if (IsPreviewOpen)
 		{
-			ClosePreview();
+			UnfocusCard();
 			return true;
 		}
 		return false;
@@ -242,8 +256,9 @@ public class CompendiumPage : MonoBehaviour
 	{
 		if (!_isOpen) return;
 		CancelPointerButton();
+		EndScrollbarDrag();
 		if (_revealing) FinishRevealImmediately();
-		ClosePreviewInternal();
+		UnfocusCardImmediate();
 		_activeTag = tag;
 		UpdateFilterSelection();
 		ApplyFilterLayout();
@@ -265,6 +280,7 @@ public class CompendiumPage : MonoBehaviour
 
 	public void ScrollBy(float delta)
 	{
+		if (IsPreviewOpen) return;
 		ScrollTo(_scrollOffset + delta);
 	}
 
@@ -280,62 +296,174 @@ public class CompendiumPage : MonoBehaviour
 	{
 		if (!_isOpen) return;
 		if (_revealing) AdvanceReveal(Time.unscaledDeltaTime * 1000f);
-		HandlePointerInput();
+		// EditMode tests drive HandlePrimaryClickAt / scrollbar seams directly; polling real Input
+		// there would read the user's desktop cursor and hover buttons mid-assertion.
+		if (Application.isPlaying) HandlePointerInput();
 	}
 
 	private void OnDisable()
 	{
 		CancelPointerButton();
+		EndScrollbarDrag();
+		UnfocusCardImmediate();
+		CardTagTooltip.ClearCameraOverride();
 		if (_revealing) CancelReveal();
-		ClosePreviewInternal();
 	}
 
+	// VISUAL-FIX(2026-12-29): compendium focus spawned a 2.4x clone with dim/close UI, and the scrollbar had no mouse drag.
+	//   Cause:    OnCardClicked built a separate preview card and HandlePointerInput blocked focus clicks behind preview mode with no scrollbar hit path.
+	//   Affects:  CompendiumPage (HandlePointerInput, HandlePrimaryClickAt, FocusCard, UnfocusCard, scrollbar drag helpers)
+	//   Regress:  RC-20261229-compendium-focus-hover-scrollbar: focus enlarges the original view in place, any click or Esc only unfocuses, scrollbar drags and focus locks scroll.
+	//   Related:  CompendiumCardView, CardTagTooltip, ShopCardView
 	private void HandlePointerInput()
 	{
+		Vector2 point = ScreenToWorld(Input.mousePosition);
+		bool down = Input.GetMouseButtonDown(0);
+		bool held = Input.GetMouseButton(0);
+		bool up = Input.GetMouseButtonUp(0);
+
 		if (IsPreviewOpen)
 		{
-			if (Input.GetMouseButtonDown(0) && !_revealing) ClosePreview();
+			// While focused, the first left click anywhere only cancels focus; wheel, hover and drag stay locked.
+			EndScrollbarDrag();
+			CancelPointerButton();
+			UpdateHover(new Vector2(10000f, 10000f));
+			if (down) HandlePrimaryClickAt(point);
+			return;
+		}
+
+		if (_draggingScrollBar)
+		{
+			CancelPointerButton();
+			UpdateHover(new Vector2(10000f, 10000f));
+			if (up || !held)
+			{
+				EndScrollbarDrag();
+				return;
+			}
+			UpdateScrollbarDragAt(point);
 			return;
 		}
 
 		float wheel = Input.mouseScrollDelta.y;
 		if (Mathf.Abs(wheel) > 0.001f && !_revealing) ScrollBy(-wheel * ScrollStep);
-		Vector2 point = ScreenToWorld(Input.mousePosition);
-		bool down = Input.GetMouseButtonDown(0);
-		bool up = Input.GetMouseButtonUp(0);
+
 		if (down)
 		{
-			CompendiumWorldButton hit = FindButtonAt(point);
-			if (hit != null)
+			HandlePrimaryClickAt(point);
+			if (_draggingScrollBar) return;
+		}
+		else if (up)
+		{
+			HandlePrimaryReleaseAt(point);
+		}
+		UpdateHover(point);
+	}
+
+	/// <summary>Input-independent primary-click decision shared by mouse input and EditMode tests.</summary>
+	public void HandlePrimaryClickAt(Vector2 worldPoint)
+	{
+		if (!_isOpen) return;
+		if (IsPreviewOpen)
+		{
+			UnfocusCard();
+			return;
+		}
+		if (_draggingScrollBar) return;
+
+		if (!_revealing && IsScrollbarHit(worldPoint) && BeginScrollbarDragAt(worldPoint)) return;
+
+		CompendiumWorldButton hit = FindButtonAt(worldPoint);
+		if (hit != null)
+		{
+			_pointerButton = hit;
+			hit.SetHovered(true);
+			hit.PointerDown();
+			return;
+		}
+
+		if (!_revealing && worldPoint.y <= _viewportTop && worldPoint.y >= _viewportBottom)
+		{
+			for (int i = 0; i < _views.Count; i++)
 			{
-				_pointerButton = hit;
-				hit.SetHovered(true);
-				hit.PointerDown();
-				return;
-			}
-			if (!_revealing && point.y <= _viewportTop && point.y >= _viewportBottom)
-			{
-				for (int i = 0; i < _views.Count; i++)
+				CompendiumCardView view = _views[i];
+				if (!view.gameObject.activeSelf || !view.CanInteract) continue;
+				Vector3 p = view.transform.position;
+				if (Mathf.Abs(worldPoint.x - p.x) <= CellWidth * 0.5f &&
+					Mathf.Abs(worldPoint.y - p.y) <= CellHeight * 0.5f)
 				{
-					CompendiumCardView view = _views[i];
-					if (!view.gameObject.activeSelf || !view.CanInteract) continue;
-					Vector3 p = view.transform.position;
-					if (Mathf.Abs(point.x - p.x) <= CellWidth * 0.5f &&
-						Mathf.Abs(point.y - p.y) <= CellHeight * 0.5f)
-					{
-						view.TriggerClick();
-						return;
-					}
+					view.TriggerClick();
+					return;
 				}
 			}
 		}
-		else if (up && _pointerButton != null)
+	}
+
+	public void HandlePrimaryReleaseAt(Vector2 worldPoint)
+	{
+		if (_pointerButton == null) return;
+		CompendiumWorldButton pressed = _pointerButton;
+		_pointerButton = null;
+		pressed.PointerUp(pressed.Contains(worldPoint));
+	}
+
+	public bool IsScrollbarHit(Vector2 worldPoint)
+	{
+		if (_maxScroll <= 0.0001f) return false;
+		if (Mathf.Abs(worldPoint.x - _scrollBarX) > ScrollBarHitHalfWidth) return false;
+		float trackTop = _viewportTop - 0.05f;
+		float trackBottom = _viewportBottom + 0.05f;
+		return worldPoint.y >= trackBottom - 0.1f && worldPoint.y <= trackTop + 0.1f;
+	}
+
+	public bool BeginScrollbarDragAt(Vector2 worldPoint)
+	{
+		if (IsPreviewOpen || _revealing || _maxScroll <= 0.0001f || !IsScrollbarHit(worldPoint)) return false;
+		CancelPointerButton();
+		if (_scrollHandleHeight <= 0f) UpdateScrollbar();
+
+		float trackTop = _viewportTop - 0.05f;
+		float trackBottom = _viewportBottom + 0.05f;
+		float trackHeight = trackTop - trackBottom;
+		float travel = Mathf.Max(0.0001f, trackHeight - _scrollHandleHeight);
+		float normalized = Mathf.Clamp01(_scrollOffset / _maxScroll);
+		float handleBottom = trackBottom + (1f - normalized) * travel;
+		float handleCenterY = handleBottom + _scrollHandleHeight * 0.5f;
+
+		if (worldPoint.y >= handleBottom && worldPoint.y <= handleBottom + _scrollHandleHeight)
 		{
-			CompendiumWorldButton pressed = _pointerButton;
-			_pointerButton = null;
-			pressed.PointerUp(pressed.Contains(point));
+			// Grabbing the handle itself keeps its current offset so it never jumps on press.
+			_dragPointerOffsetY = worldPoint.y - handleCenterY;
 		}
-		UpdateHover(point);
+		else
+		{
+			// Clicking the track jumps the handle center to that y and immediately continues as a drag.
+			_dragPointerOffsetY = 0f;
+			float ratio = 1f - (worldPoint.y - trackBottom - _scrollHandleHeight * 0.5f) / travel;
+			ScrollTo(Mathf.Clamp01(ratio) * _maxScroll);
+		}
+
+		_draggingScrollBar = true;
+		UpdateHover(new Vector2(10000f, 10000f));
+		return true;
+	}
+
+	public void UpdateScrollbarDragAt(Vector2 worldPoint)
+	{
+		if (!_draggingScrollBar || IsPreviewOpen || _maxScroll <= 0.0001f) return;
+		float trackTop = _viewportTop - 0.05f;
+		float trackBottom = _viewportBottom + 0.05f;
+		float trackHeight = trackTop - trackBottom;
+		float travel = Mathf.Max(0.0001f, trackHeight - _scrollHandleHeight);
+		float handleCenterY = worldPoint.y - _dragPointerOffsetY;
+		float normalized = 1f - (handleCenterY - trackBottom - _scrollHandleHeight * 0.5f) / travel;
+		ScrollTo(Mathf.Clamp01(normalized) * _maxScroll);
+	}
+
+	public void EndScrollbarDrag()
+	{
+		_draggingScrollBar = false;
+		_dragPointerOffsetY = 0f;
 	}
 
 	private CompendiumWorldButton FindButtonAt(Vector2 point)
@@ -370,7 +498,8 @@ public class CompendiumPage : MonoBehaviour
 		{
 			CompendiumCardView view = _views[i];
 			bool hovered = false;
-			if (!_revealing && !overButton && view.gameObject.activeSelf && view.CanInteract &&
+			if (!_revealing && !_draggingScrollBar && !IsPreviewOpen && !overButton &&
+				!IsScrollbarHit(point) && view.gameObject.activeSelf && view.CanInteract &&
 				point.y <= _viewportTop && point.y >= _viewportBottom)
 			{
 				Vector3 p = view.transform.position;
@@ -514,6 +643,8 @@ public class CompendiumPage : MonoBehaviour
 
 	private void RebuildViews()
 	{
+		UnfocusCardImmediate();
+		EndScrollbarDrag();
 		for (int i = 0; i < _views.Count; i++) DestroyCompat(_views[i].gameObject);
 		_views.Clear();
 		_cardPrefab = ResolveCardPrefab();
@@ -527,32 +658,139 @@ public class CompendiumPage : MonoBehaviour
 
 	private void OnCardClicked(CompendiumCardView card)
 	{
-		if (!_isOpen || _revealing || card == null || !card.Entry.IsUnlocked) return;
-		ClosePreviewInternal();
-		_previewView = CompendiumCardView.Create(_previewRoot, card.Entry, _cardPrefab, PreviewScale,
-			RenderLayer, ignored => ClosePreview(), false);
-		_previewView.transform.localPosition = new Vector3(0f, PreviewY, -10f);
-		_previewRoot.gameObject.SetActive(true);
-		_previewView.gameObject.SetActive(true);
-		_previewView.PrepareForOpen(false);
+		if (!_isOpen || _revealing || IsPreviewOpen || _draggingScrollBar ||
+			card == null || !card.Entry.IsUnlocked) return;
+		FocusCard(card);
+	}
+
+	private void FocusCard(CompendiumCardView card)
+	{
+		if (card == null) return;
+		UnfocusCardImmediate();
+		EndScrollbarDrag();
+		CancelPointerButton();
+
+		_focusedView = card;
+		Vector3 slotLocal = GetSlotLocalPosition(card);
+		card.transform.localPosition = slotLocal;
+		_focusTargetWorldPosition = transform.TransformPoint(
+			new Vector3(0f, (_viewportTop + _viewportBottom) * 0.5f, FocusDepthZ));
+		Vector3 targetScale = Vector3.one * card.BaseLocalScale.x * PreviewScale;
+
+		card.SetFocusLocked(true);
+		card.ResetHoverImmediate();
+		if (card.Phys != null) card.Phys.SetEnlargedSorting(true, FocusEnlargedSortingOrder);
+		if (card.Entry != null && card.Entry.IsUnlocked)
+		{
+			CardTagTooltip.PinFor(card.Phys);
+		}
+
+		KillFocusTweens();
+		_focusMoveTween = card.transform.DOMove(_focusTargetWorldPosition, FocusTweenDuration)
+			.SetEase(Ease.OutCubic)
+			.SetUpdate(UpdateType.Normal, true);
+		_focusScaleTween = card.transform.DOScale(targetScale, FocusTweenDuration)
+			.SetEase(Ease.OutCubic)
+			.SetUpdate(UpdateType.Normal, true);
 		UpdateHover(new Vector2(10000f, 10000f));
 	}
 
-	private void ClosePreview()
+	/// <summary>Animated unfocus: tweens the focused card back to its current grid slot and restores sorting/tooltip.</summary>
+	public void UnfocusCard()
 	{
-		if (_revealing) return;
-		ClosePreviewInternal();
+		CompendiumCardView focused = _focusedView;
+		if (focused == null) return;
+		_focusedView = null;
+		KillFocusTweens();
+
+		CardTagTooltip.UnpinFor(focused.Phys);
+		focused.SetFocusLocked(false);
+		focused.ResetHoverImmediate();
+		if (focused.Phys != null) focused.Phys.SetEnlargedSorting(false);
+
+		Vector3 slotLocal = GetSlotLocalPosition(focused);
+		Vector3 slotWorld = transform.TransformPoint(slotLocal);
+		Vector3 restScale = focused.BaseLocalScale;
+
+		if (!focused.gameObject.activeInHierarchy)
+		{
+			focused.transform.localPosition = slotLocal;
+			focused.transform.localScale = restScale;
+			return;
+		}
+
+		_returnTweenView = focused;
+		_focusMoveTween = focused.transform.DOMove(slotWorld, FocusTweenDuration)
+			.SetEase(Ease.OutCubic)
+			.SetUpdate(UpdateType.Normal, true);
+		_focusScaleTween = focused.transform.DOScale(restScale, FocusTweenDuration)
+			.SetEase(Ease.OutCubic)
+			.SetUpdate(UpdateType.Normal, true)
+			.OnComplete(() =>
+			{
+				if (_returnTweenView == focused) _returnTweenView = null;
+			});
 	}
 
-	private void ClosePreviewInternal()
+	/// <summary>Deterministic EditMode helper: lands active focus/return tweens on their final poses.</summary>
+	public void CompleteFocusTweensForTests()
 	{
-		if (_previewView != null)
+		KillFocusTweens(complete: true);
+		if (_focusedView != null)
 		{
-			_previewView.gameObject.SetActive(false);
-			DestroyCompat(_previewView.gameObject);
-			_previewView = null;
+			_focusedView.transform.localPosition = transform.InverseTransformPoint(_focusTargetWorldPosition);
+			_focusedView.transform.localScale = Vector3.one * _focusedView.BaseLocalScale.x * PreviewScale;
 		}
-		if (_previewRoot != null) _previewRoot.gameObject.SetActive(false);
+		if (_returnTweenView != null)
+		{
+			_returnTweenView.transform.localPosition = GetSlotLocalPosition(_returnTweenView);
+			_returnTweenView.transform.localScale = _returnTweenView.BaseLocalScale;
+			_returnTweenView = null;
+		}
+	}
+
+	private void UnfocusCardImmediate()
+	{
+		EndScrollbarDrag();
+		KillFocusTweens();
+		CardTagTooltip.UnpinFor(null);
+
+		CompendiumCardView focused = _focusedView;
+		_focusedView = null;
+		if (focused == null) return;
+
+		focused.SetFocusLocked(false);
+		focused.ResetHoverImmediate();
+		if (focused.Phys != null) focused.Phys.SetEnlargedSorting(false);
+		focused.transform.localScale = focused.BaseLocalScale;
+		if (focused.LayoutIndex >= 0)
+		{
+			focused.transform.localPosition = GetSlotLocalPosition(focused);
+		}
+	}
+
+	private void KillFocusTweens(bool complete = false)
+	{
+		if (_focusMoveTween != null)
+		{
+			if (complete && _focusMoveTween.IsActive()) _focusMoveTween.Complete();
+			else if (_focusMoveTween.IsActive()) _focusMoveTween.Kill();
+		}
+		if (_focusScaleTween != null)
+		{
+			if (complete && _focusScaleTween.IsActive()) _focusScaleTween.Complete();
+			else if (_focusScaleTween.IsActive()) _focusScaleTween.Kill();
+		}
+		_focusMoveTween = null;
+		_focusScaleTween = null;
+	}
+
+	private Vector3 GetSlotLocalPosition(CompendiumCardView view)
+	{
+		Vector2 p = CardGridLayout.Position(view.LayoutIndex, _visibleCount, Columns, _pitchX, _pitchY);
+		float x = _gridCenterX + p.x;
+		float y = _viewportTop - GridTopPad - CellHeight * 0.5f + p.y + _scrollOffset;
+		return new Vector3(x, y, 0f);
 	}
 
 	private void ApplyFilterLayout()
@@ -581,10 +819,8 @@ public class CompendiumPage : MonoBehaviour
 		{
 			CompendiumCardView view = _views[i];
 			if (!view.gameObject.activeSelf || view.LayoutIndex < 0) continue;
-			Vector2 p = CardGridLayout.Position(view.LayoutIndex, _visibleCount, Columns, _pitchX, _pitchY);
-			float x = _gridCenterX + p.x;
-		float y = _viewportTop - GridTopPad - CellHeight * 0.5f + p.y + _scrollOffset;
-		view.transform.localPosition = new Vector3(x, y, 0f);
+			if (ReferenceEquals(view, _focusedView) || ReferenceEquals(view, _returnTweenView)) continue;
+			view.transform.localPosition = GetSlotLocalPosition(view);
 		}
 	}
 
@@ -598,12 +834,18 @@ public class CompendiumPage : MonoBehaviour
 		_scrollTrack.transform.localScale = new Vector3(ScrollBarWidth, trackHeight, 1f);
 		bool canScroll = _maxScroll > 0.0001f;
 		_scrollHandle.gameObject.SetActive(canScroll);
-		if (!canScroll) return;
-		float handleHeight = Mathf.Min(trackHeight, Mathf.Max(0.4f, trackHeight * _viewportHeight / _contentHeight));
+		_scrollHandleHeight = canScroll
+			? Mathf.Min(trackHeight, Mathf.Max(0.4f, trackHeight * _viewportHeight / Mathf.Max(0.0001f, _contentHeight)))
+			: 0f;
+		if (!canScroll)
+		{
+			_draggingScrollBar = false;
+			return;
+		}
 		float normalized = Mathf.Clamp01(_scrollOffset / _maxScroll);
-		float handleBottom = trackBottom + (1f - normalized) * (trackHeight - handleHeight);
-		_scrollHandle.transform.localPosition = new Vector3(_scrollBarX, handleBottom + handleHeight * 0.5f, -4.01f);
-		_scrollHandle.transform.localScale = new Vector3(ScrollBarWidth, handleHeight, 1f);
+		float handleBottom = trackBottom + (1f - normalized) * (trackHeight - _scrollHandleHeight);
+		_scrollHandle.transform.localPosition = new Vector3(_scrollBarX, handleBottom + _scrollHandleHeight * 0.5f, -4.01f);
+		_scrollHandle.transform.localScale = new Vector3(ScrollBarWidth, _scrollHandleHeight, 1f);
 	}
 
 	private void UpdateFilterSelection()
@@ -683,33 +925,12 @@ public class CompendiumPage : MonoBehaviour
 		_scrollTrack = CreateSolidRect("ScrollTrack", transform, GameColorPalette.SlotRecessColor, -4f);
 		_scrollHandle = CreateSolidRect("ScrollHandle", transform, GameColorPalette.CardFaceDimColor, -4.01f);
 		UpdateScrollbar();
-		BuildPreview();
 	}
 
 	private float GetCameraAspect()
 	{
 		if (Screen.width > 0 && Screen.height > 0) return (float)Screen.width / Screen.height;
 		return 16f / 9f;
-	}
-
-	private void BuildPreview()
-	{
-		var root = new GameObject("PreviewOverlay");
-		root.layer = RenderLayer;
-		_previewRoot = root.transform;
-		_previewRoot.SetParent(transform, false);
-		_previewRoot.localPosition = new Vector3(0f, 0f, -10f);
-		root.SetActive(false);
-
-		SpriteRenderer dim = CreateSolidRect("PreviewDim", _previewRoot, GameColorPalette.SettleDimColor, 0f);
-		dim.transform.localPosition = new Vector3(0f, 0f, 0f);
-		dim.transform.localScale = new Vector3(_halfWidth * 2f + 1f, HalfHeight * 2f + 1f, 1f);
-
-		_previewCloseButton = CompendiumWorldButton.Create(_previewRoot, _buttonPrefab, "关闭", ButtonFontSize,
-			ClosePreview);
-		_previewCloseButton.SetLayerRecursively(RenderLayer);
-		float closeX = _halfWidth - ScreenMargin - _previewCloseButton.Width * 0.5f;
-		_previewCloseButton.transform.localPosition = new Vector3(closeX, HalfHeight - HeaderCenterOffset, -11f);
 	}
 
 	private void BuildFilters()

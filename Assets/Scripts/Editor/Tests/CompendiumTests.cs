@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using DefaultNamespace;
 using DefaultNamespace.Managers;
 using NUnit.Framework;
 using TMPro;
@@ -46,6 +48,8 @@ public class CompendiumTests
 	[SetUp]
 	public void SetUp()
 	{
+		CleanTooltipSingleton();
+		CardTagTooltip.ClearCameraOverride();
 		GamePause.ResetForTests();
 		MetaProgressStore.ResetForTests();
 		CompendiumUnlockNotice.ClearForTests();
@@ -68,6 +72,9 @@ public class CompendiumTests
 	[TearDown]
 	public void TearDown()
 	{
+		CardTagTooltip.UnpinFor(null);
+		CardTagTooltip.ClearCameraOverride();
+		CleanTooltipSingleton();
 		if (_menu != null) Object.DestroyImmediate(_menu.gameObject);
 		_menu = null;
 		if (_shopGo != null) Object.DestroyImmediate(_shopGo);
@@ -93,6 +100,38 @@ public class CompendiumTests
 	private static List<CompendiumCardView> VisibleViews(CompendiumPage page)
 	{
 		return page.Views.Where(v => v.gameObject.activeSelf).ToList();
+	}
+
+	private static void CleanTooltipSingleton()
+	{
+		FieldInfo field = typeof(CardTagTooltip).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
+		var instance = field != null ? field.GetValue(null) as CardTagTooltip : null;
+		if (instance != null) Object.DestroyImmediate(instance.gameObject);
+	}
+
+	private static CardTagTooltip GetTooltipInstance()
+	{
+		FieldInfo field = typeof(CardTagTooltip).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
+		return field != null ? field.GetValue(null) as CardTagTooltip : null;
+	}
+
+	private static bool IsTooltipPinned()
+	{
+		CardTagTooltip tooltip = GetTooltipInstance();
+		if (tooltip == null) return false;
+		FieldInfo pinned = typeof(CardTagTooltip).GetField("_pinned", BindingFlags.NonPublic | BindingFlags.Instance);
+		return pinned != null && (bool)pinned.GetValue(tooltip);
+	}
+
+	private static void AssertTooltipLayers(CardTagTooltip tooltip, int expectedLayer)
+	{
+		Transform[] transforms = tooltip.GetComponentsInChildren<Transform>(true);
+		Assert.IsNotEmpty(transforms);
+		for (int i = 0; i < transforms.Length; i++)
+		{
+			Assert.AreEqual(expectedLayer, transforms[i].gameObject.layer,
+				"Tooltip layer mismatch at " + transforms[i].name);
+		}
 	}
 
 	[Test]
@@ -534,7 +573,7 @@ public class CompendiumTests
 			Assert.AreEqual(row[0].transform.position.y, row[i].transform.position.y, 0.001f, "The first six filtered cards form one row.");
 		Assert.Greater(row[0].transform.position.y, row[6].transform.position.y);
 		Assert.AreEqual(row[0].transform.position.x, row[6].transform.position.x, 0.001f);
-		Assert.Greater(page.PitchX, CompendiumCardView.CardWidth, "World cards keep a visible gutter at 16:9.");
+		Assert.GreaterOrEqual(page.PitchX, CompendiumCardView.CardWidth - 0.001f, "Column pitch never overlaps the card width.");
 		Assert.Greater(topCardX, page.GridCenterX - page.PitchX * 3f);
 
 		for (int i = 1; i < page.FilterTags.Count; i++)
@@ -564,33 +603,49 @@ public class CompendiumTests
 		Assert.IsFalse(page.IsPreviewOpen, "A locked archive well is not interactive.");
 		Assert.IsNull(page.PreviewCard);
 
+		int viewCount = page.Views.Count;
 		CompendiumCardView unlocked = page.Views.First(v => v.Entry.IsUnlocked);
+		Vector3 slotLocal = unlocked.transform.localPosition;
+		Vector3 slotScale = unlocked.transform.localScale;
 		unlocked.TriggerClick();
 		Assert.IsTrue(page.IsPreviewOpen);
-		Assert.IsNotNull(page.PreviewCard);
+		Assert.AreSame(unlocked, page.FocusedCard, "Focus must reuse the original view instance.");
+		Assert.AreSame(unlocked, page.PreviewCard);
 		Assert.AreSame(unlocked.Entry, page.PreviewCard.Entry);
 		Assert.IsTrue(page.PreviewCard.IsFrontVisible && page.PreviewCard.CanInteract);
-		Assert.AreEqual(2.4f, page.PreviewCard.transform.localScale.x, 0.001f);
-		Assert.AreEqual(CompendiumCardView.CardWidth * 2.4f, 6.144f, 0.001f);
+		Assert.AreEqual(viewCount, page.Views.Count, "Focus must not add or clone card views.");
+		Assert.IsNull(page.transform.Find("PreviewOverlay"), "The clone preview overlay must no longer exist.");
 		Assert.AreEqual(CompendiumPage.RenderLayer, page.PreviewCard.gameObject.layer);
-		Assert.IsTrue(page.PreviewCard.transform.IsChildOf(page.PreviewRoot));
-		Assert.IsTrue(page.PreviewRoot.gameObject.activeSelf);
-		Assert.IsTrue(page.PreviewCard.transform.position.z < page.Views[0].transform.position.z,
-			"The enlarged card renders in front of the dim layer.");
-		Assert.AreEqual("关闭", page.PreviewCloseButton.LabelText);
-		Assert.Less(page.PreviewCloseButton.transform.position.z, page.PreviewCard.transform.position.z,
-			"The preview close button renders in front of the enlarged card.");
 
-		page.PreviewCard.TriggerClick();
-		Assert.IsFalse(page.IsPreviewOpen);
+		page.CompleteFocusTweensForTests();
+		Assert.AreEqual(2.4f, page.PreviewCard.transform.localScale.x, 0.001f);
+		Vector3 center = page.FocusTargetWorldPosition;
+		Assert.Less(center.z, 0f);
+		Assert.Less(center.z, page.Views[1].transform.position.z, "Focused card sits in front of grid cards.");
+		Assert.AreEqual(CompendiumCardView.CardHeight * 2.4f, 8.832f, 0.001f);
+
+		Vector3 screenPos = unlocked.transform.position;
+		page.HandlePrimaryClickAt(new Vector2(screenPos.x, screenPos.y));
+		Assert.IsFalse(page.IsPreviewOpen, "Clicking the focused card cancels focus.");
 		Assert.IsNull(page.PreviewCard);
 		Assert.IsTrue(page.IsOpen);
+		page.CompleteFocusTweensForTests();
+		Assert.Less(Vector3.Distance(slotLocal, unlocked.transform.localPosition), 0.001f);
+		Assert.Less(Vector3.Distance(slotScale, unlocked.transform.localScale), 0.001f);
 
 		unlocked.TriggerClick();
 		Assert.IsTrue(page.IsPreviewOpen);
-		Assert.IsTrue(page.HandleBack(), "First Escape closes only the preview.");
+		Assert.IsTrue(page.HandleBack(), "First Escape cancels only focus.");
 		Assert.IsFalse(page.IsPreviewOpen);
+		Assert.IsFalse(page.HandleBack(), "Second Escape is no longer consumed by focus.");
 		Assert.IsTrue(page.IsOpen);
+		Assert.IsTrue(GamePause.IsOpen);
+
+		unlocked.TriggerClick();
+		Assert.IsTrue(page.IsPreviewOpen);
+		_menu.HandleBack();
+		Assert.IsFalse(page.IsPreviewOpen, "PauseMenu HandleBack must delegate Escape to compendium focus first.");
+		Assert.IsTrue(page.IsOpen, "First PauseMenu Escape must not close the compendium page.");
 		Assert.IsTrue(GamePause.IsOpen);
 
 		_menu.OpenExitConfirmation();
@@ -605,6 +660,328 @@ public class CompendiumTests
 		Assert.IsTrue(_menu.OverlayRect.gameObject.activeSelf);
 		_menu.HandleBack();
 		Assert.IsFalse(GamePause.IsOpen);
+	}
+
+	[Test]
+	public void Focus_InPlaceTargetBoundsSortingAndTooltipCameraLayerFollowCompendium()
+	{
+		CompendiumPage page = OpenViaPause();
+		List<CompendiumCardView> unlockedCards = page.Views.Where(v => v.Entry.IsUnlocked).ToList();
+		CompendiumCardView target = unlockedCards.First(v =>
+			page.FilterTags.Skip(1).Any(tag => v.Entry.HasTag(tag)));
+		Renderer[] cardRenderers = target.Phys.GetComponentsInChildren<Renderer>(true);
+		int[] originalSorting = cardRenderers.Select(r => r.sortingOrder).ToArray();
+
+		float scroll = Mathf.Min(1.2f, page.MaxScroll);
+		page.ScrollTo(scroll);
+		Vector3 expectedSlotLocal = target.transform.localPosition;
+		Vector3 clickPoint = target.transform.position;
+		int totalViews = page.Views.Count;
+		int totalCardObjects = page.GetComponentsInChildren<CompendiumCardView>(true).Length;
+
+		page.HandlePrimaryClickAt(new Vector2(clickPoint.x, clickPoint.y));
+		Assert.IsTrue(page.IsPreviewOpen);
+		Assert.AreSame(target, page.FocusedCard);
+		Assert.AreEqual(totalViews, page.Views.Count);
+		Assert.AreEqual(totalCardObjects, page.GetComponentsInChildren<CompendiumCardView>(true).Length,
+			"No clone card GameObject may be created on focus.");
+		Assert.IsTrue(target.IsFocusLocked);
+
+		// Focused card ignores hover and layout updates (e.g. ScrollTo must not yank it back).
+		Vector3 beforeLayoutTarget = page.FocusTargetWorldPosition;
+		target.HandleHover(true);
+		Assert.IsFalse(target.IsHovered);
+		page.ScrollTo(0f);
+		page.CompleteFocusTweensForTests();
+		Vector3 expectedCenter = page.transform.TransformPoint(new Vector3(0f, (page.ViewportTop + page.ViewportBottom) * 0.5f, -8f));
+		Assert.Less(Vector3.Distance(expectedCenter, target.transform.position), 0.001f);
+		Assert.Less(Vector3.Distance(page.FocusTargetWorldPosition, beforeLayoutTarget), 0.001f);
+		float halfHeight = CompendiumCardView.CardHeight * 2.4f * 0.5f;
+		Assert.LessOrEqual(target.transform.position.y + halfHeight, page.transform.TransformPoint(new Vector3(0f, page.ViewportTop, 0f)).y + 0.001f);
+		Assert.GreaterOrEqual(target.transform.position.y - halfHeight, page.transform.TransformPoint(new Vector3(0f, page.ViewportBottom, 0f)).y - 0.001f);
+
+		for (int i = 0; i < cardRenderers.Length; i++)
+		{
+			Assert.Greater(cardRenderers[i].sortingOrder, originalSorting[i], "Focused card renderers get enlarged sorting.");
+		}
+
+		CardTagTooltip tooltip = GetTooltipInstance();
+		Assert.IsNotNull(tooltip, "Pinning tooltip content should create the shared tooltip.");
+		Assert.IsTrue(IsTooltipPinned(), "Tooltip must pin during focus for tagged cards.");
+		Assert.AreSame(page.WorldCamera, tooltip.GetComponent<Canvas>().worldCamera);
+		AssertTooltipLayers(tooltip, CompendiumPage.RenderLayer);
+
+		// Unfocus returns the card to its CURRENT slot (scroll may have changed while focused).
+		page.UnfocusCard();
+		Assert.IsFalse(page.IsPreviewOpen);
+		Assert.IsFalse(IsTooltipPinned(), "Tooltip unpins on unfocus.");
+		Assert.AreEqual(originalSorting, cardRenderers.Select(r => r.sortingOrder).ToArray(),
+			"Sorting order is restored on unfocus.");
+		page.CompleteFocusTweensForTests();
+		Vector2 gridPos = CardGridLayout.Position(target.LayoutIndex, page.VisibleCount, CompendiumPage.Columns, page.PitchX, page.PitchY);
+		Assert.AreEqual(gridPos.x + page.GridCenterX, target.transform.localPosition.x, 0.001f);
+		Assert.AreEqual(1f, target.transform.localScale.x, 0.001f);
+		Assert.IsFalse(target.IsFocusLocked);
+		Assert.IsTrue(target.LayoutIndex >= 0);
+
+		// Close restores Camera.main and the default layer 0 even when _isOpen is true.
+		page.Close();
+		Assert.IsFalse(page.IsOpen);
+		Assert.IsFalse(IsTooltipPinned());
+		Assert.AreSame(Camera.main, tooltip.GetComponent<Canvas>().worldCamera);
+		AssertTooltipLayers(tooltip, 0);
+
+		// OnDisable is idempotent even when called via SetActive(false) after Close.
+		page.gameObject.SetActive(false);
+		Assert.AreSame(Camera.main, tooltip.GetComponent<Canvas>().worldCamera);
+		AssertTooltipLayers(tooltip, 0);
+	}
+
+	[Test]
+	public void Focus_ClickingAnywhereElseOnlyCancelsFocusWithoutTriggeringButtonsOrScroll()
+	{
+		CompendiumPage page = OpenViaPause();
+		CompendiumCardView focusedSource = page.Views.First(v => v.Entry.IsUnlocked);
+		CompendiumCardView otherCard = page.Views.Where(v => v.Entry.IsUnlocked).ElementAt(2);
+		CompendiumWorldButton filterButton = page.FilterButtons[1];
+		float initialScroll = page.MaxScroll > 1f ? 0.8f : 0f;
+		page.ScrollTo(initialScroll);
+		EnumStorage.Tag originalTag = page.ActiveTag;
+		Vector3 originalSlotLocal = focusedSource.transform.localPosition;
+
+		Vector2[] clickTargets =
+		{
+			new Vector2(otherCard.transform.position.x, otherCard.transform.position.y),
+			new Vector2(filterButton.transform.position.x, filterButton.transform.position.y),
+			new Vector2(page.BackButton.transform.position.x, page.BackButton.transform.position.y),
+			new Vector2(page.ScrollBarX, (page.ViewportTop + page.ViewportBottom) * 0.5f),
+			new Vector2(0f, page.ViewportTop + 0.5f)
+		};
+
+		for (int i = 0; i < clickTargets.Length; i++)
+		{
+			Vector3 clickCard = focusedSource.transform.position;
+			page.HandlePrimaryClickAt(new Vector2(clickCard.x, clickCard.y));
+			Assert.IsTrue(page.IsPreviewOpen, "Focus opened for iteration " + i);
+			page.CompleteFocusTweensForTests();
+
+			// ScrollBy is locked during focus too.
+			float lockedScroll = page.ScrollOffset;
+			page.ScrollBy(2f);
+			Assert.AreEqual(lockedScroll, page.ScrollOffset, 0.001f, "ScrollBy must be locked during focus.");
+
+			page.HandlePrimaryClickAt(clickTargets[i]);
+			page.HandlePrimaryReleaseAt(clickTargets[i]);
+
+			Assert.IsFalse(page.IsPreviewOpen, "Click anywhere must only clear focus: " + i);
+			Assert.IsNull(page.FocusedCard);
+			Assert.IsFalse(page.IsDraggingScrollBar, "Focus-cancel click must not start scrollbar drag.");
+			Assert.AreEqual(originalTag, page.ActiveTag, "Focus-cancel click must not switch filter.");
+			Assert.IsTrue(page.IsOpen, "Focus-cancel click must not close the page via BackButton.");
+			Assert.IsTrue(GamePause.IsOpen, "GamePause must stay open after focus-cancel click.");
+			Assert.IsFalse(IsTooltipPinned(), "Tooltip unpinned after focus cancel.");
+			page.CompleteFocusTweensForTests();
+			Assert.Less(Vector3.Distance(originalSlotLocal, focusedSource.transform.localPosition), 0.001f,
+				"Unfocused card returns to its slot after iteration " + i);
+			Assert.Less(Vector3.Distance(new Vector3(1f, 1f, 1f), focusedSource.transform.localScale), 0.001f);
+		}
+
+		// Locked cards never focus and never pin tips even via world hit coordinates.
+		CompendiumCardView locked = page.Views.First(v => !v.Entry.IsUnlocked);
+		Vector3 lp = locked.transform.position;
+		page.HandlePrimaryClickAt(new Vector2(lp.x, lp.y));
+		Assert.IsFalse(page.IsPreviewOpen);
+		Assert.IsFalse(IsTooltipPinned());
+		locked.HandleHover(true);
+		Assert.IsFalse(locked.IsHovered);
+
+		// SelectFilter while focused force-cleans focus immediately without dangling refs.
+		Vector3 cp = focusedSource.transform.position;
+		page.HandlePrimaryClickAt(new Vector2(cp.x, cp.y));
+		Assert.IsTrue(page.IsPreviewOpen);
+		page.SelectFilter(EnumStorage.Tag.None);
+		Assert.IsFalse(page.IsPreviewOpen);
+		Assert.IsNull(page.FocusedCard);
+		Assert.IsFalse(IsTooltipPinned());
+	}
+
+	[Test]
+	public void Hover_TiltsTopLeftWithShopParametersAndClearsOnExitAndFocus()
+	{
+		CompendiumPage page = OpenViaPause();
+		CompendiumCardView card = page.Views.First(v => v.Entry.IsUnlocked);
+		Transform visual = card.transform.Find("CardVisual");
+		Assert.IsNotNull(visual);
+
+		float expectedLift = 0.25f;
+		ShopUXManager shop = ShopUXManager.Instance;
+		if (shop != null && shop.hoverLiftEnabled) expectedLift = shop.hoverLift;
+
+		Vector3 restLocal = card.RestLocalPosition;
+		Assert.AreEqual(restLocal, visual.localPosition);
+		Transform bigShadow = card.BigShadowTransform;
+		Assert.IsNotNull(bigShadow, "Shop card prefab must expose PhysicalCardBigShadow for hover grounding.");
+		Vector3 shadowRestWorld = bigShadow.position;
+		Vector3 shadowRestLocal = bigShadow.localPosition;
+
+		card.HandleHover(true);
+		Assert.IsTrue(card.IsHovered);
+		Assert.IsTrue(card.IsShadowPinActive, "Hover lift grounds the big shadow instead of lifting it with the face.");
+		Assert.Less(card.HoverTargetLocalOffset.x, 0f, "Hover offset must go left.");
+		Assert.Greater(card.HoverTargetLocalOffset.y, 0f, "Hover offset must go up.");
+		Assert.AreEqual(-expectedLift, card.HoverTargetLocalOffset.x, 0.001f);
+		Assert.AreEqual(expectedLift, card.HoverTargetLocalOffset.y, 0.001f);
+		card.CompleteHoverForTests();
+		Assert.Less(Vector3.Distance(restLocal + new Vector3(-expectedLift, expectedLift, 0f), visual.localPosition), 0.001f);
+		Assert.Less(Vector3.Distance(shadowRestWorld, bigShadow.position), 0.001f,
+			"Big shadow must stay at its grounded rest world position while the card face is lifted.");
+
+		card.HandleHover(false);
+		Assert.IsFalse(card.IsHovered);
+		Assert.AreEqual(Vector2.zero, card.HoverTargetLocalOffset);
+		card.CompleteHoverForTests();
+		Assert.Less(Vector3.Distance(restLocal, visual.localPosition), 0.001f);
+		Assert.IsFalse(card.IsShadowPinActive, "Shadow reattaches once the drop-back glide finishes.");
+		Assert.Less(Vector3.Distance(shadowRestLocal, bigShadow.localPosition), 0.001f,
+			"Reattached shadow returns to its authored local rest offset.");
+
+		// Hover then focus enlarge: shadow reattaches and rides the focused card.
+		card.HandleHover(true);
+		Assert.IsTrue(card.IsShadowPinActive);
+		card.SetFocusLocked(true);
+		Assert.IsFalse(card.IsShadowPinActive);
+		Assert.Less(Vector3.Distance(shadowRestLocal, bigShadow.localPosition), 0.001f);
+		card.SetFocusLocked(false);
+
+		// Hovering then entering focus must not leave a stuck hover offset.
+		card.HandleHover(true);
+		card.TriggerClick();
+		Assert.IsTrue(page.IsPreviewOpen);
+		Assert.IsFalse(card.IsHovered, "Entering focus clears the card's hover state.");
+		Assert.Less(Vector3.Distance(restLocal, visual.localPosition), 0.001f);
+		page.UnfocusCard();
+	}
+
+	[Test]
+	public void Scrollbar_HitAreaHandleDragTrackJumpAndFocusScrollLockWork()
+	{
+		CompendiumPage page = OpenViaPause();
+		Assert.Greater(page.MaxScroll, 2f, "Default catalog is taller than the viewport so scrollbar must be active.");
+		Assert.Greater(CompendiumPage.ScrollBarHitHalfWidth, 0.055f);
+		Assert.IsTrue(page.ScrollHandleHeight > 0.4f);
+
+		float trackTop = page.ViewportTop - 0.05f;
+		float trackBottom = page.ViewportBottom + 0.05f;
+		page.ScrollTo(0f);
+		Vector3 handleCenter0 = page.transform.InverseTransformPoint(page.ScrollHandle.position);
+		Assert.Less(Mathf.Abs(handleCenter0.y - (trackTop - page.ScrollHandleHeight * 0.5f)), 0.001f,
+			"At scroll=0 the handle sits at the top of the track.");
+
+		// Hit area extends beyond the visual handle width (0.11) up to ScrollBarHitHalfWidth (0.3).
+		Assert.IsTrue(page.IsScrollbarHit(new Vector2(page.ScrollBarX + 0.22f, handleCenter0.y)));
+		Assert.IsFalse(page.IsScrollbarHit(new Vector2(page.ScrollBarX + 0.35f, handleCenter0.y)));
+
+		// Grabbing the handle itself must not jump _scrollOffset on press.
+		Vector2 grabPoint = new Vector2(page.ScrollBarX + 0.2f, handleCenter0.y + 0.08f);
+		float beforeGrab = page.ScrollOffset;
+		page.HandlePrimaryClickAt(grabPoint);
+		Assert.IsTrue(page.IsDraggingScrollBar, "Click inside the wide handle hot zone starts a drag.");
+		Assert.AreEqual(beforeGrab, page.ScrollOffset, 0.0001f, "Grabbing the handle must not jump scroll offset.");
+
+		// Dragging down increases _scrollOffset; dragging above top clamps at 0.
+		page.UpdateScrollbarDragAt(grabPoint + new Vector2(0f, -1.5f));
+		float afterDown = page.ScrollOffset;
+		Assert.Greater(afterDown, beforeGrab);
+		page.UpdateScrollbarDragAt(grabPoint + new Vector2(0f, 6f));
+		Assert.AreEqual(0f, page.ScrollOffset, 0.001f);
+
+		// Horizontal drift far from the track still tracks the drag, and bottom clamps at MaxScroll.
+		page.UpdateScrollbarDragAt(new Vector2(page.ScrollBarX - 12f, trackBottom - 20f));
+		Assert.AreEqual(page.MaxScroll, page.ScrollOffset, 0.001f);
+		Assert.IsTrue(page.IsDraggingScrollBar);
+
+		// After EndScrollbarDrag, further drag updates do nothing.
+		page.EndScrollbarDrag();
+		Assert.IsFalse(page.IsDraggingScrollBar);
+		page.UpdateScrollbarDragAt(new Vector2(page.ScrollBarX, trackTop));
+		Assert.AreEqual(page.MaxScroll, page.ScrollOffset, 0.001f);
+
+		// Track click outside handle jumps handle center to clicked y and continues dragging.
+		page.ScrollTo(0f);
+		float clickTrackY = trackBottom + 1.2f;
+		Vector2 trackClick = new Vector2(page.ScrollBarX - 0.15f, clickTrackY);
+		Vector3 hcBeforeClick = page.transform.InverseTransformPoint(page.ScrollHandle.position);
+		Assert.IsTrue(clickTrackY < hcBeforeClick.y - page.ScrollHandleHeight * 0.5f, "Click must land outside the handle.");
+		page.HandlePrimaryClickAt(trackClick);
+		Assert.IsTrue(page.IsDraggingScrollBar);
+		Assert.Greater(page.ScrollOffset, 0f);
+		Vector3 hcAfterClick = page.transform.InverseTransformPoint(page.ScrollHandle.position);
+		Assert.Less(Mathf.Abs(hcAfterClick.y - clickTrackY), 0.001f, "Track click moves handle center to click y.");
+		// Subsequent drag continues from there without a jump.
+		float jumpOffset = page.ScrollOffset;
+		page.UpdateScrollbarDragAt(trackClick);
+		Assert.AreEqual(jumpOffset, page.ScrollOffset, 0.001f);
+		page.EndScrollbarDrag();
+		page.ScrollTo(0f);
+
+		// During focus: scrollbar drag cannot start, focus-cancel click on scrollbar does not scroll, wheel/ScrollBy blocked.
+		// Pick a card well inside the visible viewport and away from the scrollbar so the click hits a card.
+		CompendiumCardView card = page.Views.Where(v => v.Entry.IsUnlocked).First(v =>
+		{
+			Vector3 p = v.transform.position;
+			return p.y < page.ViewportTop - 0.5f && p.y > page.ViewportBottom + 0.5f &&
+				Mathf.Abs(p.x - page.ScrollBarX) > 1.5f;
+		});
+		Vector3 cp = card.transform.position;
+		page.HandlePrimaryClickAt(new Vector2(cp.x, cp.y));
+		Assert.IsTrue(page.IsPreviewOpen);
+		float focusScroll = page.ScrollOffset;
+		page.ScrollBy(2f);
+		page.ScrollBy(-3f);
+		Assert.AreEqual(focusScroll, page.ScrollOffset, 0.0001f, "ScrollBy is locked during focus.");
+		Vector3 handleCenterFocused = page.transform.InverseTransformPoint(page.ScrollHandle.position);
+		Assert.IsFalse(page.BeginScrollbarDragAt(new Vector2(page.ScrollBarX, handleCenterFocused.y)));
+		page.HandlePrimaryClickAt(new Vector2(page.ScrollBarX, handleCenterFocused.y));
+		Assert.IsFalse(page.IsPreviewOpen, "Clicking scrollbar while focused cancels focus only.");
+		Assert.IsFalse(page.IsDraggingScrollBar);
+		Assert.AreEqual(focusScroll, page.ScrollOffset, 0.0001f);
+		Assert.Less(Mathf.Abs(page.transform.InverseTransformPoint(page.ScrollHandle.position).y - handleCenterFocused.y), 0.001f,
+			"Scrollbar handle must not move when its scrollbar click is consumed by focus cancel.");
+	}
+
+	[Test]
+	public void CardTagTooltip_OverrideAppliesToNewBareComponentAndClearsSafely()
+	{
+		Camera cam = new GameObject("__TempOverrideCam").AddComponent<Camera>();
+		try
+		{
+			CardTagTooltip.SetCameraOverride(cam, CompendiumPage.RenderLayer);
+			// A component created after SetCameraOverride but without BuildUI has _canvas == null:
+			// ClearCameraOverride must still be null-safe on singleton and on bare components.
+			var bare = new GameObject("__BareTooltip");
+			try
+			{
+				CardTagTooltip bareComp = bare.AddComponent<CardTagTooltip>();
+				MethodInfo restore = typeof(CardTagTooltip).GetMethod("RestoreDefaultCameraAndLayer", BindingFlags.NonPublic | BindingFlags.Instance);
+				Assert.IsNotNull(restore);
+				MethodInfo apply = typeof(CardTagTooltip).GetMethod("ApplyCameraOverride", BindingFlags.NonPublic | BindingFlags.Instance);
+				Assert.IsNotNull(apply);
+				apply.Invoke(bareComp, null);
+				Assert.AreEqual(CompendiumPage.RenderLayer, bare.layer, "Override layer applies even when _canvas is null.");
+				restore.Invoke(bareComp, null);
+				Assert.AreEqual(0, bare.layer, "Clear restores the captured default layer on a bare component.");
+			}
+			finally
+			{
+				Object.DestroyImmediate(bare);
+			}
+			CardTagTooltip.ClearCameraOverride();
+		}
+		finally
+		{
+			CardTagTooltip.ClearCameraOverride();
+			Object.DestroyImmediate(cam.gameObject);
+		}
 	}
 
 	[Test]

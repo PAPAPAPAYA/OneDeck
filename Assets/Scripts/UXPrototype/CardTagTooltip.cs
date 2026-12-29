@@ -27,11 +27,17 @@ using UnityEngine.UI;
 public class CardTagTooltip : MonoBehaviour
 {
 	private static CardTagTooltip _instance;
+	// World-space pages (compendium) render through a dedicated layer camera, so the shared
+	// ScreenSpace-Camera tooltip temporarily renders through that camera on that layer instead.
+	private static Camera _overrideCamera;
+	private static int _overrideLayer = -1;
 
 	private const float ScreenMargin = 16f;
 	private const float DefaultFontSize = 28f;
 
 	private Canvas _canvas;
+	private int _defaultLayer;
+	private bool _defaultLayerCaptured;
 	private RectTransform _panel;
 	private TextMeshProUGUI _text;
 	private TextMeshProUGUI _cardRefsText;
@@ -76,6 +82,65 @@ public class CardTagTooltip : MonoBehaviour
 		if (_instance == null) return;
 		_instance._pinned = true;
 		_instance.Show(card, content);
+	}
+
+	// VISUAL-FIX(2026-12-29): pinned compendium focus tooltip rendered through Camera.main on layer 0 and missed disabled colliders.
+	//   Cause:    The tooltip canvas was bound to Camera.main/layer 0 while CompendiumCamera culls only layer 31; compendium card colliders are disabled.
+	//   Affects:  CardTagTooltip (SetCameraOverride, ClearCameraOverride, Show, UpdatePosition, BuildUI)
+	//   Regress:  RC-20261229-compendium-focus-hover-scrollbar: pinned tips show under CompendiumCamera on layer 31 during focus and revert to Camera.main/original layer on close.
+	//   Related:  CompendiumPage
+	/// <summary>Routes the shared tooltip canvas to a page camera and render layer until cleared.</summary>
+	public static void SetCameraOverride(Camera camera, int layer)
+	{
+		_overrideCamera = camera;
+		_overrideLayer = camera != null ? layer : -1;
+		if (_instance != null) _instance.ApplyCameraOverride();
+	}
+
+	/// <summary>Restores Camera.main and the original GameObject layers on the shared tooltip.</summary>
+	public static void ClearCameraOverride()
+	{
+		_overrideCamera = null;
+		_overrideLayer = -1;
+		if (_instance != null) _instance.RestoreDefaultCameraAndLayer();
+	}
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetCameraOverride()
+	{
+		_overrideCamera = null;
+		_overrideLayer = -1;
+	}
+
+	private void CaptureDefaultLayerOnce()
+	{
+		if (_defaultLayerCaptured) return;
+		_defaultLayer = gameObject.layer;
+		_defaultLayerCaptured = true;
+	}
+
+	private void ApplyCameraOverride()
+	{
+		if (_overrideCamera == null) return;
+		CaptureDefaultLayerOnce();
+		if (_canvas != null) _canvas.worldCamera = _overrideCamera;
+		_camera = _overrideCamera;
+		SetLayerRecursively(gameObject, _overrideLayer >= 0 ? _overrideLayer : _defaultLayer);
+	}
+
+	private void RestoreDefaultCameraAndLayer()
+	{
+		CaptureDefaultLayerOnce();
+		if (_canvas != null) _canvas.worldCamera = Camera.main;
+		_camera = null;
+		SetLayerRecursively(gameObject, _defaultLayer);
+	}
+
+	private static void SetLayerRecursively(GameObject target, int layer)
+	{
+		if (target == null) return;
+		target.layer = layer;
+		foreach (Transform child in target.transform) SetLayerRecursively(child.gameObject, layer);
 	}
 
 	/// <summary>
@@ -287,12 +352,15 @@ public class CardTagTooltip : MonoBehaviour
 		cardRefsGo.SetActive(false);
 
 		panelGo.SetActive(false);
+		// An override may have been installed before EnsureInstance created this canvas.
+		ApplyCameraOverride();
 	}
 
 	private void Show(CardPhysObjScript card, TooltipContent content)
 	{
 		_source = card;
-		_camera = null; // re-resolve per show in case the rendering camera changed
+		if (_overrideCamera != null) ApplyCameraOverride();
+		else _camera = null; // re-resolve per show in case the rendering camera changed
 		ApplyContent(content);
 		_phaseAtShow = card.currentGamePhaseRef != null ? card.currentGamePhaseRef.Value() : (EnumStorage.GamePhase?)null;
 		_panel.gameObject.SetActive(true);
@@ -399,7 +467,8 @@ public class CardTagTooltip : MonoBehaviour
 	/// </summary>
 	private void UpdatePosition()
 	{
-		if (_camera == null)
+		if (_overrideCamera != null) _camera = _overrideCamera;
+		else if (_camera == null)
 		{
 			_camera = Camera.main;
 		}
@@ -409,11 +478,18 @@ public class CardTagTooltip : MonoBehaviour
 			return;
 		}
 
-		// Card bounds in world space -> screen space.
+		// Card bounds in world space -> screen space. Stripped compendium cards disable their
+		// colliders, so fall back to non-shadow sprite bounds scaled by the focused card root.
 		var col = _source.GetComponent<Collider2D>();
-		Bounds bounds = col != null
-			? col.bounds
-			: new Bounds(_source.transform.position, Vector3.zero);
+		Bounds bounds;
+		if (col != null && col.enabled)
+		{
+			bounds = col.bounds;
+		}
+		else
+		{
+			bounds = ResolveSpriteBounds(_source);
+		}
 		Vector3 center = _camera.WorldToScreenPoint(bounds.center);
 		Vector3 rightEdge = _camera.WorldToScreenPoint(new Vector3(bounds.max.x, bounds.center.y, bounds.center.z));
 		Vector3 leftEdge = _camera.WorldToScreenPoint(new Vector3(bounds.min.x, bounds.center.y, bounds.center.z));
@@ -436,6 +512,30 @@ public class CardTagTooltip : MonoBehaviour
 			: Mathf.Clamp(center.y, halfHeight, Screen.height - halfHeight);
 
 		SetPanelScreenPosition(new Vector2(x, y));
+	}
+
+	private static Bounds ResolveSpriteBounds(CardPhysObjScript card)
+	{
+		SpriteRenderer[] renderers = card.GetComponentsInChildren<SpriteRenderer>(false);
+		Bounds combined = default(Bounds);
+		bool found = false;
+		for (int i = 0; i < renderers.Length; i++)
+		{
+			SpriteRenderer r = renderers[i];
+			if (r == null || !r.enabled || r.sprite == null) continue;
+			if (string.Equals(r.gameObject.name, "Shadow", System.StringComparison.OrdinalIgnoreCase)) continue;
+			if (!found)
+			{
+				combined = r.bounds;
+				found = true;
+			}
+			else
+			{
+				combined.Encapsulate(r.bounds);
+			}
+		}
+		if (found && combined.size.sqrMagnitude > 0.0001f) return combined;
+		return new Bounds(card.transform.position, new Vector3(1f, 1.4f, 0f));
 	}
 
 	/// <summary>
