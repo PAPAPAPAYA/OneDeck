@@ -26,6 +26,9 @@ while C# keeps running, `Stop-Process` kills of a shared editor from `pwsh` bypa
 | `path.not-found` | `read`, `edit`, `grep` | Paths that live-`statSync` as `ENOENT` (never blocks permission or transient errors). Returns up to 5 ranked existing candidates by basename/stem/token overlap from `Assets`, `docs`, `plans`, `tools`, `Packages`, `server`, `.agents` |
 | `unity.api-*` / `unity.game-event-listener-*` / `unity.safety-checks-*` | `mcp__unity__execute_code` | Verified nonexistent APIs with verified replacements (`UnityEditorInternal.InternalEditorUtility`, `AssetDatabase.IsAssetImportWorkerProcess()`, `EditorApplication.isUpdating`, `EditorApplication.isCompiling`, `DefaultNamespace.GameEventListener`), destructive calls when `safety_checks` is on |
 | `claim.*` | `claim_acquire` | `task` after whitespace normalization outside 1..120 chars, more than 64 `files`, empty `editor` label |
+| `fs.script-cs-rewrite` | `pwsh` | PowerShell `Set-Content`/`Out-File`/`Add-Content`/`[IO.File]::WriteAllText` targeting a `.cs` file (`.cs.meta` and non-`.cs` outputs allowed), or inline Python (`python -c` / here-string) writing `.cs` via `open(...'.cs...', 'w')` / `Path(...'.cs').write_text(...)`. Use DSH `edit`/`apply_patch` for C# changes; dedicated formatting-only scripts are a separate commit concern. |
+| `pwsh.select-string-recurse` | `pwsh` | `Select-String` (or `sls`) with `-Recurse` — PowerShell has no `-Recurse` parameter on `Select-String` (deterministic `ParameterBindingException`). Use DSH `grep` (`{ pattern, path, include }`). Valid pipelines (`Get-ChildItem ... -Recurse \| Select-String`) and quoted `'Recurse'` literals are allowed. |
+| `unity.save-scenes-before-tests`, `unity.refresh-before-tests` | `mcp__unity__run_tests` | Per-session in-memory state (`sessionId` required, missing fails open): blocks `run_tests` when no scene save (`manage_scene action=save` or `SaveOpenScenes`/`SaveScene` in `execute_code`) was recorded for this session, and after each `run_tests` (tests can dirty scenes); blocks `run_tests` when an `Assets/**.cs` edit (`edit`, `write`, `apply_patch`, `create_script`, `script_apply_edits`, `apply_text_edits`, `delete_script`, `manage_script` create/delete) passed the guard and was not followed by `refresh_unity` (`scope !== 'assets'`) or `AssetDatabase.Refresh(` in `execute_code`. State updates run only for calls that pass all guards (blocked calls never set flags). Calls that pass preflight but fail later in the editor may cause one extra harmless `refresh_unity`. Bounded LRU of 256 sessions; resets on plugin hot-reload (safe direction: `savedScenes=false`). |
 
 ## Safety properties
 
@@ -45,7 +48,8 @@ overrides belong in user patch layers):
 
 - `enabled` (boolean, default `true`): master switch.
 - `rules` (object of rule-family booleans, all default `true`): `compress`, `pwshSyntax`, `unityKill`, `unityBatch`,
-	`handRolledMcp`, `scratchHygiene`, `pathHints`, `unityApiPreflight`, `claimArgs`.
+	`handRolledMcp`, `scratchHygiene`, `pathHints`, `unityApiPreflight`, `claimArgs`, `sourceRewrite`, `searchHygiene`,
+	`unityTestGuards`.
 - `compressMinSummaryChars` (default `50`), `compressMaxSummaryChars` (default `20000`).
 - `pwshMaxCommandChars` (default `30000`).
 - `pathHintMaxResults` (default `5`), `pathHintBudgetMs` (default `80`), `pathHintCacheTtlMs` (default `15000`).

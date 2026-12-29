@@ -1,0 +1,32 @@
+{
+	"name": "onedeck-dsh-session-handoff",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Host-only work-session handoff bundle: start_work_session tool plus execution-session anti-delegation and optional writable-scope guards.",
+	"license": "MIT",
+	"engines": {
+		"node": ">=20"
+	},
+	"main": "./index.js",
+	"exports": {
+		".": "./index.js",
+		"./lib/handoff": "./lib/handoff.js",
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"index.js",
+		"lib",
+		"cordis.patch.yml",
+		"docs",
+		"README.md"
+	],
+	"scripts": {
+		"test": "node --test tests/*.test.js"
+	},
+	"dsh": {
+		"bundle": {
+			"patch": "./cordis.patch.yml"
+		}
+	}
+}

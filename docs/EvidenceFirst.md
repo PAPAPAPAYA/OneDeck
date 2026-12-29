@@ -75,6 +75,8 @@ Since 2026-12-27 the DSH profile loads `onedeck-dsh-preflight-guard` (`tools/dsh
 - **Never escape double quotes with backslash (`\"`) inside `"..."`**: PowerShell does not use `\"`; backticks (`` `" ``) are PowerShell's escape, and here-strings `@'...'@` need no escaping at all.
 - **Statement `foreach (...) { ... }` cannot pipe directly to `|`**: wrap in `$()` or assign to a variable first (`$rows = $(foreach (...) { ... }); $rows | Where-Object ...`).
 - **`Get-ChildItem -Filter` takes one string**, not comma-separated patterns (`-Filter *.a,*.b` fails): use `-Include *.a,*.b` with `-Path`, or filter in a pipeline.
+- **`Select-String` has no `-Recurse` parameter** (blocked by `pwsh.select-string-recurse`): use the DSH `grep` tool (`pattern`, `path`, `include`) for content search.
+- **Never rewrite `.cs` files via Python `write_text`/`open(..., 'w')` or PowerShell `Set-Content`/`Out-File`** (blocked by `fs.script-cs-rewrite`): whole-file script rewrites convert CRLF to LF and cause whole-file diff churn. Use DSH `edit`/`apply_patch` (or a dedicated formatting-only commit when explicitly formatting).
 - **Unity batch launch**: always use `Start-Process -FilePath $unity -ArgumentList $argString -Wait -PassThru` (pre-quote paths with spaces inside `$argString` as in `docs/InfinityBatchScan.md`), never bare `& Unity.exe -batchmode` without waiting and never `Start-Process -ArgumentList @("...path with space...")` array items unquoted.
 
 ### Unity safety and MCP hygiene
@@ -84,6 +86,7 @@ Since 2026-12-27 the DSH profile loads `onedeck-dsh-preflight-guard` (`tools/dsh
 - **Never kill Unity from `pwsh`** (`Stop-Process`, `taskkill`) to get around a slow compile or another session's work. Check `claim_list` and `mcpforunity://editor/state` first. A hung/slow editor usually means an unbounded synchronous loop on the main thread or a compile modal — diagnose `Logs/` / `Editor.log` and coordinate claims instead of killing the process (killing loses unsaved scenes and other agents' work, and `Temp/` caches).
 - **Never put `-logFile` in `Temp\` or `%TEMP%`** (Unity recreates `Temp/` on launch) and never run `-batchmode` against a project path whose GUI editor is open (`UnityLockfile` contention).
 - **Never call `EditorApplication.Exit(...)` inside `execute_code`**: it closes the interactive editor out from under other sessions.
+- **Before every `run_tests` (enforced by `unity.save-scenes-before-tests` / `unity.refresh-before-tests`)**: save open scenes (`mcp__unity__manage_scene({ action: "save" })` or `SaveOpenScenes()` via `execute_code`) right before the run — tests themselves can dirty scenes so each new `run_tests` needs a fresh save — and after any `Assets/` `.cs` edit run `mcp__unity__refresh_unity({ compile: "request", mode: "force" })` (or `AssetDatabase.Refresh` via `execute_code`) before `run_tests` so Test Runner never executes a stale assembly.
 
 ### `mcp__unity__execute_code` API traps (verified against this project)
 

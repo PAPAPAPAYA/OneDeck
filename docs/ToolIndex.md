@@ -7,13 +7,13 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 
 | Status | Count |
 | --- | --- |
-| `active` | 35 |
+| `active` | 38 |
 | `reference` | 24 |
 | `deprecated` | 17 |
 | `archived` | 46 |
 | `unindexed` (pending triage) | 0 |
-| **Indexed total** | **122** |
-| **All tracked scripts** | **122** |
+| **Indexed total** | **125** |
+| **All tracked scripts** | **125** |
 
 ## Maintenance Rules
 
@@ -39,6 +39,9 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 | [tools/dsh-preflight-guard/lib/powershell.js](../tools/dsh-preflight-guard/lib/powershell.js) | tools/dsh-preflight-guard/tests/preflight.test.js | PowerShell-aware lexical masker shared by preflight guard rules. |
 | [tools/dsh-preflight-guard/lib/rules.js](../tools/dsh-preflight-guard/lib/rules.js) | tools/dsh-preflight-guard/tests/preflight.test.js | Preflight rule engine for compress, pwsh, Unity, MCP hygiene, path hints and Unity API preflight. |
 | [tools/dsh-preflight-guard/tests/preflight.test.js](../tools/dsh-preflight-guard/tests/preflight.test.js) | tools/dsh-preflight-guard/lib/rules.js; docs/EvidenceFirst.md | Preflight guard unit tests: node --test tools/dsh-preflight-guard/tests/preflight.test.js |
+| [tools/dsh-session-handoff/index.js](../tools/dsh-session-handoff/index.js) | tools/dsh-session-handoff/tests/handoff.test.js; AGENTS.md | start_work_session tool plus work-session pre-execute guard (no delegation; optional writable_paths scope). |
+| [tools/dsh-session-handoff/lib/handoff.js](../tools/dsh-session-handoff/lib/handoff.js) | tools/dsh-session-handoff/tests/handoff.test.js | Pure prompt, handoff-identity, and writable-scope helpers for the work-session handoff plugin. |
+| [tools/dsh-session-handoff/tests/handoff.test.js](../tools/dsh-session-handoff/tests/handoff.test.js) | tools/dsh-session-handoff/index.js; tools/dsh-session-handoff/lib/handoff.js | Unit tests for start_work_session tool and work-session guard hooks. |
 | [tools/identity_swap.bat](../tools/identity_swap.bat) | plans/plan-username-registration-panel-2026-09-04.md | Operator utility to swap async-PvP player_identity.json between named slots (save/use/list/show); supports IDENTITY_SWAP_DATADIR override. |
 | [tools/meta_pack_sim.py](../tools/meta_pack_sim.py) | docs/OuterLoop_Design_Of_Record.md | Live-pool outer-loop pack and career simulator for current MetaRollService/MetaSettleService economy; successor to archived outer_loop_sim.py. |
 | [tools/outputs/_result_stats_replay.py](../tools/outputs/_result_stats_replay.py) | docs/Sim4_Approximation_Ledger.md; plans/plan-sim4-engine-parity-backlog-2026-12-08.md |  |

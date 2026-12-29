@@ -1,0 +1,4 @@
+# Load the host-only work-session handoff plugin (tool + execution guards).
+- insert:
+    - id: work-session-handoff
+      name: onedeck-dsh-session-handoff

@@ -294,6 +294,89 @@ test('disabled rule families and master switch allow calls', () => {
 	assert.equal(evRuleOff({ toolName: 'compress', args: { content: '' }, cwd: root }), null)
 })
 
+test('sourceRewrite blocks PowerShell and inline Python .cs rewrites but allows edit/apply_patch and non-cs targets', () => {
+	const { root, evaluate } = makeEvaluator()
+	const run = (command) => evaluate({ toolName: 'pwsh', args: { command }, cwd: root, sessionId: 's-rewrite' })
+	assert.equal(run('Set-Content -Path Assets/Scripts/Foo.cs -Value $code')?.ruleId, 'fs.script-cs-rewrite')
+	assert.equal(run("Out-File -FilePath 'Assets/Scripts/Foo.cs'")?.ruleId, 'fs.script-cs-rewrite')
+	assert.equal(run("python -c \"from pathlib import Path; Path('Assets/Scripts/Foo.cs').write_text('class A {}')\"")?.ruleId, 'fs.script-cs-rewrite')
+	const heredoc = "@'\nfrom pathlib import Path\nPath('Assets/Scripts/Foo.cs').write_text('class A {}')\n'@ | python -X utf8 -"
+	assert.equal(run(heredoc)?.ruleId, 'fs.script-cs-rewrite')
+
+	assert.equal(run('Get-Content Assets/Scripts/Foo.cs | Set-Content .agent_workspace/out.txt'), null)
+	assert.equal(run('Get-Content Assets/Scripts/Foo.cs'), null)
+	const csPath = path.join(root, 'Assets', 'Scripts', 'Effects', 'HPAlterEffect.cs')
+	assert.equal(evaluate({ toolName: 'edit', args: { file_path: csPath, old_string: 'class Y', new_string: 'class Y2' }, cwd: root }), null)
+})
+
+test('searchHygiene blocks Select-String -Recurse (invalid parameter) and allows grep tool and piped searches', () => {
+	const { root, evaluate } = makeEvaluator()
+	const run = (command) => evaluate({ toolName: 'pwsh', args: { command }, cwd: root })
+	assert.equal(run('Select-String -Path Assets -Pattern Foo -Recurse')?.ruleId, 'pwsh.select-string-recurse')
+	assert.equal(run('Select-String -Recurse -Path Assets -Pattern Foo')?.ruleId, 'pwsh.select-string-recurse')
+	assert.equal(run('Get-ChildItem -Path Assets -Recurse -Filter *.cs | Select-String -Pattern Foo'), null)
+	assert.equal(run("Select-String -Path Assets/Scripts/Foo.cs -Pattern 'Recurse'"), null)
+	assert.equal(evaluate({ toolName: 'grep', args: { pattern: 'Foo', path: root }, cwd: root }), null)
+})
+
+test('unityTestGuards requires scene save before run_tests and re-save after each run', () => {
+	const { root, evaluate } = makeEvaluator()
+	const sid = 's-tests-1'
+	const call = (toolName, args = {}) => evaluate({ toolName, args, cwd: root, sessionId: sid })
+
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.save-scenes-before-tests')
+	assert.equal(call('mcp__unity__manage_scene', { action: 'save' }), null)
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' }), null)
+	// Next run requires a fresh save because tests can dirty scenes.
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.save-scenes-before-tests')
+
+	// Anonymous calls fail open.
+	assert.equal(evaluate({ toolName: 'mcp__unity__run_tests', args: {}, cwd: root }), null)
+})
+
+test('unityTestGuards blocks dirty C# assemblies until refresh, ignores non-assets scope and blocked edits', () => {
+	const { root, evaluate } = makeEvaluator()
+	const sid = 's-tests-2'
+	const call = (toolName, args = {}) => evaluate({ toolName, args, cwd: root, sessionId: sid })
+	const csPath = path.join(root, 'Assets', 'Scripts', 'Effects', 'HPAlterEffect.cs')
+	const missingCs = path.join(root, 'Assets', 'Scripts', 'MissingNeverCreated12345.cs')
+
+	call('mcp__unity__manage_scene', { action: 'save' })
+	assert.equal(call('edit', { file_path: csPath, old_string: 'class Y', new_string: 'class Z' }), null)
+	// Even after saving scenes, uncompiled .cs edit must trigger refresh-before-tests.
+	call('mcp__unity__manage_scene', { action: 'save' })
+	const dirtyHit = call('mcp__unity__run_tests', { mode: 'EditMode' })
+	assert.equal(dirtyHit?.ruleId, 'unity.refresh-before-tests')
+	assert.match(dirtyHit.reason, /mcp__unity__refresh_unity/)
+
+	// scope: assets does not compile scripts, so dirtyCs stays set.
+	call('mcp__unity__refresh_unity', { scope: 'assets' })
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.refresh-before-tests')
+
+	call('mcp__unity__refresh_unity', { compile: 'request', mode: 'force', scope: 'all' })
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' }), null)
+
+	// Blocked edits (pathHints rejects nonexistent path) must not poison dirtyCs.
+	call('mcp__unity__manage_scene', { action: 'save' })
+	const rejectedEdit = call('edit', { file_path: missingCs, old_string: 'a', new_string: 'b' })
+	assert.equal(rejectedEdit?.ruleId, 'path.not-found')
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' }), null)
+})
+
+test('unityTestGuards can be disabled per rule family and tracks via execute_code save/refresh', () => {
+	const { root } = makeWorkspace()
+	const evOff = createEvaluator({ config: { workspaceRoot: root, rules: { unityTestGuards: false } } })
+	assert.equal(evOff({ toolName: 'mcp__unity__run_tests', args: {}, cwd: root, sessionId: 's-off' }), null)
+
+	const ev = createEvaluator({ config: { workspaceRoot: root } })
+	const call = (toolName, args = {}) => ev({ toolName, args, cwd: root, sessionId: 's-code' })
+	call('mcp__unity__execute_code', { action: 'execute', code: 'UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes(); return "ok";' })
+	call('mcp__unity__script_apply_edits', { name: 'HPAlterEffect', path: 'Assets/Scripts/HPAlterEffect.cs', edits: [] })
+	assert.equal(call('mcp__unity__run_tests')?.ruleId, 'unity.refresh-before-tests')
+	call('mcp__unity__execute_code', { action: 'execute', code: 'AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);' })
+	assert.equal(call('mcp__unity__run_tests'), null)
+})
+
 test('per-call guard latency stays small on typical payloads', () => {
 	const { root, evaluate } = makeEvaluator()
 	const cmd = "$files = Get-ChildItem -Path Assets/Scripts -Recurse -Filter *.cs; $out = foreach ($f in $files) { $f.Name }; $out | Select-Object -First 10"

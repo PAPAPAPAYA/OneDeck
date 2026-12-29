@@ -24,6 +24,9 @@ export const DEFAULT_CONFIG = Object.freeze({
 		pathHints: true,
 		unityApiPreflight: true,
 		claimArgs: true,
+		sourceRewrite: true,
+		searchHygiene: true,
+		unityTestGuards: true,
 	}),
 	compressMaxSummaryChars: 20000,
 	pwshMaxCommandChars: 30000,
@@ -504,6 +507,128 @@ function checkClaimArgs(args) {
 	return null
 }
 
+const PYTHON_CS_OPEN_WRITE_RE = /open\s*\([^)\r\n]{0,240}\.cs[^)\r\n]{0,80},\s*['"][wa]b?['"]/
+
+function hasPythonCsWrite(text) {
+	if (!text || !PYTHON_CS_OPEN_WRITE_RE.test(text) && !text.includes('.write_text(')) return false
+	if (PYTHON_CS_OPEN_WRITE_RE.test(text)) return true
+	const wt = /\.write_(?:text|bytes)\s*\(/g
+	let m
+	while ((m = wt.exec(text)) !== null) {
+		const before = text.slice(Math.max(0, m.index - 200), m.index)
+		const after = text.slice(m.index + m[0].length, m.index + m[0].length + 120)
+		if (/\.cs\b/i.test(before) || /\.cs\b/i.test(after)) return true
+	}
+	return false
+}
+
+function checkScriptCsRewriteForPwsh(command) {
+	const noComments = maskPowerShell(command, { blankCommentsOnly: true })
+	if (/\b(?:Set-Content|Out-File|Add-Content)\b[^\r\n;|]{0,300}?\.cs(?:["'`\s;|)\]]|$)/i.test(noComments)
+		|| /\[[\w.]*IO\.File\]::(?:WriteAllText|AppendAllText)\s*\([^)]{0,200}\.cs/i.test(noComments)) {
+		return {
+			ruleId: 'fs.script-cs-rewrite',
+			reason: 'Refusing to write a .cs C# source file via PowerShell Set-Content/Out-File/Add-Content or [IO.File]::WriteAllText: whole-file writes convert line endings (LF vs CRLF), drop Tab indentation conventions, and bypass DSH edit diffing + the claim guard. Use edit or apply_patch for C# changes. If this is a formatting-only normalization commit, explain and run a dedicated scoped formatter instead.',
+		}
+	}
+	const invokesPython = /\b(?:python3?|py)(?:\.\d+)?(?:\.exe)?\b/i.test(noComments)
+	if (invokesPython && hasPythonCsWrite(noComments)) {
+		return {
+			ruleId: 'fs.script-cs-rewrite',
+			reason: 'Refusing inline Python that rewrites .cs source files (open(...".cs...", "w") or Path(...".cs").write_text): Python whole-file rewrites silently turn CRLF into LF and cause whole-file diff churn and claim-guard bypasses. Use DSH edit or apply_patch on the exact .cs blocks instead (see AGENTS.md Document Format).',
+		}
+	}
+	return null
+}
+
+function checkSearchHygieneForPwsh(command) {
+	const masked = maskPowerShell(command, { keepStrings: false })
+	if (/\b(?:Select-String|sls)\b[^\r\n;|]*\s-Recurse\b/i.test(masked)) {
+		return {
+			ruleId: 'pwsh.select-string-recurse',
+			reason: "Select-String has no -Recurse parameter in PowerShell — every such call fails with ParameterBindingException ('A parameter cannot be found that matches parameter name Recurse') or silently binds to -Encoding/etc. Use the DSH grep tool instead, e.g. grep({ pattern: 'MySymbol', path: 'Assets/Scripts', include: '*.cs' }), or glob({ pattern: 'Assets/**/*.cs' }) for file discovery.",
+		}
+	}
+	return null
+}
+
+function patchTouchesCs(input) {
+	if (typeof input !== 'string') return false
+	return /^\*\*\* (?:Update|Add|Delete) File: .*\.cs[ \t]*$/m.test(input)
+		|| /^\*\*\* Move to: .*\.cs[ \t]*$/m.test(input)
+}
+
+function isAssetsCsPath(p) {
+	if (typeof p !== 'string') return false
+	const norm = p.replace(/\\/g, '/').replace(/^mcpforunity:\/\/path\//i, '')
+	return /(?:^|\/)Assets\/.*\.cs$/i.test(norm)
+}
+
+function createSessionStateTracker() {
+	const MAX_SESSIONS = 256
+	const map = new Map()
+	return {
+		peek(sessionId) {
+			return sessionId && map.get(sessionId) ? map.get(sessionId) : undefined
+		},
+		get(sessionId) {
+			if (!sessionId) return null
+			let st = map.get(sessionId)
+			if (!st) {
+				st = { savedScenes: false, dirtyCs: false }
+				map.set(sessionId, st)
+				if (map.size > MAX_SESSIONS) map.delete(map.keys().next().value)
+			}
+			return st
+		},
+		applySuccess(toolName, args, sessionId) {
+			const st = this.get(sessionId)
+			if (!st) return
+			if (toolName === 'mcp__unity__manage_scene' && args.action === 'save') st.savedScenes = true
+			if (toolName === 'mcp__unity__execute_code' && typeof args.code === 'string') {
+				if (/\b(?:SaveOpenScenes|SaveScene)\s*\(/.test(args.code)) st.savedScenes = true
+				if (/AssetDatabase\.Refresh\s*\(/.test(args.code)) st.dirtyCs = false
+			}
+			if (toolName === 'mcp__unity__refresh_unity' && args.scope !== 'assets') st.dirtyCs = false
+			if (toolName === 'mcp__unity__run_tests') {
+				// Tests commonly create/modify scene objects; require a fresh save before the next run.
+				st.savedScenes = false
+			}
+			if ((toolName === 'edit' || toolName === 'write') && isAssetsCsPath(args.file_path)) st.dirtyCs = true
+			if (toolName === 'apply_patch' && patchTouchesCs(args.input)) st.dirtyCs = true
+			if (['mcp__unity__create_script', 'mcp__unity__apply_text_edits', 'mcp__unity__script_apply_edits', 'mcp__unity__delete_script'].includes(toolName)) st.dirtyCs = true
+			if (toolName === 'mcp__unity__manage_script' && (args.action === 'create' || args.action === 'delete')) st.dirtyCs = true
+		},
+	}
+}
+
+function checkUnityTestPreconditions(args, st, sessionId) {
+	if (!sessionId) return null
+	const state = st || { savedScenes: false, dirtyCs: false }
+	if (state.dirtyCs) {
+		const saveHint = state.savedScenes
+			? ''
+			: ' Also save open scenes (Step 0 below) because this session has no scene save on record since the last run_tests.'
+		return {
+			ruleId: 'unity.refresh-before-tests',
+			reason: `run_tests on a dirty/stale C# assembly is forbidden (AGENTS.md stale-assembly trap: Test Runner can execute old DLL code).${saveHint} Fix before calling run_tests:\n` +
+				(state.savedScenes ? '' : '  0) mcp__unity__manage_scene({ action: "save" })  (or EditorSceneManager.SaveOpenScenes() via execute_code — pre-approved)\n') +
+				'  1) mcp__unity__refresh_unity({ compile: "request", mode: "force", scope: "all" })\n' +
+				'Then verify EditorApplication.isCompiling == false and Assembly-CSharp.dll mtime > source mtime (if unfocused, use execute_code with AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport)). Only then call run_tests with non-zero test count filters.',
+		}
+	}
+	if (!state.savedScenes) {
+		return {
+			ruleId: 'unity.save-scenes-before-tests',
+			reason: 'Call SaveOpenScenes before run_tests (AGENTS.md): a "Scene(s) Have Been Modified" modal cannot be intercepted and hangs the Test Runner job (unrecoverable except clear_stuck: true). Pre-approved fix — call either:\n' +
+				'  - mcp__unity__manage_scene({ action: "save" })\n' +
+				'  - or mcp__unity__execute_code({ action: "execute", code: "UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes(); return \\"saved\\";" })\n' +
+				'immediately before this run_tests call (and again before each subsequent run_tests, since tests can dirty scenes).',
+		}
+	}
+	return null
+}
+
 function defaultReadBrokerState() {
 	let cached = null
 	return function readBrokerState(workspaceRoot) {
@@ -528,8 +653,21 @@ export function createEvaluator(options = {}) {
 		budgetMs: config.pathHintBudgetMs,
 	})
 	const deps = { readBrokerState, pathIndex }
+	const sessionStates = createSessionStateTracker()
 
-	return function evaluateCall(input) {
+	function evaluateCall(input) {
+		const hit = evaluateInner(input)
+		if (!hit && input && typeof input === 'object') {
+			const toolName = typeof input.toolName === 'string' ? input.toolName : ''
+			const args = input.args && typeof input.args === 'object' ? input.args : {}
+			if (config.rules.unityTestGuards) {
+				sessionStates.applySuccess(toolName, args, typeof input.sessionId === 'string' ? input.sessionId : undefined)
+			}
+		}
+		return hit
+	}
+
+	function evaluateInner(input) {
 		if (!config.enabled || !input || typeof input !== 'object') return null
 		const toolName = typeof input.toolName === 'string' ? input.toolName : ''
 		const args = input.args && typeof input.args === 'object' ? input.args : {}
@@ -550,6 +688,14 @@ export function createEvaluator(options = {}) {
 		if (toolName === 'pwsh') {
 			const command = typeof args.command === 'string' ? args.command : ''
 			if (!command) return null
+			if (rules.searchHygiene) {
+				const hit = checkSearchHygieneForPwsh(command)
+				if (hit) return hit
+			}
+			if (rules.sourceRewrite) {
+				const hit = checkScriptCsRewriteForPwsh(command)
+				if (hit) return hit
+			}
 			if (rules.handRolledMcp) {
 				const hit = checkHandRolledMcpForPwsh(command)
 				if (hit) return hit
@@ -609,6 +755,11 @@ export function createEvaluator(options = {}) {
 		if (rules.claimArgs && toolName === 'claim_acquire') {
 			return checkClaimArgs(args)
 		}
+		if (rules.unityTestGuards && toolName === 'mcp__unity__run_tests') {
+			return checkUnityTestPreconditions(args, sessionStates.peek(sessionId), sessionId)
+		}
 		return null
 	}
+
+	return evaluateCall
 }

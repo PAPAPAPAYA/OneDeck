@@ -31,6 +31,7 @@ Unity roguelike card game. Both decks are merged, shuffled, and cards are reveal
 	3. **Constraints & Non-goals** — AGENTS.md rules that matter, explicit do-not-touch list, git/commit rules (explicit paths only, never sweep others' WIP).
 	4. **Acceptance criteria** — observable pass/fail conditions.
 	5. **Verification & handoff** — compile via `refresh_unity` + DLL mtime check, targeted `run_tests` filter (call `SaveOpenScenes()` first), explicit Play eye-check items if user eye-check is needed (do NOT auto-commit before eye-check if pending; ask in the execution session), and final report format (files changed + verification result + commit hash).
+- **Work-session bundle**: `start_work_session` + guards live in Git at `tools/dsh-session-handoff`. New machines: once after clone, `plugin_manager(action: "install_bundle", target: "link:<repo>/tools/dsh-session-handoff")` (remove legacy `local-dsh-session-handoff` first if present). Work sessions cannot delegate (`start_work_session`/`subagent`/`glm_executor`); optional `writable_paths` limits file writes (`[]` = read-only, omit = permissive; cooperative for pwsh). Details: `tools/dsh-session-handoff/docs/DETAIL.md`.
 - **Status queries are read-only**: When the user asks "现在状态如何 / 进度 / 卡在哪 / 汇报一下", only read and report status. Do not edit files, acquire write claims, or start new work in that turn unless explicitly asked.
 - **Token-saving tool habits**:
 	- Prefer `edit`/`apply_patch` over Python/PowerShell for file edits (preserves CRLF/Tab, passes the claim guard).
