@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 234 |
-| Status `active` | 221 |
+| Entries total | 235 |
+| Status `active` | 222 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 161 |
-| Active Play `pass` | 60 |
+| Active Play `pass` | 61 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
 | Open (pending/fail) VerifyMode `manual` | 161 |
 | Active entries linked to a plan (`> Plan:`) | 57 |
-| Active entries unlinked (`Plan: none`) | 164 |
+| Active entries unlinked (`Plan: none`) | 165 |
 
 ## Open Play Items (pending or fail)
 
@@ -217,10 +217,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (188)
+### visual (189)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20261229-flip-text-after-land](regression/RC-20261229-flip-text-after-land.md) | none | Animated reveal shows face text only after flip completes, never mid-squash | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | none | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |
 | [RC-20261227-settle-pack-panel-header-parity](regression/RC-20261227-settle-pack-panel-header-parity.md) | none | Settle pack panel matches Deck/Upgrades panel FitPanel height and header/counter style; ShopHudPage LeaveShop and Options keep authored labels | none | `pass` | `pass` | `manual` | `T1` | 2026-12-28 | 2026-12-27 |
 | [RC-20261227-settle-reveal-confirm-button](regression/RC-20261227-settle-reveal-confirm-button.md) | none | Settle reveal forwards via bottom white rounded confirm button and full shop dims except spread, confirm and pause button | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-27 |

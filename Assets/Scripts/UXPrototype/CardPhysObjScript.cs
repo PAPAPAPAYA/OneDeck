@@ -220,6 +220,8 @@ public class CardPhysObjScript : MonoBehaviour
 	}
 	private SpriteRenderer _cardBackRenderer;
 	private Transform[] _faceElements;
+	private Transform[] _faceTextElements;
+	private bool _deferFlipTextUntilComplete;
 	private Tween _flipTween;
 
 	/// <summary>
@@ -228,6 +230,13 @@ public class CardPhysObjScript : MonoBehaviour
 	/// price button) gate on this so UI never shows mid-flip.
 	/// </summary>
 	public bool isFlipPlaying => _flipTween != null;
+
+	/// <summary>
+	/// True during the text-deferred window of an animated face-up flip (tween start until
+	/// the post-squash text reveal callback). Face text writers gate on this so TMP prints
+	/// never re-activate while the card back is still visible or the face is opening.
+	/// </summary>
+	public bool isFlipTextDeferred => _deferFlipTextUntilComplete;
 
 	[HideInInspector]
 	public Vector3 popUpOriginalPosition;
@@ -355,15 +364,24 @@ public class CardPhysObjScript : MonoBehaviour
 
 		// Face-down cards skip all face-content writers (name/desc/status/tint/colors)
 		// so no information leaks onto the card back; the back only tracks ownership color.
+		// Animated reveals also skip them until CompleteDeferredFlipText so no writer
+		// (or RefreshAttackDisplay) re-activates TMP prints mid-squash.
 		if (isFaceUp)
 		{
+			// ApplyColor writes only sprites and colors (cardImg art sprite, cardFace plate color,
+			// TMP/divider colors) — never text strings or activeSelf. Keep it live during deferred
+			// reveals so the face opens at the scaleX=0 pinch already showing the final art and
+			// plate tint instead of opening stale and snapping to a new sprite/color at landing.
 			ApplyColor();
-			UpdateCardNameDisplay();
-			UpdateCardDescription();
-			UpdateCostDisplay();
-			UpdateRarityDisplay();
-			UpdateTagDisplay();
-			RefreshAttackDisplay();
+			if (!_deferFlipTextUntilComplete)
+			{
+				UpdateCardNameDisplay();
+				UpdateCardDescription();
+				UpdateCostDisplay();
+				UpdateRarityDisplay();
+				UpdateTagDisplay();
+				RefreshAttackDisplay();
+			}
 		}
 		else
 		{
@@ -548,8 +566,11 @@ public class CardPhysObjScript : MonoBehaviour
 		// re-activates every face element when a card turns face-up (ApplyFaceVisibility),
 		// which resurrects a print hidden here. A cached "hidden" flag would then early-return
 		// forever and PhysicalCardParent's baked sample ("4") would stay on the face.
-		if (cardAttackPrint.gameObject.activeSelf != hasAttackDisplay)
-			cardAttackPrint.gameObject.SetActive(hasAttackDisplay);
+		// _deferFlipTextUntilComplete also forces the print inactive against external callers
+		// (e.g. AttackChange animations) during an animated reveal's squash window.
+		bool attackVisible = hasAttackDisplay && !_deferFlipTextUntilComplete;
+		if (cardAttackPrint.gameObject.activeSelf != attackVisible)
+			cardAttackPrint.gameObject.SetActive(attackVisible);
 		if (!hasAttackDisplay) return;
 
 		int times = cardImRepresenting.GetAttackTimesForDisplay();
@@ -1091,6 +1112,18 @@ public class CardPhysObjScript : MonoBehaviour
 				-0.02f);
 			faces.Add(attackTransform);
 		}
+
+		// Text prints tracked separately from _faceElements so animated face-up flips can
+		// hold all TMP glyphs back until FlipRoot.scaleX finishes opening (includes the
+		// runtime-created attack print above).
+		var textElements = new System.Collections.Generic.List<Transform>();
+		if (cardNamePrint != null) textElements.Add(cardNamePrint.transform);
+		if (cardDescPrint != null) textElements.Add(cardDescPrint.transform);
+		if (cardCostPrint != null) textElements.Add(cardCostPrint.transform);
+		if (cardRarityPrint != null) textElements.Add(cardRarityPrint.transform);
+		if (cardTagPrint != null) textElements.Add(cardTagPrint.transform);
+		if (cardAttackPrint != null) textElements.Add(cardAttackPrint.transform);
+		_faceTextElements = textElements.ToArray();
 	}
 
 	#region Big Shadow drive (Float Stack layout)
@@ -1270,6 +1303,7 @@ public class CardPhysObjScript : MonoBehaviour
 
 		if (_flipRoot == null)
 		{
+			_deferFlipTextUntilComplete = false;
 			onComplete?.Invoke();
 			return;
 		}
@@ -1285,14 +1319,46 @@ public class CardPhysObjScript : MonoBehaviour
 		float halfDuration = GetCombatScaledDuration(flipDuration * 0.5f);
 		// C-Flip rides the animated flip start; instant (non-animated) state flips stay silent.
 		Sfx.Play(SfxCue.CFlip);
+		// VISUAL-FIX(2026-12-29): face text showed during the squash-flip instead of after it
+		//   Cause:    SetFaceUp(true, animated:true) set isFaceUp=true at tween start, so
+		//             Update's writers (RefreshAttackDisplay every frame, desc on cache miss)
+		//             re-activated TMP prints over the still-visible card back in half 1; and
+		//             the midpoint ApplyFaceVisibility then activated all TMP prints together
+		//             with cardFace so glyphs squashed/stretched open in half 2.
+		//   Affects:  CardPhysObjScript.SetFaceUp / ApplyFaceVisibility / RefreshAttackDisplay /
+		//             Update / KillFlipTween. Non-text face elements (cardFace, cardImg,
+		//             cardDivider) and CardBack still swap at the scaleX=0 pinch; TMP prints stay
+		//             inactive for the whole tween and reveal via CompleteDeferredFlipText right
+		//             before OnComplete/onComplete, which then runs RefreshFaceNow so no baked
+		//             sample or empty-row print renders for even one frame.
+		//   Regress:  RC-20261229-flip-text-after-land — reveal a card in Combat and flip a shop
+		//             card after reroll: only back squashes to 0, then face+art open clean with
+		//             no text; text pops in already aligned on the exact completion frame;
+		//             attack number never shows on backs or on no-attack cards; interrupting
+		//             the flip mid-way (cover/move/instant reveal) never leaves text stuck off.
+		//   Related:  RC-20260930-row125 (price button had the same first-half pop, gated by
+		//             isFlipPlaying), RC-20261213-row178 (no-attack sample "4" resurrection).
+		if (faceUp)
+		{
+			_deferFlipTextUntilComplete = true;
+			SetFaceTextElementsActive(false);
+		}
 		Sequence flipSeq = DOTween.Sequence();
 		flipSeq.Append(_flipRoot.DOScaleX(0f, halfDuration).SetEase(Ease.InQuad));
 		flipSeq.AppendCallback(() => ApplyFaceVisibility());
 		flipSeq.Append(_flipRoot.DOScaleX(1f, halfDuration).SetEase(Ease.OutQuad));
+		if (faceUp)
+		{
+			flipSeq.AppendCallback(CompleteDeferredFlipText);
+		}
 		flipSeq.SetUpdate(UpdateType.Normal, true);
 		flipSeq.OnComplete(() =>
 		{
+			// Belt-and-suspenders: idempotent CompleteDeferredFlipText also runs if a
+			// fast-forward completion skipped the final AppendCallback.
+			if (faceUp) CompleteDeferredFlipText();
 			_flipTween = null;
+			_deferFlipTextUntilComplete = false;
 			onComplete?.Invoke();
 		});
 		_flipTween = flipSeq;
@@ -1309,11 +1375,18 @@ public class CardPhysObjScript : MonoBehaviour
 
 	private void ApplyFaceVisibility()
 	{
+		// Paint art sprite and plate tint before re-activating face elements so even a midpoint
+		// callback running ahead of this frame's Update never opens on a stale sprite/color.
+		if (isFaceUp) ApplyColor();
 		if (_faceElements != null)
 		{
 			for (int i = 0; i < _faceElements.Length; i++)
 			{
-				if (_faceElements[i] != null) _faceElements[i].gameObject.SetActive(isFaceUp);
+				Transform element = _faceElements[i];
+				if (element == null) continue;
+				bool isText = element.GetComponent<TextMeshPro>() != null;
+				bool targetActive = isFaceUp && (!isText || !_deferFlipTextUntilComplete);
+				if (element.gameObject.activeSelf != targetActive) element.gameObject.SetActive(targetActive);
 			}
 		}
 		if (_cardBackRenderer != null)
@@ -1358,6 +1431,31 @@ public class CardPhysObjScript : MonoBehaviour
 		//             reroll flips likewise never flash the sample.
 		//   Related:  docs/FaceDownFlipSystem.md, docs/RegressionChecklist.md row 178
 		if (isFaceUp) RefreshAttackDisplay();
+	}
+
+	private void SetFaceTextElementsActive(bool active)
+	{
+		if (_faceTextElements == null) return;
+		for (int i = 0; i < _faceTextElements.Length; i++)
+		{
+			Transform element = _faceTextElements[i];
+			if (element == null) continue;
+			if (element.gameObject.activeSelf != active) element.gameObject.SetActive(active);
+		}
+	}
+
+	/// <summary>
+	/// Runs at the end of an animated face-up flip (scaleX back to 1, before onComplete).
+	/// Clears the defer flag, applies element visibility, then refreshes every face writer
+	/// synchronously so texts appear with final strings and correct activeSelf (no attack
+	/// "4" on non-attack cards, no dangling ">" on empty descriptions) on their first frame.
+	/// Idempotent: writers only touch dirty fields, so the extra OnComplete safety call is a no-op.
+	/// </summary>
+	private void CompleteDeferredFlipText()
+	{
+		_deferFlipTextUntilComplete = false;
+		ApplyFaceVisibility();
+		RefreshFaceNow();
 	}
 
 	/// <summary>
@@ -1405,6 +1503,9 @@ public class CardPhysObjScript : MonoBehaviour
 			_flipTween.Kill();
 		}
 		_flipTween = null;
+		// Reset the defer guard on every kill/re-entry so an interrupted flip can never
+		// leave text prints stranded inactive; SetFaceUp's branch sets it again for a new flip.
+		_deferFlipTextUntilComplete = false;
 		if (_flipRoot != null)
 		{
 			_flipRoot.localScale = Vector3.one;
