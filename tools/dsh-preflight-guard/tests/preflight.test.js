@@ -232,8 +232,16 @@ test('compress rules catch stale placeholders, headerless text, and summary too 
 
 	const longSummary = 'x'.repeat(20050)
 	assert.equal(cw(`m00150–m00220 topic\n${longSummary}`)?.ruleId, 'compress.summary-too-long')
-	// summaryMaxChars raises effective limit in bili — guard must respect it
-	assert.equal(cw(`m00150–m00220 topic\n${longSummary}`, { summaryMaxChars: 30000 }), null)
+	// bili's compress schema only exposes `content`; an unverified extra arg must never bypass the hard 20000-char cap
+	const tooLongWithArg = cw(`m00150–m00220 topic\n${longSummary}`, { summaryMaxChars: 30000 })
+	assert.equal(tooLongWithArg?.ruleId, 'compress.summary-too-long')
+	assert.doesNotMatch(tooLongWithArg.reason, /pass top-level numeric/)
+	assert.doesNotMatch(tooLongWithArg.reason, /"summaryMaxChars":/)
+
+	// Reversed range bounds and self-declared already-folded ranges must be caught before bili
+	assert.equal(cw('m00190–m00185 reversed\n- short summary bullet')?.ruleId, 'compress.reversed-range')
+	assert.equal(cw('m00028–m00157 Recon read\n- Recon read results (already distilled into b1–b4 summaries and important notes)')?.ruleId, 'compress.already-folded-refs')
+	assert.equal(cw('[Compressed — stale pair retired to a recall pointer; summary archived in block(s) b3]')?.ruleId, 'compress.stale-placeholder')
 
 	// Normal valid line-form, literal double-escaped newline, and top-level bounds flat form pass
 	assert.equal(cw('m00150–m00220 topic\n- bullet one\n- bullet two'), null)

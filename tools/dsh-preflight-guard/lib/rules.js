@@ -53,9 +53,15 @@ export function resolveConfig(raw = {}) {
 	return out
 }
 
-const COMPRESS_REF_PAIR_RE = /^([mb]\d{1,7})\s*(?:[-\u2013\u2014\u2026~\u2212\uFF0D]|\.{2,3}|to)\s*([mb]\d{1,7})\b/i
+const COMPRESS_REF_PAIR_RE = /^([mb])(\d{1,7})\s*(?:[-\u2013\u2014\u2026~\u2212\uFF0D]|\.{2,3}|to)\s*([mb])(\d{1,7})\b/i
 const COMPRESS_SINGLE_REF_RE = /^([mb]\d{1,7})\b/i
 const LINE_FORM_STUB_RE = /^\[stale compress — summary archived(?: in block\(s\) b\d+(?:, b\d+)* ?)?(?:; restore with decompress\(\{ blockId: "b\d+" \}\))?\]$/
+const STALE_RESULT_STUB_RE = /^\[Compressed — stale pair retired to a recall pointer\b/
+const ALREADY_FOLDED_NOTE_RE = /\balready\s+(?:distilled|summarized|folded|compressed|archived)\s+(?:into|in)\s+(?:blocks?\s+)?b\d{1,7}\b/i
+
+function stalePlaceholderReason(ruleKind) {
+	return `compress content (${ruleKind}) contains a stale placeholder copied from folded transcript history — bili rejects it and increments its repeat/loop circuit breaker. NEVER copy '[stale compress ...]' or '[Compressed — stale pair retired ...]' into compress. Do NOT guess another ref right now: call acp_status FIRST on your next step, then send ONE compress call using ONLY refs listed in its CURRENT compressible ranges, in plain line-form:\nm00150–m00220 short topic\n<summary bullets>\nm00300–m00350 next topic\n<summary bullets>`
+}
 
 function stripFence(text) {
 	const t = text.trim()
@@ -95,8 +101,8 @@ function normalizeCompressEntries(content, args) {
 			const head = (nl === -1 ? cleaned : cleaned.slice(0, nl)).trim()
 			if (COMPRESS_SINGLE_REF_RE.test(head)) {
 				const pair = COMPRESS_REF_PAIR_RE.exec(head)
-				const label = pair ? `${pair[1]}–${pair[2]}` : head.slice(0, 14)
-				lineEntries.push({ header: cleaned, body: [], label })
+				const label = pair ? `${pair[1]}${pair[2]}–${pair[3]}${pair[4]}` : head.slice(0, 14)
+				lineEntries.push({ header: cleaned, pair, body: [], label })
 			} else if (lineEntries.length > 0) {
 				lineEntries[lineEntries.length - 1].body.push(line)
 			}
@@ -104,6 +110,7 @@ function normalizeCompressEntries(content, args) {
 		return {
 			entries: lineEntries.map(e => ({
 				label: e.label,
+				pair: e.pair,
 				summary: e.body.join('\n').trim(),
 				hasBounds: true,
 			})),
@@ -129,9 +136,9 @@ function normalizeCompressEntries(content, args) {
 }
 
 function checkCompress(args, config) {
-	const maxLen = typeof args.summaryMaxChars === 'number' && Number.isFinite(args.summaryMaxChars) && args.summaryMaxChars > 0
-		? args.summaryMaxChars
-		: config.compressMaxSummaryChars
+	// The exposed `compress` tool schema only declares `content`; bili hard-validates summaryMaxLength (default 20000)
+	// and ignores/drops extra args, so never let an unverified top-level summaryMaxChars bypass this pre-check.
+	const maxLen = config.compressMaxSummaryChars
 	const content = args.content
 	const hasTopBounds = typeof (args.startId ?? args.startRef ?? args.endId ?? args.endRef) === 'string'
 
@@ -166,10 +173,10 @@ function checkCompress(args, config) {
 		return { ruleId: 'compress.empty-content', reason: 'compress content is empty/whitespace. Do not send empty compress calls.' }
 	}
 	if (LINE_FORM_STUB_RE.test(trimmed) || trimmed.startsWith('[stale compress')) {
-		return {
-			ruleId: 'compress.stale-placeholder',
-			reason: "content is a '[stale compress ...]' placeholder copied from folded transcript history — bili rejects it with kind=content-not-array and increments its repeat/loop failure circuit breaker. NEVER copy [stale compress ...] strings back into compress. Call acp_status to get CURRENT compressible refs, then send real summaries in one content string:\nm00150–m00220 short topic\n<summary bullets>\nm00300–m00350 next topic\n<summary bullets>",
-		}
+		return { ruleId: 'compress.stale-placeholder', reason: stalePlaceholderReason('content') }
+	}
+	if (STALE_RESULT_STUB_RE.test(trimmed)) {
+		return { ruleId: 'compress.stale-placeholder', reason: stalePlaceholderReason('stale tool-result stub') }
 	}
 	// Literal backslash-n single-line payloads are salvaged once by bili's decodeDoubleEscapedContent; leave them alone.
 	if (!trimmed.includes('\n') && trimmed.includes('\\n')) return null
@@ -178,10 +185,10 @@ function checkCompress(args, config) {
 	for (let i = 0; i < lines.length; i++) {
 		const candidate = lines[i].trim().replace(/^["']+|["']$/g, '')
 		if (LINE_FORM_STUB_RE.test(candidate)) {
-			return {
-				ruleId: 'compress.stale-line-in-batch',
-				reason: `Line ${i + 1} of content is a '[stale compress ...]' placeholder for an ALREADY-folded block, not a summary of a live range. Drop that block from content and keep only CURRENT compressible ranges reported by acp_status (or distill active bN blocks using bN–bM headers).`,
-			}
+			return { ruleId: 'compress.stale-line-in-batch', reason: stalePlaceholderReason(`line ${i + 1}`) }
+		}
+		if (STALE_RESULT_STUB_RE.test(candidate)) {
+			return { ruleId: 'compress.stale-line-in-batch', reason: stalePlaceholderReason(`line ${i + 1} (stale result stub)`) }
 		}
 	}
 
@@ -197,6 +204,23 @@ function checkCompress(args, config) {
 			return summaryTooLongBlock(entry.label, entry.summary.length, maxLen, args)
 		}
 	}
+	for (const entry of entries) {
+		if (entry.pair) {
+			const [, p1, n1, p2, n2] = entry.pair
+			if (p1.toLowerCase() === p2.toLowerCase() && Number(n1) > Number(n2)) {
+				return {
+					ruleId: 'compress.reversed-range',
+					reason: `Reversed range bounds in header '${entry.label}': start ref (${n1}) is greater than end ref (${n2}). Bili swaps them silently and often ends up folding a tiny span (<5000 chars minimum) or wrong span. Rewrite header with lower ref first (use the exact ascending ref order listed in acp_status).`,
+				}
+			}
+		}
+		if (ALREADY_FOLDED_NOTE_RE.test(entry.summary || '') || ALREADY_FOLDED_NOTE_RE.test(entry.label || '')) {
+			return {
+				ruleId: 'compress.already-folded-refs',
+				reason: `Block ${entry.label} states its content was already folded/archived into an existing bN block — bili has already retired those message refs (compress arguments become stubs) and will reject them with 'Requested range(s) cannot be anchored'. Do NOT re-compress already-folded refs. Call acp_status on your next step and pick ONLY ranges listed under 'Compressible ranges' (uncompressed); only pass bN–bM block refs when you intentionally distill whole active blocks.`,
+			}
+		}
+	}
 	if (entries.length > 0 && entries.every(e => !e.hasBounds || e.summary === null || e.summary.trim().length === 0) && !hasTopBounds) {
 		return {
 			ruleId: 'compress.no-valid-entries',
@@ -209,7 +233,7 @@ function checkCompress(args, config) {
 function summaryTooLongBlock(label, length, maxLen, args) {
 	return {
 		ruleId: 'compress.summary-too-long',
-		reason: `Block ${label} summary is ${length} chars, exceeding maxSummaryLength=${maxLen} — bili throws BEFORE committing and refuses the WHOLE call while incrementing its repeat/loop circuit breaker. Fix in ONE new call (NEVER resend this identical content): either (a) shorten each block summary to ~800-3000 dense chars and split oversized spans into several smaller ranges inside the same content string, or (b) pass top-level numeric "summaryMaxChars": ${Math.max(maxLen, length + 2000)} in args alongside content${typeof args.summaryMaxChars === 'number' ? ' (adjust it above current value)' : ''}. Call acp_status to confirm refs are still current.`,
+		reason: `Block ${label} summary is ${length} chars, exceeding bili's hard maxSummaryLength=${maxLen} (note: the exposed compress schema only accepts 'content' — passing 'summaryMaxChars' as an arg does NOT raise bili's limit). Bili rejects the WHOLE batch and counts a failure toward its circuit breaker. Fix in ONE new call (never resend unchanged): shorten each block summary to ~800–3000 dense chars (keep paths with line numbers, exact signatures/errors, numbers and decisions; drop logs and narration), and split oversized spans into several smaller mXXXXX–mXXXXX blocks inside the same single 'content' string. Confirm refs via acp_status if unsure.`,
 	}
 }
 

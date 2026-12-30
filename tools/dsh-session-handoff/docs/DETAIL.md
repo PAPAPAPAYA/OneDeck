@@ -26,7 +26,7 @@ work sessions are identified by their first genuine user message rather than ses
 
 1. Prompt line 1 is `[Work session handoff — spawned by planning session <callerId>]` (em dash U+2014).
 2. If `writable_paths` was supplied, line 2 is `Handoff-Writable-Paths: <compact JSON array>`.
-3. Blank line, brief, `---`, and Execution-session rules (with the writable-scope rule inserted when applicable). The rules instruct one upfront combined `claim_acquire` (all Scope files + needed `editor` labels, `wait: {mode: "block", timeoutSeconds: 600}`) held until verification finishes, avoiding release-and-reacquire churn.
+3. Blank line, brief, `---`, and Execution-session rules (with the writable-scope rule inserted when applicable). The rules instruct one upfront combined `claim_acquire` (all Scope files + needed `editor` labels, `wait: {mode: "block", timeoutSeconds: 600}`) held until verification finishes, avoiding release-and-reacquire churn. Git commits defer to the brief's Git rules (brief prohibition or Play eye-check requirement overrides the AGENTS.md auto-commit default), and transient `unknown tool` errors on `mcp__unity__*` right after compile/refresh are handled by retrying the same tool on the next step rather than falling back to shell scripts.
 
 `createWorkSessionResolver()` scans `user/message` events with `source.kind` absent or `'user'` for that exact
 prefix and parses the `Handoff-Writable-Paths:` JSON line if present (malformed JSON keeps permissive writes).

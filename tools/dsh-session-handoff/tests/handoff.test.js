@@ -143,6 +143,10 @@ test('happy path without writable_paths preserves permissive prompt and normal w
 	assert.match(text, /ONE claim_acquire \(task <= 120 chars, wait: \{mode: "block", timeoutSeconds: 600\}\)/)
 	assert.match(text, /plus every Unity `editor` label you will need/)
 	assert.match(text, /claim_release once/)
+	assert.match(text, /Git rules in this brief take precedence/)
+	assert.match(text, /obey that strictly and leave changes uncommitted/)
+	assert.match(text, /unknown tool` right after compilation/)
+	assert.match(text, /retry the exact same tool call on the next step instead of switching to `pwsh`/)
 	assert.deepEqual(h.calls.select, [{ provider: 'kimi', model: 'k3.2-flash', reasoningEffort: 'high' }])
 })
 
