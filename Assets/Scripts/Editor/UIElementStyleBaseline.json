@@ -1,0 +1,285 @@
+{
+    "schemaVersion": 1,
+    "description": "Existing UI element style drift accepted by the UIElementStyleGuardTests ratchet. New drift must fail; stale entries must be deleted. Regenerate per-entry snippets from the test failure message or the Tools/UI/UI Style Drift Report menu.",
+    "entries": [
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipHearts.prefab",
+            "ruleId": "NoLiteralPaletteOverride",
+            "targetPath": "Label",
+            "propertyPath": "m_fontColor",
+            "observed": "(r=0.819607854, g=0.8039216, b=0.784313738, a=1) (redundant ==base)",
+            "expected": "no serialized literal override; PaletteTint drives this field"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipHearts.prefab",
+            "ruleId": "NoLiteralPaletteOverride",
+            "targetPath": "Panel",
+            "propertyPath": "m_Color",
+            "observed": "(r=0.101960786, g=0.1882353, b=0.215686277, a=0.698039234) (redundant ==base)",
+            "expected": "no serialized literal override; PaletteTint drives this field"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipHearts.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "3.76",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipHearts.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "3.76",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipIncome.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "3.19",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipIncome.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "3.19",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipMoney.prefab",
+            "ruleId": "NoLiteralPaletteOverride",
+            "targetPath": "Label",
+            "propertyPath": "m_fontColor",
+            "observed": "(r=0.819607854, g=0.8039216, b=0.784313738, a=1) (redundant ==base)",
+            "expected": "no serialized literal override; PaletteTint drives this field"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipMoney.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "2.8",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipMoney.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "2.8",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityCommon.prefab",
+            "ruleId": "NoLiteralPaletteOverride",
+            "targetPath": "Label",
+            "propertyPath": "m_fontColor",
+            "observed": "(r=0.819607854, g=0.8039216, b=0.784313738, a=1) (redundant ==base)",
+            "expected": "no serialized literal override; PaletteTint drives this field"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityCommon.prefab",
+            "ruleId": "NoLiteralPaletteOverride",
+            "targetPath": "Panel",
+            "propertyPath": "m_Color",
+            "observed": "(r=0.101960786, g=0.1882353, b=0.215686277, a=0.698039234) (redundant ==base)",
+            "expected": "no serialized literal override; PaletteTint drives this field"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityCommon.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "3.85",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityCommon.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "3.85",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityRare.prefab",
+            "ruleId": "NoLiteralPaletteOverride",
+            "targetPath": "Panel",
+            "propertyPath": "m_Color",
+            "observed": "(r=0.101960786, g=0.1882353, b=0.215686277, a=0.698039234) (redundant ==base)",
+            "expected": "no serialized literal override; PaletteTint drives this field"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityRare.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "3.82",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityRare.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "3.82",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityUncommon.prefab",
+            "ruleId": "NoLiteralPaletteOverride",
+            "targetPath": "Panel",
+            "propertyPath": "m_Color",
+            "observed": "(r=0.101960786, g=0.1882353, b=0.215686277, a=0.698039234) (redundant ==base)",
+            "expected": "no serialized literal override; PaletteTint drives this field"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityUncommon.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "3.86",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipRarityUncommon.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "3.86",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipTotal.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontAsset",
+            "observed": "Assets/TextMesh Pro/Resources/Fonts & Materials/RobotoCondensed-Bold SDF.asset",
+            "expected": "Assets/TextMesh Pro/Resources/Fonts & Materials/RobotoCondensed-Regular SDF.asset"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipTotal.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "5",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipTotal.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "5",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipTotal.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_lineSpacing",
+            "observed": "-50",
+            "expected": "0"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipWins.prefab",
+            "ruleId": "NoLiteralPaletteOverride",
+            "targetPath": "Panel",
+            "propertyPath": "m_Color",
+            "observed": "(r=0.101960786, g=0.1882353, b=0.215686277, a=0.698039234) (redundant ==base)",
+            "expected": "no serialized literal override; PaletteTint drives this field"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipWins.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "3.64",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipWins.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "3.64",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipWinsV2.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontAsset",
+            "observed": "Assets/TextMesh Pro/Resources/Fonts & Materials/RobotoCondensed-Bold SDF.asset",
+            "expected": "Assets/TextMesh Pro/Resources/Fonts & Materials/RobotoCondensed-Regular SDF.asset"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipWinsV2.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSize",
+            "observed": "5",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipWinsV2.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_fontSizeBase",
+            "observed": "5",
+            "expected": "1.9"
+        },
+        {
+            "elementClass": "Chip",
+            "assetPath": "Assets/Prefabs/ShopHud/ChipWinsV2.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "Label",
+            "propertyPath": "m_lineSpacing",
+            "observed": "-50",
+            "expected": "0"
+        },
+        {
+            "elementClass": "WorldButton",
+            "assetPath": "Assets/Prefabs/ShopHud/PriceButton.prefab",
+            "ruleId": "ProtectedStyleEqualsBase",
+            "targetPath": "$root",
+            "propertyPath": "authoredFaceSize",
+            "observed": "True",
+            "expected": "False"
+        }
+    ]
+}
