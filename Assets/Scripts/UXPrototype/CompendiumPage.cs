@@ -47,7 +47,7 @@ public class CompendiumPage : MonoBehaviour
 	private const float RevealHalfMs = 150f;
 	private const float RevealTotalMs = 300f;
 	private const float PreviewScale = 2.4f;
-	private const float FocusTweenDuration = 0.2f;
+	public const float FocusTweenDuration = 0.2f;
 	private const float FocusDepthZ = -8f;
 	private const int FocusEnlargedSortingOrder = 50;
 	public const float ScrollBarHitHalfWidth = 0.3f;

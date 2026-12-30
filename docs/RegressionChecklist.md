@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 238 |
-| Status `active` | 225 |
+| Entries total | 239 |
+| Status `active` | 226 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 159 |
-| Active Play `pass` | 66 |
+| Active Play `pass` | 67 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
 | Open (pending/fail) VerifyMode `manual` | 159 |
 | Active entries linked to a plan (`> Plan:`) | 57 |
-| Active entries unlinked (`Plan: none`) | 168 |
+| Active entries unlinked (`Plan: none`) | 169 |
 
 ## Open Play Items (pending or fail)
 
@@ -215,10 +215,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (192)
+### visual (193)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20261230-shop-enlarge-tween-duration](regression/RC-20261230-shop-enlarge-tween-duration.md) | none | Shop click enlarge/restore matches compendium 0.2s OutCubic timing with no post-dismiss cooldown | none | `pass` | `pass` | `manual` | `T1` | 2026-12-30 | 2026-12-30 |
 | [RC-20261229-button-motion-unify-pill-press](regression/RC-20261229-button-motion-unify-pill-press.md) | none | Unify world and pill button motion travel and add pause menu pill press animation | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261229-compendium-focus-hover-scrollbar](regression/RC-20261229-compendium-focus-hover-scrollbar.md) | none | Compendium in-place focus enlarge, top-left hover lift, pinned tooltip and draggable scrollbar | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261229-compendium-scrollbar-track-smooth-scroll](regression/RC-20261229-compendium-scrollbar-track-smooth-scroll.md) | none | Compendium scrollbar track click smooth-scrolls instead of teleporting | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |

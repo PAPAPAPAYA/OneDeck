@@ -12,8 +12,6 @@ public class ShopCardView : MonoBehaviour
 	private Vector3 _originalScale;
 	private bool _isEnlarged = false;
 	private bool _pressActive = false;
-	private float _enlargeCooldown = 0f;
-	private const float ENLARGE_COOLDOWN_TIME = 0.5f;
 
 	// Card hover lift related (plan-shop-card-hover-lift-2026-10-01): shop-page cards
 	// (shelf / deck band / upgrades row) lift diagonally toward the top-left light (the
@@ -89,11 +87,6 @@ public class ShopCardView : MonoBehaviour
 		HandleClickToRestore();
 		UpdateHoverLift();
 		UpdateLiftPins();
-
-		if (_enlargeCooldown > 0f)
-		{
-			_enlargeCooldown -= Time.deltaTime;
-		}
 	}
 
 	#region Shop Display
@@ -401,7 +394,6 @@ public class ShopCardView : MonoBehaviour
 		if (Input.GetMouseButtonDown(0) && !PhaseTransitionDriver.FlightInProgress)
 		{
 			RestoreCard();
-			_enlargeCooldown = ENLARGE_COOLDOWN_TIME;
 			_pressActive = false; // the click was consumed by restore, don't re-enlarge on release
 		}
 	}
@@ -452,7 +444,6 @@ public class ShopCardView : MonoBehaviour
 		if (GamePause.GameplayBlocked) return;
 		if (IsRevealDimLocked()) return;
 		if (ShopUXManager.Instance == null || !ShopUXManager.Instance.hoverLiftEnabled) return;
-		if (_enlargeCooldown > 0f) return;
 		if (ShopInputGate.Blocked || PhaseTransitionDriver.FlightInProgress) return;
 		if (_cardPhysObj.IsPositionTweenPlaying) return;
 		if (!_cardPhysObj.isFaceUp || _cardPhysObj.isFlipPlaying) return;
@@ -728,7 +719,6 @@ public class ShopCardView : MonoBehaviour
 
 	private void EnlargeCard()
 	{
-		if (_enlargeCooldown > 0) return;
 		if (IsRevealDimLocked()) return;
 
 		// Capture the REST pose: while hover-lifted, TargetPosition carries the lift offset,
@@ -747,14 +737,24 @@ public class ShopCardView : MonoBehaviour
 
 		if (ShopUXManager.Instance != null)
 		{
+			// VISUAL-FIX(2026-12-30): Shop enlarge/restore flew at 0.4s OutQuad and held a 0.5s post-dismiss cooldown
+			//   Cause:    ShopCardView called the default SetTarget* overloads (0.4s OutQuad) and
+			//             set _enlargeCooldown on dismiss, gating re-enlarge and hover lift;
+			//             CompendiumPage focus uses 0.2s OutCubic with no cooldown.
+			//   Affects:  ShopCardView EnlargeCard, RestoreCard, TryArmHoverLift (also the
+			//             OpponentSelectPage faces that share ShopCardView).
+			//   Regress:  Click a shop card to enlarge and click again to restore: both flights
+			//             run at CompendiumPage.FocusTweenDuration (0.2s) with OutCubic; clicking
+			//             again right after restore immediately re-enlarges with no cooldown.
+			//   Related:  CompendiumPage.FocusTweenDuration, RC-20261230-shop-enlarge-tween-duration
 			float enlargeSize = ShopUXManager.Instance.physCardEnlargeSize;
-			_cardPhysObj.SetTargetScale(new Vector3(enlargeSize, enlargeSize, enlargeSize));
+			_cardPhysObj.SetTargetScale(new Vector3(enlargeSize, enlargeSize, enlargeSize), Ease.OutCubic, CompendiumPage.FocusTweenDuration);
 			// The preview lands on the authored center PLUS the current scroll travel, so a
 			// preview started from a scrolled view still lands on the screen center
 			// (enlargedPosition stays the authored center at rest scroll; x/z tunable there).
 			Vector3 enlargeTarget = ShopUXManager.Instance.enlargedPosition;
 			enlargeTarget.y += ShopUXManager.Instance.CameraScrollOffsetY;
-			_cardPhysObj.SetTargetPosition(enlargeTarget);
+			_cardPhysObj.SetTargetPosition(enlargeTarget, Ease.OutCubic, CompendiumPage.FocusTweenDuration);
 			// Draw the whole card subtree above the chrome band while the preview is up
 			// (VISUAL-FIX(2026-10-02) in CardPhysObjScript.SetEnlargedSorting). Skipped when
 			// no manager exists — that path has no chrome to beat either.
@@ -762,8 +762,8 @@ public class ShopCardView : MonoBehaviour
 		}
 		else
 		{
-			_cardPhysObj.SetTargetScale(new Vector3(2f, 2f, 2f));
-			_cardPhysObj.SetTargetPosition(Vector3.zero);
+			_cardPhysObj.SetTargetScale(new Vector3(2f, 2f, 2f), Ease.OutCubic, CompendiumPage.FocusTweenDuration);
+			_cardPhysObj.SetTargetPosition(Vector3.zero, Ease.OutCubic, CompendiumPage.FocusTweenDuration);
 		}
 
 		_isEnlarged = true;
@@ -794,8 +794,8 @@ public class ShopCardView : MonoBehaviour
 	{
 		if (!_isEnlarged) return;
 
-		_cardPhysObj.SetTargetPosition(_originalPosition);
-		_cardPhysObj.SetTargetScale(_originalScale);
+		_cardPhysObj.SetTargetPosition(_originalPosition, Ease.OutCubic, CompendiumPage.FocusTweenDuration);
+		_cardPhysObj.SetTargetScale(_originalScale, Ease.OutCubic, CompendiumPage.FocusTweenDuration);
 		// Drop the enlarge sorting boost before the flight home so the landing pose sorts
 		// like any other shelf card again (chrome above shelf cards restored).
 		_cardPhysObj.SetEnlargedSorting(false);
