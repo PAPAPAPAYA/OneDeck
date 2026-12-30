@@ -86,7 +86,8 @@ Only fields from the known field list below are allowed, never duplicated, each 
 - `## Scenario` and `## Verify` are required and non-empty.
 - `## Systems` lists the production components touched by the fix. **Write exact file names with extensions** (e.g. `BuryEffect.cs`, `ShopHudPage.prefab`): `--trigger-since` matches these tokens against `git diff --name-only <commit>` basenames.
 - `## Probe` holds machine-checked probe metadata as `- Key: Value` lines:
-	- Scalar keys: `Trigger`, `Window` (seconds >= 0), `Cooldown` (seconds >= 0), `Pre`, `Stim`, `Obs`, `Sig`, `Neg`, `Cost`.
+	- Scalar keys: `Trigger`, `Window` (seconds >= 0), `Cooldown` (seconds >= 0), `Pre`, `Stim`, `Obs`, `Sig`, `Neg`, `Cost`, `ScenarioProbe` (optional, `[a-z0-9_.:-]+`).
+	- `ScenarioProbe` links an entry to a whitelisted matcher id registered in `ScenarioProbeCatalog` (`Assets/Scripts/Editor/PlayTools/ScenarioProbeCatalog.cs`). The passive `Regression Probe Hub` (`Tools/Play/Regression Probe Hub`, default ON) only auto-lists exact `ScenarioProbe` matches after a normal human Play session — never coarse `Trigger` keys — and auto-opens `Tools/Play/Regression Review` on Play exit only when exact matches (or unsaved verdicts) exist. Row clicks turn green immediately and persist after a 2.0s idle debounce via background `collect_play_evidence.py --manual RC=pass|fail` batches (manual `重开` writes `=pending`).
 	- `VerifyMode: auto` + `Status: active` requires `- Trigger: <key>` (non-`none`) and at least one `- Assert: <token>` line.
 	- Allowed `Trigger` keys: `shop.enter`, `shop.reroll`, `shop.buy`, `shop.sell`, `shop.hover_card`, `phase.to_combat`, `phase.to_result`, `phase.transition_active`, `combat.reveal`, `settle.enter`, `settle.reveal_dim`, `ui.opponent_select`.
 	- Allowed `Assert` tokens: `log_free`, `input_gate_released`, `frame_count_advances`, `shelf_clearance`, `shelf_on_screen`, `utility_panel_scale_uniform`, `settle_dim_consistent`.

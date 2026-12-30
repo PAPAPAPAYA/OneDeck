@@ -82,8 +82,9 @@ EVIDENCE_RE = re.compile(
 	r"^-\s+(\d{4}-\d{2}-\d{2})\s*\|\s*session=([^\s|]+)\s*\|\s*kind=(auto|manual|trigger)\s*\|\s*tier=(T1|T2|T3)\s*\|\s*result=(pass|fail|pending|trigger)\s*\|\s*(.*?)\s*$"
 )
 BASELINE_RE = re.compile(r"^<!--\s*regression-baseline:\s*play=(pending|pass|fail|n/a)\s+last=(\d{4}-\d{2}-\d{2}|)\s*-->$")
-PROBE_SCALAR_KEYS = ("Trigger", "Window", "Cooldown", "Pre", "Stim", "Obs", "Sig", "Neg", "Cost")
+PROBE_SCALAR_KEYS = ("Trigger", "Window", "Cooldown", "Pre", "Stim", "Obs", "Sig", "Neg", "Cost", "ScenarioProbe")
 PROBE_LINE_RE = re.compile(r"^-\s+([A-Za-z]+):\s*(.*?)\s*$")
+SCENARIO_PROBE_RE = re.compile(r"^[a-z0-9_.:-]+$")
 KNOWN_TRIGGERS = (
 	"shop.enter", "shop.reroll", "shop.buy", "shop.sell", "shop.hover_card",
 	"phase.to_combat", "phase.to_result", "phase.transition_active",
@@ -539,6 +540,8 @@ def validate_entry(entry: dict, root: Path, all_ids: set[str]) -> list[str]:
 			errors.append(f"{rel}: VerifyMode auto requires at least one '- Assert: <check>' line in '## Probe'")
 	if status == "active" and "Trigger" in probe and probe["Trigger"] not in ("", "none") and probe["Trigger"] not in KNOWN_TRIGGERS:
 		errors.append(f"{rel}: unknown Probe Trigger '{probe['Trigger']}' (allowed: {', '.join(KNOWN_TRIGGERS)})")
+	if "ScenarioProbe" in probe and not SCENARIO_PROBE_RE.match(probe["ScenarioProbe"]):
+		errors.append(f"{rel}: Probe ScenarioProbe '{probe['ScenarioProbe']}' must match [a-z0-9_.:-]+")
 	for a in probe["asserts"]:
 		if a not in KNOWN_ASSERT_TOKENS:
 			errors.append(f"{rel}: unknown Probe Assert '{a}' (allowed: {', '.join(KNOWN_ASSERT_TOKENS)})")
@@ -729,7 +732,7 @@ def render_index(entries: list[dict]) -> str:
 	lines += [
 		"## Open Play Items (pending or fail)",
 		"",
-		"Only items below are watched by the Play probe hub by default. Legacy `row N` references resolve via the `Legacy` column.",
+		"Entries below are not automatically marked by Play: the Regression Probe Hub only surfaces exact matches for entries with a curated `- ScenarioProbe:` ID in `## Probe`, and verdicts flip `Play` only after a human eye click (manual search covers all active items). Legacy `row N` references resolve via the `Legacy` column.",
 		"",
 		"| ID | Scenario | Plan | Mode | Tier | Fixed | Legacy |",
 		"| --- | --- | --- | --- | --- | --- | --- |",

@@ -12,18 +12,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 | Status `active` | 225 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 160 |
-| Active Play `pass` | 65 |
+| Active Play `pending` | 159 |
+| Active Play `pass` | 66 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
-| Open (pending/fail) VerifyMode `manual` | 160 |
+| Open (pending/fail) VerifyMode `manual` | 159 |
 | Active entries linked to a plan (`> Plan:`) | 57 |
 | Active entries unlinked (`Plan: none`) | 168 |
 
 ## Open Play Items (pending or fail)
 
-Only items below are watched by the Play probe hub by default. Legacy `row N` references resolve via the `Legacy` column.
+Entries below are not automatically marked by Play: the Regression Probe Hub only surfaces exact matches for entries with a curated `- ScenarioProbe:` ID in `## Probe`, and verdicts flip `Play` only after a human eye click (manual search covers all active items). Legacy `row N` references resolve via the `Legacy` column.
 
 | ID | Scenario | Plan | Mode | Tier | Fixed | Legacy |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -44,7 +44,6 @@ Only items below are watched by the Play probe hub by default. Legacy `row N` re
 | [RC-20260918-row106](regression/RC-20260918-row106.md) | Feature/layout change (2026-09-18): UIKitDemo §08 shop-page panels port — (a) chrome top bar v2 per the annotated layout: three chip rows ([avatar square + username] / HP / $ /... | [plan-shop-panels-port-2026-09-18.md](../plans/plan-shop-panels-port-2026-09-18.md) | `manual` | `T1` | 2026-09-18 | 106 |
 | [RC-20260930-row123](regression/RC-20260930-row123.md) | Feature (2026-09-30): buy/sell price text baked into PriceButton.prefab (label port, plan-shop-price-button-prefab-2026-09-29 §7; supersedes the text-style half of plan-shop-pri... | [plan-shop-price-button-prefab-2026-09-29.md](../plans/plan-shop-price-button-prefab-2026-09-29.md) | `manual` | `T1` | 2026-09-30 | 123 |
 | [RC-20260929-row122](regression/RC-20260929-row122.md) | Feature (2026-09-29): buy/sell price button prefab port (plan-shop-price-button-prefab-2026-09-29; sister of row 121) — new Assets/Prefabs/ShopHud/PriceButton.prefab (Tpl_WorldB... | [plan-shop-price-button-prefab-2026-09-29.md](../plans/plan-shop-price-button-prefab-2026-09-29.md) | `manual` | `T1` | 2026-09-29 | 122 |
-| [RC-20260929-row121](regression/RC-20260929-row121.md) | Latent visual bug (2026-09-29): reroll face would restore to pure white after a disabled → re-enable cycle once the button became a prefab instance — PhysButton._faceColor (the... | [plan-shop-reroll-button-prefab-2026-09-29.md](../plans/plan-shop-reroll-button-prefab-2026-09-29.md) | `manual` | `T1` | 2026-09-29 | 121 |
 | [RC-20260608-row10](regression/RC-20260608-row10.md) | afterShuffle Stage animation is invisible (zero-distance tween) | [prd-aftershuffle-reveal-timing-fix-2026-06-08.md](../plans/prd-aftershuffle-reveal-timing-fix-2026-06-08.md) | `manual` | `T1` | 2026-06-08 | 10 |
 | [RC-20260717-row43](regression/RC-20260717-row43.md) | Cascade deck layout replaces the linear fan; all deck positions follow the smooth curve | [prd-card-cascade-layout-2026-07-17.md](../plans/prd-card-cascade-layout-2026-07-17.md) | `manual` | `T1` | 2026-07-17 | 43 |
 | [RC-20260717-row44](regression/RC-20260717-row44.md) | Reveal entry and reveal-to-bottom follow the cascade curve | [prd-card-cascade-layout-2026-07-17.md](../plans/prd-card-cascade-layout-2026-07-17.md) | `manual` | `T1` | 2026-07-17 | 44 |
@@ -299,7 +298,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20260930-row123](regression/RC-20260930-row123.md) | 123 | Feature (2026-09-30): buy/sell price text baked into PriceButton.prefab (label port, plan-shop-price-button-prefab-2026-09-29 §7; supersedes the text-style half of plan-shop-pri... | [plan-shop-price-button-prefab-2026-09-29.md](../plans/plan-shop-price-button-prefab-2026-09-29.md) | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-30 |
 | [RC-20260930-row124](regression/RC-20260930-row124.md) | 124 | Visual fix (2026-09-30): every shop reroll after the first skipped the face-down flip — the reroll face-up flip sets everRevealed=true on its new board (CardPhysObjScript.SetFac... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-09-30 |
 | [RC-20260930-row125](regression/RC-20260930-row125.md) | 125 | Visual fix (2026-09-30): the buy/price button squashed along with every reroll flip — EnsurePriceButton parents the button under printT.parent == FlipRoot (prefab and legacy bra... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-27 | 2026-09-30 |
-| [RC-20260929-row121](regression/RC-20260929-row121.md) | 121 | Latent visual bug (2026-09-29): reroll face would restore to pure white after a disabled → re-enable cycle once the button became a prefab instance — PhysButton._faceColor (the... | [plan-shop-reroll-button-prefab-2026-09-29.md](../plans/plan-shop-reroll-button-prefab-2026-09-29.md) | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-29 |
+| [RC-20260929-row121](regression/RC-20260929-row121.md) | 121 | Latent visual bug (2026-09-29): reroll face would restore to pure white after a disabled → re-enable cycle once the button became a prefab instance — PhysButton._faceColor (the... | [plan-shop-reroll-button-prefab-2026-09-29.md](../plans/plan-shop-reroll-button-prefab-2026-09-29.md) | `unknown` | `pass` | `manual` | `T1` | 2026-12-30 | 2026-09-29 |
 | [RC-20260929-row122](regression/RC-20260929-row122.md) | 122 | Feature (2026-09-29): buy/sell price button prefab port (plan-shop-price-button-prefab-2026-09-29; sister of row 121) — new Assets/Prefabs/ShopHud/PriceButton.prefab (Tpl_WorldB... | [plan-shop-price-button-prefab-2026-09-29.md](../plans/plan-shop-price-button-prefab-2026-09-29.md) | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-29 |
 | [RC-20260928-row120](regression/RC-20260928-row120.md) | 120 | Feature (2026-09-28): shop OptionsButton viewport pin (plan-shop-options-viewport-pin-2026-09-28; user ruling 2026-09-28 = sole exemption from the 2026-09-21 "no pinned elements... | [plan-shop-options-viewport-pin-2026-09-28.md](../plans/plan-shop-options-viewport-pin-2026-09-28.md) | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-28 |
 | [RC-20260925-row117](regression/RC-20260925-row117.md) | 117 | Visual fix (2026-09-25): PhysButton.Awake clobbered the injected face reference — it unconditionally re-ran _faceRenderer = GetComponent<SpriteRenderer>(), and since the face li... | none | `unknown` | `pass` | `manual` | `T1` | 2026-09-25 | 2026-09-25 |

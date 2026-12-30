@@ -1,7 +1,7 @@
 # Plan: Regression Probe Hub v2 (Precise Scenario Watcher and Interactive Play Review Window) — Investigation Handoff (2026-12-29)
 
-> Status: proposed
-> Evidence: Handoff from read-only investigation on 2026-12-29; traces original delivery commit 51816a69 and the 2026-12-27 source session (UUID in section 2). v2 revised same day per user review: replaces coarse 12-trigger matching + Console copy-paste workflow with whitelist precise ScenarioProbes, an IMGUI review window with per-item click-to-pass, and 2s debounced background batch `--manual` persistence. Code changes NOT yet authorized/implemented.
+> Status: implemented
+> Evidence: Commit SHA recorded via follow-up docs(plan) commit after landing. User Play eye-check passed on 2026-12-30 (user confirmed "试了一下，没问题，可提交"; live review-window test wrote a manual pass to RC-20260929-row121 via session review-20261230-082548-1). Added ScenarioProbeCatalog.cs (27 curated exact-match specs), RegressionProbeHub.cs, RegressionReviewWindow.cs (Tools/Play/Regression Review), RegressionVerdictWriter.cs (2s debounce, serialized background batch --manual), RegressionProbeHubTests.cs, and linked - ScenarioProbe: in 27 RC-*.md with ScenarioProbe validation in build_regression_index.py. Fresh compile clean (0 console errors); EditMode 10/10 RegressionProbeHubTests + 6/6 RegressionProbeBridgeTests = 16 passed, 0 failed.
 
 ## 1. What the User Expected vs What Exists
 
