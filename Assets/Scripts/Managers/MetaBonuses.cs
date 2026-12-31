@@ -9,6 +9,7 @@ namespace DefaultNamespace.Managers
 	///              entry / buy / sell, so a one-shot write would be overwritten);
 	///   - funds  -> one-shot after PhaseManager's purse reset (the purse is never recomputed);
 	///   - income -> additive input into UtilityShopBonus.ComputePayday.
+	///   - sreroll -> additive free shop rerolls per visit (ShopManager.FreeRerollsLeft / Reroll).
 	/// xp and dir are consumed by MetaRollService (RunXp / DirectedP) directly.
 	/// </summary>
 	public static class MetaBonuses
@@ -52,8 +53,15 @@ namespace DefaultNamespace.Managers
 			return Mathf.Max(0, progress.MetaTier("income")) * Mathf.Max(0, cfg.incomePerTier);
 		}
 
+		public static int ShopFreeRerolls(MetaProgress progress, MetaConfigSO cfg)
+		{
+			if (progress == null || cfg == null) return 0;
+			return Mathf.Max(0, progress.MetaTier("sreroll")) * Mathf.Max(0, cfg.srerollPerTier);
+		}
+
 		public static int HpBonus() { return HpBonus(MetaProgressStore.Current, Config); }
 		public static int FundsBonus() { return FundsBonus(MetaProgressStore.Current, Config); }
 		public static int IncomeBonus() { return IncomeBonus(MetaProgressStore.Current, Config); }
+		public static int ShopFreeRerolls() { return ShopFreeRerolls(MetaProgressStore.Current, Config); }
 	}
 }

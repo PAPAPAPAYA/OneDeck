@@ -140,15 +140,15 @@ public class MetaClaimGatingTests
 			CollectionAssert.AreEqual(rowsBefore, RowSignatures(ms), "claim never re-rolls already stored rows");
 			Assert.IsFalse(ms.Snapshot.Has(MetaFixedUnlockCatalog.DirectedPackId), "session snapshot stays frozen after obtaining G1");
 
-			// RefreshCurrentRow after claim also reads session.Snapshot, never live fixedUnlocks.
-			int refreshSlot = FindNonRefreshSlot(ms.Picks[ms.CurrentPick].Row);
-			Assert.GreaterOrEqual(refreshSlot, 0);
-			ms.Picks[ms.CurrentPick].Row[refreshSlot] = new MetaOffer { Kind = MetaOfferKind.Meta, MetaIds = new List<string> { "refresh" } };
-			List<string> refreshClaimed = MetaSettleService.ClaimPick(ms, preManual, _pool, cfg, refreshSlot, new System.Random(778));
-			CollectionAssert.Contains(refreshClaimed, "refresh", "refresh tile claimed");
-			Assert.Less(ms.CurrentPick, ms.Picks.Count, "session still has picks after first claim");
+			// G5 row reroll also reads session.Snapshot, never live fixedUnlocks.
+			preManual.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
+			int pickBeforeReroll = ms.CurrentPick;
+			Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(ms, preManual, _pool, cfg, new System.Random(778)));
+			Assert.AreEqual(1, ms.RowRevision);
+			Assert.AreEqual(pickBeforeReroll, ms.CurrentPick, "reroll never consumes or advances CurrentPick");
+			Assert.Greater(ms.Picks[ms.CurrentPick].Row.Count, 0);
 			foreach (MetaOffer offer in ms.Picks[ms.CurrentPick].Row)
-				Assert.AreEqual(MetaOfferKind.Mixed, offer.Kind, "RefreshCurrentRow rerolls with frozen snapshot (still no Directed)");
+				Assert.AreEqual(MetaOfferKind.Mixed, offer.Kind, "G5 reroll uses frozen snapshot (still no Directed)");
 			Assert.IsFalse(ms.Snapshot.Has(MetaFixedUnlockCatalog.DirectedPackId));
 
 			// Auto bypass: real ApplyRunEnd output must equal a bypass replica that rolls with PRE-mark active.
@@ -219,7 +219,7 @@ public class MetaClaimGatingTests
 	[Test]
 	public void OldSave_BackfillCancelled_FixedUnlocksStayEmpty_AndDueStillListsAllReachedRungs()
 	{
-		Assert.AreEqual(16, MetaFixedUnlockCatalog.All.Count, "catalog has 16 fixed unlock rungs");
+		Assert.AreEqual(17, MetaFixedUnlockCatalog.All.Count, "catalog has 17 fixed unlock rungs");
 
 		// v1 mirror written before fixedUnlocks existed (field omitted) with G=20.
 		const string legacyJson = "{\"schema\":1,\"careerXp\":42,\"picksGranted\":7,\"concludedRuns\":20,\"owned\":[\"CARD_A\",\"CARD_B\"],\"metaKeys\":[\"hp\"],\"metaTiers\":[2]}";
@@ -235,7 +235,7 @@ public class MetaClaimGatingTests
 		Assert.IsNull(MetaProgressStore.PendingSettlement, "missing pendingSettlement in legacy JSON loads as null");
 
 		List<MetaFixedUnlockDef> due = MetaFixedUnlockCatalog.Due(20, loaded.fixedUnlocks);
-		Assert.AreEqual(16, due.Count, "all 16 reached rungs remain un-obtained and offered");
+		Assert.AreEqual(17, due.Count, "all 17 reached rungs remain un-obtained and offered");
 		CollectionAssert.AreEqual(MetaFixedUnlockCatalog.All.Select(d => d.Id).ToList(), due.Select(d => d.Id).ToList());
 		foreach (MetaFixedUnlockDef def in MetaFixedUnlockCatalog.All)
 			Assert.IsFalse(MetaFixedUnlockCatalog.IsActive(def.Id, loaded.fixedUnlocks), def.Id + " must not be active");
@@ -247,7 +247,7 @@ public class MetaClaimGatingTests
 		MetaProgressStore.Save();
 		MetaProgressStore.OverrideFilePathForTests = _tempPath;
 		Assert.AreEqual(0, MetaProgressStore.Current.fixedUnlocks.Count, "Save/Load round-trip never backfills fixedUnlocks");
-		Assert.AreEqual(16, MetaFixedUnlockCatalog.Due(20, MetaProgressStore.Current.fixedUnlocks).Count);
+		Assert.AreEqual(17, MetaFixedUnlockCatalog.Due(20, MetaProgressStore.Current.fixedUnlocks).Count);
 
 		// Old files also deserialize pendingSettlement into null, never an empty ghost session.
 		MetaProgressStore.PendingSettlement = new MetaSettleSession { OpenId = "stale", BaseOpenId = "stale" };
@@ -266,7 +266,7 @@ public class MetaClaimGatingTests
 		Assert.AreEqual(3, new MetaConfigSO().fixedUnlockOfferCap, "code default is also 3");
 
 		var p = MetaProgressStore.Current;
-		Assert.AreEqual(16, MetaFixedUnlockCatalog.Due(20, p.fixedUnlocks).Count, "uncapped Due still reports the full backlog");
+		Assert.AreEqual(17, MetaFixedUnlockCatalog.Due(20, p.fixedUnlocks).Count, "uncapped Due still reports the full backlog");
 
 		// Batch 1: G20 with empty fixedUnlocks offers only the first 3 in catalog order.
 		MetaRunEndResult b1 = MetaSettleService.ApplyRunEnd(p, _pool, _cfg, 4, 0, 2, 20, new System.Random(201), false);
@@ -282,17 +282,17 @@ public class MetaClaimGatingTests
 
 		MetaRunEndResult b2 = MetaSettleService.ApplyRunEnd(p, _pool, _cfg, 4, 0, 2, 20, new System.Random(202), false);
 		CollectionAssert.AreEqual(
-			new List<string> { MetaFixedUnlockCatalog.CeilingG4Id, MetaFixedUnlockCatalog.RunShapeG4Id, MetaFixedUnlockCatalog.SelfPickDeckG5Id },
+			new List<string> { MetaFixedUnlockCatalog.CeilingG4Id, MetaFixedUnlockCatalog.RunShapeG4Id, MetaFixedUnlockCatalog.SettleRerollId },
 			b2.session.FixedUnlockIds);
 
-		// Partial obtain (leave SelfPickDeckG5Id of batch 2 un-obtained): leftover leads batch 3, never dropped.
+		// Partial obtain (leave SettleRerollId of batch 2 un-obtained): leftover leads batch 3, never dropped.
 		MetaSettleService.MarkFixedUnlockObtained(b2.session, p, MetaFixedUnlockCatalog.CeilingG4Id);
 		MetaSettleService.MarkFixedUnlockObtained(b2.session, p, MetaFixedUnlockCatalog.RunShapeG4Id);
 		MetaProgressStore.PendingSettlement = null;
 
 		MetaRunEndResult b3 = MetaSettleService.ApplyRunEnd(p, _pool, _cfg, 4, 0, 2, 20, new System.Random(203), false);
 		CollectionAssert.AreEqual(
-			new List<string> { MetaFixedUnlockCatalog.SelfPickDeckG5Id, MetaFixedUnlockCatalog.CeilingG6Id, MetaFixedUnlockCatalog.SelfPickUpgradeG7Id },
+			new List<string> { MetaFixedUnlockCatalog.SettleRerollId, MetaFixedUnlockCatalog.SelfPickDeckG5Id, MetaFixedUnlockCatalog.CeilingG6Id },
 			b3.session.FixedUnlockIds);
 	}
 
@@ -315,13 +315,13 @@ public class MetaClaimGatingTests
 		MetaProgressStore.PendingSettlement = null;
 
 		_cfg.fixedUnlockOfferCap = 0;
-		Assert.AreEqual(16, MetaSettleService.ApplyRunEnd(new MetaProgress(), _pool, _cfg, 4, 0, 2, 20, new System.Random(206), false).session.FixedUnlockIds.Count,
+		Assert.AreEqual(17, MetaSettleService.ApplyRunEnd(new MetaProgress(), _pool, _cfg, 4, 0, 2, 20, new System.Random(206), false).session.FixedUnlockIds.Count,
 			"cap 0 disables presentation cap");
 		MetaProgressStore.PendingSettlement = null;
 
 		_cfg.fixedUnlockOfferCap = 3;
 		MetaRunEndResult auto = MetaSettleService.ApplyRunEnd(new MetaProgress(), _pool, _cfg, 4, 0, 2, 20, new System.Random(207), true);
-		Assert.AreEqual(16, auto.claimedFixedUnlocks.Count, "headless/no-UI bypass records ALL due fixed unlocks regardless of UI offer cap");
+		Assert.AreEqual(17, auto.claimedFixedUnlocks.Count, "headless/no-UI bypass records ALL due fixed unlocks regardless of UI offer cap");
 	}
 
 	[Test]
@@ -404,17 +404,18 @@ public class MetaClaimGatingTests
 		Assert.IsTrue(session.Picks[0].Claimed, "first pick marked claimed");
 		Assert.AreEqual(1, session.CurrentPick);
 
-		// 2) Explicit refresh-tile claim exercises RefreshCurrentRow and OpenId revision suffix.
+		// 2) Explicit G5 reroll exercises RefreshCurrentRow and OpenId revision suffix without advancing the pick.
+		p.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
 		int refreshTargetPick = session.CurrentPick;
-		session.Picks[refreshTargetPick].Row[0] = new MetaOffer { Kind = MetaOfferKind.Meta, MetaIds = new List<string> { "refresh" } };
 		int revBeforeRefresh = session.RowRevision;
 		string openBeforeRefresh = session.OpenId;
-		List<string> refreshClaim = MetaSettleService.ClaimPick(session, p, _pool, _cfg, 0, new System.Random(101));
-		CollectionAssert.Contains(refreshClaim, "refresh");
+		Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, p, _pool, _cfg, new System.Random(101)));
 		Assert.AreEqual(revBeforeRefresh + 1, session.RowRevision, "RefreshCurrentRow bumped RowRevision once");
 		Assert.AreEqual(session.BaseOpenId + "-r" + session.RowRevision, session.OpenId, "OpenId carries the -rN revision suffix");
 		Assert.AreNotEqual(openBeforeRefresh, session.OpenId);
-		Assert.AreEqual(refreshTargetPick + 1, session.CurrentPick);
+		Assert.AreEqual(refreshTargetPick, session.CurrentPick);
+		Assert.IsTrue(session.SettleRerollUsed);
+		Assert.IsFalse(session.Picks[session.CurrentPick].Claimed);
 		Assert.AreEqual(3, session.Picks[session.CurrentPick].Row.Count, "refreshed row still has snapshot width 3");
 
 		// 3) Flip RowWidthId mid-session: obtained in live fixedUnlocks but NOT in frozen snapshot.
@@ -495,7 +496,7 @@ public class MetaClaimGatingTests
 		CollectionAssert.Contains(session.FixedUnlockIds, MetaFixedUnlockCatalog.RowWidthId);
 
 		Assert.IsTrue(MetaSettleService.MarkFixedUnlockObtained(session, p, MetaFixedUnlockCatalog.RowWidthId));
-		int slot = FindNonRefreshSlot(session.Picks[0].Row);
+		int slot = 0;
 		Assert.GreaterOrEqual(slot, 0);
 		MetaSettleService.ClaimPick(session, p, _pool, _cfg, slot, new System.Random(12));
 
@@ -819,16 +820,6 @@ public class MetaClaimGatingTests
 		return n;
 	}
 
-	private static int FindNonRefreshSlot(List<MetaOffer> row)
-	{
-		for (int i = 0; i < row.Count; i++)
-		{
-			MetaOffer o = row[i];
-			if (o.Kind != MetaOfferKind.Meta || o.MetaIds == null || !o.MetaIds.Contains("refresh")) return i;
-		}
-		return -1;
-	}
-
 	private static string RowSignatureOfRow(List<MetaOffer> row)
 	{
 		var parts = new List<string>();
@@ -865,6 +856,7 @@ public class MetaClaimGatingTests
 		public string OpenId;
 		public string BaseOpenId;
 		public int RowRevision;
+		public bool SettleRerollUsed;
 		public float Xp;
 		public int PicksGranted;
 		public int Games;
@@ -885,6 +877,7 @@ public class MetaClaimGatingTests
 			OpenId = s.OpenId;
 			BaseOpenId = s.BaseOpenId;
 			RowRevision = s.RowRevision;
+			SettleRerollUsed = s.SettleRerollUsed;
 			Xp = s.Xp;
 			PicksGranted = s.PicksGranted;
 			Games = s.Games;
@@ -912,6 +905,7 @@ public class MetaClaimGatingTests
 			Assert.AreEqual(OpenId, actual.OpenId, "OpenId");
 			Assert.AreEqual(BaseOpenId, actual.BaseOpenId, "BaseOpenId");
 			Assert.AreEqual(RowRevision, actual.RowRevision, "RowRevision");
+			Assert.AreEqual(SettleRerollUsed, actual.SettleRerollUsed, "SettleRerollUsed");
 			Assert.AreEqual(Xp, actual.Xp, 0.0001f, "Xp");
 			Assert.AreEqual(PicksGranted, actual.PicksGranted, "PicksGranted");
 			Assert.AreEqual(Games, actual.Games, "Games");

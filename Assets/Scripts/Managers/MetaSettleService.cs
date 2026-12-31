@@ -40,8 +40,10 @@ namespace DefaultNamespace.Managers
 		public int PicksGranted;
 		public int Games;
 		public int FirstPickIndex; // 1-based pick index of Picks[0]
-		/// <summary>Bumped when the 卡包刷新 tier re-rolls a stored row (the commit id must follow).</summary>
+		/// <summary>Bumped whenever a settle row is re-rolled (the commit id must follow).</summary>
 		public int RowRevision;
+		/// <summary>True once the G5 settle row reroll has been used in this settlement (persisted with pendingSettlement).</summary>
+		public bool SettleRerollUsed;
 		/// <summary>G5 settlement gift pre-drawn once in BeginSession; granted when the gift card flips.</summary>
 		public string SelfPickDeckGiftId;
 		public bool SelfPickDeckGiftGranted;
@@ -145,8 +147,11 @@ namespace DefaultNamespace.Managers
 				{
 					foreach (var id in picked)
 					{
-						progress.AddMetaTier(id);
-						result.claimedMeta.Add(id);
+						if (cfg.RosterCap(id) <= 0 || progress.MetaTier(id) < cfg.RosterCap(id))
+						{
+							progress.AddMetaTier(id);
+							result.claimedMeta.Add(id);
+						}
 					}
 				}
 				else
@@ -285,8 +290,11 @@ namespace DefaultNamespace.Managers
 			{
 				foreach (var id in picked)
 				{
-					progress.AddMetaTier(id);
-					claimed.Add(id);
+					if (cfg.RosterCap(id) <= 0 || progress.MetaTier(id) < cfg.RosterCap(id))
+					{
+						progress.AddMetaTier(id);
+						claimed.Add(id);
+					}
 				}
 			}
 			else
@@ -299,26 +307,35 @@ namespace DefaultNamespace.Managers
 			}
 			pick.Claimed = true;
 			session.CurrentPick++;
-			// 卡包刷新 (plan E4): the row now facing the player is re-rolled AND the commit id is
-			// revised - rows rolled once at settlement must never replay a discarded row.
-			if (offer.Kind == MetaOfferKind.Meta && Contains(picked, "refresh"))
-				RefreshCurrentRow(session, progress, pool, cfg, rng);
 			// Claiming every pick does NOT end the visit: PendingSettlement stays persisted until
 			// settle mode Exit() commits and clears it (user ruling 5A).
 			MetaProgressStore.Save();
 			return claimed;
 		}
 
-		private static bool Contains(List<string> ids, string id)
+		/// <summary>
+		/// Player-triggered G5 (反悔) settle reroll: re-rolls ONLY the current unclaimed pick's row
+		/// without consuming a pick or advancing CurrentPick. Available once per settlement session,
+		/// only after the G5 card was obtained (flipped), never merely due or in FixedUnlockIds.
+		/// Persists immediately when operating on MetaProgressStore.PendingSettlement so quitting and
+		/// reloading cannot restore the pre-reroll row or reuse the reroll.
+		/// </summary>
+		public static bool TryRerollCurrentRow(MetaSettleSession session, MetaProgress progress, List<MetaCardRef> pool,
+			MetaConfigSO cfg, System.Random rng)
 		{
-			if (ids == null) return false;
-			for (int i = 0; i < ids.Count; i++) if (ids[i] == id) return true;
-			return false;
+			if (session == null || progress == null || cfg == null || session.AllClaimed || session.CurrentPick < 0 || session.CurrentPick >= session.Picks.Count) return false;
+			if (!MetaFixedUnlockCatalog.IsActive(MetaFixedUnlockCatalog.SettleRerollId, progress.fixedUnlocks)) return false;
+			if (session.SettleRerollUsed) return false;
+
+			RefreshCurrentRow(session, progress, pool, cfg, rng);
+			session.SettleRerollUsed = true;
+			if (ReferenceEquals(MetaProgressStore.PendingSettlement, session)) MetaProgressStore.Save();
+			return true;
 		}
 
 		/// <summary>
-		/// Re-roll the current (unclaimed) pick's row after the 卡包刷新 tier is bought. The revision
-		/// suffix keeps the server's `open_id` idempotency honest when the payload re-posts.
+		/// Re-roll the current (unclaimed) pick's row in place, against the session's frozen snapshot.
+		/// The revision suffix keeps the server's `open_id` idempotency honest when the payload re-posts.
 		/// </summary>
 		private static void RefreshCurrentRow(MetaSettleSession session, MetaProgress progress,
 			List<MetaCardRef> pool, MetaConfigSO cfg, System.Random rng)

@@ -78,7 +78,7 @@ public class MetaTestSandboxTests
 			new MetaRosterEntry { id = "funds", cap = 2 },
 			new MetaRosterEntry { id = "income", cap = 0 },
 			new MetaRosterEntry { id = "", cap = 5 },
-			new MetaRosterEntry { id = "refresh", cap = 1 },
+			new MetaRosterEntry { id = "sreroll", cap = 1 },
 			null,
 		};
 		MetaProgress p = MetaTestSandbox.CreateProfile(MetaTestProfile.AllTiers, Pool(), _cfg);
@@ -86,7 +86,7 @@ public class MetaTestSandboxTests
 		Assert.AreEqual(3, p.MetaTier("hp"));
 		Assert.AreEqual(2, p.MetaTier("funds"));
 		Assert.AreEqual(0, p.MetaTier("income"));
-		Assert.AreEqual(1, p.MetaTier("refresh"));
+		Assert.AreEqual(1, p.MetaTier("sreroll"));
 		Assert.AreEqual(0, p.MetaTier("xp"));
 		Assert.AreEqual(0, p.owned.Count);
 	}
@@ -101,7 +101,7 @@ public class MetaTestSandboxTests
 		Assert.AreEqual(2, queued.Count);
 		Assert.AreEqual(3, p.MetaTier("hp"));
 		Assert.AreEqual(2, p.MetaTier("xp"));
-		Assert.AreEqual(1, p.MetaTier("refresh"));
+		Assert.AreEqual(1, p.MetaTier("sreroll"));
 	}
 
 	[Test]

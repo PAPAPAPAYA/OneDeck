@@ -64,6 +64,10 @@ public partial class ShopSettleMode
 		HideRevealConfirmButton();
 		RestoreOptionsButtonSorting();
 		ApplyNonDimLeaveButton();
+		// VISUAL-FIX(2026-12-30): the dim-close RenderPick ran while the fade still held
+		// _revealDimVisible true, so its RefreshSettleRerollButton left the G5 settle reroll
+		// button disabled; re-sync it once the dim reports closed.
+		RefreshSettleRerollButton(_panelShown, _headerCounterUsed != null && _headerCounterUsed.gameObject.activeSelf);
 	}
 
 	// Fly-away hides confirm while the dim is still fading out; _revealDimVisible stays true.

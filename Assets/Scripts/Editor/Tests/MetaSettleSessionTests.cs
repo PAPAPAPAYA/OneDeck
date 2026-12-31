@@ -188,38 +188,112 @@ public class MetaSettleSessionTests
 	}
 
 	[Test]
-	public void RefreshTier_RerollsTheRowNowOnScreen_AndRevisesTheOpenId()
+	public void TryRerollCurrentRow_RequiresObtainedG5_AndDoesNotConsumePick()
 	{
 		var session = Defer(11, 51).session;
-		var refresh = new MetaOffer { Kind = MetaOfferKind.Meta };
-		refresh.MetaIds.Add("refresh");
-		session.Picks[0].Row[0] = refresh;
-		string before = session.OpenId;
-		var nextRow = session.Picks[1].Row;
+		Assert.IsFalse(MetaSettleService.TryRerollCurrentRow(session, p, pool, cfg, new System.Random(7)),
+			"reaching G5 in the session roll is not enough; G5 must be obtained");
+		Assert.AreEqual(0, session.RowRevision);
+		Assert.IsFalse(session.SettleRerollUsed);
 
-		var claimed = MetaSettleService.ClaimPick(session, p, pool, cfg, 0, new System.Random(7));
-		CollectionAssert.Contains(claimed, "refresh");
-		Assert.AreEqual(1, p.MetaTier("refresh"));
+		p.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
+		string beforeOpen = session.OpenId;
+		int beforePick = session.CurrentPick;
+		var rowRef = session.Picks[beforePick].Row;
+
+		Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, p, pool, cfg, new System.Random(7)));
 		Assert.AreEqual(1, session.RowRevision);
-		Assert.AreNotEqual(before, session.OpenId, "the commit id must follow the re-roll");
 		Assert.AreEqual(session.BaseOpenId + "-r1", session.OpenId);
-		Assert.AreSame(nextRow, session.Picks[session.CurrentPick].Row, "the row object is re-filled in place");
-		Assert.Greater(session.Picks[session.CurrentPick].Row.Count, 0);
+		Assert.AreNotEqual(beforeOpen, session.OpenId);
+		Assert.IsTrue(session.SettleRerollUsed);
+		Assert.AreEqual(beforePick, session.CurrentPick, "rerolling must not consume or advance the pick");
+		Assert.IsFalse(session.Picks[beforePick].Claimed);
+		Assert.AreSame(rowRef, session.Picks[beforePick].Row, "the row object is re-filled in place");
+		Assert.Greater(session.Picks[beforePick].Row.Count, 0);
+
+		Assert.IsFalse(MetaSettleService.TryRerollCurrentRow(session, p, pool, cfg, new System.Random(8)),
+			"G5 reroll is usable only once per settlement session");
 	}
 
 	[Test]
-	public void RefreshTier_OnTheLastPick_IsConsumed_WithoutARevision()
+	public void TryRerollCurrentRow_OnlyTouchesCurrentRow_AndStaysUsedOnLaterPicks()
+	{
+		var session = Defer(11, 53).session;
+		Assert.GreaterOrEqual(session.Picks.Count, 3);
+		p.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
+
+		var other1Ref = session.Picks[1].Row;
+		string other1Sig = RowSig(other1Ref);
+		var other2Ref = session.Picks[2].Row;
+		string other2Sig = RowSig(other2Ref);
+
+		Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, p, pool, cfg, new System.Random(12)));
+		Assert.AreSame(other1Ref, session.Picks[1].Row);
+		Assert.AreEqual(other1Sig, RowSig(session.Picks[1].Row), "future rows are untouched by reroll");
+		Assert.AreSame(other2Ref, session.Picks[2].Row);
+		Assert.AreEqual(other2Sig, RowSig(session.Picks[2].Row), "future rows are untouched by reroll");
+
+		MetaSettleService.ClaimPick(session, p, pool, cfg, 0, new System.Random(14));
+		Assert.AreEqual(1, session.CurrentPick);
+		Assert.IsFalse(MetaSettleService.TryRerollCurrentRow(session, p, pool, cfg, new System.Random(15)),
+			"entering the next row does not restore the used reroll");
+	}
+
+	[Test]
+	public void TryRerollCurrentRow_OnLastUnclaimedPick_Works_ThenAllClaimedBlocksIt()
 	{
 		var session = Defer(11, 52).session;
+		p.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
 		while (session.CurrentPick < session.Picks.Count - 1)
 			MetaSettleService.ClaimPick(session, p, pool, cfg, 0, new System.Random(session.CurrentPick + 3));
-		var refresh = new MetaOffer { Kind = MetaOfferKind.Meta };
-		refresh.MetaIds.Add("refresh");
-		session.Picks[session.CurrentPick].Row[0] = refresh;
+
+		int lastPick = session.CurrentPick;
+		Assert.IsFalse(session.AllClaimed);
+		Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, p, pool, cfg, new System.Random(98)),
+			"rerolling the current on-screen row is valid even on the final unclaimed pick");
+		Assert.AreEqual(lastPick, session.CurrentPick);
+		Assert.Greater(session.Picks[lastPick].Row.Count, 0);
+
 		MetaSettleService.ClaimPick(session, p, pool, cfg, 0, new System.Random(99));
 		Assert.IsTrue(session.AllClaimed);
-		Assert.AreEqual(0, session.RowRevision, "nothing left to refresh");
-		Assert.AreEqual(session.BaseOpenId, session.OpenId);
+		Assert.IsFalse(MetaSettleService.TryRerollCurrentRow(session, p, pool, cfg, new System.Random(100)));
+	}
+
+	[Test]
+	public void TryRerollCurrentRow_PersistsFlagAcrossJsonAndStoreRoundTrip()
+	{
+		var session = Defer(11, 54).session;
+		p.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
+		// Production path: the session in the store is the pending session, so TryRerollCurrentRow saves immediately.
+		MetaProgressStore.PendingSettlement = session;
+		Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, p, pool, cfg, new System.Random(60)));
+		string rowSig = RowSig(session.Picks[session.CurrentPick].Row);
+
+		var restored = JsonUtility.FromJson<MetaSettleSession>(JsonUtility.ToJson(session));
+		Assert.IsNotNull(restored);
+		Assert.IsTrue(restored.SettleRerollUsed);
+		Assert.AreEqual(session.RowRevision, restored.RowRevision);
+		Assert.AreEqual(session.OpenId, restored.OpenId);
+		Assert.AreEqual(rowSig, RowSig(restored.Picks[restored.CurrentPick].Row));
+		Assert.IsFalse(MetaSettleService.TryRerollCurrentRow(restored, p, pool, cfg, new System.Random(61)));
+
+		// Simulate restart: reassigning the same override path forces _loaded=false and reloads from disk.
+		MetaProgressStore.OverrideFilePathForTests = MetaProgressStore.OverrideFilePathForTests;
+		var fromDisk = MetaProgressStore.PendingSettlement;
+		Assert.IsNotNull(fromDisk, "pendingSettlement saved to disk is restored");
+		Assert.IsTrue(fromDisk.SettleRerollUsed, "SettleRerollUsed persisted in pendingSettlement");
+		Assert.AreEqual(session.RowRevision, fromDisk.RowRevision);
+		Assert.AreEqual(session.OpenId, fromDisk.OpenId);
+		Assert.AreEqual(rowSig, RowSig(fromDisk.Picks[fromDisk.CurrentPick].Row));
+		Assert.IsFalse(MetaSettleService.TryRerollCurrentRow(fromDisk, p, pool, cfg, new System.Random(62)));
+	}
+
+	private static string RowSig(List<MetaOffer> row)
+	{
+		var parts = new List<string>();
+		foreach (var offer in row)
+			parts.Add(offer.Kind + ":" + offer.DirectedKind + ":" + (offer.MetaIds == null ? "" : string.Join(",", offer.MetaIds)));
+		return string.Join("|", parts);
 	}
 
 	[Test]

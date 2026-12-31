@@ -41,7 +41,7 @@ namespace OneDeckPlayTools
 				Debug.LogWarning("[PROBE SKIP] OLR - not in Play Mode");
 				return;
 			}
-			if (Running || OuterLoopMatrixProbe.Running)
+			if (Running || OuterLoopMatrixProbe.Running || OuterLoopSrerollProbe.Running)
 			{
 				Debug.LogWarning("[PROBE SKIP] OLR - a probe run is already active");
 				return;

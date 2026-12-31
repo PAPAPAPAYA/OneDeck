@@ -218,13 +218,14 @@ count whatever their results.
 | G1 | **Directed packs go live**: 10 kinds at p = 0.75 - the first settle already offers them |
 | G2 | **Gold pack goes live** at q = 0.09 (2026-12-26 Route 1 amendment; was .13) |
 | G4 | 3rd deck slot + deck-size ceiling 11 + upgrade slot 3 + run shape **7 battles / target 4** |
+| G5 | **Settle row reroll** tile (`fixed_g5_settle_reroll`, `反悔`, icon `row_width`): once flipped/obtained, a world-space reroll button next to the pack counter rerolls ONLY the current unclaimed offer row **1 time per settlement** (never consumes a pick or advances `CurrentPick`, keeps the frozen snapshot row width, and persists `SettleRerollUsed` + revised `OpenId` in `pendingSettlement`) |
 | G6 | Deck-size ceiling 12 (upgrade slots at the same rung) |
 | G8 | 4th deck slot + upgrade slot 4 + **offer row K 3 -> 4** + run shape **10 battles / target 6** |
 | G10 | Deck-size ceiling 13 (upgrade slots at the same rung) |
 | G20 | Deck-size ceiling 14 (upgrade slots at the same rung) - last rung |
 | ~G33 (all U ~G29) | **Graduation** (state, not an unlock; Route 1 sim median at q=.09 / w=.2, N=3000, policy `gold_dir_mixed`, win_mode `curve` - the ~G28 target is superseded) |
 
-Every rung above (except graduation) is announced by a fixed unlock TILE: 13 cards in
+Every rung above (except graduation) is announced by a fixed unlock TILE: 14 cards in
 `MetaFixedUnlockCatalog` ride the run-end's first pack reveal (right end of the spread) or a
 no-pack unlock scene, and flip to record "obtained" (local mirror `meta_progress.json` +
 `player_fixed_unlocks`; merged cross-device as a known-id union). **Numeric effects activate on
@@ -232,11 +233,11 @@ OBTAINED, not on G** (revised 2026-12-22, implemented 2026-12-26): pack rows (ro
 directed gate/chance, meta pool) read the settlement-start snapshot frozen in `ApplyRunEnd` before
 any tile is claimed; runtime run shape, slot grants and ceilings read the live obtained set
 (`PhaseManager.RunTier` / `SlotGrantBonus` / `SlotCeilingBonus`); the free G10 XP-gain grant
-(card #11, `fixed_g10_xp_gain`) adds `xp` tier 1 on obtain and raises `RunXp` from the NEXT
+(card #12, `fixed_g10_xp_gain`) adds `xp` tier 1 on obtain and raises `RunXp` from the NEXT
 settlement. G11's meta pool tile opens the upgrade pack pool once obtained (see 8 below). G alone
 never backfills `fixedUnlocks` (2026-12-26 ruling). Presentation per settlement is capped at
 `MetaConfigSO.fixedUnlockOfferCap` due tiles (default 3, catalog order) so a backlog (e.g. rungs
-skipped on an old save without backfill) drains over several settlements instead of piling 13
+skipped on an old save without backfill) drains over several settlements instead of piling 14
 tiles onto one spread; unpresented tiles remain un-obtained and therefore still due next time.
 
 - The post-run stats panel is a BASIC FEATURE, default-open - not a ladder rung (2026-12-05).
@@ -329,14 +330,22 @@ tiles onto one spread; unpresented tiles remain un-obtained and therefore still 
 | Starting HP+ | 3 | +2 max HP | ADDITIVE INPUT to `UtilityShopBonus.ComputeHpMax` (the shop recomputes on enter/buy/sell, so a one-shot write is overwritten) |
 | Starting funds+ | 3 | +2 starting purse | applied AFTER `purseRef.ResetToDefault()` (the purse is a run-scoped IntSO and is NOT recomputed - a one-shot is correct here) |
 | Income+ | 3 | +1 per-shop payday | `UtilityShopBonus.ComputePayday` input; base `PayCheckRef` 12, already +2/session from `incomeGrowthPerStep` |
-| Offer-row refresh | 1 | re-roll the current row | re-roll AND re-persist (`open_id` revision) - rows are rolled once at settlement |
+| Shop free reroll (`sreroll` / `转运`) | 1 | +1 free shop reroll per shop visit (`srerollPerTier`) | `MetaBonuses.ShopFreeRerolls` feeds `ShopManager.FreeRerollsLeft` / `Reroll` (shared `GrantedFreeRerolls` with `UtilityShopBonus.freeRerolls`); `_freeRerollsUsedThisVisit` resets on every shop visit. Does NOT reroll offer rows. |
 
-- **Priority inside the pool** = the table order (XP -> directed -> HP -> funds -> income -> refresh).
-- **Wiring status (implemented 2026-12-13, plan E4)**: all four hooks are live. Amounts (2 / 2 / 1,
-  +0.5 xp multiplier per tier) live in `MetaConfigSO` (`hpPerTier` / `fundsPerTier` / `incomePerTier`
+- **Uniform random draw without replacement inside the pool**: `MetaRollService.RollMetaPack` draws
+  up to `metaCardsPerPack` entries uniformly at random WITHOUT replacement from uncapped roster entries
+  (`progress.MetaTier(id) < entry.cap`) using the injected `System.Random` (`Rng.Channel(RngChannel.Meta)`
+  in UI, never `UnityEngine.Random`). `offer.MetaIds` is filled when `RollRow` rolls the row so stack
+  thickness matches contents; ids never repeat within a pack and capped entries are skipped. When the
+  whole roster is capped `RollMetaPack` returns empty and `RollRow` falls through to regular card offers.
+- **Wiring status (implemented 2026-12-13, plan E4; `sreroll` + G5 反悔 revised later)**: all hooks are
+  live. Amounts live in `MetaConfigSO` (`hpPerTier` / `fundsPerTier` / `incomePerTier` / `srerollPerTier`
   / `xpPerTierBonus`) and are read through `MetaBonuses`; 起始资金 is applied once per run start
-  (`ResetRun` after the purse reset, and at scene start for run 1); 卡包刷新 re-rolls the row now
-  facing the player and revises the commit id to `<base>-rN`.
+  (`ResetRun` after the purse reset, and at scene start for run 1). `MetaSettleService` never auto-rerolls
+  rows on pick claim and guards tier grants with `RosterCap`. Row reroll is the player-triggered G5 settle
+  button (`MetaSettleService.TryRerollCurrentRow`), which rerolls only `Picks[CurrentPick]` from the frozen
+  `session.Snapshot`, revises `OpenId` to `<base>-rN`, and persists once per settlement. Playground
+  coverage for `sreroll` and G5 (presets + `OLSR`/`OLG5` probes) is listed in 15.3.
 - **Why no post-graduation pool**: a purchase always costs a pick and picks are the only card source,
   so in-run upgrades delay graduation - that delay was the sink's whole reason to exist. With 2-card
   packs the whole roster fits the same budget while staying visible, so the sink was dropped
@@ -408,7 +417,7 @@ tiles onto one spread; unpresented tiles remain un-obtained and therefore still 
   **Implemented 2026-12-13 (plan E5)**: the local mirror is `meta_progress.json` under
   persistentDataPath (loaded once at startup, written on every settlement / merge); the startup
   `GET /api/meta/state` merges monotonically (xp / picks / tiers MAX, unlocks union) and each run end
-  posts a cumulative snapshot through the outbox (`openId`-idempotent, revised by the refresh tier).
+  posts a cumulative snapshot through the outbox (`openId`-idempotent, revised by row rerolls `-rN`).
 - **Legacy migration**: accounts with at least one uploaded run/deck receive a one-time full unlock of
   the current 113; brand-new accounts start with the 30 default-open Commons (2 target-gated Commons
   stay pending until their Uncommon group is live). Requires the version bump
@@ -481,6 +490,37 @@ one-page map is still live: `docs/demo/OuterLoopUnlockMap.html`.
 
 See Appendix B. They are kept for traceability only - do not quote them as current.
 
+### 15.3 Playground & simulator alignment (2026-12-30)
+
+- **Outer Loop Playground presets** (appended after `G21_MaxSlots`; earlier enum indices unchanged):
+  `G5_SettleRerollUnlock` (G1..G4 pre-obtained, G5 `反悔` due on the shelf and not yet active),
+  `G5_SettleRerollReady` (G5 obtained, header reroll button visible at `重掷 x 1`),
+  `G5_SettleRerollLockedG4` (negative gate: G5 neither obtained nor due),
+  `G11_SrerollUpgradePack` (G11 pool, deterministic 升级包 rows: first pack `转运|xp`, later packs
+  pre-rolled with `转运` again plus another uncapped id, exercising the claim-time cap guard),
+  `G11_SrerollCapped` (`sreroll` capped before the session, deterministic non-`sreroll` 升级包).
+- **Probes**: sibling menu `Tools/Play/Outer Loop Sreroll & G5 Probe (OLSR/OLG5)` and Playground buttons
+  `Run OLSR-1..3 (sreroll)` / `Run OLG5-1..4 (结算重掷)`. `OLSR-1..3` cover 转运 upgrade-pack face and
+  claim grant (`每店免费重掷 1 次` → `FreeRerollsLeft +1`), free shop reroll consumption with untouched
+  paid counter/purse and per-visit reset, claim-time cap guard and capped-roster exclusion from
+  `RollMetaPack`. `OLG5-1..4` cover G5 fixed tile obtain → header `重掷 x 1`, reroll once / disabled
+  repeat / `TryRerollCurrentRow` double guard / no pick advance, sandbox persistence of `OpenId` and
+  reveal-dim interlock, negative gate, last-unclaimed-pick reroll and hidden button at end state.
+  `OuterLoopUiSnapshot` also records settle-reroll button presence/active/disabled/label/position and
+  right-to-counter gap, `RowRevision`/`OpenId`, reveal-dim visibility, and per-pack offer kind,
+  `metaIds` and first face-up meta tile name/art.
+- **Sandbox restore**: `RestoreSandbox()` exits an active settle while overrides still point at the
+  temp sandbox, then `RestoreMetaProgressStoreAfterSandbox` runs `ResetForTests()` (in-memory clear,
+  no disk write) → restore `OverrideFilePathForTests` → `Load()` from the real path, so fixture
+  progress can never be written into the player's real meta mirror.
+- **`tools/meta_pack_sim.py`**: roster id `refresh` replaced by `sreroll` (cap 1); meta packs draw
+  uniform random without replacement among uncapped roster ids; `fixed_g5_settle_reroll` inserted in
+  `FIXED_UNLOCK_CATALOG` right after the G4 run-shape rung (14 entries, batch-order parity, no meta
+  tier grant); the obsolete `refresh` auto-reroll of the next unclaimed row is removed (the optional
+  G5 player-triggered row reroll is a player policy the milestone model does not assume); claims now
+  guard `RosterCap` at claim time. The Monte Carlo stream is Python `random.Random` (statistically
+  faithful, not bit-identical to C# `System.Random`).
+
 ## 16. Open Items & Watchpoints
 
 1. Playtest: the first runs draw from the 30-card default pool (32 Commons minus the two target-gated
@@ -504,7 +544,7 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
     revision turned the G10 fixed offer into a FREE fixed unlock card - pool purchases still cost a pick.
 13. Gold pack label: **✦✦✦ SETTLED 2026-12-13** (the mark IS the contract); no separate name.
 14. Milestone unlock display: an "unlock tile" rides the run-end's first PACK reveal; every rung
-    announces incl. G1. IMPLEMENTED 2026-12-21 (13 cards + a no-pack unlock scene; same card back as
+    announces incl. G1. IMPLEMENTED 2026-12-21 (14 cards after the G5 addition + a no-pack unlock scene; same card back as
     the upgrade tiles - the old "distinct back" and "ceiling-only rungs implicit" ideas are superseded).
     AMENDED 2026-12-26: at most `MetaConfigSO.fixedUnlockOfferCap` (default 3) due tiles per settlement.
 15. Matching x XP coupling: WEAKENED by graded XP (13).

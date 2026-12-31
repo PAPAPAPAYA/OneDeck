@@ -79,6 +79,16 @@ namespace OneDeckPlayTools
 		public OuterLoopRect authoredFaceRect;
 		public OuterLoopRect labelRect;
 		public OuterLoopRect buttonRect;
+		// Session row data behind this pack button (offer kind / upgrade-pack ids) so probes can
+		// assert what the row holds without reaching into the session separately.
+		public int offerKind = -1;
+		public string metaIds = "";
+		// First MetaCardFaceView under the pack (face-down packs have none; kept for spread reuse).
+		public bool metaFacePresent;
+		public string metaTileName = "";
+		public string metaTileCaption = "";
+		public string metaTileEffect = "";
+		public string metaTileArt = "";
 	}
 
 	[Serializable]
@@ -90,6 +100,12 @@ namespace OneDeckPlayTools
 		public bool faceUp;
 		public OuterLoopRect rect;
 		public bool active;
+		// MetaCardFaceView face-up copy (upgrade tiles and fixed-unlock tiles); empty for card spreads.
+		public bool metaFacePresent;
+		public string metaTileName = "";
+		public string metaTileCaption = "";
+		public string metaTileEffect = "";
+		public string metaTileArt = "";
 	}
 
 	[Serializable]
@@ -144,6 +160,23 @@ namespace OneDeckPlayTools
 		public int confirmButtonMaxSortingOrder;
 		public bool leavePointerOver;
 		public Vector3 leaveVisualOffset;
+		public bool revealDimVisible;
+		public bool settleRerollUnlocked;
+		public bool settleRerollButtonPresent;
+		public bool settleRerollButtonActive;
+		public bool settleRerollButtonDisabled;
+		public string settleRerollButtonLabel = "";
+		public Vector3 settleRerollButtonLocalPos;
+		public Vector3 settleRerollButtonWorldPos;
+		public bool settleRerollSpacingValid;
+		// Stage-local X gap: counter used label's left edge minus the reroll face's right edge.
+		public float settleRerollButtonRightToCounterLeft;
+		public bool settleRerollUsed;
+		public bool allClaimed;
+		public string offerRowOpenId = "";
+		public string offerRowBaseOpenId = "";
+		public int rowRevision;
+		public int offerRowWidth;
 		public bool dimActive;
 		public bool shopPanelActive;
 		public bool deckPanelActive;
@@ -235,6 +268,13 @@ namespace OneDeckPlayTools
 			sb.AppendLine("purse=" + purse + " hp=" + hp + "/" + hpMax + " concludedRuns=" + concludedRuns + " isRunEnded=" + isRunEnded
 				+ " scroll=" + scrollOffsetY.ToString("0.###") + " min=" + scrollMinY.ToString("0.###") + " max=" + scrollMaxY.ToString("0.###")
 				+ " deckOnScreen=" + playerCardsOnScreen);
+			sb.AppendLine("settleReroll unlocked=" + settleRerollUnlocked + " present=" + settleRerollButtonPresent
+				+ " active=" + settleRerollButtonActive + " disabled=" + settleRerollButtonDisabled
+				+ " label=[" + settleRerollButtonLabel + "] used=" + settleRerollUsed
+				+ " gap=" + (settleRerollSpacingValid ? settleRerollButtonRightToCounterLeft.ToString("0.###") : "n/a")
+				+ " local=" + settleRerollButtonLocalPos.x.ToString("0.###") + "," + settleRerollButtonLocalPos.y.ToString("0.###"));
+			sb.AppendLine("row open=" + offerRowOpenId + " base=" + offerRowBaseOpenId + " rev=" + rowRevision
+				+ " width=" + offerRowWidth + " allClaimed=" + allClaimed + " revealDim=" + revealDimVisible);
 			return sb.ToString();
 		}
 	}
@@ -478,6 +518,14 @@ namespace OneDeckPlayTools
 					s.pickCount = session.Picks.Count;
 					s.firstPickIndex = session.FirstPickIndex;
 					s.games = session.Games;
+					s.settleRerollUsed = session.SettleRerollUsed;
+					s.allClaimed = session.AllClaimed;
+					s.offerRowOpenId = session.OpenId ?? "";
+					s.offerRowBaseOpenId = session.BaseOpenId ?? "";
+					s.rowRevision = session.RowRevision;
+					if (session.Picks != null && session.CurrentPick >= 0 && session.CurrentPick < session.Picks.Count
+						&& session.Picks[session.CurrentPick].Row != null)
+						s.offerRowWidth = session.Picks[session.CurrentPick].Row.Count;
 				}
 
 				Transform stage = OuterLoopPlayReflection.GetField<Transform>(mode, "_stage");
@@ -497,6 +545,34 @@ namespace OneDeckPlayTools
 				}
 				SpriteRenderer packPanel = OuterLoopPlayReflection.GetField<SpriteRenderer>(mode, "_packPanel");
 				AddRect(s, "PackPanel", packPanel != null ? packPanel.gameObject : null, cam);
+				s.revealDimVisible = OuterLoopPlayReflection.GetField<bool>(mode, "_revealDimVisible");
+				s.settleRerollUnlocked = MetaFixedUnlockCatalog.IsActive(MetaFixedUnlockCatalog.SettleRerollId,
+					progress != null ? progress.fixedUnlocks : null);
+				PhysButton settleReroll = OuterLoopPlayReflection.GetField<PhysButton>(mode, "_settleRerollButton");
+				TMP_Text settleRerollLabel = OuterLoopPlayReflection.GetField<TMP_Text>(mode, "_settleRerollLabel");
+				s.settleRerollButtonPresent = stage != null && FindChild(stage, "SettleRerollButton") != null;
+				s.settleRerollButtonActive = settleReroll != null && settleReroll.gameObject.activeInHierarchy;
+				s.settleRerollButtonDisabled = settleReroll != null && settleReroll.IsDisabled;
+				s.settleRerollButtonLabel = settleRerollLabel != null ? StripTags(settleRerollLabel.text) : "";
+				if (settleReroll != null)
+				{
+					Transform buttonTransform = settleReroll.transform;
+					Vector3 buttonWorld = buttonTransform.position;
+					Vector3 buttonLocal = stage != null ? stage.InverseTransformPoint(buttonWorld) : buttonTransform.localPosition;
+					s.settleRerollButtonWorldPos = buttonWorld;
+					s.settleRerollButtonLocalPos = buttonLocal;
+					AddRect(s, "SettleRerollButton", settleReroll.gameObject, cam);
+					Vector2 faceSize = OuterLoopPlayReflection.GetField<Vector2>(mode, "_settleRerollFaceSize");
+					if (headerUsed != null && headerUsed.gameObject.activeInHierarchy)
+					{
+						headerUsed.ForceMeshUpdate();
+						Vector3 counterWorld = headerUsed.transform.position;
+						Vector3 counterLocal = stage != null ? stage.InverseTransformPoint(counterWorld) : headerUsed.transform.localPosition;
+						s.settleRerollButtonRightToCounterLeft = SettleRerollRightToCounterLeft(
+							buttonLocal, faceSize, counterLocal, headerUsed.renderedWidth);
+						s.settleRerollSpacingValid = true;
+					}
+				}
 				HudChip lv = OuterLoopPlayReflection.GetField<HudChip>(mode, "_lvChip");
 				if (lv != null)
 				{
@@ -523,6 +599,20 @@ namespace OneDeckPlayTools
 						TextMeshPro label = packLabels != null && i < packLabels.Count ? packLabels[i] : null;
 						GameObject pack = stage != null ? FindChild(stage, "Pack" + i) : null;
 						Transform face = pack != null ? pack.transform.Find("Visual/Face") : null;
+						int offerKind = -1;
+						string metaIds = "";
+						if (session != null && session.Picks != null && session.CurrentPick >= 0 && session.CurrentPick < session.Picks.Count)
+						{
+							List<MetaOffer> row = session.Picks[session.CurrentPick].Row;
+							if (row != null && i < row.Count && row[i] != null)
+							{
+								offerKind = (int)row[i].Kind;
+								if (row[i].MetaIds != null) metaIds = string.Join("|", row[i].MetaIds);
+							}
+						}
+						MetaCardFaceView packFace = pack != null ? pack.GetComponentInChildren<MetaCardFaceView>(true) : null;
+						string packTileName, packTileCaption, packTileEffect, packTileArt;
+						ReadMetaFace(packFace, out packTileName, out packTileCaption, out packTileEffect, out packTileArt);
 						var packs = new OuterLoopPackSnapshot
 						{
 							restLabel = packNames != null && i < packNames.Count ? packNames[i] : "",
@@ -533,7 +623,14 @@ namespace OneDeckPlayTools
 							// faceRect includes the peeking card backs; authoredFaceRect isolates the
 							// actual face for size and grid checks (a stack grows the union by design).
 							faceRect = RectOf(pack),
-							authoredFaceRect = RectOf(face != null ? face.gameObject : null)
+							authoredFaceRect = RectOf(face != null ? face.gameObject : null),
+							offerKind = offerKind,
+							metaIds = metaIds,
+							metaFacePresent = packFace != null,
+							metaTileName = packTileName,
+							metaTileCaption = packTileCaption,
+							metaTileEffect = packTileEffect,
+							metaTileArt = packTileArt
 						};
 						s.packs.Add(packs);
 						AddRect(s, "PackFace[" + i + "]", GetByPath(stage, "Pack" + i), cam);
@@ -605,6 +702,9 @@ namespace OneDeckPlayTools
 				if (go == null) continue;
 				ShopSettleFlipCard flip = go.GetComponent<ShopSettleFlipCard>();
 				CardPhysObjScript phys = go.GetComponent<CardPhysObjScript>();
+				MetaCardFaceView metaView = go.GetComponentInChildren<MetaCardFaceView>(true);
+				string tileName, tileCaption, tileEffect, tileArt;
+				ReadMetaFace(metaView, out tileName, out tileCaption, out tileEffect, out tileArt);
 				s.spread.Add(new OuterLoopSpreadSnapshot
 				{
 					kind = kind,
@@ -612,7 +712,12 @@ namespace OneDeckPlayTools
 					flipped = flip != null && flip.Flipped,
 					faceUp = phys != null && phys.isFaceUp,
 					rect = RectOf(go),
-					active = go.activeInHierarchy
+					active = go.activeInHierarchy,
+					metaFacePresent = metaView != null,
+					metaTileName = tileName,
+					metaTileCaption = tileCaption,
+					metaTileEffect = tileEffect,
+					metaTileArt = tileArt
 				});
 				AddRect(s, "Spread[" + kind + i + "]", go, cam);
 			}
@@ -635,6 +740,37 @@ namespace OneDeckPlayTools
 			if (parent == null) return null;
 			Transform child = parent.Find(name);
 			return child != null ? child.gameObject : null;
+		}
+
+		/// <summary>
+		/// Stage-local X gap from the reroll button face's right edge to the pack counter's left edge
+		/// (both derived the same way ShopSettleMode.Reroll.cs lays the button out). Positive = clear
+		/// space; negative = overlap.
+		/// </summary>
+		public static float SettleRerollRightToCounterLeft(Vector3 buttonLocalPos, Vector2 faceSize,
+			Vector3 counterUsedLocalPos, float counterRenderedWidth)
+		{
+			float buttonRight = buttonLocalPos.x + faceSize.x * 0.5f;
+			float counterLeft = counterUsedLocalPos.x - Mathf.Max(counterRenderedWidth, 0.5f);
+			return counterLeft - buttonRight;
+		}
+
+		private static void ReadMetaFace(MetaCardFaceView view, out string tileName, out string tileCaption,
+			out string tileEffect, out string tileArt)
+		{
+			tileName = "";
+			tileCaption = "";
+			tileEffect = "";
+			tileArt = "";
+			if (view == null) return;
+			TMP_Text nameLabel = OuterLoopPlayReflection.GetField<TMP_Text>(view, "nameLabel");
+			TMP_Text captionLabel = OuterLoopPlayReflection.GetField<TMP_Text>(view, "captionLabel");
+			TMP_Text effectLabel = OuterLoopPlayReflection.GetField<TMP_Text>(view, "effectLabel");
+			SpriteRenderer art = OuterLoopPlayReflection.GetField<SpriteRenderer>(view, "artRenderer");
+			tileName = nameLabel != null ? nameLabel.text : "";
+			tileCaption = captionLabel != null ? captionLabel.text : "";
+			tileEffect = effectLabel != null ? effectLabel.text : "";
+			tileArt = art != null && art.sprite != null ? art.sprite.name : "";
 		}
 
 		private static GameObject GetByPath(Transform parent, string name)

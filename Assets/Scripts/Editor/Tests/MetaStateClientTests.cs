@@ -61,7 +61,7 @@ public class MetaStateClientTests
 	[Test]
 	public void CommitPayload_RoundTripsThroughTheReader()
 	{
-		var meta = new Dictionary<string, int> { { "hp", 2 }, { "refresh", 1 } };
+		var meta = new Dictionary<string, int> { { "hp", 2 }, { "sreroll", 1 } };
 		string json = MetaStateJson.BuildCommitPayload("player-1", "end-11-6", 42.25, 5,
 			7, new[] { "CARD_A", "CARD_B" }, new[] { "fixed_g1_directed_packs" }, meta, "1.0.0", "pack");
 		var state = MetaStateJson.ParseState(json);
@@ -71,7 +71,7 @@ public class MetaStateClientTests
 		CollectionAssert.AreEquivalent(new[] { "CARD_A", "CARD_B" }, state.unlocks);
 		CollectionAssert.AreEquivalent(new[] { "fixed_g1_directed_packs" }, state.fixedUnlocks);
 		Assert.AreEqual(2, state.meta["hp"]);
-		Assert.AreEqual(1, state.meta["refresh"]);
+		Assert.AreEqual(1, state.meta["sreroll"]);
 		StringAssert.Contains("\"openId\":\"end-11-6\"", json);
 		StringAssert.Contains("\"source\":\"pack\"", json);
 	}

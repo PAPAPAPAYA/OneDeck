@@ -86,7 +86,7 @@ public class ShopSettleModeTests
 			Assert.AreEqual(2, ShopSettleMode.PackDepth(meta, 1, cfg));
 
 			var lone = new MetaOffer { Kind = MetaOfferKind.Meta };
-			lone.MetaIds.Add("refresh");
+		lone.MetaIds.Add("sreroll");
 			Assert.AreEqual(1, ShopSettleMode.PackDepth(lone, 1, cfg), "a lone remainder degrades to a 1-card pack");
 		}
 		finally
@@ -345,6 +345,103 @@ public class ShopSettleModeTests
 			float packZ = packPanel.transform.localPosition.z;
 			Assert.Less(header.transform.localPosition.z, packZ, "header renders in front of the pack panel");
 			Assert.Less(header.transform.localPosition.z, -0.3f, "header renders in front of pack faces (PackZ = -0.3)");
+		}
+	}
+
+	[Test]
+	public void SettleRerollButton_GatedByObtainedG5_ShowsAndDisablesAfterReroll_AndClearsCounterText()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanelGo);
+			Transform stage = GetPrivateField<Transform>(mode, "_stage");
+			packPanelGo.transform.SetParent(stage, false);
+
+			SetPrivateField(mode, "_header", NewBareTmp(stage, "Header"));
+			TrySetFieldIfPresent(mode, "_headerCounterUsed", NewBareTmp(stage, "HeaderCounterUsed"));
+			TrySetFieldIfPresent(mode, "_headerCounterTotal", NewBareTmp(stage, "HeaderCounterTotal"));
+			MetaSettleSession session = NewSession(3, 0);
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "RenderPick");
+			Assert.IsNull(stage.Find("SettleRerollButton"), "without obtained G5 no reroll button is created");
+
+			MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
+			InvokePrivate(mode, "RenderPick");
+
+			PhysButton button = GetPrivateField<PhysButton>(mode, "_settleRerollButton");
+			Assert.IsNotNull(button, "obtained G5 creates the world button");
+			Assert.IsTrue(button.gameObject.activeSelf);
+			Assert.AreEqual("重掷 x 1", button.label.text);
+			Assert.IsFalse(button.IsDisabled);
+
+			var usedField = typeof(ShopSettleMode).GetField("_headerCounterUsed", BindingFlags.Instance | BindingFlags.NonPublic);
+			var used = (TextMeshPro)usedField.GetValue(mode);
+			used.ForceMeshUpdate();
+			float counterLeftX = used.transform.localPosition.x - Mathf.Max(used.renderedWidth, 0.5f);
+			Vector3 btnPos = button.transform.localPosition;
+			var scaleField = typeof(ShopSettleMode).GetField("_settleRerollFaceSize", BindingFlags.Instance | BindingFlags.NonPublic);
+			Vector2 faceSize = (Vector2)scaleField.GetValue(mode);
+			float halfWidth = faceSize.x * 0.5f;
+			Assert.LessOrEqual(btnPos.x + halfWidth, counterLeftX - 0.19f, "button sits strictly left of counter used text");
+
+			Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, MetaProgressStore.Current, MetaPoolProvider.Build(box.RewardPool), box.Cfg, new System.Random(77)));
+			InvokePrivate<object>(mode, "RefreshSettleRerollButton", true, true);
+			Assert.AreEqual("重掷 x 0", button.label.text);
+			Assert.IsTrue(button.IsDisabled, "used settle reroll disables the button");
+			Assert.AreEqual(0, session.CurrentPick, "reroll via UI path leaves CurrentPick unchanged");
+
+			InvokePrivate<object>(mode, "RefreshSettleRerollButton", false, false);
+			Assert.IsFalse(button.gameObject.activeSelf, "hiding the pack panel also hides the button");
+		}
+	}
+
+	[Test]
+	public void EndDimChrome_RestoresG5SettleRerollButton_AfterRevealDimDisabledIt()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanelGo);
+			Transform stage = GetPrivateField<Transform>(mode, "_stage");
+			packPanelGo.transform.SetParent(stage, false);
+
+			SetPrivateField(mode, "_header", NewBareTmp(stage, "Header"));
+			TrySetFieldIfPresent(mode, "_headerCounterUsed", NewBareTmp(stage, "HeaderCounterUsed"));
+			TrySetFieldIfPresent(mode, "_headerCounterTotal", NewBareTmp(stage, "HeaderCounterTotal"));
+			MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
+			MetaSettleSession session = NewSession(3, 0);
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "RenderPick");
+			PhysButton button = GetPrivateField<PhysButton>(mode, "_settleRerollButton");
+			Assert.IsNotNull(button, "obtained G5 creates the world button");
+			Assert.IsTrue(button.gameObject.activeSelf);
+			Assert.IsFalse(button.IsDisabled, "button starts enabled before the reveal dim");
+
+			InvokePrivate<object>(mode, "ShowRevealDim", new Vector3(0f, 0.5f, 0f), 6.06f, 1.6f);
+			Assert.IsTrue(ShopSettleMode.RevealDimVisible, "reveal dim is up");
+			Assert.IsTrue(button.gameObject.activeSelf, "dim keeps the reroll button visible");
+			Assert.IsTrue(button.IsDisabled, "reveal dim disables the G5 reroll button");
+
+			InvokePrivate<object>(mode, "OnSettleReroll");
+			Assert.AreEqual(0, session.RowRevision, "pressing the dimmed button does not reroll the row");
+			Assert.IsFalse(session.SettleRerollUsed, "dimmed press never consumes the settle reroll");
+
+			// OnForward runs FlySpreadAway (fade-out in flight) then RenderPick while
+			// _revealDimVisible is still true; the fade-out completion later runs EndDimChrome.
+			InvokePrivate<object>(mode, "RefreshSettleRerollButton", true, true);
+			Assert.IsTrue(button.IsDisabled, "RenderPick during the fade still sees the dim up");
+			SetPrivateField(mode, "_revealDimVisible", false);
+			InvokePrivate<object>(mode, "EndDimChrome");
+
+			Assert.IsFalse(ShopSettleMode.RevealDimVisible, "dim closed");
+			Assert.IsTrue(button.gameObject.activeSelf, "button stays active after the dim closes");
+			Assert.IsFalse(button.IsDisabled, "EndDimChrome re-enables the G5 reroll button after the dim closes");
+			Assert.AreEqual("重掷 x 1", button.label.text, "label reflects the still-available reroll");
+
+			InvokePrivate<object>(mode, "OnSettleReroll");
+			Assert.IsTrue(session.SettleRerollUsed, "pressing the restored button performs the G5 settle reroll");
+			Assert.AreEqual(1, session.RowRevision, "a successful reroll advances the row revision once");
 		}
 	}
 

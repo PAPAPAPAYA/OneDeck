@@ -39,13 +39,13 @@ public class MetaFixedUnlockCatalogTests
 	}
 
 	[Test]
-	public void Catalog_HasSixteenUniqueSortedEntries()
+	public void Catalog_HasSeventeenUniqueSortedEntries()
 	{
-		Assert.AreEqual(16, MetaFixedUnlockCatalog.All.Count);
+		Assert.AreEqual(17, MetaFixedUnlockCatalog.All.Count);
 		var ids = new HashSet<string>();
 		var iconKeys = new HashSet<string>();
-		// Cards share an icon by class (caps x4, slots x2, run_shape x2, the rest x1): the catalog
-		// uses all eight approved keys, not one unique key per card (plan §2).
+		// Cards share an icon by class (caps x4, slots x2, run_shape x2, self_pick x3, the rest x1):
+		// the catalog uses all nine approved keys, not one unique key per card (plan §2).
 		var approvedIconKeys = new HashSet<string>
 		{
 			"directed_pack", "gold_pack", "slots", "caps", "run_shape", "row_width", "meta_pool", "xp_gain", "self_pick"
@@ -63,7 +63,7 @@ public class MetaFixedUnlockCatalogTests
 			iconKeys.Add(def.IconKey);
 		}
 		CollectionAssert.AreEquivalent(approvedIconKeys, iconKeys, "every approved icon class is used");
-		Assert.AreEqual(9, iconKeys.Count, "eight researched classes + the reused xp trophy + self_pick");
+		Assert.AreEqual(9, iconKeys.Count, "eight researched classes + the reused xp trophy");
 	}
 
 	[Test]
@@ -161,7 +161,7 @@ public class MetaFixedUnlockCatalogTests
 		var all = new HashSet<string>();
 		foreach (var def in MetaFixedUnlockCatalog.All) all.Add(def.Id);
 		Assert.AreEqual(0, MetaFixedUnlockCatalog.Due(20, all).Count, "everything obtained -> nothing re-presents");
-		Assert.AreEqual(16, MetaFixedUnlockCatalog.Due(21, null).Count, "past the last rung -> the whole catalog");
+		Assert.AreEqual(17, MetaFixedUnlockCatalog.Due(21, null).Count, "past the last rung -> the whole catalog");
 	}
 
 	[Test]
@@ -173,12 +173,12 @@ public class MetaFixedUnlockCatalogTests
 
 		var firstBatchObtained = new HashSet<string> { "fixed_g1_directed_packs", "fixed_g2_gold_pack", "fixed_g4_slots" };
 		CollectionAssert.AreEqual(
-			new[] { "fixed_g4_ceilings", "fixed_g4_run_shape", "fixed_g5_self_pick_u_deck" },
+			new[] { "fixed_g4_ceilings", "fixed_g4_run_shape", "fixed_g5_settle_reroll" },
 			IdsOf(MetaFixedUnlockCatalog.Due(20, firstBatchObtained, 3)),
 			"cap applies after filtering already-obtained ids");
 
-		Assert.AreEqual(16, MetaFixedUnlockCatalog.Due(20, null, 0).Count);
-		Assert.AreEqual(16, MetaFixedUnlockCatalog.Due(20, null, -1).Count);
+		Assert.AreEqual(17, MetaFixedUnlockCatalog.Due(20, null, 0).Count);
+		Assert.AreEqual(17, MetaFixedUnlockCatalog.Due(20, null, -1).Count);
 		Assert.AreEqual(1, MetaFixedUnlockCatalog.Due(1, null, 3).Count, "cap never invents below-rung entries");
 	}
 

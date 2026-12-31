@@ -112,7 +112,7 @@ public class MetaSettleServiceTests
 		Assert.AreEqual(r.claimedMeta.Count, tiers, "pack tiers come only from claimed packs (no free xp tier)");
 		Assert.AreEqual(0, p.owned.Count);
 		Assert.AreEqual(0, r.claimedFixedUnlocks.Count, "already-obtained fixed unlocks are not re-marked");
-		Assert.AreEqual(16, p.fixedUnlocks.Count);
+		Assert.AreEqual(17, p.fixedUnlocks.Count);
 	}
 
 	[Test]

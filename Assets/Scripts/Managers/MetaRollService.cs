@@ -236,7 +236,7 @@ namespace DefaultNamespace.Managers
 			{
 				if (MetaPoolOpen(active, cfg) && rng.NextDouble() < cfg.metaChancePerSlot)
 				{
-					var meta = RollMetaPack(progress, cfg);
+					var meta = RollMetaPack(progress, cfg, rng);
 					if (meta.Count > 0)
 					{
 						var offer = new MetaOffer { Kind = MetaOfferKind.Meta };
@@ -276,18 +276,30 @@ namespace DefaultNamespace.Managers
 			return row;
 		}
 
-		/// <summary>A meta pack: up to metaCardsPerPack roster ids in config order, skipping capped kinds.</summary>
-		public static List<string> RollMetaPack(MetaProgress progress, MetaConfigSO cfg)
+		/// <summary>
+		/// A meta pack: up to metaCardsPerPack roster ids drawn uniform-random WITHOUT replacement among
+		/// uncapped roster entries. All randomness flows through rng (never UnityEngine.Random); a null rng
+		/// degrades to first-N candidate order.
+		/// </summary>
+		public static List<string> RollMetaPack(MetaProgress progress, MetaConfigSO cfg, System.Random rng)
 		{
-			var ids = new List<string>();
-			if (cfg.roster == null) return ids;
-			for (int i = 0; i < cfg.roster.Length && ids.Count < cfg.metaCardsPerPack; i++)
+			var result = new List<string>();
+			if (progress == null || cfg == null || cfg.roster == null) return result;
+			var candidates = new List<string>();
+			for (int i = 0; i < cfg.roster.Length; i++)
 			{
 				var entry = cfg.roster[i];
-				if (entry == null) continue;
-				if (progress.MetaTier(entry.id) < entry.cap) ids.Add(entry.id);
+				if (entry == null || string.IsNullOrEmpty(entry.id)) continue;
+				if (progress.MetaTier(entry.id) < entry.cap) candidates.Add(entry.id);
 			}
-			return ids;
+			int target = Mathf.Max(0, cfg.metaCardsPerPack);
+			while (result.Count < target && candidates.Count > 0)
+			{
+				int index = rng != null ? rng.Next(candidates.Count) : 0;
+				result.Add(candidates[index]);
+				candidates.RemoveAt(index);
+			}
+			return result;
 		}
 
 		/// <summary>

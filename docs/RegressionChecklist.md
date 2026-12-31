@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 239 |
-| Status `active` | 226 |
+| Entries total | 240 |
+| Status `active` | 227 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 159 |
-| Active Play `pass` | 67 |
+| Active Play `pending` | 158 |
+| Active Play `pass` | 68 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
-| Open (pending/fail) VerifyMode `manual` | 159 |
+| Open (pending/fail) VerifyMode `manual` | 158 |
 | Active entries linked to a plan (`> Plan:`) | 57 |
-| Active entries unlinked (`Plan: none`) | 169 |
+| Active entries unlinked (`Plan: none`) | 170 |
 
 ## Open Play Items (pending or fail)
 
@@ -215,10 +215,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (193)
+### visual (194)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20261230-g5-settle-reroll-dim-disable](regression/RC-20261230-g5-settle-reroll-dim-disable.md) | none | G5 settle row-reroll button is disabled under the reveal dim and re-enables on return to the pick screen | none | `pass` | `pass` | `auto` | `T2` | 2026-12-31 | 2026-12-30 |
 | [RC-20261230-shop-enlarge-tween-duration](regression/RC-20261230-shop-enlarge-tween-duration.md) | none | Shop click enlarge/restore matches compendium 0.2s OutCubic timing with no post-dismiss cooldown | none | `pass` | `pass` | `manual` | `T1` | 2026-12-30 | 2026-12-30 |
 | [RC-20261229-button-motion-unify-pill-press](regression/RC-20261229-button-motion-unify-pill-press.md) | none | Unify world and pill button motion travel and add pause menu pill press animation | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |
 | [RC-20261229-compendium-focus-hover-scrollbar](regression/RC-20261229-compendium-focus-hover-scrollbar.md) | none | Compendium in-place focus enlarge, top-left hover lift, pinned tooltip and draggable scrollbar | none | `pass` | `pass` | `manual` | `T1` | 2026-12-29 | 2026-12-29 |

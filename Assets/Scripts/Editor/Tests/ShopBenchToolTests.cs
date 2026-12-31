@@ -483,7 +483,7 @@ public class ShopBenchToolTests
 		Assert.AreEqual(3, caps["hp"]);
 		Assert.AreEqual(3, caps["funds"]);
 		Assert.AreEqual(3, caps["income"]);
-		Assert.AreEqual(1, caps["refresh"]);
+		Assert.AreEqual(1, caps["sreroll"]);
 	}
 
 	[Test]

@@ -17,7 +17,12 @@ namespace OneDeckPlayTools
 		G8_WideRow,
 		G10_FixedXp5,
 		Graduated_WithPicks,
-		G21_MaxSlots
+		G21_MaxSlots,
+		G5_SettleRerollUnlock,
+		G5_SettleRerollReady,
+		G5_SettleRerollLockedG4,
+		G11_SrerollUpgradePack,
+		G11_SrerollCapped
 	}
 
 	public sealed class OuterLoopPresetInfo
@@ -64,7 +69,12 @@ namespace OneDeckPlayTools
 			new OuterLoopPresetInfo(OuterLoopPreset.G8_WideRow, "G8_WideRow", 8, 1, 0, false, true),
 			new OuterLoopPresetInfo(OuterLoopPreset.G10_FixedXp5, "G10_FixedXp5", 10, 1, 0, false, false),
 			new OuterLoopPresetInfo(OuterLoopPreset.Graduated_WithPicks, "Graduated_WithPicks", 10, 2, 0, true, false),
-			new OuterLoopPresetInfo(OuterLoopPreset.G21_MaxSlots, "G21_MaxSlots", 21, 0, 10, false, false)
+			new OuterLoopPresetInfo(OuterLoopPreset.G21_MaxSlots, "G21_MaxSlots", 21, 0, 10, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G5_SettleRerollUnlock, "G5_SettleRerollUnlock", 5, 3, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G5_SettleRerollReady, "G5_SettleRerollReady", 5, 3, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G5_SettleRerollLockedG4, "G5_SettleRerollLockedG4", 4, 3, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G11_SrerollUpgradePack, "G11_SrerollUpgradePack", 11, 2, 0, false, false),
+			new OuterLoopPresetInfo(OuterLoopPreset.G11_SrerollCapped, "G11_SrerollCapped", 11, 2, 0, false, false)
 		};
 
 		private static bool _sandboxActive;
@@ -111,6 +121,114 @@ namespace OneDeckPlayTools
 			for (int i = 0; i < PresetInfos.Length; i++)
 				if (PresetInfos[i].preset == preset) return PresetInfos[i];
 			throw new ArgumentOutOfRangeException("preset");
+		}
+
+		/// <summary>
+		/// Highest games rung whose fixed unlocks the preset pre-obtains as its baseline. Every preset
+		/// pre-obtains Due(games) except G5_SettleRerollUnlock, which stops at G4 so fixed_g5_settle_reroll
+		/// stays due and unpresented tiles ride the first reveal (the button appears only after flipping it).
+		/// </summary>
+		public static int PreobtainThroughGame(OuterLoopPreset preset, int games)
+		{
+			return preset == OuterLoopPreset.G5_SettleRerollUnlock ? 4 : games;
+		}
+
+		/// <summary>
+		/// Preset-specific starting progress applied before Replace/BeginSession. G11_SrerollCapped
+		/// fills sreroll to its roster cap so the capped-drop rule (no 转运 pack, claim-time guard) is
+		/// exercised live.
+		/// </summary>
+		public static void ApplyPresetProgress(OuterLoopPreset preset, MetaProgress progress, MetaConfigSO cfg)
+		{
+			if (preset != OuterLoopPreset.G11_SrerollCapped || progress == null) return;
+			int cap = cfg != null ? cfg.RosterCap("sreroll") : 0;
+			if (cap <= 0) return;
+			while (progress.MetaTier("sreroll") < cap) progress.AddMetaTier("sreroll");
+		}
+
+		/// <summary>
+		/// Deterministic roster ids (roster order) that are neither "sreroll" nor already at cap.
+		/// Used to build upgrade-pack rows that survive claim-time cap guards.
+		/// </summary>
+		public static List<string> UncappedNonSrerollIds(MetaProgress progress, MetaConfigSO cfg, int count)
+		{
+			var ids = new List<string>();
+			if (progress == null || cfg == null || cfg.roster == null || count <= 0) return ids;
+			for (int i = 0; i < cfg.roster.Length && ids.Count < count; i++)
+			{
+				MetaRosterEntry entry = cfg.roster[i];
+				if (entry == null || string.IsNullOrEmpty(entry.id) || entry.id == "sreroll") continue;
+				if (progress.MetaTier(entry.id) >= entry.cap) continue;
+				ids.Add(entry.id);
+			}
+			return ids;
+		}
+
+		/// <summary>
+		/// Overwrites a session row with deterministic offers (sandbox only). Returns true when the
+		/// session was mutated and the caller must persist it so the sandbox mirror matches memory.
+		/// </summary>
+		public static bool ApplyPresetSessionCustomization(OuterLoopPreset preset, MetaProgress progress,
+			MetaSettleSession session, MetaConfigSO cfg)
+		{
+			if (session == null || session.Picks.Count == 0) return false;
+			switch (preset)
+			{
+				case OuterLoopPreset.G10_FixedXp5:
+					// Row width at G10 is rowWidthWide (4) once fixed_g8_row_width is obtained; the old
+					// 5th slot was the fixed xp pack, which is now a fixed tile (pre-obtained above).
+					// Seed one deterministic single-card 升级 pack in the 4-wide row for OLM-6b/OLR-2d.
+					FillRow(session.Picks[0].Row,
+						new MetaOffer { Kind = MetaOfferKind.Meta, MetaIds = new List<string> { "dir" } },
+						new MetaOffer { Kind = MetaOfferKind.Mixed },
+						new MetaOffer { Kind = MetaOfferKind.Mixed },
+						new MetaOffer { Kind = MetaOfferKind.Mixed });
+					return true;
+				case OuterLoopPreset.G11_SrerollUpgradePack:
+					// Pick 1: two 升级 packs pre-rolled with 转运; the second pack tests the live ClaimPick
+					// roster-cap guard (sreroll is already at cap 1 after the first claim, so it grants
+					// only the partner id and the tier must not exceed cap).
+					FillRow(session.Picks[0].Row,
+						new MetaOffer { Kind = MetaOfferKind.Meta, MetaIds = new List<string> { "sreroll", "xp" } },
+						new MetaOffer { Kind = MetaOfferKind.Meta, MetaIds = new List<string> { "sreroll", "hp" } },
+						new MetaOffer { Kind = MetaOfferKind.Mixed },
+						new MetaOffer { Kind = MetaOfferKind.Mixed });
+					if (session.Picks.Count > 1)
+					{
+						// Literal "funds" (tier 0) rather than a roster-derived partner: the first pack
+						// already pushes xp to its cap, so the second claim must still grant its partner
+						// while sreroll (at cap 1) is refused by the live ClaimPick guard.
+						FillRow(session.Picks[1].Row,
+							new MetaOffer
+							{
+								Kind = MetaOfferKind.Meta,
+								MetaIds = new List<string> { "sreroll", "funds" }
+							},
+							new MetaOffer { Kind = MetaOfferKind.Mixed },
+							new MetaOffer { Kind = MetaOfferKind.Mixed },
+							new MetaOffer { Kind = MetaOfferKind.Mixed });
+					}
+					return true;
+				case OuterLoopPreset.G11_SrerollCapped:
+					// sreroll is already at cap before the session rolls, so it can never be drawn into
+					// a pack. Seed one deterministic 升级 pack from uncapped non-sreroll roster ids.
+					var ids = UncappedNonSrerollIds(progress, cfg, 2);
+					session.Picks[0].Row.Clear();
+					if (ids.Count > 0)
+						session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Meta, MetaIds = ids });
+					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
+					return true;
+				default:
+					return false;
+			}
+		}
+
+		private static void FillRow(List<MetaOffer> row, params MetaOffer[] offers)
+		{
+			row.Clear();
+			for (int i = 0; i < offers.Length; i++) row.Add(offers[i]);
 		}
 
 		public static bool CanSeed(out string reason)
@@ -197,7 +315,7 @@ namespace OneDeckPlayTools
 				// Slot grants, ceilings and row width read OBTAINED fixedUnlocks, never numeric G.
 				// Pre-obtaining the tiles already due at G gives the preset's intended baseline
 				// (and leaves FixedUnlockIds empty so pack-only cases don't gain extra fixed tiles).
-				List<MetaFixedUnlockDef> dueAtSeed = MetaFixedUnlockCatalog.Due(info.games, progress.fixedUnlocks);
+				List<MetaFixedUnlockDef> dueAtSeed = MetaFixedUnlockCatalog.Due(PreobtainThroughGame(preset, info.games), progress.fixedUnlocks);
 				for (int i = 0; i < dueAtSeed.Count; i++)
 				{
 					// Same application as MetaSettleService's obtain seam (which is internal to Assembly-CSharp).
@@ -205,28 +323,14 @@ namespace OneDeckPlayTools
 					if (dueAtSeed[i].Id == MetaFixedUnlockCatalog.XpGainId && progress.MetaTier("xp") < 1)
 						progress.AddMetaTier("xp");
 				}
+				ApplyPresetProgress(preset, progress, cfg);
 				MetaProgressStore.Replace(progress);
 
 				int chosenSeed = ChooseSeed(info, progress, pool, cfg, seed);
 				MetaSettleSession session = MetaSettleService.BeginSession(progress, pool, cfg, info.games,
 					new System.Random(chosenSeed), progress.picksGranted + 1, info.granted, 0f);
 
-				if (preset == OuterLoopPreset.G10_FixedXp5 && session.Picks.Count > 0)
-				{
-					// Row width at G10 is rowWidthWide (4) once fixed_g8_row_width is obtained; the old
-					// 5th slot was the fixed xp pack, which is now a fixed tile (pre-obtained above).
-					// Seed one deterministic single-card 升级 pack in the 4-wide row for OLM-6b/OLR-2d.
-					session.Picks[0].Row.Clear();
-					session.Picks[0].Row.Add(new MetaOffer
-					{
-						Kind = MetaOfferKind.Meta,
-						MetaIds = new List<string> { "dir" }
-					});
-					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
-					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
-					session.Picks[0].Row.Add(new MetaOffer { Kind = MetaOfferKind.Mixed });
-					MetaProgressStore.Save();
-				}
+				if (ApplyPresetSessionCustomization(preset, progress, session, cfg)) MetaProgressStore.Save();
 
 				if (phase.concludedRuns != null) phase.concludedRuns.value = info.games;
 				if (phase.sessionNum != null) phase.sessionNum.value = 0;
@@ -304,8 +408,16 @@ namespace OneDeckPlayTools
 		public static void RestoreSandbox()
 		{
 			if (!_sandboxActive) return;
+			// Exit an active settle while the mirror still points at the sandbox temp file: Exit()
+			// clears PendingSettlement through the saving setter, which must never reach the real
+			// save. Play exit usually disposes the scene objects, so only an explicit restore hits this.
+			if (ShopSettleMode.Active)
+			{
+				try { ForceExitForProbe(); }
+				catch (Exception e) { Debug.LogWarning("[OUTERLOOP SANDBOX] settle exit during restore failed: " + e.Message); }
+			}
 			ServerConfig.Active = _originalServerConfig;
-			MetaProgressStore.OverrideFilePathForTests = _previousMetaOverride;
+			RestoreMetaProgressStoreAfterSandbox(_previousMetaOverride);
 			RunRecorder.OverrideDirectoryForTests = _previousRunOverride;
 			OpponentDeckCache.OverrideDirectoryForTests = _previousOpponentOverride;
 			UploadOutbox.OverrideFilePathForTests = _previousOutboxOverride;
@@ -323,6 +435,21 @@ namespace OneDeckPlayTools
 			_originalServerConfig = null;
 			_sandboxActive = false;
 			Debug.Log("[OUTERLOOP SANDBOX] restored");
+		}
+
+		/// <summary>
+		/// Restores the meta mirror after a sandbox: clears the in-memory progress/session while
+		/// OverrideFilePathForTests still points at the temp file (ResetForTests never writes disk),
+		/// then swaps the override back to the real path and reloads from disk. The reload is
+		/// essential: leaving the sandbox MetaProgress in memory would let the next real Save()
+		/// overwrite the player's mirror with fixture progress. Static and scene-free so EditMode
+		/// tests exercise the exact production restore path.
+		/// </summary>
+		public static void RestoreMetaProgressStoreAfterSandbox(string previousPathOverride)
+		{
+			MetaProgressStore.ResetForTests();
+			MetaProgressStore.OverrideFilePathForTests = previousPathOverride;
+			MetaProgressStore.Load();
 		}
 
 		internal static void CaptureSceneInts(PhaseManager phase, ShopManager shop)

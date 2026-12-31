@@ -15,21 +15,22 @@ public class MetaCopyConfigTests
 
 	private MetaConfigSO cfg;
 
-	private static readonly string[] RosterIds = { "xp", "dir", "hp", "funds", "income", "refresh" };
-	private static readonly string[] RosterNames = { "经验增益", "定向强化", "生命上限", "起始资金", "收入增加", "卡包刷新" };
-	private static readonly string[] RosterEffects = { "胜场经验 +{0}%", "定向包概率 +{0}%", "起始生命 +{0}", "起始资金 +{0}", "每店支付 +{0}", "重掷当前卡包行" };
+	private static readonly string[] RosterIds = { "xp", "dir", "hp", "funds", "income", "sreroll" };
+	private static readonly string[] RosterNames = { "更加老练", "洞察强化", "永久增强", "富有", "搜刮", "转运" };
+	private static readonly string[] RosterEffects = { "胜场经验 +{0}%", "定向包概率 +{0}%", "起始生命 +{0}", "起始资金 +{0}", "收入 +{0}", "每店免费重掷 {0} 次" };
 
 	private static readonly string[] UnlockNames =
 	{
-		"定向卡包", "金色卡包", "槽位 +1", "上限 +1", "新局形式", "自择", "上限 +1", "点化", "槽位 +1",
-		"卡包行 +1", "新局形式", "自择", "上限 +1", "经验增益", "升级卡包", "上限 +1"
+		"洞察", "灵视", "永久扩容", "界限提升", "夜长梦多", "反悔", "自择", "界限提升", "点化",
+		"永久扩容", "抉择", "夜长梦多", "自择", "界限提升", "老练", "继续成长", "界限提升"
 	};
 	private static readonly string[] UnlockEffects =
 	{
-		"定向卡包上线", "金色卡包上线", "卡组与升级槽位 +1", "卡组与升级上限 +1", "7 场战斗 · 目标 4 胜",
-		"开局可自选 1 张已解锁的 ✦✦ 被动", "卡组与升级上限 +1", "开局可自选 1 张已解锁的 ✦✦ 商店被动",
-		"卡组与升级槽位 +1", "商店卡包位 3 变 4", "10 场战斗 · 目标 6 胜",
-		"开局自选被动范围增加 ✦✦✦", "卡组与升级上限 +1", "胜场经验 +{0}%", "升级卡包加入卡池", "卡组与升级上限 +1"
+		"现在有可能出现必定带有特定tag卡片的卡包", "现在有可能出现必定带有✦✦✦卡片的卡包", "初始卡组与商店升级槽位 +1",
+		"卡组与商店升级上限 +1", "7 场战斗", "每次结算可重掷 1 次卡包行", "开局可自选 1 张已解锁的 ✦✦ 被动",
+		"卡组与商店升级上限 +1", "开局可自选 1 张已解锁的 ✦✦ 商店被动", "初始卡组与商店升级槽位 +1",
+		"商店卡包位 +1", "10 场战斗", "开局自选被动范围增加 ✦✦✦", "卡组与商店升级上限 +1",
+		"胜场经验 +{0}%", "现在有可能出现升级卡包", "卡组与商店升级上限 +1"
 	};
 
 	[SetUp]
@@ -57,7 +58,7 @@ public class MetaCopyConfigTests
 
 		Assert.IsNotNull(target.fixedUnlockCopy);
 		Assert.AreEqual(MetaFixedUnlockCatalog.All.Count, target.fixedUnlockCopy.Length);
-		Assert.AreEqual(16, target.fixedUnlockCopy.Length);
+		Assert.AreEqual(17, target.fixedUnlockCopy.Length);
 		for (int i = 0; i < target.fixedUnlockCopy.Length; i++)
 		{
 			Assert.AreEqual(MetaFixedUnlockCatalog.All[i].Id, target.fixedUnlockCopy[i].id, "order follows catalog");
@@ -104,8 +105,8 @@ public class MetaCopyConfigTests
 			"定向包概率 +" + (asset.directedPerTier * 100f).ToString("0.#") + "%",
 			"起始生命 +" + asset.hpPerTier,
 			"起始资金 +" + asset.fundsPerTier,
-			"每店支付 +" + asset.incomePerTier,
-			"重掷当前卡包行"
+			"收入 +" + asset.incomePerTier,
+			"每店免费重掷 " + asset.srerollPerTier + " 次"
 		};
 		for (int i = 0; i < RosterIds.Length; i++)
 		{
@@ -132,10 +133,10 @@ public class MetaCopyConfigTests
 		Assert.AreEqual("自定义经验", ShopSettleMode.MetaName("xp", cfg));
 
 		cfg.roster[0].displayName = "";
-		Assert.AreEqual("经验增益", ShopSettleMode.MetaName("xp", cfg));
+		Assert.AreEqual("更加老练", ShopSettleMode.MetaName("xp", cfg));
 		cfg.roster[0].displayName = null;
-		Assert.AreEqual("经验增益", ShopSettleMode.MetaName("xp", cfg));
-		Assert.AreEqual("经验增益", ShopSettleMode.MetaName("xp", null));
+		Assert.AreEqual("更加老练", ShopSettleMode.MetaName("xp", cfg));
+		Assert.AreEqual("更加老练", ShopSettleMode.MetaName("xp", null));
 		Assert.AreEqual("mystery", ShopSettleMode.MetaName("mystery", cfg));
 	}
 
@@ -154,7 +155,9 @@ public class MetaCopyConfigTests
 		Assert.AreEqual("金币+9", FormatRoster("funds", "金币+{0}"));
 		Assert.AreEqual("支付+4", FormatRoster("income", "支付+{0}"));
 		Assert.AreEqual("文案里没有占位符", FormatRoster("income", "文案里没有占位符"));
-		Assert.AreEqual("重掷 ", FormatRoster("refresh", "重掷 {0}"));
+		cfg.srerollPerTier = 4;
+		Assert.AreEqual("每店免费重掷 4 次", FormatRoster("sreroll", "每店免费重掷 {0} 次"));
+		Assert.AreEqual("重掷 +4", FormatRoster("sreroll", "重掷 +{0}"));
 		Assert.AreEqual("<b>25</b> {1} {", FormatRoster("xp", "<b>{0}</b> {1} {"), "non-{0} braces never throw FormatException");
 	}
 
@@ -187,7 +190,7 @@ public class MetaCopyConfigTests
 			typeof(ShopSettleMode).GetField("_cfg", BindingFlags.Instance | BindingFlags.NonPublic)
 				.SetValue(mode, cfg);
 			Assert.AreEqual("胜场经验 +75%", mode.MetaEffect("xp"));
-			Assert.AreEqual("生命上限", mode.MetaName("hp"));
+			Assert.AreEqual("永久增强", mode.MetaName("hp"));
 			cfg.roster[0].displayName = "实例名称";
 			Assert.AreEqual("实例名称", mode.MetaName("xp"));
 		}
@@ -234,7 +237,7 @@ public class MetaCopyConfigTests
 
 		string name, effect;
 		ShopSettleMode.ResolveFixedUnlockCopy(cfg, xpDef, out name, out effect);
-		Assert.AreEqual("经验增益", name);
+		Assert.AreEqual("老练", name);
 		Assert.AreEqual("胜场经验 +125%", effect, "prefilled template formats {0} from live xpPerTierBonus");
 
 		for (int i = 0; i < cfg.fixedUnlockCopy.Length; i++)
@@ -259,7 +262,7 @@ public class MetaCopyConfigTests
 	{
 		string name, effect;
 		Assert.IsTrue(cfg.TryGetFixedUnlockCopy(MetaFixedUnlockCatalog.RowWidthId, out name, out effect));
-		Assert.AreEqual("卡包行 +1", name);
+		Assert.AreEqual("抉择", name);
 		Assert.IsFalse(cfg.TryGetFixedUnlockCopy("nope", out name, out effect));
 		Assert.IsNull(name);
 		Assert.IsFalse(cfg.TryGetRosterCopy("nope", out name, out effect));

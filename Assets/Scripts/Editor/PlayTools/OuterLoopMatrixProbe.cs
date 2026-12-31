@@ -33,7 +33,7 @@ namespace OneDeckPlayTools
 				Debug.LogWarning("[PROBE SKIP] OLM - not in Play Mode");
 				return;
 			}
-			if (Running)
+			if (Running || OuterLoopRevealProbe.Running || OuterLoopSrerollProbe.Running)
 			{
 				Debug.LogWarning("[PROBE SKIP] OLM - a run is already active");
 				return;

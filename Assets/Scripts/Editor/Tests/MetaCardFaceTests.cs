@@ -10,7 +10,7 @@ public class MetaCardFaceTests
 	private const string PrefabPath = "Assets/Prefabs/UXPrototype/MetaCardParent.prefab";
 	private const string PhysicalPrefabPath = "Assets/Prefabs/UXPrototype/PhysicalCardParent.prefab";
 	private const string RegularFontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/RobotoCondensed-Regular SDF.asset";
-	private static readonly string[] UpgradeArtIds = { "xp", "dir", "hp", "funds", "income", "refresh" };
+	private static readonly string[] UpgradeArtIds = { "xp", "dir", "hp", "funds", "income", "sreroll" };
 
 	private GameObject _root;
 	private GameObject _instance;

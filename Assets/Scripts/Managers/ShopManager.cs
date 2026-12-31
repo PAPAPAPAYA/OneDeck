@@ -603,8 +603,11 @@ public class ShopManager : MonoBehaviour
 		}
 	}
 
-	/// <summary>Free rerolls left this visit (utility bonus minus the ones used).</summary>
-	public int FreeRerollsLeft => (_utilityBonus != null ? _utilityBonus.freeRerolls : 0) - _freeRerollsUsedThisVisit;
+	/// <summary>Granted free rerolls per visit: utility passive bonus plus 转运 (sreroll) meta tiers.</summary>
+	private int GrantedFreeRerolls => (_utilityBonus != null ? _utilityBonus.freeRerolls : 0) + MetaBonuses.ShopFreeRerolls();
+
+	/// <summary>Free rerolls left this visit (granted bonus minus the ones used).</summary>
+	public int FreeRerollsLeft => GrantedFreeRerolls - _freeRerollsUsedThisVisit;
 
 	/// <summary>Paid rerolls already used this visit; drives the reroll price escalation
 	/// (plans/plan-reroll-price-escalation-2026-12-06.md) and resets on shop entry.</summary>
@@ -619,7 +622,7 @@ public class ShopManager : MonoBehaviour
 		if (ShopSelfPickService.IsBuyOrRerollBlocked) return;
 		// DIAG-LOG(2026-08-08): tracing why the shop Reroll button may appear dead
 		TestManager.Log("[ShopButton] Reroll() clicked. phase=" + (gamePhaseRef != null ? gamePhaseRef.currentGamePhase.ToString() : "null") + " purse=" + (purse != null ? purse.value : -1) + " price=" + RerollPrice + " paidThisVisit=" + _paidRerollsThisVisit);
-		int freeLeft = (_utilityBonus != null ? _utilityBonus.freeRerolls : 0) - _freeRerollsUsedThisVisit;
+		int freeLeft = GrantedFreeRerolls - _freeRerollsUsedThisVisit;
 		bool isFree = freeLeft > 0;
 		if (!isFree && (RerollPriceRef == null || purse.value < RerollPrice))
 		{

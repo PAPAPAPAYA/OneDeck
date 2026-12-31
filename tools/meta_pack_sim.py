@@ -12,7 +12,17 @@ evaluated without opening Unity:
 	- Row grammar & pack contents: Assets/Scripts/Managers/MetaRollService.cs.
 	- Settlement & unlock snapshot semantics: Assets/Scripts/Managers/MetaSettleService.cs
 	  (UI path: BeginSession pre-rolls all rows, tile flips never mutate session.ActiveSnapshot,
-	  ClaimPick materializes against live owned and re-rolls the next unclaimed row on "refresh").
+	  ClaimPick materializes against live owned, applies the claim-time roster cap guard, and
+	  pre-rolled unclaimed rows stay exactly as rolled at session start).
+	- Meta pack contents: RollMetaPack draws uniform random without replacement among the uncapped
+	  roster ids (the stream is Python random.Random: statistically faithful, not bit-identical to
+	  C# System.Random).
+	- "sreroll" (转运) grants free per-visit shop rerolls, a shop economy bonus outside the
+	  card-pool graduation math, so it is kept in the roster (eligible for meta pack draws) but its
+	  grant is not modeled as an XP/card-pool modifier.
+	- fixed_g5_settle_reroll (反悔) sits in FIXED_UNLOCK_CATALOG for batch-order parity; its
+	  optional once-per-settlement pack-row reroll is a player policy this milestone model does not
+	  assume (rows are never auto-rerolled).
 	- Opponent strength curve: Assets/Scripts/Net/OpponentStrengthPlanner.cs.
 
 Why checked in: docs/OuterLoop_Design_Of_Record.md Watchpoint/Tools note requires new models to live in
@@ -107,6 +117,7 @@ FIXED_UNLOCK_CATALOG = (
 	("fixed_g4_slots", 4),
 	("fixed_g4_ceilings", 4),
 	(RUNSHAPE_G4_ID, 4),
+	("fixed_g5_settle_reroll", 5),
 	("fixed_g6_ceilings", 6),
 	("fixed_g8_slots", 8),
 	(ROW_WIDTH_ID, 8),
@@ -129,7 +140,7 @@ DEFAULT_META_CONFIG = {
 	"utilityStableTargetMin": 5, "fixedUnlockOfferCap": 3,
 }
 
-DEFAULT_ROSTER = (("xp", 2), ("dir", 2), ("hp", 3), ("funds", 3), ("income", 3), ("refresh", 1))
+DEFAULT_ROSTER = (("xp", 2), ("dir", 2), ("hp", 3), ("funds", 3), ("income", 3), ("sreroll", 1))
 DEFAULT_OPP_MATCHING = {
 	"curveStartOffset": -147, "curveEndOffset": 35, "depthStepPerBand": 40,
 	"ftueRuns": 3, "ftueRampRuns": 4, "ftueStartOffset": -512, "ftuePreferWeakest": 1,
@@ -571,12 +582,9 @@ class Simulator:
 
 		for _ in range(width):
 			if meta_open and rand() < meta_chance:
-				mids = []
-				for rid, cap in roster:
-					if len(mids) >= max_meta:
-						break
-					if meta_tiers.get(rid, 0) < cap:
-						mids.append(rid)
+				uncapped = [rid for rid, cap in roster if meta_tiers.get(rid, 0) < cap]
+				n_take = min(max(0, max_meta), len(uncapped))
+				mids = rng.sample(uncapped, n_take) if n_take > 0 else []
 				if mids:
 					row.append((OFFER_META, -1, tuple(mids)))
 					continue
@@ -748,6 +756,7 @@ class Simulator:
 		claimed_this_run_end = None
 		fixed = set()
 		meta_tiers = {}
+		roster_caps = dict(cfg["roster"])
 		career_xp = 0.0
 		picks_granted = 0
 		snaps = {}
@@ -819,7 +828,9 @@ class Simulator:
 				claim_seq += 1
 				if offer[0] == OFFER_META:
 					for mid in pk_mids:
-						meta_tiers[mid] = meta_tiers.get(mid, 0) + 1
+						cap_m = roster_caps.get(mid, 0)
+						if cap_m > 0 and meta_tiers.get(mid, 0) < cap_m:
+							meta_tiers[mid] = meta_tiers.get(mid, 0) + 1
 				else:
 					for pidx in pk_indices:
 						owned.add(pidx)
@@ -842,8 +853,6 @@ class Simulator:
 					u_r_order = "U_first" if u_done < r_done else ("R_first" if r_done < u_done else "same")
 				if all_done_g is None and len(owned) >= n_all_goal:
 					all_done_g = games
-				if offer[0] == OFFER_META and "refresh" in pk_mids and (i + 1) < len(session_rows):
-					session_rows[i + 1] = self.roll_row(owned, meta_tiers, active_snapshot, rng, gold_chance, dir_chance)
 
 			if games in mstone:
 				snaps[games] = (len(owned), sum(1 for j in pm.rare_indices if j in owned), picks_granted)

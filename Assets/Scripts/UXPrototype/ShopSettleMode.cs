@@ -927,12 +927,12 @@ public partial class ShopSettleMode : MonoBehaviour
 		}
 		switch (id)
 		{
-			case "xp": return "经验增益";
-			case "dir": return "定向强化";
-			case "hp": return "生命上限";
-			case "funds": return "起始资金";
-			case "income": return "收入增加";
-			case "refresh": return "卡包刷新";
+			case "xp": return "更加老练";
+			case "dir": return "洞察强化";
+			case "hp": return "永久增强";
+			case "funds": return "富有";
+			case "income": return "搜刮";
+			case "sreroll": return "转运";
 			default: return id;
 		}
 	}
@@ -1302,6 +1302,7 @@ public partial class ShopSettleMode : MonoBehaviour
 			_headerCounterTotal.gameObject.SetActive(countersShown);
 			_headerCounterTotal.text = countersShown ? ShopSectionPanels.FormatCounterTotal(totalPicks) : string.Empty;
 		}
+		RefreshSettleRerollButton(panelShown, showCounter);
 	}
 
 	private static void StylePackHeaderLabel(TextMeshPro tmp, TMP_FontAsset font, FontStyles style, float fontSize,
@@ -1635,6 +1636,21 @@ public partial class ShopSettleMode : MonoBehaviour
 		_dim.sortingOrder = RevealDimSortingOrder;
 		_revealDimVisible = true;
 		BeginDimChrome(center, orthographicSize);
+		// VISUAL-FIX(2026-12-30): the settle row-reroll button stayed enabled under the reveal dim,
+		//   and stayed disabled after the dim closed on the way back to the pick screen.
+		//   Cause:    ShowRevealDim only flipped _revealDimVisible; RefreshSettleRerollButton (which
+		//             reads that flag for canUse) was last called by ApplyPackHeader / OnSettleReroll,
+		//             so the header button kept its enabled tint and press path while the dim disabled
+		//             the rest of the chrome. On the way out, FlySpreadAway's RenderPick calls
+		//             RefreshSettleRerollButton while the fade-out still holds _revealDimVisible
+		//             true, so EndDimChrome re-syncs it once the dim reports closed.
+		//   Affects:  ShopSettleMode.ShowRevealDim / EndDimChrome / RefreshSettleRerollButton /
+		//             OnSettleReroll
+		//   Regress:  Play: G5_SettleRerollReady preset, click a pack to open the reveal dim - the
+		//             重掷 x 1 button turns disabled; pressing it under the dim changes nothing
+		//             (RowRevision unchanged); flip/confirm back to the pick screen - it is enabled again.
+		//   Related:  docs/OuterLoop_Design_Of_Record.md (G5 反悔); RC-20261230-g5-settle-reroll-dim-disable
+		RefreshSettleRerollButton(_panelShown, _headerCounterUsed != null && _headerCounterUsed.gameObject.activeSelf);
 		_dimFade = DOTween.To(() => _dim.color, color =>
 		{
 			if (_dim != null) _dim.color = color;
@@ -1812,13 +1828,13 @@ public partial class ShopSettleMode : MonoBehaviour
 			case "dir": return "定向包概率 +" + (cfg.directedPerTier * 100f).ToString("0.#") + "%";
 			case "hp": return "起始生命 +" + cfg.hpPerTier;
 			case "funds": return "起始资金 +" + cfg.fundsPerTier;
-			case "income": return "每店支付 +" + cfg.incomePerTier;
-			case "refresh": return "重掷当前卡包行";
+			case "income": return "收入 +" + cfg.incomePerTier;
+			case "sreroll": return "每店免费重掷 " + cfg.srerollPerTier + " 次";
 			default: return "";
 		}
 	}
 
-	/// <summary>Placeholder value per roster id; refresh and unknown kinds substitute empty string.</summary>
+	/// <summary>Placeholder value per roster id; sreroll substitutes its per-tier free rerolls and unknown kinds substitute empty string.</summary>
 	private static string RosterAmountArg0(string id, MetaConfigSO cfg)
 	{
 		switch (id)
@@ -1828,6 +1844,7 @@ public partial class ShopSettleMode : MonoBehaviour
 			case "hp": return cfg.hpPerTier.ToString();
 			case "funds": return cfg.fundsPerTier.ToString();
 			case "income": return cfg.incomePerTier.ToString();
+			case "sreroll": return cfg.srerollPerTier.ToString();
 			default: return "";
 		}
 	}
@@ -1957,6 +1974,10 @@ public partial class ShopSettleMode : MonoBehaviour
 		if (_stage != null) Destroy(_stage.gameObject);
 		_stage = null;
 		_confirmButton = null;
+		_settleRerollButton = null;
+		_settleRerollLabel = null;
+		_settleRerollLabelTint = null;
+		_settleRerollLastDisabled = null;
 		_header = null;
 		_headerCounterUsed = null;
 		_headerCounterTotal = null;

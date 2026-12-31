@@ -146,7 +146,7 @@ namespace OneDeckPlayTools
 			_seed = Mathf.Max(0, EditorGUILayout.IntField("Seed (0 = auto)", _seed));
 			_includeUtility = EditorGUILayout.Toggle("Include utility passive (row 9)", _includeUtility);
 
-			bool probeRunning = OuterLoopMatrixProbe.Running || OuterLoopRevealProbe.Running;
+			bool probeRunning = OuterLoopMatrixProbe.Running || OuterLoopRevealProbe.Running || OuterLoopSrerollProbe.Running;
 			string stageReason;
 			bool canStage = OuterLoopResultToShopScenario.CanStage(out stageReason);
 			using (new EditorGUI.DisabledScope(!canSeed || probeRunning))
@@ -166,6 +166,16 @@ namespace OneDeckPlayTools
 				{
 					OuterLoopRevealProbe.StartRun();
 					_lastAction = "Settle reveal suite started - watch the Console for [PROBE ...]";
+				}
+				if (GUILayout.Button("Run OLSR-1..3 (sreroll)"))
+				{
+					OuterLoopSrerollProbe.StartSrerollRun();
+					_lastAction = "Sreroll probe started - watch the Console for [PROBE ...] (OLSR)";
+				}
+				if (GUILayout.Button("Run OLG5-1..4 (结算重掷)"))
+				{
+					OuterLoopSrerollProbe.StartG5Run();
+					_lastAction = "G5 settle-reroll probe started - watch the Console for [PROBE ...] (OLG5)";
 				}
 			}
 			using (new EditorGUI.DisabledScope(!canStage || probeRunning))
@@ -226,6 +236,10 @@ namespace OneDeckPlayTools
 				EditorGUILayout.HelpBox("Settle reveal probe is running...", MessageType.Info);
 			else if (!string.IsNullOrEmpty(OuterLoopRevealProbe.LastSummary))
 				EditorGUILayout.LabelField("Last reveal probe", OuterLoopRevealProbe.LastSummary);
+			if (OuterLoopSrerollProbe.Running)
+				EditorGUILayout.HelpBox("Sreroll / G5 probe is running...", MessageType.Info);
+			else if (!string.IsNullOrEmpty(OuterLoopSrerollProbe.LastSummary))
+				EditorGUILayout.LabelField("Last sreroll probe", OuterLoopSrerollProbe.LastSummary);
 
 			EditorGUILayout.LabelField("Live snapshot", EditorStyles.boldLabel);
 			if (!string.IsNullOrEmpty(_snapshotError))
