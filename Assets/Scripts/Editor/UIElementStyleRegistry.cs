@@ -10,10 +10,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Editor-only manifest, rule evaluator and baseline checker for the UI element style drift pilot
-/// (Chip = Tpl_Chip and WorldButton = Tpl_WorldButton). Evaluation is read-only: prefabs are never
-/// modified or saved; the Console report only prints the current drift, redundant override cleanup
-/// candidates and unclassified override warnings.
+/// Editor-only manifest, rule evaluator and baseline checker for the UI element style drift pilot:
+/// Chip resolved live usage-point tiers (ShopHudPage.prefab) and WorldButton (Tpl_WorldButton).
+/// Evaluation is read-only: prefabs are never modified or saved; the Console report only prints
+/// the current drift, redundant override cleanup candidates and unclassified override warnings.
 /// </summary>
 public static class UIElementStyleRegistry
 {
@@ -22,13 +22,20 @@ public static class UIElementStyleRegistry
 	public const string BaselineFileName = "UIElementStyleBaseline.json";
 	public const string BaselineAssetPath = "Assets/Scripts/Editor/UIElementStyleBaseline.json";
 	public const string ChipBasePrefabPath = "Assets/Prefabs/ShopHud/Tpl_Chip.prefab";
+	public const string ChipLivePagePath = "Assets/Prefabs/ShopHud/ShopHudPage.prefab";
 	public const string WorldButtonBasePrefabPath = "Assets/Prefabs/ShopHud/Tpl_WorldButton.prefab";
 	public const string ChipSearchFolder = "Assets/Prefabs/ShopHud";
 	public const string ChipVariantFilePrefix = "Chip";
+	public const string ChipTierRarity = "Rarity";
+	public const string ChipTierMoney = "Money";
+	public const string ChipTierWins = "Wins";
+	public const string ChipTierWideStat = "WideStat";
 
 	public const string RuleVariantOfBase = "VariantOfBase";
 	public const string RulePaletteSlotBinding = "PaletteSlotBinding";
 	public const string RuleProtectedStyleEqualsBase = "ProtectedStyleEqualsBase";
+	public const string RuleUsagePointTierDeclared = "UsagePointTierDeclared";
+	public const string RuleUsagePointTierStyle = "UsagePointTierStyle";
 	public const string RuleFontRegistered = "FontRegistered";
 	public const string RuleNoLiteralPaletteOverride = "NoLiteralPaletteOverride";
 	public const string RuleMotionEqualsShared = "MotionEqualsShared";
@@ -80,6 +87,59 @@ public static class UIElementStyleRegistry
 	};
 
 	[Serializable]
+	public sealed class ChipTierStyleSpec
+	{
+		public string tier;
+		public string fontAssetPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/RobotoCondensed-Bold SDF.asset";
+		public int fontStyle;
+		public float fontSize;
+		public float lineSpacing;
+		public float characterSpacing;
+		public int horizontalAlignment = 2;
+		public int verticalAlignment = 512;
+		public string fontColorHex = "#D1CDC8FF";
+		public string panelSpritePath = "Assets/Resources/Sprites/RoundedCorner.png";
+		public string panelColorHex = "#1A3037B2";
+		public int panelDrawMode = 1;
+		public float labelSizeDeltaX;
+		public float labelSizeDeltaY;
+		public float labelAnchoredPositionX;
+		public float labelAnchoredPositionY;
+		public float labelLocalScale = 1f;
+		public float panelSizeX;
+		public float panelSizeY;
+		public float panelLocalScale = 0.8f;
+		public float rootLocalScale = 1f;
+	}
+
+	[Serializable]
+	public sealed class ChipUsagePointDefinition
+	{
+		public string instanceName;
+		public string tier;
+	}
+
+	public static readonly ChipTierStyleSpec[] ChipTierSpecs =
+	{
+		new ChipTierStyleSpec { tier = ChipTierRarity, fontSize = 5f, lineSpacing = -50f, labelSizeDeltaX = 1.51f, labelSizeDeltaY = 0.74f, labelAnchoredPositionY = 0.02f, panelSizeX = 2f, panelSizeY = 1.5f },
+		new ChipTierStyleSpec { tier = ChipTierMoney, fontSize = 10f, lineSpacing = 0f, labelSizeDeltaX = 2.25f, labelSizeDeltaY = 0.62f, labelAnchoredPositionY = 0f, panelSizeX = 2.3f, panelSizeY = 1.5f },
+		new ChipTierStyleSpec { tier = ChipTierWins, fontSize = 5f, lineSpacing = -50f, labelSizeDeltaX = 0.7f, labelSizeDeltaY = 0.5f, labelAnchoredPositionY = 0.02f, panelSizeX = 0.85f, panelSizeY = 1.5f },
+		new ChipTierStyleSpec { tier = ChipTierWideStat, fontSize = 5f, lineSpacing = 0f, labelSizeDeltaX = 2.05f, labelSizeDeltaY = 0.5f, labelAnchoredPositionY = 0f, panelSizeX = 2.1f, panelSizeY = 1.5f }
+	};
+
+	// Explicit usage-point declarations: tiers are never inferred from numeric proximity.
+	public static readonly ChipUsagePointDefinition[] ChipUsagePoints =
+	{
+		new ChipUsagePointDefinition { instanceName = "ChipRarityCommon", tier = ChipTierRarity },
+		new ChipUsagePointDefinition { instanceName = "ChipRarityUncommon", tier = ChipTierRarity },
+		new ChipUsagePointDefinition { instanceName = "ChipRarityRare", tier = ChipTierRarity },
+		new ChipUsagePointDefinition { instanceName = "ChipMoney", tier = ChipTierMoney },
+		new ChipUsagePointDefinition { instanceName = "ChipWinsV2", tier = ChipTierWins },
+		new ChipUsagePointDefinition { instanceName = "ChipTotal", tier = ChipTierWideStat },
+		new ChipUsagePointDefinition { instanceName = "ChipIncome", tier = ChipTierWideStat }
+	};
+
+	[Serializable]
 	public sealed class StyleRuleDefinition
 	{
 		public string id;
@@ -91,7 +151,9 @@ public static class UIElementStyleRegistry
 	{
 		new StyleRuleDefinition { id = RuleVariantOfBase, hardFail = true, description = "Every candidate prefab must be a prefab variant whose source chain reaches the element base prefab; the base itself must be a non-variant prefab." },
 		new StyleRuleDefinition { id = RulePaletteSlotBinding, hardFail = true, description = "Chip Label PaletteTint.slot must be ChipText (12) and Panel PaletteTint.slot must be ChipBg (11), both enabled." },
-		new StyleRuleDefinition { id = RuleProtectedStyleEqualsBase, hardFail = false, description = "Resolved style of variants must equal the resolved base style: Chip Label TMP fontSize/fontSizeBase/fontAsset/fontColor/lineSpacing and Panel color/sprite/material; WorldButton non-motion PhysButton serialized fields." },
+		new StyleRuleDefinition { id = RuleProtectedStyleEqualsBase, hardFail = false, description = "Resolved non-motion PhysButton serialized fields of WorldButton variants must equal the resolved base style." },
+		new StyleRuleDefinition { id = RuleUsagePointTierDeclared, hardFail = true, description = "Every live HudChip in ShopHudPage.prefab must declare one of the four Chip tiers, and every declaration must resolve to a live chip; legacy V2 chips are excluded." },
+		new StyleRuleDefinition { id = RuleUsagePointTierStyle, hardFail = false, description = "Resolved live Chip usage-point styles must match their declared tier spec: TMP font/fontStyle/size/lineSpacing/characterSpacing/alignment/color, Label sizeDelta/anchoredPosition/scale, Panel sprite/drawMode/size/color/scale and root scale; placement/order and format/content are excluded." },
 		new StyleRuleDefinition { id = RuleFontRegistered, hardFail = true, description = "Every TMP label font asset must be one of the registered RobotoCondensed SDF fonts." },
 		new StyleRuleDefinition { id = RuleNoLiteralPaletteOverride, hardFail = false, description = "PaletteTint-driven fields (Chip Label m_fontColor, Panel m_Color) must not serialize literal overrides; redundant (== base) overrides are baselined cleanup candidates." },
 		new StyleRuleDefinition { id = RuleMotionEqualsShared, hardFail = true, description = "Base and every WorldButton variant PhysButton motion fields must equal the PhysButton.Shared* constants." }
@@ -128,7 +190,7 @@ public static class UIElementStyleRegistry
 				"Assets/Prefabs/ShopHud/ChipIncome.prefab",
 				"Assets/Prefabs/ShopHud/ChipRarityRare.prefab"
 			},
-			rules = new[] { RuleVariantOfBase, RulePaletteSlotBinding, RuleProtectedStyleEqualsBase, RuleFontRegistered, RuleNoLiteralPaletteOverride }
+			rules = new[] { RuleVariantOfBase, RulePaletteSlotBinding, RuleUsagePointTierDeclared, RuleUsagePointTierStyle, RuleFontRegistered, RuleNoLiteralPaletteOverride }
 		},
 		new ElementClassDefinition
 		{
@@ -342,6 +404,10 @@ public static class UIElementStyleRegistry
 				GameObject variantPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(variantPath);
 				EvaluateVariant(definition, basePrefab, variantPrefab, variantPath, report);
 			}
+			if (definition.elementClass == ChipClass)
+			{
+				EvaluateLiveChipUsagePoints(report);
+			}
 		}
 		return report;
 	}
@@ -361,8 +427,7 @@ public static class UIElementStyleRegistry
 		EvaluateRootHardChecks(definition, instance, reportAssetPath, report);
 		if (elementClass == ChipClass)
 		{
-			CompareChipStyleToBase(instance, basePrefab, reportAssetPath, report);
-			EvaluateLiteralPaletteOverrides(instance, basePrefab, reportAssetPath, report);
+			EvaluateChipUsagePointStyle(instance, GetDeclaredChipTier(instance.name), reportAssetPath, report);
 		}
 		else if (elementClass == WorldButtonClass)
 		{
@@ -428,7 +493,6 @@ public static class UIElementStyleRegistry
 		{
 			EvaluatePaletteSlotBindings(variantPath, variantPrefab, report);
 			EvaluateFontRegistered(definition.elementClass, variantPath, variantPrefab, report);
-			CompareChipStyleToBase(variantPrefab, basePrefab, variantPath, report);
 			EvaluateLiteralPaletteOverrides(variantPrefab, basePrefab, variantPath, report);
 		}
 		else if (definition.elementClass == WorldButtonClass)
@@ -542,115 +606,251 @@ public static class UIElementStyleRegistry
 		}
 	}
 
-	private static void CompareChipStyleToBase(GameObject variantRoot, GameObject baseRoot, string variantPath, GuardReport report)
+	public static ChipTierStyleSpec GetChipTierSpec(string tier)
 	{
-		Transform variantLabel = variantRoot.transform.Find("Label");
-		Transform baseLabel = baseRoot.transform.Find("Label");
-		if (variantLabel != null && baseLabel != null)
+		return ChipTierSpecs.FirstOrDefault(s => s.tier == tier);
+	}
+
+	public static string GetDeclaredChipTier(string instanceName)
+	{
+		ChipUsagePointDefinition usage = ChipUsagePoints.FirstOrDefault(u => u.instanceName == instanceName);
+		return usage != null ? usage.tier : null;
+	}
+
+	public static GuardReport EvaluateChipUsagePoint(GameObject instance, string declaredTier, string reportAssetPath)
+	{
+		var report = new GuardReport();
+		if (instance == null) return report;
+		EvaluateChipUsagePointStyle(instance, declaredTier, reportAssetPath, report);
+		return report;
+	}
+
+	private static void EvaluateLiveChipUsagePoints(GuardReport report)
+	{
+		GameObject page = AssetDatabase.LoadAssetAtPath<GameObject>(ChipLivePagePath);
+		if (page == null)
 		{
-			TMP_Text variantTmp = variantLabel.GetComponent<TMP_Text>();
-			TMP_Text baseTmp = baseLabel.GetComponent<TMP_Text>();
-			if (variantTmp != null && baseTmp != null)
+			AddViolation(report, ChipClass, ChipLivePagePath, RuleUsagePointTierDeclared, "$root", "livePage", "<missing>", ChipLivePagePath, true);
+			return;
+		}
+		HudChip[] chips = page.GetComponentsInChildren<HudChip>(true);
+		var seenNames = new HashSet<string>(StringComparer.Ordinal);
+		foreach (HudChip chip in chips)
+		{
+			GameObject chipObject = chip.gameObject;
+			string instanceName = chipObject.name;
+			if (!seenNames.Add(instanceName))
 			{
-				var variantSerialized = new SerializedObject(variantTmp);
-				var baseSerialized = new SerializedObject(baseTmp);
-				CompareFloatProperty(variantSerialized, baseSerialized, "m_fontSize", "Label", variantPath, report);
-				CompareFloatProperty(variantSerialized, baseSerialized, "m_fontSizeBase", "Label", variantPath, report);
-				CompareFloatProperty(variantSerialized, baseSerialized, "m_lineSpacing", "Label", variantPath, report);
-				CompareAssetReferenceProperty(variantSerialized, baseSerialized, "m_fontAsset", "Label", variantPath, report);
-				CompareColorProperty(variantSerialized, baseSerialized, "m_fontColor", "Label", variantPath, report);
+				AddViolation(report, ChipClass, ChipLivePagePath, RuleUsagePointTierDeclared, instanceName, "instanceName", "duplicate", "unique live HudChip instance name", true);
+			}
+			EvaluateChipUsagePointStyle(chipObject, GetDeclaredChipTier(instanceName), ChipLivePagePath, report);
+		}
+		foreach (ChipUsagePointDefinition usage in ChipUsagePoints)
+		{
+			if (!seenNames.Contains(usage.instanceName))
+			{
+				AddViolation(report, ChipClass, ChipLivePagePath, RuleUsagePointTierDeclared, usage.instanceName, "instanceName", "<missing>", "live HudChip instance declared as tier " + usage.tier, true);
 			}
 		}
+	}
 
-		Transform variantPanel = variantRoot.transform.Find("Panel");
-		Transform basePanel = baseRoot.transform.Find("Panel");
-		if (variantPanel != null && basePanel != null)
+	private static void EvaluateChipUsagePointStyle(GameObject instance, string declaredTier, string assetPath, GuardReport report)
+	{
+		if (string.IsNullOrEmpty(declaredTier))
 		{
-			Component variantRenderer = FindRenderer(variantPanel);
-			Component baseRenderer = FindRenderer(basePanel);
-			if (variantRenderer == null || baseRenderer == null)
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierDeclared, "$root", "tier", "<undeclared>", "declared tier (" + string.Join(" | ", ChipTierSpecs.Select(s => s.tier)) + ")", true);
+			return;
+		}
+		ChipTierStyleSpec spec = GetChipTierSpec(declaredTier);
+		if (spec == null)
+		{
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierDeclared, "$root", "tier", declaredTier, "declared tier (" + string.Join(" | ", ChipTierSpecs.Select(s => s.tier)) + ")", true);
+			return;
+		}
+
+		string rootPath = instance.name;
+		Vector3 resolvedRootScale = instance.transform.localScale;
+		CheckChipVector2(report, assetPath, rootPath, "m_LocalScale", new Vector2(resolvedRootScale.x, resolvedRootScale.y), new Vector2(spec.rootLocalScale, spec.rootLocalScale));
+
+		string labelPath = rootPath + "/Label";
+		Transform label = instance.transform.Find("Label");
+		if (label == null)
+		{
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, labelPath, "child", "<missing>", "Label child", false);
+		}
+		else
+		{
+			TMP_Text tmp = label.GetComponent<TMP_Text>();
+			if (tmp == null)
 			{
-				AddViolation(report, ChipClass, variantPath, RuleProtectedStyleEqualsBase, "Panel", "Renderer", variantRenderer == null ? "<missing>" : variantRenderer.GetType().Name, baseRenderer == null ? "<missing>" : baseRenderer.GetType().Name, false);
-				return;
-			}
-			var variantSerialized = new SerializedObject(variantRenderer);
-			var baseSerialized = new SerializedObject(baseRenderer);
-			CompareColorProperty(variantSerialized, baseSerialized, "m_Color", "Panel", variantPath, report);
-			CompareAssetReferenceProperty(variantSerialized, baseSerialized, "m_Sprite", "Panel", variantPath, report);
-			if (variantRenderer is SpriteRenderer)
-			{
-				CompareMaterialArrayProperty(variantSerialized, baseSerialized, "m_Materials", 0, "m_Materials.Array.data[0]", "Panel", variantPath, report);
+				AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, labelPath, "TMP_Text", "<missing>", "TMP_Text component", false);
 			}
 			else
 			{
-				CompareAssetReferenceProperty(variantSerialized, baseSerialized, "m_Material", "Panel", variantPath, report);
+				var serialized = new SerializedObject(tmp);
+				CheckChipAssetReference(report, assetPath, labelPath, serialized, "m_fontAsset", spec.fontAssetPath);
+				CheckChipEnum(report, assetPath, labelPath, serialized, "m_fontStyle", spec.fontStyle, FormatFontStyle(spec.fontStyle), FormatFontStyle);
+				CheckChipFloat(report, assetPath, labelPath, serialized, "m_fontSize", spec.fontSize);
+				CheckChipFloat(report, assetPath, labelPath, serialized, "m_fontSizeBase", spec.fontSize);
+				CheckChipFloat(report, assetPath, labelPath, serialized, "m_lineSpacing", spec.lineSpacing);
+				CheckChipFloat(report, assetPath, labelPath, serialized, "m_characterSpacing", spec.characterSpacing);
+				CheckChipEnum(report, assetPath, labelPath, serialized, "m_HorizontalAlignment", spec.horizontalAlignment, FormatHorizontalAlignment(spec.horizontalAlignment), FormatHorizontalAlignment);
+				CheckChipEnum(report, assetPath, labelPath, serialized, "m_VerticalAlignment", spec.verticalAlignment, FormatVerticalAlignment(spec.verticalAlignment), FormatVerticalAlignment);
+				CheckChipColor(report, assetPath, labelPath, serialized, "m_fontColor", spec.fontColorHex);
+			}
+
+			RectTransform labelRect = label as RectTransform;
+			if (labelRect == null)
+			{
+				AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, labelPath, "RectTransform", "<missing>", "RectTransform component", false);
+			}
+			else
+			{
+				CheckChipVector2(report, assetPath, labelPath, "m_SizeDelta", labelRect.sizeDelta, new Vector2(spec.labelSizeDeltaX, spec.labelSizeDeltaY));
+				CheckChipFloatValue(report, assetPath, labelPath, "m_AnchoredPosition.x", labelRect.anchoredPosition.x, spec.labelAnchoredPositionX);
+				CheckChipFloatValue(report, assetPath, labelPath, "m_AnchoredPosition.y", labelRect.anchoredPosition.y, spec.labelAnchoredPositionY);
+				CheckChipVector2(report, assetPath, labelPath, "m_LocalScale", new Vector2(labelRect.localScale.x, labelRect.localScale.y), new Vector2(spec.labelLocalScale, spec.labelLocalScale));
 			}
 		}
-	}
 
-	private static Component FindRenderer(Transform child)
-	{
-		SpriteRenderer spriteRenderer = child.GetComponent<SpriteRenderer>();
-		if (spriteRenderer != null) return spriteRenderer;
-		return child.GetComponent<Image>();
-	}
-
-	private static void CompareFloatProperty(SerializedObject variant, SerializedObject baseObject, string propertyPath, string targetPath, string assetPath, GuardReport report)
-	{
-		SerializedProperty variantProperty = variant.FindProperty(propertyPath);
-		SerializedProperty baseProperty = baseObject.FindProperty(propertyPath);
-		if (variantProperty == null || baseProperty == null)
+		string panelPath = rootPath + "/Panel";
+		Transform panel = instance.transform.Find("Panel");
+		if (panel == null)
 		{
-			AddViolation(report, ChipClass, assetPath, RuleProtectedStyleEqualsBase, targetPath, propertyPath, variantProperty == null ? "<missing>" : FormatFloat(variantProperty.floatValue), baseProperty == null ? "<missing>" : FormatFloat(baseProperty.floatValue), false);
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, panelPath, "child", "<missing>", "Panel child", false);
+		}
+		else
+		{
+			SpriteRenderer renderer = panel.GetComponent<SpriteRenderer>();
+			if (renderer == null)
+			{
+				AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, panelPath, "SpriteRenderer", "<missing>", "SpriteRenderer component", false);
+			}
+			else
+			{
+				var serialized = new SerializedObject(renderer);
+				CheckChipAssetReference(report, assetPath, panelPath, serialized, "m_Sprite", spec.panelSpritePath);
+				CheckChipEnum(report, assetPath, panelPath, serialized, "m_DrawMode", spec.panelDrawMode, FormatDrawMode(spec.panelDrawMode), FormatDrawMode);
+				SerializedProperty sizeProperty = serialized.FindProperty("m_Size");
+				if (sizeProperty == null)
+				{
+					AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, panelPath, "m_Size", "<missing>", FormatVector2(new Vector2(spec.panelSizeX, spec.panelSizeY)), false);
+				}
+				else
+				{
+					CheckChipVector2Value(report, assetPath, panelPath, "m_Size", sizeProperty.vector2Value, new Vector2(spec.panelSizeX, spec.panelSizeY));
+				}
+				CheckChipColor(report, assetPath, panelPath, serialized, "m_Color", spec.panelColorHex);
+			}
+			CheckChipVector2(report, assetPath, panelPath, "m_LocalScale", new Vector2(panel.localScale.x, panel.localScale.y), new Vector2(spec.panelLocalScale, spec.panelLocalScale));
+		}
+	}
+
+	private static void CheckChipAssetReference(GuardReport report, string assetPath, string targetPath, SerializedObject serialized, string propertyPath, string expectedPath)
+	{
+		SerializedProperty property = serialized.FindProperty(propertyPath);
+		string observed = property == null ? "<missing>" : FormatAssetReference(property.objectReferenceValue);
+		if (property == null || !string.Equals(observed, expectedPath, StringComparison.Ordinal))
+		{
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, observed, expectedPath, false);
+		}
+	}
+
+	private static void CheckChipEnum(GuardReport report, string assetPath, string targetPath, SerializedObject serialized, string propertyPath, int expected, string expectedLabel, Func<int, string> formatter)
+	{
+		SerializedProperty property = serialized.FindProperty(propertyPath);
+		if (property == null)
+		{
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, "<missing>", expectedLabel, false);
 			return;
 		}
-		if (Mathf.Abs(variantProperty.floatValue - baseProperty.floatValue) > FloatTolerance)
+		if (property.intValue != expected)
 		{
-			AddViolation(report, ChipClass, assetPath, RuleProtectedStyleEqualsBase, targetPath, propertyPath, FormatFloat(variantProperty.floatValue), FormatFloat(baseProperty.floatValue), false);
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, formatter(property.intValue), expectedLabel, false);
 		}
 	}
 
-	private static void CompareColorProperty(SerializedObject variant, SerializedObject baseObject, string propertyPath, string targetPath, string assetPath, GuardReport report)
+	private static void CheckChipFloat(GuardReport report, string assetPath, string targetPath, SerializedObject serialized, string propertyPath, float expected)
 	{
-		SerializedProperty variantProperty = variant.FindProperty(propertyPath);
-		SerializedProperty baseProperty = baseObject.FindProperty(propertyPath);
-		if (variantProperty == null || baseProperty == null)
+		SerializedProperty property = serialized.FindProperty(propertyPath);
+		if (property == null)
 		{
-			AddViolation(report, ChipClass, assetPath, RuleProtectedStyleEqualsBase, targetPath, propertyPath, variantProperty == null ? "<missing>" : FormatColor(variantProperty.colorValue), baseProperty == null ? "<missing>" : FormatColor(baseProperty.colorValue), false);
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, "<missing>", FormatFloat(expected), false);
 			return;
 		}
-		if (!ColorsEqual(variantProperty.colorValue, baseProperty.colorValue))
+		CheckChipFloatValue(report, assetPath, targetPath, propertyPath, property.floatValue, expected);
+	}
+
+	private static void CheckChipFloatValue(GuardReport report, string assetPath, string targetPath, string propertyPath, float observed, float expected)
+	{
+		if (Mathf.Abs(observed - expected) > FloatTolerance)
 		{
-			AddViolation(report, ChipClass, assetPath, RuleProtectedStyleEqualsBase, targetPath, propertyPath, FormatColor(variantProperty.colorValue), FormatColor(baseProperty.colorValue), false);
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, FormatFloat(observed), FormatFloat(expected), false);
 		}
 	}
 
-	private static void CompareAssetReferenceProperty(SerializedObject variant, SerializedObject baseObject, string propertyPath, string targetPath, string assetPath, GuardReport report)
+	private static void CheckChipVector2(GuardReport report, string assetPath, string targetPath, string propertyPath, Vector2 observed, Vector2 expected)
 	{
-		SerializedProperty variantProperty = variant.FindProperty(propertyPath);
-		SerializedProperty baseProperty = baseObject.FindProperty(propertyPath);
-		string observed = FormatAssetReference(variantProperty != null ? variantProperty.objectReferenceValue : null);
-		string expected = FormatAssetReference(baseProperty != null ? baseProperty.objectReferenceValue : null);
-		if (variantProperty == null || baseProperty == null || !string.Equals(observed, expected, StringComparison.Ordinal))
+		CheckChipVector2Value(report, assetPath, targetPath, propertyPath, observed, expected);
+	}
+
+	private static void CheckChipVector2Value(GuardReport report, string assetPath, string targetPath, string propertyPath, Vector2 observed, Vector2 expected)
+	{
+		if (Mathf.Abs(observed.x - expected.x) > FloatTolerance || Mathf.Abs(observed.y - expected.y) > FloatTolerance)
 		{
-			AddViolation(report, ChipClass, assetPath, RuleProtectedStyleEqualsBase, targetPath, propertyPath, variantProperty == null ? "<missing>" : observed, baseProperty == null ? "<missing>" : expected, false);
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, FormatVector2(observed), FormatVector2(expected), false);
 		}
 	}
 
-	private static void CompareMaterialArrayProperty(SerializedObject variant, SerializedObject baseObject, string arrayPropertyPath, int index, string propertyPath, string targetPath, string assetPath, GuardReport report)
+	private static void CheckChipColor(GuardReport report, string assetPath, string targetPath, SerializedObject serialized, string propertyPath, string expectedHex)
 	{
-		SerializedProperty variantArray = variant.FindProperty(arrayPropertyPath);
-		SerializedProperty baseArray = baseObject.FindProperty(arrayPropertyPath);
-		UnityEngine.Object variantMaterial = null;
-		UnityEngine.Object baseMaterial = null;
-		if (variantArray != null && variantArray.isArray && variantArray.arraySize > index) variantMaterial = variantArray.GetArrayElementAtIndex(index).objectReferenceValue;
-		if (baseArray != null && baseArray.isArray && baseArray.arraySize > index) baseMaterial = baseArray.GetArrayElementAtIndex(index).objectReferenceValue;
-		string observed = FormatAssetReference(variantMaterial);
-		string expected = FormatAssetReference(baseMaterial);
-		if (variantArray == null || baseArray == null || !string.Equals(observed, expected, StringComparison.Ordinal))
+		Color expected;
+		if (!ColorUtility.TryParseHtmlString(expectedHex, out expected))
 		{
-			AddViolation(report, ChipClass, assetPath, RuleProtectedStyleEqualsBase, targetPath, propertyPath, variantArray == null ? "<missing>" : observed, baseArray == null ? "<missing>" : expected, false);
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, "<invalid expected color>", expectedHex, false);
+			return;
 		}
+		SerializedProperty property = serialized.FindProperty(propertyPath);
+		if (property == null)
+		{
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, "<missing>", expectedHex.ToUpperInvariant(), false);
+			return;
+		}
+		Color observed = property.colorValue;
+		if (!ColorsEqual(observed, expected))
+		{
+			AddViolation(report, ChipClass, assetPath, RuleUsagePointTierStyle, targetPath, propertyPath, FormatColorHex(observed), expectedHex.ToUpperInvariant(), false);
+		}
+	}
+
+	private static string FormatColorHex(Color color)
+	{
+		return "#" + ColorUtility.ToHtmlStringRGBA(color);
+	}
+
+	private static string FormatVector2(Vector2 value)
+	{
+		return "(" + FormatFloat(value.x) + ", " + FormatFloat(value.y) + ")";
+	}
+
+	private static string FormatFontStyle(int value)
+	{
+		return value + " (" + (FontStyles)value + ")";
+	}
+
+	private static string FormatHorizontalAlignment(int value)
+	{
+		return value + " (" + (HorizontalAlignmentOptions)value + ")";
+	}
+
+	private static string FormatVerticalAlignment(int value)
+	{
+		return value + " (" + (VerticalAlignmentOptions)value + ")";
+	}
+
+	private static string FormatDrawMode(int value)
+	{
+		return value + " (" + (SpriteDrawMode)value + ")";
 	}
 
 	private static string FormatAssetReference(UnityEngine.Object asset)
@@ -658,6 +858,13 @@ public static class UIElementStyleRegistry
 		if (asset == null) return "<null>";
 		string path = AssetDatabase.GetAssetPath(asset);
 		return string.IsNullOrEmpty(path) ? asset.name : path;
+	}
+
+	private static Component FindRenderer(Transform child)
+	{
+		SpriteRenderer spriteRenderer = child.GetComponent<SpriteRenderer>();
+		if (spriteRenderer != null) return spriteRenderer;
+		return child.GetComponent<Image>();
 	}
 
 	private static void EvaluateLiteralPaletteOverrides(GameObject variantRoot, GameObject baseRoot, string variantPath, GuardReport report)
@@ -933,12 +1140,12 @@ public static class UIElementStyleRegistry
 	{
 		if (targetPath == "Label")
 		{
-			if (propertyPath == "m_fontSize" || propertyPath == "m_fontSizeBase" || propertyPath == "m_fontAsset" || propertyPath == "m_lineSpacing") return true;
+			if (propertyPath == "m_fontSize" || propertyPath == "m_fontSizeBase" || propertyPath == "m_fontAsset" || propertyPath == "m_lineSpacing" || propertyPath == "m_characterSpacing" || propertyPath == "m_fontStyle" || propertyPath == "m_HorizontalAlignment" || propertyPath == "m_VerticalAlignment") return true;
 			if (propertyPath.StartsWith("m_fontColor", StringComparison.Ordinal)) return true;
 		}
 		if (targetPath == "Panel")
 		{
-			if (propertyPath.StartsWith("m_Color", StringComparison.Ordinal) || propertyPath == "m_Sprite") return true;
+			if (propertyPath.StartsWith("m_Color", StringComparison.Ordinal) || propertyPath == "m_Sprite" || propertyPath == "m_DrawMode" || propertyPath == "m_Size") return true;
 			if (propertyPath == "m_Materials.Array.data[0]") return true;
 		}
 		if (target != null && target.GetType().Name == "PaletteTint" && propertyPath == "slot") return true;

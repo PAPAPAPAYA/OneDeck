@@ -1,17 +1,14 @@
 # Plan: UI Element Style Guard Pilot (Chip + WorldButton)
 
 > Status: implemented
-> Evidence: 2026-12-30 — targeted EditMode run: UIElementStyleGuardTests (10 tests) + ButtonMotionAndScrollbarTests + ShopHudChipTests = 24/24 passed, 0 failed, 0 skipped; fresh compile clean (isCompiling=false, DLL newer than sources); Tools/UI/UI Style Drift Report prints 14 discovered variants (9 Chip, 5 WorldButton), 31 baselined violations (0 hard-fail), 13 zero-risk cleanup candidates, 43 unclassified warnings.
-> Note: Zero visual value changes. No prefab, scene, runtime script, or existing test was modified.
-
->
-> Note: Zero visual value changes. No prefab, scene, runtime script, or existing test was modified.
+> Evidence: 2026-12-30 — Chip guard migrated to resolved live usage-point style → named tier → declared usage point; targeted EditMode run UIElementStyleGuardTests (17 tests: 17 passed, 0 failed, 0 skipped, 0.454 s); fresh compile clean (isCompiling=false, Assembly-CSharp-Editor.dll newer than sources); UI Style Drift Report: 14 discovered variants (9 Chip, 5 WorldButton), 12 baselined violations (0 hard-fail: 3 Chip tier migration debts, 8 retained Chip palette literal entries, 1 WorldButton entry), 13 cleanup candidates, 43 unclassified warnings; PlanIndex rebuilt and --check passed.
+> Note: Zero visual value changes. No prefab, scene, runtime script, or visual/style numeric value was modified.
 
 Date: 2026-12-30 Owner: lead
 
 ## 1. Goal
 
-Prevent recurrence of value/style drift for one UI element class spread across multiple prefabs. The pilot covers two element classes, `Chip` (`Tpl_Chip`) and `WorldButton` (`Tpl_WorldButton`), with a data-driven element-class manifest, an EditMode guard test, and a checked-in drift baseline (ratchet): new drift fails, existing drift is visible and can only shrink.
+Prevent recurrence of value/style drift for one UI element class spread across multiple prefabs. The pilot covers two element classes: `Chip` and `WorldButton` (`Tpl_WorldButton`). Chip is guarded through its **live usage points in `ShopHudPage.prefab`**: resolve the instance's effective style after page overrides, map the instance to an explicitly declared named tier, and compare each field with that tier's spec. Four live tiers are declared: `Rarity` (ChipRarityCommon/Uncommon/Rare), `Money` (ChipMoney), `Wins` (ChipWinsV2), and `WideStat` (ChipTotal/ChipIncome). Chip variant body defaults are no longer compared with `Tpl_Chip`; the old Chip `ProtectedStyleEqualsBase` rule and its baseline entries are superseded. WorldButton keeps its existing base-comparison rules. The pilot retains a data-driven manifest, an EditMode guard test, and a checked-in drift baseline (ratchet): new drift fails, existing drift is visible and can only shrink.
 
 ## 2. Scope
 
@@ -39,17 +36,46 @@ Manifest entries live in `UIElementStyleRegistry.Manifest`. Each definition carr
 |---------|---------------|-----------|---------|
 | `VariantOfBase` | Chip, WorldButton | Yes | Every discovered variant must be a prefab variant of the class base; the base itself must be a plain prefab (`PrefabAssetType.NotAPrefab`/`Model`/`Prefab` rules, base must not be `Variant`). Chip discovery is `Assets/Prefabs/ShopHud/Chip*.prefab` (9 variants). WorldButton discovery scans `Assets/Prefabs/ShopHud` and `Assets/Prefabs` for variants of `Tpl_WorldButton` (5 variants). Discovery count must be non-zero and must equal the manifest's known-variant list (keeps the test from going green on an empty set or silently missing a new variant). |
 | `PaletteSlotBinding` | Chip | Yes | `Label` has `PaletteTint.slot == ChipText (12)` and `Panel` has `PaletteTint.slot == ChipBg (11)`; both components exist and are enabled. |
-| `ProtectedStyleEqualsBase` | Chip | Baselined | Resolved (variant-inherited) `Label` TMP `fontSize`, `fontSizeBase`, `fontAsset`, `fontColor`, `lineSpacing`, and `Panel` renderer `color`, `sprite`, `material` must equal the base prefab's resolved values. Width/height/text/position/rotation/anchor/pivot are layout/content and excluded. |
+| `UsagePointTierDeclared` | Chip | Yes | Every live `HudChip` instance in `ShopHudPage.prefab` must have an explicit declaration in `UIElementStyleRegistry.ChipUsagePoints` and a declared tier spec. Missing or duplicate declarations fail; instances are never auto-clustered by numeric similarity. |
+| `UsagePointTierStyle` | Chip | Baselined | Resolved live style fields (see §3.1) must match the instance's declared `ChipTierSpec`. Only the three known migration debts may be baselined; legal tier differences and variant body defaults are never violations. |
 | `ProtectedStyleEqualsBase` | WorldButton | Baselined | Every serialized `PhysButton` field other than the five shared motion fields must equal the base's resolved value. Currently the only offender is `PriceButton` `authoredFaceSize` (True vs False). |
 | `MotionEqualsShared` | WorldButton | Yes | Base and all variants must have `PhysButton` resolved `restShadow`, `hoverLift`, `hoverDuration`, `pressDuration`, `hoverOvershoot` equal to `PhysButton.Shared*` constants (tolerance 1e-5), referenced directly from code rather than copied literals. Redundant overrides whose value equals base are only cleanup candidates, not failures. |
-| `FontRegistered` | Chip, WorldButton | Yes | Every resolved `TMP_Text` `fontAsset` in the prefab hierarchy must be one of the registered fonts: `RobotoCondensed-Regular SDF` and `RobotoCondensed-Bold SDF`. Bold is registered, so using Bold where the base uses Regular is a baselined style violation (`ProtectedStyleEqualsBase`), not a hard fail. |
+| `FontRegistered` | Chip, WorldButton | Yes | Every resolved `TMP_Text` `fontAsset` in the prefab hierarchy must be one of the registered fonts: `RobotoCondensed-Regular SDF` and `RobotoCondensed-Bold SDF`. Bold is registered; for Chip, using the Bold family is legal and is validated against the declared tier spec, not against the base prefab. |
 | `NoLiteralPaletteOverride` | Chip | Baselined | Variant must not serialize a literal override for PaletteTint-driven fields (`Label.m_fontColor`, `Panel.m_Color`). Redundant overrides equal to the base value are still violations and are additionally reported with a `redundant ==base` marker as zero-risk cleanup candidates. Plain scene instances have no modification list; the evaluator then infers the violation from a resolved-color divergence against base. |
 
 Whitelist and warnings: layout (position/size/anchor/pivot/scale/rotation), content (name/text/binding key/format), `m_IsActive`/`m_Enabled`, and rule-managed fields are whitelisted and never reported. Any other unclassified serialized override (for example a variant palette slot change, WorldButton face color override, or removed component outside the guarded classes) is reported only as a warning in the menu report and does not fail the tests.
 
+### 3.1 Chip resolved-style → named tier → usage-point model
+
+The guard reads every live `HudChip` in `ShopHudPage.prefab` and evaluates the instance's **resolved (page-override effective) style**, never the `Chip*.prefab` body defaults in isolation. The instance name is mapped through the explicit `ChipUsagePoints` table to one of four declared tiers; tier assignment is declarative, not inferred from values (Money remains its own tier even when some values resemble another tier). Each declared tier has a `ChipTierStyleSpec` in `UIElementStyleRegistry.ChipTierSpecs`.
+
+Common resolved style across all seven live instances: TMP font `RobotoCondensed-Bold SDF`, fontStyle Normal, characterSpacing 0, horizontal alignment Center, vertical alignment Middle, font color `#D1CDC8FF`, Label localScale (1, 1), Label anchoredPosition.x 0, Panel sprite 9-sliced `RoundedCorner.png`, Panel color `#1A3037B2`, Panel localScale (0.8, 0.8), root localScale (1, 1, 1).
+
+| Tier | Live instance | Content format (not a style field) | fontSize / lineSpacing | Label rectSize / anchoredPosition.y | Panel size |
+|------|---------------|------------------------------------|------------------------|------------------------------------|------------|
+| Rarity | ChipRarityCommon | `✦\n{0}%` | 5 / -50 | 1.51×0.74 / 0.02 | 2.0×1.5 |
+| Rarity | ChipRarityUncommon | `✦✦ \n{0}%` | 5 / -50 | 1.52×0.70 / 0.02 | 2.0×1.5 |
+| Rarity | ChipRarityRare | `✦✦✦ \n{0}%` | 5 / -50 | 1.49×0.75 / 0.02 | 2.0×1.5 |
+| Money | ChipMoney | `${0}` | 10 / 0 | 2.25×0.62 / 0 | 2.3×1.5 |
+| Wins | ChipWinsV2 | `🜲\n{0}` | 5 / -50 | 0.70×0.50 / 0.02 | 0.85×1.5 |
+| WideStat | ChipTotal | `TOTAL\n{0}/{1}` | 5 / 0 | 2.05×0.50 / 0.02 | 2.1×1.5 |
+| WideStat | ChipIncome | `+ ${0}/\nROUND` | 5 / 0 | 2.05×0.50 / 0 | 2.1×1.5 |
+
+Guarded fields cover at least: resolved TMP font asset/family, fontStyle, fontSize/fontSizeBase, lineSpacing, characterSpacing, horizontal/vertical alignment, font color; Label RectTransform sizeDelta, anchoredPosition.x/y, localScale; Panel SpriteRenderer sprite, drawMode (9-sliced), size, color, and Panel localScale; root localScale. Format strings and content text are content templates, not style and are excluded. Overall page placement, hierarchy, sibling order, and layout anchors/pivots are layout exemptions.
+
+Excluded from live tier coverage: legacy `ChipHearts` and `ChipWins` (referenced only by old `ShopHudPageV2.prefab`, not present in live `ShopHudPage.prefab`). `Tpl_Chip` and variant bodies remain subject to discovery/registration/palette checks, but Chip is never compared for equality against `Tpl_Chip` or variant body defaults; a body default differing from the live page override is not a violation.
+
+Migration debts (the only Chip tier baseline entries, all keyed to `ShopHudPage.prefab`):
+
+- Rarity canonical Label rectSize is `ChipRarityCommon` `1.51×0.74`. `ChipRarityUncommon` `1.52×0.70` and `ChipRarityRare` `1.49×0.75` are baselined as two entries.
+- WideStat canonical Label anchoredPosition.y is `ChipIncome` `0`. `ChipTotal` `0.02` is baselined as one entry.
+
+Old Chip base rule cleanup: the previous `ProtectedStyleEqualsBase` application to Chip variant bodies and all 22 baseline entries it produced are removed. Chip's `NoLiteralPaletteOverride` rule (with its 8 retained baseline entries) and `PaletteSlotBinding`/`FontRegistered` hard rules remain. WorldButton's `ProtectedStyleEqualsBase` rule and its PriceButton baseline entry are unchanged.
+
 ## 4. Implementation notes
 
-- Prefab variant overrides are read from `PrefabUtility.GetPropertyModifications(variantAsset)`; this works on prefab assets (verified against all 14 variants and the handoff's 22-mod ChipHearts example). For plain scene instances the API returns null, so the evaluator falls back to resolved divergence (used by the negative injection test).
+- Chip tier evaluation reads live `HudChip` instances from `ShopHudPage.prefab` and compares resolved serialized values (TMP, RectTransform, SpriteRenderer) against the explicit declared tier spec. `EvaluateInstance` can evaluate an individual live vs injected instance for negative tests; `EvaluateRepository` evaluates all live usage points once.
+- Prefab variant overrides for retained rules are read from `PrefabUtility.GetPropertyModifications(variantAsset)`; for plain scene instances the API returns null, so the evaluator falls back to resolved divergence (used by the negative injection test).
 - Hard-fail rules are rejected if they appear in the baseline document; the baseline test fails on any hard-fail violation in the repository.
 - `Tools/UI/UI Style Drift Report` calls `EvaluateRepository()`, `LoadBaseline()` and `BuildReportText(...)`, then `Debug.Log`s the grouped report: discovered variants per class, violations grouped by class/asset, cleanup candidates, unclassified warnings, and baseline status/parse errors. It does not write any file or asset.
 
@@ -63,7 +89,7 @@ Whitelist and warnings: layout (position/size/anchor/pivot/scale/rotation), cont
 
 Test assertions (`UIElementStyleGuardTests`):
 
-1. No hard-fail violations exist in the repository.
+1. No hard-fail violations exist in the repository (including unclassified/undeclared live Chip usage points).
 2. No baseline entry uses a hard-fail rule.
 3. Current violation set is a subset of the baseline; a new key fails with asset path, target/property, observed and expected, plus a paste-ready baseline JSON snippet.
 4. For every current violation, `observed` equals the baselined observed value; changing a value to a different bad value counts as a new violation and fails the same way.
@@ -74,39 +100,32 @@ Workflow: new drift fails, copy the printed JSON snippet into the baseline only 
 
 ## 6. How to extend or clear
 
-- New `Chip` variant: create `Assets/Prefabs/ShopHud/Chip<Name>.prefab` as a variant of `Tpl_Chip`; append it to the `Chip` definition's known-variant list (discovery count assertion otherwise fails); satisfy the rules or record accepted debt in the baseline.
+- New live `Chip` usage point: add the instance name to `UIElementStyleRegistry.ChipUsagePoints` with an explicit tier, or add a new declared tier spec; undeclared instances are hard fails. New `Chip` variant prefab: create `Assets/Prefabs/ShopHud/Chip<Name>.prefab` as a variant of `Tpl_Chip`; append it to the `Chip` definition's known-variant list (discovery count assertion otherwise fails); retain palette/font/registration rules. Live style is validated only at declared usage points.
 - New `WorldButton` variant: create a variant of `Tpl_WorldButton` under `Assets/Prefabs/ShopHud` or `Assets/Prefabs`; append it to the WorldButton known-variant list; check `MotionEqualsShared` and font registration.
 - New element class: add an `ElementClassDefinition` (base prefab, discovery folder/prefix, known variants, rules), extend the evaluator rule switch if a new rule is needed, add the new rule id to the fixed rule table, add tests, and extend the baseline schema usage. Keep all of this Editor-only under `Assets/Scripts/Editor/`.
 - Add a registered font: append its asset path/guid to `RegisteredFonts` and update this plan.
-- Clean up existing debt: fix the prefab value to match base or delete the literal override; run the test to get stale baseline keys; remove those entries; re-run green. Cleanup candidates are listed by the menu report.
+- Clean up existing debt: bring the live instance to its tier spec (or update the tier spec intentionally), or delete a retained literal override; run the test to get stale baseline keys; remove those entries; re-run green. Cleanup candidates are listed by the menu report.
 
-## 7. Residual debt (31 baselined entries)
+## 7. Residual debt (12 baselined entries)
 
-Chip (30 entries across 9 variants):
+Chip (3 tier migration-debt entries on live `ShopHudPage.prefab`):
 
-| Asset | Rule / property | Observed | Expected | Note |
-|-------|-----------------|----------|----------|------|
-| ChipHearts | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 3.76 | 1.9 | font size drift |
-| ChipHearts | NoLiteralPaletteOverride `Label.m_fontColor` | base color (0.8196, 0.8039, 0.7843, 1.0) | no literal override | redundant ==base cleanup candidate |
-| ChipHearts | NoLiteralPaletteOverride `Panel.m_Color` | base color (0.10196, 0.18824, 0.21569, 0.69804) | no literal override | redundant ==base cleanup candidate |
-| ChipIncome | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 3.19 | 1.9 | font size drift |
-| ChipMoney | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 2.8 | 1.9 | font size drift |
-| ChipMoney | NoLiteralPaletteOverride `Label.m_fontColor` | base color | no literal override | redundant ==base cleanup candidate |
-| ChipRarityCommon | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 3.85 | 1.9 | rarity tier micro-diff |
-| ChipRarityCommon | NoLiteralPaletteOverride `Label.m_fontColor` | base color | no literal override | redundant ==base cleanup candidate |
-| ChipRarityCommon | NoLiteralPaletteOverride `Panel.m_Color` | base color | no literal override | redundant ==base cleanup candidate |
-| ChipRarityUncommon | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 3.86 | 1.9 | rarity tier micro-diff (+0.01 vs Common) |
-| ChipRarityUncommon | NoLiteralPaletteOverride `Panel.m_Color` | base color | no literal override | redundant ==base cleanup candidate |
-| ChipRarityRare | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 3.82 | 1.9 | rarity tier micro-diff (-0.04 vs Common) |
-| ChipRarityRare | NoLiteralPaletteOverride `Panel.m_Color` | base color | no literal override | redundant ==base cleanup candidate |
-| ChipTotal | ProtectedStyleEqualsBase `Label.m_fontAsset` | Bold SDF | Regular SDF | font family drift |
-| ChipTotal | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 5 | 1.9 | font size drift |
-| ChipTotal | ProtectedStyleEqualsBase `Label.m_lineSpacing` | -50 | 0 | line spacing drift |
-| ChipWins | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 3.64 | 1.9 | font size drift |
-| ChipWins | NoLiteralPaletteOverride `Panel.m_Color` | base color | no literal override | redundant ==base cleanup candidate |
-| ChipWinsV2 | ProtectedStyleEqualsBase `Label.m_fontAsset` | Bold SDF | Regular SDF | font family drift |
-| ChipWinsV2 | ProtectedStyleEqualsBase `Label.m_fontSize` / `m_fontSizeBase` | 5 | 1.9 | font size drift |
-| ChipWinsV2 | ProtectedStyleEqualsBase `Label.m_lineSpacing` | -50 | 0 | line spacing drift |
+| Asset / target | Rule / property | Observed | Expected | Note |
+|----------------|-----------------|----------|----------|------|
+| ShopHudPage.prefab `ChipRarityUncommon/Label` | UsagePointTierStyle `m_SizeDelta` | (1.52, 0.7) | (1.51, 0.74) | Rarity canonical is ChipRarityCommon |
+| ShopHudPage.prefab `ChipRarityRare/Label` | UsagePointTierStyle `m_SizeDelta` | (1.49, 0.75) | (1.51, 0.74) | Rarity canonical is ChipRarityCommon |
+| ShopHudPage.prefab `ChipTotal/Label` | UsagePointTierStyle `m_AnchoredPosition.y` | 0.02 | 0 | WideStat canonical is ChipIncome |
+
+Chip palette literal cleanup debt (8 retained `NoLiteralPaletteOverride` entries, not tier/base-style comparisons):
+
+| Asset | Property | Note |
+|-------|----------|------|
+| ChipHearts | `Label.m_fontColor`, `Panel.m_Color` | redundant ==base cleanup candidate |
+| ChipMoney | `Label.m_fontColor` | redundant ==base cleanup candidate |
+| ChipRarityCommon | `Label.m_fontColor`, `Panel.m_Color` | redundant ==base cleanup candidate |
+| ChipRarityRare | `Panel.m_Color` | redundant ==base cleanup candidate |
+| ChipRarityUncommon | `Panel.m_Color` | redundant ==base cleanup candidate |
+| ChipWins | `Panel.m_Color` | redundant ==base cleanup candidate |
 
 WorldButton (1 entry across 5 variants):
 
@@ -123,7 +142,8 @@ The 43 unclassified warnings cover whitelisted-adjacent overrides reported for v
 
 ## 8. Verification
 
-- EditMode tests: `UIElementStyleGuardTests` (10 tests: repository is green against baseline; no hard-fail repository violations; baseline contains no hard-fail entries; stale/hard-fail baseline validation; injected fontSize drift reported; injected Panel color literal override reported; injected PaletteTint slot hard fail; injected PhysButton restShadow hard fail; variant discovery non-empty and equals manifest; report groups drift/cleanup/warnings) plus regression `ButtonMotionAndScrollbarTests` and `ShopHudChipTests` — 24/24 passed.
-- Fresh compile: `refresh_unity` (compile request), `isCompiling=false`, zero compile errors, `Assembly-CSharp-Editor.dll` mtime newer than both new sources.
-- Menu: `Tools/UI/UI Style Drift Report` emits a 12,257-char grouped report (14 variants, 31 baselined violations, 13 cleanup candidates, 43 warnings) and writes nothing.
-- No prefab/scene/runtime script/other test changed.
+- Fresh compile: `refresh_unity` (compile request), `isCompiling=false`, zero compile errors, `Assembly-CSharp-Editor.dll` mtime newer than modified Editor sources.
+- Targeted EditMode run (filter `UIElementStyleGuardTests`): 17/17 passed, 0 failed, 0 skipped, 0.454 s. Coverage: repository baseline green; no hard-fail violations; baseline has no hard-fail entries; baseline has exactly 3 live Chip tier debts and no Chip base-rule entries; live page resolves 7 instances across 4 declared tiers with resolved font/size/spacing/alignment/rect/panel values; all live chips pass with only accepted debts; legal cross-tier differences pass; same-tier drift in fontSize/characterSpacing/alignment/localScale/Panel size/color fails; undeclared live chip hard fails; wrong declared tier fails; variant body defaults differing from live page do not trigger style violations; legacy V2 ChipHearts/ChipWins excluded; stale tier baseline and hard-fail baseline entries rejected; injected PaletteTint slot hard fail; injected PhysButton restShadow hard fail; report groups drift/cleanup/warnings.
+- Menu: `Tools/UI/UI Style Drift Report` emits a grouped report (14 discovered variants, 12 baselined violations, 0 hard-fail, 13 cleanup candidates, 43 unclassified warnings) and writes nothing.
+- PlanIndex: `python tools/scripts/build_plan_index.py` run, `--check` passed; only generated PlanIndex changes for this plan were committed.
+- No prefab/scene/runtime script/art/visual numeric value changed; no Play Mode tests were run.
