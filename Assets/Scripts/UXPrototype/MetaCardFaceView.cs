@@ -31,6 +31,12 @@ public sealed class MetaCardFaceView : MonoBehaviour
 		return new Vector2(size.x, size.y);
 	}
 
+	/// <summary>Sprite-local face size in renderer units (sr.size), excluding transform scale.</summary>
+	public Vector2 MeasureFaceLocalSize()
+	{
+		return faceRenderer != null ? faceRenderer.size : Vector2.zero;
+	}
+
 	public bool Apply(string displayName, string caption, string effectText, Sprite artSprite)
 	{
 		if (artSprite == null || faceRenderer == null || artRenderer == null

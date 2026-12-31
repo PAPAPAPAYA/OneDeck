@@ -1820,8 +1820,20 @@ public partial class ShopSettleMode : MonoBehaviour
 		}
 		face.SetActive(false);
 		_tiles.Add(root);
+		// VISUAL-FIX(2026-12-31): settle meta/unlock tile backs had 2.5x larger corner radius than normal cards.
+		//   Cause:    Back sliced size was set to world-space face bounds while Back localScale stayed 1 under
+		//             the wrapper root, instead of face sprite-local size scaled by the root-to-face factor.
+		//   Affects:  ShopSettleMode.SpawnMetaTile (SettleTile_* upgrade and SettleUnlock_* fixed-unlock backs)
+		//   Regress:  RC-20261231-settle-meta-tile-back-corner-radius: open a mixed pack with normal cards,
+		//             meta upgrade cards and fixed unlocks; face-down corner radii match normal card backs,
+		//             outer frame size and click area are unchanged, flips work, Next Pack and Start New Run
+		//             advance without leftovers or errors.
+		//   Related:  MetaCardParent.prefab, PhysicalCardParent.prefab, ShopWorldWidgets.CreateSliced
+		Vector2 localSize = view.MeasureFaceLocalSize();
+		if (localSize.x <= 0f || localSize.y <= 0f) localSize = size;
 		var back = ShopWorldWidgets.CreateSliced(root.transform, "Back", backSprite,
-			GameColorPalette.OwnerCardColor, new Vector3(0f, 0f, 0.02f), size);
+			GameColorPalette.OwnerCardColor, new Vector3(0f, 0f, 0.02f), localSize);
+		back.transform.localScale = new Vector3(size.x / localSize.x, size.y / localSize.y, 1f);
 		// The variant carries no CardPhysObjScript; raise the whole subtree here (inactive face included).
 		ShopWorldWidgets.AddSortingOrder(root, ux.enlargedSortingOrder);
 		var box = root.GetComponent<BoxCollider2D>();
