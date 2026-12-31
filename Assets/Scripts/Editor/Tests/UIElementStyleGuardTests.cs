@@ -81,15 +81,12 @@ public class UIElementStyleGuardTests
 	}
 
 	[Test]
-	public void Baseline_ContainsExactlyThreeChipTierDebts_AndNoChipBaseRule()
+	public void Baseline_ContainsNoChipTierDebts_AndNoChipBaseRule()
 	{
 		Assert.IsNotNull(_baseline);
-		Assert.AreEqual(12, _baseline.entries.Length, "Baseline must contain 8 retained palette literal entries, 3 Chip tier migration debts, and 1 WorldButton entry.");
+		Assert.AreEqual(9, _baseline.entries.Length, "Baseline must contain 8 retained palette literal entries and 1 WorldButton entry; Chip tier migration debts are cleared.");
 		List<UIElementStyleRegistry.StyleBaselineEntry> chipTierEntries = _baseline.entries.Where(e => e.elementClass == UIElementStyleRegistry.ChipClass && e.ruleId == UIElementStyleRegistry.RuleUsagePointTierStyle).ToList();
-		CollectionAssert.AreEquivalent(
-			new[] { "ChipRarityUncommon/Label|m_SizeDelta", "ChipRarityRare/Label|m_SizeDelta", "ChipTotal/Label|m_AnchoredPosition.y" },
-			chipTierEntries.Select(e => e.targetPath + "|" + e.propertyPath).ToArray());
-		Assert.IsTrue(chipTierEntries.All(e => e.assetPath == ChipLivePagePath), "Chip tier debts belong to the live ShopHudPage usage points, never to variant body prefabs.");
+		Assert.IsEmpty(chipTierEntries, "Chip tier migration debts are fixed and must never be re-baselined: " + string.Join(", ", chipTierEntries.Select(e => e.targetPath + "|" + e.propertyPath)));
 		Assert.IsFalse(_baseline.entries.Any(e => e.elementClass == UIElementStyleRegistry.ChipClass && e.ruleId == UIElementStyleRegistry.RuleProtectedStyleEqualsBase), "Old Chip base-style baseline entries must be removed.");
 		Assert.IsTrue(_baseline.entries.Any(e => e.elementClass == UIElementStyleRegistry.WorldButtonClass && e.ruleId == UIElementStyleRegistry.RuleProtectedStyleEqualsBase), "WorldButton's existing ProtectedStyleEqualsBase baseline must remain untouched.");
 		Assert.AreEqual(8, _baseline.entries.Count(e => e.elementClass == UIElementStyleRegistry.ChipClass && e.ruleId == UIElementStyleRegistry.RuleNoLiteralPaletteOverride), "Existing palette literal cleanup baselines must be retained.");
@@ -131,7 +128,7 @@ public class UIElementStyleGuardTests
 		HudChip rare = FindLiveChip(pageAsset, "ChipRarityRare");
 		Assert.IsNotNull(rare);
 		RectTransform rareLabel = (RectTransform)rare.transform.Find("Label");
-		AssertVector2(new Vector2(1.49f, 0.75f), rareLabel.sizeDelta, "ChipRarityRare resolved Label sizeDelta");
+		AssertVector2(new Vector2(1.51f, 0.74f), rareLabel.sizeDelta, "ChipRarityRare resolved Label sizeDelta");
 		AssertVector2(new Vector2(1f, 1f), new Vector2(rareLabel.localScale.x, rareLabel.localScale.y), "ChipRarityRare resolved Label localScale");
 		AssertVector2(new Vector2(0.8f, 0.8f), new Vector2(rare.transform.Find("Panel").localScale.x, rare.transform.Find("Panel").localScale.y), "ChipRarityRare resolved Panel localScale");
 
@@ -153,13 +150,13 @@ public class UIElementStyleGuardTests
 		TMP_Text totalLabel = total.transform.Find("Label").GetComponent<TMP_Text>();
 		TMP_Text incomeLabel = income.transform.Find("Label").GetComponent<TMP_Text>();
 		AssertFloat(0f, new SerializedObject(totalLabel).FindProperty("m_lineSpacing").floatValue, "ChipTotal resolved lineSpacing");
-		AssertFloat(0.02f, ((RectTransform)total.transform.Find("Label")).anchoredPosition.y, "ChipTotal resolved anchoredPosition.y");
+		AssertFloat(0f, ((RectTransform)total.transform.Find("Label")).anchoredPosition.y, "ChipTotal resolved anchoredPosition.y");
 		AssertFloat(0f, ((RectTransform)income.transform.Find("Label")).anchoredPosition.y, "ChipIncome resolved anchoredPosition.y");
 		AssertFloat(-50f, new SerializedObject(FindLiveChip(pageAsset, "ChipRarityCommon").transform.Find("Label").GetComponent<TMP_Text>()).FindProperty("m_lineSpacing").floatValue, "ChipRarityCommon resolved lineSpacing");
 	}
 
 	[Test]
-	public void AllLiveChips_PassDeclaredTierValidation_WithOnlyAcceptedDebts()
+	public void AllLiveChips_PassDeclaredTierValidation()
 	{
 		GameObject page = InstantiateLivePage();
 		try
@@ -167,23 +164,12 @@ public class UIElementStyleGuardTests
 			foreach (HudChip chip in page.GetComponentsInChildren<HudChip>(true))
 			{
 				string name = chip.gameObject.name;
-				string tier = UIElementStyleRegistry.GetDeclaredChipTier(name);
 				UIElementStyleRegistry.GuardReport report = UIElementStyleRegistry.EvaluateInstance(UIElementStyleRegistry.ChipClass, chip.gameObject, ChipLivePagePath);
 				Assert.IsFalse(report.Violations.Any(v => v.HardFail), name + " must not raise hard failures: " + string.Join("\n", report.Violations.Where(v => v.HardFail).Select(DescribeViolation)));
 				List<UIElementStyleRegistry.StyleViolation> tierViolations = report.Violations.Where(v => v.RuleId == UIElementStyleRegistry.RuleUsagePointTierStyle).ToList();
-				if (name == "ChipRarityCommon" || tier == UIElementStyleRegistry.ChipTierMoney || name == "ChipWinsV2" || name == "ChipIncome")
+				if (name == "ChipRarityCommon" || name == "ChipRarityUncommon" || name == "ChipRarityRare" || name == "ChipMoney" || name == "ChipWinsV2" || name == "ChipTotal" || name == "ChipIncome")
 				{
-					Assert.IsEmpty(tierViolations, name + " must match its declared tier without debt: " + string.Join("\n", tierViolations.Select(DescribeViolation)));
-				}
-				else if (name == "ChipRarityUncommon" || name == "ChipRarityRare")
-				{
-					Assert.AreEqual(1, tierViolations.Count, name + " has exactly one accepted Rarity rectSize debt.");
-					Assert.AreEqual("m_SizeDelta", tierViolations[0].PropertyPath);
-				}
-				else if (name == "ChipTotal")
-				{
-					Assert.AreEqual(1, tierViolations.Count, "ChipTotal has exactly one accepted WideStat anchoredPosition.y debt.");
-					Assert.AreEqual("m_AnchoredPosition.y", tierViolations[0].PropertyPath);
+					Assert.IsEmpty(tierViolations, name + " must match its declared tier with zero drift: " + string.Join("\n", tierViolations.Select(DescribeViolation)));
 				}
 				else
 				{
@@ -488,12 +474,12 @@ public class UIElementStyleGuardTests
 		string reportText = UIElementStyleRegistry.BuildReportText(_report, _baseline);
 		Assert.That(reportText, Does.Contain("=== UI Element Style Drift Report ==="));
 		Assert.That(reportText, Does.Contain("Violations:").And.Contain("Cleanup candidates").And.Contain("Unclassified overrides"));
-		Assert.That(reportText, Does.Contain("Baseline: entries=12, status=OK"));
+		Assert.That(reportText, Does.Contain("Baseline: entries=9, status=OK"));
 		Assert.That(_report.CleanupCandidates.Any(c => c.AssetPath.EndsWith("RerollButton.prefab", System.StringComparison.Ordinal) && c.PropertyPath == "hoverLift"), Is.True, "RerollButton hoverLift redundant override must be listed as a cleanup candidate.");
 		Assert.That(_report.CleanupCandidates.Any(c => c.AssetPath.EndsWith("PriceButton.prefab", System.StringComparison.Ordinal) && c.PropertyPath == "denyShift"), Is.True, "PriceButton denyShift redundant override must be listed as a cleanup candidate.");
 		Assert.That(_report.CleanupCandidates.Any(c => c.AssetPath.EndsWith("ChipMoney.prefab", System.StringComparison.Ordinal) && c.TargetPath == "Label" && c.PropertyPath == "m_fontColor"), Is.True, "ChipMoney redundant Label fontColor override must be listed as a cleanup candidate.");
 		Assert.That(_report.CleanupCandidates.Any(c => c.AssetPath.EndsWith("ChipHearts.prefab", System.StringComparison.Ordinal) && c.TargetPath == "Panel" && c.PropertyPath == "m_Color"), Is.True, "ChipHearts redundant Panel color override must be listed as a cleanup candidate.");
-		Assert.That(_report.Violations.Any(v => v.ElementClass == UIElementStyleRegistry.ChipClass && v.RuleId == UIElementStyleRegistry.RuleUsagePointTierStyle && v.PropertyPath == "m_SizeDelta"), Is.True, "Chip tier rectangle debt must be visible in the report.");
+		Assert.IsFalse(_report.Violations.Any(v => v.RuleId == UIElementStyleRegistry.RuleUsagePointTierStyle), "Chip tier migration debts are resolved, so no tier style violation may remain in the report.");
 		Assert.IsFalse(_report.Violations.Any(v => v.ElementClass == UIElementStyleRegistry.ChipClass && v.RuleId == UIElementStyleRegistry.RuleProtectedStyleEqualsBase), "Old Chip base-style violations must no longer be reported.");
 	}
 

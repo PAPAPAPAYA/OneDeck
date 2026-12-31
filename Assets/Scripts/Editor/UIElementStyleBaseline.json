@@ -75,33 +75,6 @@
             "expected": "no serialized literal override; PaletteTint drives this field"
         },
         {
-            "elementClass": "Chip",
-            "assetPath": "Assets/Prefabs/ShopHud/ShopHudPage.prefab",
-            "ruleId": "UsagePointTierStyle",
-            "targetPath": "ChipRarityRare/Label",
-            "propertyPath": "m_SizeDelta",
-            "observed": "(1.49, 0.75)",
-            "expected": "(1.51, 0.74)"
-        },
-        {
-            "elementClass": "Chip",
-            "assetPath": "Assets/Prefabs/ShopHud/ShopHudPage.prefab",
-            "ruleId": "UsagePointTierStyle",
-            "targetPath": "ChipRarityUncommon/Label",
-            "propertyPath": "m_SizeDelta",
-            "observed": "(1.52, 0.7)",
-            "expected": "(1.51, 0.74)"
-        },
-        {
-            "elementClass": "Chip",
-            "assetPath": "Assets/Prefabs/ShopHud/ShopHudPage.prefab",
-            "ruleId": "UsagePointTierStyle",
-            "targetPath": "ChipTotal/Label",
-            "propertyPath": "m_AnchoredPosition.y",
-            "observed": "0.02",
-            "expected": "0"
-        },
-        {
             "elementClass": "WorldButton",
             "assetPath": "Assets/Prefabs/ShopHud/PriceButton.prefab",
             "ruleId": "ProtectedStyleEqualsBase",
