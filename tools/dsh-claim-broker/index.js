@@ -216,6 +216,7 @@ export function apply(ctx, config = {}) {
 				root,
 				guardMode,
 				editorTools,
+				playOwnerIntentWindowMs: config.playOwnerIntentWindowMs,
 				wake: wakeSession,
 			})
 			brokers.set(root, broker)

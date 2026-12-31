@@ -856,15 +856,82 @@ test('Play lock blocks .cs edits for agent owner too but lets owner stop its own
 	assert.match(broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), /PLAY_LOCK_ACTIVE/)
 })
 
-test('agent Play intent older than 30s before isPlaying becomes true is treated as manual Play', t => {
+test('agent Play intent older than the 60s window before isPlaying becomes true is treated as manual Play', t => {
 	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict' } })
 	broker.guardCheck({ ownerSessionId: 'A', toolName: 'execute_code', args: { code: 'EditorApplication.isPlaying = true;' } })
-	clock.tick(31_000)
+	clock.tick(61_000)
 	liveBeacon(root, clock)
 	const status = broker.getPlayLockStatus()
 	assert.equal(status.active, true)
 	assert.equal(status.ownerSessionId, null)
 	assert.match(broker.guardCheck({ ownerSessionId: 'A', toolName: 'manage_editor', args: { action: 'stop' } }), /PLAY_LOCK_ACTIVE/)
+})
+
+test('agent Play intent survives Edit-mode status polls and other guard checks before isPlaying becomes true', t => {
+	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict' } })
+	writePlayState(root, { isPlaying: false, pid: process.pid, heartbeatAtMs: clock.time, updatedAtMs: clock.time, reason: 'EnteredEditMode' })
+	assert.equal(broker.getPlayLockStatus().isPlaying, false)
+
+	const intent = broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__manage_editor', args: { action: 'play' } })
+	assert.equal(intent, undefined)
+	// While Unity compiles and reloads domains, beacon still reports isPlaying: false.
+	clock.tick(2_000)
+	const pendingStatus = broker.getPlayLockStatus()
+	assert.equal(pendingStatus.isPlaying, false)
+	assert.equal(pendingStatus.ownerSessionId, null)
+	clock.tick(2_000)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__read_console', args: { action: 'get' } }), undefined)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'read', args: { file_path: 'docs/ClaimBroker.md' } }), undefined)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__read_console', args: { action: 'get' } }), undefined)
+
+	clock.tick(8_000)
+	liveBeacon(root, clock, { reason: 'EnteredPlayMode' })
+	const status = broker.getPlayLockStatus()
+	assert.equal(status.active, true)
+	assert.equal(status.isHumanPlay, false)
+	assert.equal(status.ownerSessionId, 'A')
+	assert.equal(broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), undefined)
+	assert.match(broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'stop' } }), /agent Play Mode started by session A/)
+
+	// Consumed intent does not leak into a later human-started Play run.
+	writePlayState(root, { isPlaying: false, pid: process.pid, heartbeatAtMs: clock.time, updatedAtMs: clock.time, reason: 'ExitingPlayMode' })
+	assert.equal(broker.getPlayLockStatus().isPlaying, false)
+	clock.tick(1_000)
+	liveBeacon(root, clock, { reason: 'EnteredPlayMode' })
+	assert.equal(broker.getPlayLockStatus().isHumanPlay, true)
+})
+
+test('PlayMode run_tests records Play intent; EditMode run_tests and denied play do not; dropOwner clears pending intent', async t => {
+	const { root, clock, broker } = makeHarness(t, { broker: { guardMode: 'conflict' } })
+	assert.equal(broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__run_tests', args: { mode: 'EditMode' } }), undefined)
+	liveBeacon(root, clock)
+	assert.equal(broker.getPlayLockStatus().isHumanPlay, true)
+
+	writePlayState(root, { isPlaying: false, pid: process.pid, heartbeatAtMs: clock.time, updatedAtMs: clock.time, reason: 'ExitingPlayMode' })
+	assert.equal(broker.getPlayLockStatus().isPlaying, false)
+	clock.tick(1_000)
+	assert.equal(broker.guardCheck({ ownerSessionId: 'A', toolName: 'mcp__unity__run_tests', args: { mode: 'PlayMode' } }), undefined)
+	liveBeacon(root, clock)
+	assert.equal(broker.getPlayLockStatus().ownerSessionId, 'A')
+	assert.equal(broker.getPlayLockStatus().isHumanPlay, false)
+
+	// Dropping a session before Play starts clears its pending intent too.
+	writePlayState(root, { isPlaying: false, pid: process.pid, heartbeatAtMs: clock.time, updatedAtMs: clock.time, reason: 'ExitingPlayMode' })
+	assert.equal(broker.getPlayLockStatus().isPlaying, false)
+	clock.tick(1_000)
+	broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'play' } })
+	broker.dropOwner('B')
+	liveBeacon(root, clock)
+	assert.equal(broker.getPlayLockStatus().ownerSessionId, null)
+
+	// A guard-denied play call must not claim ownership of a later human Play.
+	const deniedHarness = makeHarness(t, { broker: { guardMode: 'conflict' } })
+	const granted = await claim(deniedHarness.broker, 'C', [], { editor: ['play'] })
+	assert.equal(granted.status, 'GRANTED')
+	const denied = deniedHarness.broker.guardCheck({ ownerSessionId: 'B', toolName: 'mcp__unity__manage_editor', args: { action: 'play' } })
+	assert.match(denied, /CLAIM_CONFLICT/)
+	liveBeacon(deniedHarness.root, deniedHarness.clock)
+	assert.equal(deniedHarness.broker.getPlayLockStatus().isHumanPlay, true)
 })
 
 test('Play lock auto-releases on isPlaying false and re-arms on next Play run', t => {

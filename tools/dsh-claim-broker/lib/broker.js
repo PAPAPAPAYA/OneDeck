@@ -43,7 +43,7 @@ export const DEFAULT_EDITOR_TOOLS = Object.freeze([
 
 const MCP_UNITY_PREFIX = 'mcp__unity__'
 const PLAY_HEARTBEAT_MAX_AGE_MS = 60000
-const PLAY_OWNER_INTENT_WINDOW_MS = 30000
+const DEFAULT_PLAY_OWNER_INTENT_WINDOW_MS = 60000
 const PLAY_LOCK_MANAGE_ACTIONS = new Set(['stop', 'play', 'pause', 'deploy_package', 'restore_package'])
 const PLAY_LOCK_SCRIPT_TOOLS = new Set(['create_script', 'delete_script', 'script_apply_edits', 'apply_text_edits'])
 const PLAY_LOCK_SOURCE_EXT_RE = /\.(?:cs|asmdef|asmref)$/i
@@ -246,7 +246,13 @@ export class ClaimBroker {
 		this.editorTools = new Set(Array.from(options.editorTools ?? DEFAULT_EDITOR_TOOLS, baseToolName))
 		this.playOwnerSessionId = null
 		this.playLockReleasedForCurrentRun = false
+		this.playOwnerIntentSessionId = null
 		this.playOwnerIntentAt = null
+		this.playOwnerIntentWindowMs = (
+			Number.isFinite(options.playOwnerIntentWindowMs) && options.playOwnerIntentWindowMs > 0
+				? options.playOwnerIntentWindowMs
+				: DEFAULT_PLAY_OWNER_INTENT_WINDOW_MS
+		)
 		this.playLockStatePath = path.join(this.root, 'Library', 'onedeck-play-state.json')
 		this._playObservedPlaying = false
 		this.offerTtlMs = options.offerTtlMs ?? 120000
@@ -1070,6 +1076,10 @@ export class ClaimBroker {
 		if (this.playOwnerSessionId === ownerSessionId) {
 			this.playOwnerSessionId = null
 		}
+		if (this.playOwnerIntentSessionId === ownerSessionId) {
+			this.playOwnerIntentSessionId = null
+			this.playOwnerIntentAt = null
+		}
 	}
 
 	dispose() {
@@ -1116,20 +1126,24 @@ export class ClaimBroker {
 		)
 		if (!isPlaying) {
 			// Leaving Play (or losing a live heartbeat/PID) re-arms the lock for the next Play run.
+			// Pending agent Play intent survives Edit-mode reads while Unity compiles and reloads domains.
 			this.playOwnerSessionId = null
 			this.playLockReleasedForCurrentRun = false
-			this.playOwnerIntentAt = null
 			this._playObservedPlaying = false
+			if (this.playOwnerIntentAt !== null && now - this.playOwnerIntentAt > this.playOwnerIntentWindowMs) {
+				this.playOwnerIntentSessionId = null
+				this.playOwnerIntentAt = null
+			}
 		} else if (!this._playObservedPlaying) {
 			this._playObservedPlaying = true
 			const hasFreshOwnerIntent = (
-				this.playOwnerSessionId !== null &&
+				this.playOwnerIntentSessionId !== null &&
 				this.playOwnerIntentAt !== null &&
-				now - this.playOwnerIntentAt <= PLAY_OWNER_INTENT_WINDOW_MS
+				now - this.playOwnerIntentAt <= this.playOwnerIntentWindowMs
 			)
-			if (!hasFreshOwnerIntent) {
-				this.playOwnerSessionId = null
-			}
+			this.playOwnerSessionId = hasFreshOwnerIntent ? this.playOwnerIntentSessionId : null
+			this.playOwnerIntentSessionId = null
+			this.playOwnerIntentAt = null
 		}
 		return { filePresent, isPlaying, pid, pidAlive, heartbeatAgeMs }
 	}
@@ -1199,11 +1213,12 @@ export class ClaimBroker {
 		const baseTool = baseToolName(input.toolName)
 		const args = input.args && typeof input.args === 'object' ? input.args : {}
 		const entersPlay = (
-			(baseTool === 'manage_editor' && args.action === 'play') ||
+			(baseTool === 'manage_editor' && typeof args.action === 'string' && args.action.toLowerCase() === 'play') ||
+			(baseTool === 'run_tests' && typeof args.mode === 'string' && args.mode.toLowerCase() === 'playmode') ||
 			(baseTool === 'execute_code' && typeof args.code === 'string' && ENTER_PLAY_CODE_RE.test(args.code))
 		)
 		if (!entersPlay) return
-		this.playOwnerSessionId = input.ownerSessionId
+		this.playOwnerIntentSessionId = input.ownerSessionId
 		this.playOwnerIntentAt = this.now()
 	}
 
