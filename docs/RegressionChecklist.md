@@ -13,7 +13,7 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 160 |
-| Active Play `pass` | 68 |
+| Active Play `pass` | 69 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
@@ -82,7 +82,6 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20261206-row169](regression/RC-20261206-row169.md) | Feature (2026-12-06): utility passives moved from the deck-band trailing row to the right-column utility panel grid (2026-12-06 A: 3-col wrap at deck-panel parity - full card si... | none | `manual` | `T1` | 2026-12-06 | 169 |
 | [RC-20261206-row170](regression/RC-20261206-row170.md) | Feature (2026-12-06): attack floor clamp (negative attack = illegal state; GetAttack read-port single-exit clamp, Option A debt semantics - ledgers keep raw values, buffs repay... | none | `manual` | `T1` | 2026-12-06 | 170 |
 | [RC-20261206-row171](regression/RC-20261206-row171.md) | Width fix (2026-12-06, follows row 170, user option A): the parenthesized xN split shape "(x±y)×N" is the widest attack print (7 glyphs vs the old 3; edit-mode preferred-width p... | none | `manual` | `T1` | 2026-12-06 | 171 |
-| [RC-20261206-row172](regression/RC-20261206-row172.md) | Visual fix (2026-12-06): the buy-time utility pulse never played - PulseMatchingCard’s second SetTargetScale killed the first tween at scheduling time (StartScaleTween), and the... | none | `manual` | `T1` | 2026-12-06 | 172 |
 | [RC-20261130-row167](regression/RC-20261130-row167.md) | Visual fix (2026-11-30, user Play finding, F9 revision B): at the pick BOTH select buttons entered the disabled dim (shadowless + CardFaceDimColor) which read as a pressed-state... | none | `manual` | `T1` | 2026-11-30 | 167 |
 | [RC-20261129-row164](regression/RC-20261129-row164.md) | Visual fix (2026-11-29): entrance clones popped INSIDE the viewport instead of entering from beyond its edge — spawn Y was a fixed slide off the landing slot (target ± slideY);... | none | `manual` | `T1` | 2026-11-29 | 164 |
 | [RC-20261129-row165](regression/RC-20261129-row165.md) | Visual fix (2026-11-29, reviewer F1/F2/F5): selection leg2 entrance clones never flipped — SpawnEntranceClone spawned every non-start clone already face-down with flip:false, so... | none | `manual` | `T1` | 2026-11-29 | 165 |
@@ -261,7 +260,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20261206-row169](regression/RC-20261206-row169.md) | 169 | Feature (2026-12-06): utility passives moved from the deck-band trailing row to the right-column utility panel grid (2026-12-06 A: 3-col wrap at deck-panel parity - full card si... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-06 |
 | [RC-20261206-row170](regression/RC-20261206-row170.md) | 170 | Feature (2026-12-06): attack floor clamp (negative attack = illegal state; GetAttack read-port single-exit clamp, Option A debt semantics - ledgers keep raw values, buffs repay... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-06 |
 | [RC-20261206-row171](regression/RC-20261206-row171.md) | 171 | Width fix (2026-12-06, follows row 170, user option A): the parenthesized xN split shape "(x±y)×N" is the widest attack print (7 glyphs vs the old 3; edit-mode preferred-width p... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-06 |
-| [RC-20261206-row172](regression/RC-20261206-row172.md) | 172 | Visual fix (2026-12-06): the buy-time utility pulse never played - PulseMatchingCard’s second SetTargetScale killed the first tween at scheduling time (StartScaleTween), and the... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-06 |
+| [RC-20261206-row172](regression/RC-20261206-row172.md) | 172 | Visual fix (2026-12-06): the buy-time utility pulse never played - PulseMatchingCard’s second SetTargetScale killed the first tween at scheduling time (StartScaleTween), and the... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-30 | 2026-12-06 |
 | [RC-20261130-row167](regression/RC-20261130-row167.md) | 167 | Visual fix (2026-11-30, user Play finding, F9 revision B): at the pick BOTH select buttons entered the disabled dim (shadowless + CardFaceDimColor) which read as a pressed-state... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-11-30 |
 | [RC-20261129-row164](regression/RC-20261129-row164.md) | 164 | Visual fix (2026-11-29): entrance clones popped INSIDE the viewport instead of entering from beyond its edge — spawn Y was a fixed slide off the landing slot (target ± slideY);... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-11-29 |
 | [RC-20261129-row165](regression/RC-20261129-row165.md) | 165 | Visual fix (2026-11-29, reviewer F1/F2/F5): selection leg2 entrance clones never flipped — SpawnEntranceClone spawned every non-start clone already face-down with flip:false, so... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-11-29 |
