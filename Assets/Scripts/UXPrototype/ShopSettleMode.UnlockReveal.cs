@@ -122,14 +122,16 @@ public partial class ShopSettleMode
 		float orthographicSize = cam != null ? cam.orthographicSize : 1f;
 		float aspect = cam != null ? cam.aspect : 1f;
 		var ux = ShopUXManager.Instance;
-		float spreadScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
-		float cardWidth = CardFaceWidthFactor * spreadScale;
+		float baseSpreadScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
 		var fixedIds = PendingFixedUnlockIds();
 		// Gifts ride right after the fixed unlock tiles in the same spread; their slots count
 		// toward total so pitch, auto-settle timing and the forward gate include them.
 		List<ShopSelfPickPendingGift> gifts = PendingGiftsForReveal();
 		int total = fixedIds.Count + gifts.Count;
-		float pitch = SpreadPitchFor(total, cardWidth, layout.spreadGap, orthographicSize * 2f * aspect);
+		float spreadScale, pitch;
+		SpreadFitFor(total, baseSpreadScale, layout.spreadGap, orthographicSize * 2f * aspect,
+			layout.spreadSideMargin, out spreadScale, out pitch);
+		_revealSpreadScale = spreadScale;
 		_spreadTotal = 0;
 		_flipped = 0;
 		for (int j = 0; j < fixedIds.Count; j++)

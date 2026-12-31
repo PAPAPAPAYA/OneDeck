@@ -21,6 +21,7 @@ public partial class ShopSettleMode
 	private bool _confirmActive;
 	private Vector3 _revealCenter;
 	private float _revealOrthoSize = 6.06f;
+	private float _revealSpreadScale;
 
 	private readonly List<Renderer> _optionsSortRenderers = new List<Renderer>();
 	private readonly List<int> _optionsSortSavedOrders = new List<int>();
@@ -128,7 +129,8 @@ public partial class ShopSettleMode
 	{
 		if (_confirmButton == null || _stage == null) return;
 		var ux = ShopUXManager.Instance;
-		float spreadScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
+		float fallbackScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
+		float spreadScale = _revealSpreadScale > 0f ? _revealSpreadScale : fallbackScale;
 		float viewportBottomY = _revealCenter.y - _revealOrthoSize;
 		float worldY = ConfirmSlotWorldY(_revealCenter.y, spreadScale, layout.confirmHeight,
 			layout.confirmGapBelowSpread, viewportBottomY, layout.confirmBottomMargin);

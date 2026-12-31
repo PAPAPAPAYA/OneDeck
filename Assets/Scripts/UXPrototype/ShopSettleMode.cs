@@ -82,6 +82,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		public float labelHeight = 0.62f;
 		public float labelFontSize = 4.0f;
 		public float spreadGap = 0.26f;
+		public float spreadSideMargin = 0.5f;
 		public float dimFadeIn = 0.2f;
 		public float dimFadeOut = 0.25f;
 		public float deckGap = 0.37f;
@@ -784,16 +785,39 @@ public partial class ShopSettleMode : MonoBehaviour
 		return shopItemY + ShopSectionPanels.FaceAboveHalfHeightFactor * faceScale + topPadding + headerHeight;
 	}
 
+	// VISUAL-FIX(2026-12-31): a settle reveal row of five or more items (pack cards + fixed unlock
+	//   tiles + self-pick gifts) overlapped and touched both screen edges.
+	//   Cause:    RevealClaimed and ShowFixedUnlockReveal kept spreadScale at physCardEnlargeSize
+	//             while SpreadPitchFor compressed only pitch below the card width to fit the viewport.
+	//   Affects:  ShopSettleMode.RevealClaimed / ShowFixedUnlockReveal spread scale and pitch;
+	//             PositionRevealConfirmButton bottom chrome placement.
+	//   Regress:  Play: Outer Loop Playground preset with 4/5/8 mixed spread items and a no-pack
+	//             fixed-unlock reveal — rows that fit keep physCardEnlargeSize and preferred gap;
+	//             wider rows scale card size and pitch down together, never overlap, keep side
+	//             margins, and leave the bottom confirm button unobstructed inside the viewport.
+	//   Related:  RC-20261231-settle-spread-fit-scale; VISUAL-FIX(2026-12-16); VISUAL-FIX(2026-12-17)
 	/// <summary>
-	/// Center-aligned spread pitch: the normal enlarged-card gap, clamped so the whole row's
-	/// outer card edges stay inside the captured viewport width.
+	/// Fits a mixed reveal row inside viewportWidth minus both side margins: keeps baseSpreadScale and
+	/// baseCardW + gap whenever the row fits, otherwise shrinks card scale and pitch together so
+	/// pitch never drops below the conservative card width (CardFaceWidthFactor * fittedScale).
 	/// </summary>
-	public static float SpreadPitchFor(int count, float cardWidth, float preferredGap, float viewportWidth)
+	public static void SpreadFitFor(int count, float baseSpreadScale, float preferredGap, float viewportWidth,
+		float sideMargin, out float fittedScale, out float fittedPitch)
 	{
+		int n = Mathf.Max(1, count);
+		float safeScale = Mathf.Max(0f, baseSpreadScale);
 		float gap = Mathf.Max(0f, preferredGap);
-		if (count <= 1) return cardWidth + gap;
-		float maxPitch = (viewportWidth - cardWidth) / (count - 1);
-		return Mathf.Max(0f, Mathf.Min(cardWidth + gap, maxPitch));
+		float avail = Mathf.Max(0f, viewportWidth - 2f * Mathf.Max(0f, sideMargin));
+		float baseCardW = CardFaceWidthFactor * safeScale;
+		if (n * baseCardW + (n - 1) * gap <= avail)
+		{
+			fittedScale = safeScale;
+			fittedPitch = baseCardW + gap;
+			return;
+		}
+		float s = Mathf.Clamp01((avail - (n - 1) * gap) / Mathf.Max(0.0001f, n * baseCardW));
+		fittedScale = safeScale * s;
+		fittedPitch = baseCardW * s + gap;
 	}
 
 	/// <summary>Rows occupied by a pack grid using the shared panel column count.</summary>
@@ -1569,8 +1593,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		float orthographicSize = cam != null ? cam.orthographicSize : 1f;
 		float aspect = cam != null ? cam.aspect : 1f;
 		var ux = ShopUXManager.Instance;
-		float spreadScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
-		float cardWidth = CardFaceWidthFactor * spreadScale;
+		float baseSpreadScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
 		// Fixed unlock tiles ride the FIRST effective reveal (plan §4.4.1): pitch and slots are
 		// computed from the combined count up front (with n == 0 fixed tiles occupy slots 0..k-1);
 		// ids stay un-obtained until each tile is flipped, so a retry re-mounts only the remainder.
@@ -1578,7 +1601,10 @@ public partial class ShopSettleMode : MonoBehaviour
 		// pending-gift order; they are ordinary passive cards (no unlock caption) and stay pending
 		// until flipped, so a resume re-mounts only the unclaimed remainder.
 		int total = n + fixedIds.Count + gifts.Count;
-		float pitch = SpreadPitchFor(total, cardWidth, layout.spreadGap, orthographicSize * 2f * aspect);
+		float spreadScale, pitch;
+		SpreadFitFor(total, baseSpreadScale, layout.spreadGap, orthographicSize * 2f * aspect,
+			layout.spreadSideMargin, out spreadScale, out pitch);
+		_revealSpreadScale = spreadScale;
 		_spreadTotal = 0;
 		_flipped = 0;
 		for (int i = 0; i < n; i++)

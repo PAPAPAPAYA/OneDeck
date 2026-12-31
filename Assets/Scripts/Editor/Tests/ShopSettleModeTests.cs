@@ -1550,29 +1550,92 @@ public class ShopSettleModeTests
 	}
 
 	[Test]
-	public void SpreadPitchFor_UsesTheEnlargedCardGap_AndClampsWideRowsToTheViewport()
+	public void SpreadFitFor_KeepsBaseScaleAndPreferredGap_WhenRowFits()
 	{
-		const float cardWidth = 3.3f * 1.5f;
+		const float baseScale = 1.5f;
+		const float cardWFactor = 3.3f;
 		const float gap = 0.26f;
-		const float viewport = 2f * 6.06f * 16f / 9f;
-		float preferredPitch = cardWidth + gap;
-		Assert.AreEqual(preferredPitch, ShopSettleMode.SpreadPitchFor(1, cardWidth, gap, viewport), 0.0001f);
-		Assert.AreEqual(preferredPitch, ShopSettleMode.SpreadPitchFor(2, cardWidth, gap, viewport), 0.0001f,
-			"two cards use the normal enlarge gap");
-		Assert.AreEqual(preferredPitch, ShopSettleMode.SpreadPitchFor(3, cardWidth, gap, viewport), 0.0001f,
-			"three cards still fit at the normal enlarge gap");
-		Assert.AreEqual(preferredPitch, ShopSettleMode.SpreadPitchFor(4, cardWidth, gap, viewport), 0.0001f);
+		const float sideMargin = 0.5f;
+		float viewport = 2f * 6.06f * 16f / 9f;
+		float preferredPitch = cardWFactor * baseScale + gap;
 
-		float fivePitch = ShopSettleMode.SpreadPitchFor(5, cardWidth, gap, viewport);
-		Assert.AreEqual((viewport - cardWidth) / 4f, fivePitch, 0.0001f,
-			"five cards tighten only enough to keep both outer edges on screen");
-		Assert.Less(fivePitch, preferredPitch);
-		Assert.AreEqual(viewport, 4f * fivePitch + cardWidth, 0.001f, "the five-card row exactly spans the viewport");
+		for (int count = 1; count <= 3; count++)
+		{
+			ShopSettleMode.SpreadFitFor(count, baseScale, gap, viewport, sideMargin,
+				out float fittedScale, out float fittedPitch);
+			Assert.AreEqual(baseScale, fittedScale, 1e-4f, "count " + count);
+			Assert.AreEqual(preferredPitch, fittedPitch, 1e-4f, "count " + count);
+		}
 
-		Assert.AreEqual((8f - cardWidth) / 1f, ShopSettleMode.SpreadPitchFor(2, cardWidth, gap, 8f), 0.0001f,
-			"a narrow viewport clamps even a two-card row");
-		Assert.AreEqual(0f, ShopSettleMode.SpreadPitchFor(3, cardWidth, gap, cardWidth), 0.0001f,
-			"a row wider than the viewport collapses instead of inverting its order");
+		ShopSettleMode.SpreadFitFor(0, baseScale, gap, viewport, sideMargin,
+			out float zeroCountScale, out float zeroCountPitch);
+		Assert.AreEqual(baseScale, zeroCountScale, 1e-4f);
+		Assert.AreEqual(preferredPitch, zeroCountPitch, 1e-4f);
+	}
+
+	[Test]
+	public void SpreadFitFor_ShrinksScaleAndPitchTogether_WhenFiveOrMoreItems()
+	{
+		const float baseScale = 1.5f;
+		const float cardWFactor = 3.3f;
+		const float gap = 0.26f;
+		const float sideMargin = 0.5f;
+		float viewport = 2f * 6.06f * 16f / 9f;
+		float avail = viewport - 2f * sideMargin;
+
+		ShopSettleMode.SpreadFitFor(4, baseScale, gap, viewport, sideMargin,
+			out float scale4, out float pitch4);
+		float cardW4 = cardWFactor * scale4;
+		Assert.GreaterOrEqual(pitch4, cardW4 - 1e-4f, "4-item row never overlaps");
+		Assert.LessOrEqual(3f * pitch4 + cardW4, avail + 0.001f, "4-item row outer width fits avail");
+		float leftOuter4 = ShopSettleMode.SpreadSlotX(0, 4, 0f, pitch4) - cardW4 * 0.5f;
+		Assert.GreaterOrEqual(leftOuter4, -viewport * 0.5f + 0.48f, "4-item row keeps left side margin");
+
+		foreach (int count in new[] { 5, 8 })
+		{
+			ShopSettleMode.SpreadFitFor(count, baseScale, gap, viewport, sideMargin,
+				out float fittedScale, out float fittedPitch);
+			float cardW = cardWFactor * fittedScale;
+			Assert.Less(fittedScale, baseScale, "count " + count);
+			Assert.Greater(fittedScale, 0f, "count " + count);
+			Assert.GreaterOrEqual(fittedPitch, cardW - 1e-4f, "count " + count + " no overlap");
+			Assert.AreEqual(gap, fittedPitch - cardW, 1e-4f, "count " + count + " preserves world gap");
+			float rowOuterWidth = (count - 1) * fittedPitch + cardW;
+			Assert.LessOrEqual(rowOuterWidth, avail + 0.001f, "count " + count + " fits avail");
+			float leftSlot = ShopSettleMode.SpreadSlotX(0, count, 0f, fittedPitch);
+			float rightSlot = ShopSettleMode.SpreadSlotX(count - 1, count, 0f, fittedPitch);
+			Assert.AreEqual(-leftSlot, rightSlot, 1e-3f, "count " + count + " centered");
+			Assert.GreaterOrEqual(leftSlot - cardW * 0.5f, -viewport * 0.5f + sideMargin - 0.001f);
+		}
+	}
+
+	[Test]
+	public void SpreadFitFor_NarrowAndExtremeViewports_NeverOverlapOrProduceNegativeScale()
+	{
+		const float baseScale = 1.5f;
+		const float cardWFactor = 3.3f;
+		const float gap = 0.26f;
+		const float sideMargin = 0.5f;
+
+		float narrow16x10 = 2f * 6.06f * 1.6f;
+		ShopSettleMode.SpreadFitFor(4, baseScale, gap, narrow16x10, sideMargin,
+			out float scale1610, out float pitch1610);
+		Assert.Less(scale1610, baseScale);
+		Assert.GreaterOrEqual(pitch1610, cardWFactor * scale1610 - 1e-4f);
+		Assert.LessOrEqual(3f * pitch1610 + cardWFactor * scale1610, narrow16x10 - 2f * sideMargin + 0.001f);
+
+		ShopSettleMode.SpreadFitFor(8, baseScale, gap, 3.0f, sideMargin,
+			out float tinyScale, out float tinyPitch);
+		float tinyCardW = cardWFactor * tinyScale;
+		Assert.GreaterOrEqual(tinyScale, 0f);
+		Assert.GreaterOrEqual(tinyPitch, tinyCardW - 1e-4f);
+		Assert.LessOrEqual(7f * tinyPitch + tinyCardW, 3.0f - 2f * sideMargin + 0.001f);
+
+		ShopSettleMode.SpreadFitFor(8, baseScale, gap, 1.0f, sideMargin,
+			out float zeroScale, out float zeroPitch);
+		Assert.GreaterOrEqual(zeroScale, 0f);
+		Assert.GreaterOrEqual(zeroPitch, 0f);
+		Assert.GreaterOrEqual(zeroPitch, cardWFactor * zeroScale - 1e-4f);
 	}
 
 	[Test]
@@ -2036,6 +2099,40 @@ public class ShopSettleModeTests
 
 		float scrolledY = ShopSettleMode.ConfirmSlotWorldY(20f, spreadScale, 0.85f, 0.5f, 20f - 6.06f, 0.5f);
 		Assert.AreEqual(y + 20f, scrolledY, 1e-4f, "placement follows camera center Y");
+	}
+
+	[Test]
+	public void PositionRevealConfirmButton_UsesFittedRevealSpreadScale()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out _);
+			Transform stage = GetPrivateField<Transform>(mode, "_stage");
+			var confirmGo = new GameObject("TestRevealConfirmButton");
+			confirmGo.transform.SetParent(stage, false);
+			var button = confirmGo.AddComponent<PhysButton>();
+			SetPrivateField(mode, "_confirmButton", button);
+
+			const float baseScale = 1.5f;
+			float viewport = 2f * 6.06f * 16f / 9f;
+			ShopSettleMode.SpreadFitFor(8, baseScale, 0.26f, viewport, 0.5f,
+				out float fittedScale, out _);
+			Assert.Less(fittedScale, baseScale);
+
+			SetPrivateField(mode, "_revealCenter", Vector3.zero);
+			SetPrivateField(mode, "_revealOrthoSize", 6.06f);
+			SetPrivateField(mode, "_revealSpreadScale", fittedScale);
+			InvokePrivate(mode, "PositionRevealConfirmButton");
+
+			float expectedWorldY = ShopSettleMode.ConfirmSlotWorldY(0f, fittedScale,
+				mode.layout.confirmHeight, mode.layout.confirmGapBelowSpread, -6.06f, mode.layout.confirmBottomMargin);
+			float unscaledWorldY = ShopSettleMode.ConfirmSlotWorldY(0f, baseScale,
+				mode.layout.confirmHeight, mode.layout.confirmGapBelowSpread, -6.06f, mode.layout.confirmBottomMargin);
+			Assert.AreEqual(expectedWorldY - stage.position.y, button.transform.localPosition.y, 1e-4f);
+			Assert.Greater(Mathf.Abs(expectedWorldY - unscaledWorldY), 0.1f,
+				"test setup distinguishes fitted scale from base scale");
+			Assert.GreaterOrEqual(button.transform.localPosition.y - 0.75f, -6.06f + mode.layout.confirmBottomMargin - 1e-3f);
+		}
 	}
 
 	[Test]
