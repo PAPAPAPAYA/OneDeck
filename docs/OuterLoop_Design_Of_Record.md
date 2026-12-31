@@ -521,6 +521,111 @@ See Appendix B. They are kept for traceability only - do not quote them as curre
   guard `RosterCap` at claim time. The Monte Carlo stream is Python `random.Random` (statistically
   faithful, not bit-identical to C# `System.Random`).
 
+### 15.4 Playground self-pick & self-pick gift alignment (2026-12-31)
+
+- **Scope**: editor-only test harness for the three self-pick fixed unlocks and their G5/G7 settlement
+	gifts (`plans/plan-outer-loop-self-pick-playground-2026-12-31.md`). Zero runtime scripts, prefabs or
+	balance rules are changed. `OuterLoopPreset` indices `0..12` are unchanged; `13..19` are appended:
+	- `13 SelfPickG5_PendingU` (G5): `fixed_g5_self_pick_u_deck` (`自择`) unlocked, Deck track Pending
+	  (`✦✦`, A-class battle-passive pool only, U rarity), Upgrade track Inactive, pure Session-0 shop
+	  (`ShopSettleMode.Active == false`). Slot 0 is reserved for the pending pick: ZOMBIE starter count
+	  is `deckSize - 1` and later physical cards start at slot 1. Buy/reroll are locked while at least
+	  one pool candidate is owned; selling is still allowed.
+	- `14 SelfPickG7_BothPending` (G7): G5 Deck `自择` and G7 Upgrade `点化` both unlocked, both tracks
+	  Pending (`✦✦` on both slot 0s), buy/reroll locked until both are completed.
+	- `15 SelfPickG7_UpgradeOnlyPending` (G7): Deck track pre-completed via a synchronous seam
+	  (`ShopSelfPickService.MarkCompleted(Deck)` + `ShopManager.GrantSelfPickedCardToDeck` for a
+	  deterministic owned A-class U id, recorded in `progress.owned` so the compendium shows it
+	  unlocked), so the player lands straight on an Upgrade-only Pending state.
+	- `16 SelfPickG9_UR_SparseOwned` (G9): `fixed_g9_self_pick_ur_deck` unlocked -> Deck includes U+R
+	  (`✦✦✦`), `owned` curated sparse so bright unlocked U and R cards coexist with locked shadows
+	  (unowned candidates render dim and cannot be confirmed); Upgrade pre-completed via the same seam.
+	- `17 SelfPickGiftG5_Due` (G5, `granted = 3`), `18 SelfPickGiftG7_Due` (G7, `granted = 2`,
+	  `PreobtainThroughGame = 6`), `19 SelfPickGiftG9_NoGift` (G9, `granted = 1`,
+	  `PreobtainThroughGame = 8`): normal settle entry. G5 pre-rolls an unowned U A-class gift
+	  (`SelfPickDeckGiftId`, independent derived RNG), G7 pre-rolls an unowned U B-class upgrade gift
+	  (`SelfPickUpgradeGiftId`), G9 extends the pick range to U+R and grants no extra gift card. Gift
+	  cards ride the first effective pack reveal as ordinary passive cards (no `解锁` caption, no
+	  `MetaCardFaceView`); flipping grants `owned` only (never `fixedUnlocks`), marks
+	  `CompendiumUnlockNotice` pending-new for catalog badge display, and keeps `MetaProgress.owned`
+	  across `Exit()` -> new-run `ResetRun` (`InitializeNewRun` -> Pending self-pick track).
+- **Probes**: sibling leaf menu `Tools/Play/Outer Loop Self-Pick Probe (OSP)` (kept outside
+	`Tools/Play/Outer Loop Playground/` so that menu stays a leaf) and Playground button
+	`Run self-pick suite (OSP-1..8)`. Hosted on `CombatManager.Me` like `OuterLoopSrerollProbe`, with
+	mutual exclusion against `Running` and all other Outer Loop probes, `Application.runInBackground = true`
+	saved/restored, `Time.timeScale == 1` / `!GamePause.GameplayBlocked` asserted at picker open, and a
+	`finally` that restores full sandbox state before emitting `[PROBE DONE] pass=... fail=... skip=...`.
+	Rows:
+	- `OSP-1` G5 slot-0 reservation, ZOMBIE -1, buy/reroll lock (asserted even with topped-up sandbox
+	  purse) vs sell still paying refund and keeping the reservation, leave button live.
+	- `OSP-2` picker open: title `选择 1 张被动加入卡组`, tag filters (no rarity star tags), tag filter
+	  apply/reset, unowned locked-shadow `TriggerClick()` no-op, `选择` button on the opposite side of
+	  the pinned tooltip, cancel leaves Pending and re-open works.
+	- `OSP-3` confirm via `选择` -> Completed and locks lift immediately in the same frame while the
+	  0.32 s flight converges without teleport snaps to slot 0 (`GetSelfPickSlotWorldPosition(Deck)`,
+	  scale within 2% of `GetSelfPickNormalCardScale(Deck)`); resulting card sells for half price and
+	  stays Completed (no re-Pending), and a shelf buy succeeds with the lock lifted.
+	- `OSP-4` G7 Upgrade-only Pending: title `选择 1 张商店被动`, no tag filter buttons, B-class U-only
+	  candidates, locked-view negative check, lands in utility slot 0 without consuming a battle slot.
+	- `OSP-5` G7 Both Pending: partial completion lifts only Deck, keeping Upgrade `✦✦` and buy/reroll
+	  locks; two-stage ESC (`HandleBack` once unfocuses, twice closes compendium without opening the
+	  pause menu or stranding `ShopInputGate`), then full completion unlocks everything.
+	- `OSP-6` G9 U+R range: `✦✦✦` star text, U and R A-class candidates in grid (no B-class utility
+	  cards), owned R confirm lands at Deck slot 0 and sells for half price.
+	- `OSP-7` expiry and anti-softlock: advancing `sessionNum` past 0 expires Pending tracks with no
+	  make-up ZOMBIE refill (checked across `ExitShop`/`EnterShop` and a Session-0
+	  `FillStarterDeckAtNewRunStart` seam); `owned` stripped of all B-class candidates makes
+	  `HasSelectablePool(Upgrade)` false so buy/reroll are NOT locked and canceling the all-shadow
+	  picker releases `ShopInputGate`.
+	- `OSP-8` settle gifts and cross-run closure: real pack button click mounts `解锁` tiles + gift
+	  cards, flipping gift adds to `owned` (not `fixedUnlocks`) with `selfPick` star not spent and
+	  notice pending, bottom confirm advances picks and exits cleanly, Session 0 initializes Deck
+	  Pending with the gifted card selectable and unlocked; G7 and G9 and pool-exhausted G5 negative
+	  cases also verified without stuck spreads.
+- **Playground window**: `CanSeed` allows re-seeding while `ShopSettleMode.Active` (when no phase
+	transition is running); `Seed` self-exits any active settle via `ForceExitForProbe()` after
+	`EnsureSandbox()` and resets `playerDeckRef.ResetToDefault()` before rebuilding. `RestoreSandbox`
+	(`End sandbox / restore statics`) is clickable during settle too because it exits settle safely
+	while the temp-file overrides are still active. `selfPick:` summary line is emitted in
+	`OuterLoopUiSnapshot.ToSummary()` even in non-settle Session-0 shop.
+- **Sandbox hardening**: `SelfPickPrefsSnapshot` snapshots the four self-pick PlayerPrefs keys on
+	sandbox start and restores them (writing back existing keys, `DeleteKey` for originally absent
+	keys, then one `PlayerPrefs.Save()`) after `ShopSelfPickService.ClearForTests()`. Sandbox also
+	captures and restores `ShopManager.purse`, `ShopManager.deckSize`, `ShopManager.upgradeCap`, and a
+	`List<GameObject>` copy of `playerDeckRef.deck` (never `SetDirty`/`SaveAssets` on SOs).
+	`CompendiumUnlockNotice` is restored via `ClearForTests()` + re-`MarkUnlocked` of the captured
+	`Snapshot()` ids. Between presets and in probe `finally`, `CleanupSelfPickTransientState` closes an
+	open self-pick compendium (`PauseMenu.CloseCompendium()`), kills and destroys `_selfPickFlyingCard`
+	plus its flight tweens (and nulls `_selfPickFlightMove`/`_selfPickFlightScale`), and clears
+	`PoolOverrideForTests`, `SessionNumOverrideForTests` and `UtilitySlotZeroPrefab`.
+- **Snapshot fields**: `selfPickDeckState`, `selfPickUpgradeState`, `selfPickDeckIncludesRare`,
+	`selfPickDeckStarText`, `selfPickUpgradeStarText`, `selfPickDeckStarActive`,
+	`selfPickUpgradeStarActive`, `selfPickDeckButtonActive`, `selfPickUpgradeButtonActive`,
+	`selfPickDeckButtonLabel`, `selfPickUpgradeButtonLabel`, `selfPickBuyRerollBlocked`,
+	`selfPickHasSelectableDeckPool`, `selfPickHasSelectableUpgradePool`, `selfPickFlyingCardPresent`,
+	`selfPickCompendiumOpen`, `selfPickCompendiumHeader`, `selfPickCompendiumShowFilters`,
+	`selfPickCompendiumSelectVisible`, `selfPickCompendiumViewCount`, `selfPickCompendiumLockedCount`,
+	`selfPickCompendiumUnlockedCount`, `selfPickPendingGiftsCount`, `selfPickDeckGiftId`,
+	`selfPickUpgradeGiftId`, `selfPickDeckGiftGranted`, `selfPickUpgradeGiftGranted`.
+- **T1 manual eye-check checklist (Play Mode, GameScene)**:
+	1. Real mouse click `自选` on slot 0, click a bright candidate cell, toggle a Tag filter, and click
+	   the floating `选择` button — no keyboard/test seam required.
+	2. Hover/click a locked shadow candidate: no focus zoom, no tooltip, no `选择` button appears.
+	3. Check the `选择` button sits on the non-tooltip side of the focused card (flips side together
+	   with the tooltip) and is never covered by it.
+	4. After `选择`, the enlarged compendium card flies into slot 0 without position/scale pop or jump
+	   at handoff; the ZOMBIE filler is already back / absent per slot-0 target with no double card.
+	5. Two-stage ESC: first ESC unfocuses and hides `选择`, second ESC closes the compendium and returns
+	   to the shop without popping the pause menu or leaving input blocked.
+	6. Settlement gift: `解锁` tile and gift card appear together; gift card looks like a normal
+	   passive card (no `解锁` label), flips normally, does not block flipping remaining cards or the
+	   bottom advance button, and after `开始新局` the gifted card is selectable in the new-run `自选`.
+- **T2 limitation**: Playwright / headless browser automation is not applicable to world-space
+	Unity `PhysButton` + `CompendiumWorldButton` + separate render-layer compendium camera rendering;
+	real-mouse feel, layout overlap and motion smoothness remain T1 manual eye-check items (with OSP
+	covering the automated Play assertions). Automated EditMode tests cover pure contracts only, not
+	Play-mode coroutine behavior.
+
 ## 16. Open Items & Watchpoints
 
 1. Playtest: the first runs draw from the 30-card default pool (32 Commons minus the two target-gated

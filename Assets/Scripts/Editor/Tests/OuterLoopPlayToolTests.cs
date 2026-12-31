@@ -21,7 +21,7 @@ public class OuterLoopPlayToolTests
 		Assert.AreEqual(21, maxSlots.games, "the settle visit steps back to G20 for the 14 ceiling");
 		Assert.AreEqual(0, maxSlots.granted);
 		Assert.AreEqual(10, maxSlots.purchases);
-		Assert.AreEqual(OuterLoopPlayFixtures.Presets.Length, 8);
+		Assert.AreEqual(System.Enum.GetValues(typeof(OuterLoopPreset)).Length, OuterLoopPlayFixtures.Presets.Length);
 	}
 
 	[Test]

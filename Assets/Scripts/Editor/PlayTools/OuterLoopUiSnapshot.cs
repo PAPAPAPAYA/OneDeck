@@ -230,6 +230,33 @@ namespace OneDeckPlayTools
 		public List<OuterLoopSellSnapshot> sells = new List<OuterLoopSellSnapshot>();
 		public List<string> deckTypeIds = new List<string>();
 		public List<string> utilityTypeIds = new List<string>();
+		public string selfPickDeckState = "";
+		public string selfPickUpgradeState = "";
+		public bool selfPickDeckIncludesRare;
+		public string selfPickDeckStarText = "";
+		public string selfPickUpgradeStarText = "";
+		public bool selfPickDeckStarActive;
+		public bool selfPickUpgradeStarActive;
+		public bool selfPickDeckButtonActive;
+		public bool selfPickUpgradeButtonActive;
+		public string selfPickDeckButtonLabel = "";
+		public string selfPickUpgradeButtonLabel = "";
+		public bool selfPickBuyRerollBlocked;
+		public bool selfPickHasSelectableDeckPool;
+		public bool selfPickHasSelectableUpgradePool;
+		public bool selfPickFlyingCardPresent;
+		public bool selfPickCompendiumOpen;
+		public string selfPickCompendiumHeader = "";
+		public bool selfPickCompendiumShowFilters;
+		public bool selfPickCompendiumSelectVisible;
+		public int selfPickCompendiumViewCount;
+		public int selfPickCompendiumLockedCount;
+		public int selfPickCompendiumUnlockedCount;
+		public int selfPickPendingGiftsCount;
+		public string selfPickDeckGiftId = "";
+		public string selfPickUpgradeGiftId = "";
+		public bool selfPickDeckGiftGranted;
+		public bool selfPickUpgradeGiftGranted;
 
 		public OuterLoopNamedRect FindRect(string name)
 		{
@@ -275,6 +302,14 @@ namespace OneDeckPlayTools
 				+ " local=" + settleRerollButtonLocalPos.x.ToString("0.###") + "," + settleRerollButtonLocalPos.y.ToString("0.###"));
 			sb.AppendLine("row open=" + offerRowOpenId + " base=" + offerRowBaseOpenId + " rev=" + rowRevision
 				+ " width=" + offerRowWidth + " allClaimed=" + allClaimed + " revealDim=" + revealDimVisible);
+			sb.AppendLine("selfPick: deck=" + selfPickDeckState + " upg=" + selfPickUpgradeState
+				+ " incR=" + selfPickDeckIncludesRare + " star=[" + selfPickDeckStarText + "/" + selfPickUpgradeStarText + "]"
+				+ " starAct=" + selfPickDeckStarActive + "/" + selfPickUpgradeStarActive
+				+ " btnAct=" + selfPickDeckButtonActive + "/" + selfPickUpgradeButtonActive
+				+ " lock=" + selfPickBuyRerollBlocked + " selPool=" + selfPickHasSelectableDeckPool + "/" + selfPickHasSelectableUpgradePool
+				+ " fly=" + selfPickFlyingCardPresent + " comp=" + selfPickCompendiumOpen
+				+ " views=" + selfPickCompendiumViewCount + "(u" + selfPickCompendiumUnlockedCount + "/l" + selfPickCompendiumLockedCount + ")"
+				+ " gifts=" + selfPickPendingGiftsCount + " giftIds=[" + selfPickDeckGiftId + "/" + selfPickUpgradeGiftId + "]");
 			return sb.ToString();
 		}
 	}
@@ -424,6 +459,64 @@ namespace OneDeckPlayTools
 				}
 				AddSells(s, "deck", ux.SpawnedPlayerCards);
 				AddSells(s, "upgrades", ux.SpawnedUtilityCards);
+
+				TextMeshPro deckStar = OuterLoopPlayReflection.GetField<TextMeshPro>(ux, "_selfPickDeckStar");
+				TextMeshPro upStar = OuterLoopPlayReflection.GetField<TextMeshPro>(ux, "_selfPickUpgradeStar");
+				GameObject deckBtnRoot = OuterLoopPlayReflection.GetField<GameObject>(ux, "_selfPickDeckButtonRoot");
+				GameObject upBtnRoot = OuterLoopPlayReflection.GetField<GameObject>(ux, "_selfPickUpgradeButtonRoot");
+				PhysButton deckBtn = OuterLoopPlayReflection.GetField<PhysButton>(ux, "_selfPickDeckButton");
+				PhysButton upBtn = OuterLoopPlayReflection.GetField<PhysButton>(ux, "_selfPickUpgradeButton");
+				s.selfPickDeckStarActive = deckStar != null && deckStar.gameObject.activeInHierarchy;
+				s.selfPickUpgradeStarActive = upStar != null && upStar.gameObject.activeInHierarchy;
+				s.selfPickDeckButtonActive = deckBtnRoot != null && deckBtnRoot.activeInHierarchy;
+				s.selfPickUpgradeButtonActive = upBtnRoot != null && upBtnRoot.activeInHierarchy;
+				if (deckBtn != null && deckBtn.label != null) s.selfPickDeckButtonLabel = deckBtn.label.text;
+				if (upBtn != null && upBtn.label != null) s.selfPickUpgradeButtonLabel = upBtn.label.text;
+				s.selfPickFlyingCardPresent = OuterLoopPlayReflection.GetField<GameObject>(ux, "_selfPickFlyingCard") != null;
+			}
+
+			s.selfPickDeckState = ShopSelfPickService.GetState(ShopSelfPickTrack.Deck).ToString();
+			s.selfPickUpgradeState = ShopSelfPickService.GetState(ShopSelfPickTrack.Upgrade).ToString();
+			s.selfPickDeckIncludesRare = ShopSelfPickService.DeckIncludesRare;
+			s.selfPickDeckStarText = ShopSelfPickService.StarTextFor(ShopSelfPickTrack.Deck);
+			s.selfPickUpgradeStarText = ShopSelfPickService.StarTextFor(ShopSelfPickTrack.Upgrade);
+			s.selfPickBuyRerollBlocked = ShopSelfPickService.IsBuyOrRerollBlocked;
+			s.selfPickHasSelectableDeckPool = ShopSelfPickService.HasSelectablePool(ShopSelfPickTrack.Deck);
+			s.selfPickHasSelectableUpgradePool = ShopSelfPickService.HasSelectablePool(ShopSelfPickTrack.Upgrade);
+
+			PauseMenu pm = PauseMenu.Instance;
+			if (pm != null)
+			{
+				CompendiumPage page = pm.CompendiumPage;
+				s.selfPickCompendiumOpen = pm.IsSelfPickCompendiumOpen;
+				if (page != null)
+				{
+					s.selfPickCompendiumHeader = page.SelfPickHeaderText ?? "";
+					s.selfPickCompendiumShowFilters = page.SelfPickShowTagFilters;
+					s.selfPickCompendiumSelectVisible = page.SelfPickSelectButton != null
+						&& page.SelfPickSelectButton.gameObject.activeInHierarchy;
+					s.selfPickCompendiumViewCount = page.Views != null ? page.Views.Count : 0;
+					if (page.Views != null)
+					{
+						for (int i = 0; i < page.Views.Count; i++)
+						{
+							CompendiumCardView v = page.Views[i];
+							if (v == null || v.Entry == null) continue;
+							if (v.Entry.IsUnlocked) s.selfPickCompendiumUnlockedCount++;
+							else s.selfPickCompendiumLockedCount++;
+						}
+					}
+				}
+			}
+
+			MetaSettleSession selfPickSession = MetaProgressStore.PendingSettlement;
+			if (selfPickSession != null)
+			{
+				s.selfPickDeckGiftId = selfPickSession.SelfPickDeckGiftId ?? "";
+				s.selfPickUpgradeGiftId = selfPickSession.SelfPickUpgradeGiftId ?? "";
+				s.selfPickDeckGiftGranted = selfPickSession.SelfPickDeckGiftGranted;
+				s.selfPickUpgradeGiftGranted = selfPickSession.SelfPickUpgradeGiftGranted;
+				s.selfPickPendingGiftsCount = ShopSelfPickService.PendingGifts(selfPickSession).Count;
 			}
 
 			ShopSectionPanels panels = ShopSectionPanels.Instance;

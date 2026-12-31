@@ -146,14 +146,27 @@ namespace OneDeckPlayTools
 			_seed = Mathf.Max(0, EditorGUILayout.IntField("Seed (0 = auto)", _seed));
 			_includeUtility = EditorGUILayout.Toggle("Include utility passive (row 9)", _includeUtility);
 
-			bool probeRunning = OuterLoopMatrixProbe.Running || OuterLoopRevealProbe.Running || OuterLoopSrerollProbe.Running;
+			bool probeRunning = OuterLoopMatrixProbe.Running || OuterLoopRevealProbe.Running
+				|| OuterLoopSrerollProbe.Running || OuterLoopSelfPickProbe.Running;
 			string stageReason;
 			bool canStage = OuterLoopResultToShopScenario.CanStage(out stageReason);
 			using (new EditorGUI.DisabledScope(!canSeed || probeRunning))
 			{
 				EditorGUILayout.LabelField("Presets", EditorStyles.boldLabel);
 				OuterLoopPresetInfo[] presets = OuterLoopPlayFixtures.Presets;
-				for (int i = 0; i < presets.Length; i++)
+				// Keep original 0..12 block untouched in behavior and order; self-pick presets
+				// are appended in their own two labeled groups after index 12.
+				for (int i = 0; i < presets.Length && i < 13; i++)
+				{
+					if (GUILayout.Button(presets[i].name)) Seed(presets[i].preset);
+				}
+				EditorGUILayout.LabelField("Self-Pick: Session 0 Shop (no settle)", EditorStyles.boldLabel);
+				for (int i = 13; i < presets.Length && i < 17; i++)
+				{
+					if (GUILayout.Button(presets[i].name)) Seed(presets[i].preset);
+				}
+				EditorGUILayout.LabelField("Self-Pick: Settle Gifts", EditorStyles.boldLabel);
+				for (int i = 17; i < presets.Length; i++)
 				{
 					if (GUILayout.Button(presets[i].name)) Seed(presets[i].preset);
 				}
@@ -176,6 +189,11 @@ namespace OneDeckPlayTools
 				{
 					OuterLoopSrerollProbe.StartG5Run();
 					_lastAction = "G5 settle-reroll probe started - watch the Console for [PROBE ...] (OLG5)";
+				}
+				if (GUILayout.Button("Run self-pick suite (OSP-1..8)"))
+				{
+					OuterLoopSelfPickProbe.StartRun();
+					_lastAction = "Self-pick probe started - watch the Console for [PROBE ...] (OSP)";
 				}
 			}
 			using (new EditorGUI.DisabledScope(!canStage || probeRunning))
@@ -218,7 +236,7 @@ namespace OneDeckPlayTools
 			{
 				if (GUILayout.Button("Refresh snapshot")) RefreshSnapshot();
 			}
-			using (new EditorGUI.DisabledScope(EditorApplication.isPlaying && ShopSettleMode.Active))
+			using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
 			{
 				if (GUILayout.Button("End sandbox / restore statics")) OuterLoopPlayFixtures.RestoreSandbox();
 			}
@@ -240,6 +258,10 @@ namespace OneDeckPlayTools
 				EditorGUILayout.HelpBox("Sreroll / G5 probe is running...", MessageType.Info);
 			else if (!string.IsNullOrEmpty(OuterLoopSrerollProbe.LastSummary))
 				EditorGUILayout.LabelField("Last sreroll probe", OuterLoopSrerollProbe.LastSummary);
+			if (OuterLoopSelfPickProbe.Running)
+				EditorGUILayout.HelpBox("Self-pick probe (OSP) is running...", MessageType.Info);
+			else if (!string.IsNullOrEmpty(OuterLoopSelfPickProbe.LastSummary))
+				EditorGUILayout.LabelField("Last self-pick probe", OuterLoopSelfPickProbe.LastSummary);
 
 			EditorGUILayout.LabelField("Live snapshot", EditorStyles.boldLabel);
 			if (!string.IsNullOrEmpty(_snapshotError))

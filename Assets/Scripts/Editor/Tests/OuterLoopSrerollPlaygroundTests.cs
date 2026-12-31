@@ -35,23 +35,37 @@ public class OuterLoopSrerollPlaygroundTests
 	// ------------------------------------------------------------------ registry
 
 	[Test]
-	public void PresetEnum_AppendsFiveNewValuesAfterG21_FirstEightUnchanged()
+	public void PresetEnum_AppendsSrerollAndSelfPickAfterG21_FirstThirteenUnchanged()
 	{
+		Assert.AreEqual(0, (int)OuterLoopPreset.G1_ThreePicks);
+		Assert.AreEqual(1, (int)OuterLoopPreset.G1_LastPick);
+		Assert.AreEqual(2, (int)OuterLoopPreset.G1_ZeroPacks);
+		Assert.AreEqual(3, (int)OuterLoopPreset.G4_Exit);
+		Assert.AreEqual(4, (int)OuterLoopPreset.G8_WideRow);
+		Assert.AreEqual(5, (int)OuterLoopPreset.G10_FixedXp5);
+		Assert.AreEqual(6, (int)OuterLoopPreset.Graduated_WithPicks);
 		Assert.AreEqual(7, (int)OuterLoopPreset.G21_MaxSlots);
 		Assert.AreEqual(8, (int)OuterLoopPreset.G5_SettleRerollUnlock);
 		Assert.AreEqual(9, (int)OuterLoopPreset.G5_SettleRerollReady);
 		Assert.AreEqual(10, (int)OuterLoopPreset.G5_SettleRerollLockedG4);
 		Assert.AreEqual(11, (int)OuterLoopPreset.G11_SrerollUpgradePack);
 		Assert.AreEqual(12, (int)OuterLoopPreset.G11_SrerollCapped);
-		Assert.AreEqual(13, Enum.GetValues(typeof(OuterLoopPreset)).Length);
+		Assert.AreEqual(13, (int)OuterLoopPreset.SelfPickG5_PendingU);
+		Assert.AreEqual(14, (int)OuterLoopPreset.SelfPickG7_BothPending);
+		Assert.AreEqual(15, (int)OuterLoopPreset.SelfPickG7_UpgradeOnlyPending);
+		Assert.AreEqual(16, (int)OuterLoopPreset.SelfPickG9_UR_SparseOwned);
+		Assert.AreEqual(17, (int)OuterLoopPreset.SelfPickGiftG5_Due);
+		Assert.AreEqual(18, (int)OuterLoopPreset.SelfPickGiftG7_Due);
+		Assert.AreEqual(19, (int)OuterLoopPreset.SelfPickGiftG9_NoGift);
+		Assert.AreEqual(20, Enum.GetValues(typeof(OuterLoopPreset)).Length);
 	}
 
 	[Test]
-	public void Presets_ListCoversAllThirteen_InfoResolvesEveryPreset()
+	public void Presets_ListCoversAllTwenty_InfoResolvesEveryPreset()
 	{
 		OuterLoopPresetInfo[] presets = OuterLoopPlayFixtures.Presets;
-		Assert.AreEqual(13, presets.Length);
-		Assert.AreEqual(13, Enum.GetValues(typeof(OuterLoopPreset)).Length);
+		Assert.AreEqual(20, presets.Length);
+		Assert.AreEqual(20, Enum.GetValues(typeof(OuterLoopPreset)).Length);
 		var names = new HashSet<string>();
 		foreach (OuterLoopPreset preset in Enum.GetValues(typeof(OuterLoopPreset)))
 		{
