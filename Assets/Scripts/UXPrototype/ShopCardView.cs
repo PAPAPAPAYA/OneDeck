@@ -155,6 +155,7 @@ public class ShopCardView : MonoBehaviour
 
 		bool affordable = !isShopItem
 			|| (ShopManager.me != null && ShopManager.me.purse != null
+				&& !ShopSelfPickService.IsBuyOrRerollBlocked
 				&& ShopManager.me.purse.value >= ShopManager.me.GetEffectiveBuyPrice(_cardPhysObj.cardImRepresenting));
 		priceButton.SetDisabled(SellButtonDisabled(isShopItem, affordable, ShopSettleMode.Active));
 		priceButton.SetInputSuppressed(SellButtonInputSuppressed(isShopItem, ShopSettleMode.RevealDimVisible));
@@ -894,6 +895,14 @@ public class ShopCardView : MonoBehaviour
 		{
 			ShopManager.me.BuyFunc(_cardPhysObj.shopItemIndex);
 		}
+	}
+
+	/// <summary>Immediate price/lock refresh hook used by ShopUXManager after self-pick changes.</summary>
+	public void RefreshPriceDisplayNow()
+	{
+		// Test rigs can add ShopCardView to bare objects that carry no physical-card component.
+		if (_cardPhysObj == null) return;
+		UpdatePriceDisplay();
 	}
 
 	private void TrySell()

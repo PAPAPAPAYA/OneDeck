@@ -579,4 +579,20 @@ public class CardTagTooltip : MonoBehaviour
 			_panel.position = worldPos;
 		}
 	}
+
+	/// <summary>
+	/// Screen-space center of the pinned tooltip panel when one is visible. Self-pick uses this to
+	/// place its confirm button on the opposite side of the focused card.
+	/// </summary>
+	public static bool TryGetPinnedPanelScreenCenter(out Vector2 screenCenter)
+	{
+		screenCenter = Vector2.zero;
+		if (_instance == null || _instance._panel == null || !_instance._pinned
+			|| !_instance._panel.gameObject.activeInHierarchy) return false;
+		Camera cam = _instance._canvas != null && _instance._canvas.renderMode != RenderMode.ScreenSpaceOverlay
+			? _instance._canvas.worldCamera
+			: null;
+		screenCenter = RectTransformUtility.WorldToScreenPoint(cam, _instance._panel.position);
+		return true;
+	}
 }

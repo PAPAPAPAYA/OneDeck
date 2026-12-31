@@ -281,7 +281,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		// A stage that could not build (missing chrome sprite/font) must not strand the reset:
 		// Exit still runs ResetRunForNewRun and rebuilds the shelf.
 		if (!_stageOk) { Exit(); return; }
-		SettleEntryRoute route = RouteForSession(_session, _panelShown, IsExhausted(), PendingFixedUnlockIds().Count);
+		SettleEntryRoute route = RouteForSession(_session, _panelShown, IsExhausted(), PendingFixedUnlockIds().Count, PendingGiftsForReveal().Count);
 		if (route != SettleEntryRoute.PickWalk) { RenderPick(); return; }
 		// Entry animation replays the whole run's XP gain and assumes pick 0; a resumed visit that
 		// already claimed picks lands straight on the remaining walk instead of replaying stale XP.
@@ -852,11 +852,12 @@ public partial class ShopSettleMode : MonoBehaviour
 	/// fixed unlocks get their reveal, and only when neither remains does the visit reach the
 	/// no-pack end screen. Never routes directly to Exit - leaving settle is player-confirmed.
 	/// </summary>
-	public static SettleEntryRoute RouteForSession(MetaSettleSession session, bool panelShown, bool exhausted, int pendingUnlockCount)
+	public static SettleEntryRoute RouteForSession(MetaSettleSession session, bool panelShown, bool exhausted, int pendingUnlockCount,
+		int pendingGiftCount = 0)
 	{
 		if (session == null) return SettleEntryRoute.NoPackEnd;
 		if (!session.AllClaimed && panelShown && !exhausted) return SettleEntryRoute.PickWalk;
-		return pendingUnlockCount > 0 ? SettleEntryRoute.UnlockReveal : SettleEntryRoute.NoPackEnd;
+		return pendingUnlockCount > 0 || pendingGiftCount > 0 ? SettleEntryRoute.UnlockReveal : SettleEntryRoute.NoPackEnd;
 	}
 
 	/// <summary>The pack panel draws only when picks can actually claim something (R16).</summary>
@@ -1343,7 +1344,7 @@ public partial class ShopSettleMode : MonoBehaviour
 			return;
 		}
 
-		SettleEntryRoute route = RouteForSession(_session, _panelShown, IsExhausted(), PendingFixedUnlockIds().Count);
+		SettleEntryRoute route = RouteForSession(_session, _panelShown, IsExhausted(), PendingFixedUnlockIds().Count, PendingGiftsForReveal().Count);
 		if (route == SettleEntryRoute.UnlockReveal) { ShowFixedUnlockReveal(); return; }
 		if (route == SettleEntryRoute.NoPackEnd) { ShowNoPack(); return; }
 
@@ -1557,7 +1558,8 @@ public partial class ShopSettleMode : MonoBehaviour
 		// Compute pending fixed unlocks BEFORE the empty-claim short-circuit: an offer that
 		// materialized zero cards must not swallow the fixed unlock tiles riding this reveal.
 		List<string> fixedIds = PendingFixedUnlockIds();
-		if (n == 0 && fixedIds.Count == 0) { RetryRenderPick(); return; }
+		List<ShopSelfPickPendingGift> gifts = PendingGiftsForReveal();
+		if (n == 0 && fixedIds.Count == 0 && gifts.Count == 0) { RetryRenderPick(); return; }
 		Camera cam = Camera.main;
 		Vector3 stagePos = _stage != null ? _stage.position : Vector3.zero;
 		Vector3 center = cam != null
@@ -1571,7 +1573,10 @@ public partial class ShopSettleMode : MonoBehaviour
 		// Fixed unlock tiles ride the FIRST effective reveal (plan §4.4.1): pitch and slots are
 		// computed from the combined count up front (with n == 0 fixed tiles occupy slots 0..k-1);
 		// ids stay un-obtained until each tile is flipped, so a retry re-mounts only the remainder.
-		int total = n + fixedIds.Count;
+		// Self-pick gift cards (G5/G7) ride the same spread right after the fixed unlock tiles, in
+		// pending-gift order; they are ordinary passive cards (no unlock caption) and stay pending
+		// until flipped, so a resume re-mounts only the unclaimed remainder.
+		int total = n + fixedIds.Count + gifts.Count;
 		float pitch = SpreadPitchFor(total, cardWidth, layout.spreadGap, orthographicSize * 2f * aspect);
 		_spreadTotal = 0;
 		_flipped = 0;
@@ -1589,6 +1594,13 @@ public partial class ShopSettleMode : MonoBehaviour
 			Vector3 slot = new Vector3(SpreadSlotX(n + j, total, center.x, pitch), center.y,
 				stagePos.z + SpreadZ);
 			if (SpawnFixedUnlockTile(fixedIds[j], slot, spreadScale, n + j)) _spreadTotal++;
+		}
+		for (int k = 0; k < gifts.Count; k++)
+		{
+			int slotIndex = n + fixedIds.Count + k;
+			Vector3 slot = new Vector3(SpreadSlotX(slotIndex, total, center.x, pitch), center.y,
+				stagePos.z + SpreadZ);
+			if (SpawnSelfPickGiftCard(gifts[k], slot, spreadScale, from, slotIndex)) _spreadTotal++;
 		}
 		// Nothing could be spawned (headless / unwired prefab): never strand the walk or auto-exit.
 		if (_spreadTotal == 0) { RetryRenderPick(); return; }
@@ -1689,7 +1701,7 @@ public partial class ShopSettleMode : MonoBehaviour
 	//             preview still sorts above the chrome with its shadow behind.
 	//   Related:  VISUAL-FIX(2026-10-02) in CardPhysObjScript.SetEnlargedSorting;
 	//             ShopUXManager.enlargedSortingOrder (shared boost, 50)
-	private bool SpawnCard(string typeID, Vector3 slot, float spreadScale, Vector3 from, int index)
+	private bool SpawnCard(string typeID, Vector3 slot, float spreadScale, Vector3 from, int index, Action onFlippedOverride = null)
 	{
 		var ux = ShopUXManager.Instance;
 		CardScript script = FindCardScript(typeID);
@@ -1713,7 +1725,7 @@ public partial class ShopSettleMode : MonoBehaviour
 		});
 		phys.SetTargetScale(Vector3.one * spreadScale, Ease.OutBack, 0.42f, delay);
 		var flip = card.AddComponent<ShopSettleFlipCard>();
-		flip.Bind(phys, OnCardFlipped);
+		flip.Bind(phys, onFlippedOverride ?? OnCardFlipped);
 		_spreadFlips.Add(flip);
 		return true;
 	}

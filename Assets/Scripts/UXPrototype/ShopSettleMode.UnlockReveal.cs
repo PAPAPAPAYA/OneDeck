@@ -125,15 +125,25 @@ public partial class ShopSettleMode
 		float spreadScale = ux != null && ux.physCardEnlargeSize > 0f ? ux.physCardEnlargeSize : _sz.x;
 		float cardWidth = CardFaceWidthFactor * spreadScale;
 		var fixedIds = PendingFixedUnlockIds();
-		int total = fixedIds.Count;
+		// Gifts ride right after the fixed unlock tiles in the same spread; their slots count
+		// toward total so pitch, auto-settle timing and the forward gate include them.
+		List<ShopSelfPickPendingGift> gifts = PendingGiftsForReveal();
+		int total = fixedIds.Count + gifts.Count;
 		float pitch = SpreadPitchFor(total, cardWidth, layout.spreadGap, orthographicSize * 2f * aspect);
 		_spreadTotal = 0;
 		_flipped = 0;
-		for (int j = 0; j < total; j++)
+		for (int j = 0; j < fixedIds.Count; j++)
 		{
 			Vector3 slot = new Vector3(SpreadSlotX(j, total, center.x, pitch), center.y,
 				stagePos.z + SpreadZ);
 			if (SpawnFixedUnlockTile(fixedIds[j], slot, spreadScale, j)) _spreadTotal++;
+		}
+		for (int k = 0; k < gifts.Count; k++)
+		{
+			int slotIndex = fixedIds.Count + k;
+			Vector3 slot = new Vector3(SpreadSlotX(slotIndex, total, center.x, pitch), center.y,
+				stagePos.z + SpreadZ);
+			if (SpawnSelfPickGiftCard(gifts[k], slot, spreadScale, slot, slotIndex)) _spreadTotal++;
 		}
 		// Persist that these tiles were mounted once; resume still filters by obtained so a quit
 		// between mount and flip brings back every tile the player had not flipped yet.
@@ -159,7 +169,7 @@ public partial class ShopSettleMode
 	/// <summary>The no-pack gate (plan §4.4.2): due tiles go to their own reveal scene, never an exit.</summary>
 	private void ShowNoPackOrUnlockReveal()
 	{
-		if (PendingFixedUnlockIds().Count > 0)
+		if (PendingFixedUnlockIds().Count > 0 || PendingGiftsForReveal().Count > 0)
 		{
 			ShowFixedUnlockReveal();
 			return;

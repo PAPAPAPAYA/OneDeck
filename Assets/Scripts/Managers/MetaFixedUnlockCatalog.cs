@@ -29,10 +29,13 @@ namespace DefaultNamespace.Managers
 		public const string CeilingG4Id = "fixed_g4_ceilings";
 		public const string RunShapeG4Id = "fixed_g4_run_shape";
 		public const string CeilingG6Id = "fixed_g6_ceilings";
+		public const string SelfPickDeckG5Id = "fixed_g5_self_pick_u_deck";
 		public const string SlotG8Id = "fixed_g8_slots";
+		public const string SelfPickUpgradeG7Id = "fixed_g7_self_pick_u_upgrade";
 		public const string RowWidthId = "fixed_g8_row_width";
 		public const string RunShapeG8Id = "fixed_g8_run_shape";
 		public const string CeilingG10Id = "fixed_g10_ceilings";
+		public const string SelfPickDeckRangeG9Id = "fixed_g9_self_pick_ur_deck";
 		/// <summary>
 		/// Flipping this card grants the xp tier once (idempotent tier guard in MetaSettleService);
 		/// settlement itself never writes the tier before the player obtains the card.
@@ -54,12 +57,15 @@ namespace DefaultNamespace.Managers
 			new MetaFixedUnlockDef { Id = SlotG4Id, Games = 4, DisplayName = "槽位 +1", Effect = "卡组与升级槽位 +1", IconKey = "slots" },
 			new MetaFixedUnlockDef { Id = CeilingG4Id, Games = 4, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
 			new MetaFixedUnlockDef { Id = RunShapeG4Id, Games = 4, DisplayName = "新局形式", Effect = "7 场战斗 · 目标 4 胜", IconKey = "run_shape" },
+			new MetaFixedUnlockDef { Id = SelfPickDeckG5Id, Games = 5, DisplayName = "自择", Effect = "开局可自选 1 张已解锁的 ✦✦ 被动", IconKey = "self_pick" },
 			new MetaFixedUnlockDef { Id = CeilingG6Id, Games = 6, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
+			new MetaFixedUnlockDef { Id = SelfPickUpgradeG7Id, Games = 7, DisplayName = "点化", Effect = "开局可自选 1 张已解锁的 ✦✦ 商店被动", IconKey = "self_pick" },
 			new MetaFixedUnlockDef { Id = SlotG8Id, Games = 8, DisplayName = "槽位 +1", Effect = "卡组与升级槽位 +1", IconKey = "slots" },
 			// "3 -> 4" planned copy: U+2192 has no glyph in any card-face font, so the settled text
 			// reads 变 instead (same glyph-probe rule that retired the fullwidth brackets).
 			new MetaFixedUnlockDef { Id = RowWidthId, Games = 8, DisplayName = "卡包行 +1", Effect = "商店卡包位 3 变 4", IconKey = "row_width" },
 			new MetaFixedUnlockDef { Id = RunShapeG8Id, Games = 8, DisplayName = "新局形式", Effect = "10 场战斗 · 目标 6 胜", IconKey = "run_shape" },
+			new MetaFixedUnlockDef { Id = SelfPickDeckRangeG9Id, Games = 9, DisplayName = "自择", Effect = "开局自选被动范围增加 ✦✦✦", IconKey = "self_pick" },
 			new MetaFixedUnlockDef { Id = CeilingG10Id, Games = 10, DisplayName = "上限 +1", Effect = "卡组与升级上限 +1", IconKey = "caps" },
 			// Effect copy is formatted from MetaConfigSO.xpPerTierBonus at the face-build seam; this
 			// string is only the config-less fallback (the catalog stores no live number).

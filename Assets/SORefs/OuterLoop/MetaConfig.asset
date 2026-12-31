@@ -82,9 +82,15 @@ MonoBehaviour:
   - id: fixed_g4_run_shape
     displayName: "\u65B0\u5C40\u5F62\u5F0F"
     effect: "7 \u573A\u6218\u6597 \xB7 \u76EE\u6807 4 \u80DC"
+  - id: fixed_g5_self_pick_u_deck
+    displayName: "\u81EA\u62E9"
+    effect: "\u5F00\u5C40\u53EF\u81EA\u9009 1 \u5F20\u5DF2\u89E3\u9501\u7684 \u2726\u2726 \u88AB\u52A8"
   - id: fixed_g6_ceilings
     displayName: "\u4E0A\u9650 +1"
     effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u4E0A\u9650 +1"
+  - id: fixed_g7_self_pick_u_upgrade
+    displayName: "\u70B9\u5316"
+    effect: "\u5F00\u5C40\u53EF\u81EA\u9009 1 \u5F20\u5DF2\u89E3\u9501\u7684 \u2726\u2726 \u5546\u5E97\u88AB\u52A8"
   - id: fixed_g8_slots
     displayName: "\u69FD\u4F4D +1"
     effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u69FD\u4F4D +1"
@@ -94,6 +100,9 @@ MonoBehaviour:
   - id: fixed_g8_run_shape
     displayName: "\u65B0\u5C40\u5F62\u5F0F"
     effect: "10 \u573A\u6218\u6597 \xB7 \u76EE\u6807 6 \u80DC"
+  - id: fixed_g9_self_pick_ur_deck
+    displayName: "\u81EA\u62E9"
+    effect: "\u5F00\u5C40\u81EA\u9009\u88AB\u52A8\u8303\u56F4\u589E\u52A0 \u2726\u2726\u2726"
   - id: fixed_g10_ceilings
     displayName: "\u4E0A\u9650 +1"
     effect: "\u5361\u7EC4\u4E0E\u5347\u7EA7\u4E0A\u9650 +1"

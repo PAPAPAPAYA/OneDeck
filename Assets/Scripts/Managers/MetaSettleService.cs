@@ -42,6 +42,12 @@ namespace DefaultNamespace.Managers
 		public int FirstPickIndex; // 1-based pick index of Picks[0]
 		/// <summary>Bumped when the 卡包刷新 tier re-rolls a stored row (the commit id must follow).</summary>
 		public int RowRevision;
+		/// <summary>G5 settlement gift pre-drawn once in BeginSession; granted when the gift card flips.</summary>
+		public string SelfPickDeckGiftId;
+		public bool SelfPickDeckGiftGranted;
+		/// <summary>G7 settlement gift pre-drawn once in BeginSession; granted when the gift card flips.</summary>
+		public string SelfPickUpgradeGiftId;
+		public bool SelfPickUpgradeGiftGranted;
 		public List<MetaSettlePick> Picks = new List<MetaSettlePick>();
 		/// <summary>Fixed unlock ids due for presentation at this settlement. Presentation alone
 		/// grants nothing: numeric/pool effects apply only when the tile is obtained (flip or bypass).</summary>
@@ -77,7 +83,8 @@ namespace DefaultNamespace.Managers
 		/// claim each granted pick here (bypass) or hand a stored session to the settle mode.
 		/// </summary>
 		public static MetaRunEndResult ApplyRunEnd(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg,
-			int wins, int losses, int target, int games, System.Random rng, bool autoClaim = true, int draws = 0)
+			int wins, int losses, int target, int games, System.Random rng, bool autoClaim = true, int draws = 0,
+			IList<GameObject> cardPrefabs = null)
 		{
 			var result = new MetaRunEndResult();
 			if (progress == null || cfg == null) return result;
@@ -101,7 +108,7 @@ namespace DefaultNamespace.Managers
 			// it must exist even with ZERO granted picks (a no-pack run end still resets the run).
 			if (!autoClaim)
 			{
-				result.session = BeginSession(progress, pool, cfg, games, rng, firstPickIndex, granted, result.xp);
+				result.session = BeginSession(progress, pool, cfg, games, rng, firstPickIndex, granted, result.xp, cardPrefabs);
 				return result;
 			}
 			// Bypass (tests AND production with the settle mode off - the !deferToUi path): no UI
@@ -110,8 +117,19 @@ namespace DefaultNamespace.Managers
 			// claimedCards/owned - different axes (plan §4.5.4).
 			foreach (MetaFixedUnlockDef def in MetaFixedUnlockCatalog.Due(games, progress.fixedUnlocks))
 			{
+				bool newlyObtained = !progress.fixedUnlocks.Contains(def.Id);
 				ApplyFixedUnlockObtained(progress, def.Id);
 				result.claimedFixedUnlocks.Add(def.Id);
+				if (!newlyObtained) continue;
+				if (def.Id != MetaFixedUnlockCatalog.SelfPickDeckG5Id && def.Id != MetaFixedUnlockCatalog.SelfPickUpgradeG7Id) continue;
+				ShopSelfPickTrack giftTrack = def.Id == MetaFixedUnlockCatalog.SelfPickDeckG5Id ? ShopSelfPickTrack.Deck : ShopSelfPickTrack.Upgrade;
+				string gift = ShopSelfPickService.DrawUnownedGift(ResolveGiftPrefabs(cardPrefabs), progress, giftTrack,
+					DeriveGiftRng(games, firstPickIndex, granted, "bypass-" + giftTrack));
+				if (!string.IsNullOrEmpty(gift) && progress.owned.Add(gift))
+				{
+					CompendiumUnlockNotice.MarkUnlocked(gift);
+					result.claimedCards.Add(gift);
+				}
 			}
 			if (granted <= 0) return result;
 
@@ -151,7 +169,7 @@ namespace DefaultNamespace.Managers
 		/// Rows roll against the pre-flip ActiveSnapshotIds, never live fixedUnlocks.
 		/// </summary>
 		public static MetaSettleSession BeginSession(MetaProgress progress, List<MetaCardRef> pool, MetaConfigSO cfg,
-			int games, System.Random rng, int firstPickIndex, int granted, float xp)
+			int games, System.Random rng, int firstPickIndex, int granted, float xp, IList<GameObject> cardPrefabs = null)
 		{
 			var session = new MetaSettleSession
 			{
@@ -171,6 +189,20 @@ namespace DefaultNamespace.Managers
 			int offerCap = cfg != null ? cfg.fixedUnlockOfferCap : 0;
 			foreach (MetaFixedUnlockDef def in MetaFixedUnlockCatalog.Due(games, progress != null ? progress.fixedUnlocks : null, offerCap))
 				session.FixedUnlockIds.Add(def.Id);
+			if (progress != null)
+			{
+				IList<GameObject> giftPrefabs = ResolveGiftPrefabs(cardPrefabs);
+				if (session.FixedUnlockIds.Contains(MetaFixedUnlockCatalog.SelfPickDeckG5Id))
+				{
+					session.SelfPickDeckGiftId = ShopSelfPickService.DrawUnownedGift(giftPrefabs, progress,
+						ShopSelfPickTrack.Deck, DeriveGiftRng(games, firstPickIndex, granted, "session-deck"));
+				}
+				if (session.FixedUnlockIds.Contains(MetaFixedUnlockCatalog.SelfPickUpgradeG7Id))
+				{
+					session.SelfPickUpgradeGiftId = ShopSelfPickService.DrawUnownedGift(giftPrefabs, progress,
+						ShopSelfPickTrack.Upgrade, DeriveGiftRng(games, firstPickIndex, granted, "session-upgrade"));
+				}
+			}
 			for (int i = 0; i < granted; i++)
 			{
 				var pick = new MetaSettlePick();
@@ -179,6 +211,32 @@ namespace DefaultNamespace.Managers
 			}
 			MetaProgressStore.PendingSettlement = session;
 			return session;
+		}
+
+		private static IList<GameObject> ResolveGiftPrefabs(IList<GameObject> cardPrefabs)
+		{
+			if (cardPrefabs != null) return cardPrefabs;
+			ShopManager shop = ShopManager.me;
+			return shop != null && shop.shopPoolRef != null ? shop.shopPoolRef.deck : null;
+		}
+
+		/// <summary>
+		/// Gift draws use a private stream derived from the settlement coordinates so they never
+		/// consume values from the caller's rng (pack row determinism must not shift).
+		/// </summary>
+		private static System.Random DeriveGiftRng(int games, int firstPickIndex, int granted, string salt)
+		{
+			unchecked
+			{
+				uint hash = 2166136261u;
+				string key = "selfpick-gift:" + games + ":" + firstPickIndex + ":" + granted + ":" + salt;
+				for (int i = 0; i < key.Length; i++)
+				{
+					hash ^= key[i];
+					hash *= 16777619u;
+				}
+				return new System.Random((int)(hash & 0x7FFFFFFF));
+			}
 		}
 
 		/// <summary>Shared obtain write for bypass and tile flip: fixedUnlocks membership plus any

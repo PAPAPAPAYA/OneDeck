@@ -580,7 +580,9 @@ public class ShopSectionPanels : MonoBehaviour
 
 		int freeLeft = shop.FreeRerollsLeft;
 		string label = freeLeft > 0 ? "重掷 $0" : "重掷 $" + shop.RerollPrice;
-		bool disabled = _rerollRolling || (freeLeft <= 0 && shop.purse != null && shop.purse.value < shop.RerollPrice);
+		// Self-pick session 0 locks rerolls until every pending pick is resolved or expired.
+		bool disabled = ShopSelfPickService.IsBuyOrRerollBlocked
+			|| _rerollRolling || (freeLeft <= 0 && shop.purse != null && shop.purse.value < shop.RerollPrice);
 
 		if (label != _lastRerollLabel)
 		{
@@ -605,5 +607,11 @@ public class ShopSectionPanels : MonoBehaviour
 				_rerollLabel.color = disabled ? GameColorPalette.CardTextSoftColor : GameColorPalette.OwnerTextColor;
 			}
 		}
+	}
+
+	/// <summary>Re-evaluates the reroll button's disabled state after a self-pick lock change.</summary>
+	public void RefreshSelfPickRerollLock()
+	{
+		RefreshRerollState();
 	}
 }

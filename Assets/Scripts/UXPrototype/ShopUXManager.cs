@@ -483,6 +483,18 @@ public partial class ShopUXManager : MonoBehaviour
 	/// </summary>
 	public static List<GameObject> OrderUtilityCapableFirst(List<GameObject> cards)
 	{
+		GameObject pinned = ShopSelfPickService.UtilitySlotZeroPrefab;
+		if (pinned != null && cards != null && cards.Contains(pinned))
+		{
+			// A self-picked upgrade card must stay in logical slot 0 after landing; pin it ahead
+			// of the capable-first partition for this one layout pass.
+			var pinnedOrder = new List<GameObject> { pinned };
+			foreach (GameObject card in cards)
+			{
+				if (card != null && card != pinned) pinnedOrder.Add(card);
+			}
+			cards = pinnedOrder;
+		}
 		List<GameObject> capable = new List<GameObject>();
 		List<GameObject> rest = new List<GameObject>();
 		foreach (GameObject card in cards)
@@ -571,9 +583,13 @@ public partial class ShopUXManager : MonoBehaviour
 		private readonly Track _occupyingTrack = new Track();
 		private readonly Track _utilityTrack = new Track();
 
-		public StackSlotAssigner(ShopUXManager owner)
+		public StackSlotAssigner(ShopUXManager owner, bool reserveOccupyingSlotZero = false, bool reserveUtilitySlotZero = false)
 		{
 			_owner = owner;
+			// Self-pick session 0 reserves logical slot 0 of a pending track so the persistent
+			// empty-slot frame there doubles as the pick slot and every real card starts at 1.
+			if (reserveOccupyingSlotZero) _occupyingTrack.NextSlot = 1;
+			if (reserveUtilitySlotZero) _utilityTrack.NextSlot = 1;
 		}
 
 		public Vector3 Assign(string cardTypeID, bool occupiesDeckSlot, out bool isStackedCopy)
@@ -618,7 +634,9 @@ public partial class ShopUXManager : MonoBehaviour
 	/// </summary>
 	private void RelayoutPlayerDeckCards()
 	{
-		var assigner = new StackSlotAssigner(this);
+		var assigner = new StackSlotAssigner(this,
+			reserveOccupyingSlotZero: ShopSelfPickService.IsSlotPending(ShopSelfPickTrack.Deck),
+			reserveUtilitySlotZero: ShopSelfPickService.IsSlotPending(ShopSelfPickTrack.Upgrade));
 		foreach (var card in _spawnedPlayerCards)
 		{
 			RetargetDeckCard(card, assigner);
@@ -634,6 +652,7 @@ public partial class ShopUXManager : MonoBehaviour
 		// Section panels re-fit: single choke point — every flow that moves a deck/utility
 		// card or an empty slot ends up here (RelayoutDeckBand, buys, sells, deckSize growth).
 		ShopSectionPanels.Instance?.RefreshLayout();
+		RefreshSelfPickSlotUI();
 	}
 
 	/// <summary>
@@ -923,6 +942,7 @@ public partial class ShopUXManager : MonoBehaviour
 		//             panels return to the shelf layout.
 		//   Related:  plans/plan-settle-mode-left-column-2026-12-14.md (deck pin)
 		if (SettleDeckPanelTopY.HasValue) RelayoutDeckBand();
+		RefreshSelfPickSlotUI();
 	}
 
 	/// <summary>

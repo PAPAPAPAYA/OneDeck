@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// sit above every gameplay layer without depending on a prefab or a specific scene.
 /// Gameplay gates live in GamePause; this class only owns presentation and the Escape flow.
 /// </summary>
-public class PauseMenu : MonoBehaviour
+public partial class PauseMenu : MonoBehaviour
 {
 	public const int CanvasSortingOrder = 1000;
 	private const float PanelWidth = 520f;
@@ -339,7 +339,11 @@ public class PauseMenu : MonoBehaviour
 	private void ApplyPauseState(bool isOpen)
 	{
 		if (_overlay == null) return;
-		if (_compendiumPage != null) _compendiumPage.Close();
+		if (_compendiumPage != null)
+		{
+			CloseCompendiumSelfPick();
+			_compendiumPage.Close();
+		}
 		_confirmOverlay.SetActive(false);
 		if (_abandonConfirmOverlay != null) _abandonConfirmOverlay.SetActive(false);
 		RestoreMainPanel();
@@ -387,6 +391,7 @@ public class PauseMenu : MonoBehaviour
 	public void CloseCompendium()
 	{
 		if (!IsCompendiumOpen) return;
+		if (CloseCompendiumSelfPick()) return;
 		_compendiumPage.Close();
 		_overlay.SetActive(true);
 		RestoreMainPanel();

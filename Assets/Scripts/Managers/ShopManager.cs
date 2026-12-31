@@ -290,6 +290,9 @@ public class ShopManager : MonoBehaviour
 
 	public void BuyFunc(int itemIndex)
 	{
+		// Session-0 self-pick lock: shelf purchases stay closed until every pending self-pick slot
+		// has been chosen (or the run moved past session 0). Selling is intentionally not gated.
+		if (ShopSelfPickService.IsBuyOrRerollBlocked) return;
 		if (currentShopItemDeckRef.deck.Count - 1 < itemIndex) return;
 		var cardToBuy = currentShopItemDeckRef.deck[itemIndex];
 		var cardToBuyScript = cardToBuy.GetComponent<CardScript>();
@@ -423,6 +426,7 @@ public class ShopManager : MonoBehaviour
 		// start. Re-seeding here makes Shop N independent of Shop N-1; rerolls continue this
 		// stream. -odseed repros keep per-session variation via hash(override, session).
 		InitShopStreamForThisVisit();
+		ShopSelfPickService.EnsureSynced(GetSessionNum());
 		if (GetSessionNum() == 0) _rarePity.Reset(); // fresh-run safety net; ResetRun also clears
 
 		// Clean up possible residual instances (just in case)
@@ -612,6 +616,7 @@ public class ShopManager : MonoBehaviour
 
 	public void Reroll()
 	{
+		if (ShopSelfPickService.IsBuyOrRerollBlocked) return;
 		// DIAG-LOG(2026-08-08): tracing why the shop Reroll button may appear dead
 		TestManager.Log("[ShopButton] Reroll() clicked. phase=" + (gamePhaseRef != null ? gamePhaseRef.currentGamePhase.ToString() : "null") + " purse=" + (purse != null ? purse.value : -1) + " price=" + RerollPrice + " paidThisVisit=" + _paidRerollsThisVisit);
 		int freeLeft = (_utilityBonus != null ? _utilityBonus.freeRerolls : 0) - _freeRerollsUsedThisVisit;
@@ -655,7 +660,7 @@ public class ShopManager : MonoBehaviour
 		_utilityBonus = UtilityShopBonus.Compute(playerDeckRef != null ? playerDeckRef.deck : null);
 	}
 
-	private int GetSessionNum()
+	public int GetSessionNum()
 	{
 		return sessionNum != null ? sessionNum.value : 0;
 	}
@@ -723,7 +728,8 @@ public class ShopManager : MonoBehaviour
 			}
 		}
 		if (template == null) return;
-		if (StarterDeckFiller.FillToSlotLimit(playerDeckRef, template, deckSize.value, DuplicateCopiesShareSlot) > 0)
+		int fillTarget = ShopSelfPickService.StarterDeckTargetSlots(deckSize.value);
+		if (StarterDeckFiller.FillToSlotLimit(playerDeckRef, template, fillTarget, DuplicateCopiesShareSlot) > 0)
 		{
 			RefreshUtilityBonus();
 			ApplyHpMaxFromDeck();
@@ -757,6 +763,44 @@ public class ShopManager : MonoBehaviour
 	public void ResetRunScopedState()
 	{
 		_rarePity.Reset();
+		ShopSelfPickService.InitializeNewRun();
+	}
+
+	/// <summary>
+	/// Applies a session-0 self-pick directly to the run deck. The chosen passive bypasses shelf
+	/// purchase caps (it is an out-of-run unlock reward) and then follows the same post-add
+	/// refresh path BuyFunc uses so utility bonuses, HP max and physical cards stay consistent.
+	/// </summary>
+	public void GrantSelfPickedCardToDeck(GameObject cardPrefab)
+	{
+		if (cardPrefab == null || playerDeckRef == null || playerDeckRef.deck == null) return;
+		CardScript script = cardPrefab.GetComponent<CardScript>();
+		if (script == null) return;
+		// Meter cards are deck modifiers that never sit in a slot; the self-pick pools only hold
+		// slot cards, so a meter prefab would be a caller bug - ignore it rather than self-exile.
+		if (script.GetComponentInChildren<DeckSizeIncreaseEffect>(true) != null
+			|| script.GetComponentInChildren<UpgradeCapIncreaseEffect>(true) != null
+			|| script.GetComponentInChildren<HpMaxIncreaseEffect>(true) != null) return;
+		if (!playerDeckRef.deck.Contains(cardPrefab))
+		{
+			// Prepending makes the picked card the first feed for its track, so a fresh layout
+			// after the slot reservation is released puts it back in logical slot 0.
+			playerDeckRef.deck.Insert(0, cardPrefab);
+		}
+		// Utility passives are reordered capable-first at spawn; flag the pick so slot 0 stays
+		// its landing spot instead of sorting behind capable passives.
+		ShopSelfPickService.UtilitySlotZeroPrefab = script.occupiesDeckSlot ? null : cardPrefab;
+		RefreshUtilityBonus();
+		ApplyHpMaxFromDeck();
+		ShopChrome.RefreshIfActive();
+		ShopSectionPanels.RefreshIfActive();
+		ShopUXManager ux = ShopUXManager.Instance;
+		if (ux != null)
+		{
+			if (ux.SpawnSelfPickedCardPhysical(cardPrefab) == null) ux.InstantiatePlayerDeckPhysCards();
+		}
+		ShopSelfPickService.UtilitySlotZeroPrefab = null;
+		ux?.RefreshSelfPickSlotUI();
 	}
 
 	/// <summary>

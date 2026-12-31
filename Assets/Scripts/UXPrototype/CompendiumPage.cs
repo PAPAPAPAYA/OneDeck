@@ -15,7 +15,7 @@ using UnityEngine;
 /// buttons use the authored shop prefabs and the shop's world palette. The catalog is an immutable
 /// snapshot of the authored shop pool. Fresh unlocks reveal bottom-first with a horizontal flip.
 /// </summary>
-public class CompendiumPage : MonoBehaviour
+public partial class CompendiumPage : MonoBehaviour
 {
 	public const int Columns = 6;
 	public const int RenderLayer = 31;
@@ -182,6 +182,7 @@ public class CompendiumPage : MonoBehaviour
 	public bool Open(DeckSO pool = null)
 	{
 		if (_isOpen) return true;
+		if (_selfPickMode) ExitSelfPickMode();
 		if (pool != null) _pool = pool;
 		if (_pool == null) return false;
 		RefreshCatalog();
@@ -350,6 +351,7 @@ public class CompendiumPage : MonoBehaviour
 
 		if (IsPreviewOpen)
 		{
+			if (HandleSelfPickPreviewPointer(point, down, held, up)) return;
 			// While focused, the first left click anywhere only cancels focus; wheel, hover and drag stay locked.
 			EndScrollbarDrag();
 			CancelPointerButton();
@@ -392,6 +394,7 @@ public class CompendiumPage : MonoBehaviour
 		if (!_isOpen) return;
 		if (IsPreviewOpen)
 		{
+			if (TrySelfPickSelectButtonClick(worldPoint)) return;
 			UnfocusCard();
 			return;
 		}
@@ -754,11 +757,13 @@ public class CompendiumPage : MonoBehaviour
 			.SetEase(Ease.OutCubic)
 			.SetUpdate(UpdateType.Normal, true);
 		UpdateHover(new Vector2(10000f, 10000f));
+		OnSelfPickFocusCard(card);
 	}
 
 	/// <summary>Animated unfocus: tweens the focused card back to its current grid slot and restores sorting/tooltip.</summary>
 	public void UnfocusCard()
 	{
+		HideSelfPickSelectButton();
 		CompendiumCardView focused = _focusedView;
 		if (focused == null) return;
 		_focusedView = null;
@@ -815,6 +820,7 @@ public class CompendiumPage : MonoBehaviour
 		EndScrollbarDrag();
 		KillFocusTweens();
 		CardTagTooltip.UnpinFor(null);
+		HideSelfPickSelectButton();
 
 		CompendiumCardView focused = _focusedView;
 		_focusedView = null;

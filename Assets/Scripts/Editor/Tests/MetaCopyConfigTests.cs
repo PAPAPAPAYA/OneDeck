@@ -21,14 +21,15 @@ public class MetaCopyConfigTests
 
 	private static readonly string[] UnlockNames =
 	{
-		"定向卡包", "金色卡包", "槽位 +1", "上限 +1", "新局形式", "上限 +1", "槽位 +1",
-		"卡包行 +1", "新局形式", "上限 +1", "经验增益", "升级卡包", "上限 +1"
+		"定向卡包", "金色卡包", "槽位 +1", "上限 +1", "新局形式", "自择", "上限 +1", "点化", "槽位 +1",
+		"卡包行 +1", "新局形式", "自择", "上限 +1", "经验增益", "升级卡包", "上限 +1"
 	};
 	private static readonly string[] UnlockEffects =
 	{
 		"定向卡包上线", "金色卡包上线", "卡组与升级槽位 +1", "卡组与升级上限 +1", "7 场战斗 · 目标 4 胜",
-		"卡组与升级上限 +1", "卡组与升级槽位 +1", "商店卡包位 3 变 4", "10 场战斗 · 目标 6 胜",
-		"卡组与升级上限 +1", "胜场经验 +{0}%", "升级卡包加入卡池", "卡组与升级上限 +1"
+		"开局可自选 1 张已解锁的 ✦✦ 被动", "卡组与升级上限 +1", "开局可自选 1 张已解锁的 ✦✦ 商店被动",
+		"卡组与升级槽位 +1", "商店卡包位 3 变 4", "10 场战斗 · 目标 6 胜",
+		"开局自选被动范围增加 ✦✦✦", "卡组与升级上限 +1", "胜场经验 +{0}%", "升级卡包加入卡池", "卡组与升级上限 +1"
 	};
 
 	[SetUp]
@@ -56,7 +57,7 @@ public class MetaCopyConfigTests
 
 		Assert.IsNotNull(target.fixedUnlockCopy);
 		Assert.AreEqual(MetaFixedUnlockCatalog.All.Count, target.fixedUnlockCopy.Length);
-		Assert.AreEqual(13, target.fixedUnlockCopy.Length);
+		Assert.AreEqual(16, target.fixedUnlockCopy.Length);
 		for (int i = 0; i < target.fixedUnlockCopy.Length; i++)
 		{
 			Assert.AreEqual(MetaFixedUnlockCatalog.All[i].Id, target.fixedUnlockCopy[i].id, "order follows catalog");
