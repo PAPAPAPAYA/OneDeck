@@ -84,12 +84,12 @@ public class UIElementStyleGuardTests
 	public void Baseline_ContainsNoChipTierDebts_AndNoChipBaseRule()
 	{
 		Assert.IsNotNull(_baseline);
-		Assert.AreEqual(9, _baseline.entries.Length, "Baseline must contain 8 retained palette literal entries and 1 WorldButton entry; Chip tier migration debts are cleared.");
+		Assert.AreEqual(1, _baseline.entries.Length, "Baseline must contain only the 1 WorldButton entry (PriceButton authoredFaceSize); all Chip palette literal and tier debts are cleared.");
 		List<UIElementStyleRegistry.StyleBaselineEntry> chipTierEntries = _baseline.entries.Where(e => e.elementClass == UIElementStyleRegistry.ChipClass && e.ruleId == UIElementStyleRegistry.RuleUsagePointTierStyle).ToList();
 		Assert.IsEmpty(chipTierEntries, "Chip tier migration debts are fixed and must never be re-baselined: " + string.Join(", ", chipTierEntries.Select(e => e.targetPath + "|" + e.propertyPath)));
 		Assert.IsFalse(_baseline.entries.Any(e => e.elementClass == UIElementStyleRegistry.ChipClass && e.ruleId == UIElementStyleRegistry.RuleProtectedStyleEqualsBase), "Old Chip base-style baseline entries must be removed.");
 		Assert.IsTrue(_baseline.entries.Any(e => e.elementClass == UIElementStyleRegistry.WorldButtonClass && e.ruleId == UIElementStyleRegistry.RuleProtectedStyleEqualsBase), "WorldButton's existing ProtectedStyleEqualsBase baseline must remain untouched.");
-		Assert.AreEqual(8, _baseline.entries.Count(e => e.elementClass == UIElementStyleRegistry.ChipClass && e.ruleId == UIElementStyleRegistry.RuleNoLiteralPaletteOverride), "Existing palette literal cleanup baselines must be retained.");
+		Assert.IsFalse(_baseline.entries.Any(e => e.ruleId == UIElementStyleRegistry.RuleNoLiteralPaletteOverride), "Redundant palette literal overrides are cleared and must never be re-baselined.");
 	}
 
 	[Test]
@@ -474,11 +474,8 @@ public class UIElementStyleGuardTests
 		string reportText = UIElementStyleRegistry.BuildReportText(_report, _baseline);
 		Assert.That(reportText, Does.Contain("=== UI Element Style Drift Report ==="));
 		Assert.That(reportText, Does.Contain("Violations:").And.Contain("Cleanup candidates").And.Contain("Unclassified overrides"));
-		Assert.That(reportText, Does.Contain("Baseline: entries=9, status=OK"));
-		Assert.That(_report.CleanupCandidates.Any(c => c.AssetPath.EndsWith("RerollButton.prefab", System.StringComparison.Ordinal) && c.PropertyPath == "hoverLift"), Is.True, "RerollButton hoverLift redundant override must be listed as a cleanup candidate.");
-		Assert.That(_report.CleanupCandidates.Any(c => c.AssetPath.EndsWith("PriceButton.prefab", System.StringComparison.Ordinal) && c.PropertyPath == "denyShift"), Is.True, "PriceButton denyShift redundant override must be listed as a cleanup candidate.");
-		Assert.That(_report.CleanupCandidates.Any(c => c.AssetPath.EndsWith("ChipMoney.prefab", System.StringComparison.Ordinal) && c.TargetPath == "Label" && c.PropertyPath == "m_fontColor"), Is.True, "ChipMoney redundant Label fontColor override must be listed as a cleanup candidate.");
-		Assert.That(_report.CleanupCandidates.Any(c => c.AssetPath.EndsWith("ChipHearts.prefab", System.StringComparison.Ordinal) && c.TargetPath == "Panel" && c.PropertyPath == "m_Color"), Is.True, "ChipHearts redundant Panel color override must be listed as a cleanup candidate.");
+		Assert.That(reportText, Does.Contain("Baseline: entries=1, status=OK"));
+		Assert.IsEmpty(_report.CleanupCandidates, "All 13 zero-risk redundant overrides (8 Chip palette literals, 5 WorldButton PhysButton fields) are cleared and must not return.");
 		Assert.IsFalse(_report.Violations.Any(v => v.RuleId == UIElementStyleRegistry.RuleUsagePointTierStyle), "Chip tier migration debts are resolved, so no tier style violation may remain in the report.");
 		Assert.IsFalse(_report.Violations.Any(v => v.ElementClass == UIElementStyleRegistry.ChipClass && v.RuleId == UIElementStyleRegistry.RuleProtectedStyleEqualsBase), "Old Chip base-style violations must no longer be reported.");
 	}
