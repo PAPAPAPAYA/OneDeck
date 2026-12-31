@@ -8347,8 +8347,9 @@ MonoBehaviour:
     heroMaxTicks: 4
     cardMaxTicks: 5
     advanceButtonHeightFraction: 0.052
-    advanceButtonWidthFraction: 0.2
-    advanceButtonBottomFraction: 0.018
+    advanceButtonHeroWidthFraction: 0.155
+    advanceButtonHeroLeftMargin: 24
+    advanceButtonHeroBottomMargin: 18
     advanceButtonArmDelay: 0.25
 --- !u!1 &2043192993
 GameObject:
