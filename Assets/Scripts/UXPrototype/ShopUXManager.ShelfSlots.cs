@@ -65,6 +65,7 @@ public partial class ShopUXManager : MonoBehaviour
 
 			_spawnedShopSlots.Add(emptySpace);
 		}
+		RefreshSlotFrameVisibility();
 	}
 
 	/// <summary>Destroy all shelf frames; paired with ClearSpawnedShopCards so frames and cards share the same lifecycle gates (OwnsDeckCards deferral included).</summary>
@@ -78,5 +79,6 @@ public partial class ShopUXManager : MonoBehaviour
 			}
 		}
 		_spawnedShopSlots.Clear();
+		ClearSlotFrameChromeCache();
 	}
 }

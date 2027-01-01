@@ -367,6 +367,7 @@ public partial class ShopUXManager : MonoBehaviour
 		// its captured card references can go stale.
 		_rollFeedbackTicket++;
 		if (PhaseTransitionDriver.OwnsDeckCards) return;
+		ResetDeckSlotOccupancy();
 		foreach (var card in _spawnedPlayerCards)
 		{
 			if (card != null)
@@ -399,6 +400,7 @@ public partial class ShopUXManager : MonoBehaviour
 			}
 		}
 		_spawnedUtilitySlots.Clear();
+		ClearSlotFrameChromeCache();
 	}
 
 	/// <summary>
@@ -592,13 +594,14 @@ public partial class ShopUXManager : MonoBehaviour
 			if (reserveUtilitySlotZero) _utilityTrack.NextSlot = 1;
 		}
 
-		public Vector3 Assign(string cardTypeID, bool occupiesDeckSlot, out bool isStackedCopy)
+		public Vector3 Assign(string cardTypeID, bool occupiesDeckSlot, out bool isStackedCopy, out int slotIndex)
 		{
 			Track track = occupiesDeckSlot ? _occupyingTrack : _utilityTrack;
 			isStackedCopy = false;
 			if (!_owner.DuplicateStackingEnabled || string.IsNullOrEmpty(cardTypeID))
 			{
-				return SlotPosition(occupiesDeckSlot, track.NextSlot++);
+				slotIndex = track.NextSlot++;
+				return SlotPosition(occupiesDeckSlot, slotIndex);
 			}
 			int slot;
 			if (!track.SlotByType.TryGetValue(cardTypeID, out slot))
@@ -606,11 +609,13 @@ public partial class ShopUXManager : MonoBehaviour
 				slot = track.NextSlot++;
 				track.SlotByType[cardTypeID] = slot;
 				track.CopyCountByType[cardTypeID] = 0;
+				slotIndex = slot;
 				return SlotPosition(occupiesDeckSlot, slot);
 			}
 			int copyIndex = Mathf.Min(track.CopyCountByType[cardTypeID] + 1, _owner.duplicateStackMaxOffsetCount);
 			track.CopyCountByType[cardTypeID] = copyIndex;
 			isStackedCopy = true;
+			slotIndex = slot;
 			return SlotPosition(occupiesDeckSlot, slot) + _owner.duplicateStackOffset * copyIndex;
 		}
 
@@ -634,6 +639,7 @@ public partial class ShopUXManager : MonoBehaviour
 	/// </summary>
 	private void RelayoutPlayerDeckCards()
 	{
+		ResetDeckSlotOccupancy();
 		var assigner = new StackSlotAssigner(this,
 			reserveOccupyingSlotZero: ShopSelfPickService.IsSlotPending(ShopSelfPickTrack.Deck),
 			reserveUtilitySlotZero: ShopSelfPickService.IsSlotPending(ShopSelfPickTrack.Upgrade));
@@ -648,6 +654,10 @@ public partial class ShopUXManager : MonoBehaviour
 		{
 			RetargetDeckCard(card, assigner);
 		}
+
+		// VISUAL-FIX(2027-01-02): the slot frame belongs to empty slots only; occupied deck/utility
+		// slots hide LockedWell/LockedShadow so a hover lift exposes nothing underneath (RC-20270102).
+		RefreshSlotFrameVisibility();
 
 		// Section panels re-fit: single choke point — every flow that moves a deck/utility
 		// card or an empty slot ends up here (RelayoutDeckBand, buys, sells, deckSize growth).
@@ -666,7 +676,9 @@ public partial class ShopUXManager : MonoBehaviour
 		if (card == null) return;
 		var physObj = card.GetComponent<CardPhysObjScript>();
 		if (physObj == null || physObj.cardImRepresenting == null) return;
-		Vector3 slotPosition = assigner.Assign(physObj.cardImRepresenting.cardTypeID, physObj.cardImRepresenting.occupiesDeckSlot, out bool isStackedCopy);
+		bool occupiesDeckSlot = physObj.cardImRepresenting.occupiesDeckSlot;
+		Vector3 slotPosition = assigner.Assign(physObj.cardImRepresenting.cardTypeID, occupiesDeckSlot, out bool isStackedCopy, out int slotIndex);
+		MarkDeckSlotOccupied(occupiesDeckSlot, slotIndex);
 		var view = card.GetComponent<ShopCardView>();
 		if (view != null && view.IsHoverLifted)
 		{
@@ -954,7 +966,8 @@ public partial class ShopUXManager : MonoBehaviour
 	{
 		if (cardPrefab == null || cardScript == null || !cardScript.physicalDeckCard) return;
 
-		Vector3 spawnPosition = assigner.Assign(cardScript.cardTypeID, cardScript.occupiesDeckSlot, out bool isStackedCopy);
+		Vector3 spawnPosition = assigner.Assign(cardScript.cardTypeID, cardScript.occupiesDeckSlot, out bool isStackedCopy, out int slotIndex);
+		MarkDeckSlotOccupied(cardScript.occupiesDeckSlot, slotIndex);
 
 		Vector3 initialPosition = playerDeckStartPos != null ? playerDeckStartPos.position : CurrentDeckPos();
 		GameObject physicalCard = Instantiate(physicalCardPrefab, initialPosition, Quaternion.identity, spawnParent);
@@ -1462,6 +1475,7 @@ public partial class ShopUXManager : MonoBehaviour
 
 			_spawnedEmptySlots.Add(emptySpace);
 		}
+		RefreshSlotFrameVisibility();
 	}
 
 	public void SpawnAdditionalUtilitySlots()
@@ -1518,6 +1532,7 @@ public partial class ShopUXManager : MonoBehaviour
 
 			_spawnedUtilitySlots.Add(emptySpace);
 		}
+		RefreshSlotFrameVisibility();
 	}
 
 	public void OnReroll()

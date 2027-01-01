@@ -8,17 +8,17 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 249 |
-| Status `active` | 236 |
+| Entries total | 250 |
+| Status `active` | 237 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 162 |
+| Active Play `pending` | 163 |
 | Active Play `pass` | 74 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
-| Open (pending/fail) VerifyMode `auto` | 1 |
+| Open (pending/fail) VerifyMode `auto` | 2 |
 | Open (pending/fail) VerifyMode `manual` | 162 |
-| Active entries linked to a plan (`> Plan:`) | 59 |
+| Active entries linked to a plan (`> Plan:`) | 60 |
 | Active entries unlinked (`Plan: none`) | 178 |
 
 ## Open Play Items (pending or fail)
@@ -40,6 +40,7 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20261215-row185](regression/RC-20261215-row185.md) | Feature (2026-12-15, plan-settle-mode-left-column-2026-12-14 Stages 1-2 + rulings R17-R21): the settle mode is now LEFT-COLUMN page content - LV chip + XP bar row, then the 卡包 p... | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `manual` | `T1` | 2026-12-15 | 185 |
 | [RC-20261227-settle-reveal-confirm-button](regression/RC-20261227-settle-reveal-confirm-button.md) | Settle reveal forwards via bottom white rounded confirm button and full shop dims except spread, confirm and pause button | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `manual` | `T1` | 2026-12-27 | none |
 | [RC-20261214-row182](regression/RC-20261214-row182.md) | Feature (2026-12-14, plan-shop-chip-wins-total-2026-12-14): shop top-bar chips follow the fixed-battle run shape (2026-12-13): the old hearts chip is gone and the wins chip drop... | [plan-shop-chip-wins-total-2026-12-14.md](../plans/plan-shop-chip-wins-total-2026-12-14.md) | `manual` | `T1` | 2026-12-14 | 182 |
+| [RC-20270102-shop-slot-frame-hover-visibility](regression/RC-20270102-shop-slot-frame-hover-visibility.md) | Occupied shop slot frames hide the recessed-well chrome so hover lifts do not reveal a pinned dark slot | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `auto` | `T1` | 2027-01-02 | none |
 | [RC-20270101-shop-empty-slot-compendium-style](regression/RC-20270101-shop-empty-slot-compendium-style.md) | Shop empty slots match compendium recessed-well style | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `auto` | `T1` | 2027-01-01 | none |
 | [RC-20260928-row120](regression/RC-20260928-row120.md) | Feature (2026-09-28): shop OptionsButton viewport pin (plan-shop-options-viewport-pin-2026-09-28; user ruling 2026-09-28 = sole exemption from the 2026-09-21 "no pinned elements... | [plan-shop-options-viewport-pin-2026-09-28.md](../plans/plan-shop-options-viewport-pin-2026-09-28.md) | `manual` | `T1` | 2026-09-28 | 120 |
 | [RC-20260918-row106](regression/RC-20260918-row106.md) | Feature/layout change (2026-09-18): UIKitDemo §08 shop-page panels port — (a) chrome top bar v2 per the annotated layout: three chip rows ([avatar square + username] / HP / $ /... | [plan-shop-panels-port-2026-09-18.md](../plans/plan-shop-panels-port-2026-09-18.md) | `manual` | `T1` | 2026-09-18 | 106 |
@@ -218,10 +219,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (202)
+### visual (203)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20270102-shop-slot-frame-hover-visibility](regression/RC-20270102-shop-slot-frame-hover-visibility.md) | none | Occupied shop slot frames hide the recessed-well chrome so hover lifts do not reveal a pinned dark slot | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `pass` | `pending` | `auto` | `T1` | - | 2027-01-02 |
 | [RC-20270101-compendium-meta-size-and-scope-tabs](regression/RC-20270101-compendium-meta-size-and-scope-tabs.md) | none | Compendium meta card rest scale, star-only locked wells and row-2 scope nav | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |
 | [RC-20270101-compendium-selfpick-select-left-button](regression/RC-20270101-compendium-selfpick-select-left-button.md) | none | Compendium self-pick select button fixed to left of focused card | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |
 | [RC-20270101-self-pick-face-fit](regression/RC-20270101-self-pick-face-fit.md) | none | Shop self-pick button label overflowed its white back plate | [plan-outer-loop-self-pick-playground-2026-12-31.md](../plans/plan-outer-loop-self-pick-playground-2026-12-31.md) | `pass` | `pass` | `manual` | `T1` | 2027-01-01 | 2027-01-01 |
