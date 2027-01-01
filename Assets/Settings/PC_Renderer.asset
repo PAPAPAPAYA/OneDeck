@@ -27,7 +27,8 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: 7833122117494664109}
   - {fileID: 2732368621910517173}
-  m_RendererFeatureMap: ad6b866f10d7b46c
+  - {fileID: 7098480077386036596}
+  m_RendererFeatureMap: ad6b866f10d7b46cb56566f0c852eb257435c86105de8262
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
@@ -73,6 +74,26 @@ MonoBehaviour:
   fetchColorBuffer: 1
   requirements: 4
   passMaterial: {fileID: 2100000, guid: 827a1887b5badd048a71848d2ffa85dc, type: 2}
+  passIndex: 0
+  bindDepthStencilAttachment: 0
+  m_Version: 1
+--- !u!114 &7098480077386036596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b00045f12942b46c698459096c89274e, type: 3}
+  m_Name: VhsFullscreen
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.FullScreenPassRendererFeature
+  m_Active: 1
+  injectionPoint: 600
+  fetchColorBuffer: 1
+  requirements: 0
+  passMaterial: {fileID: 2100000, guid: 09c79355b7a32684fb576f03883a30d9, type: 2}
   passIndex: 0
   bindDepthStencilAttachment: 0
   m_Version: 1
