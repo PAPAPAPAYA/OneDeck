@@ -29,6 +29,7 @@ export const DEFAULT_CONFIG = Object.freeze({
 		unityTestGuards: true,
 	}),
 	compressMaxSummaryChars: 20000,
+	compressMinSummaryChars: 50,
 	pwshMaxCommandChars: 30000,
 	pathHintMaxResults: 5,
 	pathHintBudgetMs: 80,
@@ -46,6 +47,14 @@ export function resolveConfig(raw = {}) {
 	}
 	if (typeof out.compressMaxSummaryChars !== 'number' || !(out.compressMaxSummaryChars > 0)) {
 		out.compressMaxSummaryChars = DEFAULT_CONFIG.compressMaxSummaryChars
+	}
+	// 0 is legal and disables the floor; non-numeric, NaN or negative values fall back to the bili-aligned 50.
+	if (
+		typeof out.compressMinSummaryChars !== 'number'
+		|| Number.isNaN(out.compressMinSummaryChars)
+		|| out.compressMinSummaryChars < 0
+	) {
+		out.compressMinSummaryChars = DEFAULT_CONFIG.compressMinSummaryChars
 	}
 	if (typeof out.pwshMaxCommandChars !== 'number' || !(out.pwshMaxCommandChars > 0)) {
 		out.pwshMaxCommandChars = DEFAULT_CONFIG.pwshMaxCommandChars
@@ -227,6 +236,23 @@ function checkCompress(args, config) {
 			reason: "Every block in content is missing a ref header or a non-empty summary below the header line — bili drops all entries and records a failure toward its loop guard. Write 'mNNNNN–mNNNNN topic' on line 1 and the summary bullets on following lines.",
 		}
 	}
+	// Bili minSummaryLength (default 50): a single-entry batch needs one summary at/above the floor; a multi-entry
+	// batch may keep individual blocks short but must reach the floor in total. Entries without a non-empty summary
+	// do not participate here — all-empty batches were already rejected by compress.no-valid-entries above.
+	if (config.compressMinSummaryChars > 0) {
+		const withSummary = entries.filter(e => typeof e.summary === 'string' && e.summary.trim().length > 0)
+		if (withSummary.length === 1) {
+			const len = withSummary[0].summary.trim().length
+			if (len < config.compressMinSummaryChars) {
+				return summaryTooShortBlock(`block ${withSummary[0].label} summary is ${len} chars`, config.compressMinSummaryChars)
+			}
+		} else if (withSummary.length > 1) {
+			const total = withSummary.reduce((sum, e) => sum + e.summary.trim().length, 0)
+			if (total < config.compressMinSummaryChars) {
+				return summaryTooShortBlock(`${withSummary.length} blocks' summaries total ${total} chars`, config.compressMinSummaryChars)
+			}
+		}
+	}
 	return null
 }
 
@@ -234,6 +260,13 @@ function summaryTooLongBlock(label, length, maxLen, args) {
 	return {
 		ruleId: 'compress.summary-too-long',
 		reason: `Block ${label} summary is ${length} chars, exceeding bili's hard maxSummaryLength=${maxLen} (note: the exposed compress schema only accepts 'content' — passing 'summaryMaxChars' as an arg does NOT raise bili's limit). Bili rejects the WHOLE batch and counts a failure toward its circuit breaker. Fix in ONE new call (never resend unchanged): shorten each block summary to ~800–3000 dense chars (keep paths with line numbers, exact signatures/errors, numbers and decisions; drop logs and narration), and split oversized spans into several smaller mXXXXX–mXXXXX blocks inside the same single 'content' string. Confirm refs via acp_status if unsure.`,
+	}
+}
+
+function summaryTooShortBlock(detail, minLen) {
+	return {
+		ruleId: 'compress.summary-too-short',
+		reason: `Compress summary below bili's minSummaryLength=${minLen} (${detail}) — bili rejects the call. A summary must EXPAND the folded content to at least ${minLen} chars (never shrink it): keep full file paths with line numbers, exact signatures and error text, exact values, decisions with their rationale, and open objectives. On the ref header line write ONLY the refs plus a short topic — the summary itself must start on the NEXT line. Multi-block batches may keep individual blocks short but all their summaries must total at least ${minLen} chars combined. Correct line-form example (ONE plain string, no JSON wrapping):\nm00150–m00220 Auth refactor\n- Refactored lib/auth.ts:347 token refresh: rotated refresh tokens now reuse the kv cache; expired access tokens re-derive from the stored secret.\n- Decision: kept the static KV store over KVNet because the measured 1.76x PPL gap came from static-cache misses, not capacity.\nOpen objectives: ship the runner refactor (m00746). Call acp_status first for current compressible refs.`,
 	}
 }
 

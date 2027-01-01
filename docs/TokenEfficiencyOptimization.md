@@ -169,40 +169,24 @@ Code and rules are in Git; DSH profile registrations and raw session logs are **
 	- Evidence: planning session `47e1fdb0` (214 steps, 676 tool calls, 418K output tokens) started fixing Play-probe bugs inline, claimed 39–41 files + 3–4 editor labels, entered the broker park queue, and deadlocked for two 600s claim timeouts against work session `dd2af45a` which had claimed broad directories (`Managers`, `UXPrototype`, `Editor/Tests`). It only handed off cleanly after the user asked `"应该开新会话施工对吧"`.
 	- Rules: planning chats never implement multi-file features inline and never hold claims / enter broker park queues to fix execution bugs (release claims and `start_work_session` instead). Prefer `claim_acquire` on exact `.cs` files over whole `Managers`/`UXPrototype` directories.
 
-## 6. Known Open Issues and Next Actions (NOT FIXED YET)
+## 6. Known Open Issues and Next Actions
 
-> Status as of 2027-01-01: the user explicitly deferred fixing OPEN-1 on the original machine and **plans to fix it on the new computer**. Any fresh session on any machine picking this up should read this section first.
+> Status as of 2027-01-01 (updated after re-audit against local bili 0.1.219 source): OPEN-1 is **closed as a guard true positive, not a bug** (strict block kept, regression tests added). OPEN-2 is **monitor-only / won't fix**. OPEN-3 items remain open, reworded accordingly.
 
-### OPEN-1 — P0 bug: preflight `compress.no-valid-entries` false positive on valid single-line summaries
-- **Symptom**: preflight blocked **6 legitimate `compress` calls** in work session `session-dd2af45a-...` during the 34h window with ruleId `compress.no-valid-entries`. The model rewrote and retried repeatedly, contributing to 40 `compress` calls and 312K output tokens in that one session.
-- **Why bili accepts it**: bili's own error guide states summary text can be `on the same or the next line` after the ref header. Models often emit:
-	`m00756–m00787 Topic: summary prose written right after the topic on the SAME line, with no newline before the summary body.`
-- **Root cause (verified in source)**:
-	- File: `tools/dsh-preflight-guard/lib/rules.js`.
-	- `normalizeCompressEntries(content, args)` (starts at line **86**, line-form branch at lines **96–118**) pushes `{ header: cleaned, pair, body: [], label }` for header lines and never puts the header line's own text after the ref range into `body`.
-	- `summary: e.body.join('\n').trim()` is therefore `""` when all summary text sits on the header line, and `checkCompress` (starts at line **138**) hits the `entries.every(... summary === null || summary.trim().length === 0 ...)` check returning `compress.no-valid-entries` around line **226**.
-- **Required fix**:
-	1. In the line-form branch of `normalizeCompressEntries`, when a line matches `COMPRESS_SINGLE_REF_RE`, extract the text remaining **after the matched ref pair/range** (beyond the `mXXXXX–mXXXXX` or `bN–bM` token and separator) as `inlineSummary` (keep `label` as the ref range or short topic, and seed `body` with `inlineSummary` if non-empty).
-	2. Ensure inline summary characters **count toward the `compressMaxSummaryChars` (20,000) check** in `checkCompress` so single-line summaries cannot bypass the `summary-too-long` guard.
-	3. **Preserve all existing negative blocks**: `LINE_FORM_STUB_RE` (`[stale compress ...]`), `STALE_RESULT_STUB_RE` (`[Compressed — stale pair retired ...]`), `compress.reversed-range`, `compress.already-folded-refs`, and JSON-array payloads without valid bounds must still be blocked before/alongside normal parsing (stub checks run in `checkCompress` before `normalizeCompressEntries` — verify that ordering stays intact).
-- **Tests to add in `tools/dsh-preflight-guard/tests/preflight.test.js`** (currently 21 tests passing):
-	- Positive: `m00010–m00030 Topic: summary on the same line` → `evaluateCall` returns `null` (allowed).
-	- Positive: multi-block mix of same-line summary and next-line summary → `null`.
-	- Negative: same-line summary exceeding 20,000 chars → `compress.summary-too-long`.
-	- Keep all existing stale-placeholder / reversed-range / already-folded / summary-too-long assertions passing.
-- **Verification and deployment on the new computer**:
-	1. Run `node --test tools/dsh-preflight-guard/tests/preflight.test.js` (use `-X utf8` conventions / PowerShell `;` separators, never `&&`).
-	2. Commit with `git commit --only -m "fix(guards): allow inline summary text in compress preflight" -- tools/dsh-preflight-guard/lib/rules.js tools/dsh-preflight-guard/tests/preflight.test.js` and push `main` per `docs/CommitPolicy.md`.
-	3. Hot-reload preflight guard on that machine: `plugin_manager` `set_plugin` on `include:onedeck-preflight-guard` with `enabled: false` then `enabled: true` (`application: "applied"`, no desktop restart needed).
-	4. If that machine's desktop profile has never loaded `onedeck-dsh-preflight-guard` / `onedeck-dsh-claim-broker` from this clone, install/link them once first and check `tools/dsh-preflight-guard/README.md` for the exact `install_bundle` command.
+### OPEN-1 — CLOSED (guard true positive, non-bug): `compress.no-valid-entries` correctly blocks same-line summaries
+- **Original symptom (historical)**: preflight blocked 6 `compress` calls in work session `session-dd2af45a-...` during the 34h window with ruleId `compress.no-valid-entries`, all with the whole summary written on the same line as the ref header (`m00756–m00787 Topic: summary prose ...` with no newline before the summary body). The model rewrote and retried repeatedly, contributing to 40 `compress` calls and 312K output tokens in that one session.
+- **Why this is a true positive (verified in local bili 0.1.219 source)**: bili's `parseLineEntry` reads a block's summary ONLY from the lines after the first newline; text remaining on the header line after the refs is topic only. A payload whose summary sits entirely on the refs line has no summary at all, and bili rejects it with `missing summary after the refs header line`. The earlier reading ("bili's error guide says the summary can be `on the same or the next line`") was wrong for line-form content: same-line text is the topic, never the summary.
+- **Resolution**: keep the strict `compress.no-valid-entries` block unchanged; added regression tests in `tools/dsh-preflight-guard/tests/preflight.test.js` covering the same-line payload, the header-only payload, and the single-ref same-line payload (all still blocked) plus the next-line positive (still allowed). The old "Required fix" (seeding the block body with inline header text as summary) is **superseded and must NOT be reintroduced**.
+- Related hardening shipped alongside: `compress.summary-too-short` now enforces bili's `minSummaryLength=50` semantics deterministically (single-entry summary < 50 chars rejected; multi-entry batches rejected only when all summaries combined stay below 50), configured via `compressMinSummaryChars` (default 50, `0` disables).
 
-### OPEN-2 — Minor guard opportunity: tiny-span and net-shrink `compress` rejections
+### OPEN-2 — MONITOR-ONLY / won't fix: tiny-span and net-shrink `compress` rejections
 - In the 34h window only **2** bili-side compress rejections occurred:
 	1. `Total compressible content too small (3891 chars across 1 range(s), min 5000)`.
 	2. `Compression refused: no net shrink — ... committing it would grow the context by 650 token(s)`.
-- Optional future hardening: add a preflight guard for clearly tiny single-range folds (<5,000 chars when uncompressed size is known) or emit guidance to combine adjacent ranges. **Do not** hard-block borderline cases from estimates alone — the guard's mandate is deterministic errors only (see section 2 maintenance rules).
+- **Won't fix rationale**: the guard receives only `toolName` / `args` / `sessionId` / `cwd` — it cannot see a source range's uncompressed character count (bili `minCompressRange=5000`) or the character/token net-shrink totals, so any preflight for these would be guesswork, violating the deterministic-errors-only mandate (section 2 maintenance rules).
+- Re-evaluate only if either pattern recurs >= 5 times within 14 days.
 
 ### OPEN-3 — Things to keep evaluating
 - Verify the three new workflow rules in `AGENTS.md` eliminate `47e1fdb0`-style inline implementation in planning chats and broad-directory claim contention.
-- Re-check 2-week compress logs after OPEN-1 is fixed to confirm `preflight-guard` blocks on `compress` drop near zero while true positives remain.
+- After `compress.summary-too-short` landed: re-check 2-week compress logs by CLASSIFYING `compress.*` guard blocks into true vs false positives instead of expecting the block count to trend to zero (remaining blocks may be true positives such as stale placeholders or too-short summaries), and track the bili-side compress failure rate alongside.
 - Consider P2 Unity MCP `manage_tools` pruning (~55% of tool schema characters are still Unity tools) if fixed schema overhead is targeted next.

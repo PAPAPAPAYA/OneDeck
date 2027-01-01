@@ -244,10 +244,61 @@ test('compress rules catch stale placeholders, headerless text, and summary too 
 	assert.equal(cw('[Compressed — stale pair retired to a recall pointer; summary archived in block(s) b3]')?.ruleId, 'compress.stale-placeholder')
 
 	// Normal valid line-form, literal double-escaped newline, and top-level bounds flat form pass
-	assert.equal(cw('m00150–m00220 topic\n- bullet one\n- bullet two'), null)
+	// (line-form summaries must stay >= compressMinSummaryChars=50, so this positive payload carries enough detail)
+	assert.equal(cw('m00150–m00220 topic\n- bullet one with enough detail\n- bullet two with the decision rationale recorded'), null)
 	assert.equal(cw('m00150\\u2013m00220 topic\\n- summary with literal backslash-n'), null)
 	assert.equal(cw('', { startId: 'm00150', endId: 'm00220', summary: 'short single summary' }), null)
 	assert.equal(cw([{ startId: 'm00150', endId: 'm00220', summary: 'ok summary' }]), null)
+})
+
+test('compress.summary-too-short enforces bili minSummaryLength for single and multi-block batches', () => {
+	const { root, evaluate } = makeEvaluator()
+	const cw = (content) => evaluate({ toolName: 'compress', args: { content }, cwd: root })
+
+	// Single block below the 50-char floor -> blocked
+	const singleShort = cw('m00100–m00110 Auth fix\n- fixed token refresh bug')
+	assert.equal(singleShort?.ruleId, 'compress.summary-too-short')
+	assert.match(singleShort.reason, /at least 50 chars/)
+
+	// Multi-block batch whose summaries total below the floor -> blocked even though each block parsed fine
+	const batchShort = cw('m00100–m00110 topic one\n- bullet a\nm00120–m00130 topic two\n- bullet b')
+	assert.equal(batchShort?.ruleId, 'compress.summary-too-short')
+	assert.match(batchShort.reason, /combined/)
+
+	// Exactly at the floor passes (bili rejects only summary.length < minSummaryLength)
+	assert.equal(cw(`m00100–m00110 topic\n${'y'.repeat(50)}`), null)
+
+	// Every block individually short but combined >= floor passes
+	assert.equal(cw(`m00100–m00110 topic one\n${'a'.repeat(30)}\nm00120–m00130 topic two\n${'b'.repeat(30)}`), null)
+})
+
+test('compress.summary-too-short honors compressMinSummaryChars config', () => {
+	// 0 disables the floor entirely
+	const evZero = makeEvaluator({ config: { compressMinSummaryChars: 0 } })
+	assert.equal(evZero.evaluate({ toolName: 'compress', args: { content: 'm00100–m00110 topic\n- tiny' }, cwd: evZero.root }), null)
+
+	// Custom threshold applies
+	const evTen = makeEvaluator({ config: { compressMinSummaryChars: 10 } })
+	assert.equal(evTen.evaluate({ toolName: 'compress', args: { content: 'm00100–m00110 topic\n- tiny' }, cwd: evTen.root })?.ruleId, 'compress.summary-too-short')
+	assert.equal(evTen.evaluate({ toolName: 'compress', args: { content: `m00100–m00110 topic\n${'z'.repeat(10)}` }, cwd: evTen.root }), null)
+
+	// Invalid config values fall back to the default 50
+	const evBad = makeEvaluator({ config: { compressMinSummaryChars: 'nonsense' } })
+	assert.equal(evBad.evaluate({ toolName: 'compress', args: { content: 'm00100–m00110 topic\n- tiny' }, cwd: evBad.root })?.ruleId, 'compress.summary-too-short')
+})
+
+test('OPEN-1 regression: same-line-only summary payloads stay blocked by compress.no-valid-entries', () => {
+	const { root, evaluate } = makeEvaluator()
+	const cw = (content) => evaluate({ toolName: 'compress', args: { content }, cwd: root })
+
+	// bili 0.1.219 parseLineEntry reads a block summary ONLY from lines after the first newline; text after the
+	// refs on the header line is topic only, so these payloads have no summary at all and bili rejects them too.
+	assert.equal(cw('m00010–m00030 Topic: summary on the same line')?.ruleId, 'compress.no-valid-entries')
+	assert.equal(cw('m00010–m00030 Topic')?.ruleId, 'compress.no-valid-entries')
+	assert.equal(cw('b3 inline text only')?.ruleId, 'compress.no-valid-entries')
+
+	// Next-line summaries keep passing.
+	assert.equal(cw('m00010–m00030 Topic\n- real summary bullets that carry the folded detail forward'), null)
 })
 
 test('path hints block only ENOENT and offer real matching paths', () => {
