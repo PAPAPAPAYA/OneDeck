@@ -1,7 +1,7 @@
 # Plan: 商店重掷动画 → 两段式原地翻牌 (2026-09-30)
 
 > Status: implemented
-> Evidence: Implemented 2026-09-30 plus force:true flip-down fix (7211cda7 / da5ce2a aligned on main)
+> Evidence: Implemented 2026-09-30 plus force:true flip-down fix (7211cda7 / de12a684 aligned on main)
 > Note: Section 4 Play 5-point visual check pending user.
 
 - **Date**: 2026-09-30

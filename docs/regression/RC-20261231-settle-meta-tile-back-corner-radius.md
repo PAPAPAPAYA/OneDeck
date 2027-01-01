@@ -5,12 +5,13 @@
 > Plan: none
 > Category: visual
 > EditMode: pass
-> Play: pending
+> Play: pass
 > PlayTier: T2
 > VerifyMode: manual
 > Fixed: 2026-12-31
 > Legacy: none
 > Tests: ShopSettleModeTests
+> LastVerified: 2027-01-01
 
 ## Scenario
 
@@ -27,3 +28,4 @@ During settle reveal spread (and fixed-unlock reveal), meta upgrade tiles (`Sett
 ## Play Evidence
 
 <!-- regression-baseline: play=pending last= -->
+- 2027-01-01 | session=eye-20270101-a | kind=manual | tier=T2 | result=pass | User eye-check in Play Mode: settle reveal meta upgrade / fixed-unlock tile backs show the same corner curvature and frame size as adjacent normal card backs
