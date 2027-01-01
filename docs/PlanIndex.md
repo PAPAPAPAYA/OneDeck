@@ -9,11 +9,11 @@ Source of truth: `> Status:` in `plans/*.md` (code status) and `> Plan:` in `doc
 | --- | --- |
 | `proposed` | 2 |
 | `in_progress` | 6 |
-| `implemented` | 143 |
+| `implemented` | 144 |
 | `archived` | 19 |
-| **Total** | **170** |
+| **Total** | **171** |
 
-Regression closure across linked entries: **26 closed / 32 open** (19 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
+Regression closure across linked entries: **26 closed / 33 open** (20 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
 
 ## Needs Regression Closure
 
@@ -40,6 +40,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-27 |
 | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-27 |
 | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-29 |
+| [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2027-01-01 |
 
 ## Open Plans (proposed and in_progress)
 
@@ -58,6 +59,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 
 | Date | Plan | Status | Regression | Evidence | Note / Archived |
 | --- | --- | --- | --- | --- | --- |
+| 2027-01-01 | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `implemented` | 🟡 0/1 (Play 1) | (pending commit - Play eye-check awaiting user confirmation; commit hash to be filled after push per docs/CommitPolicy.md) | - |
 | 2026-12-31 | [plan-outer-loop-self-pick-playground-2026-12-31.md](../plans/plan-outer-loop-self-pick-playground-2026-12-31.md) | `in_progress` | ✅ 1/1 | Editor scripts compiled clean (Assembly-CSharp-Editor.dll rebuilt 2026-12-31T01:23:37Z, newer than all edited editor sources; Assembly-CSharp.dll unchanged because no runtime script changed; 0 Console compile errors). EditMode targeted + regression run passed 64/64 (7 OuterLoopSelfPickPlaygroundTests + 2 OuterLoopPlayToolTests + 13 OuterLoopSrerollPlaygroundTests + 6 SelfPickGiftSettleTests + 7 ShopSelfPickServiceTests + 7 MetaFixedUnlockCatalogTests + 14 MetaClaimGatingTests + 8 MetaCopyConfigTests), plus OuterLoopSceneIntRestoreTests 1/1 passed (65 passed, 0 failed, 0 skipped overall). tools/scripts/build_plan_index.py --check passed (exit 0). 2027-01-01 self-pick plate fix: refresh_unity clean compile; targeted EditMode 36/36 passed (7 OuterLoopSelfPickPlaygroundTests + 5 ShopSelfPickFaceSizingTests + 7 ShopSelfPickServiceTests + 17 UIElementStyleGuardTests); user Play eye-check passed 2027-01-01 (fixed label, plate covers glyphs evenly, no panel/slot-1 overlap); RC-20270101-self-pick-face-fit Play pass (T1 manual). | Play OSP-1..8 suite (menu Tools/Play/Outer Loop Self-Pick Probe (OSP) or Playground button Run self-pick suite (OSP-1..8)) and plan §9 T1 manual eye-checks have NOT been run yet and are left for the user in Play Mode; OSP automatic Play probes are never executed by the agent. Committed 2026-12-31 at the user's request to switch machines; OSP-1..8 automated probes and remaining §9 manual eye-checks stay user-owned in Play Mode (the agent never runs PlayMode tests), and the self-pick plate-fix eye-check (fixed label, plate covers glyphs, no panel/slot-1 overlap) was completed by the user on 2027-01-01. |
 | 2026-12-30 | [plan-ui-element-style-guard-pilot-2026-12-30.md](../plans/plan-ui-element-style-guard-pilot-2026-12-30.md) | `implemented` | - | 2026-12-30 — Chip guard migrated to resolved live usage-point style → named tier → declared usage point; targeted EditMode run UIElementStyleGuardTests (17 tests: 17 passed, 0 failed, 0 skipped, 0.454 s). Follow-up 2026-12-31: all 3 Chip tier migration debts fixed in ShopHudPage.prefab (Uncommon/Rare Label sizeDelta → 1.51×0.74, ChipTotal Label anchoredPosition.y → 0) and removed from baseline (entries 12 → 9, tier violations now 0); guard test assertions updated to enforce zero Chip tier debt. | Initial pilot changed zero visual values. The 2026-12-31 follow-ups changed only prefab overrides (ShopHudPage Label tier rects + redundant override removals verified resolved-value-identical on all 8 variant prefabs), baseline JSON, guard test expectations, and this plan; no runtime script or scene was modified. Step B residual-debt cleanup (2026-12-31): removed all 8 redundant Chip palette literal overrides and all 5 redundant WorldButton PhysButton overrides (13 total, all equal to base; 136 deleted YAML lines, 0 insertions), baseline entries 9 → 1, cleanup candidates 13 → 0. |
 | 2026-12-29 | [plan-regression-probe-hub-2026-12-29.md](../plans/plan-regression-probe-hub-2026-12-29.md) | `implemented` | - | Commit: 5354860d. User Play eye-check passed on 2026-12-30 (user confirmed "试了一下，没问题，可提交"; live review-window test wrote a manual pass to RC-20260929-row121 via session review-20261230-082548-1). Added ScenarioProbeCatalog.cs (27 curated exact-match specs), RegressionProbeHub.cs, RegressionReviewWindow.cs (Tools/Play/Regression Review), RegressionVerdictWriter.cs (2s debounce, serialized background batch --manual), RegressionProbeHubTests.cs, and linked - ScenarioProbe: in 27 RC-*.md with ScenarioProbe validation in build_regression_index.py. Fresh compile clean (0 console errors); EditMode 10/10 RegressionProbeHubTests + 6/6 RegressionProbeBridgeTests = 16 passed, 0 failed. | - |

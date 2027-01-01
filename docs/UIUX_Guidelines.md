@@ -136,7 +136,7 @@ Layout rules:
 ### 3.5 Read-only & Recessed
 
 - HUD chips and numeric displays are flat: no shadow, no displacement, default cursor.
-- Empty deck / upgrade slots are **flat recessed wells** (refreshed 2026-12-17, `plans/plan-empty-card-slot-refresh-2026-12-17.md`): textless rounded dark wells — no inner shadow, no outline, no drop shadow, no collider or hover state. They reuse the real card face's `RoundedCorner` 9-slice at the same footprint, tinted `emptySlotWell` (`Navy Faint`, Navy @ 42%) over the translucent Navy Alpha section panels. They remain non-interactive background objects.
+- Empty shelf / deck / upgrade slots are **compendium-style recessed wells** (2027-01-01, `plans/plan-shop-empty-slot-compendium-style-2027-01-01.md`): textless rounded wells that visually match the compendium's locked slots — a `cardShadow`-derived drop shadow under an opaque `slotRecess` (`DarkSlate`) well body with a 0.04 left/top inset rim (right/bottom flush with the shadow). The shop bakes the heavier 0.9-alpha shadow (`RecessedSlotWellStyle.GetShopShadowColor()`) because its panels are translucent over the light sheet; the compendium keeps 0.62. No stars or text, no collider or hover state. Shop prefab and `CompendiumCardView` both build the two pieces from the shared `RecessedSlotWellStyle` (same `RoundedCorner` 9-slice, world footprint = the card footprint), so the two surfaces cannot drift apart. They remain non-interactive background objects.
 
 ### 3.6 Shop Page Layout (2026-09-05 mockup)
 

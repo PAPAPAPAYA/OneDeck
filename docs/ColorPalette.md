@@ -33,7 +33,7 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 | `Cream` | #D9D5CA | `opponentTextColor` |
 | `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterEnemy`, `floaterShadow`, `resultPanelBg`, `resultChartInk` |
 | `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `chipBg`, `hpPlateShadow`, `settleDim` |
-| `Navy Faint` | #1A3037 @ 0.42 | `emptySlotWell` |
+| `Navy Faint` | #1A3037 @ 0.42 | `emptySlotWell` (retired 2027-01-01, no runtime consumer) |
 | `Midnight Alpha` | #0A0E19 @ 0.502 | `cardShadow` |
 | `Midnight` | #121824 | `metaCardArt` |
 | `Red 1` | #A81D27 | `opponentCardColor`, `hpPlateFaceEnemy` |
@@ -48,7 +48,7 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 | `Cerulean` | #3A96B5 | `resultChartLines[11]` |
 | `Teal` | #2F9C95 | `resultChartLines[5]` |
 | `SlateGrey` | #5A6669 | `cardTextSoft`, `resultChartMuted` |
-| `DarkSlate` | #24353C | `slotRecess` (username input-field recess only) |
+| `DarkSlate` | #24353C | `slotRecess` (username input-field recess + shop/compendium empty-slot wells) |
 | `CoolGrey` | #8A8A90 | `hpZeroGray` |
 | `Grey` | #808080 | `shield` |
 | `SageGrey` | #8B948C | `resultChartDrawNeutral` |
@@ -62,7 +62,13 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 
 `resultChartLines` order (index 0-11): BrickRed, SteelBlue, SeaGreen, Amethyst, Ochre, Teal, Orchid, Olive, Rust, Indigo, Taupe, Cerulean.
 
-The 31 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup, the 2026-12-17 empty-slot refresh (`Navy Faint` / `emptySlotWell`), the 2026-12-18 card-shadow split (`Midnight Alpha` / `cardShadow`) and the 2026-12-19 meta card art window (`Midnight` / `metaCardArt`).
+The 31 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup, the 2026-12-17 empty-slot refresh (`Navy Faint` / `emptySlotWell`), the 2026-12-18 card-shadow split (`Midnight Alpha` / `cardShadow`) and the 2026-12-19 meta card art window (`Midnight` / `metaCardArt`). The 2027-01-01 change below moved shop empty wells to `slotRecess` and retired `Navy Faint` from runtime use without removing any asset.
+
+## 2027-01-01 shop empty-slot compendium style
+
+- Shop empty slots (`EmptyCardSpace.prefab`, nested in `EmptyCardSpaceParent.prefab`) now visually match the compendium's locked slots: a `cardShadow`-derived drop shadow under an opaque `slotRecess` (`DarkSlate`) well body with the 0.04 left/top inset rim. The shop bakes the heavier `GetShopShadowColor()` (@ alpha 0.9) because its panels are translucent Navy Alpha over the light topo sheet — at 0.62 the shadow composites lighter than the well and the rim stops reading as recessed. The compendium sits on dark navy and keeps `GetShadowColor()` (@ 0.62). Both pieces come from the shared `RecessedSlotWellStyle` also used by `CompendiumCardView`, so the two surfaces cannot drift apart.
+- `Navy Faint` / `emptySlotWell` lost their last runtime consumer (the well tint moved to `PaletteTint.Slot.SlotRecess`). The ColorSO, the palette field and append-only enum value 19 are all kept; only the docs note the retirement.
+- Guards: `EmptyCardSlotStyleTests` (prefab geometry/colours, wrapper wiring, retired-token presence) and `CompendiumTests` (compendium parity). Plan: `plans/plan-shop-empty-slot-compendium-style-2027-01-01.md`.
 
 ## 2026-12-19 meta upgrade card art window (historical; face moved to prefab 2026-12-22)
 
@@ -79,8 +85,8 @@ The 31 assets above are the complete set after the 2026-12-15 dead-slot and log-
 
 ## 2026-12-17 empty-slot refresh
 
-- Added `Navy Faint` (#1A3037 @ 0.42) -> `emptySlotWell`. `EmptyCardSpace.prefab` and the nested instance in `EmptyCardSpaceParent.prefab` use it on `PhysicalCardFace` via `PaletteTint.Slot.EmptySlotWell` (value 19, append-only). It is deliberately not merged with `Navy Alpha` (same RGB, lower alpha) or `DarkSlate` (different RGB, opaque).
-- `slotRecess` (`DarkSlate`) now only colours the username registration input-field recess; it no longer colours shop empty slots. The old inset strips and slot label copy were removed from the prefabs.
+- Added `Navy Faint` (#1A3037 @ 0.42) -> `emptySlotWell`. `EmptyCardSpace.prefab` and the nested instance in `EmptyCardSpaceParent.prefab` then used it on `PhysicalCardFace` via `PaletteTint.Slot.EmptySlotWell` (value 19, append-only). It is deliberately not merged with `Navy Alpha` (same RGB, lower alpha) or `DarkSlate` (different RGB, opaque). Superseded 2027-01-01: the prefabs no longer reference this slot (see above); the asset, field and enum value stay.
+- `slotRecess` (`DarkSlate`) then only coloured the username registration input-field recess; the 2026-12-17 refresh had removed it (and the old inset strips) from shop empty slots. Shop empty slots rejoined `slotRecess` on 2027-01-01 (see above).
 
 ## 2026-12-15 audit
 

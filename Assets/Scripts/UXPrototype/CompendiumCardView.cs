@@ -16,9 +16,6 @@ public class CompendiumCardView : MonoBehaviour
 	private const float FallbackHoverLift = 0.25f;
 	private const float FallbackHoverDuration = 0.16f;
 	private const float FallbackHoverOvershoot = 2.2f;
-	private const float LockedScale = 0.4f;
-	private const float LockedBorder = 0.04f;
-	private static Sprite _roundedSprite;
 
 	private CompendiumEntry _entry;
 	private CardPhysObjScript _phys;
@@ -204,17 +201,17 @@ public class CompendiumCardView : MonoBehaviour
 	//   Related:   CompendiumPage, CompendiumCatalog
 	private void BuildLockedPresentation()
 	{
-		Color shadow = Color.Lerp(GameColorPalette.CardShadowColor, Color.black, 0.55f);
-		shadow.a = 0.62f;
-		_lockedShadow = CreateLockedPiece("LockedShadow", new Vector3(0f, 0f, 0.02f),
-			new Vector2(CardWidth, CardHeight), shadow);
+		_lockedShadow = RecessedSlotWellStyle.CreatePiece(gameObject, "LockedShadow",
+			RecessedSlotWellStyle.GetShadowWorldOffset(), RecessedSlotWellStyle.GetShadowWorldSize(),
+			RecessedSlotWellStyle.GetShadowColor(), RecessedSlotWellStyle.PieceScale, 1f);
 		// The original archive well is inset on its left and top edges, leaving a dark rim there.
-		_lockedWell = CreateLockedPiece("LockedWell", new Vector3(LockedBorder * 0.5f, -LockedBorder * 0.5f, 0f),
-			new Vector2(CardWidth - LockedBorder, CardHeight - LockedBorder), GameColorPalette.SlotRecessColor);
+		_lockedWell = RecessedSlotWellStyle.CreatePiece(gameObject, "LockedWell",
+			RecessedSlotWellStyle.GetWellWorldOffset(), RecessedSlotWellStyle.GetWellWorldSize(),
+			RecessedSlotWellStyle.GetWellColor(), RecessedSlotWellStyle.PieceScale, 1f);
 
 		var starsGo = new GameObject("LockedStars", typeof(TextMeshPro));
 		starsGo.transform.SetParent(transform, false);
-		starsGo.transform.localPosition = new Vector3(LockedBorder * 0.5f, -LockedBorder * 0.5f, -0.05f);
+		starsGo.transform.localPosition = new Vector3(RecessedSlotWellStyle.LockedBorder * 0.5f, -RecessedSlotWellStyle.LockedBorder * 0.5f, -0.05f);
 		starsGo.transform.localRotation = Quaternion.identity;
 		starsGo.transform.localScale = Vector3.one;
 		_lockedStars = starsGo.GetComponent<TextMeshPro>();
@@ -229,38 +226,6 @@ public class CompendiumCardView : MonoBehaviour
 		_lockedStars.rectTransform.sizeDelta = new Vector2(CardWidth - 0.2f, 1f);
 		_lockedStars.text = _entry.RarityStars;
 		_lockedStars.ForceMeshUpdate();
-	}
-
-	private SpriteRenderer CreateLockedPiece(string name, Vector3 localPosition, Vector2 size, Color color)
-	{
-		var go = new GameObject(name, typeof(SpriteRenderer));
-		go.transform.SetParent(transform, false);
-		go.transform.localPosition = localPosition;
-		go.transform.localRotation = Quaternion.identity;
-		go.transform.localScale = new Vector3(LockedScale, LockedScale, 1f);
-		var renderer = go.GetComponent<SpriteRenderer>();
-		renderer.sprite = FindRoundedSprite();
-		renderer.drawMode = SpriteDrawMode.Sliced;
-		renderer.size = size / LockedScale;
-		renderer.color = color;
-		renderer.sortingOrder = 0;
-		return renderer;
-	}
-
-	private static Sprite FindRoundedSprite()
-	{
-		if (_roundedSprite != null) return _roundedSprite;
-		Sprite[] sprites = Resources.LoadAll<Sprite>("Sprites/RoundedCorner");
-		for (int i = 0; i < sprites.Length; i++)
-		{
-			if (sprites[i].name == "9-Sliced")
-			{
-				_roundedSprite = sprites[i];
-				return _roundedSprite;
-			}
-		}
-		if (sprites.Length > 0) _roundedSprite = sprites[0];
-		return _roundedSprite;
 	}
 
 	private static Color WithAlpha(Color color, float alpha)
