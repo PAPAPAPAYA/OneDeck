@@ -59,6 +59,20 @@ Shader "Custom/VhsFullscreen"
 				return frac(p.x * p.y);
 			}
 
+			uint PcgHash(uint v)
+			{
+				uint state = v * 747796405u + 2891336453u;
+				uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+				return (word >> 22u) ^ word;
+			}
+
+			// Integer hash for dropout: Hash21's 2-decimal multipliers collapse fieldT into ~210 discrete h0 values per row.
+			float HashDropout(uint row, uint fieldSeed)
+			{
+				uint h = PcgHash(row ^ PcgHash(fieldSeed + 374761393u));
+				return float(h & 0x00FFFFFFu) * (1.0 / 16777216.0);
+			}
+
 			// Smooth 1D value noise so neighboring scanlines share correlated offsets.
 			float VNoise1(float x, float seed)
 			{
@@ -159,14 +173,14 @@ Shader "Custom/VhsFullscreen"
 
 				// Dropout streaks: soft-ended horizontal streaks sharing line offset dx.
 				float lineIdx = floor(uv.y * _ScanlineCount);
-				// Break Hash21 period-50 lockstep (123.34 = 6167/50) across scanline rows.
-				float rowSeed = lineIdx * 1.618034;
-				float h0 = Hash21(float2(rowSeed, fmod(fieldT + 101.0, 4096.0)));
-				float h1 = Hash21(float2(rowSeed, fmod(fieldT + 202.0, 4096.0)));
-				float h2 = Hash21(float2(rowSeed, fmod(fieldT + 303.0, 4096.0)));
+				uint row = uint(max(lineIdx, 0.0));
+				float h0 = HashDropout(row, uint(fmod(fieldT + 101.0, 4096.0)));
+				float h1 = HashDropout(row, uint(fmod(fieldT + 202.0, 4096.0)));
+				float h2 = HashDropout(row, uint(fmod(fieldT + 303.0, 4096.0)));
 				float prob = _DropoutAmount * (0.015 + loss * 0.55);
-				float active = step(h0, prob);
-				float x0 = Hash21(float2(rowSeed, fmod(fieldT + 404.0, 4096.0))) * 0.95;
+				// Strict gate with prob > 0 so prob = 0 never fires even if h0 = 0.
+				float active = (prob > 0.0 && h0 < prob) ? 1.0 : 0.0;
+				float x0 = HashDropout(row, uint(fmod(fieldT + 404.0, 4096.0))) * 0.95;
 				float len = max(lerp(0.03, 0.22, h1) * (0.5 + loss), 0.016);
 				float streak = smoothstep(x0, x0 + 0.004, sigX) * (1.0 - smoothstep(x0 + len - 0.008, x0 + len, sigX)) * active;
 				rgb += streak * (0.12 + 0.18 * h2) * _Intensity;
