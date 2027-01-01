@@ -26,16 +26,18 @@ Material:
     m_Ints: []
     m_Floats:
     - _BlackLift: 0.02
-    - _ChromaBlur: 0.0015
-    - _ChromaShift: 0.0025
-    - _HeadSwitchHeight: 0.02
-    - _Intensity: 1
-    - _LineJitter: 0.0007
-    - _Saturation: 0.9
+    - _ChromaBlur: 0.0018
+    - _ChromaShift: 0.0018
+    - _DropoutAmount: 0.35
+    - _HeadSwitchHeight: 0.018
+    - _Intensity: 0.425
+    - _LineJitter: 0.00045
+    - _LumaSoftness: 0.65
+    - _Saturation: 0.92
     - _ScanlineCount: 360
-    - _ScanlineIntensity: 0.12
-    - _TapeNoise: 0.045
-    - _TrackingStrength: 0.5
+    - _ScanlineIntensity: 0.04
+    - _TapeNoise: 0.021
+    - _TrackingStrength: 0.45
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1
