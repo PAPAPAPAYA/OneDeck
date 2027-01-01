@@ -1,7 +1,7 @@
 # 商店空卡位对齐图鉴内凹样式（方案 A，全无星标）
 
 > Status: implemented
-> Evidence: (pending commit - Play eye-check awaiting user confirmation; commit hash to be filled after push per docs/CommitPolicy.md)
+> Evidence: Commit: 0d716e80. Shop shadow ink 0.62 -> 0.9 (GetShopShadowColor) after first Play feedback (shop panels are translucent Navy Alpha over the light topo sheet, so 0.62 composites lighter than the well and inverts the rim); EditMode 53/53 green; user Play eye-check passed 2027-01-01 (recess depth confirmed). Round-2 screenshots: .agent_workspace/rc20270101_shop_round2_initial.png / rc20270101_shop_round2_after_buy.png
 > Regression: 0/1 closed; play-pending: RC-20270101-shop-empty-slot-compendium-style
 
 ## 背景与裁决
