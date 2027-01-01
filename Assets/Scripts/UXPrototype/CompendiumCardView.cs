@@ -24,11 +24,11 @@ public class CompendiumCardView : MonoBehaviour
 	private CardPhysObjScript _phys;
 	private Transform _visualRoot;
 	private Vector3 _restLocalPosition;
+	private Vector3 _restLocalScale = Vector3.one;
 	private Action<CompendiumCardView> _onClick;
 	private SpriteRenderer _lockedShadow;
 	private SpriteRenderer _lockedWell;
 	private TMP_Text _lockedStars;
-	private TMP_Text _lockedHint;
 	private int _layer;
 	private float _baseScale;
 	private bool _hoverEnabled;
@@ -42,6 +42,8 @@ public class CompendiumCardView : MonoBehaviour
 	private Vector3 _pinShadowRestViewLocal;
 	private bool _pinShadowActive;
 	private bool _shadowLookupDone;
+	private MetaCardFaceView _metaFaceView;
+	private int[] _metaBaseSortingOrders;
 
 	public CompendiumEntry Entry => _entry;
 	public CardPhysObjScript Phys => _phys;
@@ -51,7 +53,22 @@ public class CompendiumCardView : MonoBehaviour
 	public bool IsFrontVisible => _phys != null && _phys.isFaceUp;
 	public bool IsBackVisible => _phys != null && !_phys.isFaceUp;
 	public bool IsBackOnly => IsBackVisible && !IsFrontVisible;
-	public float FaceScaleX => _phys != null && _phys.FlipRoot != null ? _phys.FlipRoot.localScale.x : 1f;
+	public float FaceScaleX
+	{
+		get
+		{
+			if (_phys != null && _phys.FlipRoot != null) return _phys.FlipRoot.localScale.x;
+			// 局外 views have no CardPhysObjScript; the instance root itself is the flip proxy.
+			// VISUAL-FIX(2027-01-01): unlocked 局外 cards rendered 1.25x too wide and overlapped adjacent columns.
+			//   Cause:     MetaCardParent is authored at localScale 0.8, but meta reveal methods overwrote _visualRoot.localScale with Vector3.one and FaceScaleX read raw localScale.x.
+			//   Affects:   CompendiumCardView (FaceScaleX, PrepareMetaForOpen, SetRevealScaleX, CompleteReveal, ApplyMetaRootScale).
+			//   Regress:   RC-20270101-compendium-meta-size-and-scope-tabs: 局外 card face width stays 2.56u before/during/after reveal; FaceScaleX is 1 at rest and tracks the normalized sweep (0 when collapsed).
+			//   Related:   CompendiumPage, MetaCardFaceView, MetaCardParent.prefab
+			if (_phys == null && _visualRoot != null && _entry != null && _entry.Kind != CompendiumEntryKind.Card)
+				return _restLocalScale.x > 0.0001f ? _visualRoot.localScale.x / _restLocalScale.x : 1f;
+			return 1f;
+		}
+	}
 	public Vector2 FaceOffset => _visualRoot != null ? new Vector2(0f, _visualRoot.localPosition.y) : Vector2.zero;
 	public bool IsHovered => _hovered;
 	public bool IsFocusLocked => _focusLocked;
@@ -77,7 +94,6 @@ public class CompendiumCardView : MonoBehaviour
 	public SpriteRenderer LockedShadow => _entry != null && !_entry.IsUnlocked ? _lockedShadow : null;
 	public SpriteRenderer LockedWell => _entry != null && !_entry.IsUnlocked ? _lockedWell : null;
 	public TMP_Text LockedStars => _entry != null && !_entry.IsUnlocked ? _lockedStars : null;
-	public TMP_Text LockedHint => _entry != null && !_entry.IsUnlocked ? _lockedHint : null;
 
 	public static CompendiumCardView Create(Transform parent, CompendiumEntry entry, GameObject cardPrefab,
 		float scale, int layer, Action<CompendiumCardView> onClick = null, bool hoverEnabled = true)
@@ -111,10 +127,18 @@ public class CompendiumCardView : MonoBehaviour
 			return;
 		}
 
+		if (_entry.Kind != CompendiumEntryKind.Card)
+		{
+			BuildMetaPresentation(cardPrefab);
+			SetLayerRecursively(gameObject, _layer);
+			return;
+		}
+
 		GameObject instance = Instantiate(cardPrefab, transform, false);
 		instance.name = "CardVisual";
 		_visualRoot = instance.transform;
 		_restLocalPosition = _visualRoot.localPosition;
+		_restLocalScale = _visualRoot.localScale;
 		_phys = instance.GetComponent<CardPhysObjScript>();
 		if (_phys == null) _phys = instance.GetComponentInChildren<CardPhysObjScript>(true);
 		if (_phys == null) return;
@@ -132,6 +156,52 @@ public class CompendiumCardView : MonoBehaviour
 		SetLayerRecursively(gameObject, _layer);
 	}
 
+	/// <summary>
+	/// 局外 entries instantiate the MetaCardFaceView prefab (art + caption + name + effect labels)
+	/// instead of the card prefab. There is no CardPhysObjScript, so the instance root doubles as
+	/// the flip proxy (localScale.x sweep) and focus sorting scales the view's own renderers.
+	/// </summary>
+	private void BuildMetaPresentation(GameObject metaPrefab)
+	{
+		if (metaPrefab == null) return;
+		GameObject instance = Instantiate(metaPrefab, transform, false);
+		instance.name = "MetaVisual";
+		_visualRoot = instance.transform;
+		_restLocalPosition = _visualRoot.localPosition;
+		_restLocalScale = _visualRoot.localScale;
+		_metaFaceView = instance.GetComponentInChildren<MetaCardFaceView>(true);
+		Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+		_metaBaseSortingOrders = new int[renderers.Length];
+		for (int i = 0; i < renderers.Length; i++) _metaBaseSortingOrders[i] = renderers[i].sortingOrder;
+		if (_metaFaceView != null)
+		{
+			_metaFaceView.Apply(_entry.DisplayName, _entry.Caption ?? string.Empty,
+				_entry.EffectText ?? string.Empty, _entry.Art);
+		}
+	}
+
+	/// <summary>
+	/// Focus enlarge raises this view above unfocused siblings. Cards go through
+	/// CardPhysObjScript.SetEnlargedSorting (page-side); 局外 views raise their own renderers here.
+	/// </summary>
+	public void SetEnlargedSorting(bool enlarged)
+	{
+		if (_entry == null || _entry.Kind == CompendiumEntryKind.Card) return;
+		if (_metaBaseSortingOrders == null || _visualRoot == null) return;
+		Renderer[] renderers = _visualRoot.GetComponentsInChildren<Renderer>(true);
+		for (int i = 0; i < renderers.Length; i++)
+		{
+			renderers[i].sortingOrder = enlarged
+				? _metaBaseSortingOrders[i] + 100
+				: _metaBaseSortingOrders[i];
+		}
+	}
+
+	// VISUAL-FIX(2027-01-01): pending locked wells rendered a "待激活 / x/5" text block below the rarity stars.
+	//   Cause:     BuildLockedPresentation instantiated an extra LockedPendingHint TMP object for IsPending entries, cluttering the quiet archive well.
+	//   Affects:   CompendiumCardView (BuildLockedPresentation, PrepareForOpen; removed LockedHint property and _lockedHint field).
+	//   Regress:   RC-20270101-compendium-meta-size-and-scope-tabs: every locked slot (including IsPending) shows only LockedWell, LockedShadow and centered LockedStars; no child named LockedPendingHint exists, while Entry.IsPending/PendingHint stay populated.
+	//   Related:   CompendiumPage, CompendiumCatalog
 	private void BuildLockedPresentation()
 	{
 		Color shadow = Color.Lerp(GameColorPalette.CardShadowColor, Color.black, 0.55f);
@@ -144,7 +214,7 @@ public class CompendiumCardView : MonoBehaviour
 
 		var starsGo = new GameObject("LockedStars", typeof(TextMeshPro));
 		starsGo.transform.SetParent(transform, false);
-		starsGo.transform.localPosition = new Vector3(0f, 0f, -0.05f);
+		starsGo.transform.localPosition = new Vector3(LockedBorder * 0.5f, -LockedBorder * 0.5f, -0.05f);
 		starsGo.transform.localRotation = Quaternion.identity;
 		starsGo.transform.localScale = Vector3.one;
 		_lockedStars = starsGo.GetComponent<TextMeshPro>();
@@ -159,31 +229,6 @@ public class CompendiumCardView : MonoBehaviour
 		_lockedStars.rectTransform.sizeDelta = new Vector2(CardWidth - 0.2f, 1f);
 		_lockedStars.text = _entry.RarityStars;
 		_lockedStars.ForceMeshUpdate();
-
-		if (_entry.IsPending && !string.IsNullOrEmpty(_entry.PendingHint))
-		{
-			var hintGo = new GameObject("LockedPendingHint", typeof(TextMeshPro));
-			hintGo.transform.SetParent(transform, false);
-			hintGo.transform.localPosition = new Vector3(0f, -0.92f, -0.05f);
-			hintGo.transform.localRotation = Quaternion.identity;
-			hintGo.transform.localScale = Vector3.one;
-			_lockedHint = hintGo.GetComponent<TextMeshPro>();
-			_lockedHint.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/RobotoCondensed-Bold SDF");
-			_lockedHint.fontSize = 3.4f;
-			_lockedHint.enableAutoSizing = true;
-			_lockedHint.fontSizeMin = 1.6f;
-			_lockedHint.fontSizeMax = 3.4f;
-			_lockedHint.characterSpacing = 2f;
-			_lockedHint.alignment = TextAlignmentOptions.Center;
-			_lockedHint.textWrappingMode = TextWrappingModes.Normal;
-			_lockedHint.overflowMode = TextOverflowModes.Overflow;
-			_lockedHint.raycastTarget = false;
-			_lockedHint.richText = false;
-			_lockedHint.color = WithAlpha(GameColorPalette.ChipTextColor, 0.82f);
-			_lockedHint.rectTransform.sizeDelta = new Vector2(CardWidth - 0.36f, 1.15f);
-			_lockedHint.text = _entry.PendingHint;
-			_lockedHint.ForceMeshUpdate();
-		}
 	}
 
 	private SpriteRenderer CreateLockedPiece(string name, Vector3 localPosition, Vector2 size, Color color)
@@ -227,11 +272,15 @@ public class CompendiumCardView : MonoBehaviour
 	/// <summary>Normal face for a known card; the pending variant waits face-down for the reveal.</summary>
 	public void PrepareForOpen(bool pendingReveal)
 	{
+		if (_entry != null && _entry.Kind != CompendiumEntryKind.Card && _entry.IsUnlocked)
+		{
+			PrepareMetaForOpen(pendingReveal);
+			return;
+		}
 		if (_phys == null)
 		{
 			// TextMeshPro cannot build geometry while the freshly created page is still inactive.
 			if (_lockedStars != null) _lockedStars.ForceMeshUpdate();
-			if (_lockedHint != null) _lockedHint.ForceMeshUpdate();
 			return;
 		}
 		_phys.EnsureFlipRootForPreview();
@@ -255,14 +304,47 @@ public class CompendiumCardView : MonoBehaviour
 		}
 	}
 
+	private void PrepareMetaForOpen(bool pendingReveal)
+	{
+		if (_visualRoot == null) return;
+		SetLayerRecursively(gameObject, _layer);
+		_hovered = false;
+		_visualRoot.localPosition = _restLocalPosition;
+		_interactive = !pendingReveal;
+		// Pending 局外 reveals start collapsed (scale 0): no back art exists, so the page's flip
+		// sweep grows the face open via SetRevealScaleX instead of flipping a card back.
+		ApplyMetaRootScale(pendingReveal ? 0f : 1f);
+	}
+
+	private void ApplyMetaRootScale(float scaleXFactor)
+	{
+		float sx = Mathf.Clamp01(scaleXFactor);
+		_visualRoot.localScale = new Vector3(_restLocalScale.x * sx, _restLocalScale.y, _restLocalScale.z);
+	}
+
 	public void SetRevealScaleX(float value)
 	{
+		if (_entry != null && _entry.Kind != CompendiumEntryKind.Card)
+		{
+			// No back art for 局外 views: pending starts collapsed and the reveal sweeps the face open.
+			if (_visualRoot != null) ApplyMetaRootScale(value);
+			return;
+		}
 		if (_phys == null || _phys.FlipRoot == null) return;
 		_phys.FlipRoot.localScale = new Vector3(Mathf.Clamp01(value), 1f, 1f);
 	}
 
 	public void ShowRevealFront()
 	{
+		if (_entry != null && _entry.Kind != CompendiumEntryKind.Card)
+		{
+			if (_metaFaceView != null)
+			{
+				_metaFaceView.Apply(_entry.DisplayName, _entry.Caption ?? string.Empty,
+					_entry.EffectText ?? string.Empty, _entry.Art);
+			}
+			return;
+		}
 		if (_phys == null) return;
 		_phys.SetFaceUp(true, false, true);
 		_phys.RefreshFaceNow();
@@ -270,6 +352,12 @@ public class CompendiumCardView : MonoBehaviour
 
 	public void CompleteReveal()
 	{
+		if (_entry != null && _entry.Kind != CompendiumEntryKind.Card)
+		{
+			if (_visualRoot != null) _visualRoot.localScale = _restLocalScale;
+			_interactive = true;
+			return;
+		}
 		if (_phys == null) return;
 		_phys.SetFaceUp(true, false, true);
 		_phys.RefreshFaceNow();

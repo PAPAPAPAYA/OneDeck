@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Self-pick selection overlay reused on top of the single CompendiumPage instance:
-// locked cards stay dimmed, owned cards can be focused, and an opposite-side 选择 button
+// locked cards stay dimmed, owned cards can be focused, and a left-side 选择 button
 // confirms the pick and hands the enlarged card visual off to the shop flight.
 public partial class CompendiumPage
 {
@@ -43,6 +43,8 @@ public partial class CompendiumPage
 		_selfPickHeaderText = headerText ?? string.Empty;
 		_selfPickOnConfirm = onConfirm;
 		_selfPickConfirmInFlight = false;
+		// Self-pick is a cards-only flow: force the cards scope and hide the 卡牌/局外 tabs.
+		_activeScope = CompendiumScope.Cards;
 		_activeTag = EnumStorage.Tag.None;
 		_filtersBuilt = false;
 		DestroyFilterButtons();
@@ -66,6 +68,7 @@ public partial class CompendiumPage
 		UnfocusCardImmediate();
 		CardTagTooltip.SetCameraOverride(_camera, RenderLayer);
 		UpdateFilterSelection();
+		ApplyScopeChrome();
 		ApplyFilterLayout();
 		CancelReveal();
 		for (int i = 0; i < _views.Count; i++)
@@ -98,6 +101,8 @@ public partial class CompendiumPage
 		RefreshTopMaskForViewport();
 		_filtersBuilt = false;
 		_activeTag = EnumStorage.Tag.None;
+		// Normal opens resume on the cards scope tab.
+		_activeScope = CompendiumScope.Cards;
 		_titleText.text = "图鉴";
 		// Force RefreshCatalog to rebuild entries, counter text, views and the tag filter row.
 		_entries.Clear();
@@ -132,7 +137,20 @@ public partial class CompendiumPage
 		_selfPickSelectButton.gameObject.SetActive(false);
 	}
 
-	// FocusCard hook: shows the confirm button on the side opposite the pinned tooltip.
+	// VISUAL-FIX(2027-01-01): Self-pick 选择 button landed on the right of the focused card and stacked on the pinned tag tooltip.
+	//   Cause:    FocusCard invokes this hook while the card's 0.2s fly-to-center tween has only just started, so the pinned
+	//             tooltip panel still sits beside the clicked grid cell; querying CardTagTooltip.TryGetPinnedPanelScreenCenter
+	//             at that moment returned the stale pre-focus side and flipped the button to the right.
+	//   Affects:  CompendiumPage.OnSelfPickFocusCard (self-pick confirm button placement)
+	//   Regress:  RC-20270101-compendium-selfpick-select-left-button: focus an unlocked card from a left-column and a
+	//             right-column source cell; the 选择 button must always sit left of the focused card with a clear gap from
+	//             the face, vertically centered and in front of it, while the pinned tag tooltip stays on the right, and
+	//             both placements must match exactly regardless of the source column.
+	//   Related:  CardTagTooltip (its layout and placement are intentionally untouched)
+	// FocusCard hook: the confirm button ALWAYS sits left of the focused card because the right side
+	// belongs to the pinned tag tooltip, and when this hook runs the card's fly-to-center tween has
+	// only just started, so the tooltip panel still sits at the pre-focus grid cell and its screen
+	// position cannot be queried to pick a side.
 	private void OnSelfPickFocusCard(CompendiumCardView card)
 	{
 		if (!_selfPickMode || card == null || card.Entry == null || !card.Entry.IsUnlocked)
@@ -142,16 +160,19 @@ public partial class CompendiumPage
 		}
 		EnsureSelfPickSelectButton();
 		float cardHalfWidth = CellWidth * PreviewScale * 0.5f;
-		float buttonWidth = _selfPickSelectButton.Width;
+		float buttonScale = Mathf.Abs(_selfPickSelectButton.transform.localScale.x);
+		if (buttonScale <= 0f) buttonScale = 1f;
+		float buttonWidth = _selfPickSelectButton.Width * buttonScale;
 		float offset = cardHalfWidth + SelfPickButtonGap + buttonWidth * 0.5f;
-		bool tooltipOnLeft = false;
-		if (_camera != null && CardTagTooltip.TryGetPinnedPanelScreenCenter(out Vector2 tooltipScreen))
-		{
-			Vector3 cardScreen = _camera.WorldToScreenPoint(_focusTargetWorldPosition);
-			tooltipOnLeft = tooltipScreen.x < cardScreen.x;
-		}
-		float x = _focusTargetWorldPosition.x + (tooltipOnLeft ? offset : -offset);
-		_selfPickSelectButton.transform.position = new Vector3(x, _focusTargetWorldPosition.y, -7f);
+		float x = _focusTargetWorldPosition.x - offset;
+		// Narrow-aspect fallback only: keep the button inside the left screen edge (no-op at 16:9).
+		float halfWorldWidth = _camera != null
+			? _camera.orthographicSize * _camera.aspect
+			: _halfWidth;
+		float leftLimit = _focusTargetWorldPosition.x - halfWorldWidth + ScreenMargin + buttonWidth * 0.5f;
+		if (x < leftLimit) x = leftLimit;
+		// Sit in front of the focused card so the button never hides behind the card face.
+		_selfPickSelectButton.transform.position = new Vector3(x, _focusTargetWorldPosition.y, _focusTargetWorldPosition.z - 1f);
 		_selfPickSelectButton.SetHovered(false);
 		_selfPickSelectButton.gameObject.SetActive(true);
 	}

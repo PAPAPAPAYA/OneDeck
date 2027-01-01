@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DefaultNamespace;
+using DefaultNamespace.Managers;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -23,21 +24,22 @@ public partial class CompendiumPage : MonoBehaviour
 	public const float CellHeight = CompendiumCardView.CardHeight;
 	public const float DisplayHeight = 12.12f;
 	private const float HalfHeight = DisplayHeight * 0.5f;
-	private const float ScreenMargin = 0.55f;
+	public const float ScreenMargin = 0.55f;
 	private const float HeaderCenterOffset = 0.84f;
 	private const float TitleFontSize = 9f;
 	private const float CounterFontSize = 5.5f;
 	private const float ButtonFontSize = 5f;
-	private const float FilterCenterOffset = 1.86f;
+	public const float FilterCenterOffset = 1.86f;
 	private const float FilterGap = 0.12f;
+	public const float ScopeFilterGroupGap = 0.32f;
+	public const float GridScrollBarGap = 0.45f;
+	public const float MaxGridPitchX = 3.6f;
+	public const float MinGridPitchX = CompendiumCardView.CardWidth + 0.08f;
 	private const float ViewportTopOffset = 2.38f;
 	private const float ViewportBottomInset = 0.58f;
 	private const float RowGap = 0.4f;
 	private const float GridTopPad = 0.12f;
 	private const float GridBottomPad = 0.12f;
-	private const float TargetPitchX = 3.05f;
-	private const float GridLeftReserve = 0.56f;
-	private const float GridRightReserve = 1.06f;
 	private const float ScrollBarInset = 1.0f;
 	private const float ScrollBarWidth = 0.11f;
 	private const float ScrollStep = 0.9f;
@@ -52,8 +54,12 @@ public partial class CompendiumPage : MonoBehaviour
 	private const int FocusEnlargedSortingOrder = 50;
 	public const float ScrollBarHitHalfWidth = 0.3f;
 
+	public const string CardScopeLabel = "卡牌";
+	public const string MetaScopeLabel = "局外";
+
 	public static GameObject WorldCardPrefabOverrideForTests { get; set; }
 	public static GameObject WorldButtonPrefabOverrideForTests { get; set; }
+	public static GameObject WorldMetaCardPrefabOverrideForTests { get; set; }
 
 	private sealed class RevealState
 	{
@@ -67,6 +73,7 @@ public partial class CompendiumPage : MonoBehaviour
 	private TMP_FontAsset _worldFont;
 	private DeckSO _pool;
 	private GameObject _cardPrefab;
+	private GameObject _metaCardPrefab;
 	private GameObject _buttonPrefab;
 	private Camera _camera;
 	private CompendiumCardView _focusedView;
@@ -82,7 +89,12 @@ public partial class CompendiumPage : MonoBehaviour
 	private TMP_Text _counterText;
 	private CompendiumWorldButton _backButton;
 	private CompendiumWorldButton _pointerButton;
+	private CompendiumWorldButton _cardScopeButton;
+	private CompendiumWorldButton _metaScopeButton;
 	private List<CompendiumEntry> _entries = new List<CompendiumEntry>();
+	private List<CompendiumEntry> _metaEntries = new List<CompendiumEntry>();
+	private CompendiumScope _activeScope = CompendiumScope.Cards;
+	private int _metaUnlockedCount;
 	private readonly List<CompendiumCardView> _views = new List<CompendiumCardView>();
 	private readonly List<EnumStorage.Tag> _filterTags = new List<EnumStorage.Tag>();
 	private readonly List<CompendiumWorldButton> _filterButtons = new List<CompendiumWorldButton>();
@@ -125,6 +137,12 @@ public partial class CompendiumPage : MonoBehaviour
 	public bool IsRevealing => _revealing;
 	public EnumStorage.Tag ActiveTag => _activeTag;
 	public IReadOnlyList<CompendiumEntry> Entries => _entries;
+	public IReadOnlyList<CompendiumEntry> MetaEntries => _metaEntries;
+	public CompendiumScope ActiveScope => _activeScope;
+	public CompendiumWorldButton CardScopeButton => _cardScopeButton;
+	public CompendiumWorldButton MetaScopeButton => _metaScopeButton;
+	public int MetaUnlockedCount => _metaUnlockedCount;
+	public int MetaTotalCount => _metaEntries.Count;
 	public IReadOnlyList<CompendiumCardView> Views => _views;
 	public IReadOnlyList<EnumStorage.Tag> FilterTags => _filterTags;
 	public IReadOnlyList<CompendiumWorldButton> FilterButtons => _filterButtons;
@@ -159,6 +177,7 @@ public partial class CompendiumPage : MonoBehaviour
 	{
 		WorldCardPrefabOverrideForTests = null;
 		WorldButtonPrefabOverrideForTests = null;
+		WorldMetaCardPrefabOverrideForTests = null;
 	}
 
 	public static CompendiumPage Create(DeckSO pool, Action onCloseRequested)
@@ -193,37 +212,10 @@ public partial class CompendiumPage : MonoBehaviour
 		CardTagTooltip.SetCameraOverride(_camera, RenderLayer);
 		_activeTag = EnumStorage.Tag.None;
 		UpdateFilterSelection();
+		ApplyScopeChrome();
 		ApplyFilterLayout();
 
-		CancelReveal();
-		var pending = new HashSet<string>(CompendiumUnlockNotice.Snapshot());
-		var fresh = new List<CompendiumCardView>();
-		for (int i = 0; i < _views.Count; i++)
-		{
-			CompendiumCardView view = _views[i];
-			bool waiting = view.Entry.IsUnlocked && pending.Contains(view.Entry.CardTypeID);
-			view.PrepareForOpen(waiting);
-			if (waiting) fresh.Add(view);
-		}
-
-		if (fresh.Count > 0)
-		{
-			fresh.Sort(CompareRevealOrder);
-			_revealOrder.AddRange(fresh);
-			for (int i = 0; i < fresh.Count; i++)
-			{
-				_revealIds.Add(fresh[i].Entry.CardTypeID);
-				_revealStates.Add(new RevealState
-				{
-					View = fresh[i],
-					StartMs = RevealFirstDelayMs + i * RevealStaggerMs
-				});
-			}
-			_revealing = true;
-			_revealClockMs = 0f;
-			ScrollToFirstFresh(fresh[0]);
-		}
-		else
+		if (!BeginPendingRevealForActiveScope())
 		{
 			ScrollTo(0f);
 		}
@@ -273,6 +265,71 @@ public partial class CompendiumPage : MonoBehaviour
 		UpdateFilterSelection();
 		ApplyFilterLayout();
 		ScrollTo(0f);
+	}
+
+	/// <summary>
+	/// Scope tab switch (卡牌 / 局外). Finishes any running reveal, applies the scope's chrome and
+	/// layout, then starts this scope's pending unlock reveal before scrolling to the top.
+	/// </summary>
+	public void SelectScope(CompendiumScope scope)
+	{
+		if (!_isOpen || _selfPickMode || scope == _activeScope) return;
+		CancelPointerButton();
+		KillTrackScrollTween();
+		EndScrollbarDrag();
+		if (_revealing) FinishRevealImmediately();
+		UnfocusCardImmediate();
+		_activeScope = scope;
+		UpdateFilterSelection();
+		ApplyScopeChrome();
+		ApplyFilterLayout();
+		UpdateCounterText();
+		if (!BeginPendingRevealForActiveScope()) ScrollTo(0f);
+	}
+
+	/// <summary>
+	/// Starts the face-up reveal sweep for the ACTIVE scope's pending unlocks. Only in-scope views
+	/// are prepared as pending and only their RevealKeys get consumed on completion, so the other
+	/// scope's pending entries stay queued for their own tab. Returns true when a reveal started.
+	/// </summary>
+	private bool BeginPendingRevealForActiveScope()
+	{
+		CancelReveal();
+		var pending = new HashSet<string>(CompendiumUnlockNotice.Snapshot());
+		var fresh = new List<CompendiumCardView>();
+		for (int i = 0; i < _views.Count; i++)
+		{
+			CompendiumCardView view = _views[i];
+			bool inScope = IsViewInActiveScope(view);
+			bool waiting = inScope && view.Entry.IsUnlocked && pending.Contains(view.Entry.RevealKey);
+			view.PrepareForOpen(waiting);
+			if (waiting) fresh.Add(view);
+		}
+		if (fresh.Count == 0) return false;
+		fresh.Sort(CompareRevealOrder);
+		_revealOrder.AddRange(fresh);
+		for (int i = 0; i < fresh.Count; i++)
+		{
+			_revealIds.Add(fresh[i].Entry.RevealKey);
+			_revealStates.Add(new RevealState
+			{
+				View = fresh[i],
+				StartMs = RevealFirstDelayMs + i * RevealStaggerMs
+			});
+		}
+		_revealing = true;
+		_revealClockMs = 0f;
+		ScrollToFirstFresh(fresh[0]);
+		return true;
+	}
+
+	private bool IsViewInActiveScope(CompendiumCardView view)
+	{
+		if (view == null || view.Entry == null) return false;
+		bool metaScope = _activeScope == CompendiumScope.Meta;
+		return metaScope
+			? view.Entry.Kind != CompendiumEntryKind.Card
+			: view.Entry.Kind == CompendiumEntryKind.Card;
 	}
 
 	public bool AdvanceRevealForTests(float deltaMs)
@@ -530,6 +587,10 @@ public partial class CompendiumPage : MonoBehaviour
 
 	private CompendiumWorldButton FindButtonAt(Vector2 point)
 	{
+		if (_cardScopeButton != null && _cardScopeButton.gameObject.activeSelf && _cardScopeButton.Contains(point))
+			return _cardScopeButton;
+		if (_metaScopeButton != null && _metaScopeButton.gameObject.activeSelf && _metaScopeButton.Contains(point))
+			return _metaScopeButton;
 		for (int i = 0; i < _filterButtons.Count; i++)
 		{
 			if (_filterButtons[i].Contains(point)) return _filterButtons[i];
@@ -555,6 +616,8 @@ public partial class CompendiumPage : MonoBehaviour
 			_filterButtons[i].SetHovered(_filterButtons[i] == hitButton);
 		}
 		if (_backButton != null) _backButton.SetHovered(_backButton == hitButton);
+		if (_cardScopeButton != null) _cardScopeButton.SetHovered(_cardScopeButton == hitButton);
+		if (_metaScopeButton != null) _metaScopeButton.SetHovered(_metaScopeButton == hitButton);
 
 		for (int i = 0; i < _views.Count; i++)
 		{
@@ -595,10 +658,13 @@ public partial class CompendiumPage : MonoBehaviour
 			}
 
 			float local = _revealClockMs - state.StartMs;
+			// 局外 views have no card back: hold collapsed through the first half, then grow the
+			// already-shown face open with the same eased curve instead of shrinking a back away.
+			bool metaView = state.View.Entry != null && state.View.Entry.Kind != CompendiumEntryKind.Card;
 			if (local < RevealHalfMs)
 			{
 				float u = Mathf.Clamp01(local / RevealHalfMs);
-				state.View.SetRevealScaleX(1f - u * u);
+				state.View.SetRevealScaleX(metaView ? 0f : 1f - u * u);
 				allDone = false;
 			}
 			else if (local < RevealTotalMs)
@@ -609,7 +675,7 @@ public partial class CompendiumPage : MonoBehaviour
 					state.Swapped = true;
 				}
 				float u = Mathf.Clamp01((local - RevealHalfMs) / RevealHalfMs);
-				state.View.SetRevealScaleX(1f - (1f - u) * (1f - u));
+				state.View.SetRevealScaleX(metaView ? u * u : 1f - (1f - u) * (1f - u));
 				allDone = false;
 			}
 			else
@@ -669,7 +735,7 @@ public partial class CompendiumPage : MonoBehaviour
 	{
 		if (_pool == null) return;
 		List<CompendiumEntry> fresh = CompendiumCatalog.Build(_pool);
-		bool same = fresh.Count == _entries.Count && _views.Count == fresh.Count;
+		bool same = fresh.Count == _entries.Count;
 		if (same)
 		{
 			for (int i = 0; i < fresh.Count; i++)
@@ -684,16 +750,40 @@ public partial class CompendiumPage : MonoBehaviour
 				}
 			}
 		}
-		if (same) return;
+
+		List<CompendiumEntry> freshMeta = BuildMetaEntries();
+		bool metaSame = freshMeta.Count == _metaEntries.Count;
+		if (metaSame)
+		{
+			for (int i = 0; i < freshMeta.Count; i++)
+			{
+				if (_metaEntries[i].MetaId != freshMeta[i].MetaId ||
+					_metaEntries[i].Kind != freshMeta[i].Kind ||
+					_metaEntries[i].IsUnlocked != freshMeta[i].IsUnlocked ||
+					_metaEntries[i].MetaLevel != freshMeta[i].MetaLevel ||
+					_metaEntries[i].DisplayName != freshMeta[i].DisplayName ||
+					_metaEntries[i].EffectText != freshMeta[i].EffectText)
+				{
+					metaSame = false;
+					break;
+				}
+			}
+		}
+		if (same && metaSame) return;
 
 		_entries = fresh;
+		_metaEntries = freshMeta;
 		_unlockedCount = 0;
 		for (int i = 0; i < _entries.Count; i++)
 		{
 			if (_entries[i].IsUnlocked) _unlockedCount++;
 		}
-		_counterText.text = "已解锁 " + _unlockedCount + " / " + _entries.Count;
-		_counterText.ForceMeshUpdate();
+		_metaUnlockedCount = 0;
+		for (int i = 0; i < _metaEntries.Count; i++)
+		{
+			if (_metaEntries[i].IsUnlocked) _metaUnlockedCount++;
+		}
+		UpdateCounterText();
 		if (!_filtersBuilt)
 		{
 			BuildFilters();
@@ -701,6 +791,27 @@ public partial class CompendiumPage : MonoBehaviour
 		}
 		RebuildViews();
 		_rebuildVersion++;
+	}
+
+	private List<CompendiumEntry> BuildMetaEntries()
+	{
+		MetaProgress progress = MetaProgressStore.Current;
+		return CompendiumCatalog.BuildMeta(MetaBonuses.Config, progress);
+	}
+
+	/// <summary>Counter reads the ACTIVE scope: cards keep 已解锁 X / Y; 局外 counts its own 23.</summary>
+	private void UpdateCounterText()
+	{
+		if (_counterText == null) return;
+		if (_activeScope == CompendiumScope.Meta)
+		{
+			_counterText.text = "已解锁 " + _metaUnlockedCount + " / " + _metaEntries.Count;
+		}
+		else
+		{
+			_counterText.text = "已解锁 " + _unlockedCount + " / " + _entries.Count;
+		}
+		_counterText.ForceMeshUpdate();
 	}
 
 	private void RebuildViews()
@@ -714,6 +825,14 @@ public partial class CompendiumPage : MonoBehaviour
 		for (int i = 0; i < _entries.Count; i++)
 		{
 			CompendiumCardView view = CompendiumCardView.Create(transform, _entries[i], _cardPrefab, 1f,
+				RenderLayer, OnCardClicked);
+			_views.Add(view);
+		}
+		// 局外 views share the grid list; ApplyFilterLayout activates only the active scope's rows.
+		_metaCardPrefab = ResolveMetaCardPrefab();
+		for (int i = 0; i < _metaEntries.Count; i++)
+		{
+			CompendiumCardView view = CompendiumCardView.Create(transform, _metaEntries[i], _metaCardPrefab, 1f,
 				RenderLayer, OnCardClicked);
 			_views.Add(view);
 		}
@@ -744,7 +863,9 @@ public partial class CompendiumPage : MonoBehaviour
 		card.SetFocusLocked(true);
 		card.ResetHoverImmediate();
 		if (card.Phys != null) card.Phys.SetEnlargedSorting(true, FocusEnlargedSortingOrder);
-		if (card.Entry != null && card.Entry.IsUnlocked)
+		// 局外 views carry no CardPhysObjScript; raise their own renderers instead.
+		card.SetEnlargedSorting(true);
+		if (card.Entry != null && card.Entry.IsUnlocked && card.Phys != null)
 		{
 			CardTagTooltip.PinFor(card.Phys);
 		}
@@ -773,6 +894,7 @@ public partial class CompendiumPage : MonoBehaviour
 		focused.SetFocusLocked(false);
 		focused.ResetHoverImmediate();
 		if (focused.Phys != null) focused.Phys.SetEnlargedSorting(false);
+		focused.SetEnlargedSorting(false);
 
 		Vector3 slotLocal = GetSlotLocalPosition(focused);
 		Vector3 slotWorld = transform.TransformPoint(slotLocal);
@@ -829,6 +951,7 @@ public partial class CompendiumPage : MonoBehaviour
 		focused.SetFocusLocked(false);
 		focused.ResetHoverImmediate();
 		if (focused.Phys != null) focused.Phys.SetEnlargedSorting(false);
+		focused.SetEnlargedSorting(false);
 		focused.transform.localScale = focused.BaseLocalScale;
 		if (focused.LayoutIndex >= 0)
 		{
@@ -862,11 +985,13 @@ public partial class CompendiumPage : MonoBehaviour
 
 	private void ApplyFilterLayout()
 	{
+		bool metaScope = _activeScope == CompendiumScope.Meta;
 		_visibleCount = 0;
 		for (int i = 0; i < _views.Count; i++)
 		{
 			CompendiumCardView view = _views[i];
-			bool visible = _activeTag == EnumStorage.Tag.None || view.Entry.HasTag(_activeTag);
+			bool visible = IsViewInActiveScope(view) &&
+				(metaScope || _activeTag == EnumStorage.Tag.None || view.Entry.HasTag(_activeTag));
 			view.gameObject.SetActive(visible);
 			view.LayoutIndex = visible ? _visibleCount++ : -1;
 		}
@@ -878,6 +1003,22 @@ public partial class CompendiumPage : MonoBehaviour
 		_scrollOffset = Mathf.Clamp(_scrollOffset, 0f, _maxScroll);
 		LayoutVisibleViews();
 		UpdateScrollbar();
+	}
+
+	/// <summary>
+	/// Scope chrome visibility: the 卡牌/局外 tabs hide in self-pick mode (cards only by design);
+	/// the tag filter row hides while the 局外 scope is active (its entries carry no tags).
+	/// </summary>
+	private void ApplyScopeChrome()
+	{
+		bool metaScope = _activeScope == CompendiumScope.Meta;
+		if (_cardScopeButton != null) _cardScopeButton.gameObject.SetActive(!_selfPickMode);
+		if (_metaScopeButton != null) _metaScopeButton.gameObject.SetActive(!_selfPickMode);
+		if (_selfPickMode) return;
+		for (int i = 0; i < _filterButtons.Count; i++)
+		{
+			_filterButtons[i].gameObject.SetActive(!metaScope);
+		}
 	}
 
 	private void LayoutVisibleViews()
@@ -921,6 +1062,8 @@ public partial class CompendiumPage : MonoBehaviour
 		{
 			_filterButtons[i].SetPressed(_filterTags[i] == _activeTag);
 		}
+		if (_cardScopeButton != null) _cardScopeButton.SetPressed(_activeScope == CompendiumScope.Cards);
+		if (_metaScopeButton != null) _metaScopeButton.SetPressed(_activeScope == CompendiumScope.Meta);
 	}
 
 	private void ScrollToFirstFresh(CompendiumCardView firstFresh)
@@ -931,6 +1074,11 @@ public partial class CompendiumPage : MonoBehaviour
 		ScrollTo(Mathf.Clamp(desired, 0f, _maxScroll));
 	}
 
+	// VISUAL-FIX(2027-01-01): scope tabs sat on the title row, grid columns were indented ~0.45u from the title left edge and floated far from the scrollbar, and switching tabs rebuilt/hid rows.
+	//   Cause:     Scope tabs were placed at headerY next to a hardcoded 4.35u offset, BuildFilters ignored scope button extents and leaked old button objects on rebuild, and grid pitch used fixed left/right reserves instead of spanning gridLeft..gridRight.
+	//   Affects:   CompendiumPage (BuildWorldChrome, LayoutScopeButtons, BuildFilters, constants ScopeFilterGroupGap/GridScrollBarGap/MaxGridPitchX/MinGridPitchX).
+	//   Regress:   RC-20270101-compendium-meta-size-and-scope-tabs: row 1 holds only title/counter/back; row 2 starts with [卡牌][局外] flush at -HalfWidth + ScreenMargin and never moves on scope switch, filters sit after ScopeFilterGroupGap (or flush left in self-pick), col 1 left edge aligns with gridLeft and col 6 right edge stops GridScrollBarGap before ScrollBarX.
+	//   Related:   CompendiumWorldButton, CardGridLayout, CompendiumPage.SelfPick.cs
 	private void BuildWorldChrome()
 	{
 		_halfWidth = HalfHeight * Mathf.Max(0.1f, GetCameraAspect());
@@ -938,10 +1086,13 @@ public partial class CompendiumPage : MonoBehaviour
 		_viewportBottom = -HalfHeight + ViewportBottomInset;
 		_viewportHeight = _viewportTop - _viewportBottom;
 		_pitchY = CellHeight + RowGap;
-		float availableWidth = _halfWidth * 2f - GridLeftReserve - GridRightReserve;
-		_pitchX = Mathf.Min(TargetPitchX, Mathf.Max(CellWidth, (availableWidth - CellWidth) / (Columns - 1)));
-		_gridCenterX = (-_halfWidth + GridLeftReserve + _halfWidth - GridRightReserve) * 0.5f;
 		_scrollBarX = _halfWidth - ScrollBarInset;
+		float gridLeft = -_halfWidth + ScreenMargin;
+		float gridRight = _scrollBarX - GridScrollBarGap;
+		float availableWidth = Mathf.Max(CellWidth, gridRight - gridLeft);
+		float fillPitch = (availableWidth - CellWidth) / (Columns - 1);
+		_pitchX = Mathf.Clamp(fillPitch, MinGridPitchX, MaxGridPitchX);
+		_gridCenterX = (gridLeft + gridRight) * 0.5f;
 		_buttonPrefab = ResolveButtonPrefab();
 
 		GameObject cameraGo = new GameObject("CompendiumCamera");
@@ -977,6 +1128,15 @@ public partial class CompendiumPage : MonoBehaviour
 		float counterRight = backX - _backButton.Width * 0.5f - 0.26f;
 		_counterText.transform.localPosition = new Vector3(counterRight - 3f, headerY, -6.5f);
 
+		// Scope tabs sit right of the title; self-pick hides both (ApplyScopeChrome).
+		_cardScopeButton = CompendiumWorldButton.Create(transform, _buttonPrefab, CardScopeLabel, ButtonFontSize,
+			() => SelectScope(CompendiumScope.Cards));
+		_cardScopeButton.SetLayerRecursively(RenderLayer);
+		_metaScopeButton = CompendiumWorldButton.Create(transform, _buttonPrefab, MetaScopeLabel, ButtonFontSize,
+			() => SelectScope(CompendiumScope.Meta));
+		_metaScopeButton.SetLayerRecursively(RenderLayer);
+		LayoutScopeButtons();
+
 		_topMask = CreateSolidRect("TopMask", transform, WithAlpha(GameColorPalette.ResultPanelBgColor, 1f), -5f);
 		float topMaskTop = HalfHeight + 1f;
 		float topMaskHeight = topMaskTop - _viewportTop;
@@ -1000,10 +1160,25 @@ public partial class CompendiumPage : MonoBehaviour
 		return 16f / 9f;
 	}
 
+	// Scope tabs live once on the row-2 filter centerline; scope switches only toggle chrome visibility.
+	private void LayoutScopeButtons()
+	{
+		if (_cardScopeButton == null || _metaScopeButton == null) return;
+		float row2Y = HalfHeight - FilterCenterOffset;
+		_cardScopeButton.transform.localScale = Vector3.one;
+		_metaScopeButton.transform.localScale = Vector3.one;
+
+		float cardLeft = -_halfWidth + ScreenMargin;
+		_cardScopeButton.transform.localPosition =
+			new Vector3(cardLeft + _cardScopeButton.Width * 0.5f, row2Y, -6f);
+		float metaLeft = cardLeft + _cardScopeButton.Width + FilterGap;
+		_metaScopeButton.transform.localPosition =
+			new Vector3(metaLeft + _metaScopeButton.Width * 0.5f, row2Y, -6f);
+	}
+
 	private void BuildFilters()
 	{
-		_filterTags.Clear();
-		_filterButtons.Clear();
+		DestroyFilterButtons();
 		_filterTags.Add(EnumStorage.Tag.None);
 		List<EnumStorage.Tag> present = CompendiumCatalog.GetPresentFilterTags(_entries);
 		_filterTags.AddRange(present);
@@ -1023,9 +1198,16 @@ public partial class CompendiumPage : MonoBehaviour
 			if (i > 0) total += gap;
 		}
 
-		float available = _halfWidth * 2f - ScreenMargin * 2f;
+		float filtersStartX = -_halfWidth + ScreenMargin;
+		if (!_selfPickMode && _metaScopeButton != null)
+		{
+			filtersStartX = _metaScopeButton.transform.localPosition.x +
+				_metaScopeButton.Width * 0.5f + ScopeFilterGroupGap;
+		}
+		float available = (_halfWidth - ScreenMargin) - filtersStartX;
+		if (available < 0.1f) available = 0.1f;
 		float fit = total > available && total > 0f ? available / total : 1f;
-		float x = -_halfWidth + ScreenMargin;
+		float x = filtersStartX;
 		float y = HalfHeight - FilterCenterOffset;
 		for (int i = 0; i < _filterButtons.Count; i++)
 		{
@@ -1070,6 +1252,14 @@ public partial class CompendiumPage : MonoBehaviour
 		ShopUXManager ux = ShopUXManager.Instance;
 		if (ux == null) ux = UnityEngine.Object.FindAnyObjectByType<ShopUXManager>(FindObjectsInactive.Include);
 		return ux != null ? ux.physicalCardPrefab : null;
+	}
+
+	private GameObject ResolveMetaCardPrefab()
+	{
+		if (WorldMetaCardPrefabOverrideForTests != null) return WorldMetaCardPrefabOverrideForTests;
+		ShopUXManager ux = ShopUXManager.Instance;
+		if (ux == null) ux = UnityEngine.Object.FindAnyObjectByType<ShopUXManager>(FindObjectsInactive.Include);
+		return ux != null ? ux.metaCardPrefab : null;
 	}
 
 	private GameObject ResolveButtonPrefab()

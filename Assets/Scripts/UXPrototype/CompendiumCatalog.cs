@@ -4,6 +4,21 @@ using System.Text.RegularExpressions;
 using DefaultNamespace.Managers;
 using UnityEngine;
 
+/// <summary>Which catalog axis an entry belongs to: authored cards vs the 局外 meta unlocks.</summary>
+public enum CompendiumEntryKind
+{
+	Card,
+	FixedUnlock,
+	RosterUpgrade,
+}
+
+/// <summary>Which compendium scope tab is active: authored cards vs the 局外 meta unlocks.</summary>
+public enum CompendiumScope
+{
+	Cards,
+	Meta,
+}
+
 /// <summary>Immutable presentation snapshot for one compendium card. No live combat state.</summary>
 public sealed class CompendiumEntry
 {
@@ -23,6 +38,20 @@ public sealed class CompendiumEntry
 	public Sprite Art { get; internal set; }
 	/// <summary>Authored card prefab component used by the world-space compendium preview.</summary>
 	public CardScript Card { get; internal set; }
+	/// <summary>Catalog axis of this entry; cards keep the default.</summary>
+	public CompendiumEntryKind Kind { get; internal set; }
+	/// <summary>Fixed-unlock or roster id for 局外 entries; null for cards.</summary>
+	public string MetaId { get; internal set; }
+	/// <summary>Roster tier this entry's face shows (fixed unlocks stay 0; never the cap).</summary>
+	public int MetaLevel { get; internal set; }
+	/// <summary>Reveal queue key: CardTypeID for cards, meta:/upgrade: namespaced ids otherwise.</summary>
+	public string RevealKey { get; internal set; }
+	/// <summary>Face eyebrow caption (解锁 / 升级) for 局外 entries; null for cards.</summary>
+	public string Caption { get; internal set; }
+	/// <summary>Face effect copy for 局外 entries; null for cards.</summary>
+	public string EffectText { get; internal set; }
+	/// <summary>MetaCardArt sprite key for 局外 entries (Art mirrors the loaded sprite, may be null).</summary>
+	public string ArtKey { get; internal set; }
 
 	public bool HasTag(EnumStorage.Tag tag)
 	{
@@ -97,6 +126,7 @@ public static class CompendiumCatalog
 			entries.Add(new CompendiumEntry
 			{
 				CardTypeID = card.cardTypeID,
+				RevealKey = card.cardTypeID,
 				DisplayName = card.GetDisplayName(),
 				Description = string.IsNullOrEmpty(description) ? string.Empty : "> " + description,
 				Rarity = card.rarity,
@@ -118,6 +148,89 @@ public static class CompendiumCatalog
 			int rarity = a.RarityRank.CompareTo(b.RarityRank);
 			return rarity != 0 ? rarity : a.SourceIndex.CompareTo(b.SourceIndex);
 		});
+		return entries;
+	}
+
+	/// <summary>
+	/// Builds the 局外 (meta) catalog: the 17 fixed unlocks in MetaFixedUnlockCatalog.All order
+	/// followed by the roster upgrades in config order. Face names go through MetaCardDisplayName,
+	/// the same exit the settle faces use, so both render the identical LV-suffixed string; the
+	/// compendium shows an upgrade's LATEST tier (progress.MetaTier). Unlock truth: fixedUnlocks
+	/// membership for fixed unlocks, MetaTier &gt;= 1 for roster upgrades. Locked entries stay
+	/// anonymous - no name, no stars, no hint - so the locked card back reveals nothing about the
+	/// milestone it hides.
+	/// </summary>
+	public static List<CompendiumEntry> BuildMeta(MetaConfigSO cfg, MetaProgress progress)
+	{
+		var entries = new List<CompendiumEntry>();
+		var unlocks = progress != null ? progress.fixedUnlocks : null;
+		var all = MetaFixedUnlockCatalog.All;
+		for (int i = 0; i < all.Count; i++)
+		{
+			var def = all[i];
+			bool unlocked = unlocks != null && unlocks.Contains(def.Id);
+			string displayName = null, effect = null;
+			ShopSettleMode.ResolveFixedUnlockCopy(cfg, def, out displayName, out effect);
+			string artKey = def.IconKey;
+			entries.Add(new CompendiumEntry
+			{
+				Kind = CompendiumEntryKind.FixedUnlock,
+				MetaId = def.Id,
+				CardTypeID = def.Id,
+				RevealKey = "meta:" + def.Id,
+				DisplayName = unlocked ? displayName : string.Empty,
+				Description = string.Empty,
+				RarityStars = string.Empty,
+				RarityRank = 0,
+				SourceIndex = entries.Count,
+				IsUnlocked = unlocked,
+				MetaLevel = unlocked ? 1 : 0,
+				IsPending = false,
+				PendingHint = string.Empty,
+				ShowAttack = false,
+				AttackText = string.Empty,
+				Tags = new List<EnumStorage.Tag>(),
+				Caption = MetaFixedUnlockCatalog.Caption,
+				EffectText = unlocked ? effect : string.Empty,
+				ArtKey = artKey,
+				Art = MetaCardFaceView.LoadArt(artKey)
+			});
+		}
+		var roster = cfg != null ? cfg.roster : null;
+		if (roster != null)
+		{
+			for (int i = 0; i < roster.Length; i++)
+			{
+				var slot = roster[i];
+				if (slot == null || string.IsNullOrEmpty(slot.id)) continue;
+				int tier = progress != null ? progress.MetaTier(slot.id) : 0;
+				bool unlocked = tier >= 1;
+				string artKey = slot.id;
+				entries.Add(new CompendiumEntry
+				{
+					Kind = CompendiumEntryKind.RosterUpgrade,
+					MetaId = slot.id,
+					CardTypeID = slot.id,
+					RevealKey = "upgrade:" + slot.id,
+					DisplayName = unlocked ? MetaCardDisplayName.UpgradeDisplayName(cfg, slot.id, tier) : string.Empty,
+					Description = string.Empty,
+					RarityStars = string.Empty,
+					RarityRank = 0,
+					SourceIndex = entries.Count,
+				IsUnlocked = unlocked,
+				MetaLevel = tier,
+				IsPending = false,
+					PendingHint = string.Empty,
+					ShowAttack = false,
+					AttackText = string.Empty,
+					Tags = new List<EnumStorage.Tag>(),
+					Caption = MetaCardFaceView.UpgradeCaption,
+					EffectText = unlocked ? ShopSettleMode.MetaEffect(slot.id, cfg) : string.Empty,
+					ArtKey = artKey,
+					Art = MetaCardFaceView.LoadArt(artKey)
+				});
+			}
+		}
 		return entries;
 	}
 

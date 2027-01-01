@@ -235,8 +235,8 @@ public class CompendiumTests
 		Assert.Greater(page.BackButton.Width, 1f);
 
 		Assert.AreEqual(113, VisibleViews(page).Count);
-		List<CompendiumCardView> unlocked = page.Views.Where(v => v.Entry.IsUnlocked).ToList();
-		List<CompendiumCardView> locked = page.Views.Where(v => !v.Entry.IsUnlocked).ToList();
+		List<CompendiumCardView> unlocked = page.Views.Where(v => v.Entry.Kind == CompendiumEntryKind.Card && v.Entry.IsUnlocked).ToList();
+		List<CompendiumCardView> locked = page.Views.Where(v => v.Entry.Kind == CompendiumEntryKind.Card && !v.Entry.IsUnlocked).ToList();
 		Assert.AreEqual(30, unlocked.Count);
 		Assert.AreEqual(83, locked.Count);
 		Assert.IsTrue(unlocked.All(v => v.IsFrontVisible && !v.IsBackVisible && v.CanInteract));
@@ -266,9 +266,11 @@ public class CompendiumTests
 			&& v.LockedStars.text == v.Entry.RarityStars),
 			"Locked entries keep their rarity stars.");
 		Assert.AreEqual(2, locked.Count(v => v.Entry.Rarity == EnumStorage.Rarity.Common && v.Entry.IsPending));
-		Assert.IsTrue(locked.All(v => (v.LockedHint != null) == v.Entry.IsPending),
-			"Only gated, not-yet-live utilities add the pending hint to the locked well.");
-		Assert.IsTrue(unlocked.All(v => v.LockedWell == null && v.LockedStars == null && v.LockedShadow == null && v.LockedHint == null),
+		Assert.IsTrue(locked.All(v => v.GetComponentsInChildren<Transform>(true).All(t => t.name != "LockedPendingHint")),
+			"Locked wells never render the pending hint text, even when IsPending is true.");
+		Assert.IsTrue(locked.Where(v => v.Entry.IsPending).All(v => !string.IsNullOrEmpty(v.Entry.PendingHint)),
+			"IsPending / PendingHint catalog data stays intact for refresh diffing and self-pick filtering.");
+		Assert.IsTrue(unlocked.All(v => v.LockedWell == null && v.LockedStars == null && v.LockedShadow == null),
 			"Unlocked faces never show the locked archive chrome.");
 		Assert.IsTrue(locked.All(v => v.Entry.Description.Length > 0), "Snapshot text exists for other consumers but is not rendered locked.");
 
@@ -304,16 +306,18 @@ public class CompendiumTests
 	}
 
 	[Test]
-	public void LockedEntries_ShowRecessedWellWithRarityStarsAndPendingHints()
+	public void LockedEntries_ShowRecessedWellWithCenteredRarityStarsOnly()
 	{
 		CompendiumPage page = OpenViaPause();
 		page.AdvanceRevealForTests(10000f);
-		List<CompendiumCardView> locked = page.Views.Where(v => !v.Entry.IsUnlocked).ToList();
+		List<CompendiumCardView> locked = page.Views.Where(v => v.Entry.Kind == CompendiumEntryKind.Card && !v.Entry.IsUnlocked).ToList();
 		Assert.AreEqual(83, locked.Count);
 		CollectionAssert.AreEquivalent(new[] { "✦", "✦✦", "✦✦✦" }, locked.Select(v => v.LockedStars.text).Distinct().ToArray(),
 			"Dormant Commons, locked Uncommons, and locked Rares keep the original star rarity language.");
 		Assert.IsFalse(locked.Any(v => v.LockedStars.text.Contains("未解锁")),
 			"The archive well must not fall back to a text lock label.");
+		Assert.IsTrue(locked.Where(v => v.Entry.IsPending).All(v => !string.IsNullOrEmpty(v.Entry.PendingHint)),
+			"Pending entries keep their PendingHint string in the catalog while showing stars only on screen.");
 
 		Color expectedStars = GameColorPalette.ChipTextColor;
 		expectedStars.a = 0.55f;
@@ -363,12 +367,20 @@ public class CompendiumTests
 			Assert.Greater(starBounds.min.x, wellBounds.min.x);
 			Assert.Less(starBounds.max.y, wellBounds.max.y);
 			Assert.Greater(starBounds.min.y, wellBounds.min.y);
+			Assert.IsFalse(view.GetComponentsInChildren<Transform>(true).Any(t => t.name == "LockedPendingHint"),
+				view.Entry.CardTypeID);
+			Assert.AreEqual(well.transform.localPosition.x, stars.transform.localPosition.x, 0.001f,
+				"Stars sit on the horizontal center of the recessed well.");
+			Assert.AreEqual(well.transform.localPosition.y, stars.transform.localPosition.y, 0.001f,
+				"Stars sit on the vertical center of the recessed well.");
+			Assert.Less(Mathf.Abs(starBounds.center.x - wellBounds.center.x), 0.2f);
+			Assert.Less(Mathf.Abs(starBounds.center.y - wellBounds.center.y), 0.2f);
 		}
 		Assert.IsTrue(page.Views.Where(v => v.Entry.IsUnlocked).All(v => v.LockedStars == null));
 	}
 
 	[Test]
-	public void PendingEntries_ShowActivationProgressInsideLockedWell()
+	public void PendingEntries_RenderStarsOnlyInWell_WithoutLockedPendingHintText()
 	{
 		CompendiumPage page = OpenViaPause();
 		page.AdvanceRevealForTests(10000f);
@@ -379,29 +391,24 @@ public class CompendiumTests
 		{
 			Assert.IsFalse(view.Entry.IsUnlocked);
 			Assert.IsFalse(view.CanInteract);
-			Assert.IsNotNull(view.LockedHint);
-			Assert.IsTrue(view.LockedHint.text.StartsWith("待激活\n"), view.Entry.CardTypeID);
-			Assert.IsTrue(view.LockedHint.text.Contains("/5"), "Pending hints show the configured threshold.");
-			Assert.AreEqual("RobotoCondensed-Bold SDF", view.LockedHint.font.name);
-			Assert.AreEqual(TextAlignmentOptions.Center, view.LockedHint.alignment);
-			Assert.IsTrue(view.LockedHint.enableAutoSizing);
-			Assert.AreEqual(0.82f, view.LockedHint.color.a, 0.001f);
-			// TMP_Text.bounds is local to the text object, unlike SpriteRenderer.bounds.
-			Bounds localBounds = view.LockedHint.bounds;
-			Bounds worldBounds = new Bounds(view.LockedHint.transform.TransformPoint(localBounds.center),
-				Vector3.Scale(localBounds.size, view.LockedHint.transform.lossyScale));
-			Bounds wellBounds = view.LockedWell.bounds;
-			Assert.Less(worldBounds.max.x, wellBounds.max.x, view.Entry.CardTypeID);
-			Assert.Greater(worldBounds.min.x, wellBounds.min.x, view.Entry.CardTypeID);
-			Assert.Less(worldBounds.max.y, wellBounds.max.y, view.Entry.CardTypeID);
-			Assert.Greater(worldBounds.min.y, wellBounds.min.y, view.Entry.CardTypeID);
+			Assert.IsFalse(string.IsNullOrEmpty(view.Entry.PendingHint), "Catalog PendingHint text stays populated.");
+			Assert.IsTrue(view.Entry.PendingHint.StartsWith("待激活"), view.Entry.CardTypeID);
+			Assert.IsTrue(view.Entry.PendingHint.Contains("/5"), "Pending hints keep the configured threshold in data.");
+			Assert.IsFalse(view.GetComponentsInChildren<Transform>(true).Any(t => t.name == "LockedPendingHint"),
+				view.Entry.CardTypeID);
+			Assert.IsNotNull(view.LockedWell);
+			Assert.IsNotNull(view.LockedStars);
+			Assert.AreEqual(view.Entry.RarityStars, view.LockedStars.text);
+			Assert.AreEqual(view.LockedWell.transform.localPosition.x, view.LockedStars.transform.localPosition.x, 0.001f);
+			Assert.AreEqual(view.LockedWell.transform.localPosition.y, view.LockedStars.transform.localPosition.y, 0.001f);
 		}
 
 		CompendiumCardView slot = pending.Single(v => v.Entry.CardTypeID == "UTILITY_SLOT_U_1");
-		Assert.AreEqual("待激活\n✦✦卡 0/5", slot.LockedHint.text);
+		Assert.IsTrue(slot.Entry.PendingHint.Contains("✦✦卡 0/5"), slot.Entry.PendingHint);
 		slot.TriggerClick();
 		Assert.IsFalse(page.IsPreviewOpen, "A pending entry is still locked and cannot open the card preview.");
-		Assert.IsTrue(page.Views.Where(v => !v.Entry.IsPending).All(v => v.LockedHint == null));
+		Assert.IsTrue(page.Views.All(v => v.GetComponentsInChildren<Transform>(true).All(t => t.name != "LockedPendingHint")),
+			"No compendium slot, locked, pending or unlocked, contains a LockedPendingHint object.");
 	}
 
 	[Test]
@@ -448,7 +455,8 @@ public class CompendiumTests
 		CompendiumCardView slot = page.Views.Single(v => v.Entry.CardTypeID == "UTILITY_SLOT_U_1");
 		Assert.IsTrue(slot.Entry.IsUnlocked, "Reopening the page must rebuild the catalog after target progress changed.");
 		Assert.IsFalse(slot.Entry.IsPending);
-		Assert.IsNull(slot.LockedHint);
+		Assert.IsNull(slot.LockedWell);
+		Assert.IsFalse(slot.GetComponentsInChildren<Transform>(true).Any(t => t.name == "LockedPendingHint"));
 	}
 
 	[Test]
@@ -1129,6 +1137,295 @@ public class CompendiumTests
 		Assert.AreEqual(0, CompendiumUnlockNotice.PendingCount);
 		Assert.IsTrue(page.RevealOrder.All(v => v.IsFrontVisible && v.CanInteract && Mathf.Approximately(v.FaceScaleX, 1f)));
 		Assert.AreEqual(EnumStorage.Tag.Revive, page.ActiveTag);
+	}
+
+	[Test]
+	public void RowTwoScopeNav_TabsStayFixedAcrossScopes_GridAlignsToMargins_AndSelfPickStartsAtLeft()
+	{
+		CompendiumPage page = OpenViaPause();
+		page.AdvanceRevealForTests(10000f);
+		Assert.AreEqual(CompendiumScope.Cards, page.ActiveScope);
+
+		float marginLeft = -page.HalfWidth + CompendiumPage.ScreenMargin;
+		float marginRight = page.HalfWidth - CompendiumPage.ScreenMargin;
+		float row2Y = page.FilterButtons[0].transform.localPosition.y;
+		float normalViewportTop = page.ViewportTop;
+
+		// Row 1 chrome sits above row 2; scope tabs sit on the row-2 filter centerline at unscaled size.
+		Assert.Greater(page.TitleText.transform.localPosition.y, row2Y);
+		Assert.Greater(page.BackButton.transform.localPosition.y, row2Y);
+		Assert.Greater(page.UnlockedCounterText.transform.localPosition.y, row2Y);
+		Assert.AreEqual(page.TitleText.transform.localPosition.y, page.BackButton.transform.localPosition.y, 0.001f);
+		Assert.AreEqual(row2Y, page.CardScopeButton.transform.localPosition.y, 0.0001f);
+		Assert.AreEqual(row2Y, page.MetaScopeButton.transform.localPosition.y, 0.0001f);
+		Assert.Greater(row2Y, page.ViewportTop + 0.05f, "Row 2 tabs sit above the viewport opening.");
+		Assert.Less(Vector3.Distance(Vector3.one, page.CardScopeButton.transform.localScale), 0.0001f);
+		Assert.Less(Vector3.Distance(Vector3.one, page.MetaScopeButton.transform.localScale), 0.0001f);
+
+		float cardLeft = page.CardScopeButton.transform.localPosition.x - page.CardScopeButton.Width * 0.5f;
+		float metaLeft = page.MetaScopeButton.transform.localPosition.x - page.MetaScopeButton.Width * 0.5f;
+		float metaRight = page.MetaScopeButton.transform.localPosition.x + page.MetaScopeButton.Width * 0.5f;
+		Assert.AreEqual(marginLeft, cardLeft, 0.0001f, "卡牌 tab left edge aligns with the title and screen margin.");
+		Assert.AreEqual(marginLeft, page.TitleText.transform.localPosition.x - page.TitleText.rectTransform.sizeDelta.x * 0.5f, 0.001f);
+		Assert.AreEqual(0.12f, metaLeft - (cardLeft + page.CardScopeButton.Width), 0.0001f, "Tabs use the filter gap.");
+
+		List<Vector3> cardsFilterPositions = page.FilterButtons.Select(b => b.transform.localPosition).ToList();
+		float firstFilterLeft = FilterLeftEdge(page.FilterButtons[0]);
+		Assert.AreEqual(CompendiumPage.ScopeFilterGroupGap, firstFilterLeft - metaRight, 0.0001f,
+			"Filter capsules start ScopeFilterGroupGap after the 局外 tab.");
+		CompendiumWorldButton lastFilter = page.FilterButtons[page.FilterButtons.Count - 1];
+		Assert.LessOrEqual(FilterRightEdge(lastFilter), marginRight + 0.001f, "Filter row stays inside the right margin.");
+
+		// Grid spans from marginLeft to ScrollBarX - GridScrollBarGap when unclamped (true at 16:9).
+		float gridRight = page.ScrollBarX - CompendiumPage.GridScrollBarGap;
+		float fillPitch = (gridRight - marginLeft - CompendiumCardView.CardWidth) / (CompendiumPage.Columns - 1);
+		Assert.AreEqual(Mathf.Clamp(fillPitch, CompendiumPage.MinGridPitchX, CompendiumPage.MaxGridPitchX),
+			page.PitchX, 0.001f);
+		Assert.GreaterOrEqual(page.PitchX, CompendiumCardView.CardWidth);
+		Assert.LessOrEqual(page.PitchX, CompendiumPage.MaxGridPitchX + 0.001f);
+		if (fillPitch >= CompendiumPage.MinGridPitchX && fillPitch <= CompendiumPage.MaxGridPitchX)
+		{
+			AssertGridEdges(page, marginLeft, gridRight);
+		}
+
+		Vector3 cardTabPos = page.CardScopeButton.transform.localPosition;
+		Vector3 metaTabPos = page.MetaScopeButton.transform.localPosition;
+		float pitchXBefore = page.PitchX;
+		float pitchYBefore = page.PitchY;
+		float gridCenterXBefore = page.GridCenterX;
+		float scrollBarXBefore = page.ScrollBarX;
+
+		page.SelectScope(CompendiumScope.Meta);
+		page.AdvanceRevealForTests(10000f);
+		Assert.AreEqual(CompendiumScope.Meta, page.ActiveScope);
+		Assert.IsTrue(page.CardScopeButton.gameObject.activeSelf && page.MetaScopeButton.gameObject.activeSelf);
+		Assert.Less(Vector3.Distance(cardTabPos, page.CardScopeButton.transform.localPosition), 0.0001f);
+		Assert.Less(Vector3.Distance(metaTabPos, page.MetaScopeButton.transform.localPosition), 0.0001f);
+		Assert.AreEqual(normalViewportTop, page.ViewportTop, 0.0001f, "Switching scope must not shift viewport height.");
+		Assert.AreEqual(pitchXBefore, page.PitchX, 0.0001f, "Grid horizontal pitch must not change on scope switch.");
+		Assert.AreEqual(pitchYBefore, page.PitchY, 0.0001f);
+		Assert.AreEqual(gridCenterXBefore, page.GridCenterX, 0.0001f);
+		Assert.AreEqual(scrollBarXBefore, page.ScrollBarX, 0.0001f);
+		Assert.IsTrue(page.FilterButtons.All(b => !b.gameObject.activeSelf), "Meta scope hides tag filter capsules only.");
+		if (fillPitch >= CompendiumPage.MinGridPitchX && fillPitch <= CompendiumPage.MaxGridPitchX)
+		{
+			AssertGridEdges(page, marginLeft, gridRight);
+		}
+
+		page.SelectScope(CompendiumScope.Cards);
+		Assert.AreEqual(CompendiumScope.Cards, page.ActiveScope);
+		Assert.Less(Vector3.Distance(cardTabPos, page.CardScopeButton.transform.localPosition), 0.0001f);
+		Assert.Less(Vector3.Distance(metaTabPos, page.MetaScopeButton.transform.localPosition), 0.0001f);
+		Assert.AreEqual(normalViewportTop, page.ViewportTop, 0.0001f);
+		Assert.AreEqual(cardsFilterPositions.Count, page.FilterButtons.Count);
+		for (int i = 0; i < page.FilterButtons.Count; i++)
+		{
+			Assert.IsTrue(page.FilterButtons[i].gameObject.activeSelf);
+			Assert.Less(Vector3.Distance(cardsFilterPositions[i], page.FilterButtons[i].transform.localPosition), 0.0001f);
+		}
+
+		// Self-pick with tag filters: tabs hidden, filters start flush at the left screen margin.
+		List<CompendiumEntry> selfEntries = CompendiumCatalog.Build(_pool).Take(20).ToList();
+		page.Close();
+		Assert.IsTrue(page.OpenSelfPick(selfEntries, "自选", true, v => { }));
+		Assert.IsTrue(page.IsSelfPickMode);
+		Assert.IsFalse(page.CardScopeButton.gameObject.activeSelf);
+		Assert.IsFalse(page.MetaScopeButton.gameObject.activeSelf);
+		Assert.Less(Vector3.Distance(cardTabPos, page.CardScopeButton.transform.localPosition), 0.0001f);
+		Assert.Less(Vector3.Distance(metaTabPos, page.MetaScopeButton.transform.localPosition), 0.0001f);
+		Assert.Greater(page.FilterButtons.Count, 0);
+		Assert.AreEqual(marginLeft, FilterLeftEdge(page.FilterButtons[0]), 0.0001f,
+			"Self-pick tag filters start at the left screen margin, not after the hidden tabs.");
+		Assert.IsTrue(page.FilterButtons.All(b => b.gameObject.activeSelf));
+		AssertAllButtonsAccountedFor(page, includeSelfPickSelect: false);
+
+		// Re-opening self-pick without filters must destroy every filter object (no orphan leak).
+		page.Close();
+		Assert.IsTrue(page.OpenSelfPick(selfEntries, "自选无筛选", false, v => { }));
+		Assert.AreEqual(0, page.FilterButtons.Count);
+		AssertAllButtonsAccountedFor(page, includeSelfPickSelect: false);
+
+		// Restoring normal Open() exits self-pick mode and restores tabs, filters and viewport.
+		page.Close();
+		Assert.IsTrue(page.Open(_pool));
+		Assert.IsFalse(page.IsSelfPickMode);
+		Assert.IsTrue(page.CardScopeButton.gameObject.activeSelf && page.MetaScopeButton.gameObject.activeSelf);
+		Assert.Less(Vector3.Distance(cardTabPos, page.CardScopeButton.transform.localPosition), 0.0001f);
+		Assert.Less(Vector3.Distance(metaTabPos, page.MetaScopeButton.transform.localPosition), 0.0001f);
+		Assert.AreEqual(normalViewportTop, page.ViewportTop, 0.0001f);
+		Assert.Greater(page.FilterButtons.Count, 0);
+		Assert.AreEqual(CompendiumPage.ScopeFilterGroupGap, FilterLeftEdge(page.FilterButtons[0]) - metaRight, 0.0001f);
+		AssertAllButtonsAccountedFor(page, includeSelfPickSelect: false);
+	}
+
+	[Test]
+	public void SelfPickFocus_PlacesSelectButtonFixedLeftOfCard_AcrossSourceColumns()
+	{
+		// Unlock a spread of multi-tag card entries so both source columns hold owned rows and
+		// every target card carries real tooltip content.
+		List<CompendiumEntry> richTagged = CompendiumCatalog.Build(_pool)
+			.Where(e => e.Kind == CompendiumEntryKind.Card && e.Card != null
+				&& e.Card.cardType != EnumStorage.CardType.Token
+				&& e.Tags != null && e.Tags.Count >= 2)
+			.Take(24).ToList();
+		Assert.GreaterOrEqual(richTagged.Count, 6, "The pool must offer enough multi-tag card entries to fill both source columns.");
+		foreach (CompendiumEntry entry in richTagged)
+			MetaProgressStore.Current.owned.Add(entry.CardTypeID);
+
+		CompendiumPage page = OpenViaPause();
+		page.Close();
+		List<CompendiumEntry> selfEntries = CompendiumCatalog.Build(_pool)
+			.Where(e => e.Kind == CompendiumEntryKind.Card && e.IsUnlocked
+				&& e.Tags != null && e.Tags.Count >= 2
+				&& e.Card != null && e.Card.cardType != EnumStorage.CardType.Token)
+			.Take(24).ToList();
+		Assert.IsTrue(page.OpenSelfPick(selfEntries, "选择 1 张被动加入卡组", true, v => { }));
+		Assert.IsTrue(page.IsSelfPickMode);
+		AssertAllButtonsAccountedFor(page, includeSelfPickSelect: false);
+
+		CompendiumCardView leftCard = page.Views.First(v => v.LayoutIndex == 0 && v.Entry.IsUnlocked);
+		CompendiumCardView rightCard = page.Views.First(v => v.LayoutIndex == CompendiumPage.Columns - 1 && v.Entry.IsUnlocked);
+		Assert.AreNotSame(leftCard, rightCard);
+		Assert.IsTrue(leftCard.CanInteract && rightCard.CanInteract);
+
+		page.HandlePrimaryClickAt(leftCard.transform.position);
+		page.CompleteFocusTweensForTests();
+		RefreshPinnedTooltipForTests();
+		float leftDelta = AssertSelectButtonSitsLeftOfFocusedCard(page, leftCard);
+		Assert.Less(leftDelta, 0f);
+
+		// While the preview is open a primary click only cancels focus, so unfocus via API before
+		// clicking the right-column card.
+		page.UnfocusCard();
+		page.CompleteFocusTweensForTests();
+		Assert.IsFalse(page.SelfPickSelectButton.gameObject.activeInHierarchy,
+			"Unfocusing must hide the self-pick confirm button.");
+
+		page.HandlePrimaryClickAt(rightCard.transform.position);
+		page.CompleteFocusTweensForTests();
+		RefreshPinnedTooltipForTests();
+		float rightDelta = AssertSelectButtonSitsLeftOfFocusedCard(page, rightCard);
+		Assert.Less(rightDelta, 0f);
+		Assert.AreEqual(leftDelta, rightDelta, 0.0001f,
+			"The button offset from the focus center must be identical regardless of the source column.");
+
+		page.UnfocusCard();
+		page.CompleteFocusTweensForTests();
+		Assert.IsFalse(page.SelfPickSelectButton.gameObject.activeInHierarchy,
+			"Unfocusing again must hide the self-pick confirm button.");
+	}
+
+	// Runs one real tooltip refresh frame after the focus tween settles, mirroring what the
+	// runtime Update loop does before the tooltip lands beside the focused card.
+	private static void RefreshPinnedTooltipForTests()
+	{
+		CardTagTooltip tooltip = GetTooltipInstance();
+		Assert.IsNotNull(tooltip, "Focusing an unlocked self-pick card must create the tooltip singleton.");
+		Assert.IsTrue(IsTooltipPinned(), "The focused card must pin the tag tooltip.");
+		MethodInfo update = typeof(CardTagTooltip).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Instance);
+		Assert.IsNotNull(update, "CardTagTooltip.Update must exist for the EditMode tooltip refresh.");
+		update.Invoke(tooltip, null);
+		Canvas.ForceUpdateCanvases();
+	}
+
+	private static Bounds ComputeFocusedCardFaceBounds(CardPhysObjScript phys)
+	{
+		Assert.IsNotNull(phys, "An unlocked focused card must expose its physical card object.");
+		SpriteRenderer[] renderers = phys.GetComponentsInChildren<SpriteRenderer>(false);
+		Bounds combined = new Bounds(phys.transform.position, Vector3.zero);
+		bool found = false;
+		for (int i = 0; i < renderers.Length; i++)
+		{
+			SpriteRenderer face = renderers[i];
+			if (face == null || !face.enabled || face.sprite == null) continue;
+			if (string.Equals(face.gameObject.name, "Shadow", System.StringComparison.OrdinalIgnoreCase)) continue;
+			if (!found)
+			{
+				combined = face.bounds;
+				found = true;
+			}
+			else
+			{
+				combined.Encapsulate(face.bounds);
+			}
+		}
+		Assert.IsTrue(found && combined.size.sqrMagnitude > 0.0001f,
+			"The focused card must expose at least one visible non-shadow sprite for overlap checks.");
+		return combined;
+	}
+
+	private static float AssertSelectButtonSitsLeftOfFocusedCard(CompendiumPage page, CompendiumCardView card)
+	{
+		CompendiumWorldButton button = page.SelfPickSelectButton;
+		Assert.IsNotNull(button, "Focusing an unlocked card in self-pick must show the 选择 button.");
+		Assert.IsTrue(button.gameObject.activeInHierarchy);
+		Assert.AreEqual("选择", button.LabelText);
+
+		Vector3 focus = page.FocusTargetWorldPosition;
+		Vector3 buttonPos = button.transform.position;
+		Assert.Less(buttonPos.x, focus.x - 1f, "The 选择 button must sit left of the focused card.");
+		Assert.Less(Mathf.Abs(buttonPos.y - focus.y), 0.001f, "The button must be vertically centered on the focus.");
+		Assert.Less(buttonPos.z, focus.z, "The button must render in front of the focused card (the camera looks along +Z).");
+
+		Camera camera = page.WorldCamera;
+		Assert.IsNotNull(camera);
+		Vector3 buttonScreen = camera.WorldToScreenPoint(buttonPos);
+		Vector3 focusScreen = camera.WorldToScreenPoint(focus);
+		Assert.Less(buttonScreen.x, focusScreen.x, "In screen space the button stays left of the focus center.");
+		Assert.IsTrue(CardTagTooltip.TryGetPinnedPanelScreenCenter(out Vector2 tooltipScreen),
+			"A focused multi-tag card must keep its pinned tooltip visible.");
+		Assert.Less((buttonScreen.x - focusScreen.x) * (tooltipScreen.x - focusScreen.x), 0f,
+			"The 选择 button and the pinned tooltip must sit on opposite sides of the focused card.");
+
+		Bounds faceBounds = ComputeFocusedCardFaceBounds(card.Phys);
+		float buttonHalfWidth = button.Width * Mathf.Abs(button.transform.lossyScale.x) * 0.5f;
+		Assert.Less(buttonPos.x + buttonHalfWidth, faceBounds.min.x - 0.05f,
+			"The button's right edge must clear the focused card's leftmost face sprite.");
+
+		return buttonPos.x - focus.x;
+	}
+
+	private static float FilterLeftEdge(CompendiumWorldButton button)
+	{
+		return button.transform.localPosition.x - button.Width * button.transform.localScale.x * 0.5f;
+	}
+
+	private static float FilterRightEdge(CompendiumWorldButton button)
+	{
+		return button.transform.localPosition.x + button.Width * button.transform.localScale.x * 0.5f;
+	}
+
+	private static void AssertGridEdges(CompendiumPage page, float expectedLeft, float expectedRight)
+	{
+		List<CompendiumCardView> firstRow = page.Views
+			.Where(v => v.gameObject.activeSelf && v.LayoutIndex >= 0 && v.LayoutIndex < CompendiumPage.Columns)
+			.OrderBy(v => v.LayoutIndex).ToList();
+		Assert.AreEqual(CompendiumPage.Columns, firstRow.Count);
+		float leftEdge = page.transform.InverseTransformPoint(firstRow[0].transform.position).x -
+			CompendiumCardView.CardWidth * 0.5f;
+		float rightEdge = page.transform.InverseTransformPoint(firstRow[firstRow.Count - 1].transform.position).x +
+			CompendiumCardView.CardWidth * 0.5f;
+		Assert.AreEqual(expectedLeft, leftEdge, 0.02f, "Column 1 card left edge aligns with the left screen margin.");
+		Assert.AreEqual(expectedRight, rightEdge, 0.02f, "Column 6 card right edge stops before the scrollbar.");
+		Assert.Less(rightEdge, page.ScrollBarX);
+		for (int i = 1; i < firstRow.Count; i++)
+		{
+			float prevRight = page.transform.InverseTransformPoint(firstRow[i - 1].transform.position).x +
+				CompendiumCardView.CardWidth * 0.5f;
+			float curLeft = page.transform.InverseTransformPoint(firstRow[i].transform.position).x -
+				CompendiumCardView.CardWidth * 0.5f;
+			Assert.Greater(curLeft, prevRight, "Grid columns never overlap horizontally.");
+		}
+	}
+
+	private static void AssertAllButtonsAccountedFor(CompendiumPage page, bool includeSelfPickSelect)
+	{
+		var owned = new HashSet<CompendiumWorldButton> { page.BackButton, page.CardScopeButton, page.MetaScopeButton };
+		foreach (CompendiumWorldButton b in page.FilterButtons) owned.Add(b);
+		if (includeSelfPickSelect && page.SelfPickSelectButton != null) owned.Add(page.SelfPickSelectButton);
+		List<CompendiumWorldButton> all = page.GetComponentsInChildren<CompendiumWorldButton>(true).ToList();
+		Assert.AreEqual(owned.Count, all.Count, "No orphaned filter button GameObjects remain under the page.");
+		Assert.IsTrue(all.All(owned.Contains));
 	}
 }
 
