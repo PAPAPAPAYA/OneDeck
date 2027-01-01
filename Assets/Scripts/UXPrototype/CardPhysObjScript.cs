@@ -120,6 +120,13 @@ public class CardPhysObjScript : MonoBehaviour
 	public bool PositionTweenHasCompletionCallback => _positionTweenHasCompletionCallback;
 
 	/// <summary>
+	/// True while the DOTween scale tween started by <see cref="SetTargetScale"/> (its start
+	/// delay included) is still playing — settle card hover must wait for the spawn scale-in
+	/// to land before arming, mirroring the position-tween gate above (VISUAL-FIX 2027-01-01).
+	/// </summary>
+	public bool IsScaleTweenPlaying => _scaleTween != null && _scaleTween.IsActive() && _scaleTween.IsPlaying();
+
+	/// <summary>
 	/// Take the live tween's completion callback out (clearing it from this card) so a caller
 	/// that must restart the tween can re-attach it via SetTargetPosition. Used by the reveal-z
 	/// re-clamp: the entry tween carries the input unblock, and restarting it onto the latest

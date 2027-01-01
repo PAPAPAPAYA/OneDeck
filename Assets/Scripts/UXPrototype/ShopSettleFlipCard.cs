@@ -20,9 +20,16 @@ public class ShopSettleFlipCard : MonoBehaviour
 	private bool _flipped;
 	private bool _armed = true;
 	private bool _pendingFlip;
+	private bool _flipPlaying;
 	private float _tileRestScale = 1f;
 
 	public bool Flipped { get { return _flipped; } }
+
+	/// <summary>
+	/// Hover-arm window for ShopSettleTileHover: the spawn tween has finished (armed) and no flip
+	/// squash is in flight. A flipped tile keeps hovering — the visible face has merely switched.
+	/// </summary>
+	public bool CanHover { get { return _armed && !_flipPlaying; } }
 
 	public void Bind(CardPhysObjScript phys, System.Action onFlipped)
 	{
@@ -78,11 +85,37 @@ public class ShopSettleFlipCard : MonoBehaviour
 		StartFlip();
 	}
 
+	// VISUAL-FIX(2027-01-01): a hover lift still mid-glide fought the flip squash, and the runtime
+	//   back shadow spawned by SpawnMetaTile stayed visible over the face prefab's own shadows.
+	//   Cause:    StartFlip never released the tile hover state, and the face swap did not know
+	//             about the runtime BackShadow node.
+	//   Affects:  ShopSettleFlipCard.StartFlip / Notify (tile path only; phys cards untouched)
+	//   Regress:  RC-20270101-settle-meta-tile-back-shadow-hover-lift: hover a settle meta tile
+	//             and click it — the lift snaps home before the squash starts, and from the flip
+	//             midpoint on only the face prefab's PhysicalCardBigShadow is visible (BackShadow
+	//             inactive; no double shadow).
+	//   Related:  ShopSettleTileHover (ResetImmediate / ConcealBackShadow); SpawnMetaTile BackShadow
+	// VISUAL-FIX(2027-01-01): phys settle cards (SettleCard_*) now carry ShopSettleCardHover, so
+	//   the flip squash must release that lift too or the squash and the lift tween fight.
+	//   Cause:    StartFlip only released the tile hover; the new card hover owns the position
+	//             target through phys.SetTargetPosition while the flip owns localScale only.
+	//   Affects:  ShopSettleFlipCard.StartFlip (card path; supersedes "phys cards untouched")
+	//   Regress:  RC-20270101-settle-card-back-hover-lift: hover a face-down settle card and
+	//             click — the lift snaps home before the squash starts and the face-up result
+	//             sits at its rest spot.
+	//   Related:  ShopSettleCardHover (ResetImmediate); CardPhysObjScript.SetFaceUp
 	private void StartFlip()
 	{
 		if (_flipped || GamePause.GameplayBlocked) return;
 		_flipped = true;
 		_pendingFlip = false;
+		_flipPlaying = true;
+		// The hover owns localPosition tweens and a shadow pin; the flip owns localScale. Release
+		// the former before the squash so nothing fights for the root.
+		var tileHover = GetComponent<ShopSettleTileHover>();
+		if (tileHover != null) tileHover.ResetImmediate();
+		var cardHover = GetComponent<ShopSettleCardHover>();
+		if (cardHover != null) cardHover.ResetImmediate();
 		if (_phys != null)
 		{
 			_phys.SetFaceUp(true, true, false, Notify);
@@ -93,12 +126,15 @@ public class ShopSettleFlipCard : MonoBehaviour
 		{
 			if (_tileBack != null) _tileBack.SetActive(false);
 			if (_tileFace != null) _tileFace.SetActive(true);
+			// Only the prefab's own shadows may show past this point (no double shadow).
+			if (tileHover != null) tileHover.ConcealBackShadow();
 			t.DOScaleX(_tileRestScale, 0.15f).SetEase(Ease.OutQuad).OnComplete(Notify);
 		});
 	}
 
 	private void Notify()
 	{
+		_flipPlaying = false;
 		if (_onFlipped != null) _onFlipped();
 	}
 }

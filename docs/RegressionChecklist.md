@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 242 |
-| Status `active` | 229 |
+| Entries total | 244 |
+| Status `active` | 231 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 159 |
-| Active Play `pass` | 70 |
+| Active Play `pass` | 72 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
 | Open (pending/fail) VerifyMode `manual` | 159 |
 | Active entries linked to a plan (`> Plan:`) | 57 |
-| Active entries unlinked (`Plan: none`) | 172 |
+| Active entries unlinked (`Plan: none`) | 174 |
 
 ## Open Play Items (pending or fail)
 
@@ -215,10 +215,12 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (196)
+### visual (198)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20270101-settle-card-back-hover-lift](regression/RC-20270101-settle-card-back-hover-lift.md) | none | Settle reveal normal card backs hover-lift with pinned big shadow, Rule 1 preserved | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2027-01-01 |
+| [RC-20270101-settle-meta-tile-back-shadow-hover-lift](regression/RC-20270101-settle-meta-tile-back-shadow-hover-lift.md) | none | Settle reveal meta/unlock tile backs get pinned big shadow + hover lift | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2027-01-01 |
 | [RC-20261231-settle-meta-tile-back-corner-radius](regression/RC-20261231-settle-meta-tile-back-corner-radius.md) | none | Settle reveal meta/unlock tile backs share normal card corner radius | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2026-12-31 |
 | [RC-20261231-settle-spread-fit-scale](regression/RC-20261231-settle-spread-fit-scale.md) | none | Settle reveal spread shrinks card scale and keeps fixed gap when the row exceeds viewport fit width | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-31 |
 | [RC-20261230-g5-settle-reroll-dim-disable](regression/RC-20261230-g5-settle-reroll-dim-disable.md) | none | G5 settle row-reroll button is disabled under the reveal dim and re-enables on return to the pick screen | none | `pass` | `pass` | `auto` | `T2` | 2026-12-31 | 2026-12-30 |

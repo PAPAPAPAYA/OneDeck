@@ -1743,6 +1743,15 @@ public partial class ShopSettleMode : MonoBehaviour
 	//             preview still sorts above the chrome with its shadow behind.
 	//   Related:  VISUAL-FIX(2026-10-02) in CardPhysObjScript.SetEnlargedSorting;
 	//             ShopUXManager.enlargedSortingOrder (shared boost, 50)
+	// VISUAL-FIX(2027-01-01): settle normal-card backs had no hover while meta tiles lifted.
+	//   Cause:    SpawnCard wired only the flip component; nothing lifted SettleCard_* backs or
+	//             pinned their big shadow, so ordinary cards felt dead next to SettleTile_* /
+	//             SettleUnlock_* in the same spread (inconsistent hover rule).
+	//   Affects:  ShopSettleMode.SpawnCard (gifts included — SpawnSelfPickGiftCard routes here)
+	//   Regress:  RC-20270101-settle-card-back-hover-lift: hover any face-down card in the
+	//             settle spread — it lifts left-up with the tile feel, the big shadow stays
+	//             pinned at the rest spot; leaving settles it home; flip/fly-away reset cleanly.
+	//   Related:  ShopSettleCardHover; ShopSettleTileHover (tile rule)
 	private bool SpawnCard(string typeID, Vector3 slot, float spreadScale, Vector3 from, int index, Action onFlippedOverride = null)
 	{
 		var ux = ShopUXManager.Instance;
@@ -1769,6 +1778,10 @@ public partial class ShopSettleMode : MonoBehaviour
 		var flip = card.AddComponent<ShopSettleFlipCard>();
 		flip.Bind(phys, onFlippedOverride ?? OnCardFlipped);
 		_spreadFlips.Add(flip);
+		// Same hover rule as the meta tiles (backs lift, shadow pins); the flip start and the
+		// fly-away reset it (StartFlip / FlySpreadAway).
+		var cardHover = card.AddComponent<ShopSettleCardHover>();
+		cardHover.Bind(phys, flip);
 		return true;
 	}
 
@@ -1834,14 +1847,74 @@ public partial class ShopSettleMode : MonoBehaviour
 		var back = ShopWorldWidgets.CreateSliced(root.transform, "Back", backSprite,
 			GameColorPalette.OwnerCardColor, new Vector3(0f, 0f, 0.02f), localSize);
 		back.transform.localScale = new Vector3(size.x / localSize.x, size.y / localSize.y, 1f);
+		// VISUAL-FIX(2027-01-01): face-down settle meta tiles had no drop shadow; normal cards keep
+		//   one because CardPhysObjScript.BuildFlipRoot re-parents the prefab shadows onto the flip
+		//   root, and this variant path skipped that step.
+		//   Cause:    SpawnMetaTile built only Back + Face; the prefab's PhysicalCardBigShadow sits
+		//             inside the (inactive) Face, so nothing shadowed the back before the flip.
+		//   Affects:  ShopSettleMode.SpawnMetaTile (SettleTile_* / SettleUnlock_* BackShadow node)
+		//   Regress:  RC-20270101-settle-meta-tile-back-shadow-hover-lift: open a settle spread —
+		//             face-down tiles cast the normal card's big shadow (same sprite/color, offset
+		//             and size ratio copied from the prefab node, behind the back, not covering
+		//             neighbours); after the flip only the prefab's own shadow shows.
+		//   Related:  ShopSettleTileHover; CardPhysObjScript.BuildFlipRoot; MetaCardParent.prefab
+		CreateBackShadow(root.transform, face.transform, back);
 		// The variant carries no CardPhysObjScript; raise the whole subtree here (inactive face included).
 		ShopWorldWidgets.AddSortingOrder(root, ux.enlargedSortingOrder);
 		var box = root.GetComponent<BoxCollider2D>();
 		box.size = size;
 		var flip = root.AddComponent<ShopSettleFlipCard>();
 		flip.BindTile(back.gameObject, face, index * 0.07f, onFlipped, restScale);
+		// Hover lift + shadow pinning (front-face rule) for the whole tile lifetime; the flip and
+		// the fly-away own the root first and reset this component when they take over.
+		var hover = root.AddComponent<ShopSettleTileHover>();
+		hover.Bind(flip);
 		_spreadFlips.Add(flip);
 		return true;
+	}
+
+	/// <summary>
+	/// Runtime stand-in for the face prefab's PhysicalCardBigShadow while the tile is face-down:
+	/// same sprite/color, same node gap converted into root-local units via the actual local-scale
+	/// chain, same size/scale contract as Back. The prefab's own node stays hidden with the Face
+	/// until the flip hands over, so exactly one big shadow exists at any moment.
+	/// </summary>
+	private static SpriteRenderer CreateBackShadow(Transform root, Transform face, SpriteRenderer back)
+	{
+		SpriteRenderer prefabShadow = FindDeepChildRenderer(face, "PhysicalCardBigShadow");
+		if (prefabShadow == null) return null;
+		Transform prefabFace = FindDeepChildTransform(face, "PhysicalCardFace");
+		Vector3 gap = prefabFace != null
+			? prefabShadow.transform.localPosition - prefabFace.localPosition
+			: prefabShadow.transform.localPosition;
+		// The gap lives in the shadow's parent space; scale it into root-local units with the
+		// real local-scale chain (face authored 0.8 today), never a hardcoded factor.
+		Vector3 spaceScale = Vector3.one;
+		for (Transform t = prefabShadow.transform.parent; t != null && t != root; t = t.parent)
+			spaceScale = Vector3.Scale(spaceScale, t.localScale);
+		SpriteRenderer shadow = ShopWorldWidgets.CreateSliced(root, "BackShadow",
+			prefabShadow.sprite, prefabShadow.color,
+			back.transform.localPosition + Vector3.Scale(gap, spaceScale), back.size);
+		shadow.transform.localScale = back.transform.localScale;
+		return shadow;
+	}
+
+	private static SpriteRenderer FindDeepChildRenderer(Transform root, string childName)
+	{
+		Transform found = FindDeepChildTransform(root, childName);
+		return found != null ? found.GetComponent<SpriteRenderer>() : null;
+	}
+
+	private static Transform FindDeepChildTransform(Transform root, string childName)
+	{
+		for (int i = 0; i < root.childCount; i++)
+		{
+			Transform child = root.GetChild(i);
+			if (child.name == childName) return child;
+			Transform nested = FindDeepChildTransform(child, childName);
+			if (nested != null) return nested;
+		}
+		return null;
 	}
 
 	/// <summary>Per-tier effect copy for the 升级 card face (amounts read from the config, never literals).</summary>
@@ -1934,13 +2007,24 @@ public partial class ShopSettleMode : MonoBehaviour
 		foreach (var card in _cards)
 		{
 			if (card == null) continue;
+			// Same release as the tile loop below: the flight owns the target from here, so the
+			// card hover must drop its lift/pin first instead of fighting the flight.
+			var cardHover = card.GetComponent<ShopSettleCardHover>();
+			if (cardHover != null) cardHover.ResetImmediate();
 			var phys = card.GetComponent<CardPhysObjScript>();
 			if (phys == null) continue;
 			phys.SetTargetPosition(target, Ease.InCubic, 0.3f);
 			phys.SetTargetScale(Vector3.zero, Ease.InCubic, 0.3f);
 		}
 		foreach (var tile in _tiles)
-			if (tile != null) tile.transform.DOScale(Vector3.zero, 0.3f).SetEase(Ease.InCubic);
+		{
+			if (tile == null) continue;
+			// The flight owns the root from here: kill any hover lift/glide tween first and let the
+			// shadow ride the flight instead of staying pinned to the take-off spot.
+			var hover = tile.GetComponent<ShopSettleTileHover>();
+			if (hover != null) hover.ResetImmediate();
+			tile.transform.DOScale(Vector3.zero, 0.3f).SetEase(Ease.InCubic);
+		}
 		ClearSpreadDelayed();
 	}
 
