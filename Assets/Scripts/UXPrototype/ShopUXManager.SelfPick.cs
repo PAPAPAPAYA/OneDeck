@@ -12,8 +12,8 @@ public partial class ShopUXManager
 	private const float SelfPickStarFontSize = 6.5f;
 	private const float SelfPickStarWidth = 3f;
 	private const float SelfPickStarHeight = 1.2f;
-	private const float SelfPickFacePadX = 0.22f;
-	private const float SelfPickFacePadY = 0.14f;
+	private const float SelfPickFacePadWorldX = 0.25f;
+	private const float SelfPickFaceMinWorldWidth = 2f;
 
 	private TextMeshPro _selfPickDeckStar;
 	private TextMeshPro _selfPickUpgradeStar;
@@ -151,18 +151,90 @@ public partial class ShopUXManager
 		PaletteTint faceTint = faceSr != null ? faceSr.GetComponent<PaletteTint>() : null;
 		if (faceTint != null) faceTint.Apply();
 		button.SetWorldFace(faceSr);
-		button.label.text = "自选";
+		// VISUAL-FIX(2027-01-01): self-pick face overflowed its white back plate.
+		//   Cause:    ConfigureWorldFaceSize is a play-mode no-op at authoredFaceSize == 1 and assumes unit
+		//             local scales, so the authored 1.5x0.8 face (~0.96 world units) never covered the fixed label.
+		//   Affects:  ShopUXManager.SelfPick.BuildSelfPickButton (deck + upgrade tracks share this builder).
+		//   Regress:  RC-20270101-self-pick-face-fit
+		//   Related:  docs/VisualBugPrevention_Guide.md; PhysButton.ConfigureWorldFaceSize untouched (shared price buttons).
+		button.label.text = "自选被动";
 		button.label.ForceMeshUpdate(false, false);
-		Bounds bounds = button.label.textBounds;
-		float labelScale = button.label.transform.localScale.x;
-		Vector2 size = new Vector2(bounds.size.x * labelScale + SelfPickFacePadX, bounds.size.y * labelScale + SelfPickFacePadY);
-		Vector2 center = new Vector2(bounds.center.x * labelScale, bounds.center.y * labelScale);
-		button.ConfigureWorldFaceSize(size, center);
-		button.hoverText = "自选被动";
+		// Fixed label + fixed-length plate: measure the settled label once, then widen face/shadow/collider.
+		// Empty hoverText keeps PhysButton.UpdateLabelSwap from swapping text on hover/press.
+		button.hoverText = string.Empty;
+		Transform shadowTr = buttonGo.transform.Find("Shadow");
+		SpriteRenderer shadowSr = shadowTr != null ? shadowTr.GetComponent<SpriteRenderer>() : null;
+		BoxCollider2D buttonCollider = buttonGo.GetComponent<BoxCollider2D>();
+		if (faceSr != null && shadowSr != null && buttonCollider != null)
+		{
+			FitSelfPickFace(button, buttonGo, faceSr, shadowTr, shadowSr, buttonCollider);
+		}
 		ShopSelfPickTrack capturedTrack = track;
 		button.SetWorldAction(() => OpenSelfPickCompendium(capturedTrack));
 		if (isDeck) _selfPickDeckButton = button; else _selfPickUpgradeButton = button;
 		return root;
+	}
+
+	/// <summary>Sizing outcome for the self-pick back plate; local sizes are per each transform's own space.</summary>
+	public struct SelfPickFaceSizing
+	{
+		public Vector2 FaceLocalSize;
+		public Vector2 ShadowLocalSize;
+		public Vector2 ColliderLocalSize;
+		public float WorldFaceWidth;
+		public float WorldFaceHeight;
+	}
+
+	/// <summary>
+	/// Pure sizing math for the self-pick back plate: measured world quantities in, SpriteRenderer/BoxCollider2D
+	/// local sizes out. Static so EditMode tests can verify the fit without a prefab instance.
+	/// </summary>
+	public static SelfPickFaceSizing ComputeSelfPickFaceSizing(float textWorldWidth, float faceWorldHeight,
+		float faceLossyScale, float shadowLossyScale, float rootLossyScale,
+		float shadowOffsetWorldX, float shadowOffsetWorldY, float faceExcursionWorld)
+	{
+		float worldWidth = Mathf.Max(textWorldWidth + SelfPickFacePadWorldX * 2f, SelfPickFaceMinWorldWidth);
+		// Shadow is a grounded sibling of Visual: it never shifts on hover/press/deny while the face moves by
+		// at most its excursion, so padding a symmetric box by max(shadow offset, excursion) covers both rects.
+		float envelope = Mathf.Max(shadowOffsetWorldX, shadowOffsetWorldY, faceExcursionWorld);
+		SelfPickFaceSizing sizing;
+		sizing.WorldFaceWidth = worldWidth;
+		sizing.WorldFaceHeight = faceWorldHeight;
+		sizing.FaceLocalSize = new Vector2(worldWidth / faceLossyScale, faceWorldHeight / faceLossyScale);
+		sizing.ShadowLocalSize = new Vector2(worldWidth / shadowLossyScale, faceWorldHeight / shadowLossyScale);
+		sizing.ColliderLocalSize = new Vector2(
+			(worldWidth * 0.5f + envelope) * 2f / rootLossyScale,
+			(faceWorldHeight * 0.5f + envelope) * 2f / rootLossyScale);
+		return sizing;
+	}
+
+	private static void FitSelfPickFace(PhysButton button, GameObject buttonGo, SpriteRenderer faceSr,
+		Transform shadowTr, SpriteRenderer shadowSr, BoxCollider2D buttonCollider)
+	{
+		float faceLossyScale = faceSr.transform.lossyScale.x;
+		float shadowLossyScale = shadowTr.lossyScale.x;
+		float rootLossyScale = button.transform.lossyScale.x;
+		float textWorldWidth = button.label.textBounds.size.x * button.label.transform.lossyScale.x;
+		float faceWorldHeight = faceSr.size.y * faceLossyScale;
+		float excursion = Mathf.Max(button.restShadow, button.denyShift, button.hoverLift);
+		SelfPickFaceSizing sizing = ComputeSelfPickFaceSizing(textWorldWidth, faceWorldHeight,
+			faceLossyScale, shadowLossyScale, rootLossyScale,
+			Mathf.Abs(shadowTr.localPosition.x) * rootLossyScale,
+			Mathf.Abs(shadowTr.localPosition.y) * rootLossyScale,
+			excursion);
+		faceSr.size = sizing.FaceLocalSize;
+		shadowSr.size = sizing.ShadowLocalSize;
+		// Center the widened plate on the text center so side padding stays even; face and shadow shift by
+		// the same delta, preserving the shadow's authored relative ground offset.
+		Vector3 faceCenterGo = buttonGo.transform.InverseTransformPoint(faceSr.transform.position);
+		Vector3 textCenterGo = buttonGo.transform.InverseTransformPoint(
+			button.label.transform.TransformPoint(button.label.textBounds.center));
+		Vector2 centerShift = new Vector2(textCenterGo.x - faceCenterGo.x, textCenterGo.y - faceCenterGo.y);
+		faceSr.transform.localPosition += (Vector3)centerShift;
+		shadowTr.localPosition += (Vector3)centerShift;
+		// Symmetric fixed box pinned to the plate center; it never follows the hover/press visual shift.
+		buttonCollider.size = sizing.ColliderLocalSize;
+		buttonCollider.offset = new Vector2(textCenterGo.x, textCenterGo.y);
 	}
 
 	private void OpenSelfPickCompendium(ShopSelfPickTrack track)

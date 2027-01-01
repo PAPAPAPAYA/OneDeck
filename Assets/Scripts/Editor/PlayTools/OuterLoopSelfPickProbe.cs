@@ -431,8 +431,17 @@ namespace OneDeckPlayTools
 			Check(problems, deckBtn != null && deckBtn.gameObject.activeInHierarchy, "deck self-pick button missing");
 			if (deckBtn != null)
 			{
-				Check(problems, deckBtn.label != null && deckBtn.label.text == "自选", "deck button label != 自选");
-				Check(problems, deckBtn.hoverText == "自选被动", "deck button hoverText != 自选被动");
+				Check(problems, deckBtn.label != null && deckBtn.label.text == "自选被动", "deck button label != 自选被动");
+				Check(problems, string.IsNullOrEmpty(deckBtn.hoverText), "deck button hoverText should stay empty");
+				Transform deckFaceTr = deckBtn.transform.Find("Visual/Face");
+				if (deckFaceTr != null && deckBtn.label != null)
+				{
+					SpriteRenderer deckFaceSr = deckFaceTr.GetComponent<SpriteRenderer>();
+					float deckFaceWorldWidth = deckFaceSr != null ? deckFaceSr.size.x * deckFaceTr.lossyScale.x : 0f;
+					float deckLabelWorldWidth = deckBtn.label.textBounds.size.x * deckBtn.label.transform.lossyScale.x;
+					Check(problems, deckFaceWorldWidth >= deckLabelWorldWidth + 0.3f,
+						"deck self-pick face " + deckFaceWorldWidth.ToString("F2") + " too narrow for label " + deckLabelWorldWidth.ToString("F2"));
+				}
 			}
 
 			int targetSlots = shop != null && shop.deckSize != null ? ShopSelfPickService.StarterDeckTargetSlots(shop.deckSize.value) : -1;
