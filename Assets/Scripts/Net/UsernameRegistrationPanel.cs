@@ -123,9 +123,9 @@ public class UsernameRegistrationPanel : MonoBehaviour
 			string.Empty, 30f, FontStyles.Normal, TextAlignmentOptions.Center, true);
 		hintText.color = PaletteColor(Field(p => p.damage), new Color(1f, 0.5f, 0.5f));
 
-		CreateButton(dialogGo.transform, "确认", new Vector2(40f, -660f), new Vector2(-540f, -560f), OnConfirmClicked);
-		CreateButton(dialogGo.transform, "随机名字", new Vector2(280f, -660f), new Vector2(-280f, -560f), OnRandomClicked);
-		CreateButton(dialogGo.transform, "稍后再说", new Vector2(540f, -660f), new Vector2(-40f, -560f), OnLaterClicked);
+		CreateButton(dialogGo.transform, "确认", new Vector2(200f, 100f), new Vector2(-250f, -250f), OnConfirmClicked);
+		CreateButton(dialogGo.transform, "随机名字", new Vector2(220f, 100f), new Vector2(0f, -250f), OnRandomClicked);
+		CreateButton(dialogGo.transform, "稍后再说", new Vector2(200f, 100f), new Vector2(250f, -250f), OnLaterClicked);
 	}
 
 	private void OnConfirmClicked()
@@ -221,21 +221,22 @@ public class UsernameRegistrationPanel : MonoBehaviour
 		return field;
 	}
 
-	private void CreateButton(Transform parent, string label, Vector2 offsetMin, Vector2 offsetMax, UnityEngine.Events.UnityAction onClick)
+	private ResultPillButton CreateButton(Transform parent, string label, Vector2 size, Vector2 anchoredPosition, UnityEngine.Events.UnityAction onClick)
 	{
-		GameObject go = new GameObject("Button_" + label, typeof(RectTransform));
-		go.transform.SetParent(parent, false);
-		RectTransform rect = go.GetComponent<RectTransform>();
-		rect.anchorMin = new Vector2(0f, 1f);
-		rect.anchorMax = new Vector2(1f, 1f);
-		rect.offsetMin = offsetMin;
-		rect.offsetMax = offsetMax;
-		Image bg = go.AddComponent<Image>();
-		bg.color = PaletteColor(Field(p => p.shield), new Color(0.8f, 0.8f, 0.8f));
-		Button button = go.AddComponent<Button>();
-		button.onClick.AddListener(onClick);
-		CreateText(go.transform, label, 40f, FontStyles.Normal, TextAlignmentOptions.Center, false)
-			.color = PaletteColor(Field(p => p.resultPanelText), Color.white);
+		ResultPillButton pill = ResultPillButton.Create(parent, label, size, LoadCjkFont(), () => onClick());
+		pill.root.name = "Button_" + label;
+		RectTransform rect = (RectTransform)pill.root.transform;
+		rect.anchorMin = new Vector2(0.5f, 0.5f);
+		rect.anchorMax = new Vector2(0.5f, 0.5f);
+		rect.pivot = new Vector2(0.5f, 0.5f);
+		rect.sizeDelta = size;
+		rect.anchoredPosition = anchoredPosition;
+		pill.label.fontSize = 24f;
+		pill.label.fontStyle = FontStyles.Normal;
+		pill.label.alignment = TextAlignmentOptions.Midline;
+		pill.label.characterSpacing = 1f;
+		pill.RefreshHitArea();
+		return pill;
 	}
 
 	/// <summary>Top-stretch strip inside the dialog that positions a text; the text itself fills it.</summary>

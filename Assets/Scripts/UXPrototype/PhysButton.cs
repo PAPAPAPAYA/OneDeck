@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Collections;
 using DG.Tweening;
@@ -66,11 +67,11 @@ public class PhysButton : MonoBehaviour
 
 	[Header("Hover Text Swap (Guidelines 3.1; optional, empty = off)")]
 	public TMP_Text label;
-	[Tooltip("Shown while hovered; the rest text is owned by the caller and rewritten on unhover")]
+	[Tooltip("Shown while hovered; on unhover PhysButton restores the baseline text captured before the swap")]
 	public string hoverText = "";
 
 	[Header("Authored Face Size (prefab-baked; runtime no-op)")]
-	[Tooltip("True: ConfigureWorldFaceSize does nothing at runtime — face/shadow sizes, positions and the collider envelope stay exactly as authored in the prefab (2026-09-30 price button). The prefab-stage Sync Collider To Face helper still works. False: the face is re-fitted from the label text bounds on every price text change.")]
+	[Tooltip("True: ConfigureWorldFaceSize does not resize face/shadow at runtime — authored face and shadow stay as baked (2026-09-30 price button); the collider still follows the unified P=0.12 face hit area.")]
 	public bool authoredFaceSize = false;
 
 	private const float WiggleDecay = 0.55f;
@@ -93,6 +94,20 @@ public class PhysButton : MonoBehaviour
 	private bool _playGenericPressSfx = true;
 	private Action _worldAction;
 	private bool _activatingWorldAction;
+	private bool _hoverTextActive;
+	private string _baselineLabelText;
+	private Vector3 _visualHomeLocalPos;
+	private bool _visualHomeCaptured;
+	private Vector3 _lastColliderRootPos;
+	private Rect _cachedFaceWorldRect;
+	private Rect _cachedIdealWorldRect;
+	private Vector3 _lastColliderLossyScale;
+	private Vector2 _lastColliderFaceSize;
+	private Vector3 _lastColliderFaceLocalPos;
+	private bool _lastColliderDisabled;
+	private bool _colliderCacheValid;
+	private static readonly List<PhysButton> ActiveButtons = new List<PhysButton>();
+	private static readonly List<PhysButton> _refreshBuffer = new List<PhysButton>();
 
 	/// <summary>True while the pointer is over the face. Callers holding the rest label text (live price) skip their rewrite while this is set.</summary>
 	public bool IsPointerOver { get; private set; }
@@ -128,10 +143,16 @@ public class PhysButton : MonoBehaviour
 		// deferred Awake (built under an inactive root) cannot clobber the injected
 		// reference — see VISUAL-FIX(2026-09-25) above.
 		if (_faceRenderer == null) _faceRenderer = GetComponent<SpriteRenderer>();
+		if (_visualGroup != null && !_visualHomeCaptured)
+		{
+			_visualHomeLocalPos = _visualGroup.localPosition;
+			_visualHomeCaptured = true;
+		}
 	}
 
 	private void Update()
 	{
+		UpdateHoverTextState();
 		if (_inputSuppressed) return;
 		if (GamePause.GameplayBlocked)
 		{
@@ -153,15 +174,28 @@ public class PhysButton : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		UpdateHoverTextState();
 		// R2: disabled = shadowless, except while the refusal animation mirrors the face
 		// offset (Guidelines 2.2).
-		if (_shadow == null) return;
-		bool visible = isActiveAndEnabled && (!IsDisabled || _denyRoutine != null);
-		if (_shadow.gameObject.activeSelf != visible) _shadow.gameObject.SetActive(visible);
+		if (_shadow != null)
+		{
+			bool visible = isActiveAndEnabled && (!IsDisabled || _denyRoutine != null);
+			if (_shadow.gameObject.activeSelf != visible) _shadow.gameObject.SetActive(visible);
+		}
+		CheckColliderDirtyAndRefresh();
+	}
+
+	private void OnEnable()
+	{
+		if (!ActiveButtons.Contains(this)) ActiveButtons.Add(this);
+		SyncLabelGeometry();
+		SyncWorldHitArea();
 	}
 
 	private void OnDisable()
 	{
+		ActiveButtons.Remove(this);
+		RestoreBaselineText();
 		StopDeny();
 		if (_moveTween != null && _moveTween.IsActive()) _moveTween.Kill();
 		_pressed = false;
@@ -169,6 +203,14 @@ public class PhysButton : MonoBehaviour
 		_denyPlayedThisEnter = false;
 		_inputSuppressed = false;
 		if (_visualGroup != null) _visualGroup.localPosition = Vector3.zero;
+		_colliderCacheValid = false;
+		RefreshAllActiveColliders();
+	}
+
+	private void Start()
+	{
+		SyncLabelGeometry();
+		SyncWorldHitArea();
 	}
 
 	#region Configuration
@@ -191,6 +233,11 @@ public class PhysButton : MonoBehaviour
 	public void SetVisualGroup(Transform visualGroup)
 	{
 		_visualGroup = visualGroup;
+		if (_visualGroup != null)
+		{
+			_visualHomeLocalPos = _visualGroup.localPosition;
+			_visualHomeCaptured = true;
+		}
 	}
 
 	/// <summary>
@@ -202,12 +249,18 @@ public class PhysButton : MonoBehaviour
 	{
 		_faceRenderer = face;
 		if (face != null) _faceColor = face.color;
+		SyncWorldHitArea();
 	}
 
 	/// <summary>Caller-driven disabled state.</summary>
 	public void SetDisabled(bool disabled)
 	{
 		_externalDisabled = disabled;
+		if (disabled)
+		{
+			RestoreBaselineText();
+			SyncWorldHitArea();
+		}
 		if (disabled != _appliedDisabled)
 		{
 			_appliedDisabled = disabled;
@@ -258,17 +311,22 @@ public class PhysButton : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Face/shadow sliced size plus the root collider's envelope — the union of the face at
-	/// rest, hover and press, the grounded shadow, and the deny excursion — so the pointer
-	/// never leaves the hit area because the face moved away (edge flicker).
-	/// Runtime no-op when <see cref="authoredFaceSize"/> is set — the prefab bake is final.
+	/// Face/shadow sliced size plus the root collider's hit rect — the static rest face
+	/// expanded by ButtonHitArea.HitPadWorld on all sides, retreated against active
+	/// neighbours. When <see cref="authoredFaceSize"/> is set at runtime, only face/shadow
+	/// resizing is skipped; the collider and label alignment still follow the shared rule.
 	/// </summary>
 	public void ConfigureWorldFaceSize(Vector2 size, Vector2 center)
 	{
-		// Authored-size mode: every write below would clobber the authored prefab values.
-		// isPlaying is false in prefab stage, so the Sync Collider To Face authoring
-		// helper (ContextMenu) keeps working.
-		if (authoredFaceSize && Application.isPlaying) return;
+		// Authored-size mode: face/shadow writes below would clobber the authored prefab
+		// values. The hit area and label alignment still run so HUD Exit and PriceButton
+		// never keep a stale collider.
+		if (authoredFaceSize && Application.isPlaying)
+		{
+			SyncLabelGeometry();
+			SyncWorldHitArea();
+			return;
+		}
 		if (_faceRenderer != null)
 		{
 			_faceRenderer.size = size;
@@ -282,11 +340,124 @@ public class PhysButton : MonoBehaviour
 			Vector3 sp = _shadow.localPosition;
 			_shadow.localPosition = new Vector3(center.x + restShadow, center.y - restShadow, sp.z);
 		}
-		BoxCollider2D col = GetComponent<BoxCollider2D>();
-		if (col != null)
+		SyncLabelGeometry();
+		SyncWorldHitArea();
+	}
+
+	/// <summary>
+	/// Geometry E (Midline = Center X | Geometry Y) and label rect center aligned to the
+	/// rest face center in the shared parent space. Preserves sizeDelta, localPosition.z,
+	/// fontSize and color.
+	/// </summary>
+	public void SyncLabelGeometry()
+	{
+		if (label == null) return;
+		label.alignment = TextAlignmentOptions.Midline;
+		if (_faceRenderer == null) return;
+		RectTransform rt = label.rectTransform;
+		Vector2 sizeDelta = rt.sizeDelta;
+		Vector3 lp = rt.localPosition;
+		Vector3 faceLocal = _faceRenderer.transform.localPosition;
+		Vector3 faceInParent = _faceRenderer.transform.parent == rt.parent || rt.parent == null
+			? faceLocal
+			: rt.parent.InverseTransformPoint(_faceRenderer.transform.position);
+		float fx = Mathf.Abs(faceInParent.x) < 1e-4f ? 0f : faceInParent.x;
+		float fy = Mathf.Abs(faceInParent.y) < 1e-4f ? 0f : faceInParent.y;
+		rt.pivot = new Vector2(0.5f, 0.5f);
+		rt.anchorMin = new Vector2(0.5f, 0.5f);
+		rt.anchorMax = new Vector2(0.5f, 0.5f);
+		rt.localPosition = new Vector3(fx, fy, lp.z);
+		rt.sizeDelta = sizeDelta;
+	}
+
+	/// <summary>
+	/// Computes this button's rest-face world rect + P=0.12 ideal hit rect, then resolves
+	/// neighbour overlap across all active PhysButtons without shrinking any rest face.
+	/// </summary>
+	public void SyncWorldHitArea()
+	{
+		if (ActiveButtons.Contains(this) == false && gameObject.activeInHierarchy)
 		{
-			col.size = size + new Vector2(restShadow + denyShift, restShadow + denyShift);
-			col.offset = center + new Vector2((restShadow - denyShift) / 2f, (denyShift - restShadow) / 2f);
+			ActiveButtons.Add(this);
+		}
+		RefreshAllActiveColliders();
+	}
+
+	private void CheckColliderDirtyAndRefresh()
+	{
+		if (_faceRenderer == null) return;
+		Vector3 pos = transform.position;
+		Vector3 scale = transform.lossyScale;
+		Vector2 faceSize = _faceRenderer.size;
+		Vector3 faceLocalPos = _faceRenderer.transform.localPosition;
+		if (!_colliderCacheValid || pos != _lastColliderRootPos || scale != _lastColliderLossyScale
+			|| faceSize != _lastColliderFaceSize || faceLocalPos != _lastColliderFaceLocalPos
+			|| IsDisabled != _lastColliderDisabled)
+		{
+			_lastColliderRootPos = pos;
+			_lastColliderLossyScale = scale;
+			_lastColliderFaceSize = faceSize;
+			_lastColliderFaceLocalPos = faceLocalPos;
+			_lastColliderDisabled = IsDisabled;
+			_colliderCacheValid = true;
+			RefreshAllActiveColliders();
+		}
+	}
+
+	private bool TryGetRestFaceWorldRect(out Rect faceRect, out Rect idealWorldRect)
+	{
+		faceRect = default;
+		idealWorldRect = default;
+		if (_faceRenderer == null) return false;
+		Vector3 lossy = _faceRenderer.transform.lossyScale;
+		Vector2 faceWorldSize = new Vector2(Mathf.Abs(_faceRenderer.size.x * lossy.x), Mathf.Abs(_faceRenderer.size.y * lossy.y));
+		Vector3 faceWorldPos = _faceRenderer.transform.position;
+		if (_visualGroup != null && _visualGroup.parent != null)
+		{
+			Vector3 localOffsetFromHome = _visualGroup.localPosition - (_visualHomeCaptured ? _visualHomeLocalPos : Vector3.zero);
+			faceWorldPos -= _visualGroup.parent.TransformVector(localOffsetFromHome);
+		}
+		Vector2 center = new Vector2(faceWorldPos.x, faceWorldPos.y);
+		faceRect = new Rect(center - faceWorldSize * 0.5f, faceWorldSize);
+		idealWorldRect = ButtonHitArea.ComputeDesiredWorldRect(center, faceWorldSize, ButtonHitArea.HitPadWorld);
+		return true;
+	}
+
+	private static void RefreshAllActiveColliders()
+	{
+		_refreshBuffer.Clear();
+		for (int i = ActiveButtons.Count - 1; i >= 0; i--)
+		{
+			PhysButton b = ActiveButtons[i];
+			if (b == null) { ActiveButtons.RemoveAt(i); continue; }
+			if (b.gameObject.activeInHierarchy && b.TryGetRestFaceWorldRect(out Rect f, out Rect ideal))
+			{
+				b._cachedFaceWorldRect = f;
+				b._cachedIdealWorldRect = ideal;
+				_refreshBuffer.Add(b);
+			}
+		}
+		int count = _refreshBuffer.Count;
+		if (count == 0) return;
+		var desired = new List<Rect>(count);
+		var faces = new List<Rect>(count);
+		var enabled = new List<bool>(count);
+		for (int i = 0; i < count; i++)
+		{
+			PhysButton b = _refreshBuffer[i];
+			desired.Add(b._cachedIdealWorldRect);
+			faces.Add(b._cachedFaceWorldRect);
+			enabled.Add(b.isActiveAndEnabled && !b.IsDisabled);
+		}
+		List<Rect> resolved = ButtonHitArea.ResolveNonOverlap(desired, faces, enabled);
+		for (int i = 0; i < count; i++)
+		{
+			BoxCollider2D col = _refreshBuffer[i].GetComponent<BoxCollider2D>();
+			if (col == null) continue;
+			ButtonHitArea.ComputeLocalColliderFromWorldRect(resolved[i], _refreshBuffer[i].transform.position,
+				_refreshBuffer[i].transform.lossyScale, out Vector2 offset, out Vector2 size);
+			if (col.offset != offset) col.offset = offset;
+			if (col.size != size) col.size = size;
 		}
 	}
 
@@ -349,6 +520,7 @@ public class PhysButton : MonoBehaviour
 	private void PointerExitCommon()
 	{
 		IsPointerOver = false;
+		UpdateHoverTextState();
 		StopDeny();
 		// Held-out: the release poll cancels (R6); keep the pressed pose meanwhile.
 		if (_pressed) return;
@@ -450,6 +622,7 @@ public class PhysButton : MonoBehaviour
 		if (disabled)
 		{
 			if (IsPointerOver && !_activatingWorldAction) PlayDenyOncePerEnter();
+			RestoreBaselineText();
 		}
 		else
 		{
@@ -516,11 +689,72 @@ public class PhysButton : MonoBehaviour
 		return _moveTween;
 	}
 
+	// VISUAL-FIX(2027-01-01): hoverText label stayed swapped (e.g. SelfPick "自选被动") after pointer exit.
+	//   Cause:    UpdateLabelSwap only wrote hoverText on hover and assumed callers restored the rest text.
+	//   Affects:  PhysButton hoverText swap/restore on exit, disable, input suppression and pause block.
+	//   Regress:  RC-20270101-button-align-geometry-e-hit-p012: hover swaps to hoverText and unhover restores
+	//             the captured baseline; external per-frame rewrites (PackLabel) are never rolled back.
+	//   Related:  ShopUXManager.SelfPick, ShopSettleMode PackLabel, PhysButton.UpdateHoverTextState
 	private void UpdateLabelSwap()
 	{
-		if (label == null || string.IsNullOrEmpty(hoverText)) return;
-		if (!_inputSuppressed && IsPointerOver && !IsDisabled) label.text = hoverText;
-		// The rest text is owned by the caller; it rewrites on the next unhover tick.
+		UpdateHoverTextState();
+	}
+
+	private void UpdateHoverTextState()
+	{
+		if (label == null)
+		{
+			_hoverTextActive = false;
+			return;
+		}
+		if (string.IsNullOrEmpty(hoverText))
+		{
+			RestoreBaselineText();
+			_baselineLabelText = label.text;
+			return;
+		}
+		if (!_hoverTextActive)
+		{
+			// Idle baseline tracks caller rewrites (live price, pack name) between hovers.
+			_baselineLabelText = label.text;
+			if (ShouldShowHoverText()) ApplyHoverText();
+			return;
+		}
+		if (!ShouldShowHoverText())
+		{
+			RestoreBaselineText();
+			return;
+		}
+		if (label.text != hoverText)
+		{
+			// Caller owns the label and overwrote during hover; adopt and yield control.
+			_baselineLabelText = label.text;
+			_hoverTextActive = false;
+		}
+	}
+
+	private bool ShouldShowHoverText()
+	{
+		return !_inputSuppressed && IsPointerOver && !IsDisabled
+			&& !ShopInputGate.Blocked && !GamePause.GameplayBlocked && isActiveAndEnabled;
+	}
+
+	private void ApplyHoverText()
+	{
+		if (label == null) return;
+		if (!_hoverTextActive)
+		{
+			_baselineLabelText = label.text;
+			_hoverTextActive = true;
+		}
+		if (label.text != hoverText) label.text = hoverText;
+	}
+
+	private void RestoreBaselineText()
+	{
+		if (!_hoverTextActive) return;
+		if (label != null && _baselineLabelText != null) label.text = _baselineLabelText;
+		_hoverTextActive = false;
 	}
 
 	#endregion

@@ -167,8 +167,12 @@ PrefabInstance:
       value: 0.91
       objectReference: {fileID: 0}
     - target: {fileID: 3059622556521244985, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059622556521244985, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 0.05
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4044453864860092973, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
       propertyPath: m_fontSize
@@ -229,6 +233,14 @@ PrefabInstance:
     - target: {fileID: 8071590190232531746, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
       propertyPath: m_LocalScale.y
       value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 8559378276170387608, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
+      propertyPath: m_Size.x
+      value: 4.48
+      objectReference: {fileID: 0}
+    - target: {fileID: 8559378276170387608, guid: 09bba46887e4ec343b37bc348257b9a7, type: 3}
+      propertyPath: m_Size.y
+      value: 1.44
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1174,6 +1186,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HudViewportPin
   insetFromRight: 0.25
   insetFromBottom: 0.105
+  referenceFootprintSize: {x: 0.845, y: 0.765}
+  referenceFootprintOffset: {x: -0.0125, y: 0.0125}
 --- !u!1001 &8046052957559882455
 PrefabInstance:
   m_ObjectHideFlags: 0

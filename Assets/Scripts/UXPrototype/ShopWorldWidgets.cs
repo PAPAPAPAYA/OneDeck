@@ -161,7 +161,7 @@ public static class ShopWorldWidgets
 		face.color = GameColorPalette.ButtonFaceColor;
 
 		labelTmp = CreateWorldLabel(visualGo.transform, "Label", font, label, fontSize,
-			GameColorPalette.OwnerTextColor, TextAlignmentOptions.Center,
+			GameColorPalette.OwnerTextColor, TextAlignmentOptions.Midline,
 			new Vector2(width - 0.2f, height), new Vector2(0.5f, 0.5f), Vector3.zero);
 
 		PhysButton button = rootGo.AddComponent<PhysButton>();

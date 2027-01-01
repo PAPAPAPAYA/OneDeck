@@ -181,8 +181,19 @@ public class PauseMenuTests : PhaseFlowTestFixture
 			Assert.AreEqual(50f, speedPillRect.rect.height, 0.01f);
 			Assert.AreEqual(ResultPillButton.CornerSprite, speedPill.face.sprite);
 			Assert.AreEqual(Image.Type.Sliced, speedPill.face.type);
-			Assert.AreEqual(1f, speedPill.face.pixelsPerUnitMultiplier, 0.0001f,
-				"speed pills must keep the native RoundedCorner radius shared with 返回/退出游戏");
+			// Plan A ruling (RC-20270101-button-align-geometry-e-hit-p012): pause pills carry the
+			// unified 0.20 world-unit corner lock. CanvasScaler applies its scale only at
+			// Canvas.ForceUpdateCanvases in EditMode, so the lock inputs captured at creation
+			// are stale here; the absolute circle math lives in ButtonUnificationGuardTests,
+			// and this block asserts the drift-free invariants instead of refreshing hit
+			// pads (a refresh would resize them against the live scale and collide with the
+			// speed-row bounds asserts below).
+			Assert.AreNotEqual(1f, speedPill.face.pixelsPerUnitMultiplier,
+				"speed pill face must carry the Plan A corner lock (multiplier 1 is the unlocked native-radius default)");
+			Assert.AreEqual(speedPill.face.pixelsPerUnitMultiplier, speedPill.shadow.pixelsPerUnitMultiplier, 0.0001f,
+				"speed pill face and shadow share one corner lock");
+			Assert.AreEqual(_menu.CompendiumButton.face.pixelsPerUnitMultiplier, speedPill.face.pixelsPerUnitMultiplier, 0.0001f,
+				"pause speed pills and the compendium pill share one corner circle");
 			Bounds pillBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel, speedPillRect);
 			speedRowBounds = haveSpeedBounds ? Encapsulate(speedRowBounds, pillBounds) : pillBounds;
 			haveSpeedBounds = true;

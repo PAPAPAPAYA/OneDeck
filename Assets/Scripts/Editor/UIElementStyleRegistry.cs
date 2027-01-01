@@ -39,6 +39,7 @@ public static class UIElementStyleRegistry
 	public const string RuleFontRegistered = "FontRegistered";
 	public const string RuleNoLiteralPaletteOverride = "NoLiteralPaletteOverride";
 	public const string RuleMotionEqualsShared = "MotionEqualsShared";
+	public const string RuleLabelAlignmentMidline = "LabelAlignmentMidline";
 
 	public const float FloatTolerance = 1e-4f;
 	private const float MotionTolerance = 1e-5f;
@@ -156,7 +157,8 @@ public static class UIElementStyleRegistry
 		new StyleRuleDefinition { id = RuleUsagePointTierStyle, hardFail = false, description = "Resolved live Chip usage-point styles must match their declared tier spec: TMP font/fontStyle/size/lineSpacing/characterSpacing/alignment/color, Label sizeDelta/anchoredPosition/scale, Panel sprite/drawMode/size/color/scale and root scale; placement/order and format/content are excluded." },
 		new StyleRuleDefinition { id = RuleFontRegistered, hardFail = true, description = "Every TMP label font asset must be one of the registered RobotoCondensed SDF fonts." },
 		new StyleRuleDefinition { id = RuleNoLiteralPaletteOverride, hardFail = false, description = "PaletteTint-driven fields (Chip Label m_fontColor, Panel m_Color) must not serialize literal overrides; redundant (== base) overrides are baselined cleanup candidates." },
-		new StyleRuleDefinition { id = RuleMotionEqualsShared, hardFail = true, description = "Base and every WorldButton variant PhysButton motion fields must equal the PhysButton.Shared* constants." }
+		new StyleRuleDefinition { id = RuleMotionEqualsShared, hardFail = true, description = "Base and every WorldButton variant PhysButton motion fields must equal the PhysButton.Shared* constants." },
+		new StyleRuleDefinition { id = RuleLabelAlignmentMidline, hardFail = true, description = "WorldButton Label TMP alignment must be Horizontal=Center + Vertical=Geometry and its rect center must coincide with the rest Face center (tolerance 0.001)." }
 	};
 
 	[Serializable]
@@ -206,7 +208,7 @@ public static class UIElementStyleRegistry
 				"Assets/Prefabs/ShopHud/OptionsButton.prefab",
 				"Assets/Prefabs/ShopHud/SelectButton.prefab"
 			},
-			rules = new[] { RuleVariantOfBase, RuleMotionEqualsShared, RuleFontRegistered, RuleProtectedStyleEqualsBase }
+			rules = new[] { RuleVariantOfBase, RuleMotionEqualsShared, RuleLabelAlignmentMidline, RuleFontRegistered, RuleProtectedStyleEqualsBase }
 		}
 	};
 
@@ -482,6 +484,7 @@ public static class UIElementStyleRegistry
 		if (definition.elementClass == WorldButtonClass)
 		{
 			EvaluateMotionEqualsShared(assetPath, root, report);
+			EvaluateWorldButtonLabelAlignment(assetPath, root, report);
 		}
 		EvaluateFontRegistered(definition.elementClass, assetPath, root, report);
 	}
@@ -498,6 +501,7 @@ public static class UIElementStyleRegistry
 		else if (definition.elementClass == WorldButtonClass)
 		{
 			EvaluateMotionEqualsShared(variantPath, variantPrefab, report);
+			EvaluateWorldButtonLabelAlignment(variantPath, variantPrefab, report);
 			EvaluateFontRegistered(definition.elementClass, variantPath, variantPrefab, report);
 			CompareWorldButtonPhysButtonFields(variantPrefab, basePrefab, variantPath, report);
 			CollectWorldButtonCleanupCandidates(variantPath, variantPrefab, basePrefab, report);
@@ -540,6 +544,44 @@ public static class UIElementStyleRegistry
 		}
 	}
 
+	/// <summary>
+	/// Hard guard for Geometry E + Face-centered Label on WorldButton prefabs and instances.
+	/// Compares Label rect center against Face rect center in their shared Visual parent space.
+	/// </summary>
+	private static void EvaluateWorldButtonLabelAlignment(string assetPath, GameObject root, GuardReport report)
+	{
+		if (root == null) return;
+		PhysButton button = root.GetComponent<PhysButton>();
+		TMP_Text label = button != null && button.label != null
+			? button.label
+			: (root.transform.Find("Visual/Label") != null ? root.transform.Find("Visual/Label").GetComponent<TMP_Text>() : null);
+		Transform face = root.transform.Find("Visual/Face");
+		if (label == null || face == null)
+		{
+			AddViolation(report, WorldButtonClass, assetPath, RuleLabelAlignmentMidline, "Visual/Label", "Label",
+				"<missing label or face>", "Visual/Label + Visual/Face", true);
+			return;
+		}
+		if (label.horizontalAlignment != HorizontalAlignmentOptions.Center || label.verticalAlignment != VerticalAlignmentOptions.Geometry)
+		{
+			AddViolation(report, WorldButtonClass, assetPath, RuleLabelAlignmentMidline, "Visual/Label", "alignment",
+				"H=" + label.horizontalAlignment + ",V=" + label.verticalAlignment,
+				"H=Center,V=Geometry", true);
+		}
+		RectTransform labelRect = label.rectTransform;
+		Vector3 faceOriginInLabelParent = labelRect.parent != null
+			? labelRect.parent.InverseTransformPoint(face.position)
+			: face.localPosition;
+		Vector3 labelOriginInLabelParent = labelRect.localPosition;
+		float dx = labelOriginInLabelParent.x - faceOriginInLabelParent.x;
+		float dy = labelOriginInLabelParent.y - faceOriginInLabelParent.y;
+		if (Mathf.Abs(dx) > 0.001f || Mathf.Abs(dy) > 0.001f)
+		{
+			AddViolation(report, WorldButtonClass, assetPath, RuleLabelAlignmentMidline, "Visual/Label", "localCenter",
+				"(" + FormatFloat(labelOriginInLabelParent.x) + ", " + FormatFloat(labelOriginInLabelParent.y) + ")",
+				"(" + FormatFloat(faceOriginInLabelParent.x) + ", " + FormatFloat(faceOriginInLabelParent.y) + ")", true);
+		}
+	}
 	private static void EvaluateFontRegistered(string elementClass, string assetPath, GameObject root, GuardReport report)
 	{
 		TMP_Text[] labels = root.GetComponentsInChildren<TMP_Text>(true);

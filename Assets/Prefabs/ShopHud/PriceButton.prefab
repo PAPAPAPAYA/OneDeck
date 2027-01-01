@@ -143,7 +143,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 2
-  m_VerticalAlignment: 512
+  m_VerticalAlignment: 4096
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -355,19 +355,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8791752274157095208, guid: bad20356592834a4895ef0e120543d65, type: 3}
       propertyPath: m_Size.x
-      value: 1.7711864
+      value: 1.44
       objectReference: {fileID: 0}
     - target: {fileID: 8791752274157095208, guid: bad20356592834a4895ef0e120543d65, type: 3}
       propertyPath: m_Size.y
-      value: 1.0711864
+      value: 0.88000005
       objectReference: {fileID: 0}
     - target: {fileID: 8791752274157095208, guid: bad20356592834a4895ef0e120543d65, type: 3}
       propertyPath: m_Offset.x
-      value: -0.027118642
+      value: 0.00000011920929
       objectReference: {fileID: 0}
     - target: {fileID: 8791752274157095208, guid: bad20356592834a4895ef0e120543d65, type: 3}
       propertyPath: m_Offset.y
-      value: 0.027118642
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:

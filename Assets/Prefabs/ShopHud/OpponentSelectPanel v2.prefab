@@ -452,7 +452,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4504658149824624705, guid: 19bcdf5c6621b384699d3fd6bbf2cb86, type: 3}
       propertyPath: m_VerticalAlignment
-      value: 1024
+      value: 4096
       objectReference: {fileID: 0}
     - target: {fileID: 4504658149824624705, guid: 19bcdf5c6621b384699d3fd6bbf2cb86, type: 3}
       propertyPath: m_HorizontalAlignment
@@ -472,19 +472,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8100303190772720372, guid: 19bcdf5c6621b384699d3fd6bbf2cb86, type: 3}
       propertyPath: m_Size.x
-      value: 4.25
+      value: 4.24
       objectReference: {fileID: 0}
     - target: {fileID: 8100303190772720372, guid: 19bcdf5c6621b384699d3fd6bbf2cb86, type: 3}
       propertyPath: m_Size.y
-      value: 1.53
+      value: 1.5200001
       objectReference: {fileID: 0}
     - target: {fileID: 8100303190772720372, guid: 19bcdf5c6621b384699d3fd6bbf2cb86, type: 3}
       propertyPath: m_Offset.x
-      value: -0.013
+      value: 0.00000023841858
       objectReference: {fileID: 0}
     - target: {fileID: 8100303190772720372, guid: 19bcdf5c6621b384699d3fd6bbf2cb86, type: 3}
       propertyPath: m_Offset.y
-      value: 0.013
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

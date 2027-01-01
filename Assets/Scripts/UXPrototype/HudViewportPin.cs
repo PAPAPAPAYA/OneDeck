@@ -40,6 +40,12 @@ public class HudViewportPin : MonoBehaviour
 	[Tooltip("Vertical edge gap of the active home, world units: measured from the viewport TOP edge on the top-right home (shop/Result/travel), from the BOTTOM edge on the combat bottom-right home (2026-10-04). Renamed from insetFromTop; value 0.105 unchanged.")]
 	public float insetFromBottom = 0.105f;
 
+	[Header("Viewport Pin Reference Footprint (local, pre-hit-area padding)")]
+	[Tooltip("Fixed reference footprint for edge-gap math so P=0.12 hit-area growth never shifts the button on screen. Seeded from the original collider at authoring time.")]
+	public Vector2 referenceFootprintSize = new Vector2(0.845f, 0.765f);
+
+	public Vector2 referenceFootprintOffset = new Vector2(-0.0125f, 0.0125f);
+
 	private BoxCollider2D _footprint;
 	private PhaseManager _phaseManager;
 	// 0 = top-right home, 1 = combat bottom-right home. Tweened across the Shop→Combat
@@ -165,21 +171,33 @@ public class HudViewportPin : MonoBehaviour
 		{
 			return; // headless/batch: keep the last position
 		}
+		transform.position = ComputePinnedPosition(cam.transform.position, cam.orthographicSize, cam.aspect, _cornerBlend);
+	}
+
+	/// <summary>
+	/// Pure pin target from the fixed reference footprint rather than the live collider,
+	/// so hit-area padding changes never alter screen placement (insets unchanged).
+	/// </summary>
+	public Vector3 ComputePinnedPosition(Vector3 camPos, float orthoSize, float aspect, float cornerBlend)
+	{
 		Vector3 lossy = transform.lossyScale;
 		float edgeX = 0f;
 		float topEdgeY = 0f;
 		float bottomEdgeY = 0f;
-		if (_footprint != null)
+		Vector2 refSize = referenceFootprintSize;
+		Vector2 refOffset = referenceFootprintOffset;
+		if (_footprint != null && refSize.sqrMagnitude <= 0f)
 		{
-			edgeX = (_footprint.offset.x + _footprint.size.x * 0.5f) * Mathf.Abs(lossy.x);
-			topEdgeY = (_footprint.offset.y + _footprint.size.y * 0.5f) * Mathf.Abs(lossy.y);
-			bottomEdgeY = (_footprint.size.y * 0.5f - _footprint.offset.y) * Mathf.Abs(lossy.y);
+			refSize = _footprint.size;
+			refOffset = _footprint.offset;
 		}
-		Vector3 pos = transform.position;
-		float cornerX = cam.transform.position.x + cam.orthographicSize * cam.aspect;
-		float topY = cam.transform.position.y + cam.orthographicSize - insetFromBottom - topEdgeY;
-		float bottomY = cam.transform.position.y - cam.orthographicSize + insetFromBottom + bottomEdgeY;
-		float y = Mathf.Lerp(topY, bottomY, _cornerBlend);
-		transform.position = new Vector3(cornerX - insetFromRight - edgeX, y, pos.z);
+		edgeX = (refOffset.x + refSize.x * 0.5f) * Mathf.Abs(lossy.x);
+		topEdgeY = (refOffset.y + refSize.y * 0.5f) * Mathf.Abs(lossy.y);
+		bottomEdgeY = (refSize.y * 0.5f - refOffset.y) * Mathf.Abs(lossy.y);
+		float cornerX = camPos.x + orthoSize * aspect;
+		float topY = camPos.y + orthoSize - insetFromBottom - topEdgeY;
+		float bottomY = camPos.y - orthoSize + insetFromBottom + bottomEdgeY;
+		float y = Mathf.Lerp(topY, bottomY, cornerBlend);
+		return new Vector3(cornerX - insetFromRight - edgeX, y, transform.position.z);
 	}
 }

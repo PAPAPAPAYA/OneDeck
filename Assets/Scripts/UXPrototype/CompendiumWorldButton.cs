@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -159,7 +160,7 @@ public class CompendiumWorldButton : MonoBehaviour
 		_label.fontSize = fontSize;
 		_label.enableAutoSizing = false;
 		_label.text = text;
-		_label.alignment = TextAlignmentOptions.Center;
+		_label.alignment = TextAlignmentOptions.Midline;
 		_label.color = GameColorPalette.ResultChartInkColor;
 		_label.richText = false;
 		_label.raycastTarget = false;
@@ -180,7 +181,30 @@ public class CompendiumWorldButton : MonoBehaviour
 		_shadow.transform.localPosition = new Vector3(RestShadowOffset, -RestShadowOffset, shadowLocal.z);
 		_label.rectTransform.sizeDelta = new Vector2(Mathf.Max(_label.rectTransform.sizeDelta.x, textWidth + 0.2f),
 			_label.rectTransform.sizeDelta.y);
+		SyncLabelGeometry();
 		ApplyColor();
+	}
+
+	/// <summary>
+	/// Geometry E (Midline) and label rect center on the rest face center. Keeps sizeDelta
+	/// and localPosition.z untouched.
+	/// </summary>
+	public void SyncLabelGeometry()
+	{
+		if (_label == null) return;
+		_label.alignment = TextAlignmentOptions.Midline;
+		if (_face == null) return;
+		RectTransform rt = _label.rectTransform;
+		Vector2 sd = rt.sizeDelta;
+		Vector3 lp = rt.localPosition;
+		Vector3 faceLocalInParent = rt.parent != null
+			? rt.parent.InverseTransformPoint(_face.transform.position)
+			: _face.transform.localPosition;
+		rt.pivot = new Vector2(0.5f, 0.5f);
+		rt.anchorMin = new Vector2(0.5f, 0.5f);
+		rt.anchorMax = new Vector2(0.5f, 0.5f);
+		rt.localPosition = new Vector3(faceLocalInParent.x, faceLocalInParent.y, lp.z);
+		rt.sizeDelta = sd;
 	}
 
 	private void Update()
@@ -224,6 +248,7 @@ public class CompendiumWorldButton : MonoBehaviour
 
 	public void PointerDown()
 	{
+		if (!isActiveAndEnabled || !gameObject.activeInHierarchy) return;
 		_hovered = true;
 		_pointerDown = true;
 		AnimateTo(PressOffset, PressDuration, MotionEase.OutQuad);
@@ -234,8 +259,9 @@ public class CompendiumWorldButton : MonoBehaviour
 		if (!_pointerDown) return;
 		_pointerDown = false;
 		_hovered = inside;
-		if (inside && _onClick != null) _onClick();
-		if (!isActiveAndEnabled) return;
+		bool active = isActiveAndEnabled && gameObject.activeInHierarchy;
+		if (inside && active && _onClick != null) _onClick();
+		if (!active) return;
 		if (inside) AnimateTo(HoverOffset, HoverDuration, MotionEase.OutBack);
 		else AnimateTo(Vector2.zero, HoverDuration, MotionEase.OutQuad);
 	}
@@ -257,15 +283,69 @@ public class CompendiumWorldButton : MonoBehaviour
 
 	public void Click()
 	{
+		if (!isActiveAndEnabled || !gameObject.activeInHierarchy) return;
 		if (_onClick != null) _onClick();
 	}
 
+	private static readonly List<CompendiumWorldButton> _siblingBuffer = new List<CompendiumWorldButton>();
+	private static readonly List<Rect> _desiredBuffer = new List<Rect>();
+	private static readonly List<Rect> _faceBuffer = new List<Rect>();
+
 	public bool Contains(Vector2 worldPoint)
 	{
-		Vector3 position = transform.position;
+		// Callers (FindButtonAt) iterate filter buttons without an activeSelf check; hidden
+		// scope/filter buttons must never block card hover or receive clicks.
+		if (!gameObject.activeInHierarchy) return false;
+		_siblingBuffer.Clear();
+		if (transform.parent != null)
+		{
+			transform.parent.GetComponentsInChildren(false, _siblingBuffer);
+		}
+		else
+		{
+			_siblingBuffer.Add(this);
+		}
+		_siblingBuffer.RemoveAll(b => b == null || !b.gameObject.activeInHierarchy);
+		_siblingBuffer.Sort((a, b) => a.GetInstanceID().CompareTo(b.GetInstanceID()));
+
+		_desiredBuffer.Clear();
+		_faceBuffer.Clear();
+		int selfIndex = -1;
+		for (int i = 0; i < _siblingBuffer.Count; i++)
+		{
+			CompendiumWorldButton b = _siblingBuffer[i];
+			if (ReferenceEquals(b, this)) selfIndex = i;
+			b.TryGetRestWorldRects(out Rect faceRect, out Rect idealRect);
+			_faceBuffer.Add(faceRect);
+			_desiredBuffer.Add(idealRect);
+		}
+		if (selfIndex < 0)
+		{
+			TryGetRestWorldRects(out _, out Rect ownIdeal);
+			return ownIdeal.Contains(worldPoint);
+		}
+		List<Rect> resolved = ButtonHitArea.ResolveNonOverlap(_desiredBuffer, _faceBuffer, null);
+		return resolved[selfIndex].Contains(worldPoint);
+	}
+
+	private void TryGetRestWorldRects(out Rect faceRect, out Rect idealWorldRect)
+	{
 		Vector3 scale = transform.lossyScale;
-		return Mathf.Abs(worldPoint.x - position.x) <= Width * Mathf.Abs(scale.x) * 0.5f &&
-			Mathf.Abs(worldPoint.y - position.y) <= Height * Mathf.Abs(scale.y) * 0.5f;
+		Vector2 faceSize = new Vector2(Width * Mathf.Abs(scale.x), Height * Mathf.Abs(scale.y));
+		Vector3 center = transform.position;
+		if (_face != null)
+		{
+			Vector3 worldPos = _face.transform.position;
+			if (_visualRoot != null && _visualRoot.parent != null)
+			{
+				Vector3 visualDelta = _visualRoot.localPosition - _visualHome;
+				worldPos -= _visualRoot.parent.TransformVector(visualDelta);
+			}
+			center = new Vector3(worldPos.x, worldPos.y, center.z);
+		}
+		Vector2 c = new Vector2(center.x, center.y);
+		faceRect = new Rect(c - faceSize * 0.5f, faceSize);
+		idealWorldRect = ButtonHitArea.ComputeDesiredWorldRect(c, faceSize, ButtonHitArea.HitPadWorld);
 	}
 
 	public void SetLayerRecursively(int layer)

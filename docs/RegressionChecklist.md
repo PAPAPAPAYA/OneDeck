@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 247 |
-| Status `active` | 234 |
+| Entries total | 248 |
+| Status `active` | 235 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 161 |
-| Active Play `pass` | 73 |
+| Active Play `pass` | 74 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 0 |
 | Open (pending/fail) VerifyMode `manual` | 161 |
 | Active entries linked to a plan (`> Plan:`) | 58 |
-| Active entries unlinked (`Plan: none`) | 176 |
+| Active entries unlinked (`Plan: none`) | 177 |
 
 ## Open Play Items (pending or fail)
 
@@ -423,10 +423,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20260517-row3](regression/RC-20260517-row3.md) | 3 | Existing cards snap instantly when new card added + Bury/Stage | none | `unknown` | `pass` | `manual` | `T1` | 2026-05-17 | 2026-05-17 |
 | [RC-20260515-row2](regression/RC-20260515-row2.md) | 2 | Bury-then-Stage reactive chain causes wrong animation target index | none | `unknown` | `pass` | `manual` | `T1` | 2026-05-15 | 2026-05-15 |
 
-### ui (22)
+### ui (23)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20270101-button-align-geometry-e-hit-p012](regression/RC-20270101-button-align-geometry-e-hit-p012.md) | none | Button label Geometry E alignment, static P=0.12 non-overlapping hit areas, and unified 0.20-world pill corner circles | none | `pass` | `pass` | `manual` | `T1` | 2027-01-01 | 2027-01-01 |
 | [RC-20261229-result-advance-in-hero](regression/RC-20261229-result-advance-in-hero.md) | none | Result advance button sits inside hero band bottom-left | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-29 |
 | [RC-20261216-row191](regression/RC-20261216-row191.md) | 191 | Visual fix (2026-12-16, OLM probe run pass=70 fail=3): the settle mode left the shop shelf panel, its header and the reroll button visible next to the pack panel - E2a shelf sup... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-16 |
 | [RC-20261216-row192](regression/RC-20261216-row192.md) | 192 | Visual fix (2026-12-16, user report): the money chip count-up never showed on shop entry — EnterShop pays payday and refreshes the chrome at the Result->Shop travel START (fix 4... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-16 |

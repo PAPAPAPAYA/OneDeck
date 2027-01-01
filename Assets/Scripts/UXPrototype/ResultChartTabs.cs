@@ -24,6 +24,10 @@ public class ResultPillButton
 	public Image shadow;
 	public Image face;
 	public TMP_Text label;
+	public RectTransform hitRect;
+
+	private static readonly List<ResultPillButton> LivePills = new List<ResultPillButton>();
+	private static readonly Dictionary<Transform, int> _lastRefreshFrameByParent = new Dictionary<Transform, int>();
 
 	private static Sprite _cornerSprite;
 
@@ -79,6 +83,10 @@ public class ResultPillButton
 		result.shadow.color = shadowColor;
 		result.shadow.raycastTarget = true;
 
+		Canvas canvas = result.root.GetComponentInParent<Canvas>();
+		float canvasScale = canvas != null && canvas.scaleFactor > 0.01f ? canvas.scaleFactor : 1f;
+		ApplyPillCornerLock(result.shadow, canvasScale, Screen.height);
+
 		var faceGo = new GameObject("Face", typeof(RectTransform), typeof(Image));
 		faceGo.transform.SetParent(result.root.transform, false);
 		var faceRect = (RectTransform)faceGo.transform;
@@ -89,6 +97,7 @@ public class ResultPillButton
 		result.face.type = CornerSprite != null ? Image.Type.Sliced : Image.Type.Simple;
 		result.face.color = faceColor;
 		result.face.raycastTarget = false;
+		ApplyPillCornerLock(result.face, canvasScale, Screen.height);
 
 		var labelGo = new GameObject("Label", typeof(RectTransform));
 		labelGo.transform.SetParent(faceGo.transform, false);
@@ -101,8 +110,23 @@ public class ResultPillButton
 		result.label.font = font != null ? font : TMP_Settings.defaultFontAsset;
 		result.label.text = text;
 		result.label.fontSize = 22;
-		result.label.alignment = TextAlignmentOptions.Center;
+		result.label.alignment = TextAlignmentOptions.Midline;
 		result.label.raycastTarget = false;
+
+		// Transparent raycast pad expands the click target beyond the Face without moving
+		// root/shadow or changing ApplyLift's Face offset contract.
+		var hitGo = new GameObject("Hit", typeof(RectTransform));
+		hitGo.transform.SetParent(result.root.transform, false);
+		result.hitRect = (RectTransform)hitGo.transform;
+		result.hitRect.anchorMin = new Vector2(0.5f, 0.5f);
+		result.hitRect.anchorMax = new Vector2(0.5f, 0.5f);
+		result.hitRect.pivot = new Vector2(0.5f, 0.5f);
+		result.hitRect.anchoredPosition = Vector2.zero;
+		var hitImage = hitGo.AddComponent<Image>();
+		hitImage.color = new Color(0f, 0f, 0f, 0f);
+		hitImage.raycastTarget = true;
+		result.hitRect.sizeDelta = size + new Vector2(ButtonHitArea.HitPadWorld * 20f, ButtonHitArea.HitPadWorld * 20f);
+		result.hitRect.SetAsLastSibling();
 
 		result.button = result.root.AddComponent<Button>();
 		result.button.targetGraphic = result.face;
@@ -118,7 +142,120 @@ public class ResultPillButton
 		hover.onRelease = inside => pill.HandlePointerRelease(inside);
 
 		result.SetPressed(false);
+		LivePills.Add(result);
+		RefreshSiblings(parent, true);
 		return result;
+	}
+
+	public void RefreshHitArea()
+	{
+		if (root != null) RefreshSiblings(root.transform.parent, true);
+	}
+
+	/// <summary>
+	/// Pure non-overlap solver for uGUI pill hit rects: each ideal rect is face + 2*padRef,
+	/// each lower bound is the face rest rect itself.
+	/// </summary>
+	public static List<Rect> ComputeNonOverlappingHitRects(IList<Rect> faceRestRects, float padRef)
+	{
+		var desired = new List<Rect>(faceRestRects.Count);
+		for (int i = 0; i < faceRestRects.Count; i++)
+		{
+			desired.Add(ButtonHitArea.ComputeDesiredRect(faceRestRects[i].center, faceRestRects[i].size, padRef));
+		}
+		return ButtonHitArea.ResolveNonOverlap(desired, faceRestRects, null);
+	}
+
+	public static float ComputePadRef(Transform context)
+	{
+		Canvas canvas = context != null ? context.GetComponentInParent<Canvas>() : null;
+		float canvasScale = canvas != null && canvas.scaleFactor > 0.01f ? canvas.scaleFactor : 1f;
+		return ButtonHitArea.ComputePillPadRef(canvasScale, Screen.height);
+	}
+
+	/// <summary>
+	/// Reference-pixel radius of the unified 0.20 world-unit pill corner circle for a canvas
+	/// scale and screen height, so every pill Face/Shadow renders the same on-screen corner
+	/// circle as the world buttons at any resolution or window scale.
+	/// </summary>
+	public static float ComputeCornerRadiusRef(float canvasScaleFactor, float screenHeight)
+	{
+		float safeScale = canvasScaleFactor > 0.01f ? canvasScaleFactor : 1f;
+		float screenPxPerWorldUnit = Mathf.Max(1f, screenHeight) / (2f * ButtonHitArea.ReferenceCameraHalfHeight);
+		float targetScreenPx = ButtonHitArea.CornerRadiusWorld * screenPxPerWorldUnit;
+		return targetScreenPx / safeScale;
+	}
+
+	// VISUAL-FIX(2027-01-01): code-built pause/result/registration pills rendered oversized
+	//   corner arcs, and thin pills (pause mute 40 ref) got one axis squashed into a
+	//   half-round/ellipse by GetAdjustedBorders.
+	//   Cause:    CornerSprite was applied without a pixelsPerUnitMultiplier, leaving the
+	//             sliced corner at 25 ref regardless of canvas scale or the 0.20 world-unit
+	//             target shared with the world buttons.
+	//   Affects:  ResultPillButton.Create / RefreshSiblings Face + Shadow corner lock.
+	//   Regress:  RC-20270101-button-align-geometry-e-hit-p012 — every pill Face/Shadow corner
+	//             stays one 0.20 world-unit circle on screen (~17.82px at 1080p); pause panel
+	//             background plates keep their 25-ref corners.
+	//   Related:  PauseMenu.StyleRounded slider/handle corner lock; world PhysButton circles.
+	private static void ApplyPillCornerLock(Image img, float canvasScale, float screenHeight)
+	{
+		if (img == null || img.sprite == null || img.pixelsPerUnit <= 0f) return;
+		float cornerRadiusRef = ComputeCornerRadiusRef(canvasScale, screenHeight);
+		img.pixelsPerUnitMultiplier = img.sprite.border.x / (cornerRadiusRef * img.pixelsPerUnit);
+	}
+
+	public static void RefreshSiblings(Transform parent, bool force = false)
+	{
+		if (parent == null) return;
+		int frame = Time.frameCount;
+		if (!force && _lastRefreshFrameByParent.TryGetValue(parent, out int last) && last == frame) return;
+		_lastRefreshFrameByParent[parent] = frame;
+
+		for (int i = LivePills.Count - 1; i >= 0; i--)
+		{
+			if (LivePills[i] == null || LivePills[i].root == null) LivePills.RemoveAt(i);
+		}
+		var group = new List<ResultPillButton>();
+		for (int i = 0; i < LivePills.Count; i++)
+		{
+			ResultPillButton p = LivePills[i];
+			if (p.root.transform.parent == parent) group.Add(p);
+		}
+		if (group.Count == 0) return;
+		group.Sort((a, b) => a.root.GetInstanceID().CompareTo(b.root.GetInstanceID()));
+
+		RectTransform parentRect = parent as RectTransform;
+		float padRef = ComputePadRef(parent);
+		Canvas refreshCanvas = parent.GetComponentInParent<Canvas>();
+		float refreshCanvasScale = refreshCanvas != null && refreshCanvas.scaleFactor > 0.01f ? refreshCanvas.scaleFactor : 1f;
+		var faceRects = new List<Rect>(group.Count);
+		var centersInParent = new List<Vector2>(group.Count);
+		for (int i = 0; i < group.Count; i++)
+		{
+			RectTransform rr = (RectTransform)group[i].root.transform;
+			Vector3 centerLocal = rr.TransformPoint(rr.rect.center);
+			Vector2 inParent = parentRect != null
+				? (Vector2)parentRect.InverseTransformPoint(centerLocal)
+				: new Vector2(rr.localPosition.x, rr.localPosition.y);
+			Vector2 size = new Vector2(Mathf.Abs(rr.rect.width * rr.localScale.x), Mathf.Abs(rr.rect.height * rr.localScale.y));
+			faceRects.Add(new Rect(inParent - size * 0.5f, size));
+			centersInParent.Add(inParent);
+		}
+		List<Rect> resolved = ComputeNonOverlappingHitRects(faceRects, padRef);
+		for (int i = 0; i < group.Count; i++)
+		{
+			ResultPillButton p = group[i];
+			if (p.hitRect == null) continue;
+			p.hitRect.sizeDelta = resolved[i].size;
+			if (parentRect != null)
+			{
+				Vector3 worldCenter = parentRect.TransformPoint(resolved[i].center.x, resolved[i].center.y, 0f);
+				Vector3 rootLocal = ((RectTransform)p.root.transform).InverseTransformPoint(worldCenter);
+				p.hitRect.localPosition = new Vector3(rootLocal.x, rootLocal.y, 0f);
+			}
+			ApplyPillCornerLock(p.shadow, refreshCanvasScale, Screen.height);
+			ApplyPillCornerLock(p.face, refreshCanvasScale, Screen.height);
+		}
 	}
 
 	private bool _pressed;
@@ -343,6 +480,11 @@ public class ResultPillHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 		_pointerInside = false;
 		if (wasDown) onRelease?.Invoke(false);
 		onHover?.Invoke(false);
+	}
+
+	private void LateUpdate()
+	{
+		ResultPillButton.RefreshSiblings(transform.parent);
 	}
 }
 
