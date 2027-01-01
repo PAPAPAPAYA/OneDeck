@@ -25,6 +25,7 @@ Shader "Custom/VhsFullscreen"
 		_PllDecay ("PLL Sync Decay", Range(0.35, 0.92)) = 0.62
 		_HeadSwitchDrift ("Head Switch Position Drift", Range(0, 1)) = 0.45
 	}
+	CustomEditor "VhsMaterialInspector"
 	SubShader
 	{
 		Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" }
