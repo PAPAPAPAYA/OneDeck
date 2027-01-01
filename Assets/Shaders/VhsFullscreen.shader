@@ -159,12 +159,14 @@ Shader "Custom/VhsFullscreen"
 
 				// Dropout streaks: soft-ended horizontal streaks sharing line offset dx.
 				float lineIdx = floor(uv.y * _ScanlineCount);
-				float h0 = Hash21(float2(lineIdx, fmod(fieldT + 101.0, 4096.0)));
-				float h1 = Hash21(float2(lineIdx, fmod(fieldT + 202.0, 4096.0)));
-				float h2 = Hash21(float2(lineIdx, fmod(fieldT + 303.0, 4096.0)));
+				// Break Hash21 period-50 lockstep (123.34 = 6167/50) across scanline rows.
+				float rowSeed = lineIdx * 1.618034;
+				float h0 = Hash21(float2(rowSeed, fmod(fieldT + 101.0, 4096.0)));
+				float h1 = Hash21(float2(rowSeed, fmod(fieldT + 202.0, 4096.0)));
+				float h2 = Hash21(float2(rowSeed, fmod(fieldT + 303.0, 4096.0)));
 				float prob = _DropoutAmount * (0.015 + loss * 0.55);
 				float active = step(h0, prob);
-				float x0 = Hash21(float2(lineIdx, fmod(fieldT + 404.0, 4096.0))) * 0.95;
+				float x0 = Hash21(float2(rowSeed, fmod(fieldT + 404.0, 4096.0))) * 0.95;
 				float len = max(lerp(0.03, 0.22, h1) * (0.5 + loss), 0.016);
 				float streak = smoothstep(x0, x0 + 0.004, sigX) * (1.0 - smoothstep(x0 + len - 0.008, x0 + len, sigX)) * active;
 				rgb += streak * (0.12 + 0.18 * h2) * _Intensity;
