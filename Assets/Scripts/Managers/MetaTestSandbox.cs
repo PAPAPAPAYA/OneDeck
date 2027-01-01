@@ -234,12 +234,16 @@ namespace DefaultNamespace.Managers
 			if (!_active) return;
 			if (owner != null && _owner != null && !ReferenceEquals(owner, _owner)) return;
 
+			// Close the journal while the active override still points at an existing sandbox:
+			// the non-LIFO restores below could otherwise leave the quit snapshot aimed at a
+			// deleted directory (or, once overrides are null, at the real persistentDataPath).
+			CloseOpenRunJournalForSandboxTeardown();
 			string sandboxDir = _sandboxDir;
 			ServerConfig.Active = _originalServerConfig;
-			MetaProgressStore.OverrideFilePathForTests = _previousMetaOverride;
-			RunRecorder.OverrideDirectoryForTests = _previousRunOverride;
-			OpponentDeckCache.OverrideDirectoryForTests = _previousOpponentOverride;
-			UploadOutbox.OverrideFilePathForTests = _previousOutboxOverride;
+			MetaProgressStore.OverrideFilePathForTests = SanitizePreviousFile(_previousMetaOverride);
+			RunRecorder.OverrideDirectoryForTests = SanitizePreviousDir(_previousRunOverride);
+			OpponentDeckCache.OverrideDirectoryForTests = SanitizePreviousDir(_previousOpponentOverride);
+			UploadOutbox.OverrideFilePathForTests = SanitizePreviousFile(_previousOutboxOverride);
 			// No PendingSettlement setter call here: restoring OverrideFilePathForTests already
 			// cleared the cached pending session and forced a reload, whereas the setter would
 			// Save() and write pendingSettlement: null into the restored (possibly real) file.
@@ -265,6 +269,40 @@ namespace DefaultNamespace.Managers
 				Debug.LogWarning("[MetaTestSandbox] temp cleanup failed: " + e.Message);
 			}
 			Debug.Log("[MetaTestSandbox] restored");
+		}
+
+		/// <summary>
+		/// Editor Play teardown restores run from PlayModeStateChange hooks whose order is not
+		/// LIFO: a later restore can hand the overrides back a sandbox dir an earlier restore
+		/// just deleted, and the Application.quitting journal close would then write into a
+		/// missing directory or, unguarded, the real persistentDataPath/outbox. Closing the
+		/// still-open journal here writes the abandoned snapshot into the sandbox that is about
+		/// to be removed; every later close (other restores, Application.quitting) is an
+		/// idempotent no-op. No-op outside Play so EditMode tests and manual window restores
+		/// never touch a journal.
+		/// </summary>
+		public static void CloseOpenRunJournalForSandboxTeardown()
+		{
+			if (!Application.isPlaying) return;
+			try
+			{
+				PhaseManager phase = UnityEngine.Object.FindFirstObjectByType<PhaseManager>();
+				if (phase != null) phase.CloseOpenRunJournalForQuit();
+			}
+			catch (Exception e)
+			{
+				Debug.LogWarning("[MetaTestSandbox] quit journal close failed: " + e.Message);
+			}
+		}
+
+		private static string SanitizePreviousDir(string path)
+		{
+			return !string.IsNullOrEmpty(path) && Directory.Exists(path) ? path : null;
+		}
+
+		private static string SanitizePreviousFile(string path)
+		{
+			return !string.IsNullOrEmpty(path) && Directory.Exists(Path.GetDirectoryName(path)) ? path : null;
 		}
 
 #if UNITY_EDITOR

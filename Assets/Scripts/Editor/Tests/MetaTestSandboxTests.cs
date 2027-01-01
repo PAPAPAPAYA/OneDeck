@@ -323,4 +323,45 @@ public class MetaTestSandboxTests
 		Assert.AreEqual("end-1-0", MetaProgressStore.PendingSettlement.OpenId);
 		Assert.Contains(MetaFixedUnlockCatalog.DirectedPackId, MetaProgressStore.PendingSettlement.ActiveSnapshotIds);
 	}
+
+	[Test]
+	public void Restore_DropsOverridesWhosePreviousDirectoryWasDeleted()
+	{
+		MetaProgressStore.OverrideFilePathForTests = Path.Combine(_tempDir, "meta_progress.json");
+		UploadOutbox.OverrideFilePathForTests = Path.Combine(_tempDir, "outbox.json");
+		RunRecorder.OverrideDirectoryForTests = _tempDir;
+		OpponentDeckCache.OverrideDirectoryForTests = _tempDir;
+
+		Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, Pool(), _cfg));
+		// Mirror the nested teardown order: an earlier restore already deleted the directory
+		// the captured previous overrides point at.
+		Directory.Delete(_tempDir, true);
+
+		MetaTestSandbox.Restore();
+
+		Assert.IsFalse(MetaTestSandbox.Active);
+		Assert.IsNull(MetaProgressStore.OverrideFilePathForTests, "a deleted previous dir falls back to null, not the dangling path");
+		Assert.IsNull(RunRecorder.OverrideDirectoryForTests, "a deleted previous dir falls back to null, not the dangling path");
+		Assert.IsNull(OpponentDeckCache.OverrideDirectoryForTests, "a deleted previous dir falls back to null, not the dangling path");
+		Assert.IsNull(UploadOutbox.OverrideFilePathForTests, "a deleted previous dir falls back to null, not the dangling path");
+	}
+
+	[Test]
+	public void Restore_KeepsPreviousOverridesWhenTheirDirectoriesStillExist()
+	{
+		string metaPath = Path.Combine(_tempDir, "meta_progress.json");
+		string outboxPath = Path.Combine(_tempDir, "outbox.json");
+		MetaProgressStore.OverrideFilePathForTests = metaPath;
+		UploadOutbox.OverrideFilePathForTests = outboxPath;
+		RunRecorder.OverrideDirectoryForTests = _tempDir;
+		OpponentDeckCache.OverrideDirectoryForTests = _tempDir;
+
+		Assert.IsTrue(MetaTestSandbox.TryApply(MetaTestProfile.Fresh, false, Pool(), _cfg));
+		MetaTestSandbox.Restore();
+
+		Assert.AreEqual(metaPath, MetaProgressStore.OverrideFilePathForTests, "an existing previous dir is restored verbatim");
+		Assert.AreEqual(_tempDir, RunRecorder.OverrideDirectoryForTests, "an existing previous dir is restored verbatim");
+		Assert.AreEqual(_tempDir, OpponentDeckCache.OverrideDirectoryForTests, "an existing previous dir is restored verbatim");
+		Assert.AreEqual(outboxPath, UploadOutbox.OverrideFilePathForTests, "an existing previous dir is restored verbatim");
+	}
 }

@@ -950,6 +950,7 @@ namespace OneDeckPlayTools
 		public static void RestoreSandbox()
 		{
 			if (!_sandboxActive) return;
+			MetaTestSandbox.CloseOpenRunJournalForSandboxTeardown();
 			// Exit an active settle while the mirror still points at the sandbox temp file: Exit()
 			// clears PendingSettlement through the saving setter, which must never reach the real
 			// save. Play exit usually disposes the scene objects, so only an explicit restore hits this.
@@ -959,10 +960,10 @@ namespace OneDeckPlayTools
 				catch (Exception e) { Debug.LogWarning("[OUTERLOOP SANDBOX] settle exit during restore failed: " + e.Message); }
 			}
 			ServerConfig.Active = _originalServerConfig;
-			RestoreMetaProgressStoreAfterSandbox(_previousMetaOverride);
-			RunRecorder.OverrideDirectoryForTests = _previousRunOverride;
-			OpponentDeckCache.OverrideDirectoryForTests = _previousOpponentOverride;
-			UploadOutbox.OverrideFilePathForTests = _previousOutboxOverride;
+			RestoreMetaProgressStoreAfterSandbox(SanitizePreviousFile(_previousMetaOverride));
+			RunRecorder.OverrideDirectoryForTests = SanitizePreviousDir(_previousRunOverride);
+			OpponentDeckCache.OverrideDirectoryForTests = SanitizePreviousDir(_previousOpponentOverride);
+			UploadOutbox.OverrideFilePathForTests = SanitizePreviousFile(_previousOutboxOverride);
 			if (_sandboxServerConfig != null) UnityEngine.Object.DestroyImmediate(_sandboxServerConfig);
 			RestoreSceneInt(ref _savedConcludedRuns, _savedConcludedRunsValue);
 			RestoreSceneInt(ref _savedSessionNum, _savedSessionNumValue);
@@ -987,13 +988,26 @@ namespace OneDeckPlayTools
 		/// then swaps the override back to the real path and reloads from disk. The reload is
 		/// essential: leaving the sandbox MetaProgress in memory would let the next real Save()
 		/// overwrite the player's mirror with fixture progress. Static and scene-free so EditMode
-		/// tests exercise the exact production restore path.
+		/// tests exercise the exact production restore path. Null (a previous sandbox whose
+		/// directory is already gone) restores the real mirror instead of a dangling path.
 		/// </summary>
 		public static void RestoreMetaProgressStoreAfterSandbox(string previousPathOverride)
 		{
 			MetaProgressStore.ResetForTests();
 			MetaProgressStore.OverrideFilePathForTests = previousPathOverride;
 			MetaProgressStore.Load();
+		}
+
+		// A nested restore may already have deleted the directory these captured paths point at;
+		// restoring them verbatim would leave a dangling override that fails on the next write.
+		private static string SanitizePreviousDir(string path)
+		{
+			return !string.IsNullOrEmpty(path) && Directory.Exists(path) ? path : null;
+		}
+
+		private static string SanitizePreviousFile(string path)
+		{
+			return !string.IsNullOrEmpty(path) && Directory.Exists(Path.GetDirectoryName(path)) ? path : null;
 		}
 
 		internal static void CaptureSceneInts(PhaseManager phase, ShopManager shop)
