@@ -6,11 +6,12 @@
 > Category: ui
 > EditMode: pass
 > Tests: ButtonDisabledVisualTests; ShopSettleModeTests; PauseMenuTests; PhysButtonPaletteRestoreTests; ButtonUnificationGuardTests; ButtonMotionAndScrollbarTests
-> Play: pending
+> Play: pass
 > PlayTier: T1
 > VerifyMode: manual
 > Fixed: 2027-01-02
 > Legacy: none
+> LastVerified: 2027-01-02
 
 ## Scenario
 
@@ -54,3 +55,4 @@ the Verify steps above.
 ## Play Evidence
 
 <!-- regression-baseline: play=pending last= -->
+- 2027-01-02 | session=user-play-20270102 | kind=manual | tier=T1 | result=pass | User Play eye-check passed 2027-01-02: unaffordable price button shows dim face + soft label with denial anim, purchase restores label; pause exit confirm pills soften while disabled and recover; result advance button soft during arm delay/pause block, restored after arm; G5 settle reroll disable/enable label matches the shop reroll
