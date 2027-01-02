@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 256 |
-| Status `active` | 243 |
+| Entries total | 257 |
+| Status `active` | 244 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 161 |
-| Active Play `pass` | 82 |
+| Active Play `pass` | 83 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 1 |
 | Open (pending/fail) VerifyMode `manual` | 160 |
 | Active entries linked to a plan (`> Plan:`) | 61 |
-| Active entries unlinked (`Plan: none`) | 182 |
+| Active entries unlinked (`Plan: none`) | 183 |
 
 ## Open Play Items (pending or fail)
 
@@ -217,10 +217,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (206)
+### visual (207)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20270102-pause-menu-vhs-fullscreen](regression/RC-20270102-pause-menu-vhs-fullscreen.md) | none | Pause menu is covered by the VhsFullscreen fullscreen pass via ScreenSpaceCamera canvas | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270102-phase-marker-scene-save-hygiene](regression/RC-20270102-phase-marker-scene-save-hygiene.md) | none | Phase transition marker offsets never bake into GameScene or linger on teardown | [plan-phase-transition-world-camera-2026-09-21.md](../plans/plan-phase-transition-world-camera-2026-09-21.md) | `pass` | `pending` | `manual` | `T1` | - | 2027-01-02 |
 | [RC-20270102-result-hero-no-panel-shadow](regression/RC-20270102-result-hero-no-panel-shadow.md) | none | Result hero band panel drops its hard shadow; Face fills the band and pill shadows stay | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270102-shop-slot-frame-hover-visibility](regression/RC-20270102-shop-slot-frame-hover-visibility.md) | none | Occupied shop slot frames hide the recessed-well chrome so hover lifts do not reveal a pinned dark slot | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `pass` | `pass` | `auto` | `T1` | 2027-01-02 | 2027-01-02 |

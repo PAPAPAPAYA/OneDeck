@@ -76,8 +76,11 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		Assert.IsFalse(_menu.OverlayRect.gameObject.activeSelf);
 
 		Canvas canvas = _menu.GetComponent<Canvas>();
-		Assert.AreEqual(RenderMode.ScreenSpaceOverlay, canvas.renderMode);
+		Assert.AreEqual(RenderMode.ScreenSpaceCamera, canvas.renderMode);
 		Assert.AreEqual(PauseMenu.CanvasSortingOrder, canvas.sortingOrder);
+		Assert.AreEqual(100f, canvas.planeDistance);
+		// EditMode isolated scenes may have no main camera; only assert the binding when one exists.
+		if (Camera.main != null) Assert.AreSame(Camera.main, canvas.worldCamera);
 		CanvasScaler scaler = _menu.GetComponent<CanvasScaler>();
 		Assert.AreEqual(new Vector2(1080f, 1920f), scaler.referenceResolution);
 		Assert.AreEqual(0f, scaler.matchWidthOrHeight, 0.0001f);

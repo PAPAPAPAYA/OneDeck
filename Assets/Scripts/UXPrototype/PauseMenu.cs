@@ -40,6 +40,7 @@ public partial class PauseMenu : MonoBehaviour
 	public static event Action QuitRequested;
 
 	private GameObject _overlay;
+	private Canvas _canvas;
 	private CanvasGroup _mainPanelGroup;
 	private GameObject _confirmOverlay;
 	private CompendiumPage _compendiumPage;
@@ -173,6 +174,11 @@ public partial class PauseMenu : MonoBehaviour
 	private void Update()
 	{
 		if (_exiting) return;
+		if (_canvas != null && _canvas.worldCamera == null)
+		{
+			Camera mainCamera = Camera.main;
+			if (mainCamera != null) _canvas.worldCamera = mainCamera;
+		}
 		// Availability tracks the live phase state every frame: the menu can sit open across a
 		// natural run finish (pause stops combat progression, but the settle visit can still
 		// arm), and the plan requires the button to follow CanAbandon, not a stale snapshot.
@@ -468,10 +474,20 @@ public partial class PauseMenu : MonoBehaviour
 
 	private void EnsureCanvas()
 	{
-		Canvas canvas = GetComponent<Canvas>();
-		if (canvas == null) canvas = gameObject.AddComponent<Canvas>();
-		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-		canvas.sortingOrder = CanvasSortingOrder;
+		// VISUAL-FIX(2027-01-02): pause menu sat outside the VhsFullscreen pass because its root canvas was Overlay
+		//   Cause:    URP VhsFullscreen is injected at AfterRenderingPostProcessing (600) and writes the intermediate
+		//             camera color; ScreenSpaceOverlay UI is composited directly to backBufferColor after FinalBlit, so the
+		//             fullscreen pass never covered the dim, main panel, exit confirmation or abandon confirmation.
+		//   Affects:  PauseMenu root canvas (Dim, MainPanel, ConfirmOverlay, AbandonConfirmOverlay) — now ScreenSpaceCamera
+		//             bound to Camera.main at planeDistance 100, drawn into the camera color so VHS covers the pause menu.
+		//   Regress:  With VHS enabled, open pause (Escape): dim/panels show scanlines, chromatic split and grain that animate
+		//             while paused; resume/exit/abandon confirm/compendium/volume/speed still respond; closing pause restores input.
+		_canvas = GetComponent<Canvas>();
+		if (_canvas == null) _canvas = gameObject.AddComponent<Canvas>();
+		_canvas.renderMode = RenderMode.ScreenSpaceCamera;
+		_canvas.worldCamera = Camera.main;
+		_canvas.planeDistance = 100f;
+		_canvas.sortingOrder = CanvasSortingOrder;
 
 		CanvasScaler scaler = GetComponent<CanvasScaler>();
 		if (scaler == null) scaler = gameObject.AddComponent<CanvasScaler>();
