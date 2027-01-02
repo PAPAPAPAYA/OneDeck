@@ -2016,6 +2016,16 @@ public partial class ShopSettleMode : MonoBehaviour
 			phys.SetTargetPosition(target, Ease.InCubic, 0.3f);
 			phys.SetTargetScale(Vector3.zero, Ease.InCubic, 0.3f);
 		}
+		// VISUAL-FIX(2027-01-01): settle meta tiles (fixed unlocks + upgrade packs) shrank in
+		//   place while normal cards flew onto the ❚❚ button.
+		//   Cause:    FlySpreadAway only tweened tile root scale; SpawnMetaTile roots carry no
+		//             CardPhysObjScript, so the card flight path (phys.SetTargetPosition) never
+		//             covered them and the position tween was simply missing.
+		//   Affects:  ShopSettleMode.FlySpreadAway (_tiles loop: SettleUnlock_* / SettleTile_*)
+		//   Regress:  Play: settle page → flip every spread card → press 下一卡包 / 开始新局 →
+		//             every meta tile flies onto the ❚❚ button and shrinks to zero there, matching
+		//             the normal-card flight (gifts are ordinary cards and already flew).
+		//   Related:  RC-20270101-settle-meta-tile-fly-away; ShopSettleFlipCard
 		foreach (var tile in _tiles)
 		{
 			if (tile == null) continue;
@@ -2023,6 +2033,7 @@ public partial class ShopSettleMode : MonoBehaviour
 			// shadow ride the flight instead of staying pinned to the take-off spot.
 			var hover = tile.GetComponent<ShopSettleTileHover>();
 			if (hover != null) hover.ResetImmediate();
+			tile.transform.DOMove(target, 0.3f).SetEase(Ease.InCubic);
 			tile.transform.DOScale(Vector3.zero, 0.3f).SetEase(Ease.InCubic);
 		}
 		ClearSpreadDelayed();
