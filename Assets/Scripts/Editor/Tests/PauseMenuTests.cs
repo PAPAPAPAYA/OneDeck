@@ -231,7 +231,9 @@ public class PauseMenuTests : PhaseFlowTestFixture
 				"speed pill face and shadow share one corner lock");
 			Assert.AreEqual(_menu.CompendiumButton.face.pixelsPerUnitMultiplier, speedPill.face.pixelsPerUnitMultiplier, 0.0001f,
 				"pause speed pills and the compendium pill share one corner circle");
-			Bounds pillBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel, speedPillRect);
+			// Visual bounds measure only the pill root's own corners: the Hit child rect is an
+			// invisible raycast pad, not drawn pixels, and would inflate the row into the label.
+			Bounds pillBounds = CalculateOwnBounds(panel, speedPillRect);
 			speedRowBounds = haveSpeedBounds ? Encapsulate(speedRowBounds, pillBounds) : pillBounds;
 			haveSpeedBounds = true;
 		}
@@ -430,6 +432,18 @@ public class PauseMenuTests : PhaseFlowTestFixture
 	{
 		first.Encapsulate(second);
 		return first;
+	}
+
+	private static Bounds CalculateOwnBounds(RectTransform relativeTo, RectTransform rect)
+	{
+		Vector3[] corners = new Vector3[4];
+		rect.GetWorldCorners(corners);
+		Bounds bounds = new Bounds(relativeTo.InverseTransformPoint(corners[0]), Vector3.zero);
+		for (int i = 1; i < 4; i++)
+		{
+			bounds.Encapsulate(relativeTo.InverseTransformPoint(corners[i]));
+		}
+		return bounds;
 	}
 
 	private static void AssertSpeedPillSelected(PauseMenu menu, int selectedIndex)
