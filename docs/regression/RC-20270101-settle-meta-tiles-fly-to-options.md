@@ -6,11 +6,12 @@
 > Category: visual
 > EditMode: pass
 > Tests: SettleTileFlyAwayTests.FlySpreadAway_TilesTweenToFlyTargetAndZeroScale_In03s, SettleTileFlyAwayTests.FlySpreadAway_NoTiles_DoesNotThrow
-> Play: pending
+> Play: pass
 > PlayTier: T1
 > VerifyMode: manual
 > Fixed: 2027-01-01
 > Legacy: none
+> LastVerified: 2027-01-02
 
 ## Scenario
 
@@ -35,3 +36,4 @@
 ## Play Evidence
 
 <!-- regression-baseline: play=pending last= -->
+- 2027-01-02 | session=user-play-20270102 | kind=manual | tier=T1 | result=pass | User Play eye-check passed 2027-01-02: settle out-of-run cards (SettleUnlock fixed unlocks, SettleTile upgrade packs, self-pick gift) fly to the pause/options button together with normal cards on confirm, no in-place shrink residue

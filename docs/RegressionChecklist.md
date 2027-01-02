@@ -12,12 +12,12 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 | Status `active` | 241 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 164 |
-| Active Play `pass` | 77 |
+| Active Play `pending` | 162 |
+| Active Play `pass` | 79 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 1 |
-| Open (pending/fail) VerifyMode `manual` | 163 |
+| Open (pending/fail) VerifyMode `manual` | 161 |
 | Active entries linked to a plan (`> Plan:`) | 60 |
 | Active entries unlinked (`Plan: none`) | 181 |
 
@@ -60,10 +60,8 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20260702-row42](regression/RC-20260702-row42.md) | Batch status effect animation helpers share targetCards list, causing projectile/target list to be cleared when ShouldSkipRequestForSourceCard mutates an earlier request | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-07-02 | 42 |
 | [RC-20260612-row17](regression/RC-20260612-row17.md) | Status effect projectiles do not reflect stack count | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-06-12 | 17 |
 | [RC-20260610-row15](regression/RC-20260610-row15.md) | GiveSelfStatusEffect missing projectile animation | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-06-10 | 15 |
-| [RC-20270102-disabled-button-soft-label](regression/RC-20270102-disabled-button-soft-label.md) | Unified disabled-button visual: face dims and label softens to CardTextSoft, both restored on enable | none | `manual` | `T1` | 2027-01-02 | none |
 | [RC-20270101-compendium-meta-size-and-scope-tabs](regression/RC-20270101-compendium-meta-size-and-scope-tabs.md) | Compendium meta card rest scale, star-only locked wells and row-2 scope nav | none | `manual` | `T1` | 2027-01-01 | none |
 | [RC-20270101-compendium-selfpick-select-left-button](regression/RC-20270101-compendium-selfpick-select-left-button.md) | Compendium self-pick select button fixed to left of focused card | none | `manual` | `T1` | 2027-01-01 | none |
-| [RC-20270101-settle-meta-tiles-fly-to-options](regression/RC-20270101-settle-meta-tiles-fly-to-options.md) | 结算局外卡飞向暂停按钮 | none | `manual` | `T1` | 2027-01-01 | none |
 | [RC-20261231-settle-spread-fit-scale](regression/RC-20261231-settle-spread-fit-scale.md) | Settle reveal spread shrinks card scale and keeps fixed gap when the row exceeds viewport fit width | none | `manual` | `T1` | 2026-12-31 | none |
 | [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `manual` | `T1` | 2026-12-27 | none |
 | [RC-20261226-row211](regression/RC-20261226-row211.md) | Tooling/probe alignment (2026-12-26, claim-gated fixed unlocks + 5A PendingSettlement lifecycle): aligned OuterLoop settle probes, snapshot and fixtures with obtained-only fixed... | none | `manual` | `T1` | 2026-12-26 | 211 |
@@ -230,7 +228,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20270101-self-pick-face-fit](regression/RC-20270101-self-pick-face-fit.md) | none | Shop self-pick button label overflowed its white back plate | [plan-outer-loop-self-pick-playground-2026-12-31.md](../plans/plan-outer-loop-self-pick-playground-2026-12-31.md) | `pass` | `pass` | `manual` | `T1` | 2027-01-01 | 2027-01-01 |
 | [RC-20270101-settle-card-back-hover-lift](regression/RC-20270101-settle-card-back-hover-lift.md) | none | Settle reveal normal card backs hover-lift with pinned big shadow, Rule 1 preserved | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2027-01-01 |
 | [RC-20270101-settle-meta-tile-back-shadow-hover-lift](regression/RC-20270101-settle-meta-tile-back-shadow-hover-lift.md) | none | Settle reveal meta/unlock tile backs get pinned big shadow + hover lift | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2027-01-01 |
-| [RC-20270101-settle-meta-tiles-fly-to-options](regression/RC-20270101-settle-meta-tiles-fly-to-options.md) | none | 结算局外卡飞向暂停按钮 | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |
+| [RC-20270101-settle-meta-tiles-fly-to-options](regression/RC-20270101-settle-meta-tiles-fly-to-options.md) | none | 结算局外卡飞向暂停按钮 | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-01 |
 | [RC-20270101-shop-empty-slot-compendium-style](regression/RC-20270101-shop-empty-slot-compendium-style.md) | none | Shop empty slots match compendium recessed-well style | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `pass` | `pending` | `auto` | `T1` | - | 2027-01-01 |
 | [RC-20261231-settle-meta-tile-back-corner-radius](regression/RC-20261231-settle-meta-tile-back-corner-radius.md) | none | Settle reveal meta/unlock tile backs share normal card corner radius | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2026-12-31 |
 | [RC-20261231-settle-spread-fit-scale](regression/RC-20261231-settle-spread-fit-scale.md) | none | Settle reveal spread shrinks card scale and keeps fixed gap when the row exceeds viewport fit width | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-31 |
@@ -433,7 +431,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [RC-20270102-disabled-button-soft-label](regression/RC-20270102-disabled-button-soft-label.md) | none | Unified disabled-button visual: face dims and label softens to CardTextSoft, both restored on enable | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-02 |
+| [RC-20270102-disabled-button-soft-label](regression/RC-20270102-disabled-button-soft-label.md) | none | Unified disabled-button visual: face dims and label softens to CardTextSoft, both restored on enable | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270102-g5-settle-reroll-label-match-shop](regression/RC-20270102-g5-settle-reroll-label-match-shop.md) | none | G5 settle reroll label inherits RerollButton.prefab style and compact 重掷 xN copy | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270102-ui-opaque-navy-shadows-and-panels](regression/RC-20270102-ui-opaque-navy-shadows-and-panels.md) | none | UI surfaces stay opaque Navy; button/tab shadows use translucent Midnight Alpha; top-bar HUD chrome (leave-shop button, HP name plate, pause button) keeps opaque Navy hudShadow; pause panels drop their surface shadow; shop empty-slot shadow matches compendium (0.62) | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270101-button-align-geometry-e-hit-p012](regression/RC-20270101-button-align-geometry-e-hit-p012.md) | none | Button label Geometry E alignment, static P=0.12 non-overlapping hit areas, and unified 0.20-world pill corner circles | none | `pass` | `pass` | `manual` | `T1` | 2027-01-01 | 2027-01-01 |
