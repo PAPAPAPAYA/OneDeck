@@ -139,6 +139,42 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		Assert.AreEqual(GameColorPalette.SettleDimColor, dimImage.color);
 	}
 
+	[Test]
+	public void PanelSurfaces_BodyOnly_NoHardShadowChild()
+	{
+		_menu.Open();
+		Transform mainPanel = _menu.OverlayRect.Find("MainPanel");
+		Assert.IsNotNull(mainPanel);
+		Assert.IsNull(mainPanel.Find("Shadow"), "MainPanel drops its hard Shadow child (2027-01-02 iteration).");
+		Assert.IsNotNull(mainPanel.Find("Body"), "MainPanel keeps its opaque Body surface.");
+		Transform dim = _menu.OverlayRect.Find("Dim");
+		Assert.IsNotNull(dim, "The main dim stays in place behind MainPanel.");
+		Assert.AreEqual(GameColorPalette.SettleDimColor, dim.GetComponent<Image>().color,
+			"The main dim keeps the Navy Alpha settle dim.");
+
+		_menu.OpenExitConfirmation();
+		Transform confirmPanel = _menu.ConfirmOverlay.transform.Find("ConfirmPanel");
+		Assert.IsNotNull(confirmPanel);
+		Assert.IsNull(confirmPanel.Find("Shadow"), "ConfirmPanel drops its hard Shadow child (2027-01-02 iteration).");
+		Assert.IsNotNull(confirmPanel.Find("Body"), "ConfirmPanel keeps its opaque Body surface.");
+		Transform confirmDim = _menu.ConfirmOverlay.transform.Find("ConfirmDim");
+		Assert.IsNotNull(confirmDim, "The exit confirmation keeps its dim layer.");
+		Assert.AreEqual(GameColorPalette.SettleDimColor, confirmDim.GetComponent<Image>().color,
+			"ConfirmDim stays the Navy Alpha settle dim.");
+		_menu.CancelExitConfirmation();
+
+		_menu.OpenAbandonConfirmation();
+		Transform abandonPanel = _menu.AbandonConfirmOverlay.transform.Find("AbandonPanel");
+		Assert.IsNotNull(abandonPanel);
+		Assert.IsNull(abandonPanel.Find("Shadow"), "AbandonPanel drops its hard Shadow child (2027-01-02 iteration).");
+		Assert.IsNotNull(abandonPanel.Find("Body"), "AbandonPanel keeps its opaque Body surface.");
+		Transform abandonDim = _menu.AbandonConfirmOverlay.transform.Find("AbandonDim");
+		Assert.IsNotNull(abandonDim, "The abandon confirmation keeps its dim layer.");
+		Assert.AreEqual(GameColorPalette.SettleDimColor, abandonDim.GetComponent<Image>().color,
+			"AbandonDim stays the Navy Alpha settle dim.");
+		_menu.CancelAbandonConfirmation();
+	}
+
 	private static void AssertInside(RectTransform root, RectTransform child, string what)
 	{
 		Bounds bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(root, child);
