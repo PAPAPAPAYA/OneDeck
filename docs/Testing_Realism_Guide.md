@@ -106,8 +106,8 @@ Three false-green patterns were found in one feature:
 	    (Cancel) or `python -X utf8 tools/scripts/close_unity_save_modal.py --dry-run` followed by
 	    `python -X utf8 tools/scripts/close_unity_save_modal.py`. Safety bounds of that script: it
 	    only matches visible `Unity.exe` windows of Win32 dialog class `#32770` without
-	    `WS_THICKFRAME` and titled exactly `Scene(s) Have Been Modified`; it picks Cancel/`&Cancel`
-	    (or `action="cancel"` by default, never `Don't Save`/`不保存`) and sends `SendMessageW BM_CLICK`
+	    `WS_THICKFRAME` and titled `Scene(s) Have Been Modified` or `The open scene(s) have been modified externally`; it picks Cancel/`&Cancel`
+	    (or `Ignore` on the external-change dialog; `action="cancel"` by default, never `Reload` or `Don't Save`/`不保存`) and sends `SendMessageW BM_CLICK`
 	    (no mouse movement, no focus stealing, no `taskkill`), then waits up to `--timeout-sec`
 	    (default 5s) and reports `closed: false` honestly if still open. Use `--dry-run` to inspect
 	    without clicking and `--selftest` for offline checks. THEN call
@@ -117,10 +117,11 @@ Three false-green patterns were found in one feature:
 	  - External-scene-change modal (`The open scene(s) have been modified externally` with `Reload`
 	    / `Ignore` buttons, `Ignore` = `IDCANCEL`): can appear after external `git mv` / file moves
 	    followed by a forced refresh and blocks main thread the same way. Never click `Reload`
-	    (reloads from disk, discarding in-memory edits) — inspect with
-	    `python -X utf8 tools/scripts/close_unity_save_modal.py --dry-run --title "The open scene(s) have been modified externally"`
-	    and run the same command without `--dry-run`: default Cancel safely matches only the
-	    `IDCANCEL` `Ignore` button (non-destructive, touches neither disk nor memory).
+	    (reloads from disk, discarding in-memory edits) — this title is in `DEFAULT_TITLES`, so
+	    inspect with `python -X utf8 tools/scripts/close_unity_save_modal.py --dry-run`
+	    and run the same command without `--dry-run` (no extra `--title` needed): default Cancel
+	    safely matches only the `IDCANCEL` `Ignore` button on this dialog (non-destructive, touches
+	    neither disk nor memory).
 8. **Cross-check outside the EditMode suite.**
    - Semantics that also live in the Python sim (`tools/scripts/one_deck_damage_sim.py`) need
      engine-vs-sim parity; a per-side flag or self-attack rule is easy to get wrong in one side.

@@ -18,7 +18,7 @@ IDOK = 1
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 WS_THICKFRAME = 0x00040000
 
-DEFAULT_TITLES = ("Scene(s) Have Been Modified",)
+DEFAULT_TITLES = ("Scene(s) Have Been Modified", "The open scene(s) have been modified externally")
 SAVE_BUTTON_LABELS = frozenset({"save", "保存"})
 CANCEL_BUTTON_LABELS = frozenset({"cancel", "取消"})
 DESTRUCTIVE_BUTTON_LABELS = frozenset({"don't save", "dont save", "don’t save", "不保存"})
@@ -119,9 +119,10 @@ def run_selftest():
 		{"hwnd": 5, "title": "scene(s) have been modified ", "class_name": "#32770", "visible": True, "style": 0, "process_name": "Unity.exe"},
 		{"hwnd": 6, "title": "Scene(s) Have Been Modified", "class_name": "#32770", "visible": True, "style": WS_THICKFRAME, "process_name": "Unity.exe"},
 		{"hwnd": 7, "title": "Scene(s) Have Been Modified", "class_name": "UnityModalWndClass", "visible": True, "style": 0, "process_name": "Unity.exe"},
+		{"hwnd": 8, "title": "The open scene(s) have been modified externally", "class_name": "#32770", "visible": True, "style": 0, "process_name": "Unity.exe"},
 	]
 	matched = [w["hwnd"] for w in wins if is_target_dialog(w, DEFAULT_TITLES)]
-	assert matched == [1, 5], matched
+	assert matched == [1, 5, 8], matched
 	state = {"open": True, "clicked": []}
 	fake = {
 		"list_windows": lambda: wins[:1],
@@ -137,6 +138,18 @@ def run_selftest():
 	assert dry["matched"] == 1 and dry["closed"] == 0 and state["clicked"] == []
 	live = run_close(argparse.Namespace(title=[], button="cancel", dry_run=False, timeout_sec=0.1), fake)
 	assert live["closed"] == 1 and state["clicked"] == [13]
+	estate = {"open": True, "clicked": []}
+	efake = {
+		"list_windows": lambda: wins[7:8],
+		"list_children": lambda hwnd: buttons_external,
+	}
+	def eclick_fake(hwnd):
+		estate["clicked"].append(hwnd)
+		estate["open"] = False
+	efake["click_button"] = eclick_fake
+	efake["is_window"] = lambda hwnd: estate["open"]
+	elive = run_close(argparse.Namespace(title=[], button="cancel", dry_run=False, timeout_sec=0.1), efake)
+	assert elive["closed"] == 1 and estate["clicked"] == [52] and elive["dialogs"][0]["targetButton"] == "Ignore", elive
 
 	danger_fake = dict(fake)
 	danger_fake["list_children"] = lambda hwnd: [{"hwnd": 41, "ctrl_id": IDOK, "text": "Don't Save"}]

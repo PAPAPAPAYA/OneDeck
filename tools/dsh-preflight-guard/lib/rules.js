@@ -680,7 +680,7 @@ function checkUnityTestPreconditions(args, st, sessionId) {
 	if (!sessionId) return null
 	if (args && args.clear_stuck === true) return null
 	const state = st || { savedScenes: false, dirtyCs: false }
-	const modalRecovery = ' If a modal dialog is ALREADY open, Unity main thread is blocked so neither saving nor clear_stuck can run until you close the dialog: click Cancel via human or run `python -X utf8 tools/scripts/close_unity_save_modal.py` (use `--dry-run` first to inspect), then `run_tests({ clear_stuck: true })` (exempt and state-neutral) to clear orphaned job state, then save named scenes and call run_tests again.'
+	const modalRecovery = ' If a modal dialog is ALREADY open, Unity main thread is blocked so neither saving nor clear_stuck can run until you close the dialog: click Cancel via human (or Ignore on "The open scene(s) have been modified externally"; NEVER choose Reload or discard) or run `python -X utf8 tools/scripts/close_unity_save_modal.py` (default titles cover both Save-As and external-scene-change modals and click only Cancel/Ignore; use `--dry-run` first to inspect), then `run_tests({ clear_stuck: true })` (exempt and state-neutral) to clear orphaned job state, then save named scenes and call run_tests again.'
 	const saveStep = '  0) mcp__unity__execute_code saving ONLY dirty named scenes (never call EditorSceneManager.SaveOpenScenes() — it pops a Save-As modal on untitled scenes): code "for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) { var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i); if (s.isDirty && !string.IsNullOrEmpty(s.path)) UnityEditor.SceneManagement.EditorSceneManager.SaveScene(s); } return \\"saved\\";"\n'
 	const saveHint = state.savedScenes
 		? ''
