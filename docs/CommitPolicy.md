@@ -67,7 +67,7 @@ Leave these unstaged unless the user explicitly asks to commit that specific cha
 
 - `Assets/SORefs/PlayerRefs/PlayerDeckRef.asset` — user's local Play test deck (kept uncommitted by user decision 2026-11-25).
 - `Assets/Resources/ServerConfig.asset` `enabled` flips — `enabled: 0` at HEAD intentionally disables server integration; batchmode test `OnValidate` can rewrite `enabled: 0` → `1`. Never commit an accidental `enabled: 1`.
-- `Assets/Scenes/GameScene.unity` drift — saving scenes before Test Runner (`SaveOpenScenes()`) or Play verification dirties GameScene (dangling component cleanup, transform nudges, activation changes). Never bundle scene drift into a feature/fix commit; if scene cleanup is genuinely needed, ask and commit it as its own `chore(scene)` commit.
+- `Assets/Scenes/GameScene.unity` drift — saving scenes before Test Runner (`SaveOpenScenes()`) or Play verification dirties GameScene (dangling component cleanup, transform nudges, activation changes). Never bundle scene drift into a feature/fix commit; if scene cleanup is genuinely needed, ask and commit it as its own `chore(scene)` commit. Discarding existing drift is allowed only through the user-approved verified cleanup procedure in section 8.
 - Local tuning / debug toggles — e.g. `TestManager.autoSpace` flips, feel-tuning SO/prefab values belonging to the user's live Play session.
 - Untracked local artifacts and scratch — `.agent_workspace/`, `CombatLogs/`, `tools/outputs/`, `tools/outputs/_scan_reporter.txt`, `.agent_registry/`, `summaries/*.html`, temp scripts. Never `git add` an untracked file you did not create as a deliverable of this task.
 
@@ -134,10 +134,30 @@ Push directly to `main`:
 ### Forbidden destructive / cross-session commands
 
 - Never run `git reset --hard`, `git checkout -- .` or `git checkout -- <path>` on files you did not exclusively author in this task, `git restore` on others' work, `git stash` / `git stash pop` / `git stash drop`, `git clean -fd` / `git clean -fdx` (can delete other sessions' untracked new scripts and user's untracked files).
+- Sole sanctioned exception for discarding drift: the user-approved verifiable workspace-cleanup procedure in section 8 — backup first, then explicit-path `git restore --source=HEAD --worktree -- <approved path>` with machine-verified equality. `git reset --hard` / `git checkout -- .` / `git clean` / stash operations have no exception.
 - Never `git push --force`, `git push --force-with-lease`, or `--no-verify` without an explicit user ruling for that exact action.
 - To undo a commit that already landed, prefer `git revert <sha>` (a new commit; never rewrites shared history). If `git revert` conflicts on dirty shared files, stop and report rather than resolving by deleting others' hunks.
 
-## 8. Quick pre-commit checklist
+## 8. Verifiable workspace cleanup
+
+Occasionally the user explicitly approves discarding worktree drift (e.g. a dirty
+`GameScene.unity`) and deleting specific untracked files. Run this procedure end to
+end whenever that happens: every discard must be machine-verified, backed up, and
+reproducible — never based on agent memory about what "should be safe".
+
+1. **Preconditions / freeze** — no other active writers: hold a `claim_acquire` claim covering the full cleanup scope (plus the Unity `editor` labels when Unity tools are involved); Unity idle (not playing, not compiling, not running tests); scene `isDirty == false` except for the one drift the user explicitly approved cleaning (e.g. the scene being restored). Record `HEAD`; re-enumerate `git status --porcelain=v2` fresh right before acting. If anything is staged, stop and report — never mix cleanup with staged work. The cleanup itself performs no commit and no push.
+
+2. **Classify from git, never from memory** — staged entries → stop. Stat-only false dirty = `status .M` but `git diff --quiet -- <path>` exits 0 (a real content diff makes `git diff-files --quiet` fail) → clear with `git add --refresh -- <explicit path>` only; `git add --refresh` refreshes stat info and must never stage content. True content diffs may be discarded only for paths the user explicitly approved (or explicitly listed generated artifacts). Enumerate untracked files individually and delete only individually approved ones.
+
+3. **Backup before discard** — for every true content diff, save `git diff --binary -- <path> --output=<backup>\<name>.patch` (never `>` redirection, which can mangle bytes), the worktree SHA-256, and the HEAD blob hash/size into a timestamped directory outside the repo (e.g. `%TEMP%\OneDeck-cleanup-<timestamp>`); copy each approved untracked file (and optionally the dirty worktree file) there; write a manifest listing every entry. Report the backup path.
+
+4. **Explicit-path restore only** — `git restore --source=HEAD --worktree -- <approved path(s)>`. `git reset --hard`, `git checkout -- .`, `git clean`, and stash operations remain forbidden (section 7). Assert restored content equals HEAD with the filtered hash (`git hash-object --path=<path> <path>` when EOL filters apply — never compare raw bytes across `core.autocrlf`) and `git diff --quiet HEAD -- <path>` exiting 0; report the HEAD blob size and actual worktree bytes separately. For Unity scenes, reload in the Editor (`EditorSceneManager.OpenScene(path, OpenSceneMode.Single)`) and assert `isDirty == false` plus a GameObject count matching HEAD. Delete approved untracked files with explicit `Remove-Item <exact path>` only. Clear remaining false-dirty paths with explicit `git add --refresh -- <path>`.
+
+5. **Acceptance / report** — `git status --porcelain=v2` empty (ignored files excluded), `git diff --quiet` and `git diff --cached --quiet` both exit 0, `HEAD` / `origin/main` / stash unchanged, Unity idle with the scene clean and no console errors. Report the backup path, restored/deleted paths, and before/after hashes and sizes.
+
+6. **Repeatable test/probe drift baseline** — before every Unity test / Play / probe run, record a baseline `git status --porcelain=v2` plus blob hashes of the relevant paths; afterwards, only paths that were clean at baseline and whose content changed since may be auto-restored, and only when on the run's whitelist (currently `Assets/Scenes/GameScene.unity`). Paths already dirty at baseline are never auto-discarded — report them; never auto-discard pre-existing WIP. `SaveOpenScenes()` can bake runtime-created objects (e.g. leaked `CompendiumPage` trees) into the scene, which is why the baseline diff + object-count assertion + whitelist are required.
+
+## 9. Quick pre-commit checklist
 
 Before every `git commit`:
 
