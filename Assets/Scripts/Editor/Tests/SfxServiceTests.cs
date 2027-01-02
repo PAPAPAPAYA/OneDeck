@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class SfxServiceTests
 {
@@ -140,5 +142,69 @@ public class SfxFacadeTests
 		Assert.IsFalse(Sfx.Play((SfxCue)999));
 		Assert.IsFalse(Sfx.IsAvailable((SfxCue)999));
 		Assert.IsNull(SfxService.Me);
+	}
+}
+
+public class SfxEnsureCreatedEditModeTests
+{
+	private SfxService _created;
+
+	[TearDown]
+	public void TearDown()
+	{
+		// ResetForTests only destroys the Awaken Me instance; drop any transient root this
+		// fixture created without going through Awake.
+		if (_created != null) Object.DestroyImmediate(_created.gameObject);
+		_created = null;
+		Sfx.ResetForTests();
+	}
+
+	[Test]
+	public void EnsureCreated_InEditMode_YieldsATransientRootWithDontSaveFlags()
+	{
+		Sfx.ResetForTests();
+		Assert.IsNull(SfxService.Me);
+		_created = SfxService.EnsureCreated();
+		Assert.IsNotNull(_created);
+		Assert.AreEqual(SfxService.RootName, _created.gameObject.name);
+		// HideFlags.DontSave is the contract SceneSave honors, so an editor-mode service root
+		// can never be serialized into the open GameScene again.
+		Assert.AreEqual(HideFlags.DontSave, _created.gameObject.hideFlags & HideFlags.DontSave);
+	}
+
+	[Test]
+	public void EnsureCreated_InEditMode_ReusesTheTransientRoot_AndCleansUpWithoutSceneResidue()
+	{
+		Sfx.ResetForTests();
+		_created = SfxService.EnsureCreated();
+		SfxService second = SfxService.EnsureCreated();
+		Assert.AreSame(_created, second);
+		Assert.AreEqual(1, CountTransientServiceRoots());
+
+		Object.DestroyImmediate(_created.gameObject);
+		Assert.IsNull(SfxService.Me);
+		Assert.AreEqual(0, CountTransientServiceRoots());
+		foreach (GameObject sceneRoot in GetOpenSceneRoots())
+		{
+			Assert.AreNotEqual(SfxService.RootName, sceneRoot.name,
+				"The editor-mode service root must not linger in any open scene after cleanup.");
+		}
+	}
+
+	private static int CountTransientServiceRoots()
+	{
+		int count = 0;
+		foreach (SfxService candidate in Resources.FindObjectsOfTypeAll<SfxService>())
+		{
+			if (candidate != null && (candidate.gameObject.hideFlags & HideFlags.DontSave) == HideFlags.DontSave) count++;
+		}
+		return count;
+	}
+
+	private static List<GameObject> GetOpenSceneRoots()
+	{
+		var roots = new List<GameObject>();
+		for (int i = 0; i < SceneManager.sceneCount; i++) roots.AddRange(SceneManager.GetSceneAt(i).GetRootGameObjects());
+		return roots;
 	}
 }

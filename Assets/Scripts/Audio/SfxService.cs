@@ -65,6 +65,9 @@ public sealed class SfxService : MonoBehaviour
 
 	public static SfxService Me { get; private set; }
 
+	// Edit-mode singleton slot: Me only fills via Awake, which edit mode never invokes.
+	private static SfxService _editModeService;
+
 	private AudioSource[] _voices;
 	private AudioClip[] _clips;
 	private bool[] _busy;
@@ -93,10 +96,35 @@ public sealed class SfxService : MonoBehaviour
 	public static SfxService EnsureCreated()
 	{
 		if (Me != null) return Me;
+		if (!Application.isPlaying)
+		{
+			// Edit mode never runs Awake, so Me stays null and a naive create stacked one [Sfx]
+			// root per call into the open scene, where the next save persisted it. Reuse the
+			// transient root, and mark a fresh one DontSave so SaveOpenScenes never serializes it.
+			if (_editModeService != null) return _editModeService;
+			_editModeService = FindTransientServiceRoot();
+			if (_editModeService != null) return _editModeService;
+		}
 		var go = new GameObject(RootName);
 		if (Application.isPlaying) DontDestroyOnLoad(go);
+		else go.hideFlags = HideFlags.DontSave;
 		var service = go.AddComponent<SfxService>();
+		if (!Application.isPlaying) _editModeService = service;
 		return Me != null ? Me : service;
+	}
+
+	private static SfxService FindTransientServiceRoot()
+	{
+		// Only roots this factory itself marked DontSave qualify; a scene-hosted SfxService stays
+		// untouched because tests DestroyImmediate the Me instance in TearDown.
+		SfxService[] loaded = Resources.FindObjectsOfTypeAll<SfxService>();
+		for (int i = 0; i < loaded.Length; i++)
+		{
+			GameObject root = loaded[i] != null ? loaded[i].gameObject : null;
+			if (root == null || (root.hideFlags & HideFlags.DontSave) != HideFlags.DontSave) continue;
+			return loaded[i];
+		}
+		return null;
 	}
 
 	private void Awake()
@@ -114,6 +142,7 @@ public sealed class SfxService : MonoBehaviour
 	private void OnDestroy()
 	{
 		if (Me == this) Me = null;
+		if (_editModeService == this) _editModeService = null;
 	}
 
 	private void Initialize()
