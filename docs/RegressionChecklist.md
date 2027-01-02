@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 254 |
-| Status `active` | 241 |
+| Entries total | 255 |
+| Status `active` | 242 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
 | Active Play `pending` | 162 |
-| Active Play `pass` | 79 |
+| Active Play `pass` | 80 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 1 |
 | Open (pending/fail) VerifyMode `manual` | 161 |
 | Active entries linked to a plan (`> Plan:`) | 60 |
-| Active entries unlinked (`Plan: none`) | 181 |
+| Active entries unlinked (`Plan: none`) | 182 |
 
 ## Open Play Items (pending or fail)
 
@@ -218,10 +218,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (204)
+### visual (205)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20270102-result-hero-no-panel-shadow](regression/RC-20270102-result-hero-no-panel-shadow.md) | none | Result hero band panel drops its hard shadow; Face fills the band and pill shadows stay | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270102-shop-slot-frame-hover-visibility](regression/RC-20270102-shop-slot-frame-hover-visibility.md) | none | Occupied shop slot frames hide the recessed-well chrome so hover lifts do not reveal a pinned dark slot | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `pass` | `pass` | `auto` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270101-compendium-meta-size-and-scope-tabs](regression/RC-20270101-compendium-meta-size-and-scope-tabs.md) | none | Compendium meta card rest scale, star-only locked wells and row-2 scope nav | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |
 | [RC-20270101-compendium-selfpick-select-left-button](regression/RC-20270101-compendium-selfpick-select-left-button.md) | none | Compendium self-pick select button fixed to left of focused card | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |

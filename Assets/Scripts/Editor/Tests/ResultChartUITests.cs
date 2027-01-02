@@ -273,6 +273,24 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 	}
 
 	[Test]
+	public void HeroBand_HasNoPanelShadow_FaceFillsRoot()
+	{
+		var trajectory = new List<HpSample>
+		{
+			new HpSample { round = 0, youHp = 50, enemyHp = 50, youMax = 50, enemyMax = 50 },
+			new HpSample { round = 1, youHp = 40, enemyHp = 30, youMax = 50, enemyMax = 50 }
+		};
+		var hero = ResultHeroBand.Create(CreateGameObject("HeroNoShadow").transform, trajectory, 1, CombatOutcome.Win, null, new Vector2(900f, 150f));
+
+		Assert.IsNull(hero.GetComponent<Image>(), "hero band root is a plain container — no panel shadow Image");
+		var faceRect = hero.transform.Find("Face") as RectTransform;
+		Assert.IsNotNull(faceRect, "Face child exists");
+		Assert.AreEqual(Vector2.zero, faceRect.offsetMin, "Face fills the root bottom — no shadow gap");
+		Assert.AreEqual(Vector2.zero, faceRect.offsetMax, "Face fills the root right — no shadow gap");
+		Assert.AreEqual(GameColorPalette.ResultPanelBgColor, faceRect.GetComponent<Image>().color, "Face keeps the opaque panel background");
+	}
+
+	[Test]
 	public void LineChart_PopulatesMesh_ForSeriesAndAxis()
 	{
 		var go = CreateGameObject("Chart");

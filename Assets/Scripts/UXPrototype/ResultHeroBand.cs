@@ -51,33 +51,32 @@ public class ResultHeroBand : MonoBehaviour
 	public static ResultHeroBand Create(Transform parent, List<HpSample> trajectory, int roundCount,
 		CombatOutcome outcome, TMP_FontAsset font, Vector2 size, int maxTicks = 4)
 	{
-		var go = new GameObject("HeroBand", typeof(RectTransform), typeof(Image));
+		var go = new GameObject("HeroBand", typeof(RectTransform));
 		go.transform.SetParent(parent, false);
 		var component = go.AddComponent<ResultHeroBand>();
 		var rootRect = (RectTransform)go.transform;
 		rootRect.sizeDelta = size;
 
-		// Hard shadow + face (same offset trick as the pills): the root Image is the shadow,
-		// the face child carries the opaque navy hero background.
-		Color shadowColor = GameColorPalette.ButtonShadowColor;
-		var shadow = go.GetComponent<Image>();
-		shadow.color = shadowColor;
-		shadow.raycastTarget = false;
+		// VISUAL-FIX(2027-01-02): Result hero band panel rendered a hard shadow strip on its right/bottom
+		//   Cause:     the root Image painted ButtonShadowColor behind an inset Face (4px right/bottom gap)
+		//   Affects:   ResultHeroBand root container and Face rect only; buttons/pills keep their shadows
+		//   Regress:   RC-20270102-result-hero-no-panel-shadow — finish a battle into Result: the dark hero
+		//              band holding 胜利 and 继续 shows no shadow strip on its right or bottom edge
 		var faceGo = new GameObject("Face", typeof(RectTransform), typeof(Image));
 		faceGo.transform.SetParent(go.transform, false);
 		var faceRect = (RectTransform)faceGo.transform;
 		faceRect.anchorMin = Vector2.zero;
 		faceRect.anchorMax = Vector2.one;
-		faceRect.offsetMin = new Vector2(0f, 4f);
-		faceRect.offsetMax = new Vector2(-4f, 0f);
+		faceRect.offsetMin = Vector2.zero;
+		faceRect.offsetMax = Vector2.zero;
 		var face = faceGo.GetComponent<Image>();
 		face.sprite = ResultPillButton.CornerSprite;
 		face.type = ResultPillButton.CornerSprite != null ? Image.Type.Sliced : Image.Type.Simple;
 		Color heroBg = GameColorPalette.ResultPanelBgColor;
 		face.color = heroBg;
 		face.raycastTarget = false;
-		float faceWidth = size.x - 4f;
-		float faceHeight = size.y - 4f;
+		float faceWidth = size.x;
+		float faceHeight = size.y;
 
 		// ① Outcome glyph — left band.
 		var glyphGo = new GameObject("OutcomeGlyph", typeof(RectTransform));
