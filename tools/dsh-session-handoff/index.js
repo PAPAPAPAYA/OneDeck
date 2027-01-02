@@ -3,10 +3,14 @@
 // Note: start_work_session tool plus work-session pre-execute guard (no delegation; optional writable_paths scope).
 
 import { randomUUID } from 'node:crypto'
+import { existsSync, readdirSync } from 'node:fs'
+import path from 'node:path'
 import {
 	buildHandoffPrompt,
 	createWorkSessionResolver,
 	evaluateWorkSessionToolCall,
+	findSuspiciousWritableEntry,
+	findWritableOverlaps,
 	normalizeWritablePathEntry,
 } from './lib/handoff.js'
 
@@ -25,6 +29,21 @@ function nonBlank(value) {
 	return typeof value === 'string' && value.trim().length > 0
 }
 
+function briefTitleOf(session) {
+	try {
+		if (typeof session?.title === 'string' && session.title.trim()) return session.title.trim().slice(0, 80)
+		const events = typeof session?.snapshotEvents === 'function' ? session.snapshotEvents() : (Array.isArray(session?.events) ? session.events : [])
+		const ev = events.find(e => e?.type === 'user/message' && typeof e.data?.content?.[0]?.text === 'string' && e.data.content[0].text.startsWith('[Work session handoff'))
+		if (ev) {
+			const line = ev.data.content[0].text.split(/\r?\n/).map(l => l.trim()).find(l => l && !l.startsWith('[Work session handoff') && !l.startsWith('Handoff-Writable-Paths:'))
+			if (line) return line.slice(0, 80)
+		}
+	} catch {
+		// Title extraction is best-effort only.
+	}
+	return ''
+}
+
 export function apply(ctx, rawConfig = {}) {
 	const minBriefChars = Number.isInteger(rawConfig.minBriefChars) && rawConfig.minBriefChars > 0
 		? rawConfig.minBriefChars
@@ -40,7 +59,7 @@ export function apply(ctx, rawConfig = {}) {
 			'Use after planning is done and the user wants execution separated from the planning context (or explicitly asks to start a new work session). Do NOT use for simple Q&A, read-only status checks, or tiny one-line edits.',
 			'The new Session starts with a clean context (no planning chat history), so `brief` MUST be self-contained: goal, exact files/scope, constraints & non-goals, acceptance criteria, and verification steps.',
 			'Execution Sessions are guarded: they cannot spawn subagents or further work sessions, and when `writable_paths` is provided their write/edit/apply_patch/script calls are restricted to those prefixes.',
-			'Before calling, release any `claim_acquire` file/editor claims you hold so the execution Session does not block on your claims. It acquires its own combined claim. When `Scope` lists exact files, also pass them as `writable_paths` to constrain writes.',
+			'Before calling, release any `claim_acquire` file/editor claims you hold so the execution Session does not block on your claims. Execution Sessions short-hold file claims only during editing and short-hold Unity editor slot claims (<=120s block, released immediately after the bounded Unity batch, never parking for locks). When `Scope` lists exact files, also pass them as `writable_paths` to constrain writes; start_work_session refuses writable_paths overlaps with running work sessions (pass allow_writable_overlap: true only with explicit user approval) and rejects truncated filename fragments.',
 			'Returns immediately once the brief is accepted (non-blocking); the user can open the new Session in the sidebar. Optionally override `reasoning_effort` or `provider`/`model` for the execution Session only (never changes the global default).',
 		].join(' '),
 		parameters: {
@@ -58,7 +77,11 @@ export function apply(ctx, rawConfig = {}) {
 				writable_paths: {
 					type: 'array',
 					items: { type: 'string' },
-					description: 'Optional workspace-relative file or directory prefixes (relative to the target cwd) that write/edit/apply_patch/script tools may modify. Omit for normal writable execution (no-delegation guard still applies). Pass ["Assets/Scripts/Foo.cs"] to restrict edits to specific files, or [] for read-only work sessions.',
+					description: 'Optional workspace-relative file or directory prefixes (relative to the target cwd) that write/edit/apply_patch/script tools may modify. Omit for normal writable execution (no-delegation guard still applies). Pass ["Assets/Scripts/Foo.cs"] to restrict edits to specific files, or [] for read-only work sessions. Must be full file paths or existing directory paths — truncated filename prefixes of existing siblings are rejected.',
+				},
+				allow_writable_overlap: {
+					type: 'boolean',
+					description: 'Default false: refuse to start when a running handoff work session in the same cwd has overlapping writable_paths prefixes (or permissive scope). Prefix overlap is path-boundary aware (Foo.cs and Foo.cs.meta do not overlap; docs and docs/PlanIndex.md do) and shared generated indexes (docs/PlanIndex.md, docs/ToolIndex.md, docs/RegressionChecklist.md) also count as overlapping. Pass true ONLY when the user explicitly approves parallel overlap.',
 				},
 				cwd: {
 					type: 'string',
@@ -136,9 +159,61 @@ export function apply(ctx, rawConfig = {}) {
 					if (item.error) {
 						return { ok: false, message: `${item.error} Pass paths relative to cwd (or inside it), e.g. "Assets/Scripts/Foo.cs".` }
 					}
+					const suspicious = findSuspiciousWritableEntry(path.resolve(baseCwd, rawEntry), { existsSync, readdirSync })
+					if (suspicious) {
+						return {
+							ok: false,
+							suspicious_entry: item.value,
+							sibling_matches: suspicious.matches,
+							message: `writable_paths entry "${rawEntry}" looks like a truncated filename prefix: no exact file or directory named "${suspicious.base}" exists in "${suspicious.parent}", but matching sibling file(s) exist: ${suspicious.matches.join(', ')}${suspicious.total > suspicious.matches.length ? ` (and ${suspicious.total - suspicious.matches.length} more)` : ''}. Pass the full file path including its complete name and extension (e.g. ".../SettleMetaTileBackShadowTests.cs"), or pass an explicitly existing directory path.`,
+						}
+					}
 					if (!normalized.includes(item.value)) normalized.push(item.value)
 				}
 				writablePaths = normalized
+			}
+
+			if (Array.isArray(writablePaths) && writablePaths.length > 0 && args.allow_writable_overlap !== true) {
+				const cwdForOverlap = cwd || header.cwd || process.cwd()
+				const foldCwd = p => {
+					const r = path.resolve(p)
+					return process.platform === 'win32' ? r.toLowerCase() : r
+				}
+				const targetCwdKey = foldCwd(cwdForOverlap)
+				const agentsList = typeof ctx.agents?.list === 'function' ? ctx.agents.list() : []
+				const overlapWith = []
+				for (const other of Array.isArray(agentsList) ? agentsList : []) {
+					if (!other || typeof other !== 'object' || !other.session) continue
+					const otherId = other.id || other.session.header?.id
+					if (!otherId || (caller.id && otherId === caller.id)) continue
+					if (other.status !== 'running') continue
+					const otherCwd = other.session.header?.cwd || other.header?.cwd
+					if (!otherCwd || foldCwd(otherCwd) !== targetCwdKey) continue
+					const otherInfo = await resolveWorkSession(other.session)
+					if (!otherInfo?.isWorkSession) continue
+					let overlaps
+					if (otherInfo.writablePaths === null) {
+						overlaps = writablePaths.map(p => ({ existing: '(unrestricted writable_paths)', requested: p }))
+					} else if (Array.isArray(otherInfo.writablePaths) && otherInfo.writablePaths.length > 0) {
+						overlaps = findWritableOverlaps(otherInfo.writablePaths, writablePaths).map(pair => ({ existing: pair.a, requested: pair.b }))
+					} else {
+						overlaps = []
+					}
+					if (overlaps.length > 0) {
+						overlapWith.push({
+							session_id: otherId,
+							title: briefTitleOf(other.session) || other.title || otherId,
+							overlaps,
+						})
+					}
+				}
+				if (overlapWith.length > 0) {
+					return {
+						ok: false,
+						overlap_with: overlapWith,
+						message: `Refusing to start work session "${title}" because its writable_paths overlap with running work session(s) in the same workspace: ${overlapWith.map(o => `${o.session_id} (${o.title})`).join('; ')}. This includes overlapping directory/file prefixes, permissive (unrestricted) work sessions, and shared generated indexes (docs/PlanIndex.md, docs/ToolIndex.md, docs/RegressionChecklist.md). Follow the Parallel handoff dependency rule: wait for that session to finish and commit to main before starting this one, or narrow writable_paths to disjoint files. Pass allow_writable_overlap: true ONLY if the user explicitly approved parallel overlap.`,
+					}
+				}
 			}
 
 			const createReq = {

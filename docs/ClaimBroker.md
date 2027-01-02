@@ -27,6 +27,15 @@ Configuration is the `config` object on the bundle entry in the profile patch:
 - Queue order is the broker's sequence number: an earlier overlapping waiter keeps its place. A later request without `wait` gets `CONFLICT`; a later request with `wait` joins behind it. This is FIFO with no barging.
 - A session that already holds a claim may extend it with free resources (same `claimId`). If any requested addition conflicts, the result is `HOLDING_CLAIM`. Release the current claim first, then acquire the combined resources with a wait. Holding a claim while queueing for more is deliberately forbidden, so two sessions cannot deadlock by each holding half of an arrangement.
 
+## Short-held claim discipline for agents
+
+These rules govern how agents and `start_work_session` execution sessions use claims (the broker itself keeps the generic semantics above and is unchanged):
+
+- **File claims are held only during the edit phase, on exact files.** Call `claim_acquire({ files: ["<exact file>", ...], task: "<=120 chars>" })` right before editing specific files — never grab broad `Managers`/`UXPrototype` directories or hold a whole-task file list from start to commit. Call `claim_release` promptly after finishing the edit phase (before long non-editing work such as reading logs, running shell commands, or waiting on external jobs, and before acquiring a Unity editor claim). Because a session has at most one active claim, when transitioning from file claims to an editor claim `claim_release` first and then `claim_acquire` the editor set (do not extend-and-conflict into `HOLDING_CLAIM`).
+- **Unity editor slot claims are held only around bounded Unity batches.** Call `claim_acquire({ editor: ["refresh_unity", "run_tests"], task: "..." })` (or the needed `editor` labels such as `"execute_code"`) immediately before a bounded Unity batch (compile refresh + DLL/compile check, `run_tests` with `get_test_job` polling for that batch, a short Play probe, or Unity-mutating `execute_code`) with `wait: { mode: "block", timeoutSeconds: 120 }` (max 120s, never 600s). Do only that bounded batch, then `claim_release` immediately. Never hold an editor claim while editing files, reading, running shell commands, committing, or thinking, and never hold an editor claim across a handoff (`start_work_session`).
+- **Never wait for locks with `park`, and never bypass conflicts via shell/Python.** Execution sessions (`start_work_session`) must not enter broker `park` queues — `park` ends the turn and depends on later followup wakeups, stalling parallel work. On `CONFLICT`, `[CLAIM_CONFLICT]` guard denial, `HOLDING_CLAIM`, or `WAIT_TIMEOUT`: if holding a claim, release it first (`HOLDING_CLAIM`); otherwise do non-Unity / non-conflicting work, then retry cleanly with a short `block` wait (≤ 120s), or report the concrete blocker in the final reply. Never bypass a claim conflict or preflight guard denial by writing through `pwsh`, Python, `run_code`, or external editors (see Guard modes below — the guard is cooperative, and routing around it is prohibited).
+- **Planning sessions release before delegating.** Planning sessions must `claim_release` all file and editor claims before calling `start_work_session`, and must not implement multi-file fixes inline while holding claims.
+
 ## Tools
 
 ### `claim_acquire`
@@ -107,6 +116,8 @@ Inspects or temporarily overrides the Play Mode lock (see [Play Mode lock](#play
 Before calling `followup` for a session that is not in `ctx.agents`, the plugin calls `ctx.sessionController.resolveAgent(sessionId)` (ordinary sessions only). After `followup` it calls `ctx.sessions.flush(agent.session)`; a false or failed flush is logged and does not undo the already-admitted followup. Expiry notices are best-effort and are not used for grants.
 
 Park depends on DSH keeping a root agent registered after its turn ends. `agent/disposed` releases all of a session's claims and cancels its waiters. A Host process exit clears all in-memory claims and waiters.
+
+**Work sessions never `park` for locks**: `start_work_session` execution sessions must not queue `park` requests for file or editor claims. They use short `block` waits (`timeoutSeconds` ≤ 120), do non-conflicting work or retry, and report persistent blockers instead of ending their turn waiting on a lock.
 
 ## Guard modes
 

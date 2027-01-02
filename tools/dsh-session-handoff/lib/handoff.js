@@ -2,6 +2,8 @@
 // Evidence: tools/dsh-session-handoff/tests/handoff.test.js
 // Note: Pure prompt, handoff-identity, and writable-scope helpers for the work-session handoff plugin.
 
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 export const HANDOFF_PROMPT_PREFIX = '[Work session handoff — spawned by planning session '
@@ -39,6 +41,60 @@ export function isPathWithinAllowed(relPath, allowedPaths) {
 	return false
 }
 
+function normalizeComparablePath(p, caseInsensitive = process.platform === 'win32') {
+	if (typeof p !== 'string') return null
+	let n = p.trim().replace(/\\/g, '/')
+	while (n.length > 1 && n.endsWith('/')) n = n.slice(0, -1)
+	if (!n) n = '.'
+	return caseInsensitive ? n.toLowerCase() : n
+}
+
+export function pathsOverlap(a, b, caseInsensitive = process.platform === 'win32') {
+	const na = normalizeComparablePath(a, caseInsensitive)
+	const nb = normalizeComparablePath(b, caseInsensitive)
+	if (!na || !nb) return false
+	if (na === '.' || nb === '.') return true
+	return na === nb || na.startsWith(nb + '/') || nb.startsWith(na + '/')
+}
+
+export function findWritableOverlaps(aList, bList, caseInsensitive = process.platform === 'win32') {
+	const out = []
+	if (!Array.isArray(aList) || !Array.isArray(bList)) return out
+	for (const a of aList) {
+		for (const b of bList) {
+			if (pathsOverlap(a, b, caseInsensitive)) out.push({ a, b })
+		}
+	}
+	return out
+}
+
+export function findSuspiciousWritableEntry(absPath, deps = {}) {
+	if (typeof absPath !== 'string' || !absPath.trim()) return null
+	const existsSync = typeof deps.existsSync === 'function' ? deps.existsSync : fs.existsSync
+	const readdirSync = typeof deps.readdirSync === 'function' ? deps.readdirSync : fs.readdirSync
+	const abs = path.resolve(absPath)
+	if (existsSync(abs)) return null
+	const parent = path.dirname(abs)
+	const base = path.basename(abs)
+	if (!base || base === '.' || path.extname(base) !== '') return null
+	let entries
+	try {
+		entries = readdirSync(parent)
+	} catch {
+		return null
+	}
+	if (!Array.isArray(entries)) return null
+	const fold = s => process.platform === 'win32' ? s.toLowerCase() : s
+	const foldBase = fold(base)
+	const names = entries.map(e => typeof e === 'string' ? e : String(e?.name ?? ''))
+	if (names.some(n => fold(n) === foldBase)) return null
+	const matches = names.filter(s => s !== base
+		&& fold(s).startsWith(foldBase)
+		&& path.extname(s) !== '')
+	if (matches.length === 0) return null
+	return { base, parent, matches: matches.slice(0, 5), total: matches.length }
+}
+
 export function buildHandoffPrompt(callerId, titleBrief, writablePaths) {
 	const lines = [
 		`${HANDOFF_PROMPT_PREFIX}${callerId}]`,
@@ -50,13 +106,16 @@ export function buildHandoffPrompt(callerId, titleBrief, writablePaths) {
 	if (Array.isArray(writablePaths)) {
 		lines.push(writablePaths.length === 0
 			? '- Writable scope is read-only: write/edit/apply_patch/script edits are blocked by a session guard. Report findings in your final reply.'
-			: `- Write/edit/apply_patch/script tools may only touch files under the Handoff-Writable-Paths prefixes (${writablePaths.join(', ')}). Do not write outside them, including via pwsh; if an unlisted file is truly required, report the exact path in your final reply instead.`)
+			: `- Write/edit/apply_patch/script tools may only touch files under the Handoff-Writable-Paths prefixes (${writablePaths.join(', ')}). Do not write outside them, including via pwsh; if an unlisted file is truly required, report the exact path in your final reply instead. When writable_paths is non-empty, non-source scratch files under .agent_workspace/ (not .cs/.meta) and files under the system temp directory (os.tmpdir()) are also allowed for temporary drafts only — never use them to bypass scope on real edits.`)
 	}
 	lines.push(
 		'- Execute this brief directly. Do not redo broad planning, spawn subagents/other work sessions, or re-scan the whole repo; read only the files needed for the listed scope.',
-		'- You inherit no claims: before your first edit, make ONE claim_acquire (task <= 120 chars, wait: {mode: "block", timeoutSeconds: 600}) covering ALL Scope files (or narrow parent dirs) plus every Unity `editor` label you will need (e.g. execute_code, run_tests, refresh_unity). Do not split into separate claims or release-and-reacquire to extend scope (a session holding a claim cannot queue for more); hold the single claim until verification and brief-requested commits are done, then call claim_release once.',
-		'- Follow the project AGENTS.md rules (CRLF + UTF-8 + Tab leading indent, verify paths/APIs before invoking, `SaveOpenScenes()` before `run_tests`, `refresh_unity` after `.cs` edits). For git commits/pushes, the Git rules in this brief take precedence: if the brief forbids git mutations or requires user Play eye-check first, obey that strictly and leave changes uncommitted; only when the brief leaves commit policy to default, commit only this task files and push to `main` after verification passes.',
+		'- File claims: acquire `claim_acquire({ files: [exact files...], task: "<=120 chars>" })` only on the exact files you are about to edit, and `claim_release` promptly after the edit phase (before long non-editing work or before acquiring an editor claim; only one active claim per session — on `HOLDING_CLAIM`, release first, then acquire the new set).',
+		'- Unity editor slot claims: acquire `claim_acquire({ editor: [needed labels such as "refresh_unity","run_tests"], task: "..." })` only immediately before a bounded Unity batch (compile refresh, `run_tests`, Play, or Unity-mutating `execute_code`) with `wait: { mode: "block", timeoutSeconds: 120 }` (never 600s), do only that bounded batch, then `claim_release` immediately. Never hold an editor claim while editing files, reading, running shell commands, or thinking. Never use `park` to wait for claims. If a claim conflicts or times out, do non-Unity work first, retry cleanly within short bounds, or report the blocker — never bypass via `pwsh`/`python` or shell scripts.',
+		'- Follow the project AGENTS.md rules (CRLF + UTF-8 + Tab leading indent, verify paths/APIs before invoking, save dirty named scenes only before `run_tests` via `EditorSceneManager.SaveScene` on scenes with non-empty `path`, and follow preflight `run_tests` preconditions, `refresh_unity` after `.cs` edits). For git commits/pushes, the Git rules in this brief take precedence: if the brief forbids git mutations or requires user Play eye-check first, obey that strictly and leave changes uncommitted; only when the brief leaves commit policy to default, commit only this task files and push to `main` after verification passes.',
+		'- Unity MCP on-demand loading: Unity MCP tools use on-demand loading — before your first `mcp__unity__*` tool call, call `mcp__unity__load_tools({ tools: ["refresh_unity", "run_tests", "get_test_job", "read_console", "manage_scene", "execute_code"] })` (pass raw tool names without the `mcp__unity__` prefix, as listed in `### On-demand tools from MCP server unity`); loaded tools appear on the next step. Ignore `manage_tools list_groups` reporting `enabled: false` (that only reflects per-session group tags; `load_tools` loads directly from the server catalog). Never call `manage_tools` `activate` just because `list_groups` says `false`.',
 		'- If a `mcp__unity__*` call fails with `unknown tool` right after compilation / `refresh_unity` / `AssetDatabase.Refresh` (a known multi-second domain-reload window), retry the exact same tool call on the next step instead of switching to `pwsh`, hand-rolled HTTP, or self-written scripts.',
+		'- Do not call `timeline_tree` or `timeline_tasks` to mutate the planning session\'s task tree — report progress and final evidence in your final reply (include the `Timeline:` reference from the brief as plain text only).',
 		'- Reply with a concise final report: files changed, verification results, commit hash (or concrete blockers).',
 	)
 	return lines.join('\n')
@@ -72,27 +131,50 @@ function textOfUserMessage(event) {
 	return firstText ? firstText.text : ''
 }
 
+function parseWritableLine(line) {
+	if (typeof line !== 'string' || !line.startsWith(WRITABLE_PATHS_LINE_PREFIX)) return { matched: false }
+	try {
+		const parsed = JSON.parse(line.slice(WRITABLE_PATHS_LINE_PREFIX.length).trim())
+		if (Array.isArray(parsed) && parsed.every(p => typeof p === 'string' && p.trim().length > 0)) {
+			return { matched: true, valid: true, value: parsed.map(p => p.trim().replace(/\\/g, '/').replace(/\/+$/, '') || '.') }
+		}
+	} catch {
+		// Malformed JSON is ignored.
+	}
+	return { matched: true, valid: false }
+}
+
+function parseWritablePathsFromMessage(text, fallback) {
+	let value = fallback
+	for (const rawLine of text.split(/\r?\n/)) {
+		const r = parseWritableLine(rawLine)
+		if (!r.matched) continue
+		if (r.valid) value = r.value
+		break
+	}
+	return value
+}
+
 export function parseHandoffFromEvents(events) {
 	if (!Array.isArray(events)) return null
+	let isWork = false
+	let writablePaths = null
 	for (const event of events) {
 		const text = textOfUserMessage(event)
-		if (!text.startsWith(HANDOFF_PROMPT_PREFIX)) continue
-		let writablePaths = null
-		for (const rawLine of text.split(/\r?\n/)) {
-			if (!rawLine.startsWith(WRITABLE_PATHS_LINE_PREFIX)) continue
-			try {
-				const parsed = JSON.parse(rawLine.slice(WRITABLE_PATHS_LINE_PREFIX.length))
-				if (Array.isArray(parsed) && parsed.every(p => typeof p === 'string')) {
-					writablePaths = parsed.map(p => p.replace(/\\/g, '/').replace(/\/+$/, '') || '.')
-				}
-			} catch {
-				// Malformed scope line keeps the permissive default rather than locking the session.
-			}
-			break
+		if (!text) continue
+		if (!isWork) {
+			if (!text.startsWith(HANDOFF_PROMPT_PREFIX)) continue
+			isWork = true
+			writablePaths = parseWritablePathsFromMessage(text, null)
+			continue
 		}
-		return { isWorkSession: true, writablePaths }
+		// Subsequent genuine user messages (source.kind '' or 'user', never assistant/agent) can extend scope.
+		for (const rawLine of text.split(/\r?\n/)) {
+			const r = parseWritableLine(rawLine)
+			if (r.matched && r.valid) writablePaths = r.value
+		}
 	}
-	return null
+	return isWork ? { isWorkSession: true, writablePaths } : null
 }
 
 function readEventsSync(session) {
@@ -137,24 +219,31 @@ export function createWorkSessionResolver() {
 		return []
 	}
 
-	return async function resolveWorkSession(session) {
-		if (!session || typeof session !== 'object') return null
-		const key = session.header?.id || session.id || session
+	function resolveFromEvents(key, events) {
 		const cached = cache.get(key)
-		if (cached && cached.complete) return cached.result
-
-		let events = []
-		try {
-			events = (await readEventsAsync(session)) || []
-		} catch {
-			return null
-		}
+		if (cached && cached.complete && cached.eventCount === events.length) return cached.result
 		const result = parseHandoffFromEvents(events)
 		// Only cache a negative verdict once a real user prompt has been committed,
 		// because execution prompts are appended asynchronously during creation.
 		const sawUserPrompt = Array.isArray(events) && events.some(e => e?.type === 'user/message' && (!e.data?.source?.kind || e.data.source.kind === 'user'))
-		remember(key, { complete: Boolean(result) || sawUserPrompt, result })
+		remember(key, { complete: Boolean(result) || sawUserPrompt, eventCount: events.length, result })
 		return result
+	}
+
+	return async function resolveWorkSession(session) {
+		if (!session || typeof session !== 'object') return null
+		const key = session.header?.id || session.id || session
+		const syncEvents = readEventsSync(session)
+		if (syncEvents) return resolveFromEvents(key, syncEvents)
+
+		const cached = cache.get(key)
+		let events = []
+		try {
+			events = (await readEventsAsync(session)) || []
+		} catch {
+			return cached && cached.complete ? cached.result : null
+		}
+		return resolveFromEvents(key, events)
 	}
 }
 
@@ -186,6 +275,18 @@ export function extractWriteTargets(toolName, args) {
 	return []
 }
 
+function isTempDraftAllowed(abs, rel, insideWorkspace) {
+	if (insideWorkspace && rel.toLowerCase().startsWith('.agent_workspace/')
+		&& !rel.toLowerCase().endsWith('.cs')
+		&& !rel.toLowerCase().endsWith('.meta')) {
+		return true
+	}
+	const fold = p => process.platform === 'win32' ? p.toLowerCase() : p
+	const tmpRoot = fold(path.resolve(os.tmpdir()))
+	const targetAbs = fold(path.resolve(abs))
+	return targetAbs === tmpRoot || targetAbs.startsWith(tmpRoot + path.sep)
+}
+
 export function evaluateWorkSessionToolCall(toolName, args, info, cwd) {
 	if (!info || !info.isWorkSession) return null
 	if (DELEGATION_TOOL_NAMES.has(toolName)) {
@@ -197,16 +298,21 @@ export function evaluateWorkSessionToolCall(toolName, args, info, cwd) {
 	if (!Array.isArray(info.writablePaths)) return null
 	const targets = extractWriteTargets(toolName, args)
 	if (targets.length === 0) return null
-	const baseCwd = cwd || process.cwd()
+	const baseCwd = path.resolve(cwd || process.cwd())
 	for (const target of targets) {
 		const abs = path.resolve(baseCwd, target)
-		const rel = path.relative(path.resolve(baseCwd), abs).replace(/\\/g, '/')
-		const outsideWorkspace = rel.startsWith('..') || path.isAbsolute(rel)
+		const rel = path.relative(baseCwd, abs).replace(/\\/g, '/')
+		const outsideWorkspace = rel === '..' || rel.startsWith('../') || rel.startsWith('..\\') || path.isAbsolute(rel)
+		if (info.writablePaths.length > 0 && isTempDraftAllowed(abs, rel, !outsideWorkspace)) {
+			continue
+		}
 		if (info.writablePaths.length === 0 || outsideWorkspace || !isPathWithinAllowed(rel, info.writablePaths)) {
 			const allowedText = info.writablePaths.length > 0 ? info.writablePaths.join(', ') : '(none — this work session is read-only)'
+			const exampleNext = [...info.writablePaths]
+			if (info.writablePaths.length > 0 && rel && !info.writablePaths.includes(rel) && exampleNext.length < 40) exampleNext.push(rel)
 			return {
 				ruleId: 'handoff.writable-scope',
-				reason: `Write target "${target}" is outside this work session's declared writable_paths: ${allowedText}. Only modify files matching those prefixes. If the change truly needs another file, do NOT edit it — report the exact file and required change in your final summary so the user/planning session can approve a follow-up.`,
+				reason: `Write target "${target}" is outside this work session's declared writable_paths: ${allowedText}. Only modify files matching those prefixes. If the change truly needs another file, do NOT edit it — report the exact file and required change in your final summary so the user/planning session can approve a follow-up.\nIf the user approves expanding this work session's writable scope, the user can reply directly in THIS work session with a line starting with "Handoff-Writable-Paths: " followed by a JSON array of the existing paths plus the newly allowed paths (e.g. ${WRITABLE_PATHS_LINE_PREFIX}${JSON.stringify(exampleNext.length > 0 ? exampleNext : [rel || 'docs/NewFile.md'])}); a later genuine user message with a valid Handoff-Writable-Paths array overrides the earlier scope without spawning a new session. Never use pwsh/python or shell scripts to bypass this guard.`,
 			}
 		}
 	}
