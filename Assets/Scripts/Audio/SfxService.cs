@@ -101,15 +101,30 @@ public sealed class SfxService : MonoBehaviour
 			// Edit mode never runs Awake, so Me stays null and a naive create stacked one [Sfx]
 			// root per call into the open scene, where the next save persisted it. Reuse the
 			// transient root, and mark a fresh one DontSave so SaveOpenScenes never serializes it.
-			if (_editModeService != null) return _editModeService;
+			// Whatever root this returns must carry healed arrays: a domain reload can hand back
+			// a surviving DontSave root whose re-serialized arrays are empty, which TryPlay would
+			// then index as a zero-length clip map.
+			if (_editModeService != null)
+			{
+				_editModeService.EnsureEditModeStateInitialized();
+				return _editModeService;
+			}
 			_editModeService = FindTransientServiceRoot();
-			if (_editModeService != null) return _editModeService;
+			if (_editModeService != null)
+			{
+				_editModeService.EnsureEditModeStateInitialized();
+				return _editModeService;
+			}
 		}
 		var go = new GameObject(RootName);
 		if (Application.isPlaying) DontDestroyOnLoad(go);
 		else go.hideFlags = HideFlags.DontSave;
 		var service = go.AddComponent<SfxService>();
-		if (!Application.isPlaying) _editModeService = service;
+		if (!Application.isPlaying)
+		{
+			_editModeService = service;
+			service.EnsureEditModeStateInitialized();
+		}
 		return Me != null ? Me : service;
 	}
 
@@ -145,6 +160,39 @@ public sealed class SfxService : MonoBehaviour
 		if (_editModeService == this) _editModeService = null;
 	}
 
+	// Edit mode never runs Awake, so EnsureCreated heals the service state here instead of
+	// relying on the play-mode Initialize: clips stay a full catalog-sized map while the voice
+	// arrays collapse to empty, which TryPlay reads as "no playback available" and no-ops.
+	private void EnsureEditModeStateInitialized()
+	{
+		if (_clips != null && _clips.Length == SfxCatalog.Count) return;
+		_router = null;
+		_clips = new AudioClip[SfxCatalog.Count];
+		_busy = Array.Empty<bool>();
+		_voices = Array.Empty<AudioSource>();
+		_voiceCues = Array.Empty<SfxCue>();
+		ReloadClipsFromResources();
+	}
+
+	/// <summary>
+	/// Test seam: drops the cached roots and their statics without waiting for OnDestroy, which
+	/// edit mode never invokes. Safe to call repeatedly and against already destroyed roots.
+	/// </summary>
+	public static void ResetForTests()
+	{
+		if (Me != null) DestroyServiceRoot(Me.gameObject);
+		else if (_editModeService != null) DestroyServiceRoot(_editModeService.gameObject);
+		Me = null;
+		_editModeService = null;
+	}
+
+	private static void DestroyServiceRoot(GameObject root)
+	{
+		if (root == null) return;
+		if (Application.isPlaying) Destroy(root);
+		else DestroyImmediate(root);
+	}
+
 	private void Initialize()
 	{
 		_router = new SfxPlaybackRouter(DefaultVoiceCount);
@@ -175,7 +223,8 @@ public sealed class SfxService : MonoBehaviour
 	/// </summary>
 	public int ReloadClipsFromResources()
 	{
-		if (_clips == null) return 0;
+		// A stale or empty clip map cannot index against the live catalog, so bail out instead.
+		if (_clips == null || _clips.Length != SfxCatalog.Count) return 0;
 		Array.Clear(_clips, 0, _clips.Length);
 		AudioClip[] clips = Resources.LoadAll<AudioClip>(SfxCatalog.ResourceFolder);
 		for (int i = 0; i < clips.Length; i++)
@@ -196,14 +245,14 @@ public sealed class SfxService : MonoBehaviour
 	/// <summary>Explicit binding seam for future importers, variants and tests. Null clears the cue.</summary>
 	public bool RegisterClip(SfxCue cue, AudioClip clip)
 	{
-		if (_clips == null || !SfxCatalog.TryGet(cue, out _)) return false;
+		if (_clips == null || _clips.Length != SfxCatalog.Count || !SfxCatalog.TryGet(cue, out _)) return false;
 		_clips[(int)cue] = clip;
 		return true;
 	}
 
 	public AudioClip GetClip(SfxCue cue)
 	{
-		if (_clips == null || !SfxCatalog.TryGet(cue, out _)) return null;
+		if (_clips == null || _clips.Length != SfxCatalog.Count || !SfxCatalog.TryGet(cue, out _)) return null;
 		return _clips[(int)cue];
 	}
 
@@ -215,7 +264,7 @@ public sealed class SfxService : MonoBehaviour
 	/// <summary>True while a pooled voice is still playing the requested cue.</summary>
 	public bool IsCuePlaying(SfxCue cue)
 	{
-		if (_voices == null || _voiceCues == null || !SfxCatalog.TryGet(cue, out _)) return false;
+		if (_voices == null || _voiceCues == null || _voices.Length != _voiceCues.Length || !SfxCatalog.TryGet(cue, out _)) return false;
 		for (int i = 0; i < _voices.Length; i++)
 		{
 			AudioSource voice = _voices[i];
@@ -235,7 +284,14 @@ public sealed class SfxService : MonoBehaviour
 
 	public SfxPlaybackResult TryPlay(SfxCue cue, float volume = 1f, float pitch = 1f)
 	{
-		if (_clips == null || _voices == null || _voiceCues == null || !SfxCatalog.TryGet(cue, out _))
+		// An edit-mode service owns no voices at all, so a play request stays a deterministic
+		// InvalidRequest instead of falling through to voice indexing that cannot exist here.
+		if (_clips == null || _clips.Length != SfxCatalog.Count
+			|| _voices == null || _voices.Length == 0
+			|| _voiceCues == null || _voiceCues.Length != _voices.Length
+			|| _busy == null || _busy.Length != _voices.Length
+			|| _router == null
+			|| !SfxCatalog.TryGet(cue, out _))
 			return new SfxPlaybackResult(SfxPlayStatus.InvalidRequest, -1, null, 0f, 0);
 		AudioClip clip = _clips[(int)cue];
 		if (clip == null) return new SfxPlaybackResult(SfxPlayStatus.MissingClip, -1, null, 0f, 0);
@@ -266,7 +322,7 @@ public sealed class SfxService : MonoBehaviour
 	/// <summary>Returns the cues on currently playing voices in voice-index order.</summary>
 	public SfxCue[] SnapshotActiveCues()
 	{
-		if (_voices == null || _voiceCues == null) return Array.Empty<SfxCue>();
+		if (_voices == null || _voiceCues == null || _voices.Length != _voiceCues.Length) return Array.Empty<SfxCue>();
 		int count = 0;
 		for (int i = 0; i < _voices.Length; i++)
 		{

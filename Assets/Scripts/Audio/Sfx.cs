@@ -186,7 +186,7 @@ public static partial class Sfx
 		LoadVolumePreferences();
 	}
 
-	/// <summary>Test seam: destroys the runtime service and restores in-memory facade defaults without touching PlayerPrefs.</summary>
+	/// <summary>Test seam: drops the audio service root (runtime or cached edit mode) and restores in-memory facade defaults without touching PlayerPrefs.</summary>
 	public static void ResetForTests()
 	{
 		_masterVolume = 1f;
@@ -194,9 +194,6 @@ public static partial class Sfx
 		_pitchJitter = null;
 		MasterVolumeStepChanged = null;
 		MutedChanged = null;
-		if (SfxService.Me == null) return;
-		GameObject root = SfxService.Me.gameObject;
-		if (Application.isPlaying) UnityEngine.Object.Destroy(root);
-		else UnityEngine.Object.DestroyImmediate(root);
+		SfxService.ResetForTests();
 	}
 }
