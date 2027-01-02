@@ -1314,10 +1314,12 @@ namespace OneDeckPlayTools
 						foundMeta = true;
 						Check(problems, snap.spread[i].metaTileCaption == MetaFixedUnlockCatalog.Caption,
 							"fixed tile caption != 解锁: " + snap.spread[i].metaTileCaption);
-						if (fixedId == MetaFixedUnlockCatalog.SelfPickUpgradeG7Id)
-							Check(problems, snap.spread[i].metaTileName == "点化", "G7 tile name != 点化: " + snap.spread[i].metaTileName);
-						else
-							Check(problems, snap.spread[i].metaTileName == "自择", "tile name != 自择: " + snap.spread[i].metaTileName);
+						// Expectation comes from the same single-exit helper the settle face renders,
+						// so grouped names (自择 LV1/LV2) stay in sync without hardcoding.
+						MetaFixedUnlockDef fixedDef = MetaFixedUnlockCatalog.Resolve(fixedId);
+						string expectedTileName = MetaCardDisplayName.FixedUnlockDisplayName(null, fixedDef);
+						Check(problems, snap.spread[i].metaTileName == expectedTileName,
+							"tile name != " + expectedTileName + ": " + snap.spread[i].metaTileName);
 						if (fixedId == MetaFixedUnlockCatalog.SelfPickDeckRangeG9Id)
 							Check(problems, snap.spread[i].metaTileEffect != null && snap.spread[i].metaTileEffect.Contains("✦✦✦"),
 								"G9 tile effect lacks ✦✦✦: " + snap.spread[i].metaTileEffect);

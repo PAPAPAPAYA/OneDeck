@@ -118,7 +118,9 @@ public class MetaCopyConfigTests
 		{
 			string name, effect;
 			ShopSettleMode.ResolveFixedUnlockCopy(asset, def, out name, out effect);
-			Assert.AreEqual(def.DisplayName, name, "display name matches catalog default for " + def.Id);
+			int lv = MetaCardDisplayName.FixedUnlockLvOrdinal(def);
+			string expectedName = lv > 0 ? def.DisplayName + " LV" + lv : def.DisplayName;
+			Assert.AreEqual(expectedName, name, "display name matches catalog default for " + def.Id);
 			string expectedEffect = def.Id == MetaFixedUnlockCatalog.XpGainId
 				? "胜场经验 +" + (asset.xpPerTierBonus * 100f).ToString("0.#") + "%"
 				: def.Effect;
@@ -210,13 +212,14 @@ public class MetaCopyConfigTests
 		cfg.fixedUnlockCopy[2].effect = "多拿 {0} 格 · {0}";
 		cfg.xpPerTierBonus = 0.8f;
 		ShopSettleMode.ResolveFixedUnlockCopy(cfg, slots, out name, out effect);
-		Assert.AreEqual("扩充格位", name);
+		Assert.AreEqual("扩充格位 LV1", name,
+			"a custom name replaces only the base part; the rung suffix always stays");
 		Assert.AreEqual("多拿 80 格 · 80", effect);
 
 		cfg.fixedUnlockCopy[2].displayName = "";
 		cfg.fixedUnlockCopy[2].effect = "不含占位符的描述";
 		ShopSettleMode.ResolveFixedUnlockCopy(cfg, slots, out name, out effect);
-		Assert.AreEqual(slots.DisplayName, name);
+		Assert.AreEqual(slots.DisplayName + " LV" + MetaCardDisplayName.FixedUnlockLvOrdinal(slots), name);
 		Assert.AreEqual("不含占位符的描述", effect);
 
 		cfg.fixedUnlockCopy[2].effect = "";
@@ -225,7 +228,7 @@ public class MetaCopyConfigTests
 
 		cfg.fixedUnlockCopy = null;
 		ShopSettleMode.ResolveFixedUnlockCopy(cfg, slots, out name, out effect);
-		Assert.AreEqual(slots.DisplayName, name);
+		Assert.AreEqual(slots.DisplayName + " LV" + MetaCardDisplayName.FixedUnlockLvOrdinal(slots), name);
 		Assert.AreEqual(slots.Effect, effect);
 	}
 

@@ -64,19 +64,19 @@ public partial class ShopSettleMode
 	}
 
 	/// <summary>
-	/// Fixed unlock face copy seam: non-empty fixedUnlockCopy fields win over catalog DisplayName /
-	/// Effect; effect templates format {0} with live xpPerTierBonus percent (50 without a config).
-	/// An empty effect falls back to the legacy default (live xp line for XpGainId when config exists).
+	/// Fixed unlock face copy seam: the NAME always goes through MetaCardDisplayName (Inspector
+	/// copy name as the base, LV suffix on same-named rungs - copy data cannot drop the suffix);
+	/// effect templates format {0} with live xpPerTierBonus percent (50 without a config). An
+	/// empty effect falls back to the legacy default (live xp line for XpGainId when config exists).
 	/// </summary>
 	public static void ResolveFixedUnlockCopy(MetaConfigSO cfg, MetaFixedUnlockDef def, out string displayName, out string effect)
 	{
-		displayName = def != null ? def.DisplayName : "";
+		displayName = MetaCardDisplayName.FixedUnlockDisplayName(cfg, def);
 		effect = def != null ? def.Effect : "";
 		if (def == null) return;
 
 		string customName = null, customEffect = null;
 		bool hasCopy = cfg != null && cfg.TryGetFixedUnlockCopy(def.Id, out customName, out customEffect);
-		if (hasCopy && !string.IsNullOrEmpty(customName)) displayName = customName;
 
 		float xpBonus = cfg != null ? cfg.xpPerTierBonus : 0.5f;
 		string xpArg0 = (xpBonus * 100f).ToString("0.#");

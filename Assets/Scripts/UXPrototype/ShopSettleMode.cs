@@ -943,22 +943,10 @@ public partial class ShopSettleMode : MonoBehaviour
 
 	public static string MetaName(string id, MetaConfigSO cfg)
 	{
-		if (cfg != null)
-		{
-			string customName, customEffect;
-			if (cfg.TryGetRosterCopy(id, out customName, out customEffect) && !string.IsNullOrEmpty(customName))
-				return customName;
-		}
-		switch (id)
-		{
-			case "xp": return "更加老练";
-			case "dir": return "洞察强化";
-			case "hp": return "永久增强";
-			case "funds": return "富有";
-			case "income": return "搜刮";
-			case "sreroll": return "转运";
-			default: return id;
-		}
+		// Single naming exit: the compendium renders the same base name, so the fallback switch
+		// lives in MetaCardDisplayName and this seam only forwards (LV suffixing happens at face
+		// build, not here).
+		return MetaCardDisplayName.RosterBaseName(cfg, id);
 	}
 
 	// ------------------------------------------------------------------ stage build
@@ -1794,7 +1782,11 @@ public partial class ShopSettleMode : MonoBehaviour
 			Debug.LogWarning("[ShopSettleMode] Missing meta card-face asset for '" + metaId + "'; tile skipped.");
 			return false;
 		}
-		return SpawnMetaTile("SettleTile_" + metaId, MetaName(metaId), MetaCardFaceView.UpgradeCaption,
+		// Face name carries the tier this flip lands on: ClaimPick / the bypass path applied
+		// AddMetaTier before the reveal mounts the spread, so MetaTier(id) IS the flipped level.
+		int tier = MetaProgressStore.Current != null ? MetaProgressStore.Current.MetaTier(metaId) : 0;
+		string displayName = MetaCardDisplayName.UpgradeDisplayName(_cfg, metaId, tier);
+		return SpawnMetaTile("SettleTile_" + metaId, displayName, MetaCardFaceView.UpgradeCaption,
 			MetaEffect(metaId), art, slot, spreadScale, index, OnCardFlipped);
 	}
 
