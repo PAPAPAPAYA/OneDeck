@@ -83,7 +83,6 @@ public class ShopSectionPanels : MonoBehaviour
 	private TextMeshPro _upgradeCounterTotal;
 	private PhysButton _rerollButton;
 	private TMP_Text _rerollLabel;
-	private PaletteTint _rerollLabelTint;
 	private GameObject _rerollButtonPrefab;
 	private bool _shelfVisible = true;
 	private bool _rerollRolling;
@@ -428,7 +427,6 @@ public class ShopSectionPanels : MonoBehaviour
 			button.SetWorldFace(face);
 			button.SetWorldAction(() => { if (ShopManager.me != null) ShopManager.me.Reroll(); });
 			_rerollLabel = label;
-			_rerollLabelTint = label != null ? label.GetComponent<PaletteTint>() : null;
 			return button;
 		}
 
@@ -441,7 +439,6 @@ public class ShopSectionPanels : MonoBehaviour
 			out fallbackLabel);
 		fallbackButton.SetWorldAction(() => { if (ShopManager.me != null) ShopManager.me.Reroll(); });
 		_rerollLabel = fallbackLabel;
-		_rerollLabelTint = null;
 		return fallbackButton;
 	}
 
@@ -592,20 +589,8 @@ public class ShopSectionPanels : MonoBehaviour
 		if (disabled != _lastRerollDisabled)
 		{
 			_lastRerollDisabled = disabled;
+			// PhysButton owns the disabled label visuals now (RC-20270102-disabled-button-soft-label).
 			_rerollButton.SetDisabled(disabled);
-			// Prefab label: flip the PaletteTint slot (OwnerText <-> CardTextSoft) instead of
-			// a raw color write — a direct color would be clobbered by the next PaletteTint
-			// re-apply (OnEnable / editor Changed broadcast). The runtime-built fallback label
-			// has no tint component and keeps the direct color flip.
-			if (_rerollLabelTint != null)
-			{
-				_rerollLabelTint.slot = disabled ? PaletteTint.Slot.CardTextSoft : PaletteTint.Slot.OwnerText;
-				_rerollLabelTint.Apply();
-			}
-			else
-			{
-				_rerollLabel.color = disabled ? GameColorPalette.CardTextSoftColor : GameColorPalette.OwnerTextColor;
-			}
 		}
 	}
 

@@ -455,6 +455,53 @@ public class ShopSettleModeTests
 	}
 
 	[Test]
+	public void SettleRerollButton_LabelRidesUnifiedDisabledVisualRule()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			ShopSettleMode mode = box.CreateMode(out GameObject packPanelGo);
+			Transform stage = GetPrivateField<Transform>(mode, "_stage");
+			packPanelGo.transform.SetParent(stage, false);
+
+			SetPrivateField(mode, "_header", NewBareTmp(stage, "Header"));
+			TrySetFieldIfPresent(mode, "_headerCounterUsed", NewBareTmp(stage, "HeaderCounterUsed"));
+			TrySetFieldIfPresent(mode, "_headerCounterTotal", NewBareTmp(stage, "HeaderCounterTotal"));
+			MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
+			MetaSettleSession session = NewSession(3, 0);
+			SetPrivateField(mode, "_session", session);
+
+			InvokePrivate(mode, "RenderPick");
+			PhysButton button = GetPrivateField<PhysButton>(mode, "_settleRerollButton");
+			Assert.IsNotNull(button, "obtained G5 creates the world button");
+			Assert.IsFalse(button.IsDisabled);
+			Assert.AreEqual(GameColorPalette.OwnerTextColor, button.label.color, "enabled label keeps OwnerText");
+
+			Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, MetaProgressStore.Current,
+				MetaPoolProvider.Build(box.RewardPool), box.Cfg, new System.Random(77)));
+			InvokePrivate<object>(mode, "RefreshSettleRerollButton", true, true);
+			Assert.IsTrue(button.IsDisabled, "used reroll disables the button");
+			Assert.AreEqual(GameColorPalette.CardTextSoftColor, button.label.color,
+				"the disabled label softens through the shared rule");
+			Assert.AreEqual(GameColorPalette.CardFaceDimColor, PhysButtonFaceColor(button), "the disabled face dims");
+
+			// A fresh session re-enables: the label must return to its exact baseline.
+			SetPrivateField(mode, "_session", NewSession(3, 0));
+			InvokePrivate<object>(mode, "RefreshSettleRerollButton", true, true);
+			Assert.IsFalse(button.IsDisabled);
+			Assert.AreEqual(GameColorPalette.OwnerTextColor, button.label.color, "re-enable restores the baseline");
+		}
+	}
+
+	private static Color PhysButtonFaceColor(PhysButton button)
+	{
+		var fi = typeof(PhysButton).GetField("_faceRenderer", BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.IsNotNull(fi, "PhysButton needs the _faceRenderer field");
+		var face = (SpriteRenderer)fi.GetValue(button);
+		Assert.IsNotNull(face, "PhysButton face renderer must exist");
+		return face.color;
+	}
+
+	[Test]
 	public void EndDimChrome_RestoresG5SettleRerollButton_AfterRevealDimDisabledIt()
 	{
 		using (var box = new SettleEditModeSandbox())

@@ -602,6 +602,14 @@ public class PhysButton : MonoBehaviour
 	//   Regress:  Play: settle reveal finishes -> 开始新局 face is GreyWhite (ButtonFace), not pure
 	//             white; EditMode: PhysButtonPaletteRestoreTests
 	//   Related:  PaletteTint, Tpl_WorldButton/Face (slot 13 ButtonFace)
+	// VISUAL-FIX(2027-01-02): disabled buttons kept a bright label — the face dimmed but the text
+	//   still read as available, and callers hand-rolled label dimming or bypassed SetDisabled.
+	//   Cause:    ApplyDisabledVisual only handled the face; label color was each caller's job.
+	//   Affects:  every PhysButton disable path now softens/restores its label through
+	//             DisabledButtonVisual (PaletteTint slot-safe, raw-color fallback); the rule
+	//             stays no-op under SetInputSuppressed, which never changes visuals.
+	//   Regress:  EditMode ButtonDisabledVisualTests
+	//   Related:  RC-20270102-disabled-button-soft-label, DisabledButtonVisual
 	private void ApplyDisabledVisual(bool disabled)
 	{
 		if (_faceRenderer != null)
@@ -623,9 +631,11 @@ public class PhysButton : MonoBehaviour
 		{
 			if (IsPointerOver && !_activatingWorldAction) PlayDenyOncePerEnter();
 			RestoreBaselineText();
+			DisabledButtonVisual.ApplyDisabled(label);
 		}
 		else
 		{
+			DisabledButtonVisual.RestoreEnabled(label);
 			StopDeny();
 			RestoreHoverOrRest();
 		}

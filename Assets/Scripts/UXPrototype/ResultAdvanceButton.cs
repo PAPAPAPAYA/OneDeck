@@ -41,14 +41,16 @@ public class ResultAdvanceButton : MonoBehaviour
 		rect.anchoredPosition = new Vector2(layout.advanceButtonHeroLeftMargin, layout.advanceButtonHeroBottomMargin);
 
 		_armAt = Time.unscaledTime + layout.advanceButtonArmDelay;
-		_pill.button.interactable = false;
+		_pill.SetDisabled(true);
 	}
 
 	private void Update()
 	{
 		if (_pill == null || _pill.button == null) return;
 		bool armed = IsArmed && !GamePause.GameplayBlocked;
-		if (_pill.button.interactable != armed) _pill.button.interactable = armed;
+		// SetDisabled is a same-state no-op on the pill, so per-frame calls stay cheap and the
+		// unified disabled visuals apply (arm delay + pause block soften the label too).
+		_pill.SetDisabled(!armed);
 	}
 
 	/// <summary>The button's click entry point; ignored until armed.</summary>

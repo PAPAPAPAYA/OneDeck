@@ -24,7 +24,7 @@ The demo hex values are stand-ins only and are never ported. Production colors c
 | `--face` | interactive face (lit) | `ownerCardColor` | `GreyWhite` |
 | `--face-dim` | disabled face | `cardFaceDim` | `GreyWhite 2` |
 | `--ink` | primary text / dark card | `ownerTextColor` | `Navy` |
-| `--ink-soft` | secondary text | `cardTextSoft` | `SlateGrey` |
+| `--ink-soft` | secondary text; disabled button label | `cardTextSoft` | `SlateGrey` |
 | `--shadow-c` | hard shadow | `cardShadow` | `Midnight Alpha` (#0A0E19 @ 0.50) |
 | `--card-art` (retired 2026-12-15) | card art zone (dark navy) | — not in palette | — |
 | tooltip bg / text | tooltip item | `tooltipBg` / `tooltipText` | `Navy Alpha` / `GreyWhite` |
@@ -49,12 +49,13 @@ One state machine covers buttons and cards alike. States: `rest → hover → pr
 | hover | −`hl` toward top-left | `rs + hl` (ground-anchored) | pointer | — |
 | pressed | +`rs` (lands on shadow) | 0 | pointer | — |
 | held-out | back to hover/rest | restored | pointer | cancelled; release does not fire |
-| disabled | origin (denial anim on enter) | 0 (dim face) | not-allowed | refusal feedback only |
+| disabled | origin (denial anim on enter) | 0 (dim face, dimmed label) | not-allowed | refusal feedback only |
 | read-only | origin | 0 (flat) | default | none |
 
 Rules:
 
-- **R2 interactivity**: interactive = lit face + shadow (lifted); read-only = flat; disabled = dim face + no shadow + denial animation. The converse must hold — information displays (HP numbers, chips) stay flat so players never try to press them.
+- **R2 interactivity**: interactive = lit face + shadow (lifted); read-only = flat; disabled = dim face + softened label + no shadow + denial animation. The converse must hold — information displays (HP numbers, chips) stay flat so players never try to press them.
+- **R2 disabled label (2027-01-02)**: a truly disabled button also softens its label to `--ink-soft` (`CardTextSoft`) and restores the exact pre-disable color / `PaletteTint` slot on enable. The rule lives inside `PhysButton.SetDisabled` and `ResultPillButton.SetDisabled` (shared helper `DisabledButtonVisual`) — callers only call `SetDisabled` and never hand-tint label colors. `SetInputSuppressed` and whole-panel `CanvasGroup` masks are lock language, not the disable language: they must not change face/label colors.
 - **R4 hover**: shadow grows by the same offset the face travels, so the shadow visually stays on the ground.
 - **R5 press**: face lands on the shadow (`pressTarget: ground`), shadow collapses to 0. Press must feel crisp — its duration is always shorter than hover.
 - **R6 hold & cancel**: holding keeps the pressed state; dragging out cancels (release won't fire); dragging back in while still held re-presses.

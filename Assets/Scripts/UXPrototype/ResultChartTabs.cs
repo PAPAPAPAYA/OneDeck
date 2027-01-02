@@ -351,6 +351,11 @@ public class ResultPillButton
 	/// shadow stays a raycast target so taps on a placeholder cannot fall through to page-wide
 	/// click handlers, while Button.interactable=false suppresses click and selection events.
 	/// </summary>
+	// VISUAL-FIX(2027-01-02): the disabled label rides DisabledButtonVisual so re-enable restores
+	//   the exact pre-disable baseline (a pill disabled while selected returns to its own ink)
+	//   instead of this method writing CardTextSoft raw and guessing on the way back.
+	//   Regress:  EditMode ButtonDisabledVisualTests
+	//   Related:  RC-20270102-disabled-button-soft-label, DisabledButtonVisual
 	public void SetDisabled(bool disabled)
 	{
 		// Same-state calls must be no-ops: callers such as PauseMenu re-sync live availability
@@ -365,7 +370,7 @@ public class ResultPillButton
 			_pressed = false;
 			if (_liftTween != null && _liftTween.IsActive()) _liftTween.Kill();
 			face.color = GameColorPalette.CardFaceDimColor;
-			label.color = GameColorPalette.CardTextSoftColor;
+			DisabledButtonVisual.ApplyDisabled(label);
 			Color hiddenShadow = GameColorPalette.ButtonShadowColor;
 			hiddenShadow.a = 0f;
 			shadow.color = hiddenShadow;
@@ -375,6 +380,7 @@ public class ResultPillButton
 
 		Color shadowColor = GameColorPalette.ButtonShadowColor;
 		shadow.color = shadowColor;
+		DisabledButtonVisual.RestoreEnabled(label);
 		SetPressed(false);
 	}
 

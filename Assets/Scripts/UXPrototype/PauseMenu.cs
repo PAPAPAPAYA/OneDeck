@@ -298,8 +298,10 @@ public partial class PauseMenu : MonoBehaviour
 		// The exit cue must be started before teardown; it is short by design so it can
 		// finish while the app is already closing (v6 manifest §7).
 		Sfx.Play(SfxCue.PA06);
-		if (_confirmExitButton != null) _confirmExitButton.button.interactable = false;
-		if (_cancelExitButton != null) _cancelExitButton.button.interactable = false;
+		// Ride SetDisabled for the unified dim + soft-label disabled look; raw interactable
+		// flips bypassed the shared disabled visuals (RC-20270102-disabled-button-soft-label).
+		if (_confirmExitButton != null) _confirmExitButton.SetDisabled(true);
+		if (_cancelExitButton != null) _cancelExitButton.SetDisabled(true);
 		QuitRequested?.Invoke();
 		if (QuitHandlerOverrideForTests != null)
 		{

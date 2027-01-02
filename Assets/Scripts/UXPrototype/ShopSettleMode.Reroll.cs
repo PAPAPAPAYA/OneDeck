@@ -65,7 +65,7 @@ public partial class ShopSettleMode
 
 			button.label = label;
 			button.SetWorldAction(OnSettleReroll);
-			// Empty hoverText keeps PhysButton from swapping 重掷 x N for hover copy on hover.
+			// Empty hoverText keeps PhysButton from swapping 重掷 xN for hover copy on hover.
 			button.hoverText = string.Empty;
 
 			// VISUAL-FIX(2027-01-02): Settle reroll label rendered smaller than the shop reroll button
@@ -78,7 +78,6 @@ public partial class ShopSettleMode
 			//   Regress:  EditMode ShopSettleModeTests.SettleRerollButton_PrefabLabel_InheritsShopPrefabStyle
 			//             plus RC-20270102-g5-settle-reroll-label-match-shop
 			//   Related:  ShopSectionPanels.CreateRerollButton (style authority), RerollButton.prefab
-			_settleRerollLabelTint = label != null ? label.GetComponent<PaletteTint>() : null;
 			_settleRerollLabel = label;
 			_settleRerollFaceSize = visualFaceSize;
 			_settleRerollButton = button;
@@ -99,7 +98,6 @@ public partial class ShopSettleMode
 		if (tmp != null) tmp.textWrappingMode = TextWrappingModes.NoWrap;
 		_settleRerollButton = fallbackButton;
 		_settleRerollLabel = tmp;
-		_settleRerollLabelTint = tmp != null ? tmp.GetComponent<PaletteTint>() : null;
 		_settleRerollFaceSize = new Vector2(2.3f, 0.8f);
 		_settleRerollLastDisabled = null;
 		return _settleRerollButton != null;
@@ -131,16 +129,9 @@ public partial class ShopSettleMode
 		bool canUse = remaining > 0 && !_revealDimVisible && !_exitScheduled;
 		if (_settleRerollLastDisabled != !canUse)
 		{
+			// PhysButton owns the disabled label visuals now (RC-20270102-disabled-button-soft-label);
+			// _settleRerollLabelTint survives only because the ShopSettleMode.cs rebuild-reset writes it.
 			_settleRerollButton.SetDisabled(!canUse);
-			if (_settleRerollLabelTint != null)
-			{
-				_settleRerollLabelTint.slot = !canUse ? PaletteTint.Slot.CardTextSoft : PaletteTint.Slot.OwnerText;
-				_settleRerollLabelTint.Apply();
-			}
-			else if (_settleRerollLabel != null)
-			{
-				_settleRerollLabel.color = !canUse ? GameColorPalette.CardTextSoftColor : GameColorPalette.OwnerTextColor;
-			}
 			_settleRerollLastDisabled = !canUse;
 		}
 
