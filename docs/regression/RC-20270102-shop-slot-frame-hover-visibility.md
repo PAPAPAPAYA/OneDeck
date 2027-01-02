@@ -5,12 +5,13 @@
 > Plan: plan-shop-empty-slot-compendium-style-2027-01-01.md
 > Category: visual
 > EditMode: pass
-> Play: pending
+> Play: pass
 > PlayTier: T1
 > VerifyMode: auto
 > Fixed: 2027-01-02
 > Legacy: none
 > Tests: ShopSlotFrameVisibilityTests (9), ShopShelfSlotFramesTests, UpgradePanelSlotFramesTests, EmptyCardSlotStyleTests
+> LastVerified: 2027-01-02
 
 ## Scenario
 
@@ -37,3 +38,4 @@ Since the 2027-01-01 compendium-style empty-slot restyle, every shelf / deck / u
 ## Play Evidence
 
 <!-- regression-baseline: play=pending last= -->
+- 2027-01-02 | session=user-play-20270102 | kind=manual | tier=T1 | result=pass | User Play eye-check passed 2027-01-02: shelf/deck/upgrade hover lifts expose no recessed slot; buy reveals empty slot frame; self-pick pending slot visible

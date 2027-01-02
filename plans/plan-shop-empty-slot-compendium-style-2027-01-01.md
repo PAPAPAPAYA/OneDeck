@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Evidence: Commit: 0d716e80. Shop shadow ink 0.62 -> 0.9 (GetShopShadowColor) after first Play feedback (shop panels are translucent Navy Alpha over the light topo sheet, so 0.62 composites lighter than the well and inverts the rim); EditMode 53/53 green; user Play eye-check passed 2027-01-01 (recess depth confirmed). Round-2 screenshots: .agent_workspace/rc20270101_shop_round2_initial.png / rc20270101_shop_round2_after_buy.png
-> Regression: 0/2 closed; play-pending: RC-20270101-shop-empty-slot-compendium-style, RC-20270102-shop-slot-frame-hover-visibility
+> Regression: 1/2 closed; play-pending: RC-20270101-shop-empty-slot-compendium-style
 
 ## 背景与裁决
 - 2026-12-17 的空卡位刷新给了商店一个平面暗格（`Navy Faint` @0.42），与图鉴未解锁槽位的「内凹深槽」观感分叉。用户 2027-01-01 裁决采用方案 A：商店三处 section panel（货架/卡组/升级）的空卡位改为图鉴同款内凹槽，且不放任何星标/TMP 文字。
