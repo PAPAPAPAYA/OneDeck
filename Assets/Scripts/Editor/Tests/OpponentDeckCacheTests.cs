@@ -70,7 +70,7 @@ public class OpponentDeckCacheTests
 	private void ResetCacheDisk()
 	{
 		OpponentDeckCache.ResetCacheForTests();
-		string cacheFile = Path.Combine(tempDir, "opponent_cache.json");
+		string cacheFile = OpponentDeckCache.CurrentCacheFilePath;
 		if (File.Exists(cacheFile)) File.Delete(cacheFile);
 	}
 
@@ -667,7 +667,7 @@ public class OpponentDeckCacheTests
 	public void Load_VersionlessLegacyCacheFile_IsDiscardedAndRewrittenWithCurrentVersion()
 	{
 		OpponentDeckCache.GameVersionOverrideForTests = "0.3.0";
-		string cachePath = Path.Combine(tempDir, "opponent_cache.json");
+		string cachePath = OpponentDeckCache.CurrentCacheFilePath;
 		File.WriteAllText(cachePath,
 			"{\"decks\":[{\"deckId\":30,\"sessionNum\":3,\"username\":\"legacyGhost\",\"cardTypeIDs\":[\"wolf\"],\"hpMax\":25}],\"usedDeckIds\":[30],\"playerRating\":1234}");
 
@@ -732,7 +732,7 @@ public class OpponentDeckCacheTests
 
 		SimulateRestart("0.3.0");
 		Assert.AreEqual(1425, OpponentDeckCache.PlayerRating, "a Save after reload must not write playerRating:0 to disk");
-		StringAssert.Contains("\"playerRating\":1425", File.ReadAllText(Path.Combine(tempDir, "opponent_cache.json")));
+		StringAssert.Contains("\"playerRating\":1425", File.ReadAllText(OpponentDeckCache.CurrentCacheFilePath));
 	}
 
 	[Test]

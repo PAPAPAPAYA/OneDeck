@@ -118,7 +118,7 @@ public class OpponentDeckCacheSupplyTests
 
 	private List<int> ReadDiskUsedIds()
 	{
-		string raw = File.ReadAllText(Path.Combine(tempDir, "opponent_cache.json"));
+		string raw = File.ReadAllText(OpponentDeckCache.CurrentCacheFilePath);
 		UsedIdsView view = JsonUtility.FromJson<UsedIdsView>(raw);
 		return view != null && view.usedDeckIds != null ? new List<int>(view.usedDeckIds) : new List<int>();
 	}

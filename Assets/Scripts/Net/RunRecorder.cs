@@ -415,7 +415,7 @@ public static class RunRecorder
 		// Empty result = unfinished (crash / quit mid-run): mark abandoned. A finished run
 		// that never got uploaded (crash between save and enqueue) uploads as-is.
 		if (string.IsNullOrEmpty(last.result)) last.result = ResultAbandoned;
-		if (string.IsNullOrEmpty(last.playerId) && PlayerIdentity.HasIdentity) last.playerId = PlayerIdentity.PlayerId;
+		if (PlayerIdentity.HasIdentity) last.playerId = PlayerIdentity.PlayerId;
 		if (string.IsNullOrEmpty(last.playerId)) return;  // no identity yet - nothing to attach it to
 		if (string.IsNullOrEmpty(last.gameVersion)) last.gameVersion = DeckNetworkClient.GameVersion;
 		// Zero-combat runs (quit before the first completed combat) carry no per-card
@@ -429,7 +429,7 @@ public static class RunRecorder
 	private static void UploadCurrent()
 	{
 		if (ServerConfig.SessionTelemetryIsolated) return;
-		if (string.IsNullOrEmpty(current.playerId) && PlayerIdentity.HasIdentity)
+		if (PlayerIdentity.HasIdentity)
 		{
 			current.playerId = PlayerIdentity.PlayerId;
 		}

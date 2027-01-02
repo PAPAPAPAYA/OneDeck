@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
@@ -20,6 +21,7 @@ using UnityEngine.TestTools;
 public class UploadOutboxTests
 {
 	private string tempDir;
+	private ServerConfig config;
 
 	[SetUp]
 	public void SetUp()
@@ -30,6 +32,13 @@ public class UploadOutboxTests
 		UploadOutbox.DiscardAll();
 		UploadOutbox.ResetCacheForTests();
 		UploadOutbox.SendOverrideForTests = null;
+		config = ScriptableObject.CreateInstance<ServerConfig>();
+		config.enabled = true;
+		ServerConfig.Active = config;
+		PlayerIdentity.OverrideDirectoryForTests = tempDir;
+		File.WriteAllText(Path.Combine(tempDir, "player_identity.json"),
+			"{\"playerId\":\"pid-outbox\",\"username\":\"tester\"}", new UTF8Encoding(false));
+		PlayerIdentity.ResetForTests();
 	}
 
 	[TearDown]
@@ -39,6 +48,10 @@ public class UploadOutboxTests
 		UploadOutbox.DiscardAll();
 		UploadOutbox.OverrideFilePathForTests = null;
 		UploadOutbox.ResetCacheForTests();
+		ServerConfig.Active = null;
+		if (config != null) UnityEngine.Object.DestroyImmediate(config);
+		PlayerIdentity.OverrideDirectoryForTests = null;
+		PlayerIdentity.ResetForTests();
 		if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
 	}
 
@@ -254,5 +267,141 @@ public class UploadOutboxTests
 		UploadOutbox.FlushSynchronouslyForTests();
 
 		Assert.AreEqual(0, UploadOutbox.PendingCount, "a non-RunRecord 413 keeps the drop-and-continue behavior");
+	}
+
+	[Test]
+	public void Flush_UnknownPlayer401_PausesAndReplaysWithNewIdentity()
+	{
+		UploadOutbox.EnqueueRaw("RunRecord", "/api/runs", "{\"playerId\":\"pid-outbox\",\"runId\":\"r-old\",\"keep\":1}");
+		UploadOutbox.EnqueueRaw("LoopReport", "/api/loop-reports", "{\"playerId\":\"pid-outbox\",\"verdict\":\"EnemyDeck\"}");
+
+		int attempts = 0;
+		UploadOutbox.SendOverrideForTests = (path, payload, onOk, onFail) =>
+		{
+			attempts++;
+			if (attempts == 1)
+			{
+				// Mirrors DeckNetworkClient's 401 handling: the current identity is invalidated.
+				PlayerIdentity.InvalidateCurrentEnvironment();
+				onFail(DeckNetworkClient.UnknownPlayerError, 401);
+			}
+			else
+			{
+				onOk("{}");
+			}
+		};
+		LogAssert.Expect(LogType.Warning, new Regex("\\[UploadOutbox\\] 401 unknown_player.*queue paused"));
+
+		UploadOutbox.FlushSynchronouslyForTests();
+
+		Assert.AreEqual(1, attempts, "flush must pause at the 401 unknown_player head");
+		Assert.AreEqual(2, UploadOutbox.PendingCount, "nothing is dropped or lost while paused");
+		Assert.IsFalse(PlayerIdentity.HasIdentity, "unknown_player invalidates the current environment identity");
+
+		string localBaseUrl = config.BaseUrl;
+		File.WriteAllText(Path.Combine(tempDir, "player_identity.json"),
+			"{\"identities\":[{\"baseUrl\":\"" + localBaseUrl + "\",\"playerId\":\"pid-new\",\"username\":\"newuser\"}]}",
+			new UTF8Encoding(false));
+		PlayerIdentity.ResetForTests();
+
+		var sent = new List<string>();
+		UploadOutbox.SendOverrideForTests = (path, payload, onOk, onFail) =>
+		{
+			sent.Add(payload);
+			onOk("{}");
+		};
+		UploadOutbox.FlushSynchronouslyForTests();
+
+		Assert.AreEqual(0, UploadOutbox.PendingCount, "queue replays once a valid identity exists");
+		Assert.AreEqual(2, sent.Count);
+		StringAssert.Contains("\"playerId\":\"pid-new\"", sent[0], "stale playerId is rewritten to the current identity");
+		StringAssert.DoesNotContain("pid-outbox", sent[0]);
+		StringAssert.Contains("\"runId\":\"r-old\"", sent[0], "other fields stay untouched");
+		StringAssert.Contains("\"keep\":1", sent[0]);
+		StringAssert.Contains("\"playerId\":\"pid-new\"", sent[1]);
+	}
+
+	[Test]
+	public void Flush_WithoutIdentity_StaysPausedWithoutSpinning()
+	{
+		File.Delete(Path.Combine(tempDir, "player_identity.json"));
+		PlayerIdentity.ResetForTests();
+		UploadOutbox.EnqueueRaw("RunRecord", "/api/runs", "{\"playerId\":\"pid-stale\",\"runId\":\"r-1\"}");
+
+		int attempts = 0;
+		UploadOutbox.SendOverrideForTests = (path, payload, onOk, onFail) =>
+		{
+			attempts++;
+			onOk("{}");
+		};
+
+		UploadOutbox.FlushSynchronouslyForTests();
+
+		Assert.AreEqual(0, attempts, "no identity: nothing is sent");
+		Assert.AreEqual(1, UploadOutbox.PendingCount, "the entry stays queued until registration");
+	}
+
+	[Test]
+	public void Flush_CrossEnvironmentEntry_IsDroppedWithoutSendingOrRewriting()
+	{
+		string localBaseUrl = config.BaseUrl;
+		UploadOutbox.EnqueueRaw("RunRecord", "/api/runs", "{\"playerId\":\"pid-outbox\",\"runId\":\"r-local\"}");
+
+		config.environment = ServerEnvironment.Production;
+		string prodBaseUrl = config.BaseUrl;
+		File.WriteAllText(Path.Combine(tempDir, "player_identity.json"),
+			"{\"identities\":[{\"baseUrl\":\"" + prodBaseUrl + "\",\"playerId\":\"pid-prod\",\"username\":\"produser\"}]}",
+			new UTF8Encoding(false));
+		PlayerIdentity.ResetForTests();
+
+		var sent = new List<string>();
+		UploadOutbox.SendOverrideForTests = (path, payload, onOk, onFail) =>
+		{
+			sent.Add(payload);
+			onOk("{}");
+		};
+		LogAssert.Expect(LogType.Warning, new Regex("\\[UploadOutbox\\] dropping RunRecord.*enqueued for "
+			+ Regex.Escape(localBaseUrl) + ".*current environment is " + Regex.Escape(prodBaseUrl)));
+
+		UploadOutbox.FlushSynchronouslyForTests();
+
+		Assert.AreEqual(0, sent.Count, "a Local-queued entry must never be sent to Production");
+		Assert.AreEqual(0, UploadOutbox.PendingCount, "it is discarded, not re-addressed");
+	}
+
+	[Test]
+	public void Flush_LegacyEntryWithoutBaseUrl_IsTreatedAsCurrentAndRewritten()
+	{
+		File.WriteAllText(UploadOutbox.OverrideFilePathForTests,
+			"{\"items\":[{\"kind\":\"RunRecord\",\"path\":\"/api/runs\",\"jsonPayload\":\"{\\\"playerId\\\":\\\"stale-pid\\\",\\\"runId\\\":\\\"r-legacy\\\"}\",\"enqueuedAt\":\"t\"}]}",
+			new UTF8Encoding(false));
+		UploadOutbox.ResetCacheForTests();
+
+		var sent = new List<string>();
+		UploadOutbox.SendOverrideForTests = (path, payload, onOk, onFail) =>
+		{
+			sent.Add(payload);
+			onOk("{}");
+		};
+
+		UploadOutbox.FlushSynchronouslyForTests();
+
+		Assert.AreEqual(1, sent.Count);
+		StringAssert.Contains("\"playerId\":\"pid-outbox\"", sent[0]);
+		StringAssert.Contains("\"runId\":\"r-legacy\"", sent[0]);
+		Assert.AreEqual(0, UploadOutbox.PendingCount);
+	}
+
+	[Test]
+	public void Flush_400Rejection_StillDropsHead()
+	{
+		UploadOutbox.EnqueueRaw("RunRecord", "/api/runs", "{\"playerId\":\"pid-outbox\",\"runId\":\"r-bad\"}");
+		UploadOutbox.SendOverrideForTests = (path, payload, onOk, onFail) =>
+			onFail("HTTP/1.1 400 Bad Request", 400);
+		LogAssert.Expect(LogType.Warning, new Regex("\\[UploadOutbox\\] dropping RunRecord.*HTTP 400"));
+
+		UploadOutbox.FlushSynchronouslyForTests();
+
+		Assert.AreEqual(0, UploadOutbox.PendingCount, "non-401 4xx keeps the drop-and-continue semantics");
 	}
 }

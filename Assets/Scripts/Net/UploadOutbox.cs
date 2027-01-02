@@ -23,6 +23,8 @@ public static class UploadOutbox
 		public string enqueuedAt;
 		/// <summary>Draw plan Step 5: set after a 413 retry already stripped every combat series; a second 413 drops the item.</summary>
 		public bool seriesStripped;
+		/// <summary>BaseUrl active at enqueue time; entries from another environment are never sent or re-addressed here. Empty = legacy entry, treated as current.</summary>
+		public string baseUrl;
 	}
 
 	[Serializable]
@@ -115,7 +117,8 @@ public static class UploadOutbox
 			kind = kind,
 			path = path,
 			jsonPayload = jsonPayload,
-			enqueuedAt = NetTime.NowIsoCst8()
+			enqueuedAt = NetTime.NowIsoCst8(),
+			baseUrl = CurrentBaseUrl
 		});
 		while (items.Count > MaxItems) items.RemoveAt(0);
 		Save(items);
@@ -167,9 +170,21 @@ public static class UploadOutbox
 	{
 		ServerConfig config = ServerConfig.Active;
 		if (config == null || !config.enabled || flushing) return;
+		// No valid identity for this environment: keep the queue paused until registration
+		// restores one (avoids spinning on unknown_player retries).
+		if (!PlayerIdentity.HasIdentity) return;
 		if (Load().Count == 0) return;
 		flushing = true;
 		DeckNetworkClient.Me.StartCoroutine(FlushCoroutine());
+	}
+
+	private static string CurrentBaseUrl
+	{
+		get
+		{
+			ServerConfig config = ServerConfig.Active;
+			return config != null ? PlayerIdentity.NormalizeBaseUrl(config.BaseUrl) : string.Empty;
+		}
 	}
 
 	private static IEnumerator FlushCoroutine()
@@ -180,11 +195,37 @@ public static class UploadOutbox
 			while (items.Count > 0)
 			{
 				PendingRequest head = items[0];
+				// Cross-environment guard: an entry enqueued for another BaseUrl must never be
+				// sent from this environment nor re-addressed to its identity.
+				string currentBaseUrl = CurrentBaseUrl;
+				if (!string.IsNullOrEmpty(head.baseUrl) && head.baseUrl != currentBaseUrl)
+				{
+					Debug.LogWarning("[UploadOutbox] dropping " + head.kind + " -> " + head.path
+						+ ": enqueued for " + head.baseUrl + " but current environment is " + currentBaseUrl);
+					items.RemoveAt(0);
+					Save(items);
+					continue;
+				}
+				string currentPlayerId = PlayerIdentity.PlayerId;
+				if (string.IsNullOrEmpty(currentPlayerId) || !PlayerIdentity.HasIdentity)
+				{
+					// No valid identity: keep everything queued and stop; registration resumes the flush.
+					yield break;
+				}
+				// Always send with the current identity so stale payloads (e.g. a run started under
+				// an older account) are not rejected as unknown_player.
+				string rewritten = DeckNetworkClient.RewritePlayerIdInJson(head.jsonPayload, currentPlayerId);
+				if (rewritten != head.jsonPayload)
+				{
+					head.jsonPayload = rewritten;
+					Save(items);
+				}
 				bool done = false;
 				bool ok = false;
 				long statusCode = 0;
+				string error = null;
 				Action<string> onOk = (body) => { ok = true; done = true; };
-				Action<string, long> onFail = (error, code) => { statusCode = code; done = true; };
+				Action<string, long> onFail = (failError, code) => { error = failError; statusCode = code; done = true; };
 				if (SendOverrideForTests != null)
 					SendOverrideForTests(head.path, head.jsonPayload, onOk, onFail);
 				else
@@ -192,10 +233,18 @@ public static class UploadOutbox
 				while (!done) yield return null;
 				if (!ok)
 				{
-					// 4xx = the server rejected the request itself (401 unknown_player /
-					// 400 own_deck / 404 deck_not_found): retrying can never succeed, and
-					// DeckNetworkClient already treats 4xx as final. Drop the poison head so
-					// one bad entry cannot stall every later upload behind it (2026-09-20).
+					// 401 unknown_player means the current identity is invalid, not that the
+					// payload is poison: keep it queued and pause until registration restores
+					// an identity, then replay with the new playerId.
+					if (statusCode == 401 && error == DeckNetworkClient.UnknownPlayerError)
+					{
+						Debug.LogWarning("[UploadOutbox] 401 unknown_player for " + head.kind + " -> " + head.path
+							+ ": queue paused until registration completes");
+						yield break;
+					}
+					// 4xx = the server rejected the request itself (400 own_deck / 404 deck_not_found):
+					// retrying can never succeed, and DeckNetworkClient already treats 4xx as final.
+					// Drop the poison head so one bad entry cannot stall every later upload behind it (2026-09-20).
 					if (statusCode >= 400 && statusCode < 500)
 					{
 						// Draw plan Step 5: a 413 on a RunRecord is a size rejection, not a poison

@@ -24,6 +24,7 @@ public class UsernameRegistrationPanel : MonoBehaviour
 
 	private GameObject overlay;
 	private TMP_InputField inputField;
+	private TextMeshProUGUI environmentText;
 	private TextMeshProUGUI hintText;
 	private bool busy;
 
@@ -50,12 +51,19 @@ public class UsernameRegistrationPanel : MonoBehaviour
 		PlayerIdentity.RaiseRegistrationInputNeededIfNeeded();
 	}
 
+	/// <summary>Environment line shown in the dialog so the user knows which server they register to.</summary>
+	public static string EnvironmentHintText()
+	{
+		return "连接环境：" + PlayerIdentity.EnvironmentLabel;
+	}
+
 	private void ShowIfNoIdentity()
 	{
 		if (TutorialManager.IsTutorialActive) return;
 		if (PlayerIdentity.HasIdentity) return;
 		// Re-raise while already open just resets state; the typed name is kept.
 		hintText.text = string.Empty;
+		if (environmentText != null) environmentText.text = EnvironmentHintText();
 		busy = false;
 		overlay.SetActive(true);
 		// NT-01 rides the shared modal shell (v6 manifest §10): plain M-Open form.
@@ -71,6 +79,7 @@ public class UsernameRegistrationPanel : MonoBehaviour
 			case "username_taken": return "这个名字已被占用,换一个试试.";
 			case "invalid_username": return "名字需要 2-16 个字符.";
 			case "bad_response": return "服务器响应异常,请重试.";
+			case "unknown_player": return "身份已失效,请重新输入名字.";
 			default: return "网络错误,请稍后重试.";
 		}
 	}
@@ -115,6 +124,11 @@ public class UsernameRegistrationPanel : MonoBehaviour
 			CreateContainer(dialogGo.transform, new Vector2(40f, -140f), new Vector2(-40f, -40f)),
 			"输入你的名字", 46f, FontStyles.Bold, TextAlignmentOptions.Center, false)
 			.color = PaletteColor(Field(p => p.resultPanelText), Color.white);
+
+		environmentText = CreateText(
+			CreateContainer(dialogGo.transform, new Vector2(40f, -198f), new Vector2(-40f, -148f)),
+			EnvironmentHintText(), 28f, FontStyles.Normal, TextAlignmentOptions.Center, false);
+		environmentText.color = PaletteColor(Field(p => p.resultPanelText), Color.white);
 
 		inputField = CreateInputField(dialogGo.transform, new Vector2(40f, -330f), new Vector2(-40f, -200f));
 

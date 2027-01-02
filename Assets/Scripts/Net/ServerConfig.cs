@@ -122,6 +122,18 @@ public class ServerConfig : ScriptableObject
 		get { return (environment == ServerEnvironment.Local ? localBaseUrl : productionBaseUrl).TrimEnd('/'); }
 	}
 
+	/// <summary>UI label for an environment: Local -> 本地服, Production -> 线上服.</summary>
+	public static string DisplayNameFor(ServerEnvironment env)
+	{
+		return env == ServerEnvironment.Production ? "线上服" : "本地服";
+	}
+
+	/// <summary>UI label for the active environment.</summary>
+	public string EnvironmentDisplayName
+	{
+		get { return DisplayNameFor(environment); }
+	}
+
 	private ServerEnvironment lastEnvironment;
 	private bool lastEnabled;
 	private bool changeTrackingInitialized;

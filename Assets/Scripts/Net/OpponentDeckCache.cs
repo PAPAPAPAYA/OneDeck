@@ -79,12 +79,16 @@ public static class OpponentDeckCache
 	/// </summary>
 	public static bool OnlyOwnDecks;
 
-	private const string CacheFileName = "opponent_cache.json";
-	private const string CountersFileName = "enemy_source_counters.json";
+	private const string CacheFileNamePrefix = "opponent_cache_";
+	private const string CountersFileNamePrefix = "enemy_source_counters_";
+	private const string LegacyCacheFileName = "opponent_cache.json";
+	private const string LegacyCountersFileName = "enemy_source_counters.json";
 
 	[Serializable]
 	private class CacheFile
 	{
+		/// <summary>BaseUrl this cache belongs to; unmarked legacy files are ignored.</summary>
+		public string baseUrl;
 		public string gameVersion;
 		public List<OpponentDeckEntry> decks = new List<OpponentDeckEntry>();
 		public List<int> usedDeckIds = new List<int>();
@@ -92,8 +96,19 @@ public static class OpponentDeckCache
 		public int playerRating;
 	}
 
+	[Serializable]
+	private class CountersFile
+	{
+		public string baseUrl;
+		public int server;
+		public int local;
+		public int pool;
+	}
+
 	private static CacheFile cache;
+	private static string loadedCacheBaseUrl;
 	private static EnemySourceCounters counters;
+	private static string loadedCountersBaseUrl;
 	private static CurrentOpponent opponent;
 	private static bool prefetchInFlight;
 	private static bool targetedFetchInFlight;
@@ -188,14 +203,63 @@ public static class OpponentDeckCache
 		pendingOfferedDeckIds = new List<int>();
 	}
 
+	private static string CurrentBaseUrl
+	{
+		get
+		{
+			ServerConfig config = ServerConfig.Active;
+			return config != null ? PlayerIdentity.NormalizeBaseUrl(config.BaseUrl) : string.Empty;
+		}
+	}
+
+	private static string EnvironmentFileSuffix()
+	{
+		string baseUrl = CurrentBaseUrl;
+		if (string.IsNullOrEmpty(baseUrl)) return "default";
+		StringBuilder sb = new StringBuilder(baseUrl.Length);
+		foreach (char c in baseUrl)
+		{
+			if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+			else sb.Append('_');
+		}
+		return sb.ToString();
+	}
+
+	private static string BaseDirectory
+	{
+		get { return OverrideDirectoryForTests ?? Application.persistentDataPath; }
+	}
+
+	/// <summary>Absolute path of the opponent cache file for the active environment (test/diagnostic seam).</summary>
+	public static string CurrentCacheFilePath
+	{
+		get { return Path.Combine(BaseDirectory, CacheFileNamePrefix + EnvironmentFileSuffix() + ".json"); }
+	}
+
+	/// <summary>Absolute path of the enemy-source counters file for the active environment (test/diagnostic seam).</summary>
+	public static string CurrentCountersFilePath
+	{
+		get { return Path.Combine(BaseDirectory, CountersFileNamePrefix + EnvironmentFileSuffix() + ".json"); }
+	}
+
 	private static string CacheFilePath
 	{
-		get { return Path.Combine(OverrideDirectoryForTests ?? Application.persistentDataPath, CacheFileName); }
+		get { return CurrentCacheFilePath; }
 	}
 
 	private static string CountersFilePath
 	{
-		get { return Path.Combine(OverrideDirectoryForTests ?? Application.persistentDataPath, CountersFileName); }
+		get { return CurrentCountersFilePath; }
+	}
+
+	private static string LegacyCacheFilePath
+	{
+		get { return Path.Combine(BaseDirectory, LegacyCacheFileName); }
+	}
+
+	private static string LegacyCountersFilePath
+	{
+		get { return Path.Combine(BaseDirectory, LegacyCountersFileName); }
 	}
 
 	/// <summary>True when ghost fetching is switched on (injection also consults this, plan §3.1).</summary>
@@ -743,24 +807,30 @@ public static class OpponentDeckCache
 
 	private static CacheFile Load()
 	{
-		if (cache != null) return cache;
+		string currentBaseUrl = CurrentBaseUrl;
+		if (cache != null && loadedCacheBaseUrl == currentBaseUrl) return cache;
+		// Environment switch: never let one environment's in-memory cache leak into another.
+		cache = null;
+		loadedCacheBaseUrl = currentBaseUrl;
 		string currentVersion = CurrentGameVersion;
-		cache = new CacheFile { gameVersion = currentVersion };
-		bool versionMismatch = false;
+		cache = new CacheFile { gameVersion = currentVersion, baseUrl = currentBaseUrl };
+		bool environmentOrVersionMismatch = false;
 		try
 		{
 			if (File.Exists(CacheFilePath))
 			{
 				CacheFile file = JsonUtility.FromJson<CacheFile>(File.ReadAllText(CacheFilePath, Encoding.UTF8));
-				if (file != null && !string.IsNullOrEmpty(file.gameVersion) && file.gameVersion == currentVersion)
+				if (file != null && !string.IsNullOrEmpty(file.gameVersion) && file.gameVersion == currentVersion
+					&& file.baseUrl == currentBaseUrl)
 				{
 					if (file.decks != null) cache.decks = file.decks;
 					if (file.usedDeckIds != null) cache.usedDeckIds = file.usedDeckIds;
 					cache.playerRating = file.playerRating;
+					cache.baseUrl = currentBaseUrl;
 				}
 				else
 				{
-					versionMismatch = true;
+					environmentOrVersionMismatch = true;
 				}
 			}
 		}
@@ -768,14 +838,20 @@ public static class OpponentDeckCache
 		{
 			// A corrupt cache must never break the game; worst case we fall back locally.
 			Debug.LogWarning("[OpponentDeckCache] cache file unreadable, starting empty: " + e.Message);
-			cache = new CacheFile { gameVersion = currentVersion };
+			cache = new CacheFile { gameVersion = currentVersion, baseUrl = currentBaseUrl };
 		}
-		if (versionMismatch)
+		if (environmentOrVersionMismatch)
 		{
 			// File-level isolation drops old decks, usedDeckIds and MMR together, and persists the
-			// clean file at once so a version-flagged ghost can never re-enter on a later read.
-			Debug.Log("[OpponentDeckCache] cache gameVersion mismatch -> resetting cache for " + currentVersion);
+			// clean file at once so a stale/mismatched cache can never re-enter on a later read.
+			Debug.Log("[OpponentDeckCache] cache environment/version mismatch -> resetting cache for "
+				+ currentBaseUrl + " (" + currentVersion + ")");
 			Save();
+		}
+		else if (File.Exists(LegacyCacheFilePath))
+		{
+			// Pre-isolation cache file has no environment marker: ignore it and refetch.
+			Debug.LogWarning("[OpponentDeckCache] ignoring legacy unmarked cache: " + LegacyCacheFilePath);
 		}
 		return cache;
 	}
@@ -784,6 +860,7 @@ public static class OpponentDeckCache
 	{
 		try
 		{
+			cache.baseUrl = CurrentBaseUrl;
 			string tmp = CacheFilePath + ".tmp";
 			File.WriteAllText(tmp, JsonUtility.ToJson(cache), new UTF8Encoding(false));
 			if (File.Exists(CacheFilePath)) File.Replace(tmp, CacheFilePath, null);
@@ -797,21 +874,43 @@ public static class OpponentDeckCache
 
 	private static void LoadCounters()
 	{
-		if (counters != null) return;
+		string currentBaseUrl = CurrentBaseUrl;
+		if (counters != null && loadedCountersBaseUrl == currentBaseUrl) return;
+		counters = null;
+		loadedCountersBaseUrl = currentBaseUrl;
 		counters = new EnemySourceCounters();
+		bool mismatch = false;
 		try
 		{
 			if (File.Exists(CountersFilePath))
 			{
-				EnemySourceCounters file = JsonUtility.FromJson<EnemySourceCounters>(
+				CountersFile file = JsonUtility.FromJson<CountersFile>(
 					File.ReadAllText(CountersFilePath, Encoding.UTF8));
-				if (file != null) counters = file;
+				if (file != null && file.baseUrl == currentBaseUrl)
+				{
+					counters.server = file.server;
+					counters.local = file.local;
+					counters.pool = file.pool;
+				}
+				else
+				{
+					mismatch = true;
+				}
 			}
 		}
 		catch (Exception e)
 		{
 			Debug.LogWarning("[OpponentDeckCache] counters file unreadable, starting empty: " + e.Message);
 			counters = new EnemySourceCounters();
+		}
+		if (mismatch)
+		{
+			Debug.Log("[OpponentDeckCache] counters environment mismatch -> resetting counters for " + currentBaseUrl);
+			SaveCounters();
+		}
+		else if (File.Exists(LegacyCountersFilePath))
+		{
+			Debug.LogWarning("[OpponentDeckCache] ignoring legacy unmarked counters: " + LegacyCountersFilePath);
 		}
 	}
 
@@ -820,7 +919,14 @@ public static class OpponentDeckCache
 		try
 		{
 			string tmp = CountersFilePath + ".tmp";
-			File.WriteAllText(tmp, JsonUtility.ToJson(counters), new UTF8Encoding(false));
+			CountersFile file = new CountersFile
+			{
+				baseUrl = CurrentBaseUrl,
+				server = counters.server,
+				local = counters.local,
+				pool = counters.pool
+			};
+			File.WriteAllText(tmp, JsonUtility.ToJson(file), new UTF8Encoding(false));
 			if (File.Exists(CountersFilePath)) File.Replace(tmp, CountersFilePath, null);
 			else File.Move(tmp, CountersFilePath);
 		}
@@ -835,8 +941,10 @@ public static class OpponentDeckCache
 	public static void ResetCacheForTests()
 	{
 		cache = null;
+		loadedCacheBaseUrl = null;
 		opponent = null;
 		counters = null;
+		loadedCountersBaseUrl = null;
 		stagedSource = null;
 		reservedEntry = null;
 		reservedBattleIndex = -1;
