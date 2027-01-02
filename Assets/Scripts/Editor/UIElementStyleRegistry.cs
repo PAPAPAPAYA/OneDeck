@@ -100,7 +100,7 @@ public static class UIElementStyleRegistry
 		public int verticalAlignment = 512;
 		public string fontColorHex = "#D1CDC8FF";
 		public string panelSpritePath = "Assets/Resources/Sprites/RoundedCorner.png";
-		public string panelColorHex = "#1A3037B2";
+		public string panelColorHex = "#1A3037FF";
 		public int panelDrawMode = 1;
 		public float labelSizeDeltaX;
 		public float labelSizeDeltaY;
