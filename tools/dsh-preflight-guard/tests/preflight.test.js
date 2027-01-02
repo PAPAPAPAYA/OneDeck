@@ -368,6 +368,23 @@ test('sourceRewrite blocks PowerShell and inline Python .cs rewrites but allows 
 	assert.equal(evaluate({ toolName: 'edit', args: { file_path: csPath, old_string: 'class Y', new_string: 'class Y2' }, cwd: root }), null)
 })
 
+test('sourceRewrite expands same-command $var .cs assignments into write sinks without prefix collisions', () => {
+	const { root, evaluate } = makeEvaluator()
+	const run = (command) => evaluate({ toolName: 'pwsh', args: { command }, cwd: root, sessionId: 's-rewrite-vars' })
+
+	assert.equal(run(`$p = "Assets/Scripts/Card/Foo.cs"; (Get-Content $p -Raw) -replace 'a','b' | Set-Content -Path $p -NoNewline`)?.ruleId, 'fs.script-cs-rewrite')
+	assert.equal(run(`$csPath = 'Assets/Scripts/Bar.cs'\n[System.IO.File]::WriteAllText($csPath, $content)`)?.ruleId, 'fs.script-cs-rewrite')
+	assert.equal(run('${p} = "Assets/Scripts/Baz.cs"; $t | Out-File ${p}')?.ruleId, 'fs.script-cs-rewrite')
+	assert.equal(run('$p = Assets/Scripts/Raw.cs; $v | Add-Content $p')?.ruleId, 'fs.script-cs-rewrite')
+	assert.equal(run('$p = "Assets/Scripts/Old.cs"; $p = "Assets/Scripts/New.cs"; Set-Content $p $t')?.ruleId, 'fs.script-cs-rewrite')
+	assert.equal(run('$p = "Assets/Scripts/Old.cs"; $p = "notes.txt"; Set-Content $p $t'), null)
+
+	assert.equal(run('$p = "Assets/Scripts/Foo.cs"; $path = "notes.txt"; Set-Content $path $t'), null)
+	assert.equal(run('$p = "Assets/Scripts/Foo.cs"; Get-Content $p | Set-Content "$env:TEMP\\out.txt"'), null)
+	assert.equal(run('$p = "Assets/Scripts/Foo.cs"; Get-Content $p | Select-String Foo'), null)
+	assert.equal(run('$p = "Assets/Scripts/Foo.cs"; git diff -- $p'), null)
+})
+
 test('searchHygiene blocks Select-String -Recurse (invalid parameter) and allows grep tool and piped searches', () => {
 	const { root, evaluate } = makeEvaluator()
 	const run = (command) => evaluate({ toolName: 'pwsh', args: { command }, cwd: root })
@@ -391,6 +408,52 @@ test('unityTestGuards requires scene save before run_tests and re-save after eac
 
 	// Anonymous calls fail open.
 	assert.equal(evaluate({ toolName: 'mcp__unity__run_tests', args: {}, cwd: root }), null)
+})
+
+test('unityTestGuards exempts clear_stuck from preconditions and leaves state unchanged', () => {
+	const { root, evaluate } = makeEvaluator()
+	const sid = 's-tests-clear-stuck'
+	const call = (toolName, args = {}) => evaluate({ toolName, args, cwd: root, sessionId: sid })
+	const csPath = path.join(root, 'Assets', 'Scripts', 'Effects', 'HPAlterEffect.cs')
+
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.save-scenes-before-tests')
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode', clear_stuck: true }), null)
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.save-scenes-before-tests')
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode', clear_stuck: false })?.ruleId, 'unity.save-scenes-before-tests')
+
+	call('mcp__unity__manage_scene', { action: 'save' })
+	assert.equal(call('edit', { file_path: csPath, old_string: 'class Y', new_string: 'class Z' }), null)
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode', clear_stuck: true }), null)
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.refresh-before-tests')
+
+	call('mcp__unity__refresh_unity', { compile: 'request', scope: 'all' })
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' }), null)
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode', clear_stuck: true }), null)
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.save-scenes-before-tests')
+
+	const blocked = call('mcp__unity__run_tests', { mode: 'EditMode' })
+	assert.ok(!blocked.reason.includes('unrecoverable except clear_stuck'))
+	assert.ok(blocked.reason.includes('close_unity_save_modal.py'))
+	assert.ok(blocked.reason.includes('SaveScene('))
+	assert.ok(!blocked.reason.includes('SaveOpenScenes();'))
+	assert.ok(!blocked.reason.includes('Call SaveOpenScenes'))
+})
+
+test('unityTestGuards ignores SaveOpenScenes() in execute_code but accepts SaveScene on named scenes', () => {
+	const { root, evaluate } = makeEvaluator()
+	const sid = 's-tests-named-scene'
+	const call = (toolName, args = {}) => evaluate({ toolName, args, cwd: root, sessionId: sid })
+
+	call('mcp__unity__execute_code', { action: 'execute', code: 'UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes(); return "ok";' })
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.save-scenes-before-tests')
+
+	const namedSaveCode = 'for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) { var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i); if (s.isDirty && !string.IsNullOrEmpty(s.path)) UnityEditor.SceneManagement.EditorSceneManager.SaveScene(s); } return "saved";'
+	call('mcp__unity__execute_code', { action: 'execute', code: namedSaveCode })
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' }), null)
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' })?.ruleId, 'unity.save-scenes-before-tests')
+
+	call('mcp__unity__execute_code', { action: 'execute', code: 'UnityEditor.SceneManagement.EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene());' })
+	assert.equal(call('mcp__unity__run_tests', { mode: 'EditMode' }), null)
 })
 
 test('unityTestGuards blocks dirty C# assemblies until refresh, ignores non-assets scope and blocked edits', () => {
@@ -429,7 +492,7 @@ test('unityTestGuards can be disabled per rule family and tracks via execute_cod
 
 	const ev = createEvaluator({ config: { workspaceRoot: root } })
 	const call = (toolName, args = {}) => ev({ toolName, args, cwd: root, sessionId: 's-code' })
-	call('mcp__unity__execute_code', { action: 'execute', code: 'UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes(); return "ok";' })
+	call('mcp__unity__execute_code', { action: 'execute', code: 'UnityEditor.SceneManagement.EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene()); return "ok";' })
 	call('mcp__unity__script_apply_edits', { name: 'HPAlterEffect', path: 'Assets/Scripts/HPAlterEffect.cs', edits: [] })
 	assert.equal(call('mcp__unity__run_tests')?.ruleId, 'unity.refresh-before-tests')
 	call('mcp__unity__execute_code', { action: 'execute', code: 'AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);' })

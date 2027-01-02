@@ -71,9 +71,56 @@ Three false-green patterns were found in one feature:
      0 tests returns `Passed` without forcing a compile - a green that means nothing. Check
      `InternalEditorUtility.isApplicationActive`, verify the result has `total > 0`, and confirm
      the new test names appear in the result.
-   - Before every `run_tests` call, save open scenes (`EditorSceneManager.SaveOpenScenes()`,
-     pre-approved) so the dirty-scene modal cannot block the main thread. Use
-     `init_timeout` ~180000 for full-suite runs; use `clear_stuck: true` if a job is orphaned.
+	- Before every `run_tests` call, save scenes so neither a dirty-scene modal nor an untitled
+	  Save-As dialog can block Unity's main thread. Never call `SaveOpenScenes()` or
+	  `manage_scene({ action: "save" })` while an untitled (`scene.path == ""`) scene is open: both
+	  pop a Save-As file dialog for untitled scenes. Run `execute_code` (pre-approved; requires an
+	  `editor` claim) to close confirmed untitled scenes without prompting and save dirty named scenes:
+		```csharp
+			for (int i = UnityEngine.SceneManagement.SceneManager.sceneCount - 1; i >= 0; i--) {
+				var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+				if (s.isLoaded && string.IsNullOrEmpty(s.path)) {
+					if (UnityEngine.SceneManagement.SceneManager.sceneCount == 1) {
+						UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/GameScene.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+					}
+					UnityEditor.SceneManagement.EditorSceneManager.CloseScene(s, true);
+				}
+			}
+			int savedCount = 0;
+			for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) {
+				var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+				if (s.isLoaded && !string.IsNullOrEmpty(s.path) && s.isDirty && UnityEditor.SceneManagement.EditorSceneManager.SaveScene(s)) savedCount++;
+			}
+			return "namedSaved=" + savedCount;
+		```
+	  Only `string.IsNullOrEmpty(s.path)` untitled scenes are closed (never discard any saved scene
+	  that has an asset path). This snippet matches `rules.js` `SaveScene(` so the guard records a
+	  scene save. Use `init_timeout` ~180000 for full-suite runs.
+	- Distinguish an orphaned Test Runner job from a modal hang before using `clear_stuck: true`:
+	  - Orphaned job only (main thread responds to `execute_code` returning `1+1` promptly):
+	    `run_tests({ clear_stuck: true })` clears the stale job record. `clear_stuck: true` is
+	    exempt from `unity.save-scenes-before-tests` / `unity.refresh-before-tests` and does not
+	    change `savedScenes`/`dirtyCs`.
+	  - Save / Save-As modal open (main thread blocked — `execute_code` and `clear_stuck` both queue
+	    behind the modal and cannot close it): first close the dialog outside Unity via human click
+	    (Cancel) or `python -X utf8 tools/scripts/close_unity_save_modal.py --dry-run` followed by
+	    `python -X utf8 tools/scripts/close_unity_save_modal.py`. Safety bounds of that script: it
+	    only matches visible `Unity.exe` windows of Win32 dialog class `#32770` without
+	    `WS_THICKFRAME` and titled exactly `Scene(s) Have Been Modified`; it picks Cancel/`&Cancel`
+	    (or `action="cancel"` by default, never `Don't Save`/`不保存`) and sends `SendMessageW BM_CLICK`
+	    (no mouse movement, no focus stealing, no `taskkill`), then waits up to `--timeout-sec`
+	    (default 5s) and reports `closed: false` honestly if still open. Use `--dry-run` to inspect
+	    without clicking and `--selftest` for offline checks. THEN call
+	    `run_tests({ clear_stuck: true })` to clear any orphaned job state; THEN run the scene-save
+	    snippet above and call `run_tests` normally. Never click Don't Save and never `taskkill`
+	    Unity for a modal.
+	  - External-scene-change modal (`The open scene(s) have been modified externally` with `Reload`
+	    / `Ignore` buttons, `Ignore` = `IDCANCEL`): can appear after external `git mv` / file moves
+	    followed by a forced refresh and blocks main thread the same way. Never click `Reload`
+	    (reloads from disk, discarding in-memory edits) — inspect with
+	    `python -X utf8 tools/scripts/close_unity_save_modal.py --dry-run --title "The open scene(s) have been modified externally"`
+	    and run the same command without `--dry-run`: default Cancel safely matches only the
+	    `IDCANCEL` `Ignore` button (non-destructive, touches neither disk nor memory).
 8. **Cross-check outside the EditMode suite.**
    - Semantics that also live in the Python sim (`tools/scripts/one_deck_damage_sim.py`) need
      engine-vs-sim parity; a per-side flag or self-attack rule is easy to get wrong in one side.

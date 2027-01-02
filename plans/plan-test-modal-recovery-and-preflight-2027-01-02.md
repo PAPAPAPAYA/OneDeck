@@ -1,7 +1,8 @@
 # Plan: Scene Modal Recovery and Preflight Guard Fixes
 
-> Status: proposed
-> Note: Written 2027-01-02 from the token / preflight / guard retrospective for the main session to merge and dispatch to work session(s). This commit adds the plan document only; it changes no guard code, no scripts and no editor state.
+> Status: implemented
+> Evidence: node --test tools/dsh-preflight-guard/tests/preflight.test.js 27/27 pass; close_unity_save_modal.py --selftest and --dry-run exit 0; plan/tool index --check exit 0 (2027-01-02)
+> Note: Merged 2027-01-02 into preflight rules/tests/docs, tools/scripts/close_unity_save_modal.py, and AGENTS.md named-scene test guidance; sections 1-5 retain the original diagnosis and review record.
 
 ## 1. 背景、审计结论与 CUA 判断
 

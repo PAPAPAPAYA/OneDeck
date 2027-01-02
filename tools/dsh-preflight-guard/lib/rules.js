@@ -581,8 +581,25 @@ function hasPythonCsWrite(text) {
 
 function checkScriptCsRewriteForPwsh(command) {
 	const noComments = maskPowerShell(command, { blankCommentsOnly: true })
-	if (/\b(?:Set-Content|Out-File|Add-Content)\b[^\r\n;|]{0,300}?\.cs(?:["'`\s;|)\]]|$)/i.test(noComments)
-		|| /\[[\w.]*IO\.File\]::(?:WriteAllText|AppendAllText)\s*\([^)]{0,200}\.cs/i.test(noComments)) {
+	const vars = new Map()
+	const assignRe = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s;|&()\[\],]+))/g
+	let am
+	while ((am = assignRe.exec(noComments)) !== null) {
+		const name = am[1] || am[2]
+		const value = am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : am[5])
+		vars.set(name, value)
+	}
+	const expanded = vars.size === 0 ? noComments : noComments.replace(
+		/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
+		(full, braced, bare) => {
+			const key = braced || bare
+			if (!vars.has(key)) return full
+			return `'${String(vars.get(key)).replace(/'/g, "''")}'`
+		},
+	)
+	const sinkRe1 = /\b(?:Set-Content|Out-File|Add-Content)\b[^\r\n;|]{0,300}?\.cs(?:["'`\s;|)\]]|$)/i
+	const sinkRe2 = /\[[\w.]*IO\.File\]::(?:WriteAllText|AppendAllText)\s*\([^)]{0,200}\.cs/i
+	if (sinkRe1.test(noComments) || sinkRe1.test(expanded) || sinkRe2.test(noComments) || sinkRe2.test(expanded)) {
 		return {
 			ruleId: 'fs.script-cs-rewrite',
 			reason: 'Refusing to write a .cs C# source file via PowerShell Set-Content/Out-File/Add-Content or [IO.File]::WriteAllText: whole-file writes convert line endings (LF vs CRLF), drop Tab indentation conventions, and bypass DSH edit diffing + the claim guard. Use edit or apply_patch for C# changes. If this is a formatting-only normalization commit, explain and run a dedicated scoped formatter instead.',
@@ -643,11 +660,11 @@ function createSessionStateTracker() {
 			if (!st) return
 			if (toolName === 'mcp__unity__manage_scene' && args.action === 'save') st.savedScenes = true
 			if (toolName === 'mcp__unity__execute_code' && typeof args.code === 'string') {
-				if (/\b(?:SaveOpenScenes|SaveScene)\s*\(/.test(args.code)) st.savedScenes = true
+				if (/\bSaveScene\s*\(/.test(args.code)) st.savedScenes = true
 				if (/AssetDatabase\.Refresh\s*\(/.test(args.code)) st.dirtyCs = false
 			}
 			if (toolName === 'mcp__unity__refresh_unity' && args.scope !== 'assets') st.dirtyCs = false
-			if (toolName === 'mcp__unity__run_tests') {
+			if (toolName === 'mcp__unity__run_tests' && !(args && args.clear_stuck === true)) {
 				// Tests commonly create/modify scene objects; require a fresh save before the next run.
 				st.savedScenes = false
 			}
@@ -661,26 +678,30 @@ function createSessionStateTracker() {
 
 function checkUnityTestPreconditions(args, st, sessionId) {
 	if (!sessionId) return null
+	if (args && args.clear_stuck === true) return null
 	const state = st || { savedScenes: false, dirtyCs: false }
+	const modalRecovery = ' If a modal dialog is ALREADY open, Unity main thread is blocked so neither saving nor clear_stuck can run until you close the dialog: click Cancel via human or run `python -X utf8 tools/scripts/close_unity_save_modal.py` (use `--dry-run` first to inspect), then `run_tests({ clear_stuck: true })` (exempt and state-neutral) to clear orphaned job state, then save named scenes and call run_tests again.'
+	const saveStep = '  0) mcp__unity__execute_code saving ONLY dirty named scenes (never call EditorSceneManager.SaveOpenScenes() — it pops a Save-As modal on untitled scenes): code "for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) { var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i); if (s.isDirty && !string.IsNullOrEmpty(s.path)) UnityEditor.SceneManagement.EditorSceneManager.SaveScene(s); } return \\"saved\\";"\n'
+	const saveHint = state.savedScenes
+		? ''
+		: ' Also save named open scenes (Step 0 below) because this session has no scene save on record since the last run_tests.'
 	if (state.dirtyCs) {
-		const saveHint = state.savedScenes
-			? ''
-			: ' Also save open scenes (Step 0 below) because this session has no scene save on record since the last run_tests.'
 		return {
 			ruleId: 'unity.refresh-before-tests',
 			reason: `run_tests on a dirty/stale C# assembly is forbidden (AGENTS.md stale-assembly trap: Test Runner can execute old DLL code).${saveHint} Fix before calling run_tests:\n` +
-				(state.savedScenes ? '' : '  0) mcp__unity__manage_scene({ action: "save" })  (or EditorSceneManager.SaveOpenScenes() via execute_code — pre-approved)\n') +
+				(state.savedScenes ? '' : saveStep) +
 				'  1) mcp__unity__refresh_unity({ compile: "request", mode: "force", scope: "all" })\n' +
-				'Then verify EditorApplication.isCompiling == false and Assembly-CSharp.dll mtime > source mtime (if unfocused, use execute_code with AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport)). Only then call run_tests with non-zero test count filters.',
+				'Then verify EditorApplication.isCompiling == false and Assembly-CSharp.dll mtime > source mtime (if unfocused, use execute_code with AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport)). Only then call run_tests with non-zero test count filters.' +
+				modalRecovery,
 		}
 	}
 	if (!state.savedScenes) {
 		return {
 			ruleId: 'unity.save-scenes-before-tests',
-			reason: 'Call SaveOpenScenes before run_tests (AGENTS.md): a "Scene(s) Have Been Modified" modal cannot be intercepted and hangs the Test Runner job (unrecoverable except clear_stuck: true). Pre-approved fix — call either:\n' +
-				'  - mcp__unity__manage_scene({ action: "save" })\n' +
-				'  - or mcp__unity__execute_code({ action: "execute", code: "UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes(); return \\"saved\\";" })\n' +
-				'immediately before this run_tests call (and again before each subsequent run_tests, since tests can dirty scenes).',
+			reason: 'Save named open scenes before run_tests (AGENTS.md): a dirty-scene or untitled Save-As modal blocks Unity main thread (clear_stuck and EditorSceneManager calls also run on main thread, so they cannot close a modal). Never call EditorSceneManager.SaveOpenScenes() (untitled scenes trigger a Save-As modal; CloseScene(s, true) removes confirmed untitled scenes after opening Assets/Scenes/GameScene.unity additively if needed). Pre-approved named-scene save — call either:\n' +
+				saveStep +
+				'  - or save an already named scene directly via EditorSceneManager.SaveScene(SceneManager.GetActiveScene()) when its scene.path is non-empty\n' +
+				'immediately before this run_tests call (and again before each subsequent run_tests, since tests can dirty scenes).' + modalRecovery,
 		}
 	}
 	return null

@@ -7,13 +7,13 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 
 | Status | Count |
 | --- | --- |
-| `active` | 38 |
+| `active` | 39 |
 | `reference` | 24 |
 | `deprecated` | 17 |
 | `archived` | 46 |
 | `unindexed` (pending triage) | 0 |
-| **Indexed total** | **125** |
-| **All tracked scripts** | **125** |
+| **Indexed total** | **126** |
+| **All tracked scripts** | **126** |
 
 ## Maintenance Rules
 
@@ -57,6 +57,7 @@ Source of truth: the top `Status` header block in each tool script. Rebuild with
 | [tools/scripts/build_plan_index.py](../tools/scripts/build_plan_index.py) | AGENTS.md; docs/PlanIndex.md |  |
 | [tools/scripts/build_regression_index.py](../tools/scripts/build_regression_index.py) | AGENTS.md; docs/RegressionTracking.md; docs/RegressionChecklist.md | Source of truth is docs/regression/RC-*.md; docs/RegressionChecklist.md is generated read-only. |
 | [tools/scripts/build_tool_index.py](../tools/scripts/build_tool_index.py) | AGENTS.md; docs/ToolIndex.md |  |
+| [tools/scripts/close_unity_save_modal.py](../tools/scripts/close_unity_save_modal.py) | plans/plan-test-modal-recovery-and-preflight-2027-01-02.md |  |
 | [tools/scripts/collect_play_evidence.py](../tools/scripts/collect_play_evidence.py) | docs/RegressionTracking.md; tools/scripts/build_regression_index.py |  |
 | [tools/scripts/comment_audit_stats.py](../tools/scripts/comment_audit_stats.py) | docs/CommentPolicy.md |  |
 | [tools/scripts/extract_card_data.py](../tools/scripts/extract_card_data.py) | plans/plan-utility-non-slot-physical-2026-09-14.md | Read-only prefab field/effect summary extractor writing JSON to stdout (Cards/3.0 no cost (current)); dual-key takeUpSpace/physicalDeckCard aware. |
