@@ -12,12 +12,12 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 | Status `active` | 242 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 161 |
-| Active Play `pass` | 81 |
+| Active Play `pending` | 160 |
+| Active Play `pass` | 82 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 1 |
-| Open (pending/fail) VerifyMode `manual` | 160 |
+| Open (pending/fail) VerifyMode `manual` | 159 |
 | Active entries linked to a plan (`> Plan:`) | 60 |
 | Active entries unlinked (`Plan: none`) | 182 |
 
@@ -121,7 +121,6 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20260923-row113](regression/RC-20260923-row113.md) | Refactor (2026-09-23): shop page layout config unified — every top-bar/mirror placement value (band/root, 离开商店 + ❚❚ buttons, money chip, chip rows 1-2, avatar/HP viewport + shop... | none | `manual` | `T1` | 2026-09-23 | 113 |
 | [RC-20260923-row114](regression/RC-20260923-row114.md) | Layout model change (2026-09-23): shop top bar goes PER-ELEMENT — every chip/button/mirror anchor carries its own ElementPlacement { xFromLeftEdge, viewportY, width, height, fon... | none | `manual` | `T1` | 2026-09-23 | 114 |
 | [RC-20260922-row112](regression/RC-20260922-row112.md) | Visual fix (2026-09-22): shop numbers de-yellowed — the money chip ($N) and the Deck panel slot counter (03/05) were the only yellow numbers on the shop page, both bound to Game... | none | `manual` | `T1` | 2026-09-22 | 112 |
-| [RC-20260921-row109](regression/RC-20260921-row109.md) | Visual fix (2026-09-21): the Deck panel slot counter read 00/NN for the whole run (never 01/03 … 03/03). RefreshCounter derived used = deckSize − SpawnedEmptySlots.Count on the... | none | `manual` | `T1` | 2026-09-21 | 109 |
 | [RC-20260921-row110](regression/RC-20260921-row110.md) | Feature (2026-09-21): whole shop top bar becomes PAGE content — wheel scroll takes chips, buttons, avatar and HP pill away with the cards. ShopChromeAnchor (per-frame camera cop... | none | `manual` | `T1` | 2026-09-21 | 110 |
 | [RC-20260919-row107](regression/RC-20260919-row107.md) | Shop top bar reordered to the UIKitDemo §08 three-row column on top of the reused combat HUD pieces; three defects in the same batch. (a) HPNumericDisplayHorizontal player side... | none | `manual` | `T1` | 2026-09-19 | 107 |
 | [RC-20260918-row105](regression/RC-20260918-row105.md) | Visual fix (2026-09-18): concurrent pop-up holds landed on the SAME peak — PopUpCard anchored the peak once at pop time from the card's deck-slot index, and mid-cascade buries r... | none | `manual` | `T1` | 2026-09-18 | 105 |
@@ -451,7 +450,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20261002-row134](regression/RC-20261002-row134.md) | 134 | Visual fix (2026-10-02, re-audit item 3): enemy HUD hid during Result — the demo keeps it visible behind the overlay and slides it UP out during the return descent | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-10-02 |
 | [RC-20260925-row118](regression/RC-20260925-row118.md) | 118 | Feature (2026-09-25): panel font bold option — new ShopUXManager.panels.fontBold bool (default false = zero default delta) in the "Shop Section Panels (live tuning)" Inspector g... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-25 |
 | [RC-20260922-row112](regression/RC-20260922-row112.md) | 112 | Visual fix (2026-09-22): shop numbers de-yellowed — the money chip ($N) and the Deck panel slot counter (03/05) were the only yellow numbers on the shop page, both bound to Game... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-22 |
-| [RC-20260921-row109](regression/RC-20260921-row109.md) | 109 | Visual fix (2026-09-21): the Deck panel slot counter read 00/NN for the whole run (never 01/03 … 03/03). RefreshCounter derived used = deckSize − SpawnedEmptySlots.Count on the... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-21 |
+| [RC-20260921-row109](regression/RC-20260921-row109.md) | 109 | Visual fix (2026-09-21): the Deck panel slot counter read 00/NN for the whole run (never 01/03 … 03/03). RefreshCounter derived used = deckSize − SpawnedEmptySlots.Count on the... | none | `unknown` | `pass` | `manual` | `T1` | 2027-01-02 | 2026-09-21 |
 | [RC-20260914-row101](regression/RC-20260914-row101.md) | 101 | Feature/visual change (2026-09-14): cardDesc predicate rename 生物/非生物 → 实体/现象 across the 25 4.0 pool prefabs, and the hover tooltip gained a card-type block — CardType.Status ide... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-14 |
 | [RC-20260817-row70-l208](regression/RC-20260817-row70-l208.md) | 70 (L208) | Physical card colors were driven by serialized ColorSO refs duplicated across the card template prefabs (not the palette): editing GameColorPalette had no effect on cards; oppon... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-08-17 |
 | [RC-20260723-row29-l195](regression/RC-20260723-row29-l195.md) | 29 (L195) | Hover card tag tooltip: cascade overlap arbitration, combat pop-up, autoReveal pause | [prd-power-reaction-status-effect-delta-commit-2026-06-20.md](../plans/prd-power-reaction-status-effect-delta-commit-2026-06-20.md) | `unknown` | `pending` | `manual` | `T1` | - | 2026-07-23 |
