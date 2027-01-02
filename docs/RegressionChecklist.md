@@ -12,12 +12,12 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 | Status `active` | 242 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 162 |
-| Active Play `pass` | 80 |
+| Active Play `pending` | 161 |
+| Active Play `pass` | 81 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 1 |
-| Open (pending/fail) VerifyMode `manual` | 161 |
+| Open (pending/fail) VerifyMode `manual` | 160 |
 | Active entries linked to a plan (`> Plan:`) | 60 |
 | Active entries unlinked (`Plan: none`) | 182 |
 
@@ -179,7 +179,6 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20260621-row34](regression/RC-20260621-row34.md) | Consume/transfer source cards update status text when projectile spawns | none | `manual` | `T1` | 2026-06-21 | 34 |
 | [RC-20260620-row29-l109](regression/RC-20260620-row29-l109.md) | GivePowerToCardThatGotPower missing projectile animation | none | `manual` | `T1` | 2026-06-20 | 29 (L109) |
 | [RC-20260620-row30-l110](regression/RC-20260620-row30-l110.md) | PowerReactionEffect nested Power text commits incrementally per projectile | none | `manual` | `T1` | 2026-06-20 | 30 (L110) |
-| [RC-20260619-row26](regression/RC-20260619-row26.md) | MissingReferenceException when exiting combat while effect animations are still playing | none | `manual` | `T1` | 2026-06-19 | 26 |
 | [RC-20260619-row27](regression/RC-20260619-row27.md) | Combat-scoped value trackers leak stale values into the shop phase | none | `manual` | `T1` | 2026-06-19 | 27 |
 | [RC-20260619-row28](regression/RC-20260619-row28.md) | Exiled reveal-zone card causes next card to be triggered mid-flight when autoReveal is on | none | `manual` | `T1` | 2026-06-19 | 28 |
 | [RC-20260614-row23](regression/RC-20260614-row23.md) | Arc midpoint z jumps to fixed -80 during Stage/Bury/Shuffle/Reveal-to-bottom | none | `manual` | `T1` | 2026-06-14 | 23 |
@@ -456,7 +455,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20260914-row101](regression/RC-20260914-row101.md) | 101 | Feature/visual change (2026-09-14): cardDesc predicate rename 生物/非生物 → 实体/现象 across the 25 4.0 pool prefabs, and the hover tooltip gained a card-type block — CardType.Status ide... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-09-14 |
 | [RC-20260817-row70-l208](regression/RC-20260817-row70-l208.md) | 70 (L208) | Physical card colors were driven by serialized ColorSO refs duplicated across the card template prefabs (not the palette): editing GameColorPalette had no effect on cards; oppon... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-08-17 |
 | [RC-20260723-row29-l195](regression/RC-20260723-row29-l195.md) | 29 (L195) | Hover card tag tooltip: cascade overlap arbitration, combat pop-up, autoReveal pause | [prd-power-reaction-status-effect-delta-commit-2026-06-20.md](../plans/prd-power-reaction-status-effect-delta-commit-2026-06-20.md) | `unknown` | `pending` | `manual` | `T1` | - | 2026-07-23 |
-| [RC-20260619-row26](regression/RC-20260619-row26.md) | 26 | MissingReferenceException when exiting combat while effect animations are still playing | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-06-19 |
+| [RC-20260619-row26](regression/RC-20260619-row26.md) | 26 | MissingReferenceException when exiting combat while effect animations are still playing | none | `unknown` | `pass` | `manual` | `T1` | 2027-01-02 | 2026-06-19 |
 | [RC-20260609-row11](regression/RC-20260609-row11.md) | 11 | afterShuffle effect animations not played until next player click | none | `unknown` | `pass` | `manual` | `T1` | 2026-06-09 | 2026-06-09 |
 
 ### animation (0)
