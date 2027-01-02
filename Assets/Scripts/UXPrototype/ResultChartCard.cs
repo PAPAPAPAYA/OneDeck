@@ -96,8 +96,7 @@ public class ResultChartCard : MonoBehaviour
 		Color faceColor = GameColorPalette.ResultChartFaceColor;
 		Color inkColor = GameColorPalette.ResultChartInkColor;
 		Color mutedColor = GameColorPalette.ResultChartMutedColor;
-		Color shadowColor = GameColorPalette.CardShadowColor;
-		shadowColor.a = 0.6f; // demo rs-panel 8px hard shadow
+		Color shadowColor = GameColorPalette.ButtonShadowColor; // demo rs-panel 8px hard shadow
 
 		var shadow = go.GetComponent<Image>();
 		shadow.sprite = ResultPillButton.CornerSprite;

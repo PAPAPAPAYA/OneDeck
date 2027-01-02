@@ -1,6 +1,6 @@
 # Color Palette and ColorSO
 
-Status: active - audited 2026-12-15; dead slots and log-only colours pruned 2026-12-15; empty-slot well token added 2026-12-17; physical card shadow split to Midnight Alpha 2026-12-18.
+Status: active - audited 2026-12-15; dead slots and log-only colours pruned 2026-12-15; empty-slot well token added 2026-12-17; physical card shadow split to Midnight Alpha 2026-12-18; opaque navy surfaces + buttonShadow split 2027-01-02; buttonShadow moved to translucent Midnight Alpha and pause panel surface shadows dropped 2027-01-02 (iteration 2); hudShadow (opaque Navy) split for top-bar HUD chrome 2027-01-02 (iteration 3).
 
 Chinese usage map (per-colour consumers + merge candidates, 2026-12-15): [ColorPalette_Usage_zh-CN.md](ColorPalette_Usage_zh-CN.md).
 
@@ -31,10 +31,10 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 | `GreyWhite` | #D1CDC8 | `ownerCardColor`, `tooltipText`, `resultPanelText`, `chipText`, `buttonFace`, `hpPlateFacePlayer`, `hpPlateNamePlayer`, `resultChartFace` |
 | `GreyWhite 2` | #BFBCB5 | `hpBarPlayer`, `hpNormalEnemy`, `cardFaceDim`, `hpPlateInkEnemy`, `hpPlateNameEnemy` |
 | `Cream` | #D9D5CA | `opponentTextColor` |
-| `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterEnemy`, `floaterShadow`, `resultPanelBg`, `resultChartInk` |
-| `Navy Alpha` | #1A3037 @ 0.698 | `tooltipBg`, `shopPanelBg`, `chipBg`, `hpPlateShadow`, `settleDim` |
+| `Navy` | #1A3037 | `ownerTextColor`, `startCardTextColor`, `hpNormalPlayer`, `floaterPlayer`, `floaterEnemy`, `floaterShadow`, `resultPanelBg`, `resultChartInk`, `shopPanelBg`, `tooltipBg`, `chipBg`, `hpPlateShadow`, `hudShadow` |
+| `Navy Alpha` | #1A3037 @ 0.698 | `settleDim` |
 | `Navy Faint` | #1A3037 @ 0.42 | `emptySlotWell` (retired 2027-01-01, no runtime consumer) |
-| `Midnight Alpha` | #0A0E19 @ 0.502 | `cardShadow` |
+| `Midnight Alpha` | #0A0E19 @ 0.502 | `cardShadow`, `buttonShadow` |
 | `Midnight` | #121824 | `metaCardArt` |
 | `Red 1` | #A81D27 | `opponentCardColor`, `hpPlateFaceEnemy` |
 | `Red 2` | #801424 | `hpBarEnemy`, `hpLow` |
@@ -64,9 +64,29 @@ A **GameColorPalette field** is a usage slot that points at the ColorSO. Consume
 
 The 31 assets above are the complete set after the 2026-12-15 dead-slot and log-only cleanup, the 2026-12-17 empty-slot refresh (`Navy Faint` / `emptySlotWell`), the 2026-12-18 card-shadow split (`Midnight Alpha` / `cardShadow`) and the 2026-12-19 meta card art window (`Midnight` / `metaCardArt`). The 2027-01-01 change below moved shop empty wells to `slotRecess` and retired `Navy Faint` from runtime use without removing any asset.
 
+## 2027-01-02 opaque navy surfaces and button shadow split
+
+- Shop panels, tooltip/chip backgrounds and HUD plate shadows moved to opaque `Navy`: `shopPanelBg`, `tooltipBg`, `chipBg` and `hpPlateShadow` all point at the `Navy` ColorSO (#1A3037, alpha 1); `settleDim` keeps `Navy Alpha` (@ 0.698) as the only translucent navy fill.
+- New palette field `buttonShadow` (also `Navy`) plus `PaletteTint.Slot.ButtonShadow = 20` (append-only) serve UI button/tab/HUD name-plate hard shadows (`GameColorPalette.ButtonShadowColor`, fallback `CardShadowColor`). Consumers switched from `CardShadowColor` (+ hand-written alpha overrides) to `ButtonShadowColor`: `ShopWorldWidgets`, `CompendiumWorldButton`, `PauseMenu.AddPanelSurface`, `ResultChartTabs` / `ResultPillButton`, `ResultChartCard`, `ResultHeroBand` (hero face also went fully opaque).
+- `cardShadow` (`Midnight Alpha` @ 0.502) stays dedicated to physical card shadows and the `RecessedSlotWellStyle` Lerp base. Shop empty-slot shadows now share the compendium's `GetShadowColor()` (alpha 0.62) — `RecessedSlotWellStyle.ShopShadowAlpha` (0.9) was deleted; `EmptyCardSpace.prefab` bakes `a: 0.62`.
+- Result stats page background went fully opaque: `ResultStatsPanel.backgroundAlpha` default (and the `GameScene.unity` serialized value) is 1.
+- Guards: `CardShadowPaletteTests` (opaque token set, translucent `cardShadow`/`settleDim` preserved), `CompendiumTests`, `EmptyCardSlotStyleTests`, `GameColorPaletteWiringTests`.
+
+## 2027-01-02 iteration 2: translucent button shadows, panel surface shadow dropped
+
+- `buttonShadow` moved from `Navy` to `Midnight Alpha` (#0A0E19 @ 0.502). On the pure `Navy` panels an opaque `Navy` shadow is invisible (same RGB), and `Navy Alpha` shares Navy's RGB too, so it composites back to plain Navy as well. Midnight Alpha composites to a deeper ~#121F28 over Navy, so the shop / compendium / result / pause pill shadows read again. `ButtonShadowColor` consumers (`ShopWorldWidgets`, `CompendiumWorldButton`, `ResultPillButton` / `ResultChartTabs`, `ResultChartCard`, `ResultHeroBand`, the settle-reveal chrome buttons) pick this up with no code change; the ShopHud prefabs bake the new RGBA into their `Shadow` SpriteRenderers (`Tpl_WorldButton`, `Tpl_HpNamePlate` plus the `RerollButton` / `PriceButton` / `ExitButton` / `OptionsButton` variants). (Iteration 3 correction: `Tpl_HpNamePlate` and `ExitButton` later moved to the dedicated opaque `hudShadow` slot — see the iteration 3 section below.)
+- `PauseMenu.AddPanelSurface` no longer creates a panel-level `Shadow` child: `MainPanel`, `ConfirmPanel` and `AbandonPanel` are opaque `ResultPanelBg` bodies floating on the full-screen dim, where a hard shadow added nothing. Pill buttons inside the panels keep their `ButtonShadowColor` (translucent Midnight Alpha) shadows.
+- Guards: `CardShadowPaletteTests` (Midnight Alpha asset path, translucent `buttonShadow`, RGB darker than `ShopPanelBgColor`), `PauseMenuTests.PanelSurfaces_BodyOnly_NoHardShadowChild`, `CompendiumTests`, `ResultChartUITests`.
+
+## 2027-01-02 iteration 3: hudShadow split for top-bar HUD chrome
+
+- User acceptance flagged the top-bar leave-shop button (`ExitButton.prefab`, label `离开商店`) and the `HP25/25` name plate (`Tpl_HpNamePlate.prefab`): both sit on the shop's light world background, not on a Navy panel, where the translucent Midnight Alpha button shadow reads as a washed grey block. A dedicated opaque slot now serves exactly those two shadows: new palette field `hudShadow` (opaque `Navy` #1A3037, alpha 1) plus `PaletteTint.Slot.HudShadow = 21` (append-only) with `GameColorPalette.HudShadowColor` (fallback `ShopPanelBgColor`).
+- `ExitButton.prefab` (nested `Tpl_WorldButton` variant) and `Tpl_HpNamePlate.prefab` override their `Shadow` children to `Slot.HudShadow` with the baked opaque Navy RGBA; `Tpl_WorldButton` itself keeps `Slot.ButtonShadow` (20), so `RerollButton` / `PriceButton` / `OptionsButton` shadows stay translucent Midnight Alpha on the Navy panels, as do the pause-menu pills and compendium buttons.
+- Guards: `CardShadowPaletteTests.TopBarHudChrome_Shadows_UseOpaqueHudShadowSlot` (Navy asset path, opaque alpha, slot overrides, reroll inheritance) plus `GameColorPaletteWiringTests` reflection coverage (`AllColorFields_Wired`).
+
 ## 2027-01-01 shop empty-slot compendium style
 
-- Shop empty slots (`EmptyCardSpace.prefab`, nested in `EmptyCardSpaceParent.prefab`) now visually match the compendium's locked slots: a `cardShadow`-derived drop shadow under an opaque `slotRecess` (`DarkSlate`) well body with the 0.04 left/top inset rim. The shop bakes the heavier `GetShopShadowColor()` (@ alpha 0.9) because its panels are translucent Navy Alpha over the light topo sheet — at 0.62 the shadow composites lighter than the well and the rim stops reading as recessed. The compendium sits on dark navy and keeps `GetShadowColor()` (@ 0.62). Both pieces come from the shared `RecessedSlotWellStyle` also used by `CompendiumCardView`, so the two surfaces cannot drift apart.
+- Shop empty slots (`EmptyCardSpace.prefab`, nested in `EmptyCardSpaceParent.prefab`) visually match the compendium's locked slots: a `cardShadow`-derived drop shadow under an opaque `slotRecess` (`DarkSlate`) well body with the 0.04 left/top inset rim. Originally the shop baked a heavier `GetShopShadowColor()` (@ alpha 0.9) because its panels were translucent Navy Alpha; since 2027-01-02 the panels are opaque Navy and both surfaces share `GetShadowColor()` (@ 0.62) directly. Both pieces come from the shared `RecessedSlotWellStyle` also used by `CompendiumCardView`, so the two surfaces cannot drift apart.
 - `Navy Faint` / `emptySlotWell` lost their last runtime consumer (the well tint moved to `PaletteTint.Slot.SlotRecess`). The ColorSO, the palette field and append-only enum value 19 are all kept; only the docs note the retirement.
 - Guards: `EmptyCardSlotStyleTests` (prefab geometry/colours, wrapper wiring, retired-token presence) and `CompendiumTests` (compendium parity). Plan: `plans/plan-shop-empty-slot-compendium-style-2027-01-01.md`.
 

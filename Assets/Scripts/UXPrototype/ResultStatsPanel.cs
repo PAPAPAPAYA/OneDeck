@@ -310,7 +310,7 @@ public class ResultStatsPanelLayoutV2
 	[Header("Canvas")]
 	public Vector2 referenceResolution = new Vector2(1920f, 1080f);
 	public int sortingOrder = 200;
-	[Range(0f, 1f)] public float backgroundAlpha = 0.85f;
+	[Range(0f, 1f)] public float backgroundAlpha = 1f;
 
 	[Header("Page Composition (fractions of page height)")]
 	[Range(0.1f, 0.4f)] public float heroHeightFraction = 0.24f;

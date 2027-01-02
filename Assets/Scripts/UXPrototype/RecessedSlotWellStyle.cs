@@ -25,11 +25,6 @@ public static class RecessedSlotWellStyle
 	public const float ShadowZOffset = 0.02f;
 	public const float ShadowDarken = 0.55f;
 	public const float ShadowAlpha = 0.62f;
-	// Shop section panels are Navy Alpha over the light topo sheet, so a 0.62-alpha shadow
-	// composites lighter than the SlotRecess well there and the exposed rim stops reading as
-	// recessed. The shop surface carries heavier ink; the compendium sits on dark navy and
-	// keeps ShadowAlpha (CompendiumTests pins it).
-	public const float ShopShadowAlpha = 0.9f;
 
 	private static Sprite _roundedSprite;
 
@@ -43,13 +38,11 @@ public static class RecessedSlotWellStyle
 		return shadowColor;
 	}
 
-	// Shop-baked shadow: same card-shadow derivation, heavier alpha so the exposed rim stays
-	// darker than the well over the translucent light panel backdrop.
+	// Shop-baked shadow: identical to the compendium shadow — shop panels are opaque
+	// navy now, so both surfaces share GetShadowColor()'s 0.62 alpha and never drift.
 	public static Color GetShopShadowColor()
 	{
-		Color shadowColor = Color.Lerp(GameColorPalette.CardShadowColor, Color.black, ShadowDarken);
-		shadowColor.a = ShopShadowAlpha;
-		return shadowColor;
+		return GetShadowColor();
 	}
 
 	public static Color GetWellColor()

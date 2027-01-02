@@ -58,9 +58,8 @@ public class ResultHeroBand : MonoBehaviour
 		rootRect.sizeDelta = size;
 
 		// Hard shadow + face (same offset trick as the pills): the root Image is the shadow,
-		// the face child carries the dark translucent hero background.
-		Color shadowColor = GameColorPalette.CardShadowColor;
-		shadowColor.a = 0.45f;
+		// the face child carries the opaque navy hero background.
+		Color shadowColor = GameColorPalette.ButtonShadowColor;
 		var shadow = go.GetComponent<Image>();
 		shadow.color = shadowColor;
 		shadow.raycastTarget = false;
@@ -75,7 +74,7 @@ public class ResultHeroBand : MonoBehaviour
 		face.sprite = ResultPillButton.CornerSprite;
 		face.type = ResultPillButton.CornerSprite != null ? Image.Type.Sliced : Image.Type.Simple;
 		Color heroBg = GameColorPalette.ResultPanelBgColor;
-		face.color = new Color(heroBg.r, heroBg.g, heroBg.b, 0.78f); // demo hero alpha
+		face.color = heroBg;
 		face.raycastTarget = false;
 		float faceWidth = size.x - 4f;
 		float faceHeight = size.y - 4f;

@@ -53,10 +53,14 @@ public class GameColorPalette : ScriptableObject
 	public ColorSO tooltipText;
 	public ColorSO resultPanelBg;
 	public ColorSO resultPanelText;
-	public ColorSO shopPanelBg;	// translucent dark section panel — UIKitDemo 08 shop page
+	public ColorSO shopPanelBg;	// opaque navy section panel — UIKitDemo 08 shop page
 
 	[Header("UI Kit / Physical UI")]
-	public ColorSO cardShadow;	// hard shadow under lifted physical faces — --shadow-c
+	public ColorSO cardShadow;	// translucent hard shadow under lifted physical card faces — --shadow-c
+	[Tooltip("UI button/tab hard shadow — translucent Midnight Alpha, composites darker than the opaque Navy panel behind it")]
+	public ColorSO buttonShadow;
+	[Tooltip("Opaque Navy shadow for top-bar HUD chrome (leave-shop button, HP name plate)")]
+	public ColorSO hudShadow;
 	public ColorSO settleDim;	// settle reveal full-viewport dim — shares Navy Alpha
 	public ColorSO cardFaceDim;	// disabled face — --face-dim
 	public ColorSO cardTextSoft;	// secondary card text — --ink-soft
@@ -121,6 +125,10 @@ public class GameColorPalette : ScriptableObject
 	// UI kit / physical UI colors ("UI Kit / Physical UI" group) — card template
 	// v2 zones and the physical interaction tokens from docs/demo/UIKitDemo.html.
 	public static Color CardShadowColor => Me != null && Me.cardShadow != null ? Me.cardShadow.value : Color.white;
+	public static Color ButtonShadowColor => Me != null && Me.buttonShadow != null ? Me.buttonShadow.value : CardShadowColor;
+	// Top-bar HUD chrome (leave-shop button, HP name plate) needs an OPAQUE shadow so it
+	// reads as a solid Navy block; ButtonShadow stays translucent for panel buttons.
+	public static Color HudShadowColor => Me != null && Me.hudShadow != null ? Me.hudShadow.value : (Me != null && Me.shopPanelBg != null ? Me.shopPanelBg.value : Color.white);
 	public static Color SettleDimColor => Me != null && Me.settleDim != null ? Me.settleDim.value : Color.white;
 	public static Color CardFaceDimColor => Me != null && Me.cardFaceDim != null ? Me.cardFaceDim.value : Color.white;
 	public static Color CardTextSoftColor => Me != null && Me.cardTextSoft != null ? Me.cardTextSoft.value : Color.white;

@@ -597,18 +597,11 @@ public partial class PauseMenu : MonoBehaviour
 
 	private void AddPanelSurface(RectTransform panel)
 	{
-		RectTransform shadowRect = MakeRect("Shadow", panel);
-		shadowRect.anchorMin = Vector2.zero;
-		shadowRect.anchorMax = Vector2.one;
-		shadowRect.offsetMin = new Vector2(10f, -12f);
-		shadowRect.offsetMax = new Vector2(10f, -12f);
-		var shadow = shadowRect.gameObject.AddComponent<Image>();
-		Color shadowColor = GameColorPalette.CardShadowColor;
-		shadowColor.a = 0.9f;
-		shadow.color = shadowColor;
-		shadow.raycastTarget = false;
-		StyleRounded(shadow);
-
+		// 2027-01-02 iteration: the panel no longer carries its own hard Shadow child —
+		// the opaque ResultPanelBg body already reads as a raised card on the full-screen
+		// dim, and an opaque Navy shadow was invisible against the Navy panels anyway.
+		// Pill buttons inside the panel keep their ButtonShadowColor (translucent
+		// Midnight Alpha) shadows via ResultPillButton.
 		RectTransform bodyRect = MakeRect("Body", panel);
 		FillParent(bodyRect);
 		var body = bodyRect.gameObject.AddComponent<Image>();

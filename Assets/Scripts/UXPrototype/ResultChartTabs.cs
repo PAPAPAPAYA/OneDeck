@@ -56,7 +56,6 @@ public class ResultPillButton
 	// source. Shadow is near-solid — 0.45 alpha vanished on the dark page.
 	private const float RaisedLift = 3f;
 	private const float HoverLift = 5f;
-	private const float ShadowAlpha = 0.9f;
 	private const float HoverDuration = PhysButton.SharedHoverDuration;
 	private const float PressDuration = PhysButton.SharedPressDuration;
 	private const float HoverOvershoot = PhysButton.SharedHoverOvershoot;
@@ -69,8 +68,7 @@ public class ResultPillButton
 	{
 		Color faceColor = GameColorPalette.ButtonFaceColor; // same face slot as shop top-bar/reroll/price buttons
 		Color inkColor = GameColorPalette.ResultChartInkColor;
-		Color shadowColor = GameColorPalette.CardShadowColor;
-		shadowColor.a = ShadowAlpha;
+		Color shadowColor = GameColorPalette.ButtonShadowColor;
 
 		var result = new ResultPillButton();
 		result.root = new GameObject("Pill_" + text, typeof(RectTransform), typeof(Image));
@@ -368,15 +366,14 @@ public class ResultPillButton
 			if (_liftTween != null && _liftTween.IsActive()) _liftTween.Kill();
 			face.color = GameColorPalette.CardFaceDimColor;
 			label.color = GameColorPalette.CardTextSoftColor;
-			Color hiddenShadow = GameColorPalette.CardShadowColor;
+			Color hiddenShadow = GameColorPalette.ButtonShadowColor;
 			hiddenShadow.a = 0f;
 			shadow.color = hiddenShadow;
 			ApplyLift(RaisedOffset, false);
 			return;
 		}
 
-		Color shadowColor = GameColorPalette.CardShadowColor;
-		shadowColor.a = ShadowAlpha;
+		Color shadowColor = GameColorPalette.ButtonShadowColor;
 		shadow.color = shadowColor;
 		SetPressed(false);
 	}
@@ -398,8 +395,7 @@ public class ResultPillButton
 			return;
 		}
 		_pressed = pressed;
-		Color shadowColor = GameColorPalette.CardShadowColor;
-		shadowColor.a = ShadowAlpha;
+		Color shadowColor = GameColorPalette.ButtonShadowColor;
 		if (shadow != null) shadow.color = shadowColor;
 
 		// VISUAL-FIX(2026-12-13): the active tab used to shrink because the selected state

@@ -78,8 +78,8 @@ public class EmptyCardSlotStyleTests
 		AssertVector3(wellTr.localPosition, RecessedSlotWellStyle.GetWellWorldOffset() / WrapperScale, label + ": well local position");
 
 		// PaletteTint drives the well; the shadow bakes GetShopShadowColor() because PaletteTint
-		// cannot express the card-shadow Lerp/alpha derivation. The shop surface uses the heavier
-		// shop ink so the exposed rim stays darker than the well over the light translucent panel.
+		// cannot express the card-shadow Lerp/alpha derivation. Shop panels are opaque navy now,
+		// so the shop shadow is identical to the compendium GetShadowColor() (alpha 0.62).
 		AssertColor(shadow.color, RecessedSlotWellStyle.GetShopShadowColor(), label + ": baked shadow color must equal GetShopShadowColor()");
 		Assert.IsEmpty(shadowTr.GetComponents<PaletteTint>(), label + ": shadow must not carry PaletteTint (no Lerp/alpha override possible)");
 		PaletteTint tint = wellTr.GetComponent<PaletteTint>();
@@ -205,7 +205,8 @@ public class EmptyCardSlotStyleTests
 		expectedShadow.a = 0.62f;
 		AssertColor(RecessedSlotWellStyle.GetShadowColor(), expectedShadow, "GetShadowColor must derive from cardShadow (Lerp 0.55, alpha 0.62)");
 		Color expectedShopShadow = Color.Lerp(GameColorPalette.CardShadowColor, Color.black, 0.55f);
-		expectedShopShadow.a = 0.9f;
-		AssertColor(RecessedSlotWellStyle.GetShopShadowColor(), expectedShopShadow, "GetShopShadowColor must derive from cardShadow (Lerp 0.55, alpha 0.9)");
+		expectedShopShadow.a = RecessedSlotWellStyle.ShadowAlpha;
+		AssertColor(RecessedSlotWellStyle.GetShopShadowColor(), expectedShopShadow, "GetShopShadowColor must derive from cardShadow (Lerp 0.55, alpha 0.62)");
+		AssertColor(RecessedSlotWellStyle.GetShopShadowColor(), RecessedSlotWellStyle.GetShadowColor(), "Shop and compendium empty-slot shadows share GetShadowColor()");
 	}
 }

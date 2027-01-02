@@ -92,9 +92,9 @@ public class ResultChartUITests : HeadlessCombatTestFixture
 		var pressedShadow = pressedPill.GetComponent<Image>();
 		var unpressedShadow = unpressedPill.GetComponent<Image>();
 		Assert.IsTrue(pressedShadow.enabled, "active pill keeps its root raycast target");
-		Assert.AreEqual(0.9f, pressedShadow.color.a, 0.0001f, "active pill shadow stays visible");
+		Assert.AreEqual(GameColorPalette.ButtonShadowColor, pressedShadow.color, "active pill shadow uses ButtonShadowColor");
 		Assert.IsTrue(unpressedShadow.enabled, "raised pill shadow stays enabled");
-		Assert.AreEqual(0.9f, unpressedShadow.color.a, 0.0001f, "raised pill shadow is visible");
+		Assert.AreEqual(GameColorPalette.ButtonShadowColor, unpressedShadow.color, "raised pill shadow is visible");
 	}
 
 	[Test]

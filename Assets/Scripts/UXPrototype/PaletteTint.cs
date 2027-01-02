@@ -41,6 +41,11 @@ public class PaletteTint : MonoBehaviour
 		HpPlateNameEnemy = 18,
 		// Empty card-slot well (plan-empty-card-slot-refresh-2026-12-17).
 		EmptySlotWell = 19,
+		// UI button/tab hard shadow — translucent Midnight Alpha, stays visible on opaque Navy panels.
+		ButtonShadow = 20,
+		// Opaque Navy shadow for top-bar HUD chrome (leave-shop button, HP name plate) —
+		// user ruling 2027-01-02: these must read as solid Navy, not translucent Midnight Alpha.
+		HudShadow = 21,
 	}
 
 	[Tooltip("Which GameColorPalette slot paints this GameObject's SpriteRenderer / TMP_Text.")]
@@ -124,6 +129,8 @@ public class PaletteTint : MonoBehaviour
 			case Slot.HpPlateInkEnemy: return GameColorPalette.HpPlateInkEnemyColor;
 			case Slot.HpPlateNameEnemy: return GameColorPalette.HpPlateNameEnemyColor;
 			case Slot.EmptySlotWell: return GameColorPalette.EmptySlotWellColor;
+			case Slot.ButtonShadow: return GameColorPalette.ButtonShadowColor;
+			case Slot.HudShadow: return GameColorPalette.HudShadowColor;
 			default: return Color.white;
 		}
 	}

@@ -10,7 +10,7 @@ using UnityEngine;
 /// Byte-level invariants carried over from the original recipes (do not "improve" in
 /// place — the panels render against these exact values):
 ///   - button hierarchy Root(BoxCollider2D)/Visual/Shadow(z +0.04, under Root)/Face
-///     (z +0.02, under Visual)/Label(under Visual), colors CardShadowColor /
+///     (z +0.02, under Visual)/Label(under Visual), colors ButtonShadowColor /
 ///     OwnerCardColor / OwnerTextColor, hoverLift = restShadow;
 ///   - chip root z 0.02, dark chips on ShopPanelBgColor else TooltipBgColor, white
 ///     TooltipTextColor label with a width-0.15 rect inset;
@@ -115,7 +115,7 @@ public static class ShopWorldWidgets
 		SpriteRenderer shadow = shadowGo.GetComponent<SpriteRenderer>();
 		shadow.sprite = sprite;
 		shadow.drawMode = SpriteDrawMode.Sliced;
-		shadow.color = GameColorPalette.CardShadowColor;
+		shadow.color = GameColorPalette.ButtonShadowColor;
 		shadow.size = size;
 
 		GameObject faceGo = new GameObject("Face", typeof(SpriteRenderer));
@@ -150,7 +150,7 @@ public static class ShopWorldWidgets
 		SpriteRenderer shadow = shadowGo.GetComponent<SpriteRenderer>();
 		shadow.sprite = sprite;
 		shadow.drawMode = SpriteDrawMode.Sliced;
-		shadow.color = GameColorPalette.CardShadowColor;
+		shadow.color = GameColorPalette.ButtonShadowColor;
 
 		GameObject faceGo = new GameObject("Face", typeof(SpriteRenderer));
 		faceGo.transform.SetParent(visualGo.transform, false);

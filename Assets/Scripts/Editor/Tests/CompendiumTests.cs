@@ -460,23 +460,21 @@ public class CompendiumTests
 	}
 
 	[Test]
-	public void WorldButtons_KeepAuthoredShadowVisibleOnNavy_WithLayoutClearance()
+	public void WorldButtons_UseMidnightAlphaShadow_WithLayoutClearance()
 	{
 		CompendiumPage page = OpenViaPause();
 		page.AdvanceRevealForTests(10000f);
 		Assert.IsFalse(page.IsRevealing);
 
 		CompendiumWorldButton[] buttons = page.FilterButtons.Concat(new[] { page.BackButton }).ToArray();
-		Color expectedShadow = GameColorPalette.CardShadowColor;
-		Assert.AreNotEqual(GameColorPalette.ResultPanelBgColor, expectedShadow,
-			"The shared card shadow must stay distinct from the navy panel background.");
-		Assert.Less(expectedShadow.a, 1f, "The card shadow is a translucent ink, not an opaque navy wash.");
+		Color expectedShadow = GameColorPalette.ButtonShadowColor;
+		Assert.Less(expectedShadow.a, 1f, "The button shadow is the translucent Midnight Alpha token.");
 		foreach (CompendiumWorldButton button in buttons)
 		{
 			Assert.IsNotNull(button.Shadow);
 			Assert.IsTrue(button.Shadow.enabled && button.Shadow.gameObject.activeInHierarchy);
 			Assert.AreEqual(expectedShadow, button.ShadowColor,
-				"Compendium button shadows use the shared palette card shadow.");
+				"Compendium button shadows use the shared translucent Midnight Alpha button shadow.");
 			Assert.AreEqual(button.Face.sprite, button.Shadow.sprite);
 			// Unified rest shadow travel is 0.075 (was 0.1 baked / 0.1085 hover lift; RC-20261229-button-motion-unify-pill-press).
 			Vector3 shadowLocal = button.Shadow.transform.localPosition;

@@ -175,7 +175,7 @@ public class CompendiumWorldButton : MonoBehaviour
 		_face.size = size;
 		_shadow.drawMode = SpriteDrawMode.Sliced;
 		_shadow.size = size;
-		_shadow.color = GameColorPalette.CardShadowColor;
+		_shadow.color = GameColorPalette.ButtonShadowColor;
 		Vector3 shadowLocal = _shadow.transform.localPosition;
 		// Align shadow xy with PressOffset so the pressed face lands flush on it; keep z ordering.
 		_shadow.transform.localPosition = new Vector3(RestShadowOffset, -RestShadowOffset, shadowLocal.z);

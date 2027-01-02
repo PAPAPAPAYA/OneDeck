@@ -426,10 +426,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20260517-row3](regression/RC-20260517-row3.md) | 3 | Existing cards snap instantly when new card added + Bury/Stage | none | `unknown` | `pass` | `manual` | `T1` | 2026-05-17 | 2026-05-17 |
 | [RC-20260515-row2](regression/RC-20260515-row2.md) | 2 | Bury-then-Stage reactive chain causes wrong animation target index | none | `unknown` | `pass` | `manual` | `T1` | 2026-05-15 | 2026-05-15 |
 
-### ui (23)
+### ui (24)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20270102-ui-opaque-navy-shadows-and-panels](regression/RC-20270102-ui-opaque-navy-shadows-and-panels.md) | none | UI surfaces stay opaque Navy; button/tab shadows use translucent Midnight Alpha; top-bar HUD chrome (leave-shop button, HP name plate) keeps opaque Navy hudShadow; pause panels drop their surface shadow; shop empty-slot shadow matches compendium (0.62) | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270101-button-align-geometry-e-hit-p012](regression/RC-20270101-button-align-geometry-e-hit-p012.md) | none | Button label Geometry E alignment, static P=0.12 non-overlapping hit areas, and unified 0.20-world pill corner circles | none | `pass` | `pass` | `manual` | `T1` | 2027-01-01 | 2027-01-01 |
 | [RC-20261229-result-advance-in-hero](regression/RC-20261229-result-advance-in-hero.md) | none | Result advance button sits inside hero band bottom-left | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-29 |
 | [RC-20261216-row191](regression/RC-20261216-row191.md) | 191 | Visual fix (2026-12-16, OLM probe run pass=70 fail=3): the settle mode left the shop shelf panel, its header and the reroll button visible next to the pack panel - E2a shelf sup... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-16 |
