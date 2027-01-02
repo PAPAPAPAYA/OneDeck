@@ -458,13 +458,72 @@ public class ButtonUnificationGuardTests
 				Rect faceInParent = LocalRectInParent((RectTransform)p.face.transform, (RectTransform)row);
 				Assert.GreaterOrEqual(hitInParent.width + 0.01f, faceInParent.width, "Hit contains full Face width");
 				Assert.GreaterOrEqual(hitInParent.height + 0.01f, faceInParent.height, "Hit contains full Face height");
-				Assert.LessOrEqual(p.hitRect.anchoredPosition.magnitude, 1e-3f, "centred symmetric neighbours keep Hit centred on root");
 			}
-			for (int i = 1; i < pills.Count; i++)
+
+			// Edge pills keep the full padRef on the outer side while inner pills recenter, so a
+			// blanket centring assert only held at resolutions where the pads do not overlap;
+			// assert the per-role solver contract instead.
+			var ordered = new List<ResultPillButton>(pills);
+			ordered.Sort((a, b) => ((RectTransform)a.root.transform).anchoredPosition.x
+				.CompareTo(((RectTransform)b.root.transform).anchoredPosition.x));
+			var faceRectsInRow = new List<Rect>(ordered.Count);
+			var hitRectsInRow = new List<Rect>(ordered.Count);
+			for (int i = 0; i < ordered.Count; i++)
 			{
-				Rect prev = LocalRectInParent(pills[i - 1].hitRect, (RectTransform)row);
-				Rect cur = LocalRectInParent(pills[i].hitRect, (RectTransform)row);
-				Assert.LessOrEqual(prev.xMax - cur.xMin, 0.05f, "adjacent pill Hit rects do not overlap (gap 12 ref < 2*padRef)");
+				faceRectsInRow.Add(LocalRectInParent((RectTransform)ordered[i].root.transform, (RectTransform)row));
+				hitRectsInRow.Add(LocalRectInParent(ordered[i].hitRect, (RectTransform)row));
+			}
+
+			// RefreshSiblings positions these Hit rects through this same pure helper, so the
+			// solver output is the resolution-independent expectation.
+			List<Rect> resolved = ResultPillButton.ComputeNonOverlappingHitRects(faceRectsInRow, padRef);
+			for (int i = 0; i < resolved.Count; i++)
+			{
+				Assert.LessOrEqual((hitRectsInRow[i].center - resolved[i].center).magnitude, 0.05f, "Hit centre matches production solver");
+				Assert.LessOrEqual(Mathf.Abs(hitRectsInRow[i].width - resolved[i].width), 0.05f, "Hit width matches production solver");
+				Assert.LessOrEqual(Mathf.Abs(hitRectsInRow[i].height - resolved[i].height), 0.05f, "Hit height matches production solver");
+			}
+
+			if (2f * padRef - gap <= ButtonHitArea.OverlapTolerance)
+			{
+				// Desired pads are already disjoint at this resolution, so every pill keeps the
+				// ideal symmetric expansion.
+				for (int i = 0; i < ordered.Count; i++)
+				{
+					Assert.LessOrEqual((hitRectsInRow[i].center - faceRectsInRow[i].center).magnitude, 1e-3f, "non-overlapping pads keep every Hit centred on its pill");
+					Assert.AreEqual(faceRectsInRow[i].width + 2f * padRef, hitRectsInRow[i].width, 0.05f, "every Hit keeps the full bilateral padRef");
+					Assert.AreEqual(faceRectsInRow[i].xMin - padRef, hitRectsInRow[i].xMin, 0.05f, "Hit keeps full padRef outside the left edge");
+					Assert.AreEqual(faceRectsInRow[i].xMax + padRef, hitRectsInRow[i].xMax, 0.05f, "Hit keeps full padRef outside the right edge");
+				}
+			}
+			else
+			{
+				// Pads overlap at this resolution: edge pills retreat inward only, inner pills
+				// recenter between both neighbour tangency midpoints.
+				for (int i = 0; i < ordered.Count; i++)
+				{
+					if (i == 0 || i == ordered.Count - 1)
+					{
+						if (i == 0)
+						{
+							Assert.AreEqual(faceRectsInRow[i].xMin - padRef, hitRectsInRow[i].xMin, 0.05f, "leftmost Hit keeps full padRef on the outer side");
+						}
+						else
+						{
+							Assert.AreEqual(faceRectsInRow[i].xMax + padRef, hitRectsInRow[i].xMax, 0.05f, "rightmost Hit keeps full padRef on the outer side");
+						}
+						Assert.LessOrEqual(hitRectsInRow[i].width, faceRectsInRow[i].width + 2f * padRef + 0.05f, "retreated edge Hit never widens past the ideal pad");
+					}
+					else
+					{
+						Assert.LessOrEqual((hitRectsInRow[i].center - faceRectsInRow[i].center).magnitude, 1e-3f, "inner pills stay centred after symmetric retreat");
+						Assert.AreEqual(faceRectsInRow[i].width + gap, hitRectsInRow[i].width, 0.05f, "inner Hit spans between both neighbour tangency midpoints");
+					}
+				}
+			}
+			for (int i = 1; i < ordered.Count; i++)
+			{
+				Assert.LessOrEqual(hitRectsInRow[i - 1].xMax - hitRectsInRow[i].xMin, 0.05f, "adjacent pill Hit rects do not overlap");
 			}
 
 			// Isolated pill gets full unretreated padRef on both sides.
