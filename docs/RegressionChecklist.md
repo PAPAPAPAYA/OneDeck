@@ -8,18 +8,18 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 250 |
-| Status `active` | 237 |
+| Entries total | 253 |
+| Status `active` | 240 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 162 |
-| Active Play `pass` | 75 |
+| Active Play `pending` | 164 |
+| Active Play `pass` | 76 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 1 |
-| Open (pending/fail) VerifyMode `manual` | 162 |
+| Open (pending/fail) VerifyMode `manual` | 163 |
 | Active entries linked to a plan (`> Plan:`) | 60 |
-| Active entries unlinked (`Plan: none`) | 178 |
+| Active entries unlinked (`Plan: none`) | 180 |
 
 ## Open Play Items (pending or fail)
 
@@ -40,7 +40,6 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20261215-row185](regression/RC-20261215-row185.md) | Feature (2026-12-15, plan-settle-mode-left-column-2026-12-14 Stages 1-2 + rulings R17-R21): the settle mode is now LEFT-COLUMN page content - LV chip + XP bar row, then the 卡包 p... | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `manual` | `T1` | 2026-12-15 | 185 |
 | [RC-20261227-settle-reveal-confirm-button](regression/RC-20261227-settle-reveal-confirm-button.md) | Settle reveal forwards via bottom white rounded confirm button and full shop dims except spread, confirm and pause button | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `manual` | `T1` | 2026-12-27 | none |
 | [RC-20261214-row182](regression/RC-20261214-row182.md) | Feature (2026-12-14, plan-shop-chip-wins-total-2026-12-14): shop top-bar chips follow the fixed-battle run shape (2026-12-13): the old hearts chip is gone and the wins chip drop... | [plan-shop-chip-wins-total-2026-12-14.md](../plans/plan-shop-chip-wins-total-2026-12-14.md) | `manual` | `T1` | 2026-12-14 | 182 |
-| [RC-20270102-shop-slot-frame-hover-visibility](regression/RC-20270102-shop-slot-frame-hover-visibility.md) | none | Occupied shop slot frames hide the recessed-well chrome so hover lifts do not reveal a pinned dark slot | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `pass` | `pass` | `auto` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270101-shop-empty-slot-compendium-style](regression/RC-20270101-shop-empty-slot-compendium-style.md) | Shop empty slots match compendium recessed-well style | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `auto` | `T1` | 2027-01-01 | none |
 | [RC-20260928-row120](regression/RC-20260928-row120.md) | Feature (2026-09-28): shop OptionsButton viewport pin (plan-shop-options-viewport-pin-2026-09-28; user ruling 2026-09-28 = sole exemption from the 2026-09-21 "no pinned elements... | [plan-shop-options-viewport-pin-2026-09-28.md](../plans/plan-shop-options-viewport-pin-2026-09-28.md) | `manual` | `T1` | 2026-09-28 | 120 |
 | [RC-20260918-row106](regression/RC-20260918-row106.md) | Feature/layout change (2026-09-18): UIKitDemo §08 shop-page panels port — (a) chrome top bar v2 per the annotated layout: three chip rows ([avatar square + username] / HP / $ /... | [plan-shop-panels-port-2026-09-18.md](../plans/plan-shop-panels-port-2026-09-18.md) | `manual` | `T1` | 2026-09-18 | 106 |
@@ -61,8 +60,10 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20260702-row42](regression/RC-20260702-row42.md) | Batch status effect animation helpers share targetCards list, causing projectile/target list to be cleared when ShouldSkipRequestForSourceCard mutates an earlier request | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-07-02 | 42 |
 | [RC-20260612-row17](regression/RC-20260612-row17.md) | Status effect projectiles do not reflect stack count | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-06-12 | 17 |
 | [RC-20260610-row15](regression/RC-20260610-row15.md) | GiveSelfStatusEffect missing projectile animation | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-06-10 | 15 |
+| [RC-20270102-g5-settle-reroll-label-match-shop](regression/RC-20270102-g5-settle-reroll-label-match-shop.md) | G5 settle reroll label inherits RerollButton.prefab style and compact 重掷 xN copy | none | `manual` | `T1` | 2027-01-02 | none |
 | [RC-20270101-compendium-meta-size-and-scope-tabs](regression/RC-20270101-compendium-meta-size-and-scope-tabs.md) | Compendium meta card rest scale, star-only locked wells and row-2 scope nav | none | `manual` | `T1` | 2027-01-01 | none |
 | [RC-20270101-compendium-selfpick-select-left-button](regression/RC-20270101-compendium-selfpick-select-left-button.md) | Compendium self-pick select button fixed to left of focused card | none | `manual` | `T1` | 2027-01-01 | none |
+| [RC-20270101-settle-meta-tiles-fly-to-options](regression/RC-20270101-settle-meta-tiles-fly-to-options.md) | 结算局外卡飞向暂停按钮 | none | `manual` | `T1` | 2027-01-01 | none |
 | [RC-20261231-settle-spread-fit-scale](regression/RC-20261231-settle-spread-fit-scale.md) | Settle reveal spread shrinks card scale and keeps fixed gap when the row exceeds viewport fit width | none | `manual` | `T1` | 2026-12-31 | none |
 | [RC-20261227-hp-damage-ghost-seam](regression/RC-20261227-hp-damage-ghost-seam.md) | Enemy attack HP ghost band exposes a colored seam at the overshoot peak | none | `manual` | `T1` | 2026-12-27 | none |
 | [RC-20261226-row211](regression/RC-20261226-row211.md) | Tooling/probe alignment (2026-12-26, claim-gated fixed unlocks + 5A PendingSettlement lifecycle): aligned OuterLoop settle probes, snapshot and fixtures with obtained-only fixed... | none | `manual` | `T1` | 2026-12-26 | 211 |
@@ -219,15 +220,17 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (203)
+### visual (204)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20270102-shop-slot-frame-hover-visibility](regression/RC-20270102-shop-slot-frame-hover-visibility.md) | none | Occupied shop slot frames hide the recessed-well chrome so hover lifts do not reveal a pinned dark slot | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `pass` | `pass` | `auto` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270101-compendium-meta-size-and-scope-tabs](regression/RC-20270101-compendium-meta-size-and-scope-tabs.md) | none | Compendium meta card rest scale, star-only locked wells and row-2 scope nav | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |
 | [RC-20270101-compendium-selfpick-select-left-button](regression/RC-20270101-compendium-selfpick-select-left-button.md) | none | Compendium self-pick select button fixed to left of focused card | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |
 | [RC-20270101-self-pick-face-fit](regression/RC-20270101-self-pick-face-fit.md) | none | Shop self-pick button label overflowed its white back plate | [plan-outer-loop-self-pick-playground-2026-12-31.md](../plans/plan-outer-loop-self-pick-playground-2026-12-31.md) | `pass` | `pass` | `manual` | `T1` | 2027-01-01 | 2027-01-01 |
 | [RC-20270101-settle-card-back-hover-lift](regression/RC-20270101-settle-card-back-hover-lift.md) | none | Settle reveal normal card backs hover-lift with pinned big shadow, Rule 1 preserved | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2027-01-01 |
 | [RC-20270101-settle-meta-tile-back-shadow-hover-lift](regression/RC-20270101-settle-meta-tile-back-shadow-hover-lift.md) | none | Settle reveal meta/unlock tile backs get pinned big shadow + hover lift | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2027-01-01 |
+| [RC-20270101-settle-meta-tiles-fly-to-options](regression/RC-20270101-settle-meta-tiles-fly-to-options.md) | none | 结算局外卡飞向暂停按钮 | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |
 | [RC-20270101-shop-empty-slot-compendium-style](regression/RC-20270101-shop-empty-slot-compendium-style.md) | none | Shop empty slots match compendium recessed-well style | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `pass` | `pending` | `auto` | `T1` | - | 2027-01-01 |
 | [RC-20261231-settle-meta-tile-back-corner-radius](regression/RC-20261231-settle-meta-tile-back-corner-radius.md) | none | Settle reveal meta/unlock tile backs share normal card corner radius | none | `pass` | `pass` | `manual` | `T2` | 2027-01-01 | 2026-12-31 |
 | [RC-20261231-settle-spread-fit-scale](regression/RC-20261231-settle-spread-fit-scale.md) | none | Settle reveal spread shrinks card scale and keeps fixed gap when the row exceeds viewport fit width | none | `pass` | `pending` | `manual` | `T1` | - | 2026-12-31 |
@@ -271,7 +274,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20261206-row169](regression/RC-20261206-row169.md) | 169 | Feature (2026-12-06): utility passives moved from the deck-band trailing row to the right-column utility panel grid (2026-12-06 A: 3-col wrap at deck-panel parity - full card si... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-06 |
 | [RC-20261206-row170](regression/RC-20261206-row170.md) | 170 | Feature (2026-12-06): attack floor clamp (negative attack = illegal state; GetAttack read-port single-exit clamp, Option A debt semantics - ledgers keep raw values, buffs repay... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-06 |
 | [RC-20261206-row171](regression/RC-20261206-row171.md) | 171 | Width fix (2026-12-06, follows row 170, user option A): the parenthesized xN split shape "(x±y)×N" is the widest attack print (7 glyphs vs the old 3; edit-mode preferred-width p... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-06 |
-| [RC-20261206-row172](regression/RC-20261206-row172.md) | 172 | Visual fix (2026-12-06): the buy-time utility pulse never played - PulseMatchingCard’s second SetTargetScale killed the first tween at scheduling time (StartScaleTween), and the... | none | `unknown` | `pass` | `manual` | `T1` | 2026-12-30 | 2026-12-06 |
+| [RC-20261206-row172](regression/RC-20261206-row172.md) | 172 | Visual fix (2026-12-06): the buy-time utility pulse never played - PulseMatchingCard’s second SetTargetScale killed the first tween at scheduling time (StartScaleTween), and the... | none | `unknown` | `pass` | `manual` | `T1` | 2027-01-01 | 2026-12-06 |
 | [RC-20261130-row167](regression/RC-20261130-row167.md) | 167 | Visual fix (2026-11-30, user Play finding, F9 revision B): at the pick BOTH select buttons entered the disabled dim (shadowless + CardFaceDimColor) which read as a pressed-state... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-11-30 |
 | [RC-20261129-row164](regression/RC-20261129-row164.md) | 164 | Visual fix (2026-11-29): entrance clones popped INSIDE the viewport instead of entering from beyond its edge — spawn Y was a fixed slide off the landing slot (target ± slideY);... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-11-29 |
 | [RC-20261129-row165](regression/RC-20261129-row165.md) | 165 | Visual fix (2026-11-29, reviewer F1/F2/F5): selection leg2 entrance clones never flipped — SpawnEntranceClone spawned every non-start clone already face-down with flip:false, so... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-11-29 |
@@ -426,11 +429,12 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 | [RC-20260517-row3](regression/RC-20260517-row3.md) | 3 | Existing cards snap instantly when new card added + Bury/Stage | none | `unknown` | `pass` | `manual` | `T1` | 2026-05-17 | 2026-05-17 |
 | [RC-20260515-row2](regression/RC-20260515-row2.md) | 2 | Bury-then-Stage reactive chain causes wrong animation target index | none | `unknown` | `pass` | `manual` | `T1` | 2026-05-15 | 2026-05-15 |
 
-### ui (24)
+### ui (25)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [RC-20270102-ui-opaque-navy-shadows-and-panels](regression/RC-20270102-ui-opaque-navy-shadows-and-panels.md) | none | UI surfaces stay opaque Navy; button/tab shadows use translucent Midnight Alpha; top-bar HUD chrome (leave-shop button, HP name plate) keeps opaque Navy hudShadow; pause panels drop their surface shadow; shop empty-slot shadow matches compendium (0.62) | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
+| [RC-20270102-g5-settle-reroll-label-match-shop](regression/RC-20270102-g5-settle-reroll-label-match-shop.md) | none | G5 settle reroll label inherits RerollButton.prefab style and compact 重掷 xN copy | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-02 |
+| [RC-20270102-ui-opaque-navy-shadows-and-panels](regression/RC-20270102-ui-opaque-navy-shadows-and-panels.md) | none | UI surfaces stay opaque Navy; button/tab shadows use translucent Midnight Alpha; top-bar HUD chrome (leave-shop button, HP name plate, pause button) keeps opaque Navy hudShadow; pause panels drop their surface shadow; shop empty-slot shadow matches compendium (0.62) | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270101-button-align-geometry-e-hit-p012](regression/RC-20270101-button-align-geometry-e-hit-p012.md) | none | Button label Geometry E alignment, static P=0.12 non-overlapping hit areas, and unified 0.20-world pill corner circles | none | `pass` | `pass` | `manual` | `T1` | 2027-01-01 | 2027-01-01 |
 | [RC-20261229-result-advance-in-hero](regression/RC-20261229-result-advance-in-hero.md) | none | Result advance button sits inside hero band bottom-left | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-29 |
 | [RC-20261216-row191](regression/RC-20261216-row191.md) | 191 | Visual fix (2026-12-16, OLM probe run pass=70 fail=3): the settle mode left the shop shelf panel, its header and the reroll button visible next to the pack panel - E2a shelf sup... | none | `unknown` | `pending` | `manual` | `T1` | - | 2026-12-16 |

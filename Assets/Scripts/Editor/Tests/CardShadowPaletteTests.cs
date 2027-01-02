@@ -130,9 +130,10 @@ public class CardShadowPaletteTests
 	[Test]
 	public void TopBarHudChrome_Shadows_UseOpaqueHudShadowSlot()
 	{
-		// User ruling 2027-01-02: the leave-shop button and the HP name plate sit on the
-		// shop BACKGROUND (not the Navy panel), so their shadows must read as solid
-		// opaque Navy blocks via the dedicated hudShadow slot — never the translucent
+		// User ruling 2027-01-02: the leave-shop button, the HP name plate, and the
+		// pause/options button (top-right pause glyph) sit on the shop BACKGROUND
+		// (not the Navy panel), so their shadows must read as solid opaque Navy
+		// blocks via the dedicated hudShadow slot — never the translucent
 		// Midnight Alpha ButtonShadow used by panel buttons.
 		GameColorPalette palette = AssetDatabase.LoadAssetAtPath<GameColorPalette>(PalettePath);
 		Assert.IsNotNull(palette);
@@ -145,7 +146,8 @@ public class CardShadowPaletteTests
 		string[] paths =
 		{
 			"Assets/Prefabs/ShopHud/ExitButton.prefab",
-			"Assets/Prefabs/ShopHud/Tpl_HpNamePlate.prefab"
+			"Assets/Prefabs/ShopHud/Tpl_HpNamePlate.prefab",
+			"Assets/Prefabs/ShopHud/OptionsButton.prefab"
 		};
 		foreach (string path in paths)
 		{
