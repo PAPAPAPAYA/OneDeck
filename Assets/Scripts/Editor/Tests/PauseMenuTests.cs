@@ -51,6 +51,7 @@ public class PauseMenuTests : PhaseFlowTestFixture
 	public override void TearDown()
 	{
 		RunAbandonFlow.PhaseOverrideForTests = null;
+		if (_menu != null) _menu.ReleaseSubscriptions();
 		if (_menu != null) Object.DestroyImmediate(_menu.gameObject);
 		_menu = null;
 		PauseMenu.QuitHandlerOverrideForTests = null;
@@ -802,5 +803,117 @@ public class PauseMenuTests : PhaseFlowTestFixture
 		_menu.OpenExitConfirmation();
 		Assert.IsFalse(_menu.IsExitConfirmationOpen);
 		Assert.IsFalse(GamePause.IsOpen);
+	}
+
+	[Test]
+	public void ReleaseSubscriptions_RemovesEveryStaticSubscriberAndClearsSingleton()
+	{
+		System.Reflection.FieldInfo mutedField = StaticEventField(typeof(Sfx), "MutedChanged");
+		System.Reflection.FieldInfo volumeField = StaticEventField(typeof(Sfx), "MasterVolumeStepChanged");
+		System.Reflection.FieldInfo pauseField = StaticEventField(typeof(GamePause), "PauseChanged");
+		System.Reflection.FieldInfo speedField = StaticEventField(typeof(GamePause), "AnimationSpeedIndexChanged");
+		Assert.IsNotNull(mutedField, "Sfx.MutedChanged backing field must exist");
+		Assert.IsNotNull(volumeField, "Sfx.MasterVolumeStepChanged backing field must exist");
+		Assert.IsNotNull(pauseField, "GamePause.PauseChanged backing field must exist");
+		Assert.IsNotNull(speedField, "GamePause.AnimationSpeedIndexChanged backing field must exist");
+
+		// SetUp already reset the events and created the menu; resetting and recreating
+		// here proves the add from a clean zero-subscriber baseline instead of relying on
+		// whatever earlier fixtures left behind.
+		GamePause.ResetForTests();
+		Sfx.ResetForTests();
+		Assert.AreEqual(0, SubscriberCount(mutedField));
+		Assert.AreEqual(0, SubscriberCount(volumeField));
+		Assert.AreEqual(0, SubscriberCount(pauseField));
+		Assert.AreEqual(0, SubscriberCount(speedField));
+		Object.DestroyImmediate(_menu.gameObject);
+		_menu = PauseMenu.EnsureCreated();
+
+		System.Reflection.FieldInfo[] fields = { mutedField, volumeField, pauseField, speedField };
+		foreach (System.Reflection.FieldInfo field in fields)
+		{
+			System.Delegate handlers = (System.Delegate)field.GetValue(null);
+			Assert.AreEqual(1, SubscriberCount(field), field.Name + " must carry exactly the live menu after EnsureCreated");
+			Assert.AreSame(_menu, handlers.GetInvocationList()[0].Target, field.Name + " subscriber must target the live menu");
+		}
+
+		_menu.ReleaseSubscriptions();
+		Assert.IsNull(PauseMenu.Instance);
+		foreach (System.Reflection.FieldInfo field in fields)
+		{
+			Assert.AreEqual(0, SubscriberCount(field), field.Name + " must drop to zero subscribers after release");
+		}
+
+		// Idempotence: the second release (fixture TearDown follows) must stay clean.
+		_menu.ReleaseSubscriptions();
+		Assert.IsNull(PauseMenu.Instance);
+		foreach (System.Reflection.FieldInfo field in fields)
+		{
+			Assert.AreEqual(0, SubscriberCount(field));
+		}
+	}
+
+	[Test]
+	public void ReleasedMenu_SfxSettersNeverRouteThroughDestroyedPauseMenu()
+	{
+		System.Reflection.FieldInfo mutedField = StaticEventField(typeof(Sfx), "MutedChanged");
+		System.Reflection.FieldInfo volumeField = StaticEventField(typeof(Sfx), "MasterVolumeStepChanged");
+		System.Reflection.FieldInfo pauseField = StaticEventField(typeof(GamePause), "PauseChanged");
+		System.Reflection.FieldInfo speedField = StaticEventField(typeof(GamePause), "AnimationSpeedIndexChanged");
+		Assert.IsNotNull(mutedField, "Sfx.MutedChanged backing field must exist");
+		Assert.IsNotNull(volumeField, "Sfx.MasterVolumeStepChanged backing field must exist");
+		Assert.IsNotNull(pauseField, "GamePause.PauseChanged backing field must exist");
+		Assert.IsNotNull(speedField, "GamePause.AnimationSpeedIndexChanged backing field must exist");
+		System.Reflection.FieldInfo[] fields = { mutedField, volumeField, pauseField, speedField };
+
+		_menu.ReleaseSubscriptions();
+		Object.DestroyImmediate(_menu.gameObject);
+		_menu = null;
+
+		foreach (System.Reflection.FieldInfo field in fields)
+		{
+			Assert.AreEqual(0, CountPauseMenuTargets(field),
+				field.Name + " must keep no PauseMenu-targeted subscriber after release+destroy");
+		}
+		Assert.IsNull(PauseMenu.Instance);
+
+		// SfxService may still throw for its own audio reasons (a parallel session is
+		// making it silent), so only a throw routed THROUGH a PauseMenu frame may fail
+		// this smoke; the reflection asserts above carry the actual leak proof.
+		bool mutedBefore = Sfx.Muted;
+		int stepBefore = Sfx.MasterVolumeStep;
+		try
+		{
+			Sfx.SetMuted(!mutedBefore, false);
+			Sfx.SetMasterVolumeStep(stepBefore <= Sfx.MasterVolumeMinStep ? stepBefore + 1 : stepBefore - 1, false);
+		}
+		catch (System.Exception ex)
+		{
+			StringAssert.DoesNotContain("PauseMenu.", ex.StackTrace ?? string.Empty,
+				"a released PauseMenu must not stay wired to the static events: " + ex.Message);
+		}
+	}
+
+	private static System.Reflection.FieldInfo StaticEventField(System.Type owner, string name)
+	{
+		return owner.GetField(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+	}
+
+	private static int SubscriberCount(System.Reflection.FieldInfo field)
+	{
+		System.Delegate handlers = (System.Delegate)field.GetValue(null);
+		return handlers == null ? 0 : handlers.GetInvocationList().Length;
+	}
+
+	private static int CountPauseMenuTargets(System.Reflection.FieldInfo field)
+	{
+		System.Delegate handlers = (System.Delegate)field.GetValue(null);
+		if (handlers == null) return 0;
+		int count = 0;
+		foreach (System.Delegate handler in handlers.GetInvocationList())
+		{
+			if (handler.Target is PauseMenu) count++;
+		}
+		return count;
 	}
 }

@@ -145,7 +145,19 @@ public partial class PauseMenu : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		if (_instance == this) _instance = null;
+		ReleaseSubscriptions();
+	}
+
+	/// <summary>
+	/// Release seam shared with OnDestroy. EditMode DestroyImmediate never reaches
+	/// OnDestroy for a plain MonoBehaviour, so test fixtures must call this before
+	/// destroying the menu; otherwise dead handlers stay on GamePause/Sfx and the next
+	/// SetMuted/SetMasterVolumeStep raises into already-destroyed UI. Idempotent by
+	/// design: an absent subscription makes -= a no-op and re-clearing the singleton is
+	/// harmless, so a double call (fixture release, then OnDestroy) stays safe.
+	/// </summary>
+	public void ReleaseSubscriptions()
+	{
 		GamePause.PauseChanged -= HandlePauseChanged;
 		GamePause.AnimationSpeedIndexChanged -= HandleAnimationSpeedIndexChanged;
 		Sfx.MasterVolumeStepChanged -= HandleMasterVolumeStepChanged;
@@ -155,6 +167,7 @@ public partial class PauseMenu : MonoBehaviour
 			_compendiumPage.DisposeRuntime();
 			_compendiumPage = null;
 		}
+		if (_instance == this) _instance = null;
 	}
 
 	private void Update()

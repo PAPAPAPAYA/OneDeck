@@ -75,6 +75,7 @@ public class CompendiumTests
 		CardTagTooltip.UnpinFor(null);
 		CardTagTooltip.ClearCameraOverride();
 		CleanTooltipSingleton();
+		if (_menu != null) _menu.ReleaseSubscriptions();
 		if (_menu != null) Object.DestroyImmediate(_menu.gameObject);
 		_menu = null;
 		if (_shopGo != null) Object.DestroyImmediate(_shopGo);

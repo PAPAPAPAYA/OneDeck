@@ -57,6 +57,7 @@ public class ButtonDisabledVisualTests
 			if (_temp[i] != null) Object.DestroyImmediate(_temp[i]);
 		}
 		_temp.Clear();
+		if (_menu != null) _menu.ReleaseSubscriptions();
 		if (_menu != null) Object.DestroyImmediate(_menu.gameObject);
 		_menu = null;
 		ShopManager.me = _previousShop;

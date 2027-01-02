@@ -68,6 +68,7 @@ public class MetaCompendiumTests
 	[TearDown]
 	public void TearDown()
 	{
+		if (_menu != null) _menu.ReleaseSubscriptions();
 		if (_menu != null) UnityEngine.Object.DestroyImmediate(_menu.gameObject);
 		_menu = null;
 		if (_shopGo != null) UnityEngine.Object.DestroyImmediate(_shopGo);
