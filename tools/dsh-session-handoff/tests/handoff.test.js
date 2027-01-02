@@ -11,6 +11,7 @@ import { apply, inject, name } from '../index.js'
 import {
 	buildHandoffPrompt,
 	createWorkSessionResolver,
+	findMissingCompanionTests,
 	findSuspiciousWritableEntry,
 	findWritableOverlaps,
 	parseHandoffFromEvents,
@@ -508,4 +509,166 @@ test('createWorkSessionResolver invalidates positive cache only when event count
 	assert.notEqual(third, first)
 	assert.deepEqual(third.writablePaths, ['docs/A.md', 'docs/B.md'])
 	assert.equal(calls, 3)
+})
+
+test('findMissingCompanionTests finds sibling Tests/Test companions unless covered by scope', t => {
+	const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'od-handoff-companion-'))
+	t.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }))
+	const srcDir = path.join(tmpRoot, 'Assets/Scripts/UXPrototype')
+	fs.mkdirSync(srcDir, { recursive: true })
+	fs.writeFileSync(path.join(srcDir, 'Foo.cs'), 'class Foo {}', 'utf8')
+	fs.writeFileSync(path.join(srcDir, 'FooTests.cs'), 'class FooTests {}', 'utf8')
+	fs.writeFileSync(path.join(srcDir, 'Bar.cs'), 'class Bar {}', 'utf8')
+	fs.writeFileSync(path.join(srcDir, 'BarTest.cs'), 'class BarTest {}', 'utf8')
+
+	assert.deepEqual(
+		findMissingCompanionTests(['Assets/Scripts/UXPrototype/Foo.cs'], tmpRoot),
+		['Assets/Scripts/UXPrototype/FooTests.cs'],
+	)
+	assert.deepEqual(
+		findMissingCompanionTests(['Assets/Scripts/UXPrototype/Foo.cs', 'Assets/Scripts/UXPrototype/FooTests.cs'], tmpRoot),
+		[],
+	)
+	assert.deepEqual(
+		findMissingCompanionTests(['Assets/Scripts/UXPrototype/Foo.cs', 'Assets/Scripts/UXPrototype'], tmpRoot),
+		[],
+	)
+	assert.deepEqual(findMissingCompanionTests(['Assets/Scripts/UXPrototype/Foo.cs.meta'], tmpRoot), [])
+	assert.deepEqual(
+		findMissingCompanionTests(['Assets/Scripts/UXPrototype/Foo.cs', 'Assets/Scripts/UXPrototype/FooTests.cs.meta'], tmpRoot),
+		['Assets/Scripts/UXPrototype/FooTests.cs'],
+	)
+	assert.deepEqual(
+		findMissingCompanionTests(['Assets/Scripts/UXPrototype/Bar.cs'], tmpRoot),
+		['Assets/Scripts/UXPrototype/BarTest.cs'],
+	)
+})
+
+test('findMissingCompanionTests walks Assets/Scripts/Editor/Tests and honors coverage', t => {
+	const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'od-handoff-companion-'))
+	t.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }))
+	const srcDir = path.join(tmpRoot, 'Assets/Scripts/UXPrototype')
+	const testDir = path.join(tmpRoot, 'Assets/Scripts/Editor/Tests/Shop')
+	fs.mkdirSync(srcDir, { recursive: true })
+	fs.mkdirSync(testDir, { recursive: true })
+	fs.writeFileSync(path.join(srcDir, 'PauseMenu.cs'), 'class PauseMenu {}', 'utf8')
+	fs.writeFileSync(path.join(srcDir, 'ShopPanel.cs'), 'class ShopPanel {}', 'utf8')
+	fs.writeFileSync(path.join(testDir, 'PauseMenuTests.cs'), 'class PauseMenuTests {}', 'utf8')
+	fs.writeFileSync(path.join(testDir, 'ShopPanelTest.cs'), 'class ShopPanelTest {}', 'utf8')
+
+	const sources = ['Assets/Scripts/UXPrototype/PauseMenu.cs', 'Assets/Scripts/UXPrototype/ShopPanel.cs']
+	const expected = [
+		'Assets/Scripts/Editor/Tests/Shop/PauseMenuTests.cs',
+		'Assets/Scripts/Editor/Tests/Shop/ShopPanelTest.cs',
+	]
+	assert.deepEqual(findMissingCompanionTests(sources, tmpRoot), expected)
+	assert.deepEqual(findMissingCompanionTests([...sources, 'Assets/Scripts/Editor/Tests'], tmpRoot), [])
+	assert.deepEqual(findMissingCompanionTests([...sources, '.'], tmpRoot), [])
+})
+
+test('findMissingCompanionTests ignores non-source entries and fails open on missing roots', t => {
+	const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'od-handoff-companion-'))
+	t.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }))
+	fs.writeFileSync(path.join(tmpRoot, 'Foo.cs'), 'class Foo {}', 'utf8')
+	fs.writeFileSync(path.join(tmpRoot, 'FooTests.cs'), 'class FooTests {}', 'utf8')
+	fs.writeFileSync(path.join(tmpRoot, 'AGENTS.md'), '# agents', 'utf8')
+	fs.writeFileSync(path.join(tmpRoot, 'script.py'), 'print(1)', 'utf8')
+	fs.mkdirSync(path.join(tmpRoot, 'Assets/Scripts/UXPrototype'), { recursive: true })
+
+	assert.deepEqual(findMissingCompanionTests(null, tmpRoot), [])
+	assert.deepEqual(findMissingCompanionTests(undefined, tmpRoot), [])
+	assert.deepEqual(findMissingCompanionTests([], tmpRoot), [])
+	assert.deepEqual(
+		findMissingCompanionTests(['AGENTS.md', 'script.py', 'Foo.cs.meta', 'FooTests.cs', 'FooTest.cs', 'Assets/Scripts/UXPrototype'], tmpRoot),
+		[],
+	)
+	assert.deepEqual(findMissingCompanionTests(['Assets/Scripts/Missing/NewThing.cs'], tmpRoot), [])
+})
+
+test('findMissingCompanionTests honors injected fs deps', () => {
+	const cwd = path.resolve('D:/w')
+	const rootDir = path.resolve(cwd, 'Assets/Scripts/Editor/Tests')
+	const shopDir = path.resolve(rootDir, 'Shop')
+	const dirEntry = name => ({ name, isDirectory: () => true, isFile: () => false })
+	const fileEntry = name => ({ name, isDirectory: () => false, isFile: () => true })
+	const readdirSync = dir => {
+		const resolved = path.resolve(dir)
+		if (resolved === rootDir) return [dirEntry('Shop')]
+		if (resolved === shopDir) return [fileEntry('PauseMenuTests.cs')]
+		throw new Error('ENOENT')
+	}
+	let existsCalls = 0
+	const deps = {
+		existsSync: () => { existsCalls++; return false },
+		readdirSync,
+	}
+	assert.deepEqual(
+		findMissingCompanionTests(['Assets/Scripts/UXPrototype/PauseMenu.cs'], cwd, deps),
+		['Assets/Scripts/Editor/Tests/Shop/PauseMenuTests.cs'],
+	)
+	assert.ok(existsCalls >= 1)
+})
+
+test('start_work_session execute rejects missing companion tests before session creation', async t => {
+	const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'od-handoff-companion-'))
+	t.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }))
+	fs.mkdirSync(path.join(tmpRoot, 'Assets/Scripts/UXPrototype'), { recursive: true })
+	fs.mkdirSync(path.join(tmpRoot, 'Assets/Scripts/Editor/Tests'), { recursive: true })
+	fs.writeFileSync(path.join(tmpRoot, 'Assets/Scripts/UXPrototype/PauseMenu.cs'), 'class PauseMenu {}', 'utf8')
+	fs.writeFileSync(path.join(tmpRoot, 'Assets/Scripts/Editor/Tests/PauseMenuTests.cs'), 'class PauseMenuTests {}', 'utf8')
+
+	const h = makeCtx()
+	apply(h.ctx)
+	const tool = h.tools.get('start_work_session')
+	const refused = await tool.execute({
+		title: 'PauseMenu WP',
+		brief: VALID_BRIEF,
+		cwd: tmpRoot,
+		writable_paths: ['Assets/Scripts/UXPrototype/PauseMenu.cs'],
+	}, makeExec())
+	assert.equal(refused.ok, false)
+	assert.deepEqual(refused.missing_companion_tests, ['Assets/Scripts/Editor/Tests/PauseMenuTests.cs'])
+	assert.match(refused.message, /PauseMenuTests\.cs/)
+	assert.match(refused.message, /allow_missing_companion_tests/)
+	assert.equal(h.calls.create.length, 0)
+
+	const fixed = await tool.execute({
+		title: 'PauseMenu WP',
+		brief: VALID_BRIEF,
+		cwd: tmpRoot,
+		writable_paths: ['Assets/Scripts/UXPrototype/PauseMenu.cs', 'Assets/Scripts/Editor/Tests/PauseMenuTests.cs'],
+	}, makeExec())
+	assert.equal(fixed.ok, true)
+	assert.equal(h.calls.create.length, 1)
+	assert.equal('missing_companion_tests' in fixed, false)
+
+	h.calls.create.length = 0
+	const bypassed = await tool.execute({
+		title: 'PauseMenu comment',
+		brief: VALID_BRIEF,
+		cwd: tmpRoot,
+		writable_paths: ['Assets/Scripts/UXPrototype/PauseMenu.cs'],
+		allow_missing_companion_tests: true,
+	}, makeExec())
+	assert.equal(bypassed.ok, true)
+	assert.equal(h.calls.create.length, 1)
+	assert.deepEqual(bypassed.missing_companion_tests, ['Assets/Scripts/Editor/Tests/PauseMenuTests.cs'])
+})
+
+test('start_work_session execute allows read-only and permissive writable_paths without the companion flag', async t => {
+	const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'od-handoff-companion-'))
+	t.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }))
+	fs.mkdirSync(path.join(tmpRoot, 'Assets/Scripts/UXPrototype'), { recursive: true })
+	fs.mkdirSync(path.join(tmpRoot, 'Assets/Scripts/Editor/Tests'), { recursive: true })
+	fs.writeFileSync(path.join(tmpRoot, 'Assets/Scripts/UXPrototype/PauseMenu.cs'), 'class PauseMenu {}', 'utf8')
+	fs.writeFileSync(path.join(tmpRoot, 'Assets/Scripts/Editor/Tests/PauseMenuTests.cs'), 'class PauseMenuTests {}', 'utf8')
+
+	const h = makeCtx()
+	apply(h.ctx)
+	const tool = h.tools.get('start_work_session')
+	const readOnly = await tool.execute({ title: 'Read-only', brief: VALID_BRIEF, cwd: tmpRoot, writable_paths: [] }, makeExec())
+	assert.equal(readOnly.ok, true)
+	const permissive = await tool.execute({ title: 'Permissive', brief: VALID_BRIEF, cwd: tmpRoot }, makeExec())
+	assert.equal(permissive.ok, true)
+	assert.equal(h.calls.create.length, 2)
 })

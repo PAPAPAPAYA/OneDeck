@@ -10,6 +10,9 @@ export const HANDOFF_PROMPT_PREFIX = '[Work session handoff — spawned by plann
 export const WRITABLE_PATHS_LINE_PREFIX = 'Handoff-Writable-Paths: '
 export const DELEGATION_TOOL_NAMES = new Set(['start_work_session', 'subagent', 'subagent_fork', 'glm_executor'])
 const MAX_CACHE_ENTRIES = 512
+const COMPANION_TEST_ROOT = 'Assets/Scripts/Editor/Tests'
+const COMPANION_TEST_MAX_DEPTH = 5
+const COMPANION_TEST_MAX_VISITED = 5000
 
 export function normalizeWorkspaceRoot(cwd) {
 	const root = path.resolve(cwd || process.cwd())
@@ -93,6 +96,86 @@ export function findSuspiciousWritableEntry(absPath, deps = {}) {
 		&& path.extname(s) !== '')
 	if (matches.length === 0) return null
 	return { base, parent, matches: matches.slice(0, 5), total: matches.length }
+}
+
+export function findMissingCompanionTests(writablePaths, cwd, deps = {}) {
+	if (!Array.isArray(writablePaths) || writablePaths.length === 0) return []
+	const existsSync = typeof deps.existsSync === 'function' ? deps.existsSync : fs.existsSync
+	const readdirSync = typeof deps.readdirSync === 'function' ? deps.readdirSync : fs.readdirSync
+	try {
+		const baseCwd = path.resolve(cwd || process.cwd())
+		const candidates = []
+		for (const rawEntry of writablePaths) {
+			const normalized = normalizeWritablePathEntry(rawEntry, baseCwd)
+			if (normalized.error || !normalized.value || normalized.value === '.') continue
+			const rel = normalized.value
+			if (!/\.cs$/i.test(rel)) continue
+			if (/(Tests?)\.cs$/i.test(rel)) continue
+			const stem = path.posix.basename(rel).slice(0, -3)
+			if (!stem) continue
+			candidates.push({ rel, stem })
+		}
+		if (candidates.length === 0) return []
+		const targetNames = new Set()
+		for (const candidate of candidates) {
+			targetNames.add(`${candidate.stem}Tests.cs`.toLowerCase())
+			targetNames.add(`${candidate.stem}Test.cs`.toLowerCase())
+		}
+		const found = new Set()
+		const toWorkspaceRel = abs => {
+			const rel = path.relative(baseCwd, abs).replace(/\\/g, '/')
+			if (!rel || rel === '.' || rel.startsWith('..') || path.isAbsolute(rel) || /^[A-Za-z]:/.test(rel)) return null
+			return rel
+		}
+		for (const candidate of candidates) {
+			const dirRel = path.posix.dirname(candidate.rel)
+			for (const name of [`${candidate.stem}Tests.cs`, `${candidate.stem}Test.cs`]) {
+				const abs = path.resolve(baseCwd, dirRel, name)
+				if (!existsSync(abs)) continue
+				const rel = toWorkspaceRel(abs)
+				if (rel) found.add(rel)
+			}
+		}
+		const testRoot = path.resolve(baseCwd, COMPANION_TEST_ROOT)
+		let visited = 0
+		const walk = (dir, depth) => {
+			if (depth > COMPANION_TEST_MAX_DEPTH || visited >= COMPANION_TEST_MAX_VISITED) return
+			let entries
+			try {
+				entries = readdirSync(dir, { withFileTypes: true })
+			} catch {
+				return
+			}
+			if (!Array.isArray(entries)) return
+			for (const entry of entries) {
+				if (visited >= COMPANION_TEST_MAX_VISITED) return
+				visited++
+				const name = typeof entry === 'string' ? entry : String(entry?.name ?? '')
+				if (!name) continue
+				const abs = path.join(dir, name)
+				let isDir = true
+				let isFile = true
+				if (entry && typeof entry === 'object' && typeof entry.isDirectory === 'function') {
+					isDir = Boolean(entry.isDirectory())
+					isFile = typeof entry.isFile === 'function' ? Boolean(entry.isFile()) : !isDir
+				}
+				if (isFile && !isDir && targetNames.has(name.toLowerCase())) {
+					const rel = toWorkspaceRel(abs)
+					if (rel) found.add(rel)
+				}
+				if (isDir && depth < COMPANION_TEST_MAX_DEPTH) walk(abs, depth + 1)
+			}
+		}
+		walk(testRoot, 0)
+		const allowedEntries = writablePaths.filter(entry => typeof entry === 'string')
+		const missing = []
+		for (const testRel of found) {
+			if (!isPathWithinAllowed(testRel, allowedEntries)) missing.push(testRel)
+		}
+		return missing.sort()
+	} catch {
+		return []
+	}
 }
 
 export function buildHandoffPrompt(callerId, titleBrief, writablePaths) {

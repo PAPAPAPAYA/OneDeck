@@ -9,6 +9,7 @@ import {
 	buildHandoffPrompt,
 	createWorkSessionResolver,
 	evaluateWorkSessionToolCall,
+	findMissingCompanionTests,
 	findSuspiciousWritableEntry,
 	findWritableOverlaps,
 	normalizeWritablePathEntry,
@@ -77,11 +78,15 @@ export function apply(ctx, rawConfig = {}) {
 				writable_paths: {
 					type: 'array',
 					items: { type: 'string' },
-					description: 'Optional workspace-relative file or directory prefixes (relative to the target cwd) that write/edit/apply_patch/script tools may modify. Omit for normal writable execution (no-delegation guard still applies). Pass ["Assets/Scripts/Foo.cs"] to restrict edits to specific files, or [] for read-only work sessions. Must be full file paths or existing directory paths — truncated filename prefixes of existing siblings are rejected.',
+					description: 'Optional workspace-relative file or directory prefixes (relative to the target cwd) that write/edit/apply_patch/script tools may modify. Omit for normal writable execution (no-delegation guard still applies). Pass ["Assets/Scripts/Foo.cs"] to restrict edits to specific files, or [] for read-only work sessions. Must be full file paths or existing directory paths — truncated filename prefixes of existing siblings are rejected. Explicit .cs source entries also expect their existing companion *Tests.cs files in scope unless allow_missing_companion_tests: true; nonexistent extensionless filename prefixes of sibling files are rejected.',
 				},
 				allow_writable_overlap: {
 					type: 'boolean',
 					description: 'Default false: refuse to start when a running handoff work session in the same cwd has overlapping writable_paths prefixes (or permissive scope). Prefix overlap is path-boundary aware (Foo.cs and Foo.cs.meta do not overlap; docs and docs/PlanIndex.md do) and shared generated indexes (docs/PlanIndex.md, docs/ToolIndex.md, docs/RegressionChecklist.md) also count as overlapping. Pass true ONLY when the user explicitly approves parallel overlap.',
+				},
+				allow_missing_companion_tests: {
+					type: 'boolean',
+					description: 'Default false: when writable_paths lists explicit .cs source file(s) and omits their existing companion *Tests.cs/*Test.cs file(s) (sibling or under Assets/Scripts/Editor/Tests), start_work_session refuses BEFORE session creation and returns missing_companion_tests. Include those exact test paths in writable_paths and brief Scope when behavior/assertions may change (prevents mid-task handoff.writable-scope blocks). Pass true only when intentionally leaving tests untouched (e.g. read-only/comment-only change or a running peer work session owns the test files).',
 				},
 				cwd: {
 					type: 'string',
@@ -173,6 +178,8 @@ export function apply(ctx, rawConfig = {}) {
 				writablePaths = normalized
 			}
 
+			const missingCompanionTests = findMissingCompanionTests(writablePaths, cwd || header.cwd || process.cwd(), { existsSync, readdirSync })
+
 			if (Array.isArray(writablePaths) && writablePaths.length > 0 && args.allow_writable_overlap !== true) {
 				const cwdForOverlap = cwd || header.cwd || process.cwd()
 				const foldCwd = p => {
@@ -213,6 +220,14 @@ export function apply(ctx, rawConfig = {}) {
 						overlap_with: overlapWith,
 						message: `Refusing to start work session "${title}" because its writable_paths overlap with running work session(s) in the same workspace: ${overlapWith.map(o => `${o.session_id} (${o.title})`).join('; ')}. This includes overlapping directory/file prefixes, permissive (unrestricted) work sessions, and shared generated indexes (docs/PlanIndex.md, docs/ToolIndex.md, docs/RegressionChecklist.md). Follow the Parallel handoff dependency rule: wait for that session to finish and commit to main before starting this one, or narrow writable_paths to disjoint files. Pass allow_writable_overlap: true ONLY if the user explicitly approved parallel overlap.`,
 					}
+				}
+			}
+
+			if (missingCompanionTests.length > 0 && args.allow_missing_companion_tests !== true) {
+				return {
+					ok: false,
+					missing_companion_tests: missingCompanionTests,
+					message: `Refusing to start work session "${title}" before session creation: writable_paths lists explicit .cs source file(s) whose existing companion test file(s) are not in scope: ${missingCompanionTests.join(', ')}. Add these exact test paths to BOTH the brief Scope and writable_paths when tests may need updates or runs; otherwise the worker will hit mid-task handoff.writable-scope denials and need a costly follow-up work session. If tests are deliberately left untouched (e.g. a read-only/comment-only change, or another running work session owns those test files), pass allow_missing_companion_tests: true and omit those test paths from writable_paths.`,
 				}
 			}
 
@@ -306,6 +321,7 @@ export function apply(ctx, rawConfig = {}) {
 				title,
 				cwd: cwd || '',
 				writable_paths: writablePaths,
+				...(missingCompanionTests.length > 0 ? { missing_companion_tests: missingCompanionTests } : {}),
 				model: appliedSelection || null,
 				message: `Work session "${title}" started (id: ${sessionId}). Brief accepted and queued for execution; open it in the sidebar to watch or steer it.${modelNote} Remember to release any planning-session claims on the same files.`,
 			}
