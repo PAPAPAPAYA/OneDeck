@@ -5,6 +5,7 @@ using System.Reflection;
 using TMPro;
 using DefaultNamespace.Managers;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -372,7 +373,7 @@ public class ShopSettleModeTests
 			PhysButton button = GetPrivateField<PhysButton>(mode, "_settleRerollButton");
 			Assert.IsNotNull(button, "obtained G5 creates the world button");
 			Assert.IsTrue(button.gameObject.activeSelf);
-			Assert.AreEqual("重掷 x 1", button.label.text);
+			Assert.AreEqual("重掷 x1", button.label.text);
 			Assert.IsFalse(button.IsDisabled);
 
 			var usedField = typeof(ShopSettleMode).GetField("_headerCounterUsed", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -387,12 +388,69 @@ public class ShopSettleModeTests
 
 			Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, MetaProgressStore.Current, MetaPoolProvider.Build(box.RewardPool), box.Cfg, new System.Random(77)));
 			InvokePrivate<object>(mode, "RefreshSettleRerollButton", true, true);
-			Assert.AreEqual("重掷 x 0", button.label.text);
+			Assert.AreEqual("重掷 x0", button.label.text);
 			Assert.IsTrue(button.IsDisabled, "used settle reroll disables the button");
 			Assert.AreEqual(0, session.CurrentPick, "reroll via UI path leaves CurrentPick unchanged");
 
 			InvokePrivate<object>(mode, "RefreshSettleRerollButton", false, false);
 			Assert.IsFalse(button.gameObject.activeSelf, "hiding the pack panel also hides the button");
+		}
+	}
+
+	[Test]
+	public void SettleRerollButton_PrefabLabel_InheritsShopPrefabStyle()
+	{
+		using (var box = new SettleEditModeSandbox())
+		{
+			GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/ShopHud/RerollButton.prefab");
+			Assert.IsNotNull(prefab, "RerollButton.prefab must load for the prefab-path style test");
+
+			var uxGo = new GameObject("SettleRerollPrefabPathUx");
+			try
+			{
+				ShopUXManager ux = uxGo.AddComponent<ShopUXManager>();
+				ux.rerollButtonPrefab = prefab;
+				// Headless sandbox defaults ShopUXManager.Instance to null (legacy fallback branch);
+				// injecting a wired instance forces EnsureSettleRerollButton down the authored-prefab
+				// branch so the label style assertions below bind the production path.
+				ShopUXManager.Instance = ux;
+
+				ShopSettleMode mode = box.CreateMode(out GameObject packPanelGo);
+				Transform stage = GetPrivateField<Transform>(mode, "_stage");
+				packPanelGo.transform.SetParent(stage, false);
+
+				SetPrivateField(mode, "_header", NewBareTmp(stage, "Header"));
+				TrySetFieldIfPresent(mode, "_headerCounterUsed", NewBareTmp(stage, "HeaderCounterUsed"));
+				TrySetFieldIfPresent(mode, "_headerCounterTotal", NewBareTmp(stage, "HeaderCounterTotal"));
+				MetaProgressStore.Current.fixedUnlocks.Add(MetaFixedUnlockCatalog.SettleRerollId);
+				MetaSettleSession session = NewSession(3, 0);
+				SetPrivateField(mode, "_session", session);
+
+				InvokePrivate(mode, "RenderPick");
+				PhysButton button = GetPrivateField<PhysButton>(mode, "_settleRerollButton");
+				Assert.IsNotNull(button, "prefab path creates the world button");
+				Assert.IsTrue(button.gameObject.activeSelf);
+
+				TMP_Text label = button.label;
+				Assert.IsNotNull(label, "prefab instance carries the TMP label");
+				Assert.AreEqual("重掷 x1", label.text, "compact label, no space between x and the count");
+				Assert.IsFalse(label.enableAutoSizing, "prefab label keeps auto-sizing off");
+				Assert.AreEqual(5f, label.fontSize, 0.01f, "label inherits the prefab's fixed fontSize 5");
+				Assert.LessOrEqual(Vector2.Distance(label.rectTransform.sizeDelta, new Vector2(1.55f, 0.52f)), 0.01f,
+					"label rect inherits the prefab's 1.55x0.52 instead of a runtime override");
+				Assert.AreEqual(TextAlignmentOptions.Midline, label.alignment,
+					"Horizontal Center + Vertical Geometry, matching the shop reroll label");
+
+				Assert.IsTrue(MetaSettleService.TryRerollCurrentRow(session, MetaProgressStore.Current,
+					MetaPoolProvider.Build(box.RewardPool), box.Cfg, new System.Random(91)));
+				InvokePrivate<object>(mode, "RefreshSettleRerollButton", true, true);
+				Assert.AreEqual("重掷 x0", label.text, "used reroll flips the label to the compact x0 form");
+				Assert.IsTrue(button.IsDisabled, "used settle reroll disables the button");
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(uxGo);
+			}
 		}
 	}
 
@@ -437,7 +495,7 @@ public class ShopSettleModeTests
 			Assert.IsFalse(ShopSettleMode.RevealDimVisible, "dim closed");
 			Assert.IsTrue(button.gameObject.activeSelf, "button stays active after the dim closes");
 			Assert.IsFalse(button.IsDisabled, "EndDimChrome re-enables the G5 reroll button after the dim closes");
-			Assert.AreEqual("重掷 x 1", button.label.text, "label reflects the still-available reroll");
+			Assert.AreEqual("重掷 x1", button.label.text, "label reflects the still-available reroll");
 
 			InvokePrivate<object>(mode, "OnSettleReroll");
 			Assert.IsTrue(session.SettleRerollUsed, "pressing the restored button performs the G5 settle reroll");

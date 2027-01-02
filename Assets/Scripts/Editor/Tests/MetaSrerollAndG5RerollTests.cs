@@ -238,9 +238,9 @@ public class MetaSrerollAndG5RerollTests
 	[Test]
 	public void SettleRerollButtonPureHelpers_Label_TruthTable_AndCounterClearance()
 	{
-		Assert.AreEqual("重掷 x 1", ShopSettleMode.SettleRerollLabel(1));
-		Assert.AreEqual("重掷 x 0", ShopSettleMode.SettleRerollLabel(0));
-		Assert.AreEqual("重掷 x 0", ShopSettleMode.SettleRerollLabel(-3));
+		Assert.AreEqual("重掷 x1", ShopSettleMode.SettleRerollLabel(1));
+		Assert.AreEqual("重掷 x0", ShopSettleMode.SettleRerollLabel(0));
+		Assert.AreEqual("重掷 x0", ShopSettleMode.SettleRerollLabel(-3));
 
 		for (int mask = 0; mask < 32; mask++)
 		{

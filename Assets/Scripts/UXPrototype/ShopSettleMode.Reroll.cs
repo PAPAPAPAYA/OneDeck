@@ -16,7 +16,7 @@ public partial class ShopSettleMode
 
 	public static string SettleRerollLabel(int remaining)
 	{
-		return "重掷 x " + Mathf.Max(0, remaining);
+		return "重掷 x" + Mathf.Max(0, remaining);
 	}
 
 	public static bool SettleRerollButtonShouldShow(bool panelShown, bool showCounter, bool obtained, bool endState, bool hasUnclaimedPicks)
@@ -68,14 +68,16 @@ public partial class ShopSettleMode
 			// Empty hoverText keeps PhysButton from swapping 重掷 x N for hover copy on hover.
 			button.hoverText = string.Empty;
 
-			if (label != null)
-			{
-				label.textWrappingMode = TextWrappingModes.NoWrap;
-				label.rectTransform.sizeDelta = new Vector2(visualFaceSize.x - 0.16f, label.rectTransform.sizeDelta.y);
-				label.enableAutoSizing = true;
-				label.fontSizeMin = 2f;
-				label.fontSizeMax = 5f;
-			}
+			// VISUAL-FIX(2027-01-02): Settle reroll label rendered smaller than the shop reroll button
+			//   Cause:    This prefab branch overrode the RerollButton.prefab TMP label at runtime
+			//             (auto-sizing 2..5 + a narrower rect), shrinking the font from the prefab's
+			//             fixed 5 to ~4.1; the shop panel reroll never overrides and renders fontSize 5
+			//   Affects:  ShopSettleMode.EnsureSettleRerollButton prefab branch — label style now fully
+			//             inherits RerollButton.prefab (fixed fontSize 5, rect 1.55x0.52, NoWrap and
+			//             Overflow, Midline alignment); only label/PaletteTint references are cached here
+			//   Regress:  EditMode ShopSettleModeTests.SettleRerollButton_PrefabLabel_InheritsShopPrefabStyle
+			//             plus RC-20270102-g5-settle-reroll-label-match-shop
+			//   Related:  ShopSectionPanels.CreateRerollButton (style authority), RerollButton.prefab
 			_settleRerollLabelTint = label != null ? label.GetComponent<PaletteTint>() : null;
 			_settleRerollLabel = label;
 			_settleRerollFaceSize = visualFaceSize;
@@ -88,7 +90,9 @@ public partial class ShopSettleMode
 		if (font == null) return false;
 		PhysButton fallbackButton = ShopWorldWidgets.CreateWorldButton(
 			_stage, SettleRerollButtonName, font, SpriteOf(), SettleRerollLabel(1),
-			0f, 0f, 2.3f, 0.8f, 3.2f, 0.05f, 0.075f, out TextMeshPro tmp);
+			// Unified world-button standard (fontSize 5 / restShadow 0.075 / denyShift 0.1628),
+			// matching the Tpl_WorldButton prefab style; face size stays 2.3x0.8.
+			0f, 0f, 2.3f, 0.8f, 5f, 0.075f, 0.1628f, out TextMeshPro tmp);
 		fallbackButton.SetWorldAction(OnSettleReroll);
 		fallbackButton.hoverText = string.Empty;
 		fallbackButton.transform.localRotation = Quaternion.identity;

@@ -12,12 +12,12 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 | Status `active` | 240 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 164 |
-| Active Play `pass` | 76 |
+| Active Play `pending` | 163 |
+| Active Play `pass` | 77 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 1 |
-| Open (pending/fail) VerifyMode `manual` | 163 |
+| Open (pending/fail) VerifyMode `manual` | 162 |
 | Active entries linked to a plan (`> Plan:`) | 60 |
 | Active entries unlinked (`Plan: none`) | 180 |
 
@@ -60,7 +60,6 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20260702-row42](regression/RC-20260702-row42.md) | Batch status effect animation helpers share targetCards list, causing projectile/target list to be cleared when ShouldSkipRequestForSourceCard mutates an earlier request | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-07-02 | 42 |
 | [RC-20260612-row17](regression/RC-20260612-row17.md) | Status effect projectiles do not reflect stack count | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-06-12 | 17 |
 | [RC-20260610-row15](regression/RC-20260610-row15.md) | GiveSelfStatusEffect missing projectile animation | [prd-status-effect-recorder-projectile-2026-05-21.md](../plans/prd-status-effect-recorder-projectile-2026-05-21.md) | `manual` | `T1` | 2026-06-10 | 15 |
-| [RC-20270102-g5-settle-reroll-label-match-shop](regression/RC-20270102-g5-settle-reroll-label-match-shop.md) | G5 settle reroll label inherits RerollButton.prefab style and compact 重掷 xN copy | none | `manual` | `T1` | 2027-01-02 | none |
 | [RC-20270101-compendium-meta-size-and-scope-tabs](regression/RC-20270101-compendium-meta-size-and-scope-tabs.md) | Compendium meta card rest scale, star-only locked wells and row-2 scope nav | none | `manual` | `T1` | 2027-01-01 | none |
 | [RC-20270101-compendium-selfpick-select-left-button](regression/RC-20270101-compendium-selfpick-select-left-button.md) | Compendium self-pick select button fixed to left of focused card | none | `manual` | `T1` | 2027-01-01 | none |
 | [RC-20270101-settle-meta-tiles-fly-to-options](regression/RC-20270101-settle-meta-tiles-fly-to-options.md) | 结算局外卡飞向暂停按钮 | none | `manual` | `T1` | 2027-01-01 | none |
@@ -433,7 +432,7 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [RC-20270102-g5-settle-reroll-label-match-shop](regression/RC-20270102-g5-settle-reroll-label-match-shop.md) | none | G5 settle reroll label inherits RerollButton.prefab style and compact 重掷 xN copy | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-02 |
+| [RC-20270102-g5-settle-reroll-label-match-shop](regression/RC-20270102-g5-settle-reroll-label-match-shop.md) | none | G5 settle reroll label inherits RerollButton.prefab style and compact 重掷 xN copy | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270102-ui-opaque-navy-shadows-and-panels](regression/RC-20270102-ui-opaque-navy-shadows-and-panels.md) | none | UI surfaces stay opaque Navy; button/tab shadows use translucent Midnight Alpha; top-bar HUD chrome (leave-shop button, HP name plate, pause button) keeps opaque Navy hudShadow; pause panels drop their surface shadow; shop empty-slot shadow matches compendium (0.62) | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270101-button-align-geometry-e-hit-p012](regression/RC-20270101-button-align-geometry-e-hit-p012.md) | none | Button label Geometry E alignment, static P=0.12 non-overlapping hit areas, and unified 0.20-world pill corner circles | none | `pass` | `pass` | `manual` | `T1` | 2027-01-01 | 2027-01-01 |
 | [RC-20261229-result-advance-in-hero](regression/RC-20261229-result-advance-in-hero.md) | none | Result advance button sits inside hero band bottom-left | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `pass` | `pending` | `manual` | `T1` | - | 2026-12-29 |
