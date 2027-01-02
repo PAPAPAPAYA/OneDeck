@@ -232,4 +232,16 @@ public class MetaSettleServiceTests
 		Assert.IsNull(MetaSettleService.ChooseBypassOffer(new List<MetaOffer>()));
 		Assert.IsNull(MetaSettleService.ChooseBypassOffer(null));
 	}
+
+	[Test]
+	public void ApplyRunEnd_Bypass_DueFixedUnlock_EnqueuesCompendiumMetaRevealKey()
+	{
+		// 5 games crosses the G4 slot threshold with zero XP, so no pick row is rolled; the
+		// bypass branch records the unlock without any settle UI and must still enqueue the
+		// compendium meta reveal key, exactly like the UI path does.
+		MetaRunEndResult result = MetaSettleService.ApplyRunEnd(p, pool, cfg, 0, 0, 2, 5, new System.Random(7), true);
+		Assert.That(result.claimedFixedUnlocks, Does.Contain(MetaFixedUnlockCatalog.SlotG4Id));
+		Assert.IsTrue(CompendiumUnlockNotice.Snapshot().Contains("meta:" + MetaFixedUnlockCatalog.SlotG4Id),
+			"bypass grants must enqueue the meta reveal key or the unlock never flips in the compendium");
+	}
 }

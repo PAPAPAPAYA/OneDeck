@@ -83,8 +83,8 @@ public static class MetaStateClient
 		/// Server wins on every monotonic axis (xp / picks / tiers / concludedRuns MAX), unlocks and
 		/// fixedUnlocks union. Returns whether the local mirror changed. Never lowers a local value:
 		/// a lost response cannot roll the player back. Fixed unlock ids are a SEPARATE axis from the
-		/// card `unlocks`: unknown catalog ids are dropped and they never fire the compendium notice
-		/// (plan §4.5.4).
+		/// card `unlocks`: unknown catalog ids are dropped. NEW known ids and first tiers (0 -> >=1)
+		/// queue compendium notices for the 局外 tab (meta:/upgrade: keys); repeats stay silent.
 		/// </summary>
 		public static bool Merge(MetaStateJson.State server, MetaProgress local)
 		{
@@ -106,12 +106,19 @@ public static class MetaStateClient
 			foreach (string id in server.fixedUnlocks)
 			{
 				if (string.IsNullOrEmpty(id) || !MetaFixedUnlockCatalog.IsKnown(id)) continue;
-				if (local.fixedUnlocks.Add(id)) changed = true;
+				if (local.fixedUnlocks.Add(id))
+				{
+					changed = true;
+					CompendiumUnlockNotice.MarkUnlocked("meta:" + id);
+				}
 			}
 			foreach (var pair in server.meta)
 			{
 				if (local.MetaTier(pair.Key) < pair.Value)
 				{
+					// A first visible tier is an upgrade-card unlock for the compendium 局外 tab;
+					// raising 1 -> 2 only bumps the level and never re-queues the notice.
+					if (local.MetaTier(pair.Key) == 0) CompendiumUnlockNotice.MarkUnlocked("upgrade:" + pair.Key);
 					local.metaTiers[pair.Key] = pair.Value;
 					changed = true;
 				}

@@ -123,6 +123,9 @@ namespace DefaultNamespace.Managers
 				ApplyFixedUnlockObtained(progress, def.Id);
 				result.claimedFixedUnlocks.Add(def.Id);
 				if (!newlyObtained) continue;
+				// No settle UI exists on the bypass path, so the compendium reveal queue must be
+				// told here, or this unlock only flips on a later remote Merge.
+				CompendiumUnlockNotice.MarkUnlocked("meta:" + def.Id);
 				if (def.Id != MetaFixedUnlockCatalog.SelfPickDeckG5Id && def.Id != MetaFixedUnlockCatalog.SelfPickUpgradeG7Id) continue;
 				ShopSelfPickTrack giftTrack = def.Id == MetaFixedUnlockCatalog.SelfPickDeckG5Id ? ShopSelfPickTrack.Deck : ShopSelfPickTrack.Upgrade;
 				string gift = ShopSelfPickService.DrawUnownedGift(ResolveGiftPrefabs(cardPrefabs), progress, giftTrack,
@@ -149,6 +152,7 @@ namespace DefaultNamespace.Managers
 					{
 						if (cfg.RosterCap(id) <= 0 || progress.MetaTier(id) < cfg.RosterCap(id))
 						{
+							if (progress.MetaTier(id) == 0) CompendiumUnlockNotice.MarkUnlocked("upgrade:" + id);
 							progress.AddMetaTier(id);
 							result.claimedMeta.Add(id);
 						}
@@ -245,21 +249,28 @@ namespace DefaultNamespace.Managers
 		}
 
 		/// <summary>Shared obtain write for bypass and tile flip: fixedUnlocks membership plus any
-		/// one-time meta tier the card carries (xp tier guard caps it at 1 even on repeated flips).</summary>
+		/// one-time meta tier the card carries (xp tier guard caps it at 1 even on repeated flips;
+		/// a FIRST xp tier queues the upgrade compendium notice for the 局外 tab).</summary>
 		public static void ApplyFixedUnlockObtained(MetaProgress progress, string id)
 		{
 			if (progress == null || string.IsNullOrEmpty(id)) return;
 			progress.fixedUnlocks.Add(id);
 			if (id == MetaFixedUnlockCatalog.XpGainId && progress.MetaTier("xp") < 1)
+			{
 				progress.AddMetaTier("xp");
+				// First carried tier = an upgrade-card unlock for the compendium 局外 tab; queue it
+				// here so the bypass path and the tile flip reveal exactly once.
+				CompendiumUnlockNotice.MarkUnlocked("upgrade:xp");
+			}
 		}
 
 		/// <summary>
 		/// Flip callback for a fixed unlock tile (plan §4.3): records the id, applies its effect and
 		/// persists the mirror immediately - a crash right after the flip must keep it. Only ids in THIS
 		/// session's FixedUnlockIds count, so a stale callback cannot write. Never touches owned/unlocks,
-		/// the compendium notice, ActiveSnapshotIds or the cached snapshot. Returns true iff the id was
-		/// newly added to fixedUnlocks (repeat flips still re-run the idempotent tier guard and Save).
+		/// ActiveSnapshotIds or the cached snapshot; a NEWLY added id queues the compendium notice
+		/// (meta:&lt;id&gt;) for the 局外 tab. Returns true iff the id was newly added to fixedUnlocks
+		/// (repeat flips still re-run the idempotent tier guard and Save).
 		/// </summary>
 		public static bool MarkFixedUnlockObtained(MetaSettleSession session, MetaProgress progress, string id)
 		{
@@ -267,6 +278,7 @@ namespace DefaultNamespace.Managers
 			if (!session.FixedUnlockIds.Contains(id)) return false;
 			bool added = !progress.fixedUnlocks.Contains(id);
 			ApplyFixedUnlockObtained(progress, id);
+			if (added) CompendiumUnlockNotice.MarkUnlocked("meta:" + id);
 			MetaProgressStore.Save();
 			return added;
 		}
@@ -292,6 +304,7 @@ namespace DefaultNamespace.Managers
 				{
 					if (cfg.RosterCap(id) <= 0 || progress.MetaTier(id) < cfg.RosterCap(id))
 					{
+						if (progress.MetaTier(id) == 0) CompendiumUnlockNotice.MarkUnlocked("upgrade:" + id);
 						progress.AddMetaTier(id);
 						claimed.Add(id);
 					}
