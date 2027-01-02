@@ -13,7 +13,7 @@ Source of truth: `> Status:` in `plans/*.md` (code status) and `> Plan:` in `doc
 | `archived` | 19 |
 | **Total** | **172** |
 
-Regression closure across linked entries: **27 closed / 33 open** (20 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
+Regression closure across linked entries: **27 closed / 34 open** (21 plan(s) with unclosed items; `implemented` = code landed, NOT Play-verified).
 
 ## Needs Regression Closure
 
@@ -41,6 +41,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | [plan-settle-reveal-confirm-2026-12-27.md](../plans/plan-settle-reveal-confirm-2026-12-27.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-27 |
 | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2026-12-29 |
 | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `implemented` | 1/2 | 0 | 1 | 0 | 1 | 2027-01-01 |
+| [plan-phase-transition-world-camera-2026-09-21.md](../plans/plan-phase-transition-world-camera-2026-09-21.md) | `implemented` | 0/1 | 0 | 1 | 0 | 1 | 2027-01-02 |
 
 ## Open Plans (proposed and in_progress)
 
@@ -134,7 +135,7 @@ Every plan (regardless of code `Status`) that still owns unclosed active regress
 | 2026-09-23 | [plan-shop-per-element-placement-2026-09-23.md](../plans/plan-shop-per-element-placement-2026-09-23.md) | `archived` | - | d964a2eb (landed then superseded) | 2026-12-26 — Superseded by plan-shop-hud-prefab-widgets-2026-09-23.md and plan-shop-mirror-prefab-2026-09-24.md (per-element SO deleted; authored ShopHudPage.prefab is source of truth). |
 | 2026-09-22 | [plan-shop-sectionpanels-live-tuning-2026-09-22.md](../plans/plan-shop-sectionpanels-live-tuning-2026-09-22.md) | `implemented` | - | Implemented 2026-09-22; scene wiring committed in 255846e5 and 15a5bfcd | Section 6 Play live-tuning checks pending user. |
 | 2026-09-21 | [plan-infinity-specimen-synthetic-2026-09-21.md](../plans/plan-infinity-specimen-synthetic-2026-09-21.md) | `implemented` | - | 0910816c (infinity synthetic specimen suite) | 14 expected-red specimens intentionally kept red by user ruling. |
-| 2026-09-21 | [plan-phase-transition-world-camera-2026-09-21.md](../plans/plan-phase-transition-world-camera-2026-09-21.md) | `implemented` | - | 1f695944 (M1-M4 done 2026-09-21, Play full loop x2 verified rigY 0<->12.12); docs/PhaseTransition.md | - |
+| 2026-09-21 | [plan-phase-transition-world-camera-2026-09-21.md](../plans/plan-phase-transition-world-camera-2026-09-21.md) | `implemented` | 🟡 0/1 (Play 1) | 1f695944 (M1-M4 done 2026-09-21, Play full loop x2 verified rigY 0<->12.12); docs/PhaseTransition.md | - |
 | 2026-09-21 | [plan-revive-gate-mirror-cost-2026-09-21.md](../plans/plan-revive-gate-mirror-cost-2026-09-21.md) | `implemented` | - | 67e9bc37 (IsGateSpent, gateSource, CheckCost_ReviveGateOpen; EditMode 651 no new red) | - |
 | 2026-09-21 | [plan-shop-topbar-heightfit-resize-2026-09-21.md](../plans/plan-shop-topbar-heightfit-resize-2026-09-21.md) | `archived` | - | - | 2026-12-26 — Never implemented; premise (shop-phase canvas avatar+HP resize) superseded same day by world chrome (plan-shop-topbar-world-scroll / plan-world-entity-shop-chrome). |
 | 2026-09-21 | [plan-shop-topbar-world-scroll-2026-09-21.md](../plans/plan-shop-topbar-world-scroll-2026-09-21.md) | `implemented` | - | 02ffe072 (shop top bar world scroll; root placement Play-verified 1a69101 on 2026-09-29) | Residual section 6 Play checks pending (partially covered by RT screenshot addendum). |

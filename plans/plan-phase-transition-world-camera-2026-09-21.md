@@ -2,6 +2,7 @@
 
 > Status: implemented
 > Evidence: 1f695944 (M1-M4 done 2026-09-21, Play full loop x2 verified rigY 0<->12.12); docs/PhaseTransition.md
+> Regression: 0/1 closed; play-pending: RC-20270102-phase-marker-scene-save-hygiene
 
 - **Date**: 2026-09-21
 - **原状态**: PRD, not yet implemented

@@ -8,17 +8,17 @@ Rebuild after edits: `python tools/scripts/build_regression_index.py; python too
 
 | Metric | Count |
 | --- | --- |
-| Entries total | 255 |
-| Status `active` | 242 |
+| Entries total | 256 |
+| Status `active` | 243 |
 | Status `superseded` | 0 |
 | Status `obsolete` | 13 |
-| Active Play `pending` | 160 |
+| Active Play `pending` | 161 |
 | Active Play `pass` | 82 |
 | Active Play `fail` | 0 |
 | Active Play `n/a` | 0 |
 | Open (pending/fail) VerifyMode `auto` | 1 |
-| Open (pending/fail) VerifyMode `manual` | 159 |
-| Active entries linked to a plan (`> Plan:`) | 60 |
+| Open (pending/fail) VerifyMode `manual` | 160 |
+| Active entries linked to a plan (`> Plan:`) | 61 |
 | Active entries unlinked (`Plan: none`) | 182 |
 
 ## Open Play Items (pending or fail)
@@ -33,6 +33,7 @@ Entries below are not automatically marked by Play: the Regression Probe Hub onl
 | [RC-20261126-row161](regression/RC-20261126-row161.md) | Visual fix (2026-11-26, plan-opponent-select-page-2026-10-06 §4.4): hover never worked on the selection page — tooltip, lift and enlarge were ALL unreachable because OpponentSel... | [plan-opponent-select-page-2026-10-06.md](../plans/plan-opponent-select-page-2026-10-06.md) | `manual` | `T1` | 2026-11-26 | 161 |
 | [RC-20261126-row162](regression/RC-20261126-row162.md) | New feature (2026-11-26, plan-opponent-select-page-2026-10-06 §4.3 ruling, shop-parity): selection key-card faces get the shelf EXACT hover-lift + click-enlarge interactions by... | [plan-opponent-select-page-2026-10-06.md](../plans/plan-opponent-select-page-2026-10-06.md) | `manual` | `T1` | 2026-11-26 | 162 |
 | [RC-20261229-result-advance-in-hero](regression/RC-20261229-result-advance-in-hero.md) | Result advance button sits inside hero band bottom-left | [plan-outer-loop-uiux-2026-12-04.md](../plans/plan-outer-loop-uiux-2026-12-04.md) | `manual` | `T1` | 2026-12-29 | none |
+| [RC-20270102-phase-marker-scene-save-hygiene](regression/RC-20270102-phase-marker-scene-save-hygiene.md) | Phase transition marker offsets never bake into GameScene or linger on teardown | [plan-phase-transition-world-camera-2026-09-21.md](../plans/plan-phase-transition-world-camera-2026-09-21.md) | `manual` | `T1` | 2027-01-02 | none |
 | [RC-20261217-row196](regression/RC-20261217-row196.md) | Visual/UX fix (2026-12-17, user playtest of pack claiming): multi-pack settle rows squeezed 4/5 offers into one shrunken row, the Upgrades panel stayed aligned with LV/XP, owned... | [plan-settle-centered-reveal-dim-2026-12-16.md](../plans/plan-settle-centered-reveal-dim-2026-12-16.md) | `manual` | `T1` | 2026-12-17 | 196 |
 | [RC-20261227-settle-xp-bar-hold-full-segment](regression/RC-20261227-settle-xp-bar-hold-full-segment.md) | Settle entry XP bar fills to 100%, holds full for holdSec after header m ticks, then resets to 0 and rises the next segment; full fill covers track end-to-end and 0% draws no stub | [plan-settle-entry-xp-anim-2026-12-16.md](../plans/plan-settle-entry-xp-anim-2026-12-16.md) | `manual` | `T1` | 2026-12-27 | none |
 | [RC-20261215-row183](regression/RC-20261215-row183.md) | Visual fix (2026-12-15, plan-settle-mode-left-column-2026-12-14 Stage 1 Play feedback): in settle mode the section panels did not follow the page - the 卡组 panel stayed at its pr... | [plan-settle-mode-left-column-2026-12-14.md](../plans/plan-settle-mode-left-column-2026-12-14.md) | `manual` | `T1` | 2026-12-15 | 183 |
@@ -216,10 +217,11 @@ Legacy anomalies and cross-source contradictions recorded at migration (never si
 
 ## Active Entries by Category
 
-### visual (205)
+### visual (206)
 
 | ID | Legacy | Scenario | Plan | EditMode | Play | Mode | Tier | Last Verified | Fixed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [RC-20270102-phase-marker-scene-save-hygiene](regression/RC-20270102-phase-marker-scene-save-hygiene.md) | none | Phase transition marker offsets never bake into GameScene or linger on teardown | [plan-phase-transition-world-camera-2026-09-21.md](../plans/plan-phase-transition-world-camera-2026-09-21.md) | `pass` | `pending` | `manual` | `T1` | - | 2027-01-02 |
 | [RC-20270102-result-hero-no-panel-shadow](regression/RC-20270102-result-hero-no-panel-shadow.md) | none | Result hero band panel drops its hard shadow; Face fills the band and pill shadows stay | none | `pass` | `pass` | `manual` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270102-shop-slot-frame-hover-visibility](regression/RC-20270102-shop-slot-frame-hover-visibility.md) | none | Occupied shop slot frames hide the recessed-well chrome so hover lifts do not reveal a pinned dark slot | [plan-shop-empty-slot-compendium-style-2027-01-01.md](../plans/plan-shop-empty-slot-compendium-style-2027-01-01.md) | `pass` | `pass` | `auto` | `T1` | 2027-01-02 | 2027-01-02 |
 | [RC-20270101-compendium-meta-size-and-scope-tabs](regression/RC-20270101-compendium-meta-size-and-scope-tabs.md) | none | Compendium meta card rest scale, star-only locked wells and row-2 scope nav | none | `pass` | `pending` | `manual` | `T1` | - | 2027-01-01 |

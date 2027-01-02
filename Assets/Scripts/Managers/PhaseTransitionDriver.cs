@@ -78,6 +78,13 @@ public class PhaseTransitionDriver : MonoBehaviour
 	private bool _selectionPageMode;
 	private float _lastShopY;
 	private bool _offsetApplied;
+	// Captured pre-offset localPositions by slot (indices match the 9 ShiftWorldMarkers targets).
+	// Restoring via cached Transform refs avoids CombatUXManager.me / AttackAnimationManager.me
+	// being already torn down to null during scene teardown.
+	private readonly Transform[] _offsetMarkerCache = new Transform[9];
+	private readonly Vector3[] _offsetBaseLocalPos = new Vector3[9];
+	private readonly bool[] _offsetBaseCaptured = new bool[9];
+	private bool _sceneSavingRestorePending;
 	private readonly List<Tween> _tweens = new List<Tween>();
 
 	/// <summary>Live select-page master switch (the world offset / combat page height follow it).</summary>
@@ -111,6 +118,8 @@ public class PhaseTransitionDriver : MonoBehaviour
 	{
 		if (Me != null) return;
 		var go = new GameObject(nameof(PhaseTransitionDriver));
+		// Runtime-only helper: must never be serialized into GameScene by SaveScene or scene autosave.
+		go.hideFlags = HideFlags.DontSave;
 		go.AddComponent<PhaseTransitionDriver>();
 	}
 
@@ -136,6 +145,25 @@ public class PhaseTransitionDriver : MonoBehaviour
 		}
 	}
 
+	private void OnEnable()
+	{
+#if UNITY_EDITOR
+		UnityEditor.SceneManagement.EditorSceneManager.sceneSaving -= OnEditorSceneSaving;
+		UnityEditor.SceneManagement.EditorSceneManager.sceneSaving += OnEditorSceneSaving;
+		UnityEditor.SceneManagement.EditorSceneManager.sceneSaved -= OnEditorSceneSaved;
+		UnityEditor.SceneManagement.EditorSceneManager.sceneSaved += OnEditorSceneSaved;
+#endif
+	}
+
+	private void OnDisable()
+	{
+#if UNITY_EDITOR
+		UnityEditor.SceneManagement.EditorSceneManager.sceneSaving -= OnEditorSceneSaving;
+		UnityEditor.SceneManagement.EditorSceneManager.sceneSaved -= OnEditorSceneSaved;
+#endif
+		RestoreBaseLocalPositions();
+	}
+
 	private void Awake()
 	{
 		if (Me != null && Me != this)
@@ -143,6 +171,7 @@ public class PhaseTransitionDriver : MonoBehaviour
 			Destroy(gameObject);
 			return;
 		}
+		gameObject.hideFlags = HideFlags.DontSave;
 		Me = this;
 		_cam = Camera.main;
 		if (_cam == null) return;
@@ -159,12 +188,24 @@ public class PhaseTransitionDriver : MonoBehaviour
 
 	private void OnDestroy()
 	{
+#if UNITY_EDITOR
+		UnityEditor.SceneManagement.EditorSceneManager.sceneSaving -= OnEditorSceneSaving;
+		UnityEditor.SceneManagement.EditorSceneManager.sceneSaved -= OnEditorSceneSaved;
+#endif
 		if (Me == this) Me = null;
+		RestoreBaseLocalPositions();
 		KillAllTweens();
 	}
 
 	private void Update()
 	{
+		// Safety net if a scene save was cancelled after sceneSaving fired without sceneSaved.
+		if (_sceneSavingRestorePending)
+		{
+#if UNITY_EDITOR
+			ReapplyOffsetAfterSceneSave();
+#endif
+		}
 		bool available = Available;
 		bool selectMode = SelectionModeActive;
 		if (available != _offsetApplied || (available && selectMode != _selectionPageMode))
@@ -201,21 +242,95 @@ public class PhaseTransitionDriver : MonoBehaviour
 	/// </summary>
 	private void ApplyWorldOffset(bool on)
 	{
-		var ux = CombatUXManager.me;
-		if (ux == null) return;
+		if (!on)
+		{
+			RestoreBaseLocalPositions();
+			return;
+		}
+
 		if (_offsetApplied)
 		{
-			ShiftWorldMarkers(-(_selectionPageMode ? 2f : 1f) * _pageH);
+			// Page-count flip (selectionPageEnabled): return to exact base positions first.
+			RestoreBaseLocalPositions();
 		}
-		if (on)
-		{
-			_selectionPageMode = SelectionModeActive;
-			_combatPageY = _shopPageY + (_selectionPageMode ? 2f : 1f) * _pageH;
-			_landingPageY = _combatPageY;
-			ShiftWorldMarkers((_selectionPageMode ? 2f : 1f) * _pageH);
-		}
-		_offsetApplied = on;
+
+		CaptureBaseLocalPositions();
+		_selectionPageMode = SelectionModeActive;
+		_combatPageY = _shopPageY + (_selectionPageMode ? 2f : 1f) * _pageH;
+		_landingPageY = _combatPageY;
+		ShiftWorldMarkers((_selectionPageMode ? 2f : 1f) * _pageH);
+		_offsetApplied = true;
 	}
+
+	private void CaptureBaseLocalPositions()
+	{
+		// Never capture while shifted: cached positions must stay the unshifted authored bases.
+		if (_offsetApplied) return;
+		for (int i = 0; i < _offsetMarkerCache.Length; i++)
+		{
+			if (_offsetBaseCaptured[i] && _offsetMarkerCache[i] != null) continue;
+			var marker = GetOffsetMarkerAt(i);
+			if (marker == null) continue;
+			_offsetMarkerCache[i] = marker;
+			_offsetBaseLocalPos[i] = marker.localPosition;
+			_offsetBaseCaptured[i] = true;
+		}
+	}
+
+	private void RestoreBaseLocalPositions()
+	{
+		for (int i = 0; i < _offsetMarkerCache.Length; i++)
+		{
+			if (_offsetBaseCaptured[i] && _offsetMarkerCache[i] != null)
+				_offsetMarkerCache[i].localPosition = _offsetBaseLocalPos[i];
+		}
+		_offsetApplied = false;
+	}
+
+	private Transform GetOffsetMarkerAt(int index)
+	{
+		switch (index)
+		{
+			case 0: return ux_physicalCardDeckPos;
+			case 1: return ux_physicalCardRevealPos;
+			case 2: return ux_showPos;
+			case 3: return ux_gravePosition;
+			case 4: return ux_physicalCardNewTempCardPos;
+			case 5: return ux_statusEffectConsumePos;
+			case 6: return ux_deckFocusTargetPos;
+			case 7: return ux_enemyAttackTargetPos;
+			case 8: return ux_playerAttackTargetPos;
+			default: return null;
+		}
+	}
+
+#if UNITY_EDITOR
+	// SaveScene serializes live Transform positions into the .unity asset. Temporarily write the
+	// unshifted base localPositions to disk, then immediately restore the runtime shift on live
+	// objects so gameplay/camera alignment does not jump. _offsetApplied stays true throughout.
+	private void OnEditorSceneSaving(UnityEngine.SceneManagement.Scene scene, string path)
+	{
+		if (!_offsetApplied || _sceneSavingRestorePending) return;
+		for (int i = 0; i < _offsetMarkerCache.Length; i++)
+		{
+			if (_offsetBaseCaptured[i] && _offsetMarkerCache[i] != null)
+				_offsetMarkerCache[i].localPosition = _offsetBaseLocalPos[i];
+		}
+		_sceneSavingRestorePending = true;
+	}
+
+	private void OnEditorSceneSaved(UnityEngine.SceneManagement.Scene scene)
+	{
+		ReapplyOffsetAfterSceneSave();
+	}
+
+	private void ReapplyOffsetAfterSceneSave()
+	{
+		_sceneSavingRestorePending = false;
+		if (!_offsetApplied) return;
+		ShiftWorldMarkers((_selectionPageMode ? 2f : 1f) * _pageH);
+	}
+#endif
 
 	private void ShiftWorldMarkers(float delta)
 	{
